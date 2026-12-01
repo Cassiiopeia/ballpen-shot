@@ -1,0 +1,74 @@
+{
+  "templateVersion": "4.127.0",
+  "installedAt": "2026-12-01 15:04:49",
+  "files": {
+    "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml": {
+      "installed": "sha256:413c297fdbfaf23128aced5215166a4a96c35aa98b5d841a16d6aa90a5d5e3c3",
+      "rendered": "sha256:413c297fdbfaf23128aced5215166a4a96c35aa98b5d841a16d6aa90a5d5e3c3"
+    },
+    "PROJECT-COMMON-QA-ISSUE-CREATION-BOT.yaml": {
+      "installed": "sha256:600ec6bc777c50d2b7c8d725ee9fc4557b79abbca0fb9374312aab2ea8d99afd",
+      "rendered": "sha256:600ec6bc777c50d2b7c8d725ee9fc4557b79abbca0fb9374312aab2ea8d99afd"
+    },
+    "PROJECT-COMMON-README-VERSION-UPDATE.yaml": {
+      "installed": "sha256:8c3351946fc7600d87172015731f5a844534547a6f433fe4d9a3e5e901e31080",
+      "rendered": "sha256:8c3351946fc7600d87172015731f5a844534547a6f433fe4d9a3e5e901e31080"
+    },
+    "PROJECT-COMMON-RELEASE-CHANGELOG.yaml": {
+      "installed": "sha256:36d9c211efb17135a4c51f7fdb6afa09f746ee54ae6b22f251560463a24379a7",
+      "rendered": "sha256:36d9c211efb17135a4c51f7fdb6afa09f746ee54ae6b22f251560463a24379a7"
+    },
+    "PROJECT-COMMON-SUH-ISSUE-HELPER.yaml": {
+      "installed": "sha256:a865b364b384f4b1bb4c4448072fcebd08352fe5d0e2cb0fd56b30aef010c95f",
+      "rendered": "sha256:a865b364b384f4b1bb4c4448072fcebd08352fe5d0e2cb0fd56b30aef010c95f"
+    },
+    "PROJECT-COMMON-SYNC-ISSUE-LABELS.yaml": {
+      "installed": "sha256:814d8b1b225a59990d4f3fdf0294dd6dbbf7bd64d2dcf9dab7bb16cd49f15e5c",
+      "rendered": "sha256:814d8b1b225a59990d4f3fdf0294dd6dbbf7bd64d2dcf9dab7bb16cd49f15e5c"
+    },
+    "PROJECT-COMMON-VERSION-CONTROL.yaml": {
+      "installed": "sha256:a17ddbbde23a9aab37b04e80d3e766f4cb5f86551cac7188a5f5cf451342bbd2",
+      "rendered": "sha256:a17ddbbde23a9aab37b04e80d3e766f4cb5f86551cac7188a5f5cf451342bbd2"
+    },
+    "PROJECT-COMMON-TEMPLATE-UTIL-VERSION-SYNC.yml": {
+      "installed": "sha256:ccda6feb07439bb5ed892c255ec1e6b000296404b7023f46eecd1c600857581c",
+      "rendered": "sha256:ccda6feb07439bb5ed892c255ec1e6b000296404b7023f46eecd1c600857581c"
+    },
+    "PROJECT-FLUTTER-ANDROID-FIREBASE-CICD.yaml": {
+      "installed": "sha256:6dde562a109c4678e928d3f10a0e16221dffc505e8a5312e86ad4da941b4c5fa",
+      "rendered": "sha256:6dde562a109c4678e928d3f10a0e16221dffc505e8a5312e86ad4da941b4c5fa"
+    },
+    "PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml": {
+      "installed": "sha256:fa9ddc75e4ace59584490dcd53b7e6ba3b4eca97b3ec6ac5936a1fe503ccbad5",
+      "rendered": "sha256:fa9ddc75e4ace59584490dcd53b7e6ba3b4eca97b3ec6ac5936a1fe503ccbad5"
+    },
+    "PROJECT-FLUTTER-ANDROID-SELFHOSTED-CICD.yaml": {
+      "installed": "sha256:d718fef5c05f41797ea1b9d6e668a7b71773687d444450bc2d3dd0d36726aaef",
+      "rendered": "sha256:d718fef5c05f41797ea1b9d6e668a7b71773687d444450bc2d3dd0d36726aaef"
+    },
+    "PROJECT-FLUTTER-ANDROID-TEST-APK.yaml": {
+      "installed": "sha256:859ccacccd48c0c00a7d6d91ac0391b66847a473b80a21253e35a69887a3926f",
+      "rendered": "sha256:859ccacccd48c0c00a7d6d91ac0391b66847a473b80a21253e35a69887a3926f"
+    },
+    "PROJECT-FLUTTER-CI.yaml": {
+      "installed": "sha256:3e1b5503c1b6e5e5b9235d1993d7abfa895c612dfbe996afceda510a8358db02",
+      "rendered": "sha256:3e1b5503c1b6e5e5b9235d1993d7abfa895c612dfbe996afceda510a8358db02"
+    },
+    "PROJECT-FLUTTER-IOS-ASC-STATUS.yaml": {
+      "installed": "sha256:69879a5094dba70bbd1a6b9f099bac6cb32a707b8dd7876855bdb865f0897752",
+      "rendered": "sha256:69879a5094dba70bbd1a6b9f099bac6cb32a707b8dd7876855bdb865f0897752"
+    },
+    "PROJECT-FLUTTER-IOS-TEST-TESTFLIGHT.yaml": {
+      "installed": "sha256:fed5606542aa9a816549086bbeacd626533ac245cc95e381737d4bf311fb9dc1",
+      "rendered": "sha256:fed5606542aa9a816549086bbeacd626533ac245cc95e381737d4bf311fb9dc1"
+    },
+    "PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml": {
+      "installed": "sha256:e230b2fc0874aed957f0d792229261bfdf4ed1c5534bdfb28b8cc7bea1bea74f",
+      "rendered": "sha256:e230b2fc0874aed957f0d792229261bfdf4ed1c5534bdfb28b8cc7bea1bea74f"
+    },
+    "PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER.yaml": {
+      "installed": "sha256:7c0796ed6ff2c99164dafe4aad07c9d220da0734e2cca4eeac97d74ea1e5f3f7",
+      "rendered": "sha256:7c0796ed6ff2c99164dafe4aad07c9d220da0734e2cca4eeac97d74ea1e5f3f7"
+    }
+  }
+}

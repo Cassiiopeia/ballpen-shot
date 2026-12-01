@@ -1,0 +1,43 @@
+name: 볼펜샷 웹 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ballpen-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      # 프로젝트 사이트의 하위 경로에서 웹 에셋을 읽도록 경로를 고정한다.
+      - run: flutter build web --release --base-href /ballpen-shot/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: GitHub Pages에 게시
+        id: pages
+        uses: actions/deploy-pages@v4

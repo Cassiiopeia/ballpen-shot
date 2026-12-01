@@ -1,0 +1,1341 @@
+# ===================================================================
+# Flutter Android test APK build workflow
+# ===================================================================
+#
+# Run this workflow manually on a feature branch
+# to build a test Android APK.
+#
+# Key points:
+# - manual run via workflow_dispatch or triggered via repository_dispatch
+# - The version is read from version.yml (same as production, told apart by build number)
+# - The build number is the time-based value from build_number.py (seconds since 2024-01-01 UTC)
+# - extracts the issue number from the branch name automatically (YYYYMMDD_#issueNumber_text format)
+# - Fetches issue info via the GitHub API and includes it in the build info
+# - Builds the APK only (Play Store deploy removed)
+# - Uploads as an artifact for download (up to 500MB per artifact)
+# - The artifact name includes the branch name for easy identification
+# - Firebase App Distribution integration (when the FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 secret exists)
+#
+# ⚠️ Depends on the branch rule:
+# This workflow extracts the issue number from the branch name format `YYYYMMDD_#issueNumber_title`.
+# Use the branch name suggested by the SUH-ISSUE-HELPER comment when the issue is created.
+# With a different format, issue-linked build info is missing (the build itself still runs).
+# Details: docs/BRANCH-CONVENTION.md (template repo)
+#
+# How to use:
+# 1. Check out the feature branch
+# 2. Choose this workflow in GitHub Actions
+# 3. Click the "Run workflow" button
+# 4. Download the APK from the artifacts when the build finishes
+#
+# ===================================================================
+# 🔑 Required GitHub Secrets
+# ===================================================================
+#
+# 🔐 Release Keystore (same as the Play Store deploy):
+# RELEASE_KEYSTORE_BASE64: release keystore file (base64)
+# RELEASE_KEYSTORE_PASSWORD: keystore password
+# RELEASE_KEY_ALIAS: key alias
+# RELEASE_KEY_PASSWORD: key password
+#
+# 📝 Environment (optional):
+# ENV_FILE (optional): contents of the .env file
+# GOOGLE_SERVICES_JSON (optional): contents of google-services.json (when using Firebase)
+#
+# 🔥 Firebase App Distribution (optional):
+# FIREBASE_SERVICE_ACCOUNT_JSON_BASE64: Firebase service account JSON (base64)
+#
+# 🪄 Quick setup: open .github/util/flutter/firebase-wizard/firebase-wizard.html
+#    in a browser to set up Firebase distribution with the 5-step wizard.
+#
+# ===================================================================
+
+name: PROJECT-Flutter-Android-Test-APK
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [build-android-app]
+
+# ⚠️ repository_dispatch runs with **the workflow definition on the default branch (main)** (#595).
+#    If you edit this file on develop and trigger a test build again, **the old definition still runs** —
+#    the fix looks ineffective and you end up hunting the cause in the wrong place.
+#    Always check after it lands on the default branch. (Separate from the branch being built)
+
+permissions:
+  # Posts progress comments on issues/PRs. Without an explicit declaration it follows the repo default,
+  # and the default for new GitHub repos is read, so it **fails the moment it comments** (#595).
+  #   RequestError [HttpError]: Resource not accessible by integration
+  contents: read
+  issues: write
+  pull-requests: write
+
+# ===================================================================
+# 🔧 Per-project settings (edit the values below)
+# ===================================================================
+env:
+  # Repo variables FLUTTER_VERSION/JAVA_VERSION take precedence over the values below (kept across template updates, #758)
+  FLUTTER_VERSION: "3.38.9"
+  JAVA_VERSION: "17"
+  ENV_FILE_PATH: ".env"
+  FIREBASE_APP_ID: "{FIREBASE_APP_ID}"
+  FIREBASE_TESTER_GROUP: "{TESTER_GROUP}"
+
+  # Flutter root path (relative to repo root). "." for a single repo, "app" etc. for a monorepo.
+  # At integration, the integrator's flutter-root resolver substitutes it once with project_paths.flutter.
+  # FLUTTER_ROOT is the official Flutter SDK path variable and would clash — hence APP_ROOT
+  APP_ROOT: "."
+jobs:
+  prepare-test-build:
+    name: Prepare test build
+    runs-on: ubuntu-latest
+
+    outputs:
+      version: ${{ steps.build_info.outputs.version }}
+      version_changed: ${{ steps.test_version.outputs.changed }}
+      version_reason: ${{ steps.test_version.outputs.reason }}
+      version_stale: ${{ steps.test_version.outputs.stale }}
+      version_stale_reason: ${{ steps.test_version.outputs.stale_reason }}
+      issue_url: ${{ steps.issue_info.outputs.issue_url }}
+      issue_title: ${{ steps.issue_info.outputs.issue_title }}
+      issue_number: ${{ steps.issue_info.outputs.issue_number }}
+      branch_name: ${{ steps.issue_info.outputs.branch_name }}
+      commit_hash: ${{ steps.build_info.outputs.commit_hash }}
+      commit_sha: ${{ steps.build_info.outputs.commit_sha }}
+      pr_number: ${{ steps.build_info.outputs.pr_number }}
+      build_number: ${{ steps.build_info.outputs.build_number }}
+      progress_comment_id: ${{ steps.progress_comment.outputs.comment_id }}
+      progress_start_time: ${{ steps.progress_comment.outputs.start_time }}
+      firebase_available: ${{ steps.firebase_check.outputs.available }}
+
+    defaults:
+      run:
+        working-directory: ${{ env.APP_ROOT }}
+    steps:
+      # Comment text follows the repo language (version.yml options.language) (#769).
+      # Fetch only the catalog as a module in $RUNNER_TEMP and delete the fetched folder (so it does not clash with the later checkout)
+      # Fetched from the default branch — the merge ref of a PR closed event may already be gone
+      - name: Check out the message catalog
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Load comment messages
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 .projectops-messages/.github/scripts/i18n/messages.py js test_apk. comment. \
+            --version-yml .projectops-messages/version.yml > "$RUNNER_TEMP/projectops-messages.cjs" \
+            || { echo "::warning::Message catalog not found, comments show message keys"
+                 echo 'module.exports = { t: (k) => k, elapsed: (m, s) => (m > 0 ? `${m}m ${s}s` : `${s}s`), lang: "en" };' > "$RUNNER_TEMP/projectops-messages.cjs"; }
+          rm -rf .projectops-messages
+
+      - name: Check that the branch exists first
+        id: verify_branch
+        if: github.event_name == 'repository_dispatch'
+        uses: actions/github-script@v7
+        env:
+          # A branch name from outside goes via env, never into script source (#646)
+          BRANCH_NAME: ${{ github.event.client_payload.branch_name }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const branchName = process.env.BRANCH_NAME;
+            const prNumber = '${{ github.event.client_payload.pr_number }}';
+            const runId = '${{ github.run_id }}';
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
+
+            console.log(`🔍 Checking that the branch exists: ${branchName}`);
+
+            try {
+              await github.rest.repos.getBranch({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                branch: branchName
+              });
+              console.log(`✅ Branch exists: ${branchName}`);
+            } catch (error) {
+              if (error.status === 404) {
+                console.log(`❌ Branch not found: ${branchName}`);
+
+                // Post the error comment
+                // The signature is a contract string old consumers read, so it is passed as a value (contracts.py)
+                const body = t('test_apk.branch_missing.body', {
+                  branch: branchName, number: prNumber, signature: 'Guide by ProjectOps', url: runUrl
+                });
+
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: parseInt(prNumber),
+                  body: body
+                });
+
+                core.setFailed(`Branch not found: ${branchName}`);
+              } else {
+                core.setFailed(`Error while checking the branch: ${error.message}`);
+              }
+            }
+
+      - name: Check Firebase credentials
+        id: firebase_check
+        # Runs before checkout, so the APP_ROOT directory does not exist yet.
+        # This step only checks for Secrets, so it runs at the repo root.
+        working-directory: ${{ github.workspace }}
+        env:
+          FIREBASE_SECRET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_SECRET" ]; then
+            echo "available=true" >> $GITHUB_OUTPUT
+            echo "✅ Firebase service account found - App Distribution upload will run"
+          else
+            echo "available=false" >> $GITHUB_OUTPUT
+            echo "⚠️ No Firebase service account - skipping the App Distribution upload"
+          fi
+
+      # ===================================================================
+      # Progress comment system
+      # ===================================================================
+      - name: Create the progress comment
+        id: progress_comment
+        if: github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const prNumber = parseInt('${{ github.event.client_payload.pr_number }}');
+            const runId = '${{ github.run_id }}';
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
+            const startTime = Date.now();
+            const firebaseAvailable = '${{ steps.firebase_check.outputs.available }}' === 'true';
+
+            const rows = [
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.in_progress')} | - |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.waiting')} | - |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.waiting')} | - |`,
+            ];
+            if (firebaseAvailable) {
+              rows.push(`| 🔥 Firebase App Distribution | ${t('test_apk.status.waiting')} | - |`);
+            }
+
+            const body = [
+              t('test_apk.heading.in_progress'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              ...rows,
+              '',
+              t('test_apk.live_log', { url: runUrl })
+            ].join('\n');
+
+            const { data: comment } = await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              body: body
+            });
+
+            console.log(`✅ Progress comment created (ID: ${comment.id})`);
+            core.setOutput('comment_id', comment.id.toString());
+            core.setOutput('start_time', startTime.toString());
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref }}
+
+      - name: Pull latest changes
+        env:
+          BRANCH_NAME: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref_name }}
+        run: |
+          echo "🌿 Branch: $BRANCH_NAME"
+          git pull origin "$BRANCH_NAME" || echo "⚠️ Pull failed (the branch may already be up to date)"
+
+      # Extract the issue number from the branch name and fetch issue info via the GitHub API
+      - name: Read issue information from the branch name
+        id: issue_info
+        env:
+          # The branch name comes via env, never inlined in the script source (#646)
+          DISPATCH_BRANCH: ${{ github.event.client_payload.branch_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          # For repository_dispatch, take the branch name from client_payload
+          if [ "${{ github.event_name }}" == "repository_dispatch" ]; then
+            BRANCH_NAME="$DISPATCH_BRANCH"
+            ISSUE_NUMBER="${{ github.event.client_payload.issue_number }}"
+          else
+            BRANCH_NAME="$REF_NAME"
+            # Extract the issue number from the branch name (#387 format)
+            # Use the **first** `#number` in the branch name. A greedy match (`.*#`) caught the last number when the title had another `#`.
+            ISSUE_NUMBER=$(echo "$BRANCH_NAME" | sed -n 's/^[^#]*#\([0-9][0-9]*\).*/\1/p')
+          fi
+
+          echo "🌿 Branch: $BRANCH_NAME"
+          echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
+
+          if [ -z "$ISSUE_NUMBER" ]; then
+            echo "⚠️ No issue number found in the branch name."
+            echo "issue_url=" >> $GITHUB_OUTPUT
+            echo "issue_title=" >> $GITHUB_OUTPUT
+            echo "issue_number=" >> $GITHUB_OUTPUT
+          else
+            echo "✅ Issue number: #$ISSUE_NUMBER"
+            ISSUE_URL="https://github.com/${{ github.repository }}/issues/$ISSUE_NUMBER"
+            echo "issue_url=$ISSUE_URL" >> $GITHUB_OUTPUT
+            echo "issue_number=$ISSUE_NUMBER" >> $GITHUB_OUTPUT
+
+            # Fetch issue info via the GitHub API
+            echo "🔍 Reading the issue through the GitHub API..."
+            ISSUE_RESPONSE=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              "https://api.github.com/repos/${{ github.repository }}/issues/$ISSUE_NUMBER")
+
+            ISSUE_TITLE=$(echo "$ISSUE_RESPONSE" | jq -r '.title // "No issue info"')
+            ISSUE_STATE=$(echo "$ISSUE_RESPONSE" | jq -r '.state // "unknown"')
+
+            if [ "$ISSUE_TITLE" = "null" ] || [ "$ISSUE_TITLE" = "No issue info" ]; then
+              echo "⚠️ Issue #$ISSUE_NUMBER was not found."
+              echo "issue_title=" >> $GITHUB_OUTPUT
+            else
+              echo "📋 Issue title: $ISSUE_TITLE"
+              echo "📌 Issue state: $ISSUE_STATE"
+              echo "issue_title=$ISSUE_TITLE" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      # Make the version script executable
+      - name: Make the version script executable
+        working-directory: ${{ github.workspace }}   # repo-root assets (.github/scripts, version.yml) are relative to the repo root, not APP_ROOT
+        run: chmod +x ./.github/scripts/version_manager.sh
+
+      # The build number is decided only in build_number.py (time-based, increases monotonically by the second)
+      - name: Decide the build number
+        id: build_no
+        working-directory: ${{ github.workspace }}   # build_number.py is a repo-root asset
+        run: python3 .github/scripts/build_number.py next
+
+      # Decision scripts come from the default branch (#1006): a branch that has not merged it yet carries
+      # an old ios_release.py that rejects new options, which broke or skipped the version check.
+      - name: Load default-branch scripts
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch --depth=1 origin "$BASE_BRANCH"
+          mkdir -p "$RUNNER_TEMP/ci-scripts"
+          git archive "origin/$BASE_BRANCH" .github/scripts | tar -x -C "$RUNNER_TEMP/ci-scripts"
+          echo "CI_SCRIPTS_DIR=$RUNNER_TEMP/ci-scripts/.github/scripts" >> "$GITHUB_ENV"
+          # Default-branch version for the stale-branch warning (empty = no warning). The catalog checkout is deleted by now.
+          BASE_VERSION=$(git show "origin/$BASE_BRANCH:version.yml" 2>/dev/null \
+            | sed -n 's/^version:[[:space:]]*"\{0,1\}\([0-9][0-9.]*\)"\{0,1\}.*/\1/p' | head -n 1) || true
+          echo "BASE_VERSION=$BASE_VERSION" >> "$GITHUB_ENV"
+
+      # Closed-version and stale-branch checks happen in one place, ios_release.py, as for iOS test builds (the same commit gives both platforms the same version, #1006)
+      # If App Store Connect lookup fails (no key, bundle ID, etc.), proceed with the version.yml version
+      - name: Decide the test build version
+        id: test_version
+        # repo-root assets (.github/scripts, version.yml) are relative to the repo root, not APP_ROOT
+        working-directory: ${{ github.workspace }}
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          APP_IDENTIFIER: ${{ secrets.IOS_BUNDLE_ID || vars.IOS_BUNDLE_ID }}
+        run: |
+          VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          # Scripts: default branch copy (previous step), else the branch's own. A script that does not know
+          # --base-version is run again without it; if that fails too, keep the version.yml version.
+          SCRIPTS_DIR="${CI_SCRIPTS_DIR:-.github/scripts}"
+          precheck() { python3 "$SCRIPTS_DIR/ios_release.py" precheck-version --mode test \
+            --version "$VERSION" --bundle-id "$APP_IDENTIFIER" "$@"; }
+          precheck --base-version "${BASE_VERSION:-}" || precheck || {
+            echo "::warning::Version precheck failed, continuing with the version.yml version"
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"; }
+
+      # Build the build info
+      - name: Collect build information
+        working-directory: ${{ github.workspace }}   # repo-root assets (.github/scripts, version.yml) are relative to the repo root, not APP_ROOT
+        id: build_info
+        run: |
+          # Version decided by the previous step (test_version) — empty means the version_manager.sh value (same as the production workflow)
+          VERSION="${{ steps.test_version.outputs.version }}"
+          [ -z "$VERSION" ] && VERSION=$(./.github/scripts/version_manager.sh get | tail -n 1)
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+          # The repository_dispatch context commit is from the default branch, so read the HEAD actually built
+          COMMIT_SHA=$(git rev-parse HEAD)
+          COMMIT_SHORT=$(echo "$COMMIT_SHA" | cut -c1-7)
+          BUILD_NUMBER="${{ steps.build_no.outputs.build_number }}"
+          BUILD_DATE=$(date '+%Y-%m-%d %H:%M:%S')
+
+          # For repository_dispatch events, receive the PR number for progress comments (unrelated to the build number)
+          if [ "${{ github.event_name }}" == "repository_dispatch" ]; then
+            PR_NUMBER="${{ github.event.client_payload.pr_number }}"
+            echo "📋 repository_dispatch event"
+            echo "  PR number: #$PR_NUMBER"
+          else
+            PR_NUMBER=""
+            echo "📋 workflow_dispatch event"
+          fi
+
+          echo "commit_hash=$COMMIT_SHORT" >> $GITHUB_OUTPUT
+          echo "commit_sha=$COMMIT_SHA" >> $GITHUB_OUTPUT
+          echo "build_number=$BUILD_NUMBER" >> $GITHUB_OUTPUT
+          echo "pr_number=$PR_NUMBER" >> $GITHUB_OUTPUT
+          echo "build_date=$BUILD_DATE" >> $GITHUB_OUTPUT
+
+          echo "📋 Build information:"
+          echo "  Build number: #$BUILD_NUMBER"
+          if [ -n "$PR_NUMBER" ]; then
+            echo "  PR number: #$PR_NUMBER"
+          fi
+          echo "  Commit: $COMMIT_SHORT"
+          echo "  Build date: $BUILD_DATE"
+
+      # Cancellation (#648): cancelled while the prep job that created the comment was running. The prep job has no needs, so it reads the ID from its own step output. This step must be after the later steps so a cancel at any point is caught.
+      - name: Update progress - cancelled (prepare job)
+        if: cancelled() && github.event_name == 'repository_dispatch' && steps.progress_comment.outputs.comment_id != ''
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          COMMENT_ID: ${{ steps.progress_comment.outputs.comment_id }}
+          START_TIME: ${{ steps.progress_comment.outputs.start_time }}
+          BRANCH_NAME: ${{ github.event.client_payload.branch_name }}
+          RUN_ID: ${{ github.run_id }}
+          FIREBASE_AVAILABLE: ${{ steps.firebase_check.outputs.available }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t, elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const commentId = parseInt(process.env.COMMENT_ID, 10);
+            const startTime = parseInt(process.env.START_TIME, 10);
+            const branchName = process.env.BRANCH_NAME;
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${process.env.RUN_ID}`;
+            const firebaseAvailable = process.env.FIREBASE_AVAILABLE === 'true';
+            // Do not overwrite a comment whose final state was already written by the success/failure step
+            const { data: current } = await github.rest.issues.getComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId
+            });
+            if (!(current.body || '').startsWith(t('test_apk.heading.in_progress'))) {
+              console.log('The comment already shows a final state, skipping the cancel update');
+              return;
+            }
+
+            let duration = '-';
+            if (!Number.isNaN(startTime)) {
+              const elapsed = Date.now() - startTime;
+              const minutes = Math.floor(elapsed / 60000);
+              const seconds = Math.floor((elapsed % 60000) / 1000);
+              duration = formatElapsed(minutes, seconds);
+            }
+
+            const body = [
+              t('test_apk.heading.cancelled'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.cancelled')} | - |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.cancelled')} | - |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.cancelled')} | - |`,
+              ...(firebaseAvailable ? [`| 🔥 Firebase App Distribution | ${t('test_apk.status.cancelled')} | - |`] : []),
+              '',
+              t('test_apk.cancelled.details', { branch: branchName, duration, url: runUrl })
+            ].join('\n');
+
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              body: body
+            });
+
+            console.log('🚫 Progress updated: cancelled');
+
+  build-android-test:
+    name: Build Android test APK
+    runs-on: ubuntu-latest
+    needs: prepare-test-build
+
+    defaults:
+      run:
+        working-directory: ${{ env.APP_ROOT }}
+    steps:
+      # Comment text follows the repo language (version.yml options.language) (#769).
+      # Fetch only the catalog as a module in $RUNNER_TEMP and delete the fetched folder (so it does not clash with the later checkout)
+      # Fetched from the default branch — the merge ref of a PR closed event may already be gone
+      - name: Check out the message catalog
+        continue-on-error: true
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            .github/scripts/i18n
+            version.yml
+          sparse-checkout-cone-mode: false
+          path: .projectops-messages
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Load comment messages
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 .projectops-messages/.github/scripts/i18n/messages.py js test_apk. comment. test_build. \
+            --version-yml .projectops-messages/version.yml > "$RUNNER_TEMP/projectops-messages.cjs" \
+            || { echo "::warning::Message catalog not found, comments show message keys"
+                 echo 'module.exports = { t: (k) => k, elapsed: (m, s) => (m > 0 ? `${m}m ${s}s` : `${s}s`), lang: "en" };' > "$RUNNER_TEMP/projectops-messages.cjs"; }
+          rm -rf .projectops-messages
+
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          # Check out the SHA pinned by the prep job. Checking out by branch name would mix in commits pushed meanwhile,
+          # and the commit shown in the comment and build-info would differ from the code built, so no pull either.
+          ref: ${{ needs.prepare-test-build.outputs.commit_sha }}
+
+      - name: Create .env file
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_FILE || secrets.ENV }}
+        run: |
+          printf '%s\n' "$ENV_CONTENT" > ${{ env.ENV_FILE_PATH }}
+          echo "✅ ${{ env.ENV_FILE_PATH }} file created"
+
+      # Build profile — runtime (.env) and compile time (dart-define) decided in one place (#603)
+      #
+      # Previously only .env was edited and dart-defines were written separately in the build command. So
+      # **the build passed with only one side applied** — .env had the dev flag, but the installed app
+      # had no debugging tools. The log alone could not show it.
+      #
+      # Repos without the config (.github/config/build-profile.json) are left untouched.
+      - name: Apply build profile (test)
+        id: build_profile
+        run: |
+          python3 "${{ github.workspace }}/.github/scripts/apply_build_profile.py" \
+            test "${{ env.ENV_FILE_PATH }}" \
+            --config "${{ github.workspace }}/.github/config/build-profile.json"
+
+      - name: Setup Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p android/keystore
+          echo "$KEYSTORE_BASE64" | base64 -d > android/keystore/key.jks
+          echo "✅ Release keystore created"
+          ls -la android/keystore/
+
+      - name: Create key.properties
+        env:
+          STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          cat << EOF | sed -E 's/^ {10}//' > android/key.properties
+          storeFile=keystore/key.jks
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+          echo "✅ key.properties created"
+
+      # Written only when the Secret exists — otherwise the committed file stays, and if needed but missing the cause goes to ::error (#785)
+      - name: Create google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/firebase_config_files.py" restore --platform android --app-root .
+
+      # Set up Flutter
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ vars.FLUTTER_VERSION || env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Verify Flutter version
+        run: |
+          echo "✅ Flutter setup completed"
+          flutter --version
+
+      # Flutter and Gradle cache
+      - name: Cache Flutter dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: ${{ runner.os }}-flutter-pub-
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/build.gradle', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # Install project dependencies
+      - name: Install dependencies
+        run: |
+          flutter pub get
+          echo "✅ Dependencies installed"
+
+      # Set up Gradle
+      - name: Setup Gradle
+        working-directory: ${{ env.APP_ROOT }}/android
+        run: |
+          # Flutter's default .gitignore excludes gradlew, so it may be missing in a CI checkout.
+          # flutter build uses its own Gradle, so the build proceeds without it.
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            echo "✅ Gradle wrapper permissions set"
+          else
+            echo "ℹ️ No gradlew - using the Gradle bundled with Flutter"
+          fi
+
+      # Set up Java
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ vars.JAVA_VERSION || env.JAVA_VERSION }}
+
+      - name: Verify Java version
+        run: |
+          echo "✅ Java setup completed"
+          java -version
+
+      # Set up Ruby
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
+        with:
+          ruby-version: "3.4"  # newest 3.4.x for the runner image; 3.4.1 has no ubuntu-26.04 build
+          bundler-cache: true
+
+      - name: Verify Ruby version
+        run: |
+          echo "✅ Ruby setup completed"
+          ruby -v
+
+      # Install Fastlane (with Bundler - avoids gem conflicts)
+      - name: Install Fastlane
+        working-directory: ${{ env.APP_ROOT }}/android
+        run: |
+          # multi_json: works around an upstream bug where a google-apis transitive dependency is undeclared (missing in gemspec → Gem::LoadError)
+          printf 'source "https://rubygems.org"\ngem "fastlane"\ngem "multi_json"\n' > Gemfile
+          bundle install
+          echo "✅ Fastlane installed (Bundler)"
+          bundle exec fastlane --version
+
+      # Progress - preparation done
+      - name: Progress - prepare done
+        id: progress_step1
+        if: github.event_name == 'repository_dispatch' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t, elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const commentId = parseInt('${{ needs.prepare-test-build.outputs.progress_comment_id }}');
+            const startTime = parseInt('${{ needs.prepare-test-build.outputs.progress_start_time }}');
+            const runId = '${{ github.run_id }}';
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
+
+            const now = Date.now();
+            const elapsed = Math.round((now - startTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            const elapsedStr = formatElapsed(minutes, seconds);
+            const firebaseAvailable = '${{ needs.prepare-test-build.outputs.firebase_available }}' === 'true';
+
+            const rows = [
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.done')} | ${elapsedStr} |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.in_progress')} | - |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.waiting')} | - |`,
+            ];
+            if (firebaseAvailable) {
+              rows.push(`| 🔥 Firebase App Distribution | ${t('test_apk.status.waiting')} | - |`);
+            }
+
+            const body = [
+              t('test_apk.heading.in_progress'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              ...rows,
+              '',
+              t('test_apk.live_log', { url: runUrl })
+            ].join('\n');
+
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              body: body
+            });
+
+            console.log(`✅ Progress updated: prepare done (${elapsedStr})`);
+            core.setOutput('elapsed', elapsedStr);
+            core.setOutput('end_time', now.toString());
+
+      - name: Generate APK filename
+        id: apk_filename
+        env:
+          # Issue titles can contain quotes or $(...), so pass via env (#646)
+          ISSUE_TITLE: ${{ needs.prepare-test-build.outputs.issue_title }}
+        run: |
+          REPO_NAME="${{ github.event.repository.name }}"
+          COMMIT_SHORT="${{ needs.prepare-test-build.outputs.commit_hash }}"
+          BUILD_NUMBER="${{ needs.prepare-test-build.outputs.build_number }}"
+          ISSUE_NUMBER="${{ needs.prepare-test-build.outputs.issue_number }}"
+
+          # Clean up the issue title
+          CLEAN_TITLE=""
+          if [ -n "$ISSUE_TITLE" ]; then
+            CLEAN_TITLE="$ISSUE_TITLE"
+            # 1. Remove emoji (Unicode emoji ranges)
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/[\xF0\x9F][\x80-\xBF][\x80-\xBF][\x80-\xBF]//g; s/[\xE2\x9C\xE2\x9A\xE2\xAD\xE2\x9D\xE2\x99\xE2\x98\xE2\x9E\xE2\xAC\xE2\xAB\xE2\xAC][\x80-\xBF][\x80-\xBF]//g; s/[\xE2\x80\x8D]//g; s/\xEF\xB8\x8F//g; s/\xE2\x83\xA3//g')
+            # 2. Remove bracket tags [xxx]
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/\[[^]]*\]//g')
+            # 3. Trim leading/trailing spaces
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+            # 4. Spaces → _
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/[[:space:]]/_/g')
+            # 5. Remove characters unsafe for file systems
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/[#\/\\:*?"<>|]//g')
+            # 6. Collapse repeated underscores
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/__*/_/g; s/^_//; s/_$//')
+            # 7. Limit to 30 characters
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | cut -c1-30)
+            # 8. Remove trailing underscores
+            CLEAN_TITLE=$(echo "$CLEAN_TITLE" | sed 's/_$//')
+          fi
+
+          # Assemble the file name
+          if [ -n "$ISSUE_NUMBER" ] && [ -n "$CLEAN_TITLE" ]; then
+            APK_NAME="${REPO_NAME}-${ISSUE_NUMBER}-${BUILD_NUMBER}-${CLEAN_TITLE}-${COMMIT_SHORT}.apk"
+          elif [ -n "$ISSUE_NUMBER" ]; then
+            APK_NAME="${REPO_NAME}-${ISSUE_NUMBER}-${BUILD_NUMBER}-${COMMIT_SHORT}.apk"
+          else
+            APK_NAME="${REPO_NAME}-${BUILD_NUMBER}-${COMMIT_SHORT}.apk"
+          fi
+
+          # Artifact name (without extension)
+          ARTIFACT_NAME="${APK_NAME%.apk}"
+          echo "artifact_name=$ARTIFACT_NAME" >> $GITHUB_OUTPUT
+          echo "apk_name=$APK_NAME" >> $GITHUB_OUTPUT
+          echo "📦 APK file name: $APK_NAME"
+
+      - name: Set test build version
+        run: |
+          VERSION="${{ needs.prepare-test-build.outputs.version }}"
+          BUILD_NUMBER="${{ needs.prepare-test-build.outputs.build_number }}"
+          echo "📋 Test build version: ${VERSION}+${BUILD_NUMBER}"
+          sed -i "s/^version: .*/version: ${VERSION}+${BUILD_NUMBER}/" pubspec.yaml
+          echo "✅ pubspec.yaml version updated:"
+          grep "^version:" pubspec.yaml
+
+      # APK build (Fastlane or direct build)
+      - name: Build APK
+        run: |
+          # The Fastfile installed by the wizard has no `build` lane (#601).
+          # What exists: build_aab, deploy_internal, promote_internal_to_production, validate
+          # So calling it blindly dies with "Could not find lane".
+          # Use build if a hand-made Fastfile has it, otherwise build with flutter.
+          BUILD_FLAGS="${{ steps.build_profile.outputs.build_flags }}"
+          if [ -f "android/fastlane/Fastfile" ] \
+             && grep -qE '^[[:space:]]*lane[[:space:]]*:build([[:space:]]|$)' android/fastlane/Fastfile; then
+            # A fastlane lane builds its own build command — there is no place to pass dart-defines here.
+            # Dropping them silently would bring back the exact incident this step fixes ("only one side applied").
+            if [ -n "$BUILD_FLAGS" ]; then
+              echo "::error::The build profile sets compile-time flags, but the build would run through the fastlane build lane."
+              echo "::error::Change the Fastfile so the lane passes \$BUILD_FLAGS to flutter build, or remove the build lane to build with Flutter directly."
+              exit 1
+            fi
+            echo "📦 Building with the fastlane build lane..."
+            # Wrap in a subshell — a leaking cd would run later commands in the wrong place
+            ( cd android && bundle exec fastlane build --verbose )
+          else
+            echo "📦 Building with Flutter directly... ${BUILD_FLAGS:+(flags: $BUILD_FLAGS)}"
+            # shellcheck disable=SC2086  # flags must split on spaces
+            flutter build apk --release $BUILD_FLAGS
+          fi
+          ls -la ./build/app/outputs/flutter-apk/ || true
+          echo "✅ APK built"
+
+      # Rename and prepare the APK file
+      - name: Rename and Prepare APK
+        run: |
+          mkdir -p ./android/app/build/outputs/apk/release/
+          APK_NAME="${{ steps.apk_filename.outputs.apk_name }}"
+          mv ./build/app/outputs/flutter-apk/app-release.apk ./android/app/build/outputs/apk/release/${APK_NAME}
+          echo "✅ APK renamed to ${APK_NAME}"
+          ls -la ./android/app/build/outputs/apk/release/
+
+          # Check the APK file size
+          APK_SIZE=$(stat -c%s "./android/app/build/outputs/apk/release/${APK_NAME}" 2>/dev/null || stat -f%z "./android/app/build/outputs/apk/release/${APK_NAME}" 2>/dev/null || echo "0")
+          APK_SIZE_MB=$(echo "scale=2; $APK_SIZE / 1024 / 1024" | bc)
+          echo "📦 APK size: ${APK_SIZE_MB}MB"
+
+          # Check the artifact size limit (500MB)
+          if [ "$APK_SIZE" -gt 524288000 ]; then
+            echo "⚠️ Warning: the APK is larger than 500MB (${APK_SIZE_MB}MB)"
+          else
+            echo "✅ The APK fits the artifact limit (${APK_SIZE_MB}MB / 500MB)"
+          fi
+
+      # Progress - APK build done
+      - name: Progress - APK build done
+        id: progress_step2
+        if: github.event_name == 'repository_dispatch' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t, elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const commentId = parseInt('${{ needs.prepare-test-build.outputs.progress_comment_id }}');
+            const step1EndTime = parseInt('${{ steps.progress_step1.outputs.end_time }}');
+            const step1Elapsed = '${{ steps.progress_step1.outputs.elapsed }}';
+            const runId = '${{ github.run_id }}';
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
+
+            const now = Date.now();
+            const elapsed = Math.round((now - step1EndTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            const elapsedStr = formatElapsed(minutes, seconds);
+            const firebaseAvailable = '${{ needs.prepare-test-build.outputs.firebase_available }}' === 'true';
+
+            const rows = [
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.done')} | ${step1Elapsed || '-'} |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.done')} | ${elapsedStr} |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.in_progress')} | - |`,
+            ];
+            if (firebaseAvailable) {
+              rows.push(`| 🔥 Firebase App Distribution | ${t('test_apk.status.waiting')} | - |`);
+            }
+
+            const body = [
+              t('test_apk.heading.in_progress'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              ...rows,
+              '',
+              t('test_apk.live_log', { url: runUrl })
+            ].join('\n');
+
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              body: body
+            });
+
+            console.log(`✅ Progress updated: APK build done (${elapsedStr})`);
+            core.setOutput('elapsed', elapsedStr);
+            core.setOutput('end_time', now.toString());
+
+      # Create the build info file
+      - name: Create build info file
+        # ⚠️ No heredoc here (#597).
+        #    The terminator of `<< EOF` must be at **column 0**, but inside an if block it gets indented.
+        #    Then the shell cannot find it, reads to the end of the script and dies with `syntax error: unexpected
+        #    end of file`. Switching to `<<-` allows only tabs, so it does not help.
+        #    (The accompanying `sed -E 's/^ {10}//'` did nothing either — YAML's `run: |`
+        #     already strips the common indentation.)
+        env:
+          # Inlining the issue title in shell source breaks the string or runs commands
+          # when it contains double quotes or $(...). Pass it as a value and read "$VAR".
+          BUILD_NUMBER: ${{ needs.prepare-test-build.outputs.build_number }}
+          PR_NUMBER: ${{ needs.prepare-test-build.outputs.pr_number }}
+          COMMIT_SHORT: ${{ needs.prepare-test-build.outputs.commit_hash }}
+          ISSUE_NUMBER: ${{ needs.prepare-test-build.outputs.issue_number }}
+          ISSUE_TITLE: ${{ needs.prepare-test-build.outputs.issue_title }}
+          ISSUE_URL: ${{ needs.prepare-test-build.outputs.issue_url }}
+          BUILD_BRANCH: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref_name }}
+        run: |
+          BRANCH_NAME="$BUILD_BRANCH"
+          COMMIT_SHA="${{ needs.prepare-test-build.outputs.commit_sha }}"
+          BUILD_DATE=$(date '+%Y-%m-%d %H:%M:%S')
+          # The text follows the repo language (#769). The catalog is relative to the repo root, so look it up there
+          msg() { (cd "$GITHUB_WORKSPACE" && python3 .github/scripts/i18n/messages.py get "$@" 2>/dev/null); }
+
+          {
+            msg test_apk.build_info.title; echo
+            echo ""
+            msg test_apk.build_info.build_number --var build_number="$BUILD_NUMBER"; echo
+          } > build-info.txt
+
+          if [ -n "$PR_NUMBER" ]; then
+            { msg test_apk.build_info.pr_number --var pr_number="$PR_NUMBER"; echo; } >> build-info.txt
+          fi
+
+          {
+            msg test_apk.build_info.branch --var branch="$BRANCH_NAME"; echo
+            msg test_apk.build_info.commit --var commit="$COMMIT_SHORT"; echo
+            msg test_apk.build_info.full_sha --var sha="$COMMIT_SHA"; echo
+            msg test_apk.build_info.date --var date="$BUILD_DATE"; echo
+            echo ""
+          } >> build-info.txt
+
+          # Add issue info if present
+          if [ -n "$ISSUE_NUMBER" ]; then
+            {
+              msg test_apk.build_info.related_issue; echo
+              echo "- #$ISSUE_NUMBER: $ISSUE_TITLE"
+              echo "- URL: $ISSUE_URL"
+              echo ""
+            } >> build-info.txt
+          fi
+
+          echo "📋 Build info file created:"
+          cat build-info.txt
+
+      # Create the build metadata file (for the comment workflow)
+      - name: Create build metadata file
+        env:
+          BUILD_BRANCH: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref_name }}
+        run: |
+          cat << EOF | sed -E 's/^ {10}//' > build-metadata.json
+          {
+            "pr_number": "${{ needs.prepare-test-build.outputs.pr_number }}",
+            "build_number": "${{ needs.prepare-test-build.outputs.build_number }}",
+            "issue_number": "${{ needs.prepare-test-build.outputs.issue_number }}",
+            "branch_name": "$BUILD_BRANCH"
+          }
+          EOF
+          cat build-metadata.json
+
+      # Upload the APK and build info as artifacts (with the branch name)
+      - name: Upload APK and build info as Artifact
+        id: upload_artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk_filename.outputs.artifact_name }}
+          # Artifact actions ignore defaults and always use the repo root, so the APP_ROOT prefix is needed
+          path: |
+            ${{ env.APP_ROOT }}/android/app/build/outputs/apk/release/*.apk
+            ${{ env.APP_ROOT }}/build-info.txt
+            build-metadata.json
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Record artifact upload time
+        id: artifact_time
+        if: github.event_name == 'repository_dispatch' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const step2EndTime = parseInt('${{ steps.progress_step2.outputs.end_time }}');
+            const now = Date.now();
+            const elapsed = Math.round((now - step2EndTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            const elapsedStr = formatElapsed(minutes, seconds);
+            core.setOutput('elapsed', elapsedStr);
+            core.setOutput('end_time', now.toString());
+
+      # Firebase App Distribution upload (only when the secret exists)
+      - name: Setup Firebase credentials file
+        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        env:
+          FIREBASE_SA_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 }}
+        run: |
+          echo "$FIREBASE_SA_BASE64" | base64 --decode > firebase-service-account.json
+          echo "✅ Firebase service account JSON file created"
+
+      # Tester notes: one layout for every test build, in the repo language.
+      # The script comes from the default branch so branches that have not merged it yet get the same notes;
+      # if it cannot run, a fixed English header is used and the upload still happens
+      - name: Compose Firebase release notes
+        id: firebase_notes
+        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        working-directory: ${{ github.workspace }}
+        env:
+          BUILD_NUMBER: ${{ needs.prepare-test-build.outputs.build_number }}
+          VERSION: ${{ needs.prepare-test-build.outputs.version }}
+          BRANCH_NAME: ${{ needs.prepare-test-build.outputs.branch_name }}
+          COMMIT_SHA: ${{ needs.prepare-test-build.outputs.commit_sha }}
+          ISSUE_NUMBER: ${{ needs.prepare-test-build.outputs.issue_number }}
+          ISSUE_TITLE: ${{ needs.prepare-test-build.outputs.issue_title }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          NOTES_FILE="$RUNNER_TEMP/firebase-release-notes.txt"
+          NOTES_SCRIPTS="$RUNNER_TEMP/notes-scripts"
+          mkdir -p "$NOTES_SCRIPTS"
+          git archive "origin/$BASE_BRANCH" .github/scripts 2>/dev/null | tar -x -C "$NOTES_SCRIPTS" 2>/dev/null || true
+          NOTES_SCRIPT="$NOTES_SCRIPTS/.github/scripts/test_build_notes.py"
+          [ -f "$NOTES_SCRIPT" ] || NOTES_SCRIPT=".github/scripts/test_build_notes.py"
+          python3 "$NOTES_SCRIPT" write --target firebase --output "$NOTES_FILE" \
+            --branch "$BRANCH_NAME" --commit "$COMMIT_SHA" --build-number "$BUILD_NUMBER" --version "$VERSION" \
+            --issue-number "$ISSUE_NUMBER" --issue-title "$ISSUE_TITLE" --default-branch "$BASE_BRANCH" || true
+          if [ ! -s "$NOTES_FILE" ]; then
+            printf 'Test build #%s\nBranch: %s\nCommit: %s\n' "$BUILD_NUMBER" "$BRANCH_NAME" "${COMMIT_SHA:0:7}" > "$NOTES_FILE"
+          fi
+          cat "$NOTES_FILE"
+          {
+            echo "notes<<__PROJECTOPS_NOTES__"
+            cat "$NOTES_FILE"
+            echo "__PROJECTOPS_NOTES__"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Firebase App Distribution
+        id: firebase_upload
+        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        continue-on-error: true
+        uses: wzieba/Firebase-Distribution-Github-Action@bd494989dd4bec0343f78adee87fe66e48279ad6 # v1
+        with:
+          appId: ${{ env.FIREBASE_APP_ID }}
+          # ⚠️ uses: actions ignore the job's defaults.working-directory
+          #    and always resolve paths from the repo root.
+          #    Credentials and the APK are created in APP_ROOT, so the prefix is needed.
+          serviceCredentialsFile: ${{ env.APP_ROOT }}/firebase-service-account.json
+          groups: ${{ env.FIREBASE_TESTER_GROUP }}
+          file: ${{ env.APP_ROOT }}/android/app/build/outputs/apk/release/${{ steps.apk_filename.outputs.apk_name }}
+          releaseNotes: ${{ steps.firebase_notes.outputs.notes }}
+
+      - name: Cleanup Firebase credentials
+        if: always() && needs.prepare-test-build.outputs.firebase_available == 'true'
+        run: rm -f firebase-service-account.json
+
+      - name: Firebase upload result
+        id: firebase_result
+        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        run: |
+          if [ "${{ steps.firebase_upload.outcome }}" == "success" ]; then
+            echo "status=success" >> $GITHUB_OUTPUT
+            echo "✅ Firebase App Distribution upload succeeded"
+          else
+            echo "status=failure" >> $GITHUB_OUTPUT
+            echo "❌ Firebase App Distribution upload failed - the APK artifact was uploaded"
+          fi
+
+      - name: Record Firebase upload time
+        id: firebase_time
+        if: needs.prepare-test-build.outputs.firebase_available == 'true' && github.event_name == 'repository_dispatch' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const artifactEndTime = parseInt('${{ steps.artifact_time.outputs.end_time }}');
+            const now = Date.now();
+            const elapsed = Math.round((now - artifactEndTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            const elapsedStr = formatElapsed(minutes, seconds);
+            core.setOutput('elapsed', elapsedStr);
+
+      # Final progress update - success
+      - name: Final progress update - success
+        if: success() && github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number != '' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        uses: actions/github-script@v7
+        env:
+          BRANCH_NAME: ${{ needs.prepare-test-build.outputs.branch_name }}
+          VERSION_CHANGED: ${{ needs.prepare-test-build.outputs.version_changed }}
+          VERSION_REASON: ${{ needs.prepare-test-build.outputs.version_reason }}
+          VERSION_STALE: ${{ needs.prepare-test-build.outputs.version_stale }}
+          VERSION_STALE_REASON: ${{ needs.prepare-test-build.outputs.version_stale_reason }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t, elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const commentId = parseInt('${{ needs.prepare-test-build.outputs.progress_comment_id }}');
+            const startTime = parseInt('${{ needs.prepare-test-build.outputs.progress_start_time }}');
+            const step1Elapsed = '${{ steps.progress_step1.outputs.elapsed }}';
+            const step2Elapsed = '${{ steps.progress_step2.outputs.elapsed }}';
+            const step3Elapsed = '${{ steps.artifact_time.outputs.elapsed }}';
+            const step4Elapsed = '${{ steps.firebase_time.outputs.elapsed }}';
+            const prNumber = parseInt('${{ github.event.client_payload.pr_number }}');
+            const buildNumber = '${{ needs.prepare-test-build.outputs.build_number }}';
+            const branchName = process.env.BRANCH_NAME;
+            const commitHash = '${{ needs.prepare-test-build.outputs.commit_hash }}';
+            const issueNumber = '${{ needs.prepare-test-build.outputs.issue_number }}';
+            const runId = '${{ github.run_id }}';
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
+
+            const artifactUrl = '${{ steps.upload_artifact.outputs.artifact-url }}' || `${runUrl}#artifacts`;
+
+            const now = Date.now();
+            const totalElapsed_s = Math.round((now - startTime) / 1000);
+            const totalMin = Math.floor(totalElapsed_s / 60);
+            const totalSec = totalElapsed_s % 60;
+            const totalElapsed = formatElapsed(totalMin, totalSec);
+
+            const firebaseAvailable = '${{ needs.prepare-test-build.outputs.firebase_available }}' === 'true';
+            const firebaseSuccess = '${{ steps.firebase_result.outputs.status }}' === 'success';
+
+            const lines = [
+              t('test_apk.heading.success'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.done')} | ${step1Elapsed || '-'} |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.done')} | ${step2Elapsed || '-'} |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.done')} | ${step3Elapsed || '-'} |`,
+            ];
+
+            if (firebaseAvailable) {
+              if (firebaseSuccess) {
+                lines.push(`| 🔥 Firebase App Distribution | ${t('test_apk.status.done')} | ${step4Elapsed || '-'} |`);
+              } else {
+                lines.push(`| 🔥 Firebase App Distribution | ${t('test_apk.status.failed')} | ${step4Elapsed || '-'} |`);
+              }
+            }
+
+            const version = '${{ needs.prepare-test-build.outputs.version }}';
+            // version-adjusted / stale-branch notes, kept on the final comments too
+            const versionNotes = [
+              ...(process.env.VERSION_CHANGED === 'true' ? ['', t('test_build.version_note', { reason: process.env.VERSION_REASON })] : []),
+              ...(process.env.VERSION_STALE === 'true' ? ['', t('test_build.stale_note', { reason: process.env.VERSION_STALE_REASON })] : []),
+            ];
+
+            lines.push(
+              '',
+              t('test_apk.success.result', {
+                version, build_number: buildNumber, branch: branchName, commit: commitHash, total: totalElapsed
+              }),
+              ...versionNotes,
+              '',
+            );
+
+            if (firebaseAvailable && firebaseSuccess) {
+              lines.push(t('test_apk.firebase.installable'));
+            } else if (firebaseAvailable && !firebaseSuccess) {
+              lines.push(t('test_apk.firebase.upload_failed'));
+            }
+
+            lines.push(
+              t('test_apk.artifact_download', { url: artifactUrl }),
+              t('test_apk.run_log', { url: runUrl })
+            );
+
+            const body = lines.join('\n');
+
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              body: body
+            });
+
+            console.log(`✅ Progress updated: build succeeded (total ${totalElapsed})`);
+
+            // If the PR has a linked issue different from the PR number, comment on the issue too
+            if (issueNumber && issueNumber !== '' && parseInt(issueNumber) !== prNumber) {
+              const issueLines = [
+                t('test_apk.issue_success.heading'),
+                '',
+                t('test_apk.issue.app_version', { version, build_number: buildNumber }),
+                ...versionNotes,
+                t('test_apk.issue.commit', { commit: commitHash }),
+                '',
+              ];
+
+              if (firebaseAvailable && firebaseSuccess) {
+                issueLines.push(t('test_apk.firebase.installable'));
+              } else if (firebaseAvailable && !firebaseSuccess) {
+                issueLines.push(t('test_apk.firebase.upload_failed'));
+              }
+
+              issueLines.push(t('test_apk.artifact_download', { url: artifactUrl }));
+
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: parseInt(issueNumber),
+                body: issueLines.join('\n')
+              });
+              console.log(`✅ Posted the build success comment on issue #${issueNumber} too`);
+            }
+
+      # Final progress update - failure
+      - name: Final progress update - failure
+        if: failure() && github.event_name == 'repository_dispatch' && github.event.client_payload.pr_number != '' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        uses: actions/github-script@v7
+        env:
+          BRANCH_NAME: ${{ needs.prepare-test-build.outputs.branch_name }}
+          VERSION_CHANGED: ${{ needs.prepare-test-build.outputs.version_changed }}
+          VERSION_REASON: ${{ needs.prepare-test-build.outputs.version_reason }}
+          VERSION_STALE: ${{ needs.prepare-test-build.outputs.version_stale }}
+          VERSION_STALE_REASON: ${{ needs.prepare-test-build.outputs.version_stale_reason }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t, elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const commentId = parseInt('${{ needs.prepare-test-build.outputs.progress_comment_id }}');
+            const startTime = parseInt('${{ needs.prepare-test-build.outputs.progress_start_time }}');
+            const step1EndTime = parseInt('${{ steps.progress_step1.outputs.end_time }}') || 0;
+            const step1Elapsed = '${{ steps.progress_step1.outputs.elapsed }}';
+            const prNumber = parseInt('${{ github.event.client_payload.pr_number }}');
+            const buildNumber = '${{ needs.prepare-test-build.outputs.build_number }}';
+            const version = '${{ needs.prepare-test-build.outputs.version }}';
+            // version-adjusted / stale-branch notes, kept on the final comments too
+            const versionNotes = [
+              ...(process.env.VERSION_CHANGED === 'true' ? ['', t('test_build.version_note', { reason: process.env.VERSION_REASON })] : []),
+              ...(process.env.VERSION_STALE === 'true' ? ['', t('test_build.stale_note', { reason: process.env.VERSION_STALE_REASON })] : []),
+            ];
+            const branchName = process.env.BRANCH_NAME;
+            const issueNumber = '${{ needs.prepare-test-build.outputs.issue_number }}';
+            const runId = '${{ github.run_id }}';
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
+
+            const now = Date.now();
+
+            let step2ElapsedStr = '-';
+            if (step1EndTime > 0) {
+              const step2_s = Math.round((now - step1EndTime) / 1000);
+              const s2Min = Math.floor(step2_s / 60);
+              const s2Sec = step2_s % 60;
+              step2ElapsedStr = formatElapsed(s2Min, s2Sec);
+            }
+
+            const total_s = Math.round((now - startTime) / 1000);
+            const tMin = Math.floor(total_s / 60);
+            const tSec = total_s % 60;
+            const totalElapsed = formatElapsed(tMin, tSec);
+
+            const firebaseAvailable = '${{ needs.prepare-test-build.outputs.firebase_available }}' === 'true';
+
+            const rows = [
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.done')} | ${step1Elapsed || '-'} |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.failed')} | ${step2ElapsedStr} |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.skipped')} | - |`,
+            ];
+            if (firebaseAvailable) {
+              rows.push(`| 🔥 Firebase App Distribution | ${t('test_apk.status.skipped')} | - |`);
+            }
+
+            const body = [
+              t('test_apk.heading.failure'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              ...rows,
+              '',
+              t('test_apk.failure.details', {
+                version, build_number: buildNumber, branch: branchName, total: totalElapsed, url: runUrl
+              }),
+              ...versionNotes
+            ].join('\n');
+
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              body: body
+            });
+
+            console.log(`❌ Progress updated: build failed (${totalElapsed})`);
+
+            if (issueNumber && issueNumber !== '' && parseInt(issueNumber) !== prNumber) {
+              const issueBody = [t('test_apk.issue_failure.body', { version, build_number: buildNumber, url: runUrl }), ...versionNotes].join('\n');
+
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: parseInt(issueNumber),
+                body: issueBody
+              });
+              console.log(`❌ Posted the build failure comment on issue #${issueNumber} too`);
+            }
+
+      # Console notice
+      - name: Notify Build Success
+        if: success()
+        env:
+          BUILD_BRANCH: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.branch_name || github.ref_name }}
+        run: |
+          echo "✅ Android test APK build succeeded!"
+          echo "Build number: ${{ needs.prepare-test-build.outputs.build_number }}"
+          if [ -n "${{ needs.prepare-test-build.outputs.pr_number }}" ]; then
+            echo "PR number: ${{ needs.prepare-test-build.outputs.pr_number }}"
+          fi
+          echo "Branch: $BUILD_BRANCH"
+          echo "Commit: ${{ needs.prepare-test-build.outputs.commit_hash }}"
+          if [ -n "${{ needs.prepare-test-build.outputs.issue_url }}" ]; then
+            echo "Related issue: ${{ needs.prepare-test-build.outputs.issue_url }}"
+          fi
+          echo ""
+          echo "📦 Download the APK from the artifact."
+
+      - name: Notify on Failure
+        if: failure()
+        run: |
+          echo "❌ Android test APK build failed!"
+          echo "Check the log."
+
+      # Cancellation (#648): cancelled while the build job runs. success()/failure() steps do not run on cancel, so this step is the only cleanup path. The prep job already finished, so prep is marked done.
+      - name: Update progress - cancelled (build job)
+        if: cancelled() && github.event_name == 'repository_dispatch' && needs.prepare-test-build.outputs.progress_comment_id != ''
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          COMMENT_ID: ${{ needs.prepare-test-build.outputs.progress_comment_id }}
+          START_TIME: ${{ needs.prepare-test-build.outputs.progress_start_time }}
+          BRANCH_NAME: ${{ needs.prepare-test-build.outputs.branch_name }}
+          RUN_ID: ${{ github.run_id }}
+          STEP1_ELAPSED: ${{ steps.progress_step1.outputs.elapsed }}
+          FIREBASE_AVAILABLE: ${{ needs.prepare-test-build.outputs.firebase_available }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { t, elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
+            const commentId = parseInt(process.env.COMMENT_ID, 10);
+            const startTime = parseInt(process.env.START_TIME, 10);
+            const branchName = process.env.BRANCH_NAME;
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${process.env.RUN_ID}`;
+            const step1Elapsed = process.env.STEP1_ELAPSED;
+            const firebaseAvailable = process.env.FIREBASE_AVAILABLE === 'true';
+            // Do not overwrite a comment whose final state was already written by the success/failure step
+            const { data: current } = await github.rest.issues.getComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId
+            });
+            if (!(current.body || '').startsWith(t('test_apk.heading.in_progress'))) {
+              console.log('The comment already shows a final state, skipping the cancel update');
+              return;
+            }
+
+            let duration = '-';
+            if (!Number.isNaN(startTime)) {
+              const elapsed = Date.now() - startTime;
+              const minutes = Math.floor(elapsed / 60000);
+              const seconds = Math.floor((elapsed % 60000) / 1000);
+              duration = formatElapsed(minutes, seconds);
+            }
+
+            const body = [
+              t('test_apk.heading.cancelled'),
+              '',
+              t('test_apk.table.header'),
+              '|------|------|----------|',
+              `| ${t('test_apk.stage.prepare')} | ${t('test_apk.status.done')} | ${step1Elapsed || '-'} |`,
+              `| ${t('test_apk.stage.build')} | ${t('test_apk.status.cancelled')} | - |`,
+              `| ${t('test_apk.stage.artifact')} | ${t('test_apk.status.cancelled')} | - |`,
+              ...(firebaseAvailable ? [`| 🔥 Firebase App Distribution | ${t('test_apk.status.cancelled')} | - |`] : []),
+              '',
+              t('test_apk.cancelled.details', { branch: branchName, duration, url: runUrl })
+            ].join('\n');
+
+            await github.rest.issues.updateComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              comment_id: commentId,
+              body: body
+            });
+
+            console.log('🚫 Progress updated: cancelled');
