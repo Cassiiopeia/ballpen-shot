@@ -1,0 +1,32 @@
+{
+  "metadata": {
+    "lastUpdated": "2026-12-01T15:14:18Z",
+    "currentVersion": "0.1.1",
+    "projectType": "flutter",
+    "projectTypes": [
+      "flutter"
+    ],
+    "totalReleases": 1
+  },
+  "releases": [
+    {
+      "version": "0.1.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-01",
+      "pr_number": 1,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 웹에서 영상 위를 클릭해 공 위치를 찍을 수 있게 수정했습니다.",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "웹에서 영상 위를 클릭해 공 위치를 찍을 수 있게 수정했습니다."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    }
+  ]
+}
