@@ -20,7 +20,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-연결된 iOS 또는 Android 기기에서는 `flutter devices`로 ID를 확인한 뒤 `flutter run -d <ID>`를 실행합니다.
+연결된 iOS 15 이상 또는 Android 기기에서는 `flutter devices`로 ID를 확인한 뒤 `flutter run -d <ID>`를 실행합니다.
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
 ## 최신 버전 : v0.1.0

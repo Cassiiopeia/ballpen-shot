@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:video_player/video_player.dart';
 
 void main() => runApp(const BallpenShot());
@@ -264,32 +265,36 @@ class _ShotEditorState extends State<ShotEditor> {
                     borderRadius: BorderRadius.circular(16),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
-                        return GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTapUp: state.isPlaying
-                              ? null
-                              : (event) => mark(
-                                  event.localPosition,
-                                  constraints.biggest,
-                                  state.position,
-                                ),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              VideoPlayer(player),
-                              CustomPaint(
-                                painter: TrailPainter(
-                                  List.of(points),
-                                  state.position,
-                                  showFull,
-                                  !state.isPlaying,
-                                  color,
-                                  width,
-                                  pen,
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            VideoPlayer(player),
+                            // 웹의 HTML 영상 위에서도 캔버스가 클릭을 받도록 한다.
+                            PointerInterceptor(
+                              intercepting: kIsWeb,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTapUp: state.isPlaying
+                                    ? null
+                                    : (event) => mark(
+                                        event.localPosition,
+                                        constraints.biggest,
+                                        state.position,
+                                      ),
+                                child: CustomPaint(
+                                  painter: TrailPainter(
+                                    List.of(points),
+                                    state.position,
+                                    showFull,
+                                    !state.isPlaying,
+                                    color,
+                                    width,
+                                    pen,
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         );
                       },
                     ),
