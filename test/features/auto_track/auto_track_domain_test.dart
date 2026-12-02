@@ -191,6 +191,25 @@ void main() {
       expect(ImpactConfidenceScorer.isConfirmedShot(strong), isTrue);
       expect(ImpactConfidenceScorer.isConfirmedShot(weak), isFalse);
     });
+
+    test('소리가 있는 영상은 타구음이 맞지 않으면 확정하지 않음', () {
+      const ImpactCandidate withoutClick = ImpactCandidate(
+        timeSeconds: 2.0,
+        confidence: 0.8,
+        kind: ImpactCandidateKind.ballLaunch,
+        hasAudio: true,
+        clickScore: 0,
+      );
+      const ImpactCandidate withClick = ImpactCandidate(
+        timeSeconds: 2.0,
+        confidence: 1.0,
+        kind: ImpactCandidateKind.ballLaunch,
+        hasAudio: true,
+        clickScore: 1,
+      );
+      expect(ImpactConfidenceScorer.isConfirmedShot(withoutClick), isFalse);
+      expect(ImpactConfidenceScorer.isConfirmedShot(withClick), isTrue);
+    });
   });
 
   group('SlowMotionJudge', () {

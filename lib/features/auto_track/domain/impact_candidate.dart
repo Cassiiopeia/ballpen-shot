@@ -20,6 +20,7 @@ class ImpactCandidate {
     this.trackPoints = const <TimedScreenPoint>[],
     this.draftPoints = const <TimedScreenPoint>[],
     this.isSlowMotionSuspected = false,
+    this.hasAudio = false,
     this.clickScore = 0,
     this.screenSpeedDiametersPerSecond = 0,
     this.launchSpeedMetersPerSecond,
@@ -39,6 +40,8 @@ class ImpactCandidate {
   // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실)
   final List<TimedScreenPoint> draftPoints;
   final bool isSlowMotionSuspected;
+  // 영상에 소리가 있었는지 (타구음 대조를 확정 조건에 쓸지 결정)
+  final bool hasAudio;
   final double clickScore;
   final double screenSpeedDiametersPerSecond;
   final double? launchSpeedMetersPerSecond;

@@ -12,6 +12,10 @@ import 'ffmpeg_swing_source.dart';
 // 실제 영상 폴더(labels.csv 포함)를 가리키는 환경 변수. 없으면 건너뜀
 // labels.csv 형식: file,impact_frames (프레임 번호를 공백으로 구분, 타구 없으면 비움)
 const String _videoDirectoryVariable = 'AUTO_TRACK_REAL_VIDEO_DIRECTORY';
+// 1이면 폰처럼 프레임을 JPEG로 한 번 거침 / 프레임 번호 오프셋 / 파일명 부분 일치 필터
+const String _jpegVariable = 'AUTO_TRACK_JPEG';
+const String _offsetVariable = 'AUTO_TRACK_FRAME_OFFSET';
+const String _filterVariable = 'AUTO_TRACK_FILE_FILTER';
 
 void main() {
   final String? videoDirectory = Platform.environment[_videoDirectoryVariable];
@@ -26,12 +30,17 @@ void main() {
           .toList();
       for (final String labelLine in labelLines) {
         final List<String> fields = labelLine.split(',');
+        if (!fields[0].contains(Platform.environment[_filterVariable] ?? '')) {
+          continue;
+        }
         final List<int> truthFrames = <int>[
           for (final String frame in fields[1].trim().split(' '))
             if (frame.isNotEmpty) int.parse(frame),
         ];
         final FfmpegSwingSource source = await FfmpegSwingSource.open(
           '$videoDirectory/${fields[0]}',
+          isJpegRoundTrip: Platform.environment[_jpegVariable] == '1',
+          frameOffset: int.parse(Platform.environment[_offsetVariable] ?? '0'),
         );
         final Stopwatch watch = Stopwatch()..start();
         final AutoTrackResult result = await const AutoTrackService().analyze(
