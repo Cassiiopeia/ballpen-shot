@@ -46,29 +46,26 @@ abstract final class BallDepartureFinder {
   static const int maximumWalkBackFrames = 2;
 
   /// 거친 표본에서 사라짐 찾기. 없거나 주변 바닥이 달라졌으면 null
+  /// series는 정지 구간 끝 주변만 잰 것: 앞쪽 baselineFrameCount개는 공이 온전히 있던 표본
+  /// (어드레스 때는 클럽 헤드가 공 옆에 있어 주변 밝기가 다르므로 사라지기 직전을 기준으로 삼음)
   static CoarseDeparture? findCoarse({
     required BallPresenceSeries series,
     required RestBall restBall,
+    required int seriesStartCoarseIndex,
+    required int baselineFrameCount,
     required AnalysisSettings settings,
   }) {
     final double baseline = _clampBaseline(
-      _median(
-        series.presence,
-        restBall.firstCoarseIndex,
-        restBall.endCoarseIndex,
-      ),
+      _median(series.presence, 0, baselineFrameCount),
     );
     final double surroundingsBefore = _median(
       series.surroundings,
-      restBall.firstCoarseIndex,
-      restBall.endCoarseIndex,
+      0,
+      baselineFrameCount,
     );
     final int frameCount = series.presence.length;
-    final int searchStart =
-        restBall.firstCoarseIndex +
-        settings.minimumRestWindowCount * AnalysisSettings.restWindowFrames;
     for (
-      int frameIndex = searchStart;
+      int frameIndex = baselineFrameCount;
       frameIndex < frameCount - 1;
       frameIndex++
     ) {
@@ -97,7 +94,7 @@ abstract final class BallDepartureFinder {
         restBall: restBall,
         presenceBaseline: baseline,
         surroundingsBefore: surroundingsBefore,
-        firstMissingCoarseIndex: frameIndex,
+        firstMissingCoarseIndex: seriesStartCoarseIndex + frameIndex,
       );
     }
     return null;

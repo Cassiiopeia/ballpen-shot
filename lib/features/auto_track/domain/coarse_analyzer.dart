@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'analysis_settings.dart';
 import 'ball_departure_finder.dart';
@@ -10,18 +9,19 @@ import 'impact_sound_finder.dart';
 import 'rest_ball.dart';
 import 'rest_ball_finder.dart';
 
-/// 거친 탐색 입력: 일정 간격으로 솎아 읽은 프레임과 오디오
+/// 거친 탐색 입력: 묶음 처리로 얻은 보정 프레임·창별 공 모양과 소리 후보
 class CoarseAnalysisInput {
   const CoarseAnalysisInput({
-    required this.coarseFrames,
-    required this.audio,
+    required this.alignedFrames,
+    required this.shapesByWindow,
+    required this.soundTransients,
     required this.settings,
     required this.totalFrameCount,
   });
 
-  final List<GrayFrame> coarseFrames;
-  // 무음이면 null
-  final AudioSamples? audio;
+  final List<AlignedFrame> alignedFrames;
+  final List<List<BallShape>> shapesByWindow;
+  final List<SoundTransient> soundTransients;
   final AnalysisSettings settings;
   // 영상 전체 프레임 수
   final int totalFrameCount;
@@ -45,25 +45,23 @@ class DenseRange {
   final int startShiftY;
 }
 
-/// 거친 탐색 결과: 흔들림 보정 기준 화소, 다시 읽을 구간, 소리 후보, 정지 공 수
+/// 거친 탐색 결과: 다시 읽을 구간과 정지 공 수
 class CoarseAnalysisResult {
   const CoarseAnalysisResult({
-    required this.referencePixels,
     required this.denseRanges,
-    required this.soundTransients,
     required this.restBallCount,
   });
 
-  final Uint8List referencePixels;
   final List<DenseRange> denseRanges;
-  final List<SoundTransient> soundTransients;
   final int restBallCount;
 }
 
-/// 거친 탐색: 흔들림 보정 > 정지 공 찾기 > 사라진 표본 구간 > 전 프레임으로 다시 읽을 구간
+/// 거친 탐색 마무리: 창별 공 모양 연결 > 정지 구간 끝에서 사라짐 확인 > 전 프레임으로 다시 읽을 구간
 abstract final class CoarseAnalyzer {
   // 다시 읽을 구간 수 상한 (타구음이 가까운 구간 우선)
-  static const int maximumDenseRangeCount = 3;
+  static const int maximumDenseRangeCount = 8;
+  // 거친 탐색에서 정지 위치 주변을 옮겨 보는 범위 (픽셀, 거친 표본은 흔들림 보정이 끝난 상태)
+  static const int coarseSearchRadiusPixels = 1;
   // 구간 앞뒤 여유 프레임 수 (3프레임 차분과 갑자기 사라짐 확인용)
   static const int rangeMarginFrames = 2;
 
@@ -89,42 +87,56 @@ abstract final class CoarseAnalyzer {
 
   static CoarseAnalysisResult analyze(CoarseAnalysisInput input) {
     final AnalysisSettings settings = input.settings;
-    final Uint8List referencePixels = input.coarseFrames.first.pixels;
-    // 흔들림 보정 (첫 프레임 기준, 직전 이동량에서 탐색 시작)
-    final List<AlignedFrame> alignedFrames = <AlignedFrame>[];
-    int shiftX = 0, shiftY = 0;
-    for (final GrayFrame frame in input.coarseFrames) {
-      final AlignedFrame aligned = CameraShiftEstimator.align(
-        frame: frame,
-        referencePixels: referencePixels,
-        startShiftX: shiftX,
-        startShiftY: shiftY,
-      );
-      shiftX = aligned.shiftX;
-      shiftY = aligned.shiftY;
-      alignedFrames.add(aligned);
-    }
+    final List<AlignedFrame> alignedFrames = input.alignedFrames;
     final List<GrayFrame> stableFrames = <GrayFrame>[
       for (final AlignedFrame aligned in alignedFrames) aligned.frame,
     ];
-    final List<SoundTransient> soundTransients = input.audio == null
-        ? const <SoundTransient>[]
-        : ImpactSoundFinder.find(input.audio!);
+    final List<SoundTransient> soundTransients = input.soundTransients;
     // 정지 공마다 사라진 표본 구간
-    final List<RestBall> restBalls = RestBallFinder.find(
-      stableFrames,
+    final List<RestBall> restBalls = RestBallFinder.link(
+      input.shapesByWindow,
       settings,
     );
     final List<DenseRange> ranges = <DenseRange>[];
+    const int windowFrames = AnalysisSettings.restWindowFrames;
     for (final RestBall restBall in restBalls) {
-      final BallPresenceSeries? series = BallPresenceMeter.measure(
-        stableFrames,
+      // 끝까지 정지해 있던 물체는 사라진 적이 없음
+      if (restBall.endCoarseIndex + 1 >= stableFrames.length) continue;
+      // 정지 구간 끝 주변만 측정 (물체가 수백 개여도 전체 프레임을 보지 않음)
+      final int seriesStart = math.max(
+        restBall.endCoarseIndex - 2 * windowFrames,
+        restBall.firstCoarseIndex,
+      );
+      final int seriesEnd = math.min(
+        restBall.endCoarseIndex +
+            windowFrames +
+            settings.coarseDepartureHoldFrames +
+            1,
+        stableFrames.length,
+      );
+      // 빠른 확인: 정지 구간이 끝난 뒤에도 그 자리에 그대로 있으면 건너뜀 (탐색이 잠깐 놓친 물체)
+      final BallPresenceSeries? glance = BallPresenceMeter.measure(
+        <GrayFrame>[stableFrames[seriesStart], stableFrames[seriesEnd - 1]],
         restBall,
+        searchRadius: coarseSearchRadiusPixels,
+      );
+      if (glance == null ||
+          glance.presence[1] >=
+              BallDepartureFinder.missingPresenceRatio *
+                  math.max(glance.presence[0], 1)) {
+        continue;
+      }
+      final BallPresenceSeries? series = BallPresenceMeter.measure(
+        stableFrames.sublist(seriesStart, seriesEnd),
+        restBall,
+        searchRadius: coarseSearchRadiusPixels,
       );
       if (series == null) continue;
       final CoarseDeparture? departure = BallDepartureFinder.findCoarse(
         series: series,
         restBall: restBall,
+        seriesStartCoarseIndex: seriesStart,
+        baselineFrameCount: windowFrames,
         settings: settings,
       );
       if (departure == null) continue;
@@ -152,13 +164,11 @@ abstract final class CoarseAnalyzer {
       );
     }
     return CoarseAnalysisResult(
-      referencePixels: referencePixels,
       denseRanges: _selectRanges(
         _mergeOverlapping(ranges),
         soundTransients,
         settings,
       ),
-      soundTransients: soundTransients,
       restBallCount: restBalls.length,
     );
   }

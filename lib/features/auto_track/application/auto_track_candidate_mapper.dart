@@ -30,6 +30,9 @@ abstract final class AutoTrackCandidateMapper {
       screenSpeedDiametersPerSecond: candidate.screenSpeedDiametersPerSecond,
       launchSpeedMetersPerSecond: candidate.launchSpeedMetersPerSecond,
       isSlowMotionSuspected: candidate.isSlowMotionSuspected,
+      launchElevationDegrees: candidate.launchElevationDegrees,
+      backspinRpm: candidate.backspinRpm,
+      clubCategoryName: candidate.clubCategory?.name,
     );
   }
 

@@ -26,23 +26,40 @@ abstract final class RestBallFinder {
   static const double minimumBoxFillRatio = 0.55;
   // 같은 공으로 보는 창 사이 위치 차 (픽셀)
   static const double sameBallDistance = 3;
+  // 탐색을 시작하는 높이 (화면 높이 대비, 그 위는 건너뜀): 바닥의 공은 화면 아래쪽에 있음
+  static const double searchTopRatio = 0.35;
+  // 한 장짜리 면적을 셀 때 정지 덩어리 상자에 더하는 여유 (픽셀)
+  static const int momentBoxMargin = 2;
 
+  /// 프레임 목록 > 정지 공 (창 단위 탐색 + 연결)
   static List<RestBall> find(
     List<GrayFrame> coarseFrames,
     AnalysisSettings settings,
   ) {
     const int windowFrames = AnalysisSettings.restWindowFrames;
+    return link(<List<BallShape>>[
+      for (
+        int windowStart = 0;
+        windowStart + windowFrames <= coarseFrames.length;
+        windowStart += windowFrames
+      )
+        scanWindow(
+          coarseFrames.sublist(windowStart, windowStart + windowFrames),
+        ),
+    ], settings);
+  }
+
+  /// 창별 공 모양 > 창 사이로 이어지는 정지 공 (최소 정지 창 수 이상만)
+  static List<RestBall> link(
+    List<List<BallShape>> shapesByWindow,
+    AnalysisSettings settings,
+  ) {
+    const int windowFrames = AnalysisSettings.restWindowFrames;
     final List<_RestTrack> restTracks = <_RestTrack>[];
-    for (
-      int windowStart = 0;
-      windowStart + windowFrames <= coarseFrames.length;
-      windowStart += windowFrames
-    ) {
-      final List<GrayFrame> window = coarseFrames.sublist(
-        windowStart,
-        windowStart + windowFrames,
-      );
-      for (final _BallShape shape in _findBallShapes(window)) {
+    for (final (int windowIndex, List<BallShape> shapes)
+        in shapesByWindow.indexed) {
+      final int windowStart = windowIndex * windowFrames;
+      for (final BallShape shape in shapes) {
         final _RestTrack? matchedTrack = _findMatchingTrack(
           restTracks,
           shape,
@@ -74,16 +91,23 @@ abstract final class RestBallFinder {
   }
 
   /// 창 하나에서 공 모양 덩어리 목록 (지름은 가운데 프레임 한 장에서 측정)
-  static List<_BallShape> _findBallShapes(List<GrayFrame> window) {
+  /// 화면 위쪽(하늘·조명·먼 배경)은 건너뛰고 아래쪽 관심 영역만 탐색
+  static List<BallShape> scanWindow(List<GrayFrame> window) {
     final int width = window.first.width;
-    final int height = window.first.height;
+    final int fullHeight = window.first.height;
+    final int topRow = (fullHeight * searchTopRatio).floor();
+    final int height = fullHeight - topRow;
     final int pixelCount = width * height;
+    final List<Uint8List> windowPixels = <Uint8List>[
+      for (final GrayFrame frame in window)
+        Uint8List.sublistView(frame.pixels, topRow * width),
+    ];
     final Uint8List meanImage = Uint8List(pixelCount);
     final Uint8List staticMask = Uint8List(pixelCount);
     for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++) {
       int sum = 0, lowest = 255, highest = 0;
-      for (final GrayFrame frame in window) {
-        final int value = frame.pixels[pixelIndex];
+      for (final Uint8List pixels in windowPixels) {
+        final int value = pixels[pixelIndex];
         sum += value;
         if (value < lowest) lowest = value;
         if (value > highest) highest = value;
@@ -97,7 +121,7 @@ abstract final class RestBallFinder {
       height,
       backgroundOpeningRadius,
     );
-    final Uint8List middlePixels = window[window.length ~/ 2].pixels;
+    final Uint8List middlePixels = windowPixels[window.length ~/ 2];
     final Uint8List restMask = Uint8List(pixelCount);
     final Uint8List momentMask = Uint8List(pixelCount);
     for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++) {
@@ -119,13 +143,7 @@ abstract final class RestBallFinder {
       width,
       height,
     );
-    // 정지 마스크는 흔들림만큼 공을 깎아내므로 지름은 한 장짜리 마스크에서 측정
-    final PixelComponentMap momentComponents = PixelComponentFinder.find(
-      GrayImageOperations.openMaskThreeByThree(momentMask, width, height),
-      width,
-      height,
-    );
-    final List<_BallShape> shapes = <_BallShape>[];
+    final List<BallShape> shapes = <BallShape>[];
     for (final PixelComponent component in restComponents.components) {
       final double aspectRatio = component.boxWidth / component.boxHeight;
       final double boxFillRatio =
@@ -138,21 +156,32 @@ abstract final class RestBallFinder {
           aspectRatio <= maximumAspectRatio &&
           boxFillRatio >= minimumBoxFillRatio;
       if (!isBallSized || !isRound) continue;
-      final int momentLabel =
-          momentComponents.labels[component.centerY.round() * width +
-              component.centerX.round()];
-      final int momentArea = momentLabel >= 0
-          ? momentComponents.components[momentLabel].area
-          : component.area;
+      // 정지 마스크는 흔들림만큼 공을 깎아내므로 지름은 가운데 프레임 한 장의 밝은 화소 수로 측정
+      int momentArea = 0;
+      final int boxTop = math.max(component.top - momentBoxMargin, 0);
+      final int boxBottom = math.min(
+        component.bottom + momentBoxMargin,
+        height - 1,
+      );
+      final int boxLeft = math.max(component.left - momentBoxMargin, 0);
+      final int boxRight = math.min(
+        component.right + momentBoxMargin,
+        width - 1,
+      );
+      for (int row = boxTop; row <= boxBottom; row++) {
+        for (int column = boxLeft; column <= boxRight; column++) {
+          momentArea += momentMask[row * width + column];
+        }
+      }
       // 한 장짜리 면적이 비정상적으로 크면(다른 물체와 붙음) 정지 면적 기준으로 제한
       final int measuredArea = math.min(
         math.max(momentArea, component.area),
         2 * component.area + 8,
       );
       shapes.add(
-        _BallShape(
+        BallShape(
           component.centerX,
-          component.centerY,
+          component.centerY + topRow,
           2 * math.sqrt(measuredArea / math.pi),
         ),
       );
@@ -163,7 +192,7 @@ abstract final class RestBallFinder {
   /// 직전 창까지 이어진 같은 위치의 정지 후보
   static _RestTrack? _findMatchingTrack(
     List<_RestTrack> restTracks,
-    _BallShape shape,
+    BallShape shape,
     int windowStart,
   ) {
     for (final _RestTrack track in restTracks) {
@@ -187,9 +216,9 @@ abstract final class RestBallFinder {
   }
 }
 
-/// 창 하나에서 찾은 공 모양: 위치와 지름
-class _BallShape {
-  const _BallShape(this.centerX, this.centerY, this.diameter);
+/// 창 하나에서 찾은 공 모양: 위치와 지름 (분석 해상도 픽셀)
+class BallShape {
+  const BallShape(this.centerX, this.centerY, this.diameter);
 
   final double centerX;
   final double centerY;
@@ -198,7 +227,7 @@ class _BallShape {
 
 /// 창 사이로 이어지는 정지 후보 (위치는 처음 찾은 값 유지)
 class _RestTrack {
-  _RestTrack(_BallShape shape, this.firstCoarseIndex, this.endCoarseIndex)
+  _RestTrack(BallShape shape, this.firstCoarseIndex, this.endCoarseIndex)
     : centerX = shape.centerX,
       centerY = shape.centerY,
       diameters = <double>[shape.diameter];

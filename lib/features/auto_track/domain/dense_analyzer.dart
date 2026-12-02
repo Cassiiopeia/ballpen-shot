@@ -11,6 +11,7 @@ import 'gray_image_operations.dart';
 import 'impact_candidate.dart';
 import 'impact_confidence_scorer.dart';
 import 'impact_sound_finder.dart';
+import 'launch_condition_estimator.dart';
 import 'launch_motion_fitter.dart';
 import 'launch_track_linker.dart';
 import 'moving_blob_detector.dart';
@@ -133,8 +134,11 @@ abstract final class DenseAnalyzer {
     final double impactTime = impactFrame.timeSeconds;
     double clickScore = 0;
     for (final SoundTransient transient in input.soundTransients) {
-      if ((transient.timeSeconds - impactTime).abs() <=
-          settings.audioMatchSeconds + settings.frameSeconds) {
+      final double soundDelay = transient.timeSeconds - impactTime;
+      if (soundDelay >=
+              -AnalysisSettings.soundLeadToleranceSeconds -
+                  settings.frameSeconds &&
+          soundDelay <= AnalysisSettings.soundLagToleranceSeconds) {
         clickScore = math.max(clickScore, transient.clickScore);
       }
     }
@@ -150,15 +154,13 @@ abstract final class DenseAnalyzer {
       settings: settings,
     );
     final bool isLaunch = trackScore > 0;
-    final List<TimedScreenPoint> draftPoints = isLaunch && motion != null
-        ? TrajectoryDraftBuilder.build(
-            motion: motion,
-            frameWidth: frameWidth,
-            frameHeight: frameHeight,
-            videoDurationSeconds: input.videoDurationSeconds,
+    final LaunchCondition? condition = isLaunch && motion != null
+        ? LaunchConditionEstimator.estimate(
+            observedVelocity: motion.velocity,
+            trackPointCount: track.length,
             timeScale: timeScale!,
           )
-        : const <TimedScreenPoint>[];
+        : null;
     TimedScreenPoint toScreenPoint(
       double centerX,
       double centerY,
@@ -173,6 +175,23 @@ abstract final class DenseAnalyzer {
       restBall.centerY,
       impactIndex,
     );
+    final List<TimedScreenPoint> trackPoints = <TimedScreenPoint>[
+      for (final LaunchTrackPoint point in track)
+        toScreenPoint(point.centerX, point.centerY, point.frameIndex),
+    ];
+    final List<TimedScreenPoint> draftPoints = condition != null
+        ? TrajectoryDraftBuilder.build(
+            motion: motion!,
+            condition: condition,
+            ballPoint: ballPoint,
+            trackPoints: trackPoints,
+            frameWidth: frameWidth,
+            frameHeight: frameHeight,
+            videoDurationSeconds: input.videoDurationSeconds,
+            frameSeconds: settings.frameSeconds,
+            timeScale: timeScale!,
+          )
+        : const <TimedScreenPoint>[];
     return ImpactCandidate(
       timeSeconds: impactTime,
       confidence: ImpactConfidenceScorer.scoreCandidate(
@@ -187,15 +206,15 @@ abstract final class DenseAnalyzer {
           : ImpactCandidateKind.ballMoved,
       ballX: ballPoint.x,
       ballY: ballPoint.y,
-      trackPoints: <TimedScreenPoint>[
-        for (final LaunchTrackPoint point in track)
-          toScreenPoint(point.centerX, point.centerY, point.frameIndex),
-      ],
+      trackPoints: trackPoints,
       draftPoints: draftPoints,
       isSlowMotionSuspected: isLaunch && judgement.isSuspected,
       clickScore: clickScore,
       screenSpeedDiametersPerSecond: screenSpeed,
       launchSpeedMetersPerSecond: motion?.speedMetersPerSecond,
+      launchElevationDegrees: condition?.elevationDegrees,
+      backspinRpm: condition?.backspinRpm,
+      clubCategory: condition?.clubCategory,
     );
   }
 

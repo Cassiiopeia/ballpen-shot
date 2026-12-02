@@ -9,7 +9,7 @@ import 'swing_audio_source.dart';
 import 'swing_frame_source.dart';
 import 'wav_audio_parser.dart';
 
-/// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 장면 그림, 오디오(WAV > 모노)
+/// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 오디오(WAV > 모노)
 class ProVideoEditorSwingSource implements SwingFrameSource, SwingAudioSource {
   ProVideoEditorSwingSource(String videoPath)
     : _video = EditorVideo.file(videoPath);
@@ -18,9 +18,6 @@ class ProVideoEditorSwingSource implements SwingFrameSource, SwingAudioSource {
   static const double fallbackFramesPerSecond = 30;
   // 분석 프레임 JPEG 품질 (0..100): 작은 공의 밝기 차 보존
   static const int analysisJpegQuality = 90;
-  // 후보 장면 그림 긴 변 (픽셀)과 JPEG 품질
-  static const int previewLongSidePixels = 240;
-  static const int previewJpegQuality = 80;
   // 밝기 환산 가중치 (합 256): 빨강, 초록, 파랑
   static const int redLumaWeight = 77;
   static const int greenLumaWeight = 150;
@@ -28,14 +25,12 @@ class ProVideoEditorSwingSource implements SwingFrameSource, SwingAudioSource {
   static const int rgbaBytesPerPixel = 4;
 
   final EditorVideo _video;
-  ui.Size? _videoResolution;
 
   @override
   Future<SwingVideoInfo> readVideoInfo() async {
     final VideoMetadata metadata = await ProVideoEditor.instance.getMetadata(
       _video,
     );
-    _videoResolution = metadata.resolution;
     final double? frameRate = metadata.frameRate;
     final ui.Size analysisSize = _fitLongSide(
       metadata.resolution,
@@ -89,34 +84,6 @@ class ProVideoEditorSwingSource implements SwingFrameSource, SwingAudioSource {
           frameIndices[position] / videoInfo.framesPerSecond,
         ),
     ];
-  }
-
-  @override
-  Future<Uint8List?> readPreviewImage(double timeSeconds) async {
-    try {
-      final ui.Size resolution =
-          _videoResolution ??
-          (await ProVideoEditor.instance.getMetadata(_video)).resolution;
-      final List<Uint8List> images = await ProVideoEditor.instance
-          .getThumbnails(
-            ThumbnailConfigs(
-              video: _video,
-              outputSize: _fitLongSide(resolution, previewLongSidePixels),
-              outputFormat: ThumbnailFormat.jpeg,
-              jpegQuality: previewJpegQuality,
-              boxFit: ThumbnailBoxFit.contain,
-              timestamps: <Duration>[
-                Duration(
-                  microseconds: (timeSeconds * Duration.microsecondsPerSecond)
-                      .round(),
-                ),
-              ],
-            ),
-          );
-      return images.isEmpty ? null : images.first;
-    } catch (_) {
-      return null;
-    }
   }
 
   @override

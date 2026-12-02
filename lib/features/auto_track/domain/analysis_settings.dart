@@ -13,7 +13,6 @@ class AnalysisSettings {
     required this.fullTrackPointCount,
     required this.trackSeedFrames,
     required this.maximumMissedTrackFrames,
-    required this.audioMatchSeconds,
   });
 
   /// fps와 영상 길이 > 기준값. 거친 탐색 표본 수가 상한을 넘으면 간격을 늘림
@@ -50,10 +49,6 @@ class AnalysisSettings {
           : (framesPerSecond < 90 ? 5 : 6),
       trackSeedFrames: math.max(5, (framesPerSecond / 12).round()),
       maximumMissedTrackFrames: math.max(2, (framesPerSecond / 30).round()),
-      audioMatchSeconds: math.max(
-        1.5 / framesPerSecond,
-        minimumAudioMatchSeconds,
-      ),
     );
   }
 
@@ -74,8 +69,10 @@ class AnalysisSettings {
   static const int maximumTrackWindowFrames = 40;
   // 궤적 인정 최소 점 수 (3점은 디봇·클럽 조각이 우연히 맞는 경우가 있음)
   static const int minimumTrackPointCount = 4;
-  // 타구음 허용 오차 하한 (초)
-  static const double minimumAudioMatchSeconds = 0.04;
+  // 타구음 허용 범위 (임팩트 프레임 시각 기준, 초): 소리가 앞서는 쪽, 늦는 쪽
+  // 늦는 쪽이 넓음 (공이 사라진 프레임보다 소리가 늦게 기록됨: 오디오 인코딩 지연, 영상 시작 시각 차)
+  static const double soundLeadToleranceSeconds = 0.05;
+  static const double soundLagToleranceSeconds = 0.2;
 
   final double framesPerSecond;
   final double coarseIntervalSeconds;
@@ -91,7 +88,6 @@ class AnalysisSettings {
   final int trackSeedFrames;
   // 궤적 중간에 놓쳐도 되는 연속 프레임 수
   final int maximumMissedTrackFrames;
-  final double audioMatchSeconds;
 
   double get frameSeconds => 1 / framesPerSecond;
 }

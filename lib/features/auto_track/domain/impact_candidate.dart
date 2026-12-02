@@ -1,5 +1,7 @@
-/// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함, audioOnly 소리만 있음
-enum ImpactCandidateKind { ballLaunch, ballMoved, audioOnly }
+import 'launch_condition_estimator.dart';
+
+/// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함
+enum ImpactCandidateKind { ballLaunch, ballMoved }
 
 /// 판정: auto 자동 채택, review 후보 제시, manual 수동
 enum ImpactDecision { auto, review, manual }
@@ -21,13 +23,16 @@ class ImpactCandidate {
     this.clickScore = 0,
     this.screenSpeedDiametersPerSecond = 0,
     this.launchSpeedMetersPerSecond,
+    this.launchElevationDegrees,
+    this.backspinRpm,
+    this.clubCategory,
   });
 
   final double timeSeconds;
   // 0..1
   final double confidence;
   final ImpactCandidateKind kind;
-  // 정지해 있던 공 위치 (정규화, 소리만 있는 후보는 null)
+  // 정지해 있던 공 위치 (정규화)
   final double? ballX;
   final double? ballY;
   final List<TimedScreenPoint> trackPoints;
@@ -37,4 +42,8 @@ class ImpactCandidate {
   final double clickScore;
   final double screenSpeedDiametersPerSecond;
   final double? launchSpeedMetersPerSecond;
+  // 궤적 초안에 쓴 발사 조건 (초안이 없으면 null)
+  final double? launchElevationDegrees;
+  final double? backspinRpm;
+  final ClubCategory? clubCategory;
 }

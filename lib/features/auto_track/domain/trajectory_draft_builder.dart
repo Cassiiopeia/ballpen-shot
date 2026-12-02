@@ -1,42 +1,39 @@
 import 'ball_flight_simulator.dart';
 import 'impact_candidate.dart';
+import 'launch_condition_estimator.dart';
 import 'launch_motion_fitter.dart';
 
-/// 궤적 초안: 발사 운동 > 물리 비행 적분 > 화면 투영 > 점 7개(시작, 상승 2, 정점, 하강 2, 낙하)
+/// 궤적 초안: 공 위치 > 영상에서 잡힌 발사 직후 점 > 물리 비행의 정점·하강·낙하
+/// 영상에서 끝까지 쫓지 않고 임팩트 직후 몇 프레임의 방향·속도에 비행 물리식을 적용
 /// 화면을 벗어나거나 영상 길이를 넘으면 그 직전에서 끝냄
 abstract final class TrajectoryDraftBuilder {
-  // 백스핀 양력 계수 가정
-  static const double assumedLiftCoefficient = 0.15;
-  // 물리 계산에 쓰는 발사 속도 상한 (m/s)
-  static const double maximumBallSpeedMetersPerSecond = 90;
-  // 상승 구간 점 위치 (정점까지의 표본 비율, 초반이 빨라 앞쪽에 둠)
-  static const List<double> risingFractions = <double>[0, 0.08, 0.3];
-  // 하강 구간 점 위치 (정점에서 낙하까지의 표본 비율)
+  // 초안에 넣는 발사 직후 관측 점 수 (처음과 마지막 포함, 고르게)
+  static const int observedPointCount = 4;
+  // 물리 구간 점 위치: 마지막 관측 시각부터 정점까지, 정점부터 낙하까지의 표본 비율
+  static const List<double> risingFractions = <double>[0.35, 1];
   static const List<double> fallingFractions = <double>[0.4, 0.75, 1];
   // 초안으로 인정할 최소 점 수
   static const int minimumDraftPointCount = 2;
+  // 점 사이 최소 시간 간격 (초)
+  static const double minimumPointGapSeconds = 0.02;
 
+  /// trackPoints: 발사 직후 잡힌 공 위치 (정규화 좌표, 시간순)
   /// timeScale: 재생 시간 / 실제 시간 (슬로모션 배율, 보통 1)
   static List<TimedScreenPoint> build({
     required LaunchMotion motion,
+    required LaunchCondition condition,
+    required TimedScreenPoint ballPoint,
+    required List<TimedScreenPoint> trackPoints,
     required int frameWidth,
     required int frameHeight,
     required double videoDurationSeconds,
+    required double frameSeconds,
     double timeScale = 1,
   }) {
-    final double speedLimitRatio =
-        maximumBallSpeedMetersPerSecond /
-        (motion.speedMetersPerSecond * timeScale).clamp(1e-9, double.infinity);
-    final double velocityScale =
-        timeScale * (speedLimitRatio < 1 ? speedLimitRatio : 1);
     final List<FlightSample> samples = BallFlightSimulator.simulate(
       startPosition: motion.startPosition,
-      startVelocity: (
-        right: motion.velocity.right * velocityScale,
-        up: motion.velocity.up * velocityScale,
-        forward: motion.velocity.forward * velocityScale,
-      ),
-      liftCoefficient: assumedLiftCoefficient,
+      startVelocity: condition.velocity,
+      backspinRpm: condition.backspinRpm,
     );
     TimedScreenPoint project(int sampleIndex) {
       final FlightSample sample = samples[sampleIndex];
@@ -56,9 +53,37 @@ abstract final class TrajectoryDraftBuilder {
         point.y <= 1 &&
         point.timeSeconds <= videoDurationSeconds;
 
-    int apexIndex = 0;
+    // 시작점 + 관측 점 (영상에 실제로 찍힌 위치라 그대로 지남)
+    // 시작 시각은 첫 관측 프레임의 한 프레임 전 이하 (그 프레임까지 공은 제자리에 찍혀 있음)
+    final double startTimeSeconds = trackPoints.isEmpty
+        ? motion.startTimeSeconds
+        : _min(
+            motion.startTimeSeconds,
+            trackPoints.first.timeSeconds - frameSeconds,
+          );
+    final List<TimedScreenPoint> draft = <TimedScreenPoint>[
+      (timeSeconds: startTimeSeconds, x: ballPoint.x, y: ballPoint.y),
+    ];
+    for (final TimedScreenPoint observed in _pickSpread(trackPoints)) {
+      if (observed.timeSeconds - draft.last.timeSeconds >=
+              minimumPointGapSeconds &&
+          isVisible(observed)) {
+        draft.add(observed);
+      }
+    }
+    // 마지막 관측 시각 뒤는 물리 비행: 정점까지 2점, 낙하까지 3점
+    int firstSimulatedIndex = 0;
+    while (firstSimulatedIndex < samples.length - 1 &&
+        project(firstSimulatedIndex).timeSeconds <= draft.last.timeSeconds) {
+      firstSimulatedIndex++;
+    }
+    int apexIndex = firstSimulatedIndex;
     double apexY = double.infinity;
-    for (int sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
+    for (
+      int sampleIndex = firstSimulatedIndex;
+      sampleIndex < samples.length;
+      sampleIndex++
+    ) {
       final double screenY = project(sampleIndex).y;
       if (screenY < apexY) {
         apexY = screenY;
@@ -68,15 +93,18 @@ abstract final class TrajectoryDraftBuilder {
     final int lastIndex = samples.length - 1;
     final Set<int> keyIndices = <int>{
       for (final double fraction in risingFractions)
-        (apexIndex * fraction).floor(),
-      apexIndex,
+        firstSimulatedIndex +
+            ((apexIndex - firstSimulatedIndex) * fraction).floor(),
       for (final double fraction in fallingFractions)
         apexIndex + ((lastIndex - apexIndex) * fraction).floor(),
     };
-    final List<TimedScreenPoint> draft = <TimedScreenPoint>[];
-    int previousIndex = 0;
+    int previousIndex = firstSimulatedIndex;
     for (final int keyIndex in keyIndices) {
       final TimedScreenPoint keyPoint = project(keyIndex);
+      if (keyPoint.timeSeconds - draft.last.timeSeconds <
+          minimumPointGapSeconds) {
+        continue;
+      }
       if (isVisible(keyPoint)) {
         draft.add(keyPoint);
         previousIndex = keyIndex;
@@ -92,13 +120,29 @@ abstract final class TrajectoryDraftBuilder {
         if (!isVisible(project(sampleIndex))) break;
         lastVisibleIndex = sampleIndex;
       }
-      if (lastVisibleIndex > previousIndex) {
-        draft.add(project(lastVisibleIndex));
+      final TimedScreenPoint lastVisiblePoint = project(lastVisibleIndex);
+      if (lastVisibleIndex > previousIndex &&
+          lastVisiblePoint.timeSeconds - draft.last.timeSeconds >=
+              minimumPointGapSeconds) {
+        draft.add(lastVisiblePoint);
       }
       break;
     }
     return draft.length < minimumDraftPointCount
         ? const <TimedScreenPoint>[]
         : draft;
+  }
+
+  static double _min(double first, double second) =>
+      first < second ? first : second;
+
+  /// 관측 점에서 처음과 마지막을 포함해 고르게 뽑음
+  static List<TimedScreenPoint> _pickSpread(List<TimedScreenPoint> points) {
+    if (points.length <= observedPointCount) return points;
+    return <TimedScreenPoint>[
+      for (int pickIndex = 0; pickIndex < observedPointCount; pickIndex++)
+        points[(pickIndex * (points.length - 1) / (observedPointCount - 1))
+            .round()],
+    ];
   }
 }

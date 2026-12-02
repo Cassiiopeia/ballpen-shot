@@ -31,10 +31,12 @@ abstract final class BallPresenceMeter {
   static const int patchMarginPixels = 3;
 
   /// 공 주변 조각이 영상 밖으로 나가면 null
+  /// searchRadius: 정지 위치 주변을 옮겨 보는 범위 (픽셀)
   static BallPresenceSeries? measure(
     List<GrayFrame> frames,
-    RestBall restBall,
-  ) {
+    RestBall restBall, {
+    int searchRadius = searchRadiusPixels,
+  }) {
     final int centerColumn = restBall.centerX.round();
     final int centerRow = restBall.centerY.round();
     final double diameter = restBall.diameter;
@@ -48,16 +50,8 @@ abstract final class BallPresenceMeter {
       return null;
     }
     final List<_OffsetMask> offsetMasks = <_OffsetMask>[
-      for (
-        int offsetX = -searchRadiusPixels;
-        offsetX <= searchRadiusPixels;
-        offsetX++
-      )
-        for (
-          int offsetY = -searchRadiusPixels;
-          offsetY <= searchRadiusPixels;
-          offsetY++
-        )
+      for (int offsetX = -searchRadius; offsetX <= searchRadius; offsetX++)
+        for (int offsetY = -searchRadius; offsetY <= searchRadius; offsetY++)
           _OffsetMask.build(offsetX, offsetY, halfSize, diameter, width),
     ];
     final _OffsetMask centerMask = offsetMasks.firstWhere(

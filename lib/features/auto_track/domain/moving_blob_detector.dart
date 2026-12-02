@@ -4,19 +4,33 @@ import 'dart:typed_data';
 import 'gray_image_operations.dart';
 import 'pixel_component.dart';
 
-/// 한 프레임에만 나타난 작은 물체: 위치, 면적, 앞뒤 프레임보다 밝은지
+/// 한 프레임에만 나타난 작은 물체: 위치, 면적, 앞뒤 프레임보다 밝은지, 길쭉한 방향과 길이
+/// 노출이 긴 영상에서 빠른 공은 진행 방향으로 늘어진 줄로 찍힘
 class MovingBlob {
   const MovingBlob({
     required this.centerX,
     required this.centerY,
     required this.area,
     required this.isBrighter,
+    required this.axisX,
+    required this.axisY,
+    required this.length,
+    required this.width,
   });
 
   final double centerX;
   final double centerY;
   final int area;
   final bool isBrighter;
+  // 가장 길게 퍼진 방향 (단위 벡터)
+  final double axisX;
+  final double axisY;
+  // 그 방향으로의 길이와 수직 방향 폭 (픽셀)
+  final double length;
+  final double width;
+
+  /// 폭 대비 길이 (점은 1 근처, 줄은 큼)
+  double get elongation => length / width;
 }
 
 /// 3프레임 차분: 앞뒤 프레임 모두와 다른 화소 > 작은 덩어리 목록
@@ -77,10 +91,35 @@ abstract final class MovingBlobDetector {
         continue;
       }
       double brightnessGain = 0;
+      double spreadXX = 0, spreadXY = 0, spreadYY = 0;
       for (final int pixelIndex in component.pixelIndices) {
         brightnessGain +=
             currentBlurred[pixelIndex] -
             (previousBlurred[pixelIndex] + nextBlurred[pixelIndex]) / 2;
+        final double offsetX = pixelIndex % width - component.centerX;
+        final double offsetY = pixelIndex ~/ width - component.centerY;
+        spreadXX += offsetX * offsetX;
+        spreadXY += offsetX * offsetY;
+        spreadYY += offsetY * offsetY;
+      }
+      // 화소 분포의 주축 방향 (2x2 공분산의 큰 고유벡터)
+      final double axisAngle =
+          0.5 * math.atan2(2 * spreadXY, spreadXX - spreadYY);
+      final double axisX = math.cos(axisAngle);
+      final double axisY = math.sin(axisAngle);
+      double lowestAlong = 0,
+          highestAlong = 0,
+          lowestAcross = 0,
+          highestAcross = 0;
+      for (final int pixelIndex in component.pixelIndices) {
+        final double offsetX = pixelIndex % width - component.centerX;
+        final double offsetY = pixelIndex ~/ width - component.centerY;
+        final double along = offsetX * axisX + offsetY * axisY;
+        final double across = offsetY * axisX - offsetX * axisY;
+        lowestAlong = math.min(lowestAlong, along);
+        highestAlong = math.max(highestAlong, along);
+        lowestAcross = math.min(lowestAcross, across);
+        highestAcross = math.max(highestAcross, across);
       }
       blobs.add(
         MovingBlob(
@@ -88,6 +127,10 @@ abstract final class MovingBlobDetector {
           centerY: component.centerY,
           area: component.area,
           isBrighter: brightnessGain > 0,
+          axisX: axisX,
+          axisY: axisY,
+          length: highestAlong - lowestAlong + 1,
+          width: highestAcross - lowestAcross + 1,
         ),
       );
     }

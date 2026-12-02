@@ -10,10 +10,17 @@ class AudioSamples {
 }
 
 /// 짧은 소리 후보: 시작 시각과 타구음다운 정도(0..1)
-typedef SoundTransient = ({double timeSeconds, double clickScore});
+typedef SoundTransient = ({
+  double timeSeconds,
+  double clickScore,
+  double peakRatio,
+  double highRatio,
+  double decayMilliseconds,
+});
 
 /// 타구음 찾기: 2ms 단위 고주파 에너지가 직전 배경보다 훨씬 큰 봉우리
-/// 타구음 점수: 고주파 비율이 높고 빨리 사라질수록 1에 가까움 (둔탁한 디봇 소리는 낮음)
+/// 타구음 점수: 고주파 비율이 높고 배경보다 훨씬 클수록 1에 가까움 (둔탁한 디봇 소리는 낮음)
+/// 울림이 긴 실내 연습장 타구음(소멸 50~60ms)도 통과하도록 소멸 시간은 아주 긴 소리만 깎음
 abstract final class ImpactSoundFinder {
   // 분석 표본 속도 상한 (Hz): 넘으면 두 표본씩 평균해 절반으로
   static const int maximumAnalysisSampleRate = 32000;
@@ -28,14 +35,16 @@ abstract final class ImpactSoundFinder {
   // 시작점 탐색: 거슬러 올라갈 묶음 수와 봉우리 대비 에너지 비율
   static const int onsetSearchHopCount = 5;
   static const double onsetEnergyRatio = 0.25;
-  // 소멸 측정: 최대 묶음 수 (60ms)와 봉우리 대비 에너지 비율
-  static const int maximumDecayHopCount = 30;
+  // 소멸 측정: 최대 묶음 수 (150ms)와 봉우리 대비 에너지 비율
+  static const int maximumDecayHopCount = 75;
   static const double decayEnergyRatio = 0.1;
   // 점수 환산: 고주파 비율 시작값·폭, 소멸 시간 상한·폭 (ms)
   static const double highRatioFloor = 0.15;
   static const double highRatioSpan = 0.6;
-  static const double decayCeilingMilliseconds = 30;
-  static const double decaySpanMilliseconds = 20;
+  static const double decayCeilingMilliseconds = 150;
+  static const double decaySpanMilliseconds = 60;
+  // 점수 환산: 배경 대비 에너지 배수의 시작값, 그 10배에서 만점
+  static const double loudnessFloorRatio = 40;
 
   static List<SoundTransient> find(AudioSamples audio) {
     final AudioSamples analysisAudio = _reduceSampleRate(audio);
@@ -93,14 +102,24 @@ abstract final class ImpactSoundFinder {
       final double highRatio = highEnergy[hop] / (totalEnergy[hop] + 1e-9);
       final double actualHopSeconds = hopSamples / analysisAudio.sampleRate;
       final double decayMilliseconds = decayHops * actualHopSeconds * 1000;
+      final double peakRatio = highEnergy[hop] / background;
+      final double loudnessScore =
+          (math.log(peakRatio / loudnessFloorRatio) / math.ln10).clamp(
+            0.0,
+            1.0,
+          );
       final double clickScore =
           ((highRatio - highRatioFloor) / highRatioSpan).clamp(0.0, 1.0) *
+          loudnessScore *
           ((decayCeilingMilliseconds - decayMilliseconds) /
                   decaySpanMilliseconds)
               .clamp(0.0, 1.0);
       transients.add((
         timeSeconds: onsetHop * actualHopSeconds,
         clickScore: clickScore,
+        peakRatio: peakRatio,
+        highRatio: highRatio,
+        decayMilliseconds: decayMilliseconds,
       ));
     }
     return transients;

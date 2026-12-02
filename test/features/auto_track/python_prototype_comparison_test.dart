@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,8 +39,7 @@ void main() {
         final AutoTrackResult result = await const AutoTrackService().analyze(
           frameSource: source,
           audioSource: source,
-          cancellation: AutoTrackCancellation(),
-          onProgress: (_) {},
+          run: AutoTrackRun(),
         );
         readFrameTotal += source.readFrameCount;
         final AutoTrackCandidate? best = result.bestCandidate;
@@ -47,8 +47,7 @@ void main() {
             result.decision == ImpactDecision.auto &&
             best?.kind == ImpactCandidateKind.ballLaunch;
         final int? truthImpactFrame = expected['truthImpactFrame'] as int?;
-        final int? impactFrame =
-            best == null || best.kind == ImpactCandidateKind.audioOnly
+        final int? impactFrame = best == null
             ? null
             : (best.impactTime.inMicroseconds * framesPerSecond / 1e6).round();
         String frameErrorLabel = '';
@@ -79,12 +78,14 @@ void main() {
             truth,
             framesPerSecond,
           );
-          if (trackError != null && trackError > worstAutoTrackError)
+          if (trackError != null && trackError > worstAutoTrackError) {
             worstAutoTrackError = trackError;
+          }
           final double? apexError = _measureApexError(best, truth);
           if (apexError != null &&
-              !(expected['file'] as String).contains('slow_motion'))
+              !(expected['file'] as String).contains('slow_motion')) {
             apexErrors.add(apexError);
+          }
         }
         final bool isSameDecision =
             result.decision.name == expected['pythonDecision'];

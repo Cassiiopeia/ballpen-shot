@@ -1,0 +1,138 @@
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'synthetic_swing_source.dart';
+
+Future<AutoTrackResult> _analyze(SyntheticSwingScene scene) {
+  final SyntheticSwingSource source = SyntheticSwingSource(scene);
+  return const AutoTrackService().analyze(
+    frameSource: source,
+    audioSource: source,
+    run: AutoTrackRun(),
+  );
+}
+
+/// 확인된 타구의 임팩트 프레임 번호 목록
+List<int> _confirmedFrames(AutoTrackResult result) => <int>[
+  for (final AutoTrackCandidate shot in result.confirmedShots)
+    (shot.impactTime.inMicroseconds * result.framesPerSecond / 1e6).round(),
+];
+
+void main() {
+  test('실제 타구: 임팩트 프레임 오차 1 이내, 발사 직후 점과 궤적 초안 제공', () async {
+    const SyntheticSwingScene scene = SyntheticSwingScene(
+      impactTimes: <double>[2.0],
+    );
+    final AutoTrackResult result = await _analyze(scene);
+    expect(result.confirmedShots, hasLength(1));
+    expect(
+      (_confirmedFrames(result).single - scene.impactFrame(2.0)).abs(),
+      lessThanOrEqualTo(1),
+    );
+    final AutoTrackCandidate shot = result.confirmedShots.single;
+    expect(shot.launchPoints.length, greaterThanOrEqualTo(4));
+    expect(shot.hasTrajectoryDraft, isTrue);
+    expect(shot.points.length, greaterThanOrEqualTo(5));
+    // 초안은 공 위치에서 시작해 위로 올라감
+    expect(shot.points.first.position.dy, closeTo(250 / 320, 0.02));
+    expect(shot.points[2].position.dy, lessThan(shot.points.first.position.dy));
+  });
+
+  for (final double framesPerSecond in <double>[30, 60, 120, 240]) {
+    test('${framesPerSecond.round()}fps 실제 타구를 찾음 (프레임 오차 1 이내)', () async {
+      final SyntheticSwingScene scene = SyntheticSwingScene(
+        framesPerSecond: framesPerSecond,
+        durationSeconds: 3,
+        impactTimes: const <double>[2.0],
+      );
+      final AutoTrackResult result = await _analyze(scene);
+      expect(result.confirmedShots, hasLength(1));
+      expect(
+        (_confirmedFrames(result).single - scene.impactFrame(2.0)).abs(),
+        lessThanOrEqualTo(1),
+      );
+    });
+  }
+
+  test('연습 스윙 + 디봇(공 없음): 타구로 보지 않음', () async {
+    final AutoTrackResult result = await _analyze(
+      const SyntheticSwingScene(hasBall: false, practiceTimes: <double>[2.0]),
+    );
+    expect(result.confirmedShots, isEmpty);
+    expect(result.possibleShots, isEmpty);
+  });
+
+  test('공이 남는 연습 스윙: 타구로 보지 않음', () async {
+    final AutoTrackResult result = await _analyze(
+      const SyntheticSwingScene(practiceTimes: <double>[2.0]),
+    );
+    expect(result.confirmedShots, isEmpty);
+    expect(result.possibleShots, isEmpty);
+  });
+
+  test('연습 스윙 2번 뒤 타구: 타구 1개만 확인', () async {
+    const SyntheticSwingScene scene = SyntheticSwingScene(
+      durationSeconds: 6.5,
+      practiceTimes: <double>[1.5, 3.2],
+      impactTimes: <double>[5.0],
+    );
+    final AutoTrackResult result = await _analyze(scene);
+    expect(result.confirmedShots, hasLength(1));
+    expect(
+      (_confirmedFrames(result).single - scene.impactFrame(5.0)).abs(),
+      lessThanOrEqualTo(1),
+    );
+  });
+
+  test('무음 타구: 영상만으로 확인', () async {
+    final AutoTrackResult result = await _analyze(
+      const SyntheticSwingScene(impactTimes: <double>[2.0], hasAudio: false),
+    );
+    expect(result.confirmedShots, hasLength(1));
+  });
+
+  test('공을 천천히 밀어냄: 확인된 타구 없음', () async {
+    final AutoTrackResult result = await _analyze(
+      const SyntheticSwingScene(nudgeTime: 2.0),
+    );
+    expect(result.confirmedShots, isEmpty);
+  });
+
+  test('한 영상에 타구 3번: 3개 모두 확인하고 시간순으로 돌려줌', () async {
+    const SyntheticSwingScene scene = SyntheticSwingScene(
+      durationSeconds: 9,
+      impactTimes: <double>[2.0, 4.5, 7.0],
+    );
+    final AutoTrackResult result = await _analyze(scene);
+    final List<int> frames = _confirmedFrames(result);
+    expect(frames, hasLength(3));
+    for (final (int shotIndex, double impactTime)
+        in scene.impactTimes.indexed) {
+      expect(
+        (frames[shotIndex] - scene.impactFrame(impactTime)).abs(),
+        lessThanOrEqualTo(1),
+      );
+    }
+    for (final AutoTrackCandidate shot in result.confirmedShots) {
+      expect(shot.hasTrajectoryDraft, isTrue);
+    }
+  });
+
+  test('솎아 읽기: 전체 프레임의 일부만 읽음', () async {
+    const SyntheticSwingScene scene = SyntheticSwingScene(
+      framesPerSecond: 240,
+      durationSeconds: 3,
+      impactTimes: <double>[2.0],
+    );
+    final SyntheticSwingSource source = SyntheticSwingSource(scene);
+    await const AutoTrackService().analyze(
+      frameSource: source,
+      audioSource: source,
+      run: AutoTrackRun(),
+    );
+    // 720프레임 중 거친 표본 30장 + 사라진 구간 한 곳
+    expect(source.readFrameCount, lessThan(720 * 0.25));
+  });
+}

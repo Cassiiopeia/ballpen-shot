@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../library/domain/shot_content.dart';
+import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_curve.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_style.dart';
@@ -8,11 +9,13 @@ import '../../trajectory/domain/trajectory_style.dart';
 /// 편집 도구: 오른쪽 도구 줄 순서와 동일
 enum EditorTool { preset, color, line, effect, video }
 
-/// 편집 화면 상태: 궤적 점, 스타일, 선택 도구, 재생 옵션
+/// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 선택 도구, 재생 옵션
+/// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일은 모든 타구가 공유
 @immutable
 class EditorState {
   EditorState({
-    this.points = const [],
+    List<BallFlight> flights = const <BallFlight>[],
+    this.selectedFlightIndex,
     this.style = TrajectoryStyle.fallback,
     this.selectedPresetId,
     this.selectedTool = EditorTool.preset,
@@ -23,19 +26,23 @@ class EditorState {
     this.canUndo = false,
     this.canRedo = false,
     ShotContent? savedContent,
-    TrajectoryCurve? curve,
-  }) : savedContent =
+  }) : flights = List<BallFlight>.unmodifiable(flights),
+       savedContent =
            savedContent ??
            ShotContent(
-             points: points,
+             flights: _withoutEmptyFlights(flights),
              style: style,
              selectedPresetId: selectedPresetId,
              isMirrored: isMirrored,
-           ),
-       curve = curve ?? TrajectoryCurve.fromPoints(points);
+           );
 
-  /// 시간순 정렬 유지
-  final List<TrajectoryPoint> points;
+  static final BallFlight _noFlight = BallFlight();
+
+  /// 임팩트 시각 순서 (직접 추가한 빈 타구는 맨 뒤)
+  final List<BallFlight> flights;
+
+  /// 점을 찍고 고치는 대상 타구 (타구가 없으면 null)
+  final int? selectedFlightIndex;
   final TrajectoryStyle style;
 
   /// 스타일을 직접 바꾸면 null
@@ -43,6 +50,8 @@ class EditorState {
 
   /// null이면 옵션 띠 닫힘
   final EditorTool? selectedTool;
+
+  /// 선택한 타구 안의 점 위치
   final int? selectedPointIndex;
   final bool isMirrored;
   final bool isFullPathVisible;
@@ -55,22 +64,44 @@ class EditorState {
   /// 편집 시작 시점의 내용 (변경 여부 비교 기준)
   final ShotContent savedContent;
 
-  /// points가 바뀔 때만 새로 계산
-  final TrajectoryCurve curve;
+  /// 선택한 타구 (없으면 null)
+  BallFlight? get selectedFlight {
+    final int? flightIndex = selectedFlightIndex;
+    return flightIndex != null && flightIndex < flights.length
+        ? flights[flightIndex]
+        : null;
+  }
 
-  /// 지금 저장하면 기록될 내용
+  /// 선택한 타구의 점 (시간순, 타구가 없으면 빈 목록)
+  List<TrajectoryPoint> get points => (selectedFlight ?? _noFlight).points;
+
+  /// 선택한 타구의 곡선
+  TrajectoryCurve get curve => (selectedFlight ?? _noFlight).curve;
+
+  /// 어느 타구에든 점이 있는지
+  bool get hasAnyPoint =>
+      flights.any((BallFlight flight) => flight.points.isNotEmpty);
+
+  /// 지금 저장하면 기록될 내용 (점이 없는 타구는 제외)
   ShotContent get currentContent => ShotContent(
-    points: points,
+    flights: _withoutEmptyFlights(flights),
     style: style,
     selectedPresetId: selectedPresetId,
     isMirrored: isMirrored,
   );
 
-  /// 편집 시작 이후 점·스타일·좌우 반전이 바뀌었는지
+  /// 편집 시작 이후 궤적·스타일·좌우 반전이 바뀌었는지
   bool get hasUnsavedChanges => !currentContent.hasSameEditAs(savedContent);
 
+  static List<BallFlight> _withoutEmptyFlights(List<BallFlight> flights) =>
+      <BallFlight>[
+        for (final BallFlight flight in flights)
+          if (flight.points.isNotEmpty) flight,
+      ];
+
   EditorState copyWith({
-    List<TrajectoryPoint>? points,
+    List<BallFlight>? flights,
+    int? Function()? selectedFlightIndex,
     TrajectoryStyle? style,
     String? Function()? selectedPresetId,
     EditorTool? Function()? selectedTool,
@@ -82,7 +113,10 @@ class EditorState {
     bool? canRedo,
   }) {
     return EditorState(
-      points: points ?? this.points,
+      flights: flights ?? this.flights,
+      selectedFlightIndex: selectedFlightIndex != null
+          ? selectedFlightIndex()
+          : this.selectedFlightIndex,
       style: style ?? this.style,
       selectedPresetId: selectedPresetId != null
           ? selectedPresetId()
@@ -97,7 +131,6 @@ class EditorState {
       canUndo: canUndo ?? this.canUndo,
       canRedo: canRedo ?? this.canRedo,
       savedContent: savedContent,
-      curve: points == null ? curve : null,
     );
   }
 }
