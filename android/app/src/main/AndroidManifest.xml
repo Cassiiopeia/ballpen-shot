@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="볼펜샷"
+        android:label="볼핀샷"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,6 +1,6 @@
 {
-    "name": "볼펜샷",
-    "short_name": "볼펜샷",
+    "name": "볼핀샷",
+    "short_name": "볼핀샷",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
