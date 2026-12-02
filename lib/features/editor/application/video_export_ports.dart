@@ -53,3 +53,24 @@ abstract interface class ExportedVideoDelivery {
 
   Future<void> share(String videoPath);
 }
+
+/// 내보낼 원본 영상 정보: 길이, 짧은 변(예상 크기 계산용), 파일 크기, 프레임률(모르면 0)
+@immutable
+class ExportSourceVideoInfo {
+  const ExportSourceVideoInfo({
+    required this.duration,
+    required this.shortSidePixels,
+    required this.fileBytes,
+    this.framesPerSecond = 0,
+  });
+
+  final Duration duration;
+  final int shortSidePixels;
+  final int fileBytes;
+  final double framesPerSecond;
+}
+
+/// 원본 영상 정보 읽기: 플레이어 없이 파일만으로 (보관함처럼 영상을 열지 않은 곳에서 사용)
+abstract interface class ExportSourceVideoReader {
+  Future<ExportSourceVideoInfo> read(String videoPath);
+}

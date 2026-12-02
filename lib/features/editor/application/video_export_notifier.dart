@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_service.da
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/data/platform_exported_video_delivery.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_export_engine.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 
 final videoExportEngineProvider = Provider<VideoExportEngine>(
@@ -18,6 +19,10 @@ final videoExportEngineProvider = Provider<VideoExportEngine>(
 
 final exportedVideoDeliveryProvider = Provider<ExportedVideoDelivery>(
   (Ref ref) => const PlatformExportedVideoDelivery(),
+);
+
+final exportSourceVideoReaderProvider = Provider<ExportSourceVideoReader>(
+  (Ref ref) => const ProVideoEditorSourceVideoReader(),
 );
 
 final videoExportServiceProvider = Provider<VideoExportService>(

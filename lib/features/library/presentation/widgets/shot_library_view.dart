@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -18,17 +18,21 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 주 버튼
-/// 선택 모드에서는 칸 탭이 고르기, 아래 버튼이 "삭제"
+/// 선택 모드에서는 칸 탭이 고르기, 아래 버튼이 "영상 저장"(한 개 골랐을 때) · "삭제"
 class ShotLibraryView extends ConsumerStatefulWidget {
   const ShotLibraryView({
     super.key,
     required this.onShotPressed,
     required this.bottomAction,
+    this.onExportShotPressed,
     this.queuePanel = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
   });
 
   final ValueChanged<Shot> onShotPressed;
+
+  // 선택 모드에서 고른 샷 한 개의 영상 저장 (null이면 버튼 없이 삭제만)
+  final ValueChanged<Shot>? onExportShotPressed;
 
   // 머리 줄 아래 분석 현황 (비면 높이 0)
   final Widget queuePanel;
@@ -134,7 +138,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
             left: BsSpacing.screenEdge,
             right: BsSpacing.screenEdge,
             bottom: BsSpacing.screenEdge,
-            child: _buildBottomAction(),
+            child: _buildBottomAction(library.shots),
           ),
         ],
       ),
@@ -207,18 +211,56 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     );
   }
 
-  /// 아래 주 버튼: 평소에는 받은 버튼, 선택 모드에서는 "삭제"
-  Widget _buildBottomAction() {
+  /// 영상 저장: 고른 샷 한 개 > 선택 모드 종료 > 받은 동작 실행 (편집 화면과 같은 저장 시트)
+  void _onExportPressed(List<Shot> shots) {
+    final ValueChanged<Shot>? onExportShotPressed = widget.onExportShotPressed;
+    if (onExportShotPressed == null || _selectedShotIds.length != 1) return;
+    final String selectedShotId = _selectedShotIds.single;
+    final Shot? selectedShot = shots
+        .where((Shot shot) => shot.id == selectedShotId)
+        .firstOrNull;
+    if (selectedShot == null) return;
+    _setSelecting(false);
+    onExportShotPressed(selectedShot);
+  }
+
+  /// 선택 모드 아래 버튼 줄: 영상 저장(한 개 골랐을 때만 켜짐) + 삭제
+  Widget _buildSelectionActions(List<Shot> shots) {
+    final Widget deleteButton = BsPillButton(
+      label: _deleteLabel,
+      isDestructive: true,
+      isExpanded: widget.onExportShotPressed != null,
+      onPressed: _selectedShotIds.isEmpty ? null : _onDeletePressed,
+    );
+    if (widget.onExportShotPressed == null) return deleteButton;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: BsPillButton(
+            label: BsLabels.saveVideo,
+            icon: Icons.ios_share_rounded,
+            isExpanded: true,
+            onPressed: _selectedShotIds.length == 1
+                ? () => _onExportPressed(shots)
+                : null,
+          ),
+        ),
+        const SizedBox(width: BsSpacing.sm),
+        Expanded(child: deleteButton),
+      ],
+    );
+  }
+
+  /// 아래 주 버튼: 평소에는 받은 버튼, 선택 모드에서는 영상 저장·삭제
+  Widget _buildBottomAction(List<Shot> shots) {
     return AnimatedSwitcher(
       duration: BsMotion.normal,
       switchInCurve: BsMotion.curve,
       switchOutCurve: BsMotion.curve,
       child: _isSelecting
-          ? BsPillButton(
+          ? KeyedSubtree(
               key: const ValueKey<bool>(true),
-              label: _deleteLabel,
-              isDestructive: true,
-              onPressed: _selectedShotIds.isEmpty ? null : _onDeletePressed,
+              child: _buildSelectionActions(shots),
             )
           : KeyedSubtree(
               key: const ValueKey<bool>(false),

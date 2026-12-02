@@ -52,7 +52,7 @@ class EditorExportSheet extends ConsumerWidget {
   final int sourceShortSidePixels;
   final VoidCallback onSavePressed;
 
-  static const String optionsTitle = '영상 저장';
+  static const String optionsTitle = BsLabels.saveVideo;
   static const String saveLabel = '저장';
   static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
   static const String encodeStageLabel = '2/2 영상 합성 중';
