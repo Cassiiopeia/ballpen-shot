@@ -130,12 +130,13 @@ void main() {
   });
 
   group('trajectoryPresets', () {
-    test('13종이고 id와 이름이 겹치지 않음', () {
-      expect(trajectoryPresets.length, 13);
-      expect(trajectoryPresets.map((preset) => preset.id).toSet().length, 13);
-      expect(trajectoryPresets.map((preset) => preset.name).toSet().length, 13);
+    test('14종이고 id와 이름이 겹치지 않음', () {
+      expect(trajectoryPresets.length, 14);
+      expect(trajectoryPresets.map((preset) => preset.id).toSet().length, 14);
+      expect(trajectoryPresets.map((preset) => preset.name).toSet().length, 14);
       expect(trajectoryPresets.map((preset) => preset.name), [
         '투어',
+        '중계 2색',
         '클린',
         '볼펜',
         '형광펜',
@@ -151,10 +152,10 @@ void main() {
       ]);
     });
 
-    test('투어·클린이 맨 앞: 불투명 단색, 강한 원근, 가장자리, 지면 페이드, 효과 없음', () {
+    test('투어·클린: 불투명 단색, 강한 원근, 가장자리, 지면 페이드, 효과 없음', () {
       expect(trajectoryPresets.first.id, 'tour');
-      expect(trajectoryPresets[1].id, 'clean');
-      for (final preset in trajectoryPresets.take(2)) {
+      expect(trajectoryPresets[2].id, 'clean');
+      for (final preset in [trajectoryPresets[0], trajectoryPresets[2]]) {
         final style = preset.style;
         expect(style.depthLevel, TrajectoryEffectLevel.strong);
         expect(style.hasEdge, isTrue);
@@ -168,11 +169,11 @@ void main() {
         expect(style.isFadeOutEnabled, isFalse);
       }
       expect(trajectoryPresets[0].style.thickness, 9);
-      expect(trajectoryPresets[1].style.thickness, 4);
+      expect(trajectoryPresets[2].style.thickness, 4);
     });
 
-    test('저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지 (투어·클린 뒤)', () {
-      expect(trajectoryPresets.skip(2).take(8).map((preset) => preset.id), [
+    test('저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지 (투어·중계 2색·클린 뒤)', () {
+      expect(trajectoryPresets.skip(3).take(8).map((preset) => preset.id), [
         'ballpen',
         'highlighter',
         'neon',
@@ -211,7 +212,7 @@ void main() {
       }
       expect(
         trajectoryPresets.map((preset) => preset.style).toSet().length,
-        13,
+        14,
       );
     });
   });

@@ -44,9 +44,9 @@ EditorState _readEditorState(WidgetTester tester, Type panelType) {
 }
 
 void main() {
-  testWidgets('프리셋 패널: 13종 타일, 기본 투어, 탭하면 스타일 적용', (WidgetTester tester) async {
+  testWidgets('프리셋 패널: 14종 타일, 기본 투어, 탭하면 스타일 적용', (WidgetTester tester) async {
     await _pumpPanel(tester, const PresetOptionPanel());
-    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(13));
+    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(14));
     expect(
       _readEditorState(tester, PresetOptionPanel).selectedPresetId,
       'tour',

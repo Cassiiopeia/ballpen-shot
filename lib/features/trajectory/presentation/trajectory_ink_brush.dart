@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_depth.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_chalk_texture.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ground_fade_mask.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_peak_color_paths.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
 /// 잉크 색조: base 스타일 색, brightCore 흰색을 섞은 심지, shadow 그림자 검정
@@ -58,6 +59,8 @@ class TrajectoryInkBrush {
   final List<Color> _brightCoreColors;
   final List<Color> _shadowColors;
   final TrajectoryGroundFadeMask _groundFadeMask = TrajectoryGroundFadeMask();
+  // 높이 기준 2색 머리 끝 원
+  final Paint _headDotPaint = Paint();
   final Paint _inkPaint = Paint()
     ..style = PaintingStyle.stroke
     ..strokeJoin = StrokeJoin.round;
@@ -143,6 +146,11 @@ class TrajectoryInkBrush {
     _inkPaint.strokeCap = style.texture == TrajectoryTexture.highlighter
         ? StrokeCap.square
         : StrokeCap.round;
+    final peakColor = style.peakColor;
+    if (peakColor != null && tone == TrajectoryInkTone.base) {
+      _drawPeakColorPaths(canvas, visiblePath, strokeWidthPixels, peakColor);
+      return;
+    }
     if (isUniform) {
       final color = colors.first;
       _drawUniformPath(
@@ -154,6 +162,36 @@ class TrajectoryInkBrush {
       return;
     }
     _drawVaryingSegments(canvas, visiblePath, strokeWidthPixels, colors);
+  }
+
+  /// 높이 기준 2색: 전환 지점 앞은 color, 뒤는 peakColor를 Path 하나씩 그림
+  /// 뒤 구간은 시작을 평평하게 잘라 전환 지점에서 칼같이 바뀜, 머리 끝만 원으로 둥글게
+  /// 뒤 구간을 나중에 그려 앞 구간의 둥근 끝을 덮음 (반투명 겹침 자국 없음)
+  void _drawPeakColorPaths(
+    Canvas canvas,
+    TrajectoryVisiblePath visiblePath,
+    double strokeWidthPixels,
+    Color peakColor,
+  ) {
+    final splitPaths = TrajectoryPeakColorPaths.split(visiblePath);
+    _inkPaint
+      ..blendMode = BlendMode.srcOver
+      ..strokeWidth = strokeWidthPixels;
+    if (splitPaths.beforePath != null) {
+      _inkPaint.color = style.color;
+      canvas.drawPath(splitPaths.beforePath!, _inkPaint);
+    }
+    if (splitPaths.afterPath != null) {
+      _inkPaint
+        ..color = peakColor
+        ..strokeCap = StrokeCap.butt;
+      canvas.drawPath(splitPaths.afterPath!, _inkPaint);
+      canvas.drawCircle(
+        visiblePath.head,
+        strokeWidthPixels / 2,
+        _headDotPaint..color = peakColor,
+      );
+    }
   }
 
   /// 가장자리: 본선 아래 같은 경로를 조금 더 굵게 반투명 검정으로 (본선보다 먼저 호출)
