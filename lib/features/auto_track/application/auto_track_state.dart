@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 
 /// 자동 감지 진행 단계: idle 없음, analyzing 분석 중, awaitingApply 확인된 타구 적용 대기
 enum AutoTrackStatus { idle, analyzing, awaitingApply }
@@ -23,6 +24,7 @@ class AutoTrackState {
     this.notice = AutoTrackNotice.none,
     this.noticeCount = 0,
     this.canAnalyze = false,
+    this.flightTraces = const <FlightTrace>[],
   });
 
   final AutoTrackStatus status;
@@ -41,6 +43,8 @@ class AutoTrackState {
   final int noticeCount;
   // 분석할 영상이 지정돼 다시 분석할 수 있는지
   final bool canAnalyze;
+  // 마지막 분석의 타구·후보별 추적 기록 (디버그 표시, 새 분석을 시작하면 비움)
+  final List<FlightTrace> flightTraces;
 
   /// 자동 감지가 분석 중이거나 결과(확정·후보)를 쥐고 있어 수동 안내가 필요 없는 상태
   bool get hasAutomaticGuidance =>
@@ -63,6 +67,7 @@ class AutoTrackState {
     AutoTrackNotice? notice,
     int? noticeCount,
     bool? canAnalyze,
+    List<FlightTrace>? flightTraces,
   }) {
     return AutoTrackState(
       status: status ?? this.status,
@@ -76,6 +81,7 @@ class AutoTrackState {
       notice: notice ?? this.notice,
       noticeCount: noticeCount ?? this.noticeCount,
       canAnalyze: canAnalyze ?? this.canAnalyze,
+      flightTraces: flightTraces ?? this.flightTraces,
     );
   }
 }

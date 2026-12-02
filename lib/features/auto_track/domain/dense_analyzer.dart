@@ -6,8 +6,8 @@ import 'ball_departure_finder.dart';
 import 'ball_presence_meter.dart';
 import 'camera_shift_estimator.dart';
 import 'coarse_analyzer.dart';
+import 'frame_blob_cache.dart';
 import 'gray_frame.dart';
-import 'gray_image_operations.dart';
 import 'impact_candidate.dart';
 import 'impact_confidence_scorer.dart';
 import 'impact_sound_finder.dart';
@@ -18,6 +18,7 @@ import 'moving_blob_detector.dart';
 import 'rest_ball.dart';
 import 'rest_object_evidence.dart';
 import 'slow_motion_judge.dart';
+import 'tracked_flight_extender.dart';
 import 'trajectory_draft_builder.dart';
 import 'trajectory_sanity_checker.dart';
 
@@ -42,7 +43,7 @@ class DenseAnalysisInput {
   final double videoDurationSeconds;
 }
 
-/// 촘촘한 탐색: 흔들림 보정 > 임팩트 프레임 > 발사 궤적 > 속도 검사 > 타구음 대조 > 신뢰도 > 궤적 초안
+/// 촘촘한 탐색: 흔들림 보정 > 임팩트 프레임 > 발사 궤적 > 속도 검사 > 타구음 대조 > 신뢰도 > 궤적 초안 > 끝까지 추적
 abstract final class DenseAnalyzer {
   static List<ImpactCandidate> analyze(DenseAnalysisInput input) {
     final AnalysisSettings settings = input.settings;
@@ -59,10 +60,25 @@ abstract final class DenseAnalyzer {
       shiftY = aligned.shiftY;
       alignedFrames.add(aligned);
     }
+    // 판정은 구간 본래 끝까지만, 그 뒤 프레임은 끝까지 추적에만 씀
+    final List<AlignedFrame> trackingAlignedFrames = alignedFrames;
+    final int judgedFrameCount = math.min(
+      input.range.lastFrameIndex - input.range.firstFrameIndex + 1,
+      alignedFrames.length,
+    );
+    final List<AlignedFrame> judgedFrames = alignedFrames.sublist(
+      0,
+      judgedFrameCount,
+    );
     final List<GrayFrame> stableFrames = <GrayFrame>[
-      for (final AlignedFrame aligned in alignedFrames) aligned.frame,
+      for (final AlignedFrame aligned in judgedFrames) aligned.frame,
     ];
-    final _BlobCache blobCache = _BlobCache(stableFrames);
+    final FrameBlobCache blobCache = FrameBlobCache(stableFrames);
+    final _FrameSet frameSet = (
+      judged: judgedFrames,
+      tracking: trackingAlignedFrames,
+      blobCache: blobCache,
+    );
     final List<ImpactCandidate> candidates = <ImpactCandidate>[];
     for (final CoarseDeparture coarseDeparture in input.range.departures) {
       final RestBall restBall = coarseDeparture.restBall;
@@ -77,27 +93,24 @@ abstract final class DenseAnalyzer {
         settings: settings,
       );
       if (departure == null) continue;
-      candidates.add(
-        _buildCandidate(input, alignedFrames, blobCache, restBall, departure),
-      );
+      candidates.add(_buildCandidate(input, frameSet, restBall, departure));
     }
     return candidates;
   }
 
   static ImpactCandidate _buildCandidate(
     DenseAnalysisInput input,
-    List<AlignedFrame> alignedFrames,
-    _BlobCache blobCache,
+    _FrameSet frameSet,
     RestBall restBall,
     DenseDeparture departure,
   ) {
+    final List<AlignedFrame> alignedFrames = frameSet.judged;
     final AnalysisSettings settings = input.settings;
     final int impactIndex = departure.impactIndex;
-    final GrayFrame impactFrame = alignedFrames[impactIndex].frame;
     final List<LaunchTrackPoint> track = _linkLaunchTrack(
       settings,
       alignedFrames,
-      blobCache,
+      frameSet.blobCache,
       restBall,
       impactIndex,
     );
@@ -108,7 +121,7 @@ abstract final class DenseAnalyzer {
       impactIndex,
       track,
     );
-    final double impactTime = impactFrame.timeSeconds;
+    final double impactTime = alignedFrames[impactIndex].frame.timeSeconds;
     final double clickScore = _findClickScore(
       input.soundTransients,
       impactTime,
@@ -123,7 +136,7 @@ abstract final class DenseAnalyzer {
     );
     final _ScreenTrajectory trajectory = _buildScreenTrajectory(
       input,
-      alignedFrames,
+      frameSet,
       restBall,
       impactIndex,
       track,
@@ -144,7 +157,7 @@ abstract final class DenseAnalyzer {
       ballX: trajectory.ballPoint.x,
       ballY: trajectory.ballPoint.y,
       trackPoints: trajectory.trackPoints,
-      draftPoints: trajectory.sanity?.points ?? const <TimedScreenPoint>[],
+      draftPoints: trajectory.draftPoints,
       isSlowMotionSuspected: launch.isLaunch && launch.judgement.isSuspected,
       hasMeaningfulSoundCandidate: input.hasMeaningfulSoundCandidate,
       clickScore: clickScore,
@@ -159,6 +172,7 @@ abstract final class DenseAnalyzer {
       clubCategory: launch.condition?.clubCategory,
       trajectorySanity: trajectory.sanity,
       launchRejectionReason: launch.rejectionReason,
+      flightTrace: trajectory.trackedFlight?.trace,
     );
   }
 
@@ -230,16 +244,17 @@ abstract final class DenseAnalyzer {
     );
   }
 
-  /// 공·궤적 점을 화면 비율 좌표로 > 발사 조건이 있으면 궤적 초안 + 건전성 검사
+  /// 공·궤적 점을 화면 비율 좌표로 > 발사 조건이 있으면 궤적 초안 + 건전성 검사 > 끝까지 추적해 초안 다시 맞춤
   static _ScreenTrajectory _buildScreenTrajectory(
     DenseAnalysisInput input,
-    List<AlignedFrame> alignedFrames,
+    _FrameSet frameSet,
     RestBall restBall,
     int impactIndex,
     List<LaunchTrackPoint> track,
     LaunchMotion? motion,
     _LaunchJudgement launch,
   ) {
+    final List<AlignedFrame> alignedFrames = frameSet.judged;
     final GrayFrame impactFrame = alignedFrames[impactIndex].frame;
     final int frameWidth = impactFrame.width;
     final int frameHeight = impactFrame.height;
@@ -279,14 +294,76 @@ abstract final class DenseAnalyzer {
             timeScale: launch.judgement.timeScale!,
           )
         : null;
-    return (ballPoint: ballPoint, trackPoints: trackPoints, sanity: sanity);
+    // 초안이 검사를 통과한 발사만 초안을 다시 맞춤 (판정·점수는 처음 연결 점 기준 그대로)
+    final bool canExtendDraft = sanity != null && !sanity.isDemoted;
+    final TrackedFlight? trackedFlight = _followFlight(
+      input: input,
+      frameSet: frameSet,
+      restBall: restBall,
+      impactIndex: impactIndex,
+      track: track,
+      motion: canExtendDraft ? motion : null,
+      condition: canExtendDraft ? condition : null,
+      ballPoint: ballPoint,
+      timeScale: launch.judgement.timeScale ?? 1,
+    );
+    return (
+      ballPoint: ballPoint,
+      trackPoints: trackPoints,
+      sanity: sanity,
+      draftPoints:
+          trackedFlight?.extendedDraftPoints ??
+          sanity?.points ??
+          const <TimedScreenPoint>[],
+      trackedFlight: trackedFlight,
+    );
+  }
+
+  /// 발사 뒤 끝까지 추적: 추적용 전체 프레임에서 예측 창 탐색 > 추적 점에 초안 재맞춤
+  static TrackedFlight? _followFlight({
+    required DenseAnalysisInput input,
+    required _FrameSet frameSet,
+    required RestBall restBall,
+    required int impactIndex,
+    required List<LaunchTrackPoint> track,
+    required LaunchMotion? motion,
+    required LaunchCondition? condition,
+    required TimedScreenPoint ballPoint,
+    required double timeScale,
+  }) {
+    final List<AlignedFrame> trackingFrames = frameSet.tracking;
+    return TrackedFlightExtender.follow(
+      stableFrames: <GrayFrame>[
+        for (final AlignedFrame aligned in trackingFrames) aligned.frame,
+      ],
+      linkedTrack: track,
+      noiseThreshold: frameSet.blobCache.estimateThreshold(
+        math.max(impactIndex, 1) - 1,
+      ),
+      settings: input.settings,
+      toScreenPoint: (double centerX, double centerY, int frameIndex) =>
+          _toScreenPoint(
+            trackingFrames,
+            trackingFrames.first.frame.width,
+            trackingFrames.first.frame.height,
+            centerX,
+            centerY,
+            frameIndex,
+          ),
+      motion: motion,
+      condition: condition,
+      ballPoint: ballPoint,
+      ballDiameterPixels: restBall.diameter,
+      videoDurationSeconds: input.videoDurationSeconds,
+      timeScale: timeScale,
+    );
   }
 
   /// 발사 궤적 연결: 임팩트 프레임부터 탐색 창만큼 움직이는 물체 검출 > 궤적 연결
   static List<LaunchTrackPoint> _linkLaunchTrack(
     AnalysisSettings settings,
     List<AlignedFrame> alignedFrames,
-    _BlobCache blobCache,
+    FrameBlobCache blobCache,
     RestBall restBall,
     int impactIndex,
   ) {
@@ -374,46 +451,6 @@ abstract final class DenseAnalyzer {
   }
 }
 
-/// 프레임별 3x3 흐림과 움직이는 물체 계산을 한 번만 하도록 보관
-class _BlobCache {
-  _BlobCache(this._frames);
-
-  final List<GrayFrame> _frames;
-  final Map<int, Uint8List> _blurredByFrame = <int, Uint8List>{};
-  final Map<int, List<MovingBlob>> _blobsByFrame = <int, List<MovingBlob>>{};
-  double? _cachedThreshold;
-
-  Uint8List _blurred(int frameIndex) =>
-      _blurredByFrame.putIfAbsent(frameIndex, () {
-        final GrayFrame frame = _frames[frameIndex];
-        return GrayImageOperations.blurThreeByThree(
-          frame.pixels,
-          frame.width,
-          frame.height,
-        );
-      });
-
-  /// 구간에서 처음 요청된 프레임 쌍의 노이즈로 차이 문턱 결정
-  double estimateThreshold(int frameIndex) =>
-      _cachedThreshold ??= MovingBlobDetector.estimateThreshold(
-        _blurred(frameIndex),
-        _blurred(frameIndex + 1),
-      );
-
-  List<MovingBlob> detect(int frameIndex, double threshold) =>
-      _blobsByFrame.putIfAbsent(frameIndex, () {
-        final GrayFrame frame = _frames[frameIndex];
-        return MovingBlobDetector.detect(
-          previousBlurred: _blurred(frameIndex - 1),
-          currentBlurred: _blurred(frameIndex),
-          nextBlurred: _blurred(frameIndex + 1),
-          width: frame.width,
-          height: frame.height,
-          threshold: threshold,
-        );
-      });
-}
-
 /// 속도 검사 결과: 슬로모션 판정, 궤적 점수, 발사 여부, 발사면 추정 조건
 class _LaunchJudgement {
   const _LaunchJudgement({
@@ -431,9 +468,18 @@ class _LaunchJudgement {
   final String? rejectionReason;
 }
 
-/// 화면 비율 좌표 궤적: 공 위치, 관측 점, 건전성 검사 결과 (발사 아니면 null)
+/// 구간 프레임 묶음: 판정용(구간 본래 끝까지), 추적용(뒤쪽 포함 전체), 판정용 프레임의 움직임 계산 보관
+typedef _FrameSet = ({
+  List<AlignedFrame> judged,
+  List<AlignedFrame> tracking,
+  FrameBlobCache blobCache,
+});
+
+/// 화면 비율 좌표 궤적: 공 위치, 관측 점, 건전성 검사 결과 (발사 아니면 null), 끝까지 추적한 결과 (연결 점 부족이면 null)
 typedef _ScreenTrajectory = ({
   TimedScreenPoint ballPoint,
   List<TimedScreenPoint> trackPoints,
   TrajectorySanityReport? sanity,
+  List<TimedScreenPoint> draftPoints,
+  TrackedFlight? trackedFlight,
 });

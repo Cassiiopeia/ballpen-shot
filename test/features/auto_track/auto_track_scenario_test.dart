@@ -1,6 +1,8 @@
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'synthetic_swing_source.dart';
@@ -55,6 +57,31 @@ void main() {
       );
     });
   }
+
+  test('발사 창 뒤에도 보이는 공: 끝까지 추적하고 궤적 초안이 마지막 추적 위치를 지남', () async {
+    final AutoTrackResult analysis = await _analyze(
+      const SyntheticSwingScene(
+        framesPerSecond: 30,
+        impactTimes: <double>[2.0],
+        minimumFlyingRadius: 2,
+      ),
+    );
+    final AutoTrackCandidate shot = analysis.confirmedShots.single;
+    final FlightTrace trace = shot.flightTrace!;
+    expect(trace.foundFrameCount, greaterThanOrEqualTo(3));
+    final TrackedFrame lastFound = trace.frames.lastWhere(
+      (TrackedFrame frame) => frame.isFound,
+    );
+    final Offset draftPosition = shot.points
+        .firstWhere(
+          (TrajectoryPoint point) =>
+              (point.time.inMicroseconds / 1e6 - lastFound.position.timeSeconds)
+                  .abs() <
+              0.001,
+        )
+        .position;
+    expect(draftPosition.dy, closeTo(lastFound.position.y, 0.001));
+  });
 
   test('연습 스윙 + 디봇(공 없음): 타구로 보지 않음', () async {
     final AutoTrackResult result = await _analyze(

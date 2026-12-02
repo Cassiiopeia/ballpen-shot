@@ -18,6 +18,7 @@ class SyntheticSwingScene {
     this.nudgeTime,
     this.hasBall = true,
     this.hasAudio = true,
+    this.minimumFlyingRadius = 0,
   });
 
   final double framesPerSecond;
@@ -30,6 +31,8 @@ class SyntheticSwingScene {
   final double? nudgeTime;
   final bool hasBall;
   final bool hasAudio;
+  // 0보다 크면 날아가는 공이 이 반지름 밑으로 작아지지 않음 (발사 창 뒤에도 보이는 하늘의 공)
+  final double minimumFlyingRadius;
 
   /// 임팩트가 처음 반영되는 프레임 번호
   int impactFrame(double impactTime) => (impactTime * framesPerSecond).ceil();
@@ -142,9 +145,12 @@ class SyntheticSwingSource implements SwingFrameSource, SwingAudioSource {
     if (hasNextShot && elapsed > ballReturnSeconds) {
       return (x: ballX, y: ballY, radius: ballRadius);
     }
-    // 원근 운동: 거리 = 속도 * 시간 / (1 + 비율 * 시간), 크기도 같은 비율로 줄어듦
+    // 원근 운동: 거리 = 속도 * 시간 / (1 + 비율 * 시간), 크기도 같은 비율로 줄어듦 (하한 minimumFlyingRadius)
     final double shrink = 1 + ballDepthRate * elapsed;
-    final double radius = ballRadius / shrink;
+    final double radius = math.max(
+      ballRadius / shrink,
+      scene.minimumFlyingRadius,
+    );
     if (radius < 0.45) return null;
     return (
       x: ballX + 0.06 * ballScreenSpeed * elapsed / shrink,

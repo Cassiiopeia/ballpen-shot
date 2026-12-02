@@ -1,6 +1,7 @@
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 
@@ -58,7 +59,7 @@ class AnalysisDiagnosticsRecorder {
     );
   }
 
-  /// 후보 한 건: 시각, 종류, 신뢰도와 구성 점수, 궤적 점 수, 판정 사유
+  /// 후보 한 건: 시각, 종류, 신뢰도와 구성 점수, 궤적 점 수, 추적 요약, 판정 사유
   void recordCandidate(ImpactCandidate candidate, String decision) {
     _candidateLines.add(
       'candidate : t=${candidate.timeSeconds.toStringAsFixed(2)}s'
@@ -69,11 +70,18 @@ class AnalysisDiagnosticsRecorder {
       ' screenSpeed=${candidate.screenSpeedDiametersPerSecond.toStringAsFixed(1)}d/s'
       ' trackPoints=${candidate.trackPoints.length}'
       ' draftPoints=${candidate.draftPoints.length}'
+      ' ${_describeTrace(candidate.flightTrace)}'
       ' slowMotion=${candidate.isSlowMotionSuspected}'
       ' ${_describeSanity(candidate.trajectorySanity)}'
       ' > $decision',
     );
   }
+
+  /// 끝까지 추적: 안 함 none, 했으면 연결+창에서 찾은 프레임, 놓친 프레임, 종료 사유
+  static String _describeTrace(FlightTrace? trace) => trace == null
+      ? 'tracked=none'
+      : 'tracked=${trace.linkedFrameCount}+${trace.foundFrameCount}'
+            ' missed=${trace.missedFrameCount} trackEnd=${trace.endReason.name}';
 
   /// 궤적 건전성: 검사 안 함 none, 이상 없음 ok, 이상 있음 보정 점 수·강등 사유
   static String _describeSanity(TrajectorySanityReport? report) {

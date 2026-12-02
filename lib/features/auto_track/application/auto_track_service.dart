@@ -4,9 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
-import 'package:ballpen_shot/features/auto_track/application/auto_track_candidate_mapper.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result_builder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_logger.dart';
+import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
@@ -20,7 +21,6 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_confidence_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_finder.dart';
-import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 
 /// 자동 감지 실행: 소리 분석 > 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
@@ -29,13 +29,9 @@ class AutoTrackService {
 
   // 로그 접두사
   static const String _logTag = 'auto track analyze';
-  // 궤적 건전성 보정·강등 로그: [auto track sanity] ...
-  static const String _sanityLogTag = 'auto track sanity';
 
   // 솎아 읽기 묶음 크기 (정지 판정 창 3장의 배수, 진행률 갱신과 취소 확인 단위)
   static const int coarseChunkFrames = 15;
-  // 촘촘한 읽기 묶음 크기
-  static const int denseChunkFrames = 12;
   // 시간 제한: 영상 정보, 소리 추출, 프레임 묶음 하나
   static const Duration infoTimeout = Duration(seconds: 15);
   static const Duration audioTimeout = Duration(seconds: 20);
@@ -119,7 +115,7 @@ class AutoTrackService {
       diagnostics: diagnostics,
     );
     run.throwIfCancelled();
-    final AutoTrackResult autoTrackResult = _buildResult(
+    final AutoTrackResult autoTrackResult = AutoTrackResultBuilder.build(
       candidates,
       videoInfo,
       run.stageMilliseconds,
@@ -338,12 +334,13 @@ class AutoTrackService {
       run.report(AutoTrackStage.buildingTrajectory, toProgress(0));
       final List<GrayFrame>? denseFrames = await run.timeStage(
         'denseRead',
-        () => _readRangeOrNull(
+        () => DenseRangeReader.readOrNull(
           frameSource,
           range,
           videoInfo,
           run,
           diagnostics,
+          chunkTimeout,
           (double share) =>
               run.report(AutoTrackStage.buildingTrajectory, toProgress(share)),
         ),
@@ -381,172 +378,6 @@ class AutoTrackService {
     } catch (error) {
       AppLogger.warning(_logTag, 'audio skipped', error: error);
       return null;
-    }
-  }
-
-  /// 한 구간의 전 프레임 읽기. 읽기에 실패하면 그 구간만 포기(null)
-  Future<List<GrayFrame>?> _readRangeOrNull(
-    SwingFrameSource frameSource,
-    DenseRange range,
-    SwingVideoInfo videoInfo,
-    AutoTrackRun run,
-    AnalysisDiagnosticsRecorder diagnostics,
-    ValueChanged<double> onRangeProgress,
-  ) async {
-    final List<int> frameIndices = <int>[
-      for (
-        int frameIndex = range.firstFrameIndex;
-        frameIndex <= range.lastFrameIndex;
-        frameIndex++
-      )
-        frameIndex,
-    ];
-    final List<GrayFrame> frames = <GrayFrame>[];
-    try {
-      for (
-        int chunkStart = 0;
-        chunkStart < frameIndices.length;
-        chunkStart += denseChunkFrames
-      ) {
-        final int chunkEnd = _min(
-          chunkStart + denseChunkFrames,
-          frameIndices.length,
-        );
-        frames.addAll(
-          await run.guard(
-            frameSource.readGrayFrames(
-              frameIndices.sublist(chunkStart, chunkEnd),
-              videoInfo,
-            ),
-            chunkTimeout,
-          ),
-        );
-        onRangeProgress(chunkEnd / frameIndices.length);
-      }
-    } on AutoTrackCancelledException {
-      rethrow;
-    } catch (error) {
-      AppLogger.warning(
-        _logTag,
-        'range skipped : frames=${range.firstFrameIndex}-${range.lastFrameIndex}',
-        error: error,
-      );
-      diagnostics.recordRangeReadProblem(
-        firstFrameIndex: range.firstFrameIndex,
-        lastFrameIndex: range.lastFrameIndex,
-        requestedCount: frameIndices.length,
-        readCount: frames.length,
-        error: error,
-      );
-      return null;
-    }
-    if (frames.length != frameIndices.length) {
-      AppLogger.warning(
-        _logTag,
-        'range frame count mismatch : requested=${frameIndices.length} read=${frames.length}',
-      );
-      diagnostics.recordRangeReadProblem(
-        firstFrameIndex: range.firstFrameIndex,
-        lastFrameIndex: range.lastFrameIndex,
-        requestedCount: frameIndices.length,
-        readCount: frames.length,
-      );
-      return null;
-    }
-    return frames;
-  }
-
-  /// 후보 > 확인된 타구(발사 확인 + 신뢰도 높음)와 후보(그 아래)로 나눠 시간순 정렬
-  AutoTrackResult _buildResult(
-    List<ImpactCandidate> candidates,
-    SwingVideoInfo videoInfo,
-    Map<String, int> stageMilliseconds,
-    AnalysisDiagnosticsRecorder diagnostics,
-  ) {
-    final Duration videoDuration = Duration(
-      microseconds: (videoInfo.durationSeconds * Duration.microsecondsPerSecond)
-          .round(),
-    );
-    final List<AutoTrackCandidate> confirmedShots = <AutoTrackCandidate>[];
-    final List<AutoTrackCandidate> possibleShots = <AutoTrackCandidate>[];
-    for (final ImpactCandidate candidate
-        in ImpactConfidenceScorer.rankCandidates(candidates)) {
-      final AutoTrackCandidate mapped = AutoTrackCandidateMapper.toCandidate(
-        candidate,
-        videoDuration,
-      );
-      if (ImpactConfidenceScorer.isConfirmedShot(candidate)) {
-        confirmedShots.add(mapped);
-        _logCandidateDecision(candidate, 'confirmed', diagnostics);
-      } else if (candidate.confidence >=
-          ImpactConfidenceScorer.reviewConfidence) {
-        possibleShots.add(mapped);
-        _logCandidateDecision(
-          candidate,
-          _describeDemotion(candidate),
-          diagnostics,
-        );
-      } else {
-        _logCandidateDecision(
-          candidate,
-          'dropped (low confidence)',
-          diagnostics,
-        );
-      }
-    }
-    int byTime(AutoTrackCandidate first, AutoTrackCandidate second) =>
-        first.impactTime.compareTo(second.impactTime);
-    return AutoTrackResult(
-      confirmedShots: confirmedShots..sort(byTime),
-      possibleShots: possibleShots..sort(byTime),
-      framesPerSecond: videoInfo.framesPerSecond,
-      stageMilliseconds: stageMilliseconds,
-    );
-  }
-
-  /// 후보가 확정이 아닌 이유: 건전성 강등, 발사 미확인·낮은 점수로 후보
-  String _describeDemotion(ImpactCandidate candidate) {
-    final String? sanityDemotionReason =
-        candidate.trajectorySanity?.demotionReason;
-    if (sanityDemotionReason != null) {
-      return 'demoted to possible (trajectory sanity: $sanityDemotionReason)';
-    }
-    return 'possible';
-  }
-
-  /// 후보 판정 한 줄: 시각, 종류, 신뢰도, 타구음 점수, 판정
-  void _logCandidateDecision(
-    ImpactCandidate candidate,
-    String decision,
-    AnalysisDiagnosticsRecorder diagnostics,
-  ) {
-    diagnostics.recordCandidate(candidate, decision);
-    _logTrajectorySanity(candidate);
-    AppLogger.info(
-      _logTag,
-      'candidate : t=${candidate.timeSeconds.toStringAsFixed(2)}s'
-      ' kind=${candidate.kind.name}'
-      ' confidence=${candidate.confidence.toStringAsFixed(2)}'
-      ' click=${candidate.clickScore.toStringAsFixed(2)}'
-      ' meaningfulSound=${candidate.hasMeaningfulSoundCandidate}'
-      '${candidate.launchRejectionReason == null ? '' : ' rejectedLaunch=${candidate.launchRejectionReason}'}'
-      ' > $decision',
-    );
-  }
-
-  /// 궤적 건전성 이상이 있었던 후보만: 이상 사유, 보정 전후 값, 강등 사유
-  void _logTrajectorySanity(ImpactCandidate candidate) {
-    final TrajectorySanityReport? report = candidate.trajectorySanity;
-    if (report == null || !report.hasIssue) return;
-    final String candidateTime = candidate.timeSeconds.toStringAsFixed(2);
-    AppLogger.warning(
-      _sanityLogTag,
-      't=${candidateTime}s issues : ${report.issueDescriptions.join(' ; ')}'
-      ' corrected=${report.correctedPointCount}'
-      ' demoted=${report.demotionReason ?? 'no'}',
-    );
-    for (final String note in report.correctionNotes) {
-      AppLogger.info(_sanityLogTag, 't=${candidateTime}s $note');
     }
   }
 

@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_layer.dart';
@@ -17,8 +18,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
 /// 영상 캔버스: 비율 유지 최대 크기, 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
-/// 확대·이동과 좌우 반전은 네 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
-/// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 디버그 모드는 분석 판단값 패널
+/// 확대·이동과 좌우 반전은 영상과 위 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
+/// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 디버그 모드는 추적 점·예측 창 층과 분석 판단값 패널
 class EditorVideoCanvas extends ConsumerStatefulWidget {
   const EditorVideoCanvas({
     super.key,
@@ -64,7 +65,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              _buildZoomedLayers(isMirrored),
+              _buildZoomedLayers(isMirrored, isDebugModeEnabled),
               // 웹: HTML 영상 위에서도 Flutter가 터치를 받게 함
               PointerInterceptor(
                 intercepting: kIsWeb,
@@ -83,7 +84,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
   }
 
   /// 확대·이동(바깥) > 좌우 반전(안쪽) 순서로 변환한 층 묶음
-  Widget _buildZoomedLayers(bool isMirrored) {
+  Widget _buildZoomedLayers(bool isMirrored, bool isDebugModeEnabled) {
     return ValueListenableBuilder<CanvasZoom>(
       valueListenable: widget.canvasZoom,
       builder: (BuildContext context, CanvasZoom zoom, Widget? layers) {
@@ -105,12 +106,12 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
         builder: (BuildContext context, double scaleX, Widget? child) {
           return Transform.scale(scaleX: scaleX, child: child);
         },
-        child: _buildFlippedLayers(),
+        child: _buildFlippedLayers(isDebugModeEnabled),
       ),
     );
   }
 
-  Widget _buildFlippedLayers() {
+  Widget _buildFlippedLayers(bool isDebugModeEnabled) {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -123,6 +124,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
           isPlaying: widget.playback.isPlaying,
           videoDuration: widget.playback.videoDuration,
         ),
+        if (isDebugModeEnabled) const EditorDebugTrackOverlay(),
         _buildPausedOnlyLayer(
           EditorPointHandleLayer(
             canvasZoom: widget.canvasZoom,

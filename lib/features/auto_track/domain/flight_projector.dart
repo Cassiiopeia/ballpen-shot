@@ -97,6 +97,18 @@ class FlightProjector {
     return lastDrawableIndex;
   }
 
+  /// 해당 시각의 물리 모델 위치 (화면 밖도 포함, 시작 전·착지 뒤면 null)
+  TimedScreenPoint? projectAtTime(double timeSeconds) {
+    final double elapsedSeconds =
+        (timeSeconds - motion.startTimeSeconds) / timeScale;
+    if (elapsedSeconds < 0) return null;
+    final int sampleIndex = (elapsedSeconds / BallFlightSimulator.stepSeconds)
+        .round();
+    if (sampleIndex >= _samples.length) return null;
+    final TimedScreenPoint point = project(sampleIndex);
+    return (timeSeconds: timeSeconds, x: point.x, y: point.y);
+  }
+
   /// 해당 시각의 물리 모델 위치 (표본 간격 기준 가장 가까운 표본, 범위 밖·화면 밖이면 null)
   TimedScreenPoint? physicsPointAt(double timeSeconds) {
     final double elapsedSeconds =
