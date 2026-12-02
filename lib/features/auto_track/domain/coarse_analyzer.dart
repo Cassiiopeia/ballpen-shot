@@ -30,6 +30,7 @@ class DenseRange {
   const DenseRange({
     required this.firstFrameIndex,
     required this.lastFrameIndex,
+    required this.trackingLastFrameIndex,
     required this.departures,
     required this.startShiftX,
     required this.startShiftY,
@@ -37,6 +38,8 @@ class DenseRange {
 
   final int firstFrameIndex;
   final int lastFrameIndex;
+  // 끝까지 추적용으로 더 읽는 마지막 프레임 번호 (포함, 판정은 lastFrameIndex까지만 봄)
+  final int trackingLastFrameIndex;
   final List<CoarseDeparture> departures;
   // 구간 시작 무렵의 흔들림 이동량 (보정 탐색 시작점)
   final int startShiftX;
@@ -162,7 +165,7 @@ abstract final class CoarseAnalyzer {
                 math.max(glance.presence[0], 1);
   }
 
-  /// 사라짐 > 전 프레임으로 읽을 구간 (앞뒤 여유 프레임 포함, 영상 범위로 제한)
+  /// 사라짐 > 전 프레임으로 읽을 구간 (앞뒤 여유 프레임, 추적용 뒤쪽 끝 포함, 영상 범위로 제한)
   static DenseRange _toDenseRange(
     CoarseDeparture departure,
     CoarseAnalysisInput input,
@@ -171,6 +174,13 @@ abstract final class CoarseAnalyzer {
     final AnalysisSettings settings = input.settings;
     final int missingIndex = departure.firstMissingCoarseIndex;
     final AlignedFrame lastPresentFrame = input.alignedFrames[missingIndex - 1];
+    final int lastFrameIndex = math.min(
+      (stableFrames[missingIndex].timeSeconds * settings.framesPerSecond)
+              .ceil() +
+          settings.trackWindowFrames +
+          rangeMarginFrames,
+      input.totalFrameCount - 1,
+    );
     return DenseRange(
       firstFrameIndex: math.max(
         (lastPresentFrame.frame.timeSeconds * settings.framesPerSecond)
@@ -178,11 +188,9 @@ abstract final class CoarseAnalyzer {
             rangeMarginFrames,
         0,
       ),
-      lastFrameIndex: math.min(
-        (stableFrames[missingIndex].timeSeconds * settings.framesPerSecond)
-                .ceil() +
-            settings.trackWindowFrames +
-            rangeMarginFrames,
+      lastFrameIndex: lastFrameIndex,
+      trackingLastFrameIndex: math.min(
+        lastFrameIndex + settings.trackingTailFrames,
         input.totalFrameCount - 1,
       ),
       departures: <CoarseDeparture>[departure],
@@ -209,6 +217,10 @@ abstract final class CoarseAnalyzer {
             lastFrameIndex: math.max(
               previous.lastFrameIndex,
               range.lastFrameIndex,
+            ),
+            trackingLastFrameIndex: math.max(
+              previous.trackingLastFrameIndex,
+              range.trackingLastFrameIndex,
             ),
             departures: <CoarseDeparture>[
               ...previous.departures,

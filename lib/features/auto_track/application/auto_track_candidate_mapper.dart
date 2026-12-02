@@ -46,6 +46,7 @@ abstract final class AutoTrackCandidateMapper {
       launchElevationDegrees: candidate.launchElevationDegrees,
       backspinRpm: candidate.backspinRpm,
       clubCategoryName: candidate.clubCategory?.name,
+      flightTrace: candidate.flightTrace,
     );
   }
 

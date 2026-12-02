@@ -1,3 +1,4 @@
+import 'flight_trace.dart';
 import 'launch_condition_estimator.dart';
 import 'trajectory_sanity_checker.dart';
 
@@ -30,6 +31,7 @@ class ImpactCandidate {
     this.clubCategory,
     this.trajectorySanity,
     this.launchRejectionReason,
+    this.flightTrace,
   });
 
   final double timeSeconds;
@@ -40,7 +42,7 @@ class ImpactCandidate {
   final double? ballX;
   final double? ballY;
   final List<TimedScreenPoint> trackPoints;
-  // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실)
+  // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실), 추적 점에 다시 맞췄으면 그 결과
   final List<TimedScreenPoint> draftPoints;
   final bool isSlowMotionSuspected;
   // 영상에 의미 있는 타구음 후보가 있었는지 (기록용, 판정 조건 아님)
@@ -56,4 +58,6 @@ class ImpactCandidate {
   final TrajectorySanityReport? trajectorySanity;
   // 궤적이 있어도 발사로 보지 않은 사유 (없으면 null)
   final String? launchRejectionReason;
+  // 끝까지 추적한 기록 (연결 점이 모자라 추적하지 않았으면 null)
+  final FlightTrace? flightTrace;
 }
