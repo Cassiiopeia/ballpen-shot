@@ -27,7 +27,11 @@ class BallFlight {
   final Duration? impactTime;
 
   /// points로 만든 곡선 (처음 쓸 때 한 번 계산)
-  late final TrajectoryCurve curve = TrajectoryCurve.fromPoints(points);
+  /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 점은 전부 따라감
+  late final TrajectoryCurve curve = TrajectoryCurve.fromPoints(
+    points,
+    isOutlierRejectionEnabled: impactTime != null,
+  );
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
   Duration? get markerTime =>
