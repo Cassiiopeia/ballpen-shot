@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_trajectory_hero.dart';
@@ -30,7 +31,7 @@ void main() {
       await pumpHomePage(tester, screenSize: screenSize);
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('볼펜샷'), findsOneWidget);
+      expect(find.text(AppBrand.displayName), findsOneWidget);
       expect(find.byType(HomeTrajectoryHero), findsOneWidget);
       expect(tester.takeException(), isNull);
 

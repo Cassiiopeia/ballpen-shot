@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 
@@ -7,12 +8,10 @@ import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 class BallpenShotApp extends StatelessWidget {
   const BallpenShotApp({super.key});
 
-  static const String appTitle = '볼펜샷';
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: appTitle,
+      title: AppBrand.displayName,
       debugShowCheckedModeBanner: false,
       theme: buildBsTheme(),
       home: const HomePage(),
