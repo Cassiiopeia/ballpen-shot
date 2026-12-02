@@ -107,6 +107,8 @@
   "test_build_notes.issue": "Issue: #{issue_number} {issue_title}",
   "test_build_notes.changes": "Changes ({count})",
   "test_build_notes.release_changes": "Changes in v{version}",
+  "test_build_notes.changes_since_deploy": "Changes since the last deploy ({count})",
+  "test_build_notes.linked_issues": "Linked issues ({count})",
   "test_build_notes.more": "and {count} more",
   "test_apk.build_info.title": "Test APK build info",
   "test_apk.build_info.build_number": "Build number: #{build_number}",

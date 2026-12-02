@@ -497,8 +497,9 @@ def cmd_generate_md() -> int:
         return 1
 
 
-def cmd_export_release_notes(version: str, output_path: str | None) -> int:
-    """Build the release notes for a version from CHANGELOG."""
+def cmd_export_release_notes(version: str, output_path: str | None, is_strict: bool = False) -> int:
+    """Build the release notes for a version from CHANGELOG.
+    is_strict: 노트를 못 찾으면 고정 문구 대신 경고만 남기고 빈 출력 (호출부가 다른 경로로 채움) (#92)"""
     notes_text = ""
 
     # 1) Try CHANGELOG.json
@@ -546,6 +547,11 @@ def cmd_export_release_notes(version: str, output_path: str | None) -> int:
             print(f"[warn] Could not build notes from CHANGELOG.md, falling back: {e}", file=sys.stderr)
 
     # 3) Final fallback
+    if not notes_text and is_strict:
+        print(f"::warning title=Release notes missing::CHANGELOG has no entry for v{version}", file=sys.stderr)
+        if output_path:
+            open(output_path, 'w', encoding='utf-8').close()
+        return 0
     if not notes_text:
         notes_text = f"버전 {version} 업데이트\n앱 안정성 및 사용자 경험이 개선되었습니다."
 
@@ -642,6 +648,8 @@ def main(argv: list[str] | None = None) -> int:
     p_export = sub.add_parser('export', help='Export release notes for a specific version')
     p_export.add_argument('--version', required=True, help='Version number')
     p_export.add_argument('--output', help='Output file path (stdout if omitted)')
+    p_export.add_argument('--strict', action='store_true',
+                          help='No fixed fallback text: warn and output nothing when the version has no notes')
 
     p_classify_bump = sub.add_parser(
         'classify-bump', help='Decide the semver bump (major/minor/patch) from a commit list')
@@ -655,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == 'generate-md':
         return cmd_generate_md()
     if args.command == 'export':
-        return cmd_export_release_notes(args.version, args.output)
+        return cmd_export_release_notes(args.version, args.output, args.strict)
     if args.command == 'classify-bump':
         return cmd_classify_bump(args.commits_file)
     return 2
