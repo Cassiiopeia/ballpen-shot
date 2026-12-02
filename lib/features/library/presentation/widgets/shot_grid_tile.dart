@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_glass_edge.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_selection_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -42,7 +43,7 @@ class ShotGridTile extends StatelessWidget {
         onPressed: onPressed,
         child: SizedBox.expand(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(BsRadius.sm),
+            borderRadius: BorderRadius.circular(BsRadius.md),
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -55,6 +56,7 @@ class ShotGridTile extends StatelessWidget {
                   ),
                 ),
                 _buildSelectedScrim(),
+                const BsGlassEdge(radius: BsRadius.md),
                 if (shot.isFavorite) _buildFavoriteStar(),
                 _buildSelectionMark(),
               ],

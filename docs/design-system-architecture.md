@@ -1,0 +1,45 @@
+# 아키텍처·디자인 시스템 (#42)
+
+## 구조
+
+```
+lib/
+  core/                 앱 공통 (features 모름)
+  presentation/design/  디자인 시스템 (features 모름)
+    tokens/             색 BsColors, 유리 BsGlassStyle, 간격·크기 BsSpacing/BsSizes, 반경, 글자, 움직임
+    components/         Bs* 컴포넌트 (BsGlassSurface, BsGlassPanel, BsGlassEdge, showBsBottomSheet, showBsConfirmDialog ...)
+    theme/              buildBsTheme
+  features/<기능>/      presentation > application > domain / data
+```
+
+기능 간 의존 방향: trajectory <- auto_track / library <- analysis_queue / editor <- home (순환 금지)
+
+## 유리 디자인
+
+- 원본은 `BsGlassStyle` 한 곳 (채움 위/아래, 테두리, 상단 반사광, 블러, 그림자). `dark`·`light` 함께 정의, 앱은 다크 고정이라 `dark`만 사용.
+- 유리 표현은 `BsGlassSurface`(패널·버튼·카드), 사진 카드 덧그림은 `BsGlassEdge`. 화면에서 BackdropFilter·BoxShadow를 직접 쓰지 않음.
+- 제목 위계: `headline`(패널·대화상자 제목) > `sectionTitle`(묶음 제목, 날짜 머리글) > `body`·`label`·`caption`.
+- 확인 대화상자: 취소와 확인 한 쌍, 강조는 하나만 (위험 동작은 확인이 경고색, 아니면 강조색).
+
+## 규칙 테스트 (`test/architecture`)
+
+| 테스트 | 막는 것 |
+|---|---|
+| feature_code_rules | features의 `Color(0x`, `Colors.`, 숫자 EdgeInsets·SizedBox·BorderRadius, `fontSize`, `Image.asset`, `ListTile`, `BackdropFilter`, `BoxShadow`, `showModalBottomSheet`, `showDialog`/`AlertDialog` 직접 사용 |
+| layer_dependency_rules | 안쪽 계층의 presentation import, 허용 목록 밖 기능 간 import, core·presentation의 features import, 토큰 파일 밖 색 리터럴 |
+| auto_track_layer_rules | 자동 감지 domain 순수성, 영상 플러그인 위치 |
+
+예외는 각 테스트 파일 상단의 명시 목록에 이유 주석과 함께 둠.
+- `trajectory_preset.dart`: 프리셋 고유 색 원본.
+
+## 결정 기록
+
+- 유리 값을 `BsColors`에서 `BsGlassStyle`로 이동: 라이트·다크를 한 묶음으로 정의하고, 같은 블러·채움·테두리 코드가 3곳(패널, 도구 버튼, 아이콘 버튼)에 복사돼 있었음.
+- 그림자는 유리 바깥에만 그림: 투명한 유리 아래로 비쳐 탁해지는 문제.
+- 반사광 그라데이션은 같은 색의 투명으로 사라짐: 검은 투명으로 보간하면 회색 띠가 생김.
+- 하단 시트 `showBsBottomSheet`를 추가: 규칙이 `showModalBottomSheet`를 막으므로 대체 진입점이 필요(현재 사용 화면 없음).
+
+## 알려진 한계
+
+- 라이트 테마 화면은 없음 (`BsGlassStyle.light`는 정의·테스트만).
+- 기능 코드의 아이콘은 Material `Icons.*`를 그대로 사용 (아이콘 래퍼 없음).

@@ -7,10 +7,9 @@ abstract final class BsColors {
   static const Color surface = Color(0xff101612);
   static const Color surfaceRaised = Color(0xff19211b);
 
-  // 유리 패널 (영상 위 반투명)
-  static const Color glassFill = Color(0x8c121814);
+  // 유리 면의 채움·테두리·그림자는 BsGlassStyle이 원본 (bs_glass.dart)
+  // 유리 위 얇은 구분선, 유리 패널 안 타일 바탕
   static const Color glassBorder = Color(0x2effffff);
-  // 유리 패널 안 타일 바탕
   static const Color tileFill = Color(0x14ffffff);
 
   // 글자

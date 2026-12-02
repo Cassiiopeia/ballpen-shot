@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
+import '../tokens/bs_glass.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
@@ -16,6 +17,7 @@ class BsPillButton extends StatelessWidget {
     this.isPrimary = false,
     this.isDestructive = false,
     this.isCompact = false,
+    this.isExpanded = false,
   });
 
   final String label;
@@ -25,6 +27,8 @@ class BsPillButton extends StatelessWidget {
   final bool isDestructive;
   // 낮은 높이 + 작은 글자 (위 줄, 머리 줄용)
   final bool isCompact;
+  // 부모 폭을 가득 채움 (대화상자 하단 버튼 쌍)
+  final bool isExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +39,7 @@ class BsPillButton extends StatelessWidget {
         : (isPrimary ? BsColors.onAccent : BsColors.textPrimary);
     final Color fill = isDestructive
         ? BsColors.danger
-        : (isPrimary ? BsColors.accent : BsColors.glassFill);
+        : (isPrimary ? BsColors.accent : BsGlassStyle.dark.fillBottomColor);
     final TextStyle labelStyle = isCompact
         ? BsTypography.label
         : BsTypography.body;
@@ -58,7 +62,7 @@ class BsPillButton extends StatelessWidget {
           ),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             if (icon != null) ...<Widget>[
