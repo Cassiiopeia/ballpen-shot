@@ -1,0 +1,69 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/trajectory_overlay_rasterizer.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+
+/// 샷 영상 저장 시트 열기 (편집 화면·보관함 공통): 옵션 시트 > 저장 > 그 시점의 편집 내용·옵션으로 내보내기 시작
+/// readContent는 저장을 누를 때 읽음 (편집 화면은 지금 편집 중인 내용, 보관함은 저장된 내용)
+Future<void> showShotVideoExportSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required String sourceVideoPath,
+  required double videoAspectRatio,
+  required ExportSourceVideoInfo sourceVideo,
+  required ShotContent Function() readContent,
+}) {
+  return showEditorExportSheet(
+    context,
+    ref,
+    sourceVideoBytes: sourceVideo.fileBytes,
+    sourceShortSidePixels: sourceVideo.shortSidePixels,
+    onSavePressed: () => _startExport(
+      ref,
+      sourceVideoPath: sourceVideoPath,
+      videoAspectRatio: videoAspectRatio,
+      sourceVideo: sourceVideo,
+      content: readContent(),
+    ),
+  );
+}
+
+/// 편집 내용·옵션 고정 > 내보내기 시작 (원본 영상은 수정하지 않음, 끝을 기다리지 않음)
+void _startExport(
+  WidgetRef ref, {
+  required String sourceVideoPath,
+  required double videoAspectRatio,
+  required ExportSourceVideoInfo sourceVideo,
+  required ShotContent content,
+}) {
+  final VideoExportOptions options = ref.read(videoExportOptionsProvider);
+  unawaited(
+    ref
+        .read(videoExportProvider.notifier)
+        .start(
+          VideoExportRequest(
+            sourceVideoPath: sourceVideoPath,
+            videoDuration: sourceVideo.duration,
+            videoAspectRatio: videoAspectRatio,
+            videoFramesPerSecond: sourceVideo.framesPerSecond,
+            flights: content.flights,
+            style: content.style,
+            options: options,
+            isMirrored: content.isMirrored,
+          ),
+          TrajectoryOverlayRasterizer(
+            flights: content.flights,
+            style: content.style,
+            isFullPathVisible: options.isFullPathVisible,
+          ),
+        ),
+  );
+}
