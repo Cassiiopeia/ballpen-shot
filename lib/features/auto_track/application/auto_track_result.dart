@@ -1,0 +1,78 @@
+import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+
+/// 화면에 내놓는 타구 후보: 임팩트 시각, 신뢰도, 적용할 점, 진단값
+class AutoTrackCandidate {
+  const AutoTrackCandidate({
+    required this.impactTime,
+    required this.confidence,
+    required this.kind,
+    required this.points,
+    required this.launchPoints,
+    required this.hasTrajectoryDraft,
+    required this.clickScore,
+    required this.screenSpeedDiametersPerSecond,
+    required this.launchSpeedMetersPerSecond,
+    required this.isSlowMotionSuspected,
+    this.launchElevationDegrees,
+    this.backspinRpm,
+    this.clubCategoryName,
+  });
+
+  final Duration impactTime;
+  final double confidence;
+  final ImpactCandidateKind kind;
+  // 편집기에 올릴 점: 궤적 초안, 없으면 발사 직후 점 또는 공 위치 한 점
+  final List<TrajectoryPoint> points;
+  // 발사 직후 영상에서 실제로 잡힌 공 위치
+  final List<TrajectoryPoint> launchPoints;
+  final bool hasTrajectoryDraft;
+  // 진단값: 타구음 점수(0..1), 초반 화면 속도(공 지름/초), 추정 발사 속도(m/s)
+  final double clickScore;
+  final double screenSpeedDiametersPerSecond;
+  final double? launchSpeedMetersPerSecond;
+  final bool isSlowMotionSuspected;
+  // 궤적 초안에 쓴 발사각(도), 백스핀(rpm), 클럽 구간 이름 (초안이 없으면 null)
+  final double? launchElevationDegrees;
+  final double? backspinRpm;
+  final String? clubCategoryName;
+}
+
+/// 자동 감지 결과: 확인된 타구와 후보(둘 다 시간순), 단계별 소요 시간(ms)
+class AutoTrackResult {
+  const AutoTrackResult({
+    required this.confirmedShots,
+    required this.possibleShots,
+    required this.framesPerSecond,
+    required this.stageMilliseconds,
+  });
+
+  // 공이 사라지고 발사 궤적까지 확인된 타구 (궤적을 바로 만듦)
+  final List<AutoTrackCandidate> confirmedShots;
+  // 근거가 부족한 후보 (스크러버에 표시만)
+  final List<AutoTrackCandidate> possibleShots;
+  final double framesPerSecond;
+  final Map<String, int> stageMilliseconds;
+
+  /// 요약 판정: 확인된 타구가 있으면 auto, 후보만 있으면 review, 없으면 manual
+  ImpactDecision get decision {
+    if (confirmedShots.isNotEmpty) return ImpactDecision.auto;
+    return possibleShots.isNotEmpty
+        ? ImpactDecision.review
+        : ImpactDecision.manual;
+  }
+
+  /// 신뢰도가 가장 높은 것 (없으면 null)
+  AutoTrackCandidate? get bestCandidate {
+    AutoTrackCandidate? best;
+    for (final AutoTrackCandidate candidate in <AutoTrackCandidate>[
+      ...confirmedShots,
+      ...possibleShots,
+    ]) {
+      if (best == null || candidate.confidence > best.confidence) {
+        best = candidate;
+      }
+    }
+    return best;
+  }
+}

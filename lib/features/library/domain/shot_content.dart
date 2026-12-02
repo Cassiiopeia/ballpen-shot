@@ -1,39 +1,54 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 샷 편집 내용: 궤적 점, 스타일, 프리셋 선택, 좌우 반전
+/// 샷 편집 내용: 타구별 궤적, 스타일(영상 단위로 하나), 프리셋 선택, 좌우 반전
 @immutable
 class ShotContent {
-  const ShotContent({
-    this.points = const <TrajectoryPoint>[],
+  /// points를 주면 타구 하나짜리 내용 (flights가 있으면 flights 우선)
+  ShotContent({
+    List<TrajectoryPoint> points = const <TrajectoryPoint>[],
+    List<BallFlight>? flights,
     required this.style,
     this.selectedPresetId,
     this.isMirrored = false,
-  });
+  }) : flights = List<BallFlight>.unmodifiable(
+         flights ??
+             <BallFlight>[if (points.isNotEmpty) BallFlight(points: points)],
+       );
 
-  // JSON 키
+  // JSON 키 (points는 타구 하나만 알던 형식과의 호환용)
+  static const String _flightsKey = 'flights';
   static const String _pointsKey = 'points';
   static const String _styleKey = 'style';
   static const String _selectedPresetIdKey = 'selectedPresetId';
   static const String _isMirroredKey = 'isMirrored';
 
-  /// 시간순 정렬 유지
-  final List<TrajectoryPoint> points;
+  /// 임팩트 시각 순서 유지
+  final List<BallFlight> flights;
   final TrajectoryStyle style;
 
   /// 스타일을 직접 바꿨으면 null
   final String? selectedPresetId;
   final bool isMirrored;
 
-  /// 저장 대상 비교: 점, 스타일, 좌우 반전 (프리셋 선택 표시는 제외)
+  /// 첫 타구의 점 (타구가 없으면 빈 목록)
+  List<TrajectoryPoint> get points =>
+      flights.isEmpty ? const <TrajectoryPoint>[] : flights.first.points;
+
+  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전 (프리셋 선택 표시는 제외)
   bool hasSameEditAs(ShotContent other) =>
-      listEquals(points, other.points) &&
+      listEquals(flights, other.flights) &&
       style == other.style &&
       isMirrored == other.isMirrored;
 
+  /// flights와 함께 첫 타구의 점을 points에도 기록 (타구 하나만 읽는 이전 버전이 열 수 있게)
   Map<String, Object?> toJson() => <String, Object?>{
+    _flightsKey: <Object?>[
+      for (final BallFlight flight in flights) flight.toJson(),
+    ],
     _pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
@@ -43,20 +58,27 @@ class ShotContent {
   };
 
   /// JSON > 편집 내용 (읽을 수 없는 점은 건너뜀, 빠진 값은 기본값, 점은 시간순 정렬)
+  /// flights가 없는 이전 형식은 points를 타구 하나로 읽음
   factory ShotContent.fromJson(Map<Object?, Object?> json) {
+    final Object? flightValues = json[_flightsKey];
     final Object? pointValues = json[_pointsKey];
     final Object? selectedPresetIdValue = json[_selectedPresetIdKey];
-    final List<TrajectoryPoint> points =
-        <TrajectoryPoint>[
-          if (pointValues is List)
-            for (final Object? pointValue in pointValues)
-              ?TrajectoryPoint.fromJson(pointValue),
-        ]..sort(
-          (TrajectoryPoint first, TrajectoryPoint second) =>
-              first.time.compareTo(second.time),
-        );
+    final List<BallFlight> flights = flightValues is List
+        ? <BallFlight>[
+            for (final Object? flightValue in flightValues)
+              ?BallFlight.fromJson(flightValue),
+          ]
+        : <BallFlight>[
+            if (BallFlight.fromJson(<Object?, Object?>{_pointsKey: pointValues})
+                case final BallFlight legacyFlight
+                when legacyFlight.points.isNotEmpty)
+              legacyFlight,
+          ];
     return ShotContent(
-      points: points,
+      flights: <BallFlight>[
+        for (final BallFlight flight in flights)
+          if (flight.points.isNotEmpty) flight,
+      ],
       style: TrajectoryStyle.fromJson(json[_styleKey]),
       selectedPresetId: selectedPresetIdValue is String
           ? selectedPresetIdValue

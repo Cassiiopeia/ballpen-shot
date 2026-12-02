@@ -82,8 +82,8 @@ env:
   FLUTTER_VERSION: "3.38.9"
   JAVA_VERSION: "17"
   ENV_FILE_PATH: ".env"
-  FIREBASE_APP_ID: "{FIREBASE_APP_ID}"
-  FIREBASE_TESTER_GROUP: "{TESTER_GROUP}"
+  FIREBASE_APP_ID: "1:386585704589:android:0272ace13986a4afe5cac4"
+  FIREBASE_TESTER_GROUP: "testers"
 
   # Flutter root path (relative to repo root). "." for a single repo, "app" etc. for a monorepo.
   # At integration, the integrator's flutter-root resolver substitutes it once with project_paths.flutter.
