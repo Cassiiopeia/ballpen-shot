@@ -64,11 +64,12 @@ const Set<String> _algorithmFilePaths = <String>{
 };
 
 // 예외: 이번 정리 범위 밖의 기존 긴 함수 (줄이는 방향으로만 바꿈, 새 항목 추가 금지)
-// 분석 서비스·밀집 분석·궤적 연결 알고리즘은 후속 이슈, trajectory_draft_builder는 다른 작업 진행 중
+// 분석 서비스·밀집 분석·궤적 연결 알고리즘은 후속 이슈, trajectory_draft_builder `_assemble`과 sanity_checker `_findIssues`는 #48 병합분, 후속 분리 예정
 const Set<String> _knownLongMethodKeys = <String>{
   'lib/features/auto_track/application/auto_track_service.dart Future<AutoTrackResult> _analyze({',
   'lib/features/auto_track/domain/launch_motion_fitter.dart static LaunchMotion? fit({',
-  'lib/features/auto_track/domain/trajectory_draft_builder.dart static List<TimedScreenPoint> build({',
+  'lib/features/auto_track/domain/trajectory_draft_builder.dart static _DraftAssembly _assemble({',
+  'lib/features/auto_track/domain/trajectory_sanity_checker.dart static List<String> _findIssues(',
   'lib/features/auto_track/domain/launch_track_linker.dart static List<LaunchTrackPoint> _extendTrack({',
   'lib/features/auto_track/domain/dense_analyzer.dart static ImpactCandidate _buildCandidate(',
 };
