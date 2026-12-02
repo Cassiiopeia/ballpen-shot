@@ -88,6 +88,8 @@ class VideoExportService {
         isMirrored: request.isMirrored,
         targetShortSidePixels: request.options.resolution.shortSidePixels,
         playbackSpeedFactor: request.options.playbackSpeed.factor,
+        lastFrameHoldDuration: plan.lastFrameHoldDuration,
+        sourceDuration: request.videoDuration,
         onProgress: (double renderProgress) => onProgress(
           rasterizeShare +
               (1 - rasterizeShare) * renderProgress.clamp(0.0, 1.0),

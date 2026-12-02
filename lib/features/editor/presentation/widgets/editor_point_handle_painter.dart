@@ -37,6 +37,10 @@ class EditorPointHandlePainter extends CustomPainter {
     // 화면 길이 > 캔버스 길이
     final double screenUnit = 1 / canvasZoom.value.scale;
     for (int pointIndex = 0; pointIndex < points.length; pointIndex++) {
+      // 화면 밖 점은 손잡이를 그리지 않음 (잡을 수 없는 곳에 뜨지 않게)
+      if (!PointHandleGeometry.isInsideFrame(points[pointIndex].position)) {
+        continue;
+      }
       final Offset center = PointHandleGeometry.toCanvasPosition(
         points[pointIndex].position,
         size,

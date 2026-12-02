@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 import 'video_export_test_support.dart';
@@ -120,7 +121,7 @@ void main() {
     );
   });
 
-  test('영상 끝을 넘는 구간은 영상 길이에서 자름', () {
+  test('영상 끝을 넘는 궤적: 마지막 프레임을 남은 길이만큼 늘려 착지까지 계획 (#84)', () {
     final VideoExportPlan plan = _buildPlan(
       style: fadingStyle,
       flights: <BallFlight>[
@@ -128,7 +129,77 @@ void main() {
       ],
     );
 
-    expect(plan.slots.last.endTime, _videoDuration);
+    // 궤적 끝 4.1s, 영상 4s > 0.1s 늘림
+    expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 100));
+    expect(plan.slots.last.endTime, const Duration(milliseconds: 4100));
+    // 마지막 그림은 착지 직전 모습 (곡선 끝 시각 이하)
+    expect(
+      plan.slots.last.sampleTime,
+      lessThanOrEqualTo(const Duration(milliseconds: 4100)),
+    );
+  });
+
+  test('남은 길이가 1.2초를 넘으면 늘리는 시간은 1.2초, 그림 시각은 착지까지 압축해 진행', () {
+    final VideoExportPlan plan = _buildPlan(
+      style: holdingStyle,
+      flights: <BallFlight>[
+        createTestFlight(startTime: const Duration(milliseconds: 5000)),
+        createTestFlight(startTime: const Duration(milliseconds: 3500)),
+        BallFlight(
+          points: <TrajectoryPoint>[
+            TrajectoryPoint(
+              time: const Duration(milliseconds: 3500),
+              position: const Offset(0.2, 0.8),
+            ),
+            TrajectoryPoint(
+              time: const Duration(milliseconds: 6000),
+              position: const Offset(0.8, 1.4),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 1200));
+    expect(plan.slots.last.endTime, const Duration(milliseconds: 5200));
+    // 유지 구간 마지막 그림 시각은 영상 끝(4s)과 착지(6s) 사이
+    expect(plan.slots.last.sampleTime, greaterThan(_videoDuration));
+    expect(
+      plan.slots.last.sampleTime,
+      lessThanOrEqualTo(const Duration(seconds: 6)),
+    );
+  });
+
+  test('영상 안에서 끝나는 궤적은 늘리지 않음', () {
+    expect(_buildPlan().lastFrameHoldDuration, Duration.zero);
+  });
+
+  test('배속이 느리면 늘리는 시간도 출력 시간으로 늘어남', () {
+    final VideoExportPlan plan = VideoExportPlan.build(
+      flights: <BallFlight>[
+        createTestFlight(startTime: const Duration(milliseconds: 3600)),
+      ],
+      style: fadingStyle,
+      isFullPathVisible: false,
+      videoDuration: _videoDuration,
+      videoFramesPerSecond: 30,
+      fadeOutDuration: TrajectoryFadeOut.duration,
+      playbackSpeedFactor: 0.5,
+    );
+
+    expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 200));
+    expect(plan.slots.last.endTime, const Duration(milliseconds: 8200));
+  });
+
+  test('전체 경로 고정도 늘린 시간까지 한 장으로 덮음', () {
+    final VideoExportPlan plan = _buildPlan(
+      isFullPathVisible: true,
+      flights: <BallFlight>[
+        createTestFlight(startTime: const Duration(milliseconds: 3600)),
+      ],
+    );
+
+    expect(plan.slots.single.endTime, const Duration(milliseconds: 4100));
   });
 
   test('첫 점이 영상 길이 이후면 빈 계획', () {

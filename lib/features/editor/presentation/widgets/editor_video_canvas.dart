@@ -145,6 +145,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
         EditorTrajectoryLayer(
           position: widget.playback.position,
           isPlaying: widget.playback.isPlaying,
+          videoDuration: widget.playback.videoDuration,
         ),
         _buildPausedOnlyLayer(
           EditorPointHandleLayer(

@@ -41,6 +41,10 @@ abstract interface class VideoExportEngine {
     // null: 원본 해상도 유지
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,
+    // 영상 끝 뒤에 마지막 프레임을 늘려 붙일 시간 (출력 영상 시간, 없으면 0)
+    required Duration lastFrameHoldDuration,
+    // 원본 영상 길이 (마지막 프레임 위치 계산용)
+    required Duration sourceDuration,
     required ValueChanged<double> onProgress,
   });
 

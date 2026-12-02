@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 /// 겹침 그림 한 장이 영상 위에 보이는 구간과, 그림을 그릴 때 쓰는 재생 시각
@@ -31,9 +32,13 @@ class OverlayFrameSlot {
 
 /// 내보내기 계획: 궤적이 움직이는 구간만 일정 간격으로 나눈 겹침 그림 구간 목록
 /// 구간 3종류: 움직임 구간(간격마다 한 장), 마지막 점 이후 유지 구간(페이드 아웃 꺼짐), 전체 경로 고정 구간
+/// 영상 끝을 넘는 궤적은 마지막 프레임을 lastFrameHoldDuration만큼 늘려 붙인 구간까지 계획에 포함 (#84)
 @immutable
 class VideoExportPlan {
-  const VideoExportPlan._(this.slots);
+  const VideoExportPlan._(
+    this.slots, {
+    this.lastFrameHoldDuration = Duration.zero,
+  });
 
   /// 겹침 그림 초당 장수 상한 (영상 프레임률이 더 낮으면 그 값)
   static const double maximumOverlayFramesPerSecond = 30;
@@ -45,6 +50,9 @@ class VideoExportPlan {
   static const VideoExportPlan empty = VideoExportPlan._(<OverlayFrameSlot>[]);
 
   final List<OverlayFrameSlot> slots;
+
+  /// 영상 끝 뒤에 마지막 프레임을 늘려 붙일 시간 (출력 영상 시간, 없으면 0)
+  final Duration lastFrameHoldDuration;
 
   bool get isEmpty => slots.isEmpty;
 
@@ -78,7 +86,7 @@ class VideoExportPlan {
           endTime: toOutputTime(slot.endTime),
           sampleTime: slot.sampleTime,
         ),
-    ]);
+    ], lastFrameHoldDuration: toOutputTime(sourcePlan.lastFrameHoldDuration));
   }
 
   factory VideoExportPlan._build({
@@ -96,15 +104,21 @@ class VideoExportPlan {
     if (drawnFlights.isEmpty || videoDuration <= Duration.zero) {
       return const VideoExportPlan._(<OverlayFrameSlot>[]);
     }
+    // 영상 끝 뒤 남은 궤적: 마지막 프레임에 멈춘 채 마저 그림
+    final TrajectoryOverrun overrun = TrajectoryOverrun.measure(
+      flights: drawnFlights,
+      videoDuration: videoDuration,
+    );
+    final Duration totalDuration = videoDuration + overrun.holdDuration;
     // 전체 경로 고정: 시각과 무관하게 같은 그림 한 장
     if (isFullPathVisible) {
       return VideoExportPlan._(<OverlayFrameSlot>[
         OverlayFrameSlot(
           startTime: Duration.zero,
-          endTime: videoDuration,
+          endTime: totalDuration,
           sampleTime: Duration.zero,
         ),
-      ]);
+      ], lastFrameHoldDuration: overrun.holdDuration);
     }
     final Duration firstStartTime = _earliest(
       drawnFlights.map((BallFlight flight) => flight.curve.startTime),
@@ -115,24 +129,31 @@ class VideoExportPlan {
     if (firstStartTime >= videoDuration) {
       return const VideoExportPlan._(<OverlayFrameSlot>[]);
     }
+    // 재생 시각 기준 궤적이 끝나는 때 (영상 끝을 넘으면 유지 구간 끝)
+    final Duration playbackEndTime = lastEndTime > videoDuration
+        ? totalDuration
+        : lastEndTime;
     final Duration movingEndTime = _min(
-      style.isFadeOutEnabled ? lastEndTime + fadeOutDuration : lastEndTime,
-      videoDuration,
+      style.isFadeOutEnabled
+          ? playbackEndTime + fadeOutDuration
+          : playbackEndTime,
+      totalDuration,
     );
     return VideoExportPlan._(<OverlayFrameSlot>[
       ..._buildMovingSlots(
         firstStartTime: firstStartTime,
         movingEndTime: movingEndTime,
         videoFramesPerSecond: videoFramesPerSecond,
+        overrun: overrun,
       ),
       // 페이드 아웃이 없으면 마지막 모습이 영상 끝까지 남음
-      if (!style.isFadeOutEnabled && movingEndTime < videoDuration)
+      if (!style.isFadeOutEnabled && movingEndTime < totalDuration)
         OverlayFrameSlot(
           startTime: movingEndTime,
-          endTime: videoDuration,
+          endTime: totalDuration,
           sampleTime: lastEndTime,
         ),
-    ]);
+    ], lastFrameHoldDuration: overrun.holdDuration);
   }
 
   /// 움직임 구간 > 같은 간격 구간들 (간격 = 프레임 간격, 최대 장수를 넘으면 넓힘)
@@ -140,6 +161,7 @@ class VideoExportPlan {
     required Duration firstStartTime,
     required Duration movingEndTime,
     required double videoFramesPerSecond,
+    required TrajectoryOverrun overrun,
   }) {
     final Duration movingSpan = movingEndTime - firstStartTime;
     if (movingSpan <= Duration.zero) return const <OverlayFrameSlot>[];
@@ -174,8 +196,10 @@ class VideoExportPlan {
         OverlayFrameSlot(
           startTime: startTime,
           endTime: endTime,
-          // 구간 가운데 시각: 보이는 동안의 평균 모습
-          sampleTime: startTime + (endTime - startTime) ~/ 2,
+          // 구간 가운데 시각: 보이는 동안의 평균 모습 (영상 끝 뒤 구간은 그리기 시각으로 변환)
+          sampleTime: overrun.toDrawTime(
+            startTime + (endTime - startTime) ~/ 2,
+          ),
         ),
       );
     }
