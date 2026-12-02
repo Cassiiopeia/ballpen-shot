@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_trajectory_hero.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -11,7 +12,6 @@ class HomeStartView extends StatelessWidget {
 
   final Widget pickVideoAction;
 
-  static const String _appName = '볼펜샷';
   static const String _introduction = '스윙 영상 위에 공 궤적을 그려요';
   static const double _maximumContentWidth = 420;
 
@@ -43,7 +43,7 @@ class HomeStartView extends StatelessWidget {
       children: <Widget>[
         const Flexible(child: HomeTrajectoryHero()),
         const SizedBox(height: BsSpacing.xxl),
-        const Text(_appName, style: BsTypography.title),
+        const Text(AppBrand.displayName, style: BsTypography.title),
         const SizedBox(height: BsSpacing.sm),
         Text(
           _introduction,

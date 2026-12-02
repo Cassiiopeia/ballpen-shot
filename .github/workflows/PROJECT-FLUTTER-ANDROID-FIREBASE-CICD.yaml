@@ -69,7 +69,7 @@ env:
   JAVA_VERSION: "17"
   PROJECT_TYPE: "flutter"
   # Firebase App Distribution settings
-  FIREBASE_APP_ID: "your-firebase-app-id"
+  FIREBASE_APP_ID: "1:386585704589:android:0272ace13986a4afe5cac4"
   FIREBASE_TESTER_GROUP: "testers"
 
   # Flutter root path (relative to repo root). "." for a single repo, "app" etc. for a monorepo.

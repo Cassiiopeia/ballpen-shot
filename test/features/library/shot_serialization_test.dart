@@ -46,7 +46,7 @@ void main() {
   });
 
   group('TrajectoryStyle', () {
-    test('프리셋 8종 모두 왕복하면 같은 스타일', () {
+    test('프리셋 모두 왕복하면 같은 스타일', () {
       for (final TrajectoryPreset preset in trajectoryPresets) {
         expect(
           TrajectoryStyle.fromJson(_roundTripJson(preset.style.toJson())),

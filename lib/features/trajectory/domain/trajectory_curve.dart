@@ -37,6 +37,9 @@ class TrajectoryCurve {
   // 같은 위치로 보는 거리 (정규화 좌표)
   static const double _samePositionDistance = 1e-9;
 
+  // 머리 속도를 재는 직전 시간 (50ms)
+  static const Duration velocitySampleWindow = Duration(milliseconds: 50);
+
   final List<TrajectoryPoint> _points;
 
   // 정규화 좌표 표본 (찍은 점을 정확히 지남)
@@ -71,6 +74,25 @@ class TrajectoryCurve {
       return null;
     }
     return _positionAtSampleIndex(progressAt(time) * (samples.length - 1));
+  }
+
+  /// 영상 시각 > 머리 속도(정규화 좌표/초): 직전 window 동안의 변위 / window
+  /// 시작 전 0, 시작 직후는 출발점부터의 변위만 반영, 끝난 뒤 window가 지나면 0
+  Offset headVelocityAt(
+    Duration time, {
+    Duration window = velocitySampleWindow,
+  }) {
+    final headPosition = positionAt(time);
+    if (headPosition == null || window <= Duration.zero) {
+      return Offset.zero;
+    }
+    final earlierTime = time - window;
+    final earlierPosition = positionAt(
+      earlierTime < startTime ? startTime : earlierTime,
+    )!;
+    final windowSeconds =
+        window.inMicroseconds / Duration.microsecondsPerSecond;
+    return (headPosition - earlierPosition) / windowSeconds;
   }
 
   /// 진행 구간 > 표본 목록 (양 끝은 보간한 정확한 위치)

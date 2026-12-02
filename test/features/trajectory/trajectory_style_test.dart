@@ -19,9 +19,15 @@ void main() {
         lineEnd: TrajectoryLineEnd.tapered,
         glowLevel: TrajectoryEffectLevel.strong,
         shadowLevel: TrajectoryEffectLevel.soft,
+        depthLevel: TrajectoryEffectLevel.strong,
+        streakLevel: TrajectoryEffectLevel.soft,
         isFadeOutEnabled: true,
         hasBallMarker: true,
       );
+      expect(changed.depthLevel, TrajectoryEffectLevel.strong);
+      expect(changed.streakLevel, TrajectoryEffectLevel.soft);
+      expect(changed.copyWith(thickness: 3).depthLevel, changed.depthLevel);
+      expect(changed.copyWith(thickness: 3).streakLevel, changed.streakLevel);
       expect(changed.color, red);
       expect(changed.thickness, 9);
       expect(changed.texture, TrajectoryTexture.chalk);
@@ -54,6 +60,55 @@ void main() {
       expect(first.hashCode, second.hashCode);
       expect(first, isNot(first.copyWith(hasBallMarker: true)));
       expect(first, isNot(first.copyWith(gradientEndColor: () => blue)));
+      expect(
+        first,
+        isNot(first.copyWith(depthLevel: TrajectoryEffectLevel.soft)),
+      );
+      expect(
+        first,
+        isNot(first.copyWith(streakLevel: TrajectoryEffectLevel.soft)),
+      );
+    });
+
+    test('원근·잔상 기본값은 끔, JSON 왕복하면 같은 스타일', () {
+      expect(TrajectoryStyle.fallback.depthLevel, TrajectoryEffectLevel.off);
+      expect(TrajectoryStyle.fallback.streakLevel, TrajectoryEffectLevel.off);
+      final style = TrajectoryStyle.fallback.copyWith(
+        depthLevel: TrajectoryEffectLevel.strong,
+        streakLevel: TrajectoryEffectLevel.soft,
+      );
+      final json = style.toJson();
+      expect(json['depthLevel'], 'strong');
+      expect(json['streakLevel'], 'soft');
+      expect(TrajectoryStyle.fromJson(json), style);
+    });
+
+    test('원근·잔상 항목이 없는 예전 JSON은 끔으로 읽고 나머지는 그대로', () {
+      final style = TrajectoryStyle.fallback.copyWith(
+        color: red,
+        thickness: 8,
+        glowLevel: TrajectoryEffectLevel.strong,
+        depthLevel: TrajectoryEffectLevel.strong,
+        streakLevel: TrajectoryEffectLevel.strong,
+      );
+      final legacyJson = style.toJson()
+        ..remove('depthLevel')
+        ..remove('streakLevel');
+      expect(
+        TrajectoryStyle.fromJson(legacyJson),
+        style.copyWith(
+          depthLevel: TrajectoryEffectLevel.off,
+          streakLevel: TrajectoryEffectLevel.off,
+        ),
+      );
+      expect(
+        TrajectoryStyle.fromJson(<String, Object?>{
+          ...legacyJson,
+          'depthLevel': 'unknown',
+          'streakLevel': 3,
+        }).depthLevel,
+        TrajectoryEffectLevel.off,
+      );
     });
   });
 
@@ -71,10 +126,10 @@ void main() {
   });
 
   group('trajectoryPresets', () {
-    test('8종이고 id와 이름이 겹치지 않음', () {
-      expect(trajectoryPresets.length, 8);
-      expect(trajectoryPresets.map((preset) => preset.id).toSet().length, 8);
-      expect(trajectoryPresets.map((preset) => preset.name).toSet().length, 8);
+    test('11종이고 id와 이름이 겹치지 않음', () {
+      expect(trajectoryPresets.length, 11);
+      expect(trajectoryPresets.map((preset) => preset.id).toSet().length, 11);
+      expect(trajectoryPresets.map((preset) => preset.name).toSet().length, 11);
       expect(trajectoryPresets.map((preset) => preset.name), [
         '볼펜',
         '형광펜',
@@ -84,7 +139,36 @@ void main() {
         '중계',
         '노을',
         '얇은 선',
+        '트레이서',
+        '유성',
+        '레이저',
       ]);
+    });
+
+    test('저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지', () {
+      expect(trajectoryPresets.take(8).map((preset) => preset.id), [
+        'ballpen',
+        'highlighter',
+        'neon',
+        'chalk',
+        'comet',
+        'broadcast',
+        'sunset',
+        'thin_line',
+      ]);
+    });
+
+    test('펜 질감 프리셋은 원근·잔상 끔, 새 프리셋은 원근·잔상 켬', () {
+      TrajectoryStyle styleOf(String presetId) =>
+          trajectoryPresets.firstWhere((preset) => preset.id == presetId).style;
+      for (final presetId in ['ballpen', 'highlighter', 'chalk', 'thin_line']) {
+        expect(styleOf(presetId).depthLevel, TrajectoryEffectLevel.off);
+        expect(styleOf(presetId).streakLevel, TrajectoryEffectLevel.off);
+      }
+      for (final presetId in ['tracer', 'meteor', 'laser']) {
+        expect(styleOf(presetId).depthLevel, isNot(TrajectoryEffectLevel.off));
+        expect(styleOf(presetId).streakLevel, isNot(TrajectoryEffectLevel.off));
+      }
     });
 
     test('id는 영문 snake_case, 스타일은 서로 다르고 굵기 범위 안', () {
@@ -99,7 +183,10 @@ void main() {
           ),
         );
       }
-      expect(trajectoryPresets.map((preset) => preset.style).toSet().length, 8);
+      expect(
+        trajectoryPresets.map((preset) => preset.style).toSet().length,
+        11,
+      );
     });
   });
 }

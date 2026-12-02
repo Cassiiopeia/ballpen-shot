@@ -14,7 +14,7 @@ enum TrajectoryLineEnd { round, tapered }
 /// 효과 세기: off 끔, soft 약하게, strong 강하게
 enum TrajectoryEffectLevel { off, soft, strong }
 
-/// 궤적 스타일: 색, 굵기, 질감, 꼬리, 선 끝, 효과
+/// 궤적 스타일: 색, 굵기, 질감, 꼬리, 선 끝, 효과, 원근, 잔상
 @immutable
 class TrajectoryStyle {
   const TrajectoryStyle({
@@ -26,6 +26,8 @@ class TrajectoryStyle {
     this.lineEnd = TrajectoryLineEnd.round,
     this.glowLevel = TrajectoryEffectLevel.off,
     this.shadowLevel = TrajectoryEffectLevel.off,
+    this.depthLevel = TrajectoryEffectLevel.off,
+    this.streakLevel = TrajectoryEffectLevel.off,
     this.isFadeOutEnabled = false,
     this.hasBallMarker = false,
   });
@@ -48,6 +50,8 @@ class TrajectoryStyle {
   static const String _lineEndKey = 'lineEnd';
   static const String _glowLevelKey = 'glowLevel';
   static const String _shadowLevelKey = 'shadowLevel';
+  static const String _depthLevelKey = 'depthLevel';
+  static const String _streakLevelKey = 'streakLevel';
   static const String _isFadeOutEnabledKey = 'isFadeOutEnabled';
   static const String _hasBallMarkerKey = 'hasBallMarker';
 
@@ -61,6 +65,12 @@ class TrajectoryStyle {
   final TrajectoryLineEnd lineEnd;
   final TrajectoryEffectLevel glowLevel;
   final TrajectoryEffectLevel shadowLevel;
+
+  // 원근: 멀어질수록(진행할수록) 가늘고 옅어지는 정도
+  final TrajectoryEffectLevel depthLevel;
+
+  // 속도 잔상: 재생 중 머리 뒤 밝은 구간의 길이와 세기
+  final TrajectoryEffectLevel streakLevel;
   final bool isFadeOutEnabled;
   final bool hasBallMarker;
 
@@ -74,6 +84,8 @@ class TrajectoryStyle {
     TrajectoryLineEnd? lineEnd,
     TrajectoryEffectLevel? glowLevel,
     TrajectoryEffectLevel? shadowLevel,
+    TrajectoryEffectLevel? depthLevel,
+    TrajectoryEffectLevel? streakLevel,
     bool? isFadeOutEnabled,
     bool? hasBallMarker,
   }) {
@@ -88,6 +100,8 @@ class TrajectoryStyle {
       lineEnd: lineEnd ?? this.lineEnd,
       glowLevel: glowLevel ?? this.glowLevel,
       shadowLevel: shadowLevel ?? this.shadowLevel,
+      depthLevel: depthLevel ?? this.depthLevel,
+      streakLevel: streakLevel ?? this.streakLevel,
       isFadeOutEnabled: isFadeOutEnabled ?? this.isFadeOutEnabled,
       hasBallMarker: hasBallMarker ?? this.hasBallMarker,
     );
@@ -103,6 +117,8 @@ class TrajectoryStyle {
     _lineEndKey: lineEnd.name,
     _glowLevelKey: glowLevel.name,
     _shadowLevelKey: shadowLevel.name,
+    _depthLevelKey: depthLevel.name,
+    _streakLevelKey: streakLevel.name,
     _isFadeOutEnabledKey: isFadeOutEnabled,
     _hasBallMarkerKey: hasBallMarker,
   };
@@ -148,6 +164,16 @@ class TrajectoryStyle {
         json[_shadowLevelKey],
         fallback.shadowLevel,
       ),
+      depthLevel: _readEnum(
+        TrajectoryEffectLevel.values,
+        json[_depthLevelKey],
+        fallback.depthLevel,
+      ),
+      streakLevel: _readEnum(
+        TrajectoryEffectLevel.values,
+        json[_streakLevelKey],
+        fallback.streakLevel,
+      ),
       isFadeOutEnabled: isFadeOutEnabledValue is bool
           ? isFadeOutEnabledValue
           : fallback.isFadeOutEnabled,
@@ -181,6 +207,8 @@ class TrajectoryStyle {
           other.lineEnd == lineEnd &&
           other.glowLevel == glowLevel &&
           other.shadowLevel == shadowLevel &&
+          other.depthLevel == depthLevel &&
+          other.streakLevel == streakLevel &&
           other.isFadeOutEnabled == isFadeOutEnabled &&
           other.hasBallMarker == hasBallMarker;
 
@@ -194,6 +222,8 @@ class TrajectoryStyle {
     lineEnd,
     glowLevel,
     shadowLevel,
+    depthLevel,
+    streakLevel,
     isFadeOutEnabled,
     hasBallMarker,
   );

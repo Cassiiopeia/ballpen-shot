@@ -1,12 +1,13 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ball_marker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_chalk_texture.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ink_brush.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_streak_brush.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
-/// 궤적 선 그리기: 그림자 > 글로우 > 본선(질감) > 밝은 심지 > 공 표식
+/// 궤적 선 그리기: 그림자 > 글로우 > 본선(질감) > 밝은 심지 > 속도 잔상 > 공 표식
 /// 효과는 층(saveLayer) 단위 블러 1회, Paint와 필터는 굵기가 바뀔 때만 갱신
 class TrajectoryStrokeRenderer {
   TrajectoryStrokeRenderer(this.style) : _inkBrush = TrajectoryInkBrush(style);
@@ -30,8 +31,9 @@ class TrajectoryStrokeRenderer {
   static const double _strongNarrowGlowOpacity = 1.0;
   static const double _strongWideGlowOpacity = 0.85;
 
-  // 밝은 심지 굵기 배율
-  static const double _brightCoreWidthFactor = 0.45;
+  // 밝은 심지 굵기 배율: 글로우 strong, soft
+  static const double _strongBrightCoreWidthFactor = 0.45;
+  static const double _softBrightCoreWidthFactor = 0.3;
 
   // 그림자: 불투명도(soft, strong), 아래 이동 거리와 블러 sigma (선 굵기 대비 배율)
   static const double _softShadowOpacity = 0.35;
@@ -39,35 +41,31 @@ class TrajectoryStrokeRenderer {
   static const double _shadowOffsetRatio = 0.5;
   static const double _shadowSigmaRatio = 0.5;
 
-  // 공 표식: 반지름(선 굵기 대비 배율, 최소 논리 픽셀), 테두리와 후광(반지름 대비 배율)
-  static const double _ballRadiusRatio = 0.85;
-  static const double _minimumBallRadiusPixels = 3;
-  static const double _ballBorderWidthRatio = 0.32;
-  static const double _ballHaloRadiusRatio = 1.9;
-  static const double _ballHaloSigmaRatio = 0.9;
-  static const double _ballHaloOpacity = 0.75;
-
-  // 층 경계 여유 (선 굵기 대비 배율, 넓은 글로우와 후광이 잘리지 않는 크기)
+  // 층 경계 여유 (선 굵기 대비 배율): 전체(넓은 글로우와 후광이 잘리지 않는 크기),
+  // 그림자, 좁은 글로우, 넓은 글로우 (각각 선 반폭 + 이동 + 블러 3 sigma 이상)
   static const double _layerBoundsInflationRatio = 8;
+  static const double _shadowBoundsInflationRatio = 3;
+  static const double _narrowGlowBoundsInflationRatio = 3.5;
+  static const double _wideGlowBoundsInflationRatio = 7;
 
   static const Color _white = Color.from(alpha: 1, red: 1, green: 1, blue: 1);
 
   final TrajectoryStyle style;
   final TrajectoryInkBrush _inkBrush;
   final TrajectoryChalkTexture _chalkTexture = TrajectoryChalkTexture();
+  final TrajectoryStreakBrush _streakBrush = TrajectoryStreakBrush();
+  final TrajectoryBallMarker _ballMarker = TrajectoryBallMarker();
 
   final Paint _fadeLayerPaint = Paint();
   final Paint _shadowLayerPaint = Paint();
   final Paint _narrowGlowLayerPaint = Paint()..blendMode = BlendMode.screen;
   final Paint _wideGlowLayerPaint = Paint()..blendMode = BlendMode.screen;
   final Paint _coreLayerPaint = Paint();
+  final Paint _opaqueLayerPaint = Paint();
   final Paint _chalkHolePaint = Paint()
     ..blendMode = BlendMode.dstOut
     ..strokeCap = StrokeCap.round
     ..color = _white.withValues(alpha: _chalkHoleEraseOpacity);
-  final Paint _ballFillPaint = Paint()..color = _white;
-  final Paint _ballBorderPaint = Paint()..style = PaintingStyle.stroke;
-  final Paint _ballHaloPaint = Paint();
 
   double _preparedInkWidthPixels = -1;
 
@@ -76,11 +74,13 @@ class TrajectoryStrokeRenderer {
   bool get _isChalk => style.texture == TrajectoryTexture.chalk;
 
   /// 보이는 구간 그리기. strokeWidthPixels는 화면 기준 굵기, opacity는 전체 불투명도
+  /// streakLengthPixels는 머리 뒤 속도 잔상 길이 (0이면 잔상 없음)
   void draw(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath, {
     required double strokeWidthPixels,
     required double opacity,
+    double streakLengthPixels = 0,
   }) {
     final inkWidthPixels =
         strokeWidthPixels * (_isHighlighter ? _highlighterWidthFactor : 1);
@@ -94,20 +94,10 @@ class TrajectoryStrokeRenderer {
       _fadeLayerPaint.color = _white.withValues(alpha: opacity);
       canvas.saveLayer(layerBounds, _fadeLayerPaint);
     }
-    _drawShadow(canvas, visiblePath, layerBounds, inkWidthPixels);
-    _drawGlow(canvas, visiblePath, layerBounds, inkWidthPixels);
-    _drawCore(canvas, visiblePath, layerBounds, inkWidthPixels);
-    if (style.glowLevel == TrajectoryEffectLevel.strong) {
-      _inkBrush.draw(
-        canvas,
-        visiblePath,
-        strokeWidthPixels: inkWidthPixels * _brightCoreWidthFactor,
-        tone: TrajectoryInkTone.brightCore,
-      );
-    }
-    if (style.hasBallMarker) {
-      _drawBallMarker(canvas, visiblePath, inkWidthPixels);
-    }
+    _drawShadow(canvas, visiblePath, inkWidthPixels);
+    _drawGlow(canvas, visiblePath, inkWidthPixels);
+    _drawCore(canvas, visiblePath, inkWidthPixels);
+    _drawHead(canvas, visiblePath, inkWidthPixels, streakLengthPixels);
     if (hasFadeLayer) {
       canvas.restore();
     }
@@ -141,27 +131,24 @@ class TrajectoryStrokeRenderer {
     _chalkHolePaint.strokeWidth = TrajectoryChalkTexture.holeDiameterFor(
       inkWidthPixels,
     );
-
-    final ballRadiusPixels = _ballRadiusFor(inkWidthPixels);
-    _ballBorderPaint.strokeWidth = ballRadiusPixels * _ballBorderWidthRatio;
-    _ballHaloPaint.maskFilter = MaskFilter.blur(
-      BlurStyle.normal,
-      ballRadiusPixels * _ballHaloSigmaRatio,
-    );
   }
 
   /// 그림자: 검정 잉크를 아래로 옮겨 블러 층에 그림
   void _drawShadow(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath,
-    Rect layerBounds,
     double inkWidthPixels,
   ) {
     if (style.shadowLevel == TrajectoryEffectLevel.off) {
       return;
     }
     canvas
-      ..saveLayer(layerBounds, _shadowLayerPaint)
+      ..saveLayer(
+        visiblePath.bounds.inflate(
+          inkWidthPixels * _shadowBoundsInflationRatio,
+        ),
+        _shadowLayerPaint,
+      )
       ..translate(0, inkWidthPixels * _shadowOffsetRatio);
     _inkBrush.draw(
       canvas,
@@ -169,6 +156,7 @@ class TrajectoryStrokeRenderer {
       strokeWidthPixels: inkWidthPixels,
       tone: TrajectoryInkTone.shadow,
     );
+    _inkBrush.finishLayer(canvas, visiblePath, tone: TrajectoryInkTone.shadow);
     canvas.restore();
   }
 
@@ -176,50 +164,66 @@ class TrajectoryStrokeRenderer {
   void _drawGlow(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath,
-    Rect layerBounds,
     double inkWidthPixels,
   ) {
     if (style.glowLevel == TrajectoryEffectLevel.off) {
       return;
     }
     if (style.glowLevel == TrajectoryEffectLevel.strong) {
-      canvas.saveLayer(layerBounds, _wideGlowLayerPaint);
+      canvas.saveLayer(
+        visiblePath.bounds.inflate(
+          inkWidthPixels * _wideGlowBoundsInflationRatio,
+        ),
+        _wideGlowLayerPaint,
+      );
       _inkBrush.draw(
         canvas,
         visiblePath,
         strokeWidthPixels: inkWidthPixels * _wideGlowWidthFactor,
       );
+      _inkBrush.finishLayer(canvas, visiblePath);
       canvas.restore();
     }
-    canvas.saveLayer(layerBounds, _narrowGlowLayerPaint);
+    canvas.saveLayer(
+      visiblePath.bounds.inflate(
+        inkWidthPixels * _narrowGlowBoundsInflationRatio,
+      ),
+      _narrowGlowLayerPaint,
+    );
     _inkBrush.draw(
       canvas,
       visiblePath,
       strokeWidthPixels: inkWidthPixels * _narrowGlowWidthFactor,
     );
+    _inkBrush.finishLayer(canvas, visiblePath);
     canvas.restore();
   }
 
-  /// 본선: 질감 불투명도 적용, 분필은 층 안에서 구멍을 지움
+  /// 본선과 밝은 심지: 반투명 질감, 원근, 출발 페이드는 층 안에서 그림
+  /// 분필은 층 안에서 구멍을 지움, 글로우가 있으면 밝은 심지를 위에 덮음
   void _drawCore(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath,
-    Rect layerBounds,
     double inkWidthPixels,
   ) {
-    final isTranslucent = _isHighlighter || _isChalk;
-    if (!isTranslucent || _inkBrush.isUniform) {
-      _inkBrush.draw(
-        canvas,
-        visiblePath,
-        strokeWidthPixels: inkWidthPixels,
-        opacity: _isHighlighter ? _highlighterOpacity : 1,
-      );
-      return;
-    }
     // 겹친 선분이 진해지지 않도록 불투명하게 그린 뒤 층 전체에 불투명도 적용
-    canvas.saveLayer(layerBounds, _coreLayerPaint);
-    _inkBrush.draw(canvas, visiblePath, strokeWidthPixels: inkWidthPixels);
+    final hasTranslucentLayer =
+        (_isHighlighter || _isChalk) && !_inkBrush.isUniform;
+    final hasLayer =
+        hasTranslucentLayer || _inkBrush.needsLayerFor(visiblePath);
+    if (hasLayer) {
+      // 블러가 없는 층은 선이 닿는 범위만 잡아 합성 비용 축소
+      canvas.saveLayer(
+        visiblePath.bounds.inflate(inkWidthPixels),
+        hasTranslucentLayer ? _coreLayerPaint : _opaqueLayerPaint,
+      );
+    }
+    _inkBrush.draw(
+      canvas,
+      visiblePath,
+      strokeWidthPixels: inkWidthPixels,
+      opacity: _isHighlighter && !hasLayer ? _highlighterOpacity : 1,
+    );
     if (_isChalk) {
       canvas.drawRawPoints(
         PointMode.points,
@@ -232,36 +236,63 @@ class TrajectoryStrokeRenderer {
         _chalkHolePaint,
       );
     }
-    canvas.restore();
+    if (style.glowLevel != TrajectoryEffectLevel.off) {
+      final isStrongGlow = style.glowLevel == TrajectoryEffectLevel.strong;
+      _inkBrush.draw(
+        canvas,
+        visiblePath,
+        strokeWidthPixels:
+            inkWidthPixels *
+            (isStrongGlow
+                ? _strongBrightCoreWidthFactor
+                : _softBrightCoreWidthFactor),
+        tone: TrajectoryInkTone.brightCore,
+      );
+    }
+    if (hasLayer) {
+      _inkBrush.finishLayer(canvas, visiblePath);
+      canvas.restore();
+    }
   }
 
-  /// 공 표식: 후광(글로우 있을 때) > 흰 원 > 머리 위치 색 테두리
-  void _drawBallMarker(
+  /// 머리: 속도 잔상 > 공 표식 (원근에 따라 함께 작아짐)
+  void _drawHead(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath,
     double inkWidthPixels,
+    double streakLengthPixels,
   ) {
-    final head = visiblePath.head;
-    final headColor = _inkBrush.colorAt(
-      visiblePath.pathProgressAt(visiblePath.sampleIndexes.last),
+    final hasStreak = streakLengthPixels > 0;
+    if (!hasStreak && !style.hasBallMarker) {
+      return;
+    }
+    final headProgress = visiblePath.pathProgressAt(
+      visiblePath.sampleIndexes.last,
     );
-    final ballRadiusPixels = _ballRadiusFor(inkWidthPixels);
-    if (style.glowLevel != TrajectoryEffectLevel.off) {
-      _ballHaloPaint.color = headColor.withValues(alpha: _ballHaloOpacity);
-      canvas.drawCircle(
-        head,
-        ballRadiusPixels * _ballHaloRadiusRatio,
-        _ballHaloPaint,
+    final headColor = _inkBrush.colorAt(headProgress);
+    final headWidthPixels = _inkBrush.depthWidthAt(
+      headProgress,
+      inkWidthPixels,
+    );
+    if (hasStreak) {
+      _streakBrush.draw(
+        canvas,
+        visiblePath,
+        lengthPixels: streakLengthPixels,
+        headWidthPixels: headWidthPixels,
+        color: headColor,
       );
     }
-    _ballBorderPaint.color = headColor;
-    canvas
-      ..drawCircle(head, ballRadiusPixels, _ballFillPaint)
-      ..drawCircle(head, ballRadiusPixels, _ballBorderPaint);
+    if (style.hasBallMarker) {
+      _ballMarker.draw(
+        canvas,
+        center: visiblePath.head,
+        inkWidthPixels: inkWidthPixels,
+        depthFactor: headWidthPixels / inkWidthPixels,
+        color: headColor,
+      );
+    }
   }
-
-  static double _ballRadiusFor(double inkWidthPixels) =>
-      math.max(_minimumBallRadiusPixels, inkWidthPixels * _ballRadiusRatio);
 
   static ImageFilter _blur(double sigmaPixels) =>
       ImageFilter.blur(sigmaX: sigmaPixels, sigmaY: sigmaPixels);

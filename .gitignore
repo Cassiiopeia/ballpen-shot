@@ -49,3 +49,24 @@ app.*.map.json
 # projectops: Auto-added entries
 # ====================================================================
 /.claude/settings.local.json
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+android/key.properties
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+android/app/keystore/
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+*.jks
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+*.keystore
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+.env
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+.env.local
+
+# Play Store CI/CD - 민감한 파일 (자동 생성됨)
+.env.*.local

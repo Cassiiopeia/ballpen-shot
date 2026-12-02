@@ -10,7 +10,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
-/// 프리셋 패널: 8종 미리보기 타일, 누르면 스타일 전체 적용
+/// 프리셋 패널: 프리셋별 미리보기 타일, 누르면 스타일 전체 적용
 class PresetOptionPanel extends ConsumerWidget {
   const PresetOptionPanel({super.key});
 
