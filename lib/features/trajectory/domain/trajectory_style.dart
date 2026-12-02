@@ -86,7 +86,7 @@ class TrajectoryStyle {
   // 지면 페이드: 출발 구간이 경로를 따라 투명 > 불투명 (볼펜·형광펜 질감)
   final bool isGroundFadeEnabled;
 
-  // 가장자리: 저장 형식 하위 호환용으로 읽기만 유지, 그리기에는 쓰지 않음 (#88)
+  // 가장자리: 본선 둘레의 얇은 어두운 테두리 (볼펜 질감)
   final bool hasEdge;
 
   // 높이 기준 2색: null 꺼짐, 값이 있으면 정점 높이 75% 도달 전 color > 이후 peakColor (굵기 일정)

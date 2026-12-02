@@ -61,6 +61,16 @@ abstract final class BsTypography {
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
+  // 재생 시간 큰 숫자 (자릿수가 바뀌어도 폭이 흔들리지 않게 고정폭 숫자)
+  static const TextStyle timecode = TextStyle(
+    fontSize: 26,
+    height: 1.1,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.5,
+    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
   static const TextStyle caption = TextStyle(
     fontSize: 11,
     height: 1.2,

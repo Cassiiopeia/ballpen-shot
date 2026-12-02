@@ -22,7 +22,7 @@ typedef _EditSnapshot = ({
   String? selectedPresetId,
 });
 
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제, 스타일, 도구 선택, 되돌리기
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제, 스타일, 탭 선택, 되돌리기
 class EditorNotifier extends Notifier<EditorState> {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
@@ -206,10 +206,7 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 같은 도구를 다시 누르면 옵션 띠 닫힘
-  void selectTool(EditorTool tool) => state = state.copyWith(
-    selectedTool: () => state.selectedTool == tool ? null : tool,
-  );
+  void selectTab(EditorTab tab) => state = state.copyWith(selectedTab: tab);
 
   void toggleMirror() => state = state.copyWith(isMirrored: !state.isMirrored);
 

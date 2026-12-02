@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
+import 'bs_glow_pulse.dart';
 import 'bs_scrubber_painter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
@@ -26,6 +27,7 @@ class BsScrubber extends StatefulWidget {
     this.selectedHintIndex,
     this.onHintMarkerPressed,
     this.semanticLabel = '재생 위치',
+    this.height = BsSizes.touchTarget,
   });
 
   // 현재 위치 (0..1)
@@ -44,6 +46,8 @@ class BsScrubber extends StatefulWidget {
   final int? selectedHintIndex;
   final ValueChanged<int>? onHintMarkerPressed;
   final String semanticLabel;
+  // 터치 영역 높이 (눈금자 아래처럼 좁게 쓸 때 줄임)
+  final double height;
 
   @override
   State<BsScrubber> createState() => _BsScrubberState();
@@ -170,19 +174,28 @@ class _BsScrubberState extends State<BsScrubber>
         onHorizontalDragUpdate: _onDragUpdate,
         onHorizontalDragEnd: (_) => _onDragFinished(),
         onHorizontalDragCancel: _onDragFinished,
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: const Size(double.infinity, BsSizes.touchTarget),
-            painter: BsScrubberPainter(
-              value: clampedValue,
-              markers: widget.markers,
-              emphasisMarkers: widget.emphasisMarkers,
-              selectedEmphasisIndex: widget.selectedEmphasisIndex,
-              hintMarkers: widget.hintMarkers,
-              selectedHintIndex: widget.selectedHintIndex,
-              dragEmphasis: _dragEmphasis,
-            ),
-          ),
+        child: BsGlowPulse(
+          period: BsMotion.markerPulsePeriod,
+          isActive:
+              widget.selectedEmphasisIndex != null ||
+              widget.selectedHintIndex != null,
+          builder: (BuildContext context, Animation<double> pulse) {
+            return RepaintBoundary(
+              child: CustomPaint(
+                size: Size(double.infinity, widget.height),
+                painter: BsScrubberPainter(
+                  value: clampedValue,
+                  markers: widget.markers,
+                  emphasisMarkers: widget.emphasisMarkers,
+                  selectedEmphasisIndex: widget.selectedEmphasisIndex,
+                  hintMarkers: widget.hintMarkers,
+                  selectedHintIndex: widget.selectedHintIndex,
+                  dragEmphasis: _dragEmphasis,
+                  pulse: pulse,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

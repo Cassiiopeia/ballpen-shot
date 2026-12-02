@@ -12,7 +12,6 @@ import 'impact_candidate.dart';
 import 'impact_confidence_scorer.dart';
 import 'impact_sound_finder.dart';
 import 'launch_condition_estimator.dart';
-import 'launch_direction_prior.dart';
 import 'launch_motion_fitter.dart';
 import 'launch_track_linker.dart';
 import 'moving_blob_detector.dart';
@@ -70,7 +69,6 @@ abstract final class DenseAnalyzer {
       final BallPresenceSeries? series = BallPresenceMeter.measure(
         stableFrames,
         restBall,
-        maximumDriftPixels: BallPresenceMeter.swingDriftPixels,
       );
       if (series == null) continue;
       final DenseDeparture? departure = BallDepartureFinder.findDense(
@@ -86,7 +84,6 @@ abstract final class DenseAnalyzer {
     return candidates;
   }
 
-  /// 후보 1건: 발사 궤적 > 운동 맞춤 > 타구음 > 화면 좌표·방향 조건 > 속도 검사 > 궤적 초안
   static ImpactCandidate _buildCandidate(
     DenseAnalysisInput input,
     List<AlignedFrame> alignedFrames,
@@ -96,24 +93,26 @@ abstract final class DenseAnalyzer {
   ) {
     final AnalysisSettings settings = input.settings;
     final int impactIndex = departure.impactIndex;
-    final (List<LaunchTrackPoint> track, LaunchMotion? motion) = _traceLaunch(
+    final GrayFrame impactFrame = alignedFrames[impactIndex].frame;
+    final List<LaunchTrackPoint> track = _linkLaunchTrack(
       settings,
       alignedFrames,
       blobCache,
       restBall,
       impactIndex,
     );
-    final double impactTime = alignedFrames[impactIndex].frame.timeSeconds;
-    final double clickScore = _findClickScore(
-      input.soundTransients,
-      impactTime,
-      settings.frameSeconds,
-    );
-    final _ScreenPoints screenPoints = _listScreenPoints(
+    final LaunchMotion? motion = _fitMotion(
+      settings,
       alignedFrames,
       restBall,
       impactIndex,
       track,
+    );
+    final double impactTime = impactFrame.timeSeconds;
+    final double clickScore = _findClickScore(
+      input.soundTransients,
+      impactTime,
+      settings.frameSeconds,
     );
     final _LaunchJudgement launch = _judgeLaunch(
       motion,
@@ -121,34 +120,32 @@ abstract final class DenseAnalyzer {
       restBall,
       departure.isAbrupt,
       settings,
-      screenPoints,
     );
-    final TrajectorySanityReport? sanity = _checkTrajectory(
+    final _ScreenTrajectory trajectory = _buildScreenTrajectory(
       input,
-      alignedFrames[impactIndex].frame,
+      alignedFrames,
       restBall,
-      screenPoints,
+      impactIndex,
+      track,
       motion,
       launch,
     );
-    final bool isSlowMotionSuspected =
-        launch.isLaunch && launch.judgement.isSuspected;
     return ImpactCandidate(
       timeSeconds: impactTime,
       confidence: ImpactConfidenceScorer.scoreCandidate(
         isAbrupt: departure.isAbrupt,
         trackScore: launch.trackScore,
         clickScore: clickScore,
-        isSlowMotionSuspected: isSlowMotionSuspected,
+        isSlowMotionSuspected: launch.isLaunch && launch.judgement.isSuspected,
       ),
       kind: launch.isLaunch
           ? ImpactCandidateKind.ballLaunch
           : ImpactCandidateKind.ballMoved,
-      ballX: screenPoints.ballPoint.x,
-      ballY: screenPoints.ballPoint.y,
-      trackPoints: screenPoints.trackPoints,
-      draftPoints: sanity?.points ?? const <TimedScreenPoint>[],
-      isSlowMotionSuspected: isSlowMotionSuspected,
+      ballX: trajectory.ballPoint.x,
+      ballY: trajectory.ballPoint.y,
+      trackPoints: trajectory.trackPoints,
+      draftPoints: trajectory.sanity?.points ?? const <TimedScreenPoint>[],
+      isSlowMotionSuspected: launch.isLaunch && launch.judgement.isSuspected,
       hasMeaningfulSoundCandidate: input.hasMeaningfulSoundCandidate,
       clickScore: clickScore,
       screenSpeedDiametersPerSecond: _measureScreenSpeedDiameters(
@@ -160,29 +157,8 @@ abstract final class DenseAnalyzer {
       launchElevationDegrees: launch.condition?.elevationDegrees,
       backspinRpm: launch.condition?.backspinRpm,
       clubCategory: launch.condition?.clubCategory,
-      trajectorySanity: sanity,
+      trajectorySanity: trajectory.sanity,
       launchRejectionReason: launch.rejectionReason,
-    );
-  }
-
-  /// 발사 궤적 연결 + 운동 맞춤
-  static (List<LaunchTrackPoint>, LaunchMotion?) _traceLaunch(
-    AnalysisSettings settings,
-    List<AlignedFrame> alignedFrames,
-    _BlobCache blobCache,
-    RestBall restBall,
-    int impactIndex,
-  ) {
-    final List<LaunchTrackPoint> track = _linkLaunchTrack(
-      settings,
-      alignedFrames,
-      blobCache,
-      restBall,
-      impactIndex,
-    );
-    return (
-      track,
-      _fitMotion(settings, alignedFrames, restBall, impactIndex, track),
     );
   }
 
@@ -208,21 +184,13 @@ abstract final class DenseAnalyzer {
   }
 
   /// 속도 검사: 실시간 샷 속도이거나 슬로모션 배율로 설명되는 속도여야 발사로 인정 > 발사면 조건 추정
-  /// 첫 덩어리가 공 크기가 아니거나 발사 방향 조건을 어기면 몸·클럽 움직임으로 보고 궤적 근거를 버림
   static _LaunchJudgement _judgeLaunch(
     LaunchMotion? motion,
     List<LaunchTrackPoint> track,
     RestBall restBall,
     bool isAbrupt,
     AnalysisSettings settings,
-    _ScreenPoints screenPoints,
   ) {
-    final String? directionViolation =
-        LaunchDirectionPrior.findViolationOfPoints(
-          ballX: screenPoints.ballPoint.x,
-          ballY: screenPoints.ballPoint.y,
-          points: screenPoints.trackPoints,
-        );
     final int trackPointCount = track.length;
     final SlowMotionJudgement judgement = motion == null
         ? (timeScale: null, isSuspected: false)
@@ -236,10 +204,15 @@ abstract final class DenseAnalyzer {
     final double trackScore = ImpactConfidenceScorer.scoreTrack(
       trackPointCount: trackPointCount,
       isAbrupt: isAbrupt,
-      isFastEnough:
-          timeScale != null && isBallSized && directionViolation == null,
+      isFastEnough: timeScale != null && isBallSized,
       settings: settings,
     );
+    final String? rejectionReason =
+        trackPointCount >= AnalysisSettings.minimumTrackPointCount &&
+            !isBallSized
+        ? 'first blob ${RestObjectEvidence.measureFirstBlobAreaRatio(track, restBall).toStringAsFixed(2)}x of rest object area'
+              ' (min ${RestObjectEvidence.minimumFirstBlobAreaRatio})'
+        : null;
     final bool isLaunch = trackScore > 0;
     final LaunchCondition? condition = isLaunch && motion != null
         ? LaunchConditionEstimator.estimate(
@@ -253,84 +226,60 @@ abstract final class DenseAnalyzer {
       trackScore: trackScore,
       isLaunch: isLaunch,
       condition: condition,
-      rejectionReason: _describeLaunchRejection(
-        track,
-        restBall,
-        isBallSized,
-        directionViolation,
-      ),
+      rejectionReason: rejectionReason,
     );
   }
 
-  /// 궤적이 최소 점 수 이상인데 발사로 보지 않은 사유 (첫 덩어리 크기, 발사 방향), 없으면 null
-  static String? _describeLaunchRejection(
-    List<LaunchTrackPoint> track,
-    RestBall restBall,
-    bool isBallSized,
-    String? directionViolation,
-  ) {
-    if (track.length < AnalysisSettings.minimumTrackPointCount) return null;
-    if (!isBallSized) {
-      return 'first blob ${RestObjectEvidence.measureFirstBlobAreaRatio(track, restBall).toStringAsFixed(2)}x of rest object area'
-          ' (min ${RestObjectEvidence.minimumFirstBlobAreaRatio})';
-    }
-    return directionViolation == null
-        ? null
-        : 'launch direction : $directionViolation';
-  }
-
-  /// 공·궤적 점 > 흔들림 보정을 되돌린 화면 비율 좌표
-  static _ScreenPoints _listScreenPoints(
+  /// 공·궤적 점을 화면 비율 좌표로 > 발사 조건이 있으면 궤적 초안 + 건전성 검사
+  static _ScreenTrajectory _buildScreenTrajectory(
+    DenseAnalysisInput input,
     List<AlignedFrame> alignedFrames,
     RestBall restBall,
     int impactIndex,
     List<LaunchTrackPoint> track,
+    LaunchMotion? motion,
+    _LaunchJudgement launch,
   ) {
     final GrayFrame impactFrame = alignedFrames[impactIndex].frame;
+    final int frameWidth = impactFrame.width;
+    final int frameHeight = impactFrame.height;
     TimedScreenPoint toScreenPoint(
       double centerX,
       double centerY,
       int frameIndex,
     ) => _toScreenPoint(
       alignedFrames,
-      impactFrame.width,
-      impactFrame.height,
+      frameWidth,
+      frameHeight,
       centerX,
       centerY,
       frameIndex,
     );
-    return (
-      ballPoint: toScreenPoint(restBall.centerX, restBall.centerY, impactIndex),
-      trackPoints: <TimedScreenPoint>[
-        for (final LaunchTrackPoint point in track)
-          toScreenPoint(point.centerX, point.centerY, point.frameIndex),
-      ],
+    final TimedScreenPoint ballPoint = toScreenPoint(
+      restBall.centerX,
+      restBall.centerY,
+      impactIndex,
     );
-  }
-
-  /// 발사 조건이 있으면 궤적 초안 + 건전성 검사 (발사 아니면 null)
-  static TrajectorySanityReport? _checkTrajectory(
-    DenseAnalysisInput input,
-    GrayFrame impactFrame,
-    RestBall restBall,
-    _ScreenPoints screenPoints,
-    LaunchMotion? motion,
-    _LaunchJudgement launch,
-  ) {
+    final List<TimedScreenPoint> trackPoints = <TimedScreenPoint>[
+      for (final LaunchTrackPoint point in track)
+        toScreenPoint(point.centerX, point.centerY, point.frameIndex),
+    ];
     final LaunchCondition? condition = launch.condition;
-    if (condition == null) return null;
-    return TrajectoryDraftBuilder.buildWithSanity(
-      motion: motion!,
-      condition: condition,
-      ballPoint: screenPoints.ballPoint,
-      trackPoints: screenPoints.trackPoints,
-      frameWidth: impactFrame.width,
-      frameHeight: impactFrame.height,
-      videoDurationSeconds: input.videoDurationSeconds,
-      frameSeconds: input.settings.frameSeconds,
-      ballDiameterPixels: restBall.diameter,
-      timeScale: launch.judgement.timeScale!,
-    );
+    final TrajectorySanityReport? sanity = condition != null
+        ? TrajectoryDraftBuilder.buildWithSanity(
+            motion: motion!,
+            condition: condition,
+            ballPoint: ballPoint,
+            trackPoints: trackPoints,
+            frameWidth: frameWidth,
+            frameHeight: frameHeight,
+            videoDurationSeconds: input.videoDurationSeconds,
+            frameSeconds: input.settings.frameSeconds,
+            ballDiameterPixels: restBall.diameter,
+            timeScale: launch.judgement.timeScale!,
+          )
+        : null;
+    return (ballPoint: ballPoint, trackPoints: trackPoints, sanity: sanity);
   }
 
   /// 발사 궤적 연결: 임팩트 프레임부터 탐색 창만큼 움직이는 물체 검출 > 궤적 연결
@@ -482,8 +431,9 @@ class _LaunchJudgement {
   final String? rejectionReason;
 }
 
-/// 화면 비율 좌표: 정지 공 위치(임팩트 시각)와 발사 궤적 점
-typedef _ScreenPoints = ({
+/// 화면 비율 좌표 궤적: 공 위치, 관측 점, 건전성 검사 결과 (발사 아니면 null)
+typedef _ScreenTrajectory = ({
   TimedScreenPoint ballPoint,
   List<TimedScreenPoint> trackPoints,
+  TrajectorySanityReport? sanity,
 });

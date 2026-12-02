@@ -29,6 +29,11 @@ Future<FakeEditorPlayback> pumpEditorLayout(
       overrides: overrides,
       child: MaterialApp(
         theme: buildBsTheme(),
+        // 맥동 애니메이션을 꺼 pumpAndSettle이 끝나게 함 (시스템 '동작 줄이기'와 같은 경로)
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         home: Scaffold(
           body: EditorScreenLayout(
             playback: playback,
@@ -65,4 +70,10 @@ Offset findViewportPosition(WidgetTester tester, Offset viewportFraction) {
         viewportRect.width * viewportFraction.dx,
         viewportRect.height * viewportFraction.dy,
       );
+}
+
+/// 아래 탭 선택 (재생 탭이 아닌 패널의 옵션을 쓰는 시험용)
+Future<void> selectEditorTab(WidgetTester tester, EditorTab tab) async {
+  readEditorContainer(tester).read(editorProvider.notifier).selectTab(tab);
+  await tester.pumpAndSettle();
 }

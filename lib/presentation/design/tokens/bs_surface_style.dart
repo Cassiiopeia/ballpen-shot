@@ -15,6 +15,12 @@ class BsSurfaceStyle {
     borderColor: BsColors.separatorLine,
   );
 
+  // 채움 없이 1px 선만 (보조 조작 버튼)
+  static const BsSurfaceStyle outlined = BsSurfaceStyle(
+    fillColor: BsColors.transparent,
+    borderColor: BsColors.separatorLine,
+  );
+
   static const BsSurfaceStyle videoOverlay = BsSurfaceStyle(
     fillColor: BsColors.videoOverlayFill,
     borderColor: BsColors.transparent,

@@ -5,17 +5,21 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_row.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_toggle_option_tile.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 비디오 패널: 재생 속도(순환), 좌우 반전, 전체 궤적(켬·끔), 궤적 추가, 궤적 삭제, 다시 분석
-/// 궤적 삭제는 선택한 타구가 있을 때, 다시 분석은 자동 감지가 가능할 때만 표시
+/// 영상 탭: 좌우 반전·전체 궤적(끔·켬), 궤적 추가·삭제·자동 분석, 영상 저장(주 버튼)
+/// 궤적 삭제는 선택한 타구가 있을 때, 자동 분석은 분석할 영상이 있을 때, 영상 저장은 저장 가능할 때만 표시
 class VideoOptionPanel extends ConsumerWidget {
-  const VideoOptionPanel({super.key});
+  const VideoOptionPanel({super.key, this.onExportPressed});
 
-  static const String _speedLabel = '속도';
+  // null: 영상 저장 불가 (웹, 영상 파일 경로 없음) > 영상 저장 버튼 숨김
+  final VoidCallback? onExportPressed;
+
   static const String _mirrorLabel = '좌우 반전';
   static const String _fullPathLabel = '전체 궤적';
   static const String _addFlightLabel = '궤적 추가';
@@ -24,103 +28,97 @@ class VideoOptionPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (
-      bool isMirrored,
-      bool isFullPathVisible,
-      bool hasSelectedFlight,
-    ) = ref.watch(
-      editorProvider.select(
-        (EditorState state) => (
-          state.isMirrored,
-          state.isFullPathVisible,
-          state.selectedFlight != null,
-        ),
-      ),
-    );
-    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
-    final bool canAnalyze = ref.watch(
-      autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
-    );
-    return EditorOptionRow(
-      isScrollable: true,
-      peekingChildCount: EditorOptionRow.scrollablePeekingChildCount,
+    final VoidCallback? onExportPressed = this.onExportPressed;
+    return EditorOptionPanelScroll(
       children: <Widget>[
-        const _PlaybackSpeedTile(),
-        EditorToggleOptionTile(
-          label: _mirrorLabel,
-          icon: Icons.flip_rounded,
-          isEnabled: isMirrored,
-          onPressed: editorNotifier.toggleMirror,
+        EditorOptionPair(
+          first: _buildMirrorField(ref),
+          second: _buildFullPathField(ref),
         ),
-        EditorToggleOptionTile(
-          label: _fullPathLabel,
-          icon: Icons.route_rounded,
-          isEnabled: isFullPathVisible,
-          onPressed: editorNotifier.toggleFullPath,
-        ),
-        BsOptionTile(
-          label: _addFlightLabel,
-          icon: Icons.add_rounded,
-          isSelected: false,
-          onPressed: editorNotifier.addEmptyFlight,
-        ),
-        if (hasSelectedFlight)
-          BsOptionTile(
-            label: _removeFlightLabel,
-            icon: Icons.delete_outline_rounded,
-            isSelected: false,
-            onPressed: editorNotifier.removeSelectedFlight,
-          ),
-        if (canAnalyze) const _ReanalyzeTile(),
+        _buildFlightButtons(ref),
+        if (onExportPressed != null)
+          EditorExportButton(onPressed: onExportPressed),
       ],
     );
   }
-}
 
-/// 재생 속도 타일: 누를 때마다 다음 속도로 순환
-class _PlaybackSpeedTile extends ConsumerWidget {
-  const _PlaybackSpeedTile();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final double playbackSpeed = ref.watch(
-      editorProvider.select((EditorState state) => state.playbackSpeed),
+  Widget _buildMirrorField(WidgetRef ref) {
+    final bool isMirrored = ref.watch(
+      editorProvider.select((EditorState state) => state.isMirrored),
     );
-    return BsOptionTile(
-      label: VideoOptionPanel._speedLabel,
-      valueLabel: TrajectoryStyleOptions.toPlaybackSpeedLabel(playbackSpeed),
-      icon: Icons.speed_rounded,
-      isSelected: false,
-      onPressed: () => ref
-          .read(editorProvider.notifier)
-          .setPlaybackSpeed(
-            TrajectoryStyleOptions.nextPlaybackSpeed(
-              playbackSpeed,
-              EditorNotifier.playbackSpeeds,
-            ),
-          ),
+    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
+    return EditorOptionField(
+      label: _mirrorLabel,
+      child: BsSegmentedControl<bool>(
+        options: EditorStyleOptionField.toggleOptions(),
+        selectedValue: isMirrored,
+        onChanged: (bool isEnabled) {
+          if (isEnabled != isMirrored) editorNotifier.toggleMirror();
+        },
+      ),
     );
   }
-}
 
-/// 다시 분석 타일: 분석 중에는 선택 표시만 (표시 여부는 패널이 canAnalyze로 정함)
-class _ReanalyzeTile extends ConsumerWidget {
-  const _ReanalyzeTile();
+  Widget _buildFullPathField(WidgetRef ref) {
+    final bool isFullPathVisible = ref.watch(
+      editorProvider.select((EditorState state) => state.isFullPathVisible),
+    );
+    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
+    return EditorOptionField(
+      label: _fullPathLabel,
+      child: BsSegmentedControl<bool>(
+        options: EditorStyleOptionField.toggleOptions(),
+        selectedValue: isFullPathVisible,
+        onChanged: (bool isEnabled) {
+          if (isEnabled != isFullPathVisible) editorNotifier.toggleFullPath();
+        },
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  /// 궤적 추가 · 궤적 삭제(선택한 타구가 있을 때) · 자동 분석(분석 가능할 때)
+  Widget _buildFlightButtons(WidgetRef ref) {
+    final bool hasSelectedFlight = ref.watch(
+      editorProvider.select(
+        (EditorState state) => state.selectedFlight != null,
+      ),
+    );
+    final bool canAnalyze = ref.watch(
+      autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
+    );
     final bool isAnalyzing = ref.watch(
       autoTrackProvider.select(
         (AutoTrackState state) => state.status == AutoTrackStatus.analyzing,
       ),
     );
-    return BsOptionTile(
-      label: VideoOptionPanel._reanalyzeLabel,
-      icon: Icons.auto_awesome_rounded,
-      isSelected: isAnalyzing,
-      onPressed: () {
-        if (!isAnalyzing) ref.read(autoTrackProvider.notifier).restart();
-      },
+    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
+    return Wrap(
+      spacing: BsSpacing.sm,
+      runSpacing: BsSpacing.sm,
+      children: <Widget>[
+        BsPillButton(
+          label: _addFlightLabel,
+          icon: Icons.add_rounded,
+          isCompact: true,
+          onPressed: editorNotifier.addEmptyFlight,
+        ),
+        if (hasSelectedFlight)
+          BsPillButton(
+            label: _removeFlightLabel,
+            isCompact: true,
+            isDestructive: true,
+            onPressed: editorNotifier.removeSelectedFlight,
+          ),
+        if (canAnalyze)
+          BsPillButton(
+            label: _reanalyzeLabel,
+            isCompact: true,
+            // 분석 중에는 누를 수 없음
+            onPressed: isAnalyzing
+                ? null
+                : ref.read(autoTrackProvider.notifier).restart,
+          ),
+      ],
     );
   }
 }

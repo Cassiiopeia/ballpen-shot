@@ -13,11 +13,32 @@ abstract final class BsSpacing {
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
-  static const double toolButton = 60;
-  static const double optionTileHeight = 76;
+  // 편집 화면 도크: 옵션 패널 고정 높이(탭을 바꿔도 영상 크기 유지), 아래 탭 줄 높이
+  static const double editorPanelHeight = 256;
+  static const double tabBarHeight = 52;
+  // 탭 선택 표시 선 굵기
+  static const double tabIndicatorHeight = 2;
   static const double iconButton = 44;
   static const double swatch = 36;
-  static const double optionBandHeight = 108;
+  // 눈금자 높이, 프레임 하나가 차지하는 가로 길이
+  static const double rulerHeight = 44;
+  static const double rulerFramePixels = 4;
+  // 재생 탭: 속도 선택 최대 폭, 전체 위치 바 높이
+  static const double speedControlWidth = 168;
+  static const double overviewBarHeight = 28;
+  // 재생 버튼 지름, 프레임 이동 버튼 크기
+  static const double playButton = 52;
+  static const double stepButtonHeight = 36;
+  static const double stepButtonWidth = 48;
+  // 프리셋 큰 미리보기 카드
+  static const double presetCardWidth = 104;
+  static const double presetCardHeight = 88;
+  // 아래에서 올라오며 등장하는 거리
+  static const double riseInDistance = 6;
+  // 선택한 점 손잡이: 큰 고리 반지름, 고리 굵기, 가운데 점 반지름
+  static const double selectedHandleRadius = 14;
+  static const double selectedHandleStrokeWidth = 3;
+  static const double selectedHandleCenterDotRadius = 2.5;
   // 궤적 점 손잡이 반지름
   static const double handleRadius = 11;
   // 터치 대상 최소 한 변

@@ -11,11 +11,10 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
-import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
 /// 자동 감지 결과를 편집기에 연결: 상태 알약 표시, 확인된 타구를 타구별 궤적으로 추가
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
-/// 후보는 스크러버에서 눌러 장면을 본 뒤 알약으로 궤적을 만듦
+/// 후보는 스크러버에서 눌러 장면을 본 뒤 재생 탭 아래 한 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
 class EditorAutoTrackLayer extends ConsumerStatefulWidget {
   const EditorAutoTrackLayer({super.key, required this.playback});
@@ -122,18 +121,6 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     _autoTrackNotifier.markApplied();
   }
 
-  /// 선택한 후보로 궤적 만들기: 타구 추가(되돌리기 1회) > 후보 목록에서 제거
-  void _createFromSelectedPossible() {
-    final AutoTrackCandidate? possible = ref
-        .read(autoTrackProvider)
-        .selectedPossible;
-    if (possible == null) return;
-    ref.read(editorProvider.notifier).addFlights(<BallFlight>[
-      AutoTrackFlightMapper.toFlight(possible),
-    ]);
-    _autoTrackNotifier.removeSelectedPossible();
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen<AutoTrackStatus>(
@@ -149,8 +136,6 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
       onCancelPressed: _onCancelPressed,
       onApplyPressed: _applyConfirmedShots,
       onDismissPressed: _onDismissPressed,
-      onCreateFromPossiblePressed: _createFromSelectedPossible,
-      onPossibleDismissPressed: () => _autoTrackNotifier.selectPossible(null),
     );
   }
 }

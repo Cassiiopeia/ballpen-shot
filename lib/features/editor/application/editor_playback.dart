@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 abstract class EditorPlayback {
   // 프레임 이동 단위 (1/60초)
   static const Duration frameStep = Duration(microseconds: 16667);
+  // 프레임 이동 단위의 초당 프레임 수 (표시용, 영상 원본 프레임률과 다를 수 있음)
+  static const int framesPerSecond = 60;
 
   /// 매 프레임 갱신되는 현재 영상 시각
   ValueListenable<Duration> get position;
@@ -31,4 +33,14 @@ abstract class EditorPlayback {
   Future<void> stepFrames(int frameCount) {
     return seekTo(position.value + frameStep * frameCount);
   }
+
+  /// 영상 시각 > 프레임 번호 (1/60초 단위, 가장 가까운 프레임)
+  int toFrameIndex(Duration time) =>
+      (time.inMicroseconds / frameStep.inMicroseconds).round();
+
+  /// 영상 전체 프레임 수
+  int get totalFrameCount => toFrameIndex(videoDuration);
+
+  /// 프레임 번호 > 그 프레임으로 이동
+  Future<void> seekToFrame(int frameIndex) => seekTo(frameStep * frameIndex);
 }
