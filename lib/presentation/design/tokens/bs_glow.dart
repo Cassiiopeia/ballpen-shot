@@ -29,6 +29,24 @@ abstract final class BsGlow {
     BoxShadow(color: _white55, blurRadius: 10),
   ];
 
+  // 재생 버튼 숨쉬기: 0 0 18 흰 16% <-> 0 0 30 흰 34%
+  static const List<BoxShadow> playButtonRest = <BoxShadow>[
+    BoxShadow(color: _white16, blurRadius: 18),
+  ];
+  static const List<BoxShadow> playButtonPeak = <BoxShadow>[
+    BoxShadow(color: Color(0x57ffffff), blurRadius: 30),
+  ];
+
+  // 탭 표시 선 빛 번짐: 0 0 10 흰 60%
+  static const List<BoxShadow> tabIndicator = <BoxShadow>[
+    BoxShadow(color: Color(0x99ffffff), blurRadius: 10),
+  ];
+
+  // 선택 눈금·점 맥동: 약하게 <-> 강하게 (캔버스에 직접 그릴 때 번짐 반경과 세기)
+  static const double markerBlurRadius = 8;
+  static const double markerRestAlpha = 0.5;
+  static const double markerPeakAlpha = 0.95;
+
   // 손잡이 빛 번짐 반경·색 (캔버스에 직접 그릴 때)
   static const Color handleColor = _white55;
   static const double handleBlurRadius = 10;

@@ -11,7 +11,6 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/point_handle_reveal_controller.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_empty_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_layer.dart';
@@ -58,6 +57,13 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
           _handleReveal.isAlwaysVisible = isDebugModeEnabled,
       fireImmediately: true,
     );
+    // 점 선택·추가 > 손잡이 꺼내기 (재생 탭의 점 찍기·이전·다음 점도 손잡이로 보이게)
+    ref.listenManual<int?>(
+      editorProvider.select((EditorState state) => state.selectedPointIndex),
+      (_, int? selectedPointIndex) {
+        if (selectedPointIndex != null) _handleReveal.reveal();
+      },
+    );
   }
 
   @override
@@ -92,7 +98,6 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                   handleReveal: _handleReveal,
                 ),
               ),
-              EditorEmptyHint(isPlaying: widget.playback.isPlaying),
               if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),
             ],
           ),

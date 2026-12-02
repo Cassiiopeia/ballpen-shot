@@ -7,9 +7,11 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/point_handle_geometry.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 점 손잡이 그림: 속이 빈 고리(밝은 테두리 + 어두운 외곽선) + 작은 가운데 점, 선택 점은 강조색 고리
+/// 점 손잡이 그림: 속이 빈 고리(밝은 테두리 + 어두운 외곽선) + 작은 가운데 점
+/// 선택 점은 비선택보다 큰 고리·굵은 선·진한 흰색 + glow, 비선택 점은 흐린 흰 고리
 /// 드래그 중인 점은 바깥에 확대 링이 벌어짐. 크기는 배율로 나눠 화면상 일정
 class EditorPointHandlePainter extends CustomPainter {
   EditorPointHandlePainter({
@@ -40,11 +42,21 @@ class EditorPointHandlePainter extends CustomPainter {
         size,
       );
       final bool isSelected = pointIndex == selectedPointIndex;
+      if (isSelected) _paintSelectedGlow(canvas, center, screenUnit);
       _paintHandle(
         canvas,
         center,
         screenUnit,
-        ringColor: isSelected ? BsColors.accent : BsColors.selectionRing,
+        ringColor: isSelected ? BsColors.accent : BsColors.handleRingDim,
+        ringRadius: isSelected
+            ? BsSizes.selectedHandleRadius
+            : BsSizes.handleRadius,
+        strokeWidth: isSelected
+            ? BsSizes.selectedHandleStrokeWidth
+            : BsSizes.handleStrokeWidth,
+        centerDotRadius: isSelected
+            ? BsSizes.selectedHandleCenterDotRadius
+            : BsSizes.handleCenterDotRadius,
       );
       if (isSelected) _paintDragRing(canvas, center, screenUnit);
     }
@@ -56,25 +68,47 @@ class EditorPointHandlePainter extends CustomPainter {
     Offset center,
     double screenUnit, {
     required Color ringColor,
+    required double ringRadius,
+    required double strokeWidth,
+    required double centerDotRadius,
   }) {
-    final double ringRadius = BsSizes.handleRadius * screenUnit;
-    final double centerDotRadius = BsSizes.handleCenterDotRadius * screenUnit;
+    final double scaledRingRadius = ringRadius * screenUnit;
+    final double scaledCenterDotRadius = centerDotRadius * screenUnit;
     final double outlineWidth = BsSizes.handleOutlineWidth * screenUnit;
     _outlinePaint
       ..style = PaintingStyle.stroke
       ..strokeWidth =
-          (BsSizes.handleStrokeWidth + BsSizes.handleOutlineWidth * 2) *
-          screenUnit;
-    canvas.drawCircle(center, ringRadius, _outlinePaint);
+          (strokeWidth + BsSizes.handleOutlineWidth * 2) * screenUnit;
+    canvas.drawCircle(center, scaledRingRadius, _outlinePaint);
     _outlinePaint.style = PaintingStyle.fill;
-    canvas.drawCircle(center, centerDotRadius + outlineWidth, _outlinePaint);
+    canvas.drawCircle(
+      center,
+      scaledCenterDotRadius + outlineWidth,
+      _outlinePaint,
+    );
 
     _ringPaint
       ..color = ringColor
-      ..strokeWidth = BsSizes.handleStrokeWidth * screenUnit;
+      ..strokeWidth = strokeWidth * screenUnit;
     _centerDotPaint.color = ringColor;
-    canvas.drawCircle(center, ringRadius, _ringPaint);
-    canvas.drawCircle(center, centerDotRadius, _centerDotPaint);
+    canvas.drawCircle(center, scaledRingRadius, _ringPaint);
+    canvas.drawCircle(center, scaledCenterDotRadius, _centerDotPaint);
+  }
+
+  /// 선택한 점 뒤 빛 번짐 (고리 바깥으로 번짐)
+  void _paintSelectedGlow(Canvas canvas, Offset center, double screenUnit) {
+    canvas.drawCircle(
+      center,
+      BsSizes.selectedHandleRadius * screenUnit,
+      Paint()
+        ..color = BsGlow.handleColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = BsSizes.selectedHandleStrokeWidth * screenUnit
+        ..maskFilter = MaskFilter.blur(
+          BlurStyle.normal,
+          BsGlow.handleBlurRadius * screenUnit / 2,
+        ),
+    );
   }
 
   void _paintDragRing(Canvas canvas, Offset center, double screenUnit) {

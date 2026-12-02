@@ -7,10 +7,13 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_play_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_tab_bar.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_timeline_ruler.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_scrubber.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_tool_button.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -37,106 +40,207 @@ void main() {
   testWidgets('BsPanel: 자식 렌더', (WidgetTester tester) async {
     await pumpComponent(
       tester,
-      const BsPanel(
-        padding: EdgeInsets.all(BsSpacing.md),
-        child: Text('패널'),
-      ),
+      const BsPanel(padding: EdgeInsets.all(BsSpacing.md), child: Text('패널')),
     );
     expect(find.text('패널'), findsOneWidget);
     expect(find.byType(BsSurface), findsOneWidget);
   });
 
-  testWidgets('BsToolButton: 탭 콜백, 60x60, 선택 Semantics', (
+  testWidgets('BsTabBar: 이름이 항상 보이고, 탭하면 선택값 전달, 선택 Semantics', (
     WidgetTester tester,
   ) async {
     final SemanticsHandle semanticsHandle = tester.ensureSemantics();
-    int pressedCount = 0;
-    Widget buildButton({required bool isSelected}) => BsToolButton(
-      icon: Icons.palette_outlined,
-      label: '색상',
-      isSelected: isSelected,
-      onPressed: () => pressedCount++,
+    String selectedValue = 'a';
+    await pumpComponent(
+      tester,
+      StatefulBuilder(
+        builder: (BuildContext context, StateSetter setState) =>
+            BsTabBar<String>(
+              tabs: const <BsTabItem<String>>[
+                BsTabItem<String>(
+                  value: 'a',
+                  label: '재생',
+                  icon: Icons.play_arrow,
+                ),
+                BsTabItem<String>(value: 'b', label: '색상', icon: Icons.palette),
+              ],
+              selectedValue: selectedValue,
+              onChanged: (String value) =>
+                  setState(() => selectedValue = value),
+            ),
+      ),
+    );
+    expect(find.text('재생'), findsOneWidget);
+    expect(find.text('색상'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('재생')),
+      containsSemantics(label: '재생', isButton: true, isSelected: true),
     );
 
-    await pumpComponent(tester, buildButton(isSelected: false));
-    expect(
-      tester.getSize(find.byType(AnimatedContainer)),
-      const Size.square(BsSizes.toolButton),
-    );
-    expect(
-      tester.getSemantics(find.byType(BsToolButton)),
-      containsSemantics(label: '색상', isButton: true, isSelected: false),
-    );
-
-    await tester.tap(find.byType(BsToolButton));
+    await tester.tap(find.text('색상'));
     await tester.pumpAndSettle();
-    expect(pressedCount, 1);
-
-    await pumpComponent(tester, buildButton(isSelected: true));
-    await tester.pumpAndSettle();
+    expect(selectedValue, 'b');
     expect(
-      tester.getSemantics(find.byType(BsToolButton)),
+      tester.getSemantics(find.text('색상')),
       containsSemantics(label: '색상', isButton: true, isSelected: true),
     );
     semanticsHandle.dispose();
   });
 
-  testWidgets('BsOptionTile: 아이콘·값 라벨, 탭 콜백, 선택 Semantics', (
+  testWidgets('BsPreviewCard: 이름 표시, 탭 콜백, 선택 Semantics', (
     WidgetTester tester,
   ) async {
     final SemanticsHandle semanticsHandle = tester.ensureSemantics();
     int pressedCount = 0;
-    Widget buildTile({required bool isSelected}) => BsOptionTile(
-      label: '두께',
-      valueLabel: '보통',
-      icon: Icons.line_weight,
-      isSelected: isSelected,
-      onPressed: () => pressedCount++,
+    await pumpComponent(
+      tester,
+      BsPreviewCard(
+        label: '네온',
+        preview: const ColoredBox(color: BsColors.background),
+        isSelected: true,
+        onPressed: () => pressedCount++,
+      ),
     );
-
-    await pumpComponent(tester, buildTile(isSelected: false));
-    expect(find.text('두께'), findsOneWidget);
-    expect(find.text('보통'), findsOneWidget);
+    expect(find.text('네온'), findsOneWidget);
     expect(
-      tester.getSize(find.byType(AnimatedContainer)).height,
-      BsSizes.optionTileHeight,
+      tester.getSize(find.byType(AnimatedContainer)),
+      const Size(BsSizes.presetCardWidth, BsSizes.presetCardHeight),
     );
     expect(
-      tester.getSemantics(find.byType(BsOptionTile)),
-      containsSemantics(label: '두께', value: '보통', isSelected: false),
+      tester.getSemantics(find.byType(BsPreviewCard)),
+      containsSemantics(label: '네온', isButton: true, isSelected: true),
     );
-
-    await tester.tap(find.byType(BsOptionTile));
-    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BsPreviewCard));
     expect(pressedCount, 1);
-
-    await pumpComponent(tester, buildTile(isSelected: true));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getSemantics(find.byType(BsOptionTile)),
-      containsSemantics(label: '두께', isButton: true, isSelected: true),
-    );
     semanticsHandle.dispose();
   });
 
-  testWidgets('BsOptionTile: preview가 있으면 아이콘 대신 그림', (
+  group('BsTimelineRuler', () {
+    Future<List<int>> pumpRuler(
+      WidgetTester tester, {
+      required int frameIndex,
+    }) async {
+      final List<int> changedFrames = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildBsTheme(),
+          builder: (BuildContext context, Widget? child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                child: BsTimelineRuler(
+                  frameIndex: frameIndex,
+                  framesPerSecond: 60,
+                  totalFrameCount: 240,
+                  onFrameChanged: changedFrames.add,
+                  emphasisFrames: const <int>[100],
+                  selectedEmphasisIndex: 0,
+                  hintFrames: const <int>[120],
+                  dotFrames: const <int>[90, 110],
+                  selectedDotIndex: 1,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return changedFrames;
+    }
+
+    testWidgets('높이 44, 오른쪽 끌기 > 앞 프레임, 왼쪽 끌기 > 뒤 프레임', (
+      WidgetTester tester,
+    ) async {
+      final List<int> changedFrames = await pumpRuler(tester, frameIndex: 100);
+      expect(
+        tester.getSize(find.byType(BsTimelineRuler)),
+        const Size(300, BsSizes.rulerHeight),
+      );
+
+      await tester.drag(find.byType(BsTimelineRuler), const Offset(80, 0));
+      expect(changedFrames, isNotEmpty);
+      expect(changedFrames.last, lessThan(100));
+
+      changedFrames.clear();
+      await tester.drag(find.byType(BsTimelineRuler), const Offset(-80, 0));
+      expect(changedFrames.last, greaterThan(100));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('영상 처음·끝을 넘어 끌어도 0..전체 프레임으로 제한', (WidgetTester tester) async {
+      final List<int> changedFrames = await pumpRuler(tester, frameIndex: 2);
+      await tester.drag(find.byType(BsTimelineRuler), const Offset(400, 0));
+      expect(changedFrames.every((int frame) => frame >= 0), isTrue);
+      expect(changedFrames.last, 0);
+    });
+  });
+
+  testWidgets('BsPlayButton: 탭 콜백, 재생 중 Semantics는 정지, 동작 줄이기면 맥동 없음', (
     WidgetTester tester,
   ) async {
-    const Key previewKey = Key('preview');
-    await pumpComponent(
-      tester,
-      BsOptionTile(
-        label: '네온',
-        icon: Icons.brush,
-        preview: const ColoredBox(key: previewKey, color: BsColors.accent),
-        isSelected: false,
-        onPressed: () {},
+    int pressedCount = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBsTheme(),
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Center(
+            child: BsPlayButton(
+              isPlaying: true,
+              semanticLabel: '정지',
+              onPressed: () => pressedCount++,
+            ),
+          ),
+        ),
       ),
     );
-    expect(find.byKey(previewKey), findsOneWidget);
-    expect(find.byIcon(Icons.brush), findsNothing);
-    expect(tester.getSize(find.byKey(previewKey)).height, greaterThan(0));
-    expect(tester.takeException(), isNull);
+    // 동작 줄이기: 계속 움직이는 애니메이션이 없어 settle 가능
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BsPlayButton));
+    expect(pressedCount, 1);
+    expect(find.byIcon(Icons.pause_rounded), findsOneWidget);
+  });
+
+  testWidgets('BsPlayButton: 재생 중이고 동작 줄이기가 꺼져 있으면 숨쉬기 애니메이션이 계속됨', (
+    WidgetTester tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      BsPlayButton(isPlaying: true, semanticLabel: '정지', onPressed: () {}),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets('BsRiseIn: 처음엔 투명, 0.32초 뒤 완전히 나타남 / 동작 줄이기면 바로 나타남', (
+    WidgetTester tester,
+  ) async {
+    double readOpacity() =>
+        tester.widget<Opacity>(find.byType(Opacity).first).opacity;
+    await pumpComponent(tester, const BsRiseIn(child: Text('버튼')));
+    expect(readOpacity(), 0);
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(readOpacity(), inExclusiveRange(0, 1));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(readOpacity(), 1);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBsTheme(),
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: const Scaffold(body: BsRiseIn(child: Text('버튼'))),
+      ),
+    );
+    expect(readOpacity(), 1);
   });
 
   testWidgets('BsPillButton: 탭 콜백, 비활성 시 탭 무시', (WidgetTester tester) async {

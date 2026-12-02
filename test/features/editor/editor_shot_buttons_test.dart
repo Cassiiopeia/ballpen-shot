@@ -1,6 +1,7 @@
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -30,6 +31,7 @@ List<Override> _createMemoryLibraryOverrides({
 void main() {
   testWidgets('저장할 수 없으면(웹) 완료·별·기본값 버튼 없음', (WidgetTester tester) async {
     await pumpEditorLayout(tester);
+    await selectEditorTab(tester, EditorTab.preset);
 
     expect(find.text('완료'), findsNothing);
     expect(find.text('기본값으로 사용'), findsNothing);
@@ -73,6 +75,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await selectEditorTab(tester, EditorTab.preset);
       expect(find.byIcon(Icons.zoom_in_map_rounded), findsOneWidget);
       expect(find.byIcon(Icons.star_border_rounded), findsOneWidget);
       expect(find.text('기본값으로 사용'), findsOneWidget);
@@ -131,7 +134,7 @@ void main() {
       onDonePressed: () {},
       overrides: _createMemoryLibraryOverrides(),
     );
-    await tester.pumpAndSettle();
+    await selectEditorTab(tester, EditorTab.preset);
     final ProviderContainer container = readEditorContainer(tester);
 
     await tester.tap(find.text('기본값으로 사용'));

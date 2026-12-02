@@ -14,15 +14,13 @@ abstract final class TrajectoryStyleOptions {
   // 페이드 아웃 켬: 착지 후 잠시 뒤 사라짐
   static const String fadeOutEnabledLabel = '착지 후';
 
+  /// 두께 > 가장 가까운 단계 값 (세그먼트 선택 표시용)
+  static double toNearestThicknessStep(double thickness) =>
+      thicknessSteps[_nearestThicknessStepIndex(thickness)];
+
   /// 두께 > 가장 가까운 단계 이름
   static String toThicknessLabel(double thickness) {
     return _thicknessLabels[_nearestThicknessStepIndex(thickness)];
-  }
-
-  static double nextThickness(double thickness) {
-    final int nextStepIndex =
-        (_nearestThicknessStepIndex(thickness) + 1) % thicknessSteps.length;
-    return thicknessSteps[nextStepIndex];
   }
 
   static String toTailLabel(TrajectoryTail tail) => switch (tail) {
@@ -31,16 +29,10 @@ abstract final class TrajectoryStyleOptions {
     TrajectoryTail.short => '짧게',
   };
 
-  static TrajectoryTail nextTail(TrajectoryTail tail) =>
-      _nextOf(TrajectoryTail.values, tail);
-
   static String toLineEndLabel(TrajectoryLineEnd lineEnd) => switch (lineEnd) {
     TrajectoryLineEnd.round => '둥글게',
     TrajectoryLineEnd.tapered => '뾰족하게',
   };
-
-  static TrajectoryLineEnd nextLineEnd(TrajectoryLineEnd lineEnd) =>
-      _nextOf(TrajectoryLineEnd.values, lineEnd);
 
   static String toEffectLevelLabel(TrajectoryEffectLevel level) {
     return switch (level) {
@@ -48,10 +40,6 @@ abstract final class TrajectoryStyleOptions {
       TrajectoryEffectLevel.soft => '약하게',
       TrajectoryEffectLevel.strong => '강하게',
     };
-  }
-
-  static TrajectoryEffectLevel nextEffectLevel(TrajectoryEffectLevel level) {
-    return _nextOf(TrajectoryEffectLevel.values, level);
   }
 
   /// 켬·끔 > 값 문구 (enabledLabel: 켬 대신 쓸 문구)
@@ -66,11 +54,7 @@ abstract final class TrajectoryStyleOptions {
     return '${isWholeNumber ? speed.round() : speed}x';
   }
 
-  static double nextPlaybackSpeed(double speed, List<double> speeds) {
-    return speeds[(speeds.indexOf(speed) + 1) % speeds.length];
-  }
-
-  /// 색 변경: 그라데이션이 켜져 있으면 끝 색도 새 색 기준으로 갱신
+  /// 색 변경: 그라데이션이 켜져 있으면 끝 색도 새 색 기준으로 갱신, 2색(정점 색)은 해제
   static TrajectoryStyle withColor(
     TrajectoryStyle style,
     Color color,
@@ -82,6 +66,7 @@ abstract final class TrajectoryStyleOptions {
       gradientEndColor: hasGradient
           ? () => _gradientEndColorFor(color, palette)
           : null,
+      peakColor: () => null,
     );
   }
 
@@ -111,9 +96,5 @@ abstract final class TrajectoryStyleOptions {
       if (distance < nearestDistance) nearestStepIndex = stepIndex;
     }
     return nearestStepIndex;
-  }
-
-  static T _nextOf<T>(List<T> options, T current) {
-    return options[(options.indexOf(current) + 1) % options.length];
   }
 }

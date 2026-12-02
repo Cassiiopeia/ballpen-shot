@@ -154,7 +154,10 @@ void main() {
     await tester.tapAt(scrubberRect.center);
     await tester.pumpAndSettle();
     expect(playback.position.value, const Duration(seconds: 2));
+    // 상황 ④: 안내 문구 + 궤적 만들기, 상단 알림은 후보 장면 수
+    expect(find.text('이 장면에서 공이 출발한 것 같아요'), findsOneWidget);
     expect(find.text('궤적 만들기'), findsOneWidget);
+    expect(find.text('후보 장면 1곳'), findsOneWidget);
 
     await tester.tap(find.text('궤적 만들기'));
     await tester.pumpAndSettle();
@@ -201,7 +204,7 @@ void main() {
     await tester.pump(AutoTrackNotifier.noticeDuration);
     readEditorContainer(
       tester,
-    ).read(editorProvider.notifier).selectTool(EditorTool.video);
+    ).read(editorProvider.notifier).selectTab(EditorTab.video);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -228,7 +231,7 @@ void main() {
     await pumpEditorLayout(tester);
     readEditorContainer(
       tester,
-    ).read(editorProvider.notifier).selectTool(EditorTool.video);
+    ).read(editorProvider.notifier).selectTab(EditorTab.video);
     await tester.pumpAndSettle();
     expect(find.text('자동 분석'), findsNothing);
     expect(find.text('궤적 추가'), findsOneWidget);

@@ -19,21 +19,10 @@ abstract final class LaunchDirectionPrior {
   static String? findViolation(ImpactCandidate candidate) {
     final double? ballX = candidate.ballX;
     final double? ballY = candidate.ballY;
-    if (ballX == null || ballY == null) return null;
-    return findViolationOfPoints(
-      ballX: ballX,
-      ballY: ballY,
-      points: candidate.trackPoints,
-    );
-  }
-
-  /// 공 위치(정규화)와 발사 점 > 어긴 조건의 사유 (점이 없거나 지켰으면 null)
-  static String? findViolationOfPoints({
-    required double ballX,
-    required double ballY,
-    required List<TimedScreenPoint> points,
-  }) {
-    if (points.isEmpty) return null;
+    if (ballX == null || ballY == null || candidate.trackPoints.isEmpty) {
+      return null;
+    }
+    final List<TimedScreenPoint> points = candidate.trackPoints;
     final TimedScreenPoint? firstMoved = _findFirstMovedPoint(
       points,
       ballX,

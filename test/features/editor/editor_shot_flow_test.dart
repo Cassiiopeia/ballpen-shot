@@ -70,11 +70,11 @@ void main() {
       expect(readEditor().hasUnsavedChanges, isFalse);
     });
 
-    test('스타일·좌우 반전만 바꿔도 저장 안 한 변경, 도구 선택·배속은 아님', () {
+    test('스타일·좌우 반전만 바꿔도 저장 안 한 변경, 탭 선택·배속은 아님', () {
       final EditorNotifier editorNotifier = container.read(
         editorProvider.notifier,
       );
-      editorNotifier.selectTool(EditorTool.video);
+      editorNotifier.selectTab(EditorTab.video);
       editorNotifier.setPlaybackSpeed(0.5);
       editorNotifier.toggleFullPath();
       expect(readEditor().hasUnsavedChanges, isFalse);

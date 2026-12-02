@@ -4,12 +4,11 @@ import 'dart:ui' as ui;
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// 곡선 궤적 이음매 검증 (#78), 선 바깥 어두운 띠 없음 검증 (#88): 하늘색 단색 배경 1080x1920 래스터를 행 단위로 스캔
+// 곡선 궤적 가장자리·이음매 검증 (#78): 하늘색 단색 배경 1080x1920 래스터를 행 단위로 스캔
 const Size _canvasSize = Size(390, 390 * 1920 / 1080);
 const double _pixelRatio = 1080 / 390;
 const int _imageWidth = 1080;
@@ -18,8 +17,10 @@ const int _skyRed = 0xA8;
 const int _skyGreen = 0xC4;
 const int _skyBlue = 0xE0;
 
-// 배경~본선 색 직선에서 벗어난 거리 상한 (0..255 채널 기준): 검정 테두리가 섞이면 이 값을 크게 넘음
-const double _maximumColorResidual = 10;
+// 가장자리 배경 대비 최대 어두움 상한 (불투명도 0.22 + 안티앨리어싱 여유)
+const double _maximumEdgeDarkness = 0.30;
+// 윤곽은 유지: 가장자리가 이 이상은 보여야 함
+const double _minimumEdgeDarkness = 0.12;
 // 인접 행 본선 폭 변화 상한 (px): 꺾이는 구간에서 굵기가 튀지 않음
 const double _maximumRowWidthStepPixels = 2;
 // 폭 비교 대상 행: 행당 중심 이동 상한 (px, 이보다 완만하면 가로 run 왜곡)
@@ -59,9 +60,8 @@ const Map<String, List<Offset>> _curvedShots = <String, List<Offset>>{
 
 Future<List<int>> _rasterize(
   WidgetTester tester,
-  List<Offset> positions, {
-  TrajectoryStyle? style,
-}) async {
+  List<Offset> positions,
+) async {
   final curve = TrajectoryCurve.fromPoints(<TrajectoryPoint>[
     for (var index = 0; index < positions.length; index++)
       TrajectoryPoint(
@@ -69,11 +69,9 @@ Future<List<int>> _rasterize(
         position: positions[index],
       ),
   ]);
-  final inkStyle =
-      style ??
-      trajectoryPresets
-          .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
-          .style;
+  final style = trajectoryPresets
+      .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
+      .style;
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)
     ..drawColor(
@@ -88,7 +86,7 @@ Future<List<int>> _rasterize(
     ..scale(_pixelRatio);
   TrajectoryPainter(
     curve: curve,
-    style: inkStyle,
+    style: style,
     readPosition: () => curve.endTime,
     isFullPathVisible: false,
     repaint: ValueNotifier<int>(0),
@@ -104,72 +102,35 @@ Future<List<int>> _rasterize(
   return bytes!;
 }
 
-// 픽셀 색이 배경 > 본선 색 직선(안티앨리어싱·페이드 혼합색이 놓이는 선)에서 벗어난 거리
-double _residualFromSkyInkLine(
-  List<int> bytes,
-  int offset,
-  List<double> skyChannels,
-  List<double> inkChannels,
-) {
-  var directionLengthSquared = 0.0;
-  var projection = 0.0;
-  for (var channel = 0; channel < 3; channel++) {
-    final direction = inkChannels[channel] - skyChannels[channel];
-    directionLengthSquared += direction * direction;
-    projection += (bytes[offset + channel] - skyChannels[channel]) * direction;
-  }
-  final mixRatio = (projection / directionLengthSquared).clamp(0.0, 1.0);
-  var residualSquared = 0.0;
-  for (var channel = 0; channel < 3; channel++) {
-    final expected =
-        skyChannels[channel] +
-        mixRatio * (inkChannels[channel] - skyChannels[channel]);
-    final difference = bytes[offset + channel] - expected;
-    residualSquared += difference * difference;
-  }
-  return math.sqrt(residualSquared);
-}
+double _luminanceAt(List<int> bytes, int offset) =>
+    0.2126 * bytes[offset] +
+    0.7152 * bytes[offset + 1] +
+    0.0722 * bytes[offset + 2];
 
 // 본선(붉은 잉크) 판정: 하늘색과 달리 R이 G보다 크게 높음
 bool _isCorePixel(List<int> bytes, int offset) =>
     bytes[offset] - bytes[offset + 1] > 90 && bytes[offset] > 150;
 
 void main() {
+  const skyLuminance =
+      0.2126 * _skyRed + 0.7152 * _skyGreen + 0.0722 * _skyBlue;
+
   for (final entry in _curvedShots.entries) {
-    testWidgets('곡선 ${entry.key}: 선 바깥에 어두운 띠가 없음 (모든 픽셀이 배경과 본선 사이 색)', (
-      tester,
-    ) async {
+    testWidgets('곡선 ${entry.key}: 가장자리는 옅지만 윤곽은 유지', (tester) async {
       final bytes = await _rasterize(tester, entry.value);
-      final inkColor = trajectoryPresets
-          .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
-          .style
-          .color;
-      final skyChannels = <double>[
-        _skyRed.toDouble(),
-        _skyGreen.toDouble(),
-        _skyBlue.toDouble(),
-      ];
-      final inkChannels = <double>[
-        inkColor.r * 255,
-        inkColor.g * 255,
-        inkColor.b * 255,
-      ];
-      var maximumResidual = 0.0;
-      var inkPixelCount = 0;
+      var maximumDarkness = 0.0;
       for (var offset = 0; offset < bytes.length; offset += 4) {
-        final residual = _residualFromSkyInkLine(
-          bytes,
-          offset,
-          skyChannels,
-          inkChannels,
-        );
-        maximumResidual = math.max(maximumResidual, residual);
-        if (_isCorePixel(bytes, offset)) {
-          inkPixelCount++;
+        // 본선과 섞인 안티앨리어싱 픽셀은 제외 (붉지 않은 픽셀만)
+        if (bytes[offset] - bytes[offset + 1] >= 25) {
+          continue;
         }
+        maximumDarkness = math.max(
+          maximumDarkness,
+          (skyLuminance - _luminanceAt(bytes, offset)) / skyLuminance,
+        );
       }
-      expect(inkPixelCount, greaterThan(1000));
-      expect(maximumResidual, lessThanOrEqualTo(_maximumColorResidual));
+      expect(maximumDarkness, lessThanOrEqualTo(_maximumEdgeDarkness));
+      expect(maximumDarkness, greaterThanOrEqualTo(_minimumEdgeDarkness));
     });
 
     testWidgets('곡선 ${entry.key}: 본선이 한 색이고 행마다 굵기가 튀지 않음', (tester) async {
@@ -248,20 +209,4 @@ void main() {
       expect(scannedRowCount, greaterThan(300));
     });
   }
-
-  testWidgets('옛 저장본(hasEdge true): 읽어도 테두리 없이 hasEdge false와 같은 그림', (
-    tester,
-  ) async {
-    final tourStyle = trajectoryPresets
-        .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
-        .style;
-    final legacyStyle = TrajectoryStyle.fromJson(
-      tourStyle.copyWith(hasEdge: true).toJson(),
-    );
-    expect(legacyStyle.hasEdge, isTrue);
-    final positions = _curvedShots['dome']!;
-    final legacyBytes = await _rasterize(tester, positions, style: legacyStyle);
-    final plainBytes = await _rasterize(tester, positions);
-    expect(legacyBytes, plainBytes);
-  });
 }

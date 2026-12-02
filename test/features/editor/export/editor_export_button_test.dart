@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 
 import '../editor_layout_test_harness.dart';
 
@@ -17,6 +18,7 @@ void main() {
         onDonePressed: () {},
         onExportPressed: () => pressCount++,
       );
+      await selectEditorTab(tester, EditorTab.video);
 
       expect(find.text('영상 저장'), findsOneWidget);
       await tester.tap(find.text('영상 저장'), warnIfMissed: false);
@@ -34,6 +36,7 @@ void main() {
 
   testWidgets('저장 불가(onExportPressed 없음)면 버튼 숨김', (WidgetTester tester) async {
     await pumpEditorLayout(tester);
+    await selectEditorTab(tester, EditorTab.video);
 
     expect(find.text('영상 저장'), findsNothing);
   });

@@ -1,3 +1,7 @@
+import 'dart:ui';
+
+import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -102,11 +106,37 @@ void main() {
     expect(readState().selectedPresetId, preset.id);
   });
 
-  test('같은 도구를 다시 누르면 옵션 띠가 닫힌다', () {
-    notifier.selectTool(EditorTool.color);
-    expect(readState().selectedTool, EditorTool.color);
-    notifier.selectTool(EditorTool.color);
-    expect(readState().selectedTool, isNull);
+  test('탭은 처음에 재생, 고르면 바뀌고 같은 탭을 다시 눌러도 유지된다', () {
+    expect(readState().selectedTab, EditorTab.playback);
+    notifier.selectTab(EditorTab.color);
+    expect(readState().selectedTab, EditorTab.color);
+    notifier.selectTab(EditorTab.color);
+    expect(readState().selectedTab, EditorTab.color);
+  });
+
+  test('색을 바꾸면 중계 2색(정점 색)이 해제된다', () {
+    notifier.updateStyle(
+      (style) => style.copyWith(peakColor: () => const Color(0xffff3b30)),
+    );
+    expect(readState().style.peakColor, isNotNull);
+    notifier.updateStyle(
+      (style) => TrajectoryStyleOptions.withColor(
+        style,
+        BsColors.trajectoryPalette[2],
+        BsColors.trajectoryPalette,
+      ),
+    );
+    expect(readState().style.peakColor, isNull);
+  });
+
+  test('다른 프리셋을 고르면 정점 색이 남지 않는다', () {
+    final TrajectoryPreset duoPreset = trajectoryPresets.firstWhere(
+      (preset) => preset.style.peakColor != null,
+    );
+    notifier.applyPreset(duoPreset);
+    expect(readState().style.peakColor, isNotNull);
+    notifier.applyPreset(trajectoryPresets.first);
+    expect(readState().style.peakColor, isNull);
   });
 
   test('허용하지 않는 배속은 무시한다', () {
