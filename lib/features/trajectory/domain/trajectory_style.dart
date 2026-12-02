@@ -39,6 +39,18 @@ class TrajectoryStyle {
     color: Color.from(alpha: 1, red: 1, green: 1, blue: 1),
   );
 
+  // JSON 키
+  static const String _colorKey = 'color';
+  static const String _gradientEndColorKey = 'gradientEndColor';
+  static const String _thicknessKey = 'thickness';
+  static const String _textureKey = 'texture';
+  static const String _tailKey = 'tail';
+  static const String _lineEndKey = 'lineEnd';
+  static const String _glowLevelKey = 'glowLevel';
+  static const String _shadowLevelKey = 'shadowLevel';
+  static const String _isFadeOutEnabledKey = 'isFadeOutEnabled';
+  static const String _hasBallMarkerKey = 'hasBallMarker';
+
   final Color color;
 
   // null 단색, 값이 있으면 color > gradientEndColor 그라데이션
@@ -79,6 +91,82 @@ class TrajectoryStyle {
       isFadeOutEnabled: isFadeOutEnabled ?? this.isFadeOutEnabled,
       hasBallMarker: hasBallMarker ?? this.hasBallMarker,
     );
+  }
+
+  /// 색은 ARGB 32비트 정수, enum은 이름으로 기록
+  Map<String, Object?> toJson() => <String, Object?>{
+    _colorKey: color.toARGB32(),
+    _gradientEndColorKey: gradientEndColor?.toARGB32(),
+    _thicknessKey: thickness,
+    _textureKey: texture.name,
+    _tailKey: tail.name,
+    _lineEndKey: lineEnd.name,
+    _glowLevelKey: glowLevel.name,
+    _shadowLevelKey: shadowLevel.name,
+    _isFadeOutEnabledKey: isFadeOutEnabled,
+    _hasBallMarkerKey: hasBallMarker,
+  };
+
+  /// JSON > 스타일 (모르는 enum 이름·빠진 값·형이 다른 값은 fallback 값)
+  factory TrajectoryStyle.fromJson(Object? json) {
+    if (json is! Map) return fallback;
+    final Object? colorValue = json[_colorKey];
+    final Object? gradientEndColorValue = json[_gradientEndColorKey];
+    final Object? thicknessValue = json[_thicknessKey];
+    final Object? isFadeOutEnabledValue = json[_isFadeOutEnabledKey];
+    final Object? hasBallMarkerValue = json[_hasBallMarkerKey];
+    return TrajectoryStyle(
+      color: colorValue is int ? Color(colorValue) : fallback.color,
+      gradientEndColor: gradientEndColorValue is int
+          ? Color(gradientEndColorValue)
+          : null,
+      thickness: thicknessValue is num && thicknessValue.isFinite
+          ? clampDouble(
+              thicknessValue.toDouble(),
+              minimumThickness,
+              maximumThickness,
+            )
+          : defaultThickness,
+      texture: _readEnum(
+        TrajectoryTexture.values,
+        json[_textureKey],
+        fallback.texture,
+      ),
+      tail: _readEnum(TrajectoryTail.values, json[_tailKey], fallback.tail),
+      lineEnd: _readEnum(
+        TrajectoryLineEnd.values,
+        json[_lineEndKey],
+        fallback.lineEnd,
+      ),
+      glowLevel: _readEnum(
+        TrajectoryEffectLevel.values,
+        json[_glowLevelKey],
+        fallback.glowLevel,
+      ),
+      shadowLevel: _readEnum(
+        TrajectoryEffectLevel.values,
+        json[_shadowLevelKey],
+        fallback.shadowLevel,
+      ),
+      isFadeOutEnabled: isFadeOutEnabledValue is bool
+          ? isFadeOutEnabledValue
+          : fallback.isFadeOutEnabled,
+      hasBallMarker: hasBallMarkerValue is bool
+          ? hasBallMarkerValue
+          : fallback.hasBallMarker,
+    );
+  }
+
+  /// enum 이름 > 값 (모르는 이름은 기본값)
+  static T _readEnum<T extends Enum>(
+    List<T> enumValues,
+    Object? name,
+    T defaultValue,
+  ) {
+    for (final T enumValue in enumValues) {
+      if (enumValue.name == name) return enumValue;
+    }
+    return defaultValue;
   }
 
   @override

@@ -5,27 +5,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_favorite_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 위 줄: 왼쪽 닫기, 오른쪽 (확대 상태에서만) 원래 크기·되돌리기·다시 실행
+/// 위 줄: 왼쪽 닫기·즐겨찾기, 오른쪽 (확대 상태에서만) 원래 크기·되돌리기·다시 실행·완료
+/// 즐겨찾기와 완료는 저장할 수 있을 때만 (onDonePressed가 있을 때)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
     super.key,
     required this.onClosePressed,
     required this.canvasZoom,
     required this.onResetZoomPressed,
+    this.onDonePressed,
+    this.isSavingShot = false,
   });
 
   final VoidCallback onClosePressed;
   final ValueListenable<CanvasZoom> canvasZoom;
   final VoidCallback onResetZoomPressed;
+  // null: 저장 불가 (웹)
+  final VoidCallback? onDonePressed;
+  final bool isSavingShot;
 
   static const String _closeLabel = '닫기';
   static const String _undoLabel = '되돌리기';
   static const String _redoLabel = '다시 실행';
   static const String _resetZoomLabel = '원래 크기';
+  static const String _doneLabel = '완료';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,6 +51,7 @@ class EditorTopBar extends ConsumerWidget {
           semanticLabel: _closeLabel,
           onPressed: onClosePressed,
         ),
+        if (onDonePressed != null) const EditorFavoriteButton(),
         const Spacer(),
         _buildResetZoomButton(),
         BsIconButton(
@@ -55,7 +65,36 @@ class EditorTopBar extends ConsumerWidget {
           semanticLabel: _redoLabel,
           onPressed: canRedo ? editorNotifier.redo : null,
         ),
+        if (onDonePressed != null) ...<Widget>[
+          const SizedBox(width: BsSpacing.sm),
+          _buildDoneButton(),
+        ],
       ],
+    );
+  }
+
+  /// 완료 버튼: 저장 중에는 같은 자리에서 진행 표시
+  Widget _buildDoneButton() {
+    return AnimatedSwitcher(
+      duration: BsMotion.fast,
+      child: isSavingShot
+          ? const SizedBox.square(
+              dimension: BsSizes.iconButton,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: BsSizes.icon,
+                  child: CircularProgressIndicator(
+                    strokeWidth: BsSizes.progressStrokeWidth,
+                  ),
+                ),
+              ),
+            )
+          : BsPillButton(
+              label: _doneLabel,
+              isPrimary: true,
+              isCompact: true,
+              onPressed: onDonePressed,
+            ),
     );
   }
 

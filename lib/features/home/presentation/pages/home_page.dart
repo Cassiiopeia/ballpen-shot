@@ -1,44 +1,80 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
-import 'package:ballpen_shot/features/home/presentation/widgets/home_trajectory_hero.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 홈 화면: 앱 소개 그림 + 영상 고르기 > 편집 화면 이동
-class HomePage extends StatefulWidget {
+/// 홈 화면: 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
+/// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, this.videoPicker = const SwingVideoPicker()});
 
   final SwingVideoPicker videoPicker;
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
-  static const String _appName = '볼펜샷';
-  static const String _introduction = '스윙 영상 위에 공 궤적을 그려요';
-  static const String _pickVideoLabel = '영상 고르기';
-  static const String _openFailedMessage = '영상을 열 수 없어요. 다른 영상을 골라 주세요.';
-  static const double _maximumContentWidth = 420;
+/// 홈 본문 종류: loading 보관함 읽는 중, start 시작 화면, library 보관함
+enum _HomeBody { loading, start, library }
 
+class _HomePageState extends ConsumerState<HomePage> {
   bool _isOpeningVideo = false;
   bool _hasOpenFailed = false;
 
-  /// 영상 고르기: 선택·초기화 > 성공 시 편집 화면, 실패 시 오류 한 줄
-  Future<void> _onPickVideoPressed() async {
+  /// 영상 고르기: 선택·초기화 > 기본 스타일로 새 편집
+  Future<void> _onPickVideoPressed() {
+    return _openEditor(
+      openVideo: widget.videoPicker.pickAndOpen,
+      createSession: (SwingVideoPickResult pickResult) =>
+          EditorSession.newVideo(
+            sourceVideoPath: pickResult.sourceVideoPath,
+            defaultStyle: _readLibrary()?.defaultStyle,
+          ),
+    );
+  }
+
+  /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집
+  Future<void> _onShotPressed(Shot shot) {
+    final String? videoFilePath = _readLibrary()?.resolveFilePath(
+      shot.videoRelativePath,
+    );
+    return _openEditor(
+      openVideo: () async => videoFilePath == null
+          ? const SwingVideoPickResult.failed()
+          : await widget.videoPicker.openSavedVideo(videoFilePath),
+      createSession: (_) => EditorSession.savedShot(shot),
+    );
+  }
+
+  /// 저장할 수 없는 환경(웹)에서는 보관함을 읽지 않음
+  ShotLibraryState? _readLibrary() {
+    if (!ref.read(isShotLibrarySupportedProvider)) return null;
+    return ref.read(shotLibraryProvider).value;
+  }
+
+  /// 영상 열기 > 성공 시 편집 화면, 실패 시 오류 한 줄
+  Future<void> _openEditor({
+    required Future<SwingVideoPickResult> Function() openVideo,
+    required EditorSession Function(SwingVideoPickResult pickResult)
+    createSession,
+  }) async {
+    if (_isOpeningVideo) return;
     setState(() {
       _isOpeningVideo = true;
       _hasOpenFailed = false;
     });
-    final SwingVideoPickResult pickResult = await widget.videoPicker
-        .pickAndOpen();
+    final SwingVideoPickResult pickResult = await openVideo();
     final controller = pickResult.controller;
     if (!mounted) {
       await controller?.dispose();
@@ -49,6 +85,7 @@ class _HomePageState extends State<HomePage> {
       _hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
     });
     if (controller == null) return;
+    ref.read(editorSessionProvider.notifier).open(createSession(pickResult));
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
     await Navigator.of(context).push(
       BsFadeScaleRoute<void>(
@@ -57,85 +94,51 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  _HomeBody _watchHomeBody() {
+    if (!ref.watch(isShotLibrarySupportedProvider)) return _HomeBody.start;
+    return ref.watch(
+      shotLibraryProvider.select((AsyncValue<ShotLibraryState> library) {
+        final ShotLibraryState? libraryState = library.value;
+        // 읽기 실패는 시작 화면으로 (영상 편집은 계속 가능)
+        if (libraryState == null) {
+          return library.isLoading ? _HomeBody.loading : _HomeBody.start;
+        }
+        return libraryState.shots.isEmpty ? _HomeBody.start : _HomeBody.library;
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final _HomeBody homeBody = _watchHomeBody();
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _maximumContentWidth),
-            child: Padding(
-              padding: const EdgeInsets.all(BsSpacing.screenEdge),
-              child: Column(
-                children: <Widget>[
-                  Expanded(child: Center(child: _buildIntroduction())),
-                  const SizedBox(height: BsSpacing.lg),
-                  _buildOpenFailedMessage(),
-                  _buildPickVideoAction(),
-                ],
-              ),
+      body: AnimatedSwitcher(
+        duration: BsMotion.normal,
+        switchInCurve: BsMotion.curve,
+        switchOutCurve: BsMotion.curve,
+        child: KeyedSubtree(
+          key: ValueKey<_HomeBody>(homeBody),
+          child: switch (homeBody) {
+            _HomeBody.loading => const SizedBox.expand(),
+            _HomeBody.start => HomeStartView(
+              pickVideoAction: _buildPickVideoAction(isFloating: false),
             ),
-          ),
+            _HomeBody.library => ShotLibraryView(
+              onShotPressed: _onShotPressed,
+              bottomAction: _buildPickVideoAction(isFloating: true),
+            ),
+          },
         ),
       ),
     );
   }
 
-  /// 소개 묶음: 그림 + 이름 + 한 줄 소개 (버튼 위 영역 가운데, 낮은 화면에서는 그림이 줄어듦)
-  Widget _buildIntroduction() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        const Flexible(child: HomeTrajectoryHero()),
-        const SizedBox(height: BsSpacing.xxl),
-        const Text(_appName, style: BsTypography.title),
-        const SizedBox(height: BsSpacing.sm),
-        Text(
-          _introduction,
-          textAlign: TextAlign.center,
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildOpenFailedMessage() {
-    return AnimatedSize(
-      duration: BsMotion.normal,
-      curve: BsMotion.curve,
-      child: _hasOpenFailed
-          ? Padding(
-              padding: const EdgeInsets.only(bottom: BsSpacing.md),
-              child: Text(
-                _openFailedMessage,
-                textAlign: TextAlign.center,
-                style: BsTypography.label.copyWith(color: BsColors.danger),
-              ),
-            )
-          : const SizedBox(width: double.infinity),
-    );
-  }
-
-  /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
-  Widget _buildPickVideoAction() {
-    return SizedBox(
-      height: BsSizes.pillButtonHeight,
-      child: AnimatedSwitcher(
-        duration: BsMotion.fast,
-        child: _isOpeningVideo
-            ? const SizedBox.square(
-                dimension: BsSizes.icon,
-                child: CircularProgressIndicator(
-                  strokeWidth: BsSizes.progressStrokeWidth,
-                ),
-              )
-            : BsPillButton(
-                label: _pickVideoLabel,
-                icon: Icons.video_library_rounded,
-                isPrimary: true,
-                onPressed: _onPickVideoPressed,
-              ),
-      ),
+  Widget _buildPickVideoAction({required bool isFloating}) {
+    return HomePickVideoAction(
+      isOpeningVideo: _isOpeningVideo,
+      hasOpenFailed: _hasOpenFailed,
+      onPressed: _onPickVideoPressed,
+      isFloating: isFloating,
     );
   }
 }

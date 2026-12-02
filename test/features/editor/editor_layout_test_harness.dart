@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_editor_playback.dart';
@@ -15,6 +16,8 @@ Future<FakeEditorPlayback> pumpEditorLayout(
   Size screenSize = const Size(375, 667),
   double videoAspectRatio = 9 / 16,
   VoidCallback? onClosePressed,
+  VoidCallback? onDonePressed,
+  List<Override> overrides = const <Override>[],
 }) async {
   tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
@@ -22,6 +25,7 @@ Future<FakeEditorPlayback> pumpEditorLayout(
   final FakeEditorPlayback playback = FakeEditorPlayback();
   await tester.pumpWidget(
     ProviderScope(
+      overrides: overrides,
       child: MaterialApp(
         theme: buildBsTheme(),
         home: Scaffold(
@@ -30,6 +34,7 @@ Future<FakeEditorPlayback> pumpEditorLayout(
             video: const ColoredBox(color: Colors.blueGrey),
             videoAspectRatio: videoAspectRatio,
             onClosePressed: onClosePressed ?? () {},
+            onDonePressed: onDonePressed,
           ),
         ),
       ),

@@ -1,0 +1,269 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
+import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'shot_test_factory.dart';
+
+/// 정해 둔 대로 동작하는 미리보기 추출: 파일 쓰기, 없음, 예외
+enum _ExtractBehavior { writesFile, returnsFalse, throwsError }
+
+class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
+  _ExtractBehavior behavior = _ExtractBehavior.writesFile;
+
+  @override
+  Future<bool> extractThumbnail({
+    required String videoPath,
+    required String thumbnailPath,
+  }) async {
+    switch (behavior) {
+      case _ExtractBehavior.writesFile:
+        await File(thumbnailPath).writeAsBytes(<int>[1, 2, 3]);
+        return true;
+      case _ExtractBehavior.returnsFalse:
+        return false;
+      case _ExtractBehavior.throwsError:
+        throw StateError('no frame');
+    }
+  }
+}
+
+void main() {
+  late Directory documentsDirectory;
+  late File sourceVideo;
+  late _FakeThumbnailExtractor thumbnailExtractor;
+  late DateTime now;
+
+  FileShotRepository createRepository() => FileShotRepository(
+    resolveDocumentsDirectory: () async => documentsDirectory,
+    thumbnailExtractor: thumbnailExtractor,
+    readNow: () => now,
+  );
+
+  File resolveFile(String relativePath) =>
+      File('${documentsDirectory.path}/$relativePath');
+
+  File readIndexFile() => resolveFile(
+    '${FileShotRepository.shotsDirectoryName}/${FileShotRepository.indexFileName}',
+  );
+
+  setUp(() async {
+    final Directory temporaryDirectory = await Directory.systemTemp.createTemp(
+      'ballpen_shot_test_',
+    );
+    addTearDown(() => temporaryDirectory.delete(recursive: true));
+    documentsDirectory = Directory('${temporaryDirectory.path}/documents');
+    await documentsDirectory.create();
+    sourceVideo = File('${temporaryDirectory.path}/Swing Clip.MOV');
+    await sourceVideo.writeAsBytes(<int>[9, 8, 7, 6]);
+    thumbnailExtractor = _FakeThumbnailExtractor();
+    now = DateTime(2026, 12, 2, 10);
+  });
+
+  test('처음 읽으면 빈 색인, 기준 폴더는 문서 폴더', () async {
+    final FileShotRepository repository = createRepository();
+    final ShotLibraryIndex index = await repository.loadIndex();
+
+    expect(index.shots, isEmpty);
+    expect(index.defaultStyle, isNull);
+    expect(repository.storageRootPath, documentsDirectory.path);
+  });
+
+  test('만들기: 영상 사본·미리보기·색인을 남기고 상대 경로로 기록', () async {
+    final FileShotRepository repository = createRepository();
+    final ShotLibraryIndex index = await repository.createShot(
+      sourceVideoPath: sourceVideo.path,
+      videoAspectRatio: 0.5625,
+      content: createTestShotContent(),
+    );
+    final Shot shot = index.shots.single;
+
+    expect(shot.videoRelativePath, 'shots/${shot.id}.mov');
+    expect(shot.thumbnailRelativePath, 'shots/${shot.id}.jpg');
+    expect(shot.createdAt, now);
+    expect(await resolveFile(shot.videoRelativePath).readAsBytes(), <int>[
+      9,
+      8,
+      7,
+      6,
+    ]);
+    expect(await resolveFile(shot.thumbnailRelativePath!).exists(), isTrue);
+    expect(await sourceVideo.exists(), isTrue);
+
+    // 색인 파일: 절대 경로 없음, 스키마 버전 있음, 임시 파일 없음
+    final String indexText = await readIndexFile().readAsString();
+    expect(indexText.contains(documentsDirectory.path), isFalse);
+    expect(
+      (jsonDecode(indexText) as Map<String, Object?>)['schemaVersion'],
+      ShotLibraryIndex.currentSchemaVersion,
+    );
+    expect(
+      await File(
+        '${readIndexFile().path}${ShotIndexFile.temporaryFileSuffix}',
+      ).exists(),
+      isFalse,
+    );
+  });
+
+  test('점 0개 샷도 저장', () async {
+    final ShotLibraryIndex index = await createRepository().createShot(
+      sourceVideoPath: sourceVideo.path,
+      videoAspectRatio: 0.5625,
+      content: createTestShotContent(points: const <TrajectoryPoint>[]),
+    );
+    expect(index.shots.single.content.points, isEmpty);
+  });
+
+  test('미리보기 추출이 실패해도 샷은 저장되고 미리보기만 없음', () async {
+    for (final _ExtractBehavior behavior in <_ExtractBehavior>[
+      _ExtractBehavior.returnsFalse,
+      _ExtractBehavior.throwsError,
+    ]) {
+      thumbnailExtractor.behavior = behavior;
+      final ShotLibraryIndex index = await createRepository().createShot(
+        sourceVideoPath: sourceVideo.path,
+        videoAspectRatio: 0.5625,
+        content: createTestShotContent(),
+      );
+      expect(
+        index.shots.last.thumbnailRelativePath,
+        isNull,
+        reason: '$behavior',
+      );
+    }
+  });
+
+  test('새 저장소로 다시 읽으면 저장한 내용 그대로 (앱 재시작)', () async {
+    final FileShotRepository repository = createRepository();
+    await repository.createShot(
+      sourceVideoPath: sourceVideo.path,
+      videoAspectRatio: 1.5,
+      content: createTestShotContent(isMirrored: true),
+    );
+    await repository.saveDefaultStyle(trajectoryPresets[3].style);
+
+    final ShotLibraryIndex reloaded = await createRepository().loadIndex();
+    final Shot shot = reloaded.shots.single;
+    expect(shot.videoAspectRatio, 1.5);
+    expect(shot.content.points, testTrajectoryPoints);
+    expect(shot.content.style, trajectoryPresets.first.style);
+    expect(shot.content.isMirrored, isTrue);
+    expect(reloaded.defaultStyle, trajectoryPresets[3].style);
+  });
+
+  test('갱신: 같은 샷의 편집 내용만 바뀌고 만든 시각·즐겨찾기·파일은 유지', () async {
+    final FileShotRepository repository = createRepository();
+    final Shot created = (await repository.createShot(
+      sourceVideoPath: sourceVideo.path,
+      videoAspectRatio: 0.5625,
+      content: createTestShotContent(),
+    )).shots.single;
+    await repository.setFavorite(created.id, isFavorite: true);
+
+    now = DateTime(2026, 12, 3, 9);
+    final ShotLibraryIndex index = await repository.updateShotContent(
+      created.id,
+      createTestShotContent(
+        points: testTrajectoryPoints.sublist(0, 2),
+        style: trajectoryPresets[5].style,
+      ),
+    );
+    final Shot updated = index.shots.single;
+
+    expect(updated.id, created.id);
+    expect(updated.content.points, hasLength(2));
+    expect(updated.content.style, trajectoryPresets[5].style);
+    expect(updated.isFavorite, isTrue);
+    expect(updated.createdAt, created.createdAt);
+    expect(updated.updatedAt, now);
+    expect(updated.videoRelativePath, created.videoRelativePath);
+    expect((await createRepository().loadIndex()).shots.single.updatedAt, now);
+  });
+
+  test('없는 샷을 갱신하면 StateError', () async {
+    await expectLater(
+      createRepository().updateShotContent('missing', createTestShotContent()),
+      throwsStateError,
+    );
+  });
+
+  test('즐겨찾기 켜고 끄기', () async {
+    final FileShotRepository repository = createRepository();
+    final String shotId = (await repository.createShot(
+      sourceVideoPath: sourceVideo.path,
+      videoAspectRatio: 0.5625,
+      content: createTestShotContent(),
+    )).shots.single.id;
+
+    expect(
+      (await repository.setFavorite(
+        shotId,
+        isFavorite: true,
+      )).shots.single.isFavorite,
+      isTrue,
+    );
+    expect(
+      (await createRepository().loadIndex()).shots.single.isFavorite,
+      isTrue,
+    );
+    expect(
+      (await repository.setFavorite(
+        shotId,
+        isFavorite: false,
+      )).shots.single.isFavorite,
+      isFalse,
+    );
+  });
+
+  test('여러 개 삭제: 색인에서 빠지고 영상 사본·미리보기 파일도 삭제', () async {
+    final FileShotRepository repository = createRepository();
+    final List<Shot> shots = <Shot>[];
+    for (var count = 0; count < 3; count++) {
+      now = DateTime(2026, 12, 2, 10, count);
+      shots.add(
+        (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.last,
+      );
+    }
+
+    final ShotLibraryIndex index = await repository.deleteShots(<String>{
+      shots[0].id,
+      shots[2].id,
+    });
+
+    expect(index.shots.single.id, shots[1].id);
+    for (final Shot deletedShot in <Shot>[shots[0], shots[2]]) {
+      expect(
+        await resolveFile(deletedShot.videoRelativePath).exists(),
+        isFalse,
+      );
+      expect(
+        await resolveFile(deletedShot.thumbnailRelativePath!).exists(),
+        isFalse,
+      );
+    }
+    expect(await resolveFile(shots[1].videoRelativePath).exists(), isTrue);
+    expect((await createRepository().loadIndex()).shots.single.id, shots[1].id);
+  });
+
+  test('확장자가 없거나 이상하면 mp4로 저장', () async {
+    final File oddSourceVideo = File('${sourceVideo.parent.path}/clip.we!rd');
+    await oddSourceVideo.writeAsBytes(<int>[1]);
+    final ShotLibraryIndex index = await createRepository().createShot(
+      sourceVideoPath: oddSourceVideo.path,
+      videoAspectRatio: 0.5625,
+      content: createTestShotContent(),
+    );
+    expect(index.shots.single.videoRelativePath, endsWith('.mp4'));
+  });
+}

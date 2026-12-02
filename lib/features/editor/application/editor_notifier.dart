@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
+import 'editor_session.dart';
 import 'editor_state.dart';
 
 final editorProvider =
@@ -36,10 +37,17 @@ class EditorNotifier extends Notifier<EditorState> {
   EditorState build() {
     _undoStack.clear();
     _redoStack.clear();
-    final firstPreset = trajectoryPresets.first;
+    return _createInitialState(ref.watch(editorSessionProvider));
+  }
+
+  /// 세션의 편집 내용으로 시작 (그 내용이 변경 여부 비교 기준)
+  EditorState _createInitialState(EditorSession session) {
     return EditorState(
-      style: firstPreset.style,
-      selectedPresetId: firstPreset.id,
+      points: session.content.points,
+      style: session.content.style,
+      selectedPresetId: session.content.selectedPresetId,
+      isMirrored: session.content.isMirrored,
+      savedContent: session.content,
     );
   }
 
@@ -158,7 +166,9 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   void reset() {
-    state = build();
+    _undoStack.clear();
+    _redoStack.clear();
+    state = _createInitialState(ref.read(editorSessionProvider));
   }
 
   _EditSnapshot _takeSnapshot() => (

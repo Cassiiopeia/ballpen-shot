@@ -6,7 +6,7 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 알약 버튼: 주 버튼은 강조색 채움, 보조 버튼은 유리색 + 테두리
+/// 알약 버튼: 주 버튼은 강조색 채움, 삭제 버튼은 경고색 채움, 보조 버튼은 유리색 + 테두리
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
@@ -14,30 +14,46 @@ class BsPillButton extends StatelessWidget {
     this.icon,
     required this.onPressed,
     this.isPrimary = false,
+    this.isDestructive = false,
+    this.isCompact = false,
   });
 
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool isPrimary;
+  final bool isDestructive;
+  // 낮은 높이 + 작은 글자 (위 줄, 머리 줄용)
+  final bool isCompact;
 
   @override
   Widget build(BuildContext context) {
     final IconData? icon = this.icon;
-    final Color foreground = isPrimary
-        ? BsColors.onAccent
-        : BsColors.textPrimary;
+    final bool isFilled = isPrimary || isDestructive;
+    final Color foreground = isDestructive
+        ? BsColors.onDanger
+        : (isPrimary ? BsColors.onAccent : BsColors.textPrimary);
+    final Color fill = isDestructive
+        ? BsColors.danger
+        : (isPrimary ? BsColors.accent : BsColors.glassFill);
+    final TextStyle labelStyle = isCompact
+        ? BsTypography.label
+        : BsTypography.body;
     return BsPressable(
       semanticLabel: label,
       onPressed: onPressed,
       child: Container(
-        height: BsSizes.pillButtonHeight,
-        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xl),
+        height: isCompact
+            ? BsSizes.compactPillHeight
+            : BsSizes.pillButtonHeight,
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? BsSpacing.lg : BsSpacing.xl,
+        ),
         decoration: BoxDecoration(
-          color: isPrimary ? BsColors.accent : BsColors.glassFill,
+          color: fill,
           borderRadius: BorderRadius.circular(BsRadius.pill),
           border: Border.all(
-            color: isPrimary ? BsColors.transparent : BsColors.glassBorder,
+            color: isFilled ? BsColors.transparent : BsColors.glassBorder,
             width: BsSizes.borderWidth,
           ),
         ),
@@ -47,12 +63,12 @@ class BsPillButton extends StatelessWidget {
           children: <Widget>[
             if (icon != null) ...<Widget>[
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
-              const SizedBox(width: BsSpacing.sm),
+              SizedBox(width: isCompact ? BsSpacing.xs : BsSpacing.sm),
             ],
             Text(
               label,
               maxLines: 1,
-              style: BsTypography.body.copyWith(
+              style: labelStyle.copyWith(
                 color: foreground,
                 fontWeight: FontWeight.w600,
               ),

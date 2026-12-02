@@ -22,6 +22,7 @@ abstract final class BsColors {
   static const Color accent = Color(0xffbbf777);
   static const Color onAccent = Color(0xff0d1a05);
   static const Color danger = Color(0xffff5a5f);
+  static const Color onDanger = Color(0xffffffff);
   static const Color scrim = Color(0x99000000);
   static const Color transparent = Color(0x00000000);
 

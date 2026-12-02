@@ -1,0 +1,81 @@
+import 'package:ballpen_shot/features/library/application/shot_repository.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+
+/// 메모리 저장소: 파일 없이 색인만 보관 (테스트, 저장할 수 없는 웹)
+class MemoryShotRepository implements ShotRepository {
+  MemoryShotRepository({
+    ShotLibraryIndex initialIndex = ShotLibraryIndex.empty,
+    DateTime Function() readNow = DateTime.now,
+  }) : _index = initialIndex,
+       _readNow = readNow;
+
+  static const String _shotIdPrefix = 'memory_shot';
+
+  final DateTime Function() _readNow;
+  ShotLibraryIndex _index;
+  int _createdShotCount = 0;
+
+  @override
+  String? get storageRootPath => null;
+
+  @override
+  Future<ShotLibraryIndex> loadIndex() async => _index;
+
+  @override
+  Future<ShotLibraryIndex> createShot({
+    required String sourceVideoPath,
+    required double videoAspectRatio,
+    required ShotContent content,
+  }) async {
+    final DateTime now = _readNow();
+    _createdShotCount++;
+    final Shot shot = Shot(
+      id: '${_shotIdPrefix}_$_createdShotCount',
+      videoRelativePath: sourceVideoPath,
+      videoAspectRatio: videoAspectRatio,
+      content: content,
+      createdAt: now,
+      updatedAt: now,
+    );
+    return _index = _index.withShotAdded(shot);
+  }
+
+  @override
+  Future<ShotLibraryIndex> updateShotContent(
+    String shotId,
+    ShotContent content,
+  ) async {
+    return _index = _index.withShotReplaced(
+      _requireShot(shotId).copyWith(content: content, updatedAt: _readNow()),
+    );
+  }
+
+  @override
+  Future<ShotLibraryIndex> setFavorite(
+    String shotId, {
+    required bool isFavorite,
+  }) async {
+    return _index = _index.withShotReplaced(
+      _requireShot(shotId).copyWith(isFavorite: isFavorite),
+    );
+  }
+
+  @override
+  Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) async {
+    return _index = _index.withoutShots(shotIds);
+  }
+
+  @override
+  Future<ShotLibraryIndex> saveDefaultStyle(TrajectoryStyle style) async {
+    return _index = _index.withDefaultStyle(style);
+  }
+
+  Shot _requireShot(String shotId) {
+    final Shot? shot = _index.findShot(shotId);
+    if (shot == null) throw StateError('shot not found : $shotId');
+    return shot;
+  }
+}

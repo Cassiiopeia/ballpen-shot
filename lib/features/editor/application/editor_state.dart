@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../library/domain/shot_content.dart';
 import '../../trajectory/domain/trajectory_curve.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_style.dart';
@@ -21,8 +22,17 @@ class EditorState {
     this.playbackSpeed = 1.0,
     this.canUndo = false,
     this.canRedo = false,
+    ShotContent? savedContent,
     TrajectoryCurve? curve,
-  }) : curve = curve ?? TrajectoryCurve.fromPoints(points);
+  }) : savedContent =
+           savedContent ??
+           ShotContent(
+             points: points,
+             style: style,
+             selectedPresetId: selectedPresetId,
+             isMirrored: isMirrored,
+           ),
+       curve = curve ?? TrajectoryCurve.fromPoints(points);
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -42,8 +52,22 @@ class EditorState {
   final bool canUndo;
   final bool canRedo;
 
+  /// 편집 시작 시점의 내용 (변경 여부 비교 기준)
+  final ShotContent savedContent;
+
   /// points가 바뀔 때만 새로 계산
   final TrajectoryCurve curve;
+
+  /// 지금 저장하면 기록될 내용
+  ShotContent get currentContent => ShotContent(
+    points: points,
+    style: style,
+    selectedPresetId: selectedPresetId,
+    isMirrored: isMirrored,
+  );
+
+  /// 편집 시작 이후 점·스타일·좌우 반전이 바뀌었는지
+  bool get hasUnsavedChanges => !currentContent.hasSameEditAs(savedContent);
 
   EditorState copyWith({
     List<TrajectoryPoint>? points,
@@ -72,6 +96,7 @@ class EditorState {
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       canUndo: canUndo ?? this.canUndo,
       canRedo: canRedo ?? this.canRedo,
+      savedContent: savedContent,
       curve: points == null ? curve : null,
     );
   }

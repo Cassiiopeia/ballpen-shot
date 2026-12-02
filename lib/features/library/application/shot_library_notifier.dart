@@ -1,0 +1,111 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
+import 'package:ballpen_shot/features/library/application/shot_repository.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+
+/// 저장·보관함 사용 가능 여부: 웹은 파일 저장 불가
+final isShotLibrarySupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
+
+final shotRepositoryProvider = Provider<ShotRepository>((Ref ref) {
+  if (kIsWeb) return MemoryShotRepository();
+  return FileShotRepository(
+    resolveDocumentsDirectory: getApplicationDocumentsDirectory,
+    thumbnailExtractor: const NativeShotThumbnailExtractor(),
+  );
+});
+
+final shotLibraryProvider =
+    AsyncNotifierProvider<ShotLibraryNotifier, ShotLibraryState>(
+      ShotLibraryNotifier.new,
+    );
+
+/// 보관함 상태 변경: 샷 저장·갱신, 즐겨찾기, 삭제, 기본 스타일
+class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
+  static const ShotLibraryService _libraryService = ShotLibraryService();
+
+  ShotRepository get _repository => ref.read(shotRepositoryProvider);
+
+  @override
+  Future<ShotLibraryState> build() async {
+    final ShotRepository repository = ref.watch(shotRepositoryProvider);
+    return _toState(repository, await repository.loadIndex());
+  }
+
+  /// 완료: shotId가 있으면 그 샷 갱신, 없으면 새 샷 (실패 시 예외 전달)
+  Future<void> saveShot({
+    required String? shotId,
+    required String? sourceVideoPath,
+    required double videoAspectRatio,
+    required ShotContent content,
+  }) async {
+    if (shotId != null) {
+      _applyIndex(await _repository.updateShotContent(shotId, content));
+      return;
+    }
+    if (sourceVideoPath == null) {
+      throw StateError('new shot needs a source video path');
+    }
+    _applyIndex(
+      await _repository.createShot(
+        sourceVideoPath: sourceVideoPath,
+        videoAspectRatio: videoAspectRatio,
+        content: content,
+      ),
+    );
+  }
+
+  Future<void> toggleFavorite(String shotId) async {
+    final bool isFavorite = state.value?.findShot(shotId)?.isFavorite ?? false;
+    await _applyChange(
+      'favorite',
+      () => _repository.setFavorite(shotId, isFavorite: !isFavorite),
+    );
+  }
+
+  Future<void> deleteShots(Set<String> shotIds) async {
+    if (shotIds.isEmpty) return;
+    await _applyChange('delete', () => _repository.deleteShots(shotIds));
+  }
+
+  Future<void> saveDefaultStyle(TrajectoryStyle style) async {
+    if (state.value?.defaultStyle == style) return;
+    await _applyChange(
+      'default style',
+      () => _repository.saveDefaultStyle(style),
+    );
+  }
+
+  /// 저장소 변경 > 상태 반영 (실패 시 상태 유지, 기록만)
+  Future<void> _applyChange(
+    String changeName,
+    Future<ShotLibraryIndex> Function() change,
+  ) async {
+    try {
+      _applyIndex(await change());
+    } catch (error) {
+      debugPrint('[shot library] $changeName failed : $error');
+    }
+  }
+
+  void _applyIndex(ShotLibraryIndex index) {
+    if (!ref.mounted) return;
+    state = AsyncData<ShotLibraryState>(_toState(_repository, index));
+  }
+
+  ShotLibraryState _toState(ShotRepository repository, ShotLibraryIndex index) {
+    return ShotLibraryState(
+      shots: _libraryService.sortNewestFirst(index.shots),
+      defaultStyle: index.defaultStyle,
+      storageRootPath: repository.storageRootPath,
+    );
+  }
+}

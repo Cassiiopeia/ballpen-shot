@@ -29,6 +29,13 @@ class TrajectoryPainter extends CustomPainter {
       _referenceWidthPixels = _previewReferenceWidthPixels,
       _strokeRenderer = TrajectoryStrokeRenderer(style);
 
+  /// 보관함 칸 그림: 찍은 궤적 전체를 정적으로 한 번 그림
+  TrajectoryPainter.thumbnail({required this.curve, required this.style})
+    : readPosition = _readThumbnailPosition,
+      isFullPathVisible = true,
+      _referenceWidthPixels = _previewReferenceWidthPixels,
+      _strokeRenderer = TrajectoryStrokeRenderer(style);
+
   // thickness 기준 폭 (논리 픽셀): 영상 위, 작은 미리보기
   static const double _videoReferenceWidthPixels = 390;
   static const double _previewReferenceWidthPixels = 130;
@@ -72,6 +79,8 @@ class TrajectoryPainter extends CustomPainter {
   final double _referenceWidthPixels;
   final TrajectoryStrokeRenderer _strokeRenderer;
   final TrajectoryVisiblePath _visiblePath = TrajectoryVisiblePath();
+
+  static Duration _readThumbnailPosition() => Duration.zero;
 
   static Duration _readPreviewPosition() =>
       _previewCurve.endTime * _previewTailHeadProgress;

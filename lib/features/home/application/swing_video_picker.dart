@@ -6,7 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 
-/// 스윙 영상 열기: 파일 선택 > 컨트롤러 생성 > initialize
+/// 스윙 영상 열기: 파일 선택(또는 저장된 영상 경로) > 컨트롤러 생성 > initialize
 class SwingVideoPicker {
   const SwingVideoPicker();
 
@@ -22,6 +22,22 @@ class SwingVideoPicker {
       controller = kIsWeb
           ? VideoPlayerController.networkUrl(file.uri)
           : VideoPlayerController.file(File(file.path!));
+      await controller.initialize();
+      return SwingVideoPickResult.opened(
+        controller,
+        sourceVideoPath: kIsWeb ? null : file.path,
+      );
+    } catch (_) {
+      await controller?.dispose();
+      return const SwingVideoPickResult.failed();
+    }
+  }
+
+  /// 저장된 샷의 영상 사본 열기 (파일이 없거나 열 수 없으면 failed)
+  Future<SwingVideoPickResult> openSavedVideo(String videoFilePath) async {
+    VideoPlayerController? controller;
+    try {
+      controller = VideoPlayerController.file(File(videoFilePath));
       await controller.initialize();
       return SwingVideoPickResult.opened(controller);
     } catch (_) {

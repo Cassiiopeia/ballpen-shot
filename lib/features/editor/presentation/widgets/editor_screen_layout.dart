@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_default_style_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_band.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_tool_rail.dart';
@@ -19,12 +20,17 @@ class EditorScreenLayout extends StatefulWidget {
     required this.video,
     required this.videoAspectRatio,
     required this.onClosePressed,
+    this.onDonePressed,
+    this.isSavingShot = false,
   });
 
   final EditorPlayback playback;
   final Widget video;
   final double videoAspectRatio;
   final VoidCallback onClosePressed;
+  // null: 저장 불가 (웹) > 완료·즐겨찾기·기본값 버튼 숨김
+  final VoidCallback? onDonePressed;
+  final bool isSavingShot;
 
   @override
   State<EditorScreenLayout> createState() => _EditorScreenLayoutState();
@@ -96,8 +102,17 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
                     onClosePressed: widget.onClosePressed,
                     canvasZoom: _canvasZoom,
                     onResetZoomPressed: _onResetZoomPressed,
+                    onDonePressed: widget.onDonePressed,
+                    isSavingShot: widget.isSavingShot,
                   ),
                 ),
+                if (widget.onDonePressed != null)
+                  const Positioned(
+                    top: _toolRailTopInset,
+                    left: BsSpacing.screenEdge,
+                    right: BsSpacing.screenEdge,
+                    child: Center(child: EditorDefaultStyleButton()),
+                  ),
                 const Positioned(
                   top: _toolRailTopInset,
                   right: BsSpacing.screenEdge,

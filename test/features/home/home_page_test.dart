@@ -1,12 +1,12 @@
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
-import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_trajectory_hero.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'home_page_test_harness.dart';
 
 /// 정해 둔 결과를 돌려주는 영상 고르기
 class _FakeSwingVideoPicker extends SwingVideoPicker {
@@ -18,22 +18,6 @@ class _FakeSwingVideoPicker extends SwingVideoPicker {
   Future<SwingVideoPickResult> pickAndOpen() async => pickResult;
 }
 
-Future<void> _pumpHomePage(
-  WidgetTester tester, {
-  SwingVideoPicker videoPicker = const SwingVideoPicker(),
-  Size screenSize = const Size(375, 667),
-}) async {
-  tester.view.physicalSize = screenSize;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: buildBsTheme(),
-      home: HomePage(videoPicker: videoPicker),
-    ),
-  );
-}
-
 void main() {
   for (final Size screenSize in const <Size>[
     Size(375, 667),
@@ -43,7 +27,7 @@ void main() {
     testWidgets('홈 화면 렌더: 넘침 없이 이름·그림 표시, 버튼은 하단 고정 ($screenSize)', (
       WidgetTester tester,
     ) async {
-      await _pumpHomePage(tester, screenSize: screenSize);
+      await pumpHomePage(tester, screenSize: screenSize);
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('볼펜샷'), findsOneWidget);
@@ -71,7 +55,7 @@ void main() {
   }
 
   testWidgets('영상 열기 실패 > 오류 한 줄 표시, 버튼 유지', (WidgetTester tester) async {
-    await _pumpHomePage(
+    await pumpHomePage(
       tester,
       videoPicker: const _FakeSwingVideoPicker(SwingVideoPickResult.failed()),
     );
@@ -86,7 +70,7 @@ void main() {
   });
 
   testWidgets('영상 고르기 취소 > 오류 없이 버튼 유지', (WidgetTester tester) async {
-    await _pumpHomePage(
+    await pumpHomePage(
       tester,
       videoPicker: const _FakeSwingVideoPicker(
         SwingVideoPickResult.cancelled(),

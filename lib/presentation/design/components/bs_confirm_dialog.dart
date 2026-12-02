@@ -55,6 +55,7 @@ class BsConfirmDialog extends StatelessWidget {
             child: Semantics(
               scopesRoute: true,
               namesRoute: true,
+              explicitChildNodes: true,
               label: title,
               child: BsGlassPanel(
                 padding: const EdgeInsets.all(BsSpacing.xl),

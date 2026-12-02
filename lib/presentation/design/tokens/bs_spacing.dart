@@ -24,6 +24,11 @@ abstract final class BsSizes {
   static const double touchTarget = 44;
 
   static const double pillButtonHeight = 48;
+  // 작은 알약 버튼·거르기 칩 높이
+  static const double compactPillHeight = 36;
+  // 격자 칸 선택 표시 지름
+  static const double selectionMark = 22;
+  static const double selectionMarkStrokeWidth = 2;
   static const double icon = 22;
   static const double iconSmall = 18;
   static const double borderWidth = 1;
