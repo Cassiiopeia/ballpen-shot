@@ -1,7 +1,9 @@
 import 'dart:ui';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/auto_track/domain/launch_direction_prior.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
 /// 감지 후보 > 화면용 후보: 적용할 점 목록을 고르고 영상 길이·화면 안으로 정리
@@ -15,6 +17,17 @@ abstract final class AutoTrackCandidateMapper {
     ImpactCandidate candidate,
     Duration videoDuration,
   ) {
+    // 발사 방향 사전 조건 위반은 확정 판정에서 후보로 내려가므로 사유만 기록
+    final String? directionViolation = LaunchDirectionPrior.findViolation(
+      candidate,
+    );
+    if (directionViolation != null) {
+      AppLogger.info(
+        'launch direction',
+        'rejected t=${candidate.timeSeconds.toStringAsFixed(2)} :'
+            ' $directionViolation',
+      );
+    }
     final bool hasTrajectoryDraft = candidate.draftPoints.isNotEmpty;
     final List<TimedScreenPoint> sourcePoints = hasTrajectoryDraft
         ? candidate.draftPoints

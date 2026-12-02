@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'analysis_settings.dart';
 import 'impact_candidate.dart';
+import 'launch_direction_prior.dart';
 
 /// 신뢰도 계산과 판정: 공 사라짐 0.4 + 발사 궤적 0.4 + 타구음 0.2 (무음이면 0.5 + 0.5)
 abstract final class ImpactConfidenceScorer {
@@ -82,11 +83,13 @@ abstract final class ImpactConfidenceScorer {
   }
 
   /// 확인된 타구: 발사 궤적 + 신뢰도 자동 채택 기준 이상 + (소리가 있으면) 타구음 일치 + 궤적 건전성 통과
+  /// + 발사 방향 사전 조건 통과 (몸·클럽 쪽으로 가는 움직임은 후보로 내림)
   /// 타구음이 안 맞으면 후보로 내림 (사람 걸음·클럽 흔들기 오검출은 소리 점수 0)
   static bool isConfirmedShot(ImpactCandidate candidate) =>
       candidate.kind == ImpactCandidateKind.ballLaunch &&
       candidate.confidence >= autoAcceptConfidence &&
       !(candidate.trajectorySanity?.isDemoted ?? false) &&
+      LaunchDirectionPrior.isPlausible(candidate) &&
       (!candidate.hasAudio ||
           candidate.clickScore >= minimumConfirmedClickScore);
 }
