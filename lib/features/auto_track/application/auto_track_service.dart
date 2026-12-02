@@ -103,7 +103,6 @@ class AutoTrackService {
     );
     final CoarseAnalysisResult coarseResult = await _finishCoarseAnalysis(
       coarseScan,
-      sound,
       settings,
       videoInfo,
       run,
@@ -181,14 +180,17 @@ class AutoTrackService {
       hasAudio: audio != null,
       transientCount: soundTransients.length,
     );
+    final bool hasMeaningfulSoundCandidate =
+        ImpactConfidenceScorer.hasMeaningfulSoundCandidate(soundTransients);
     AppLogger.info(
       _logTag,
       audio == null
-          ? 'sound : silent (no audio)'
-          : 'sound : transients=${soundTransients.length}',
+          ? 'sound : no audio track (video-only decision)'
+          : 'sound : transients=${soundTransients.length}'
+                ' meaningful=$hasMeaningfulSoundCandidate (bonus only)',
     );
     return _SoundAnalysis(
-      hasAudio: audio != null,
+      hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
       soundTransients: soundTransients,
     );
   }
@@ -283,7 +285,6 @@ class AutoTrackService {
   /// 거친 탐색 마무리: 정지 공 확정 > 전 프레임 분석할 구간 선정
   Future<CoarseAnalysisResult> _finishCoarseAnalysis(
     _CoarseScan coarseScan,
-    _SoundAnalysis sound,
     AnalysisSettings settings,
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
@@ -297,7 +298,6 @@ class AutoTrackService {
         CoarseAnalysisInput(
           alignedFrames: coarseScan.alignedFrames,
           shapesByWindow: coarseScan.shapesByWindow,
-          soundTransients: sound.soundTransients,
           settings: settings,
           totalFrameCount: videoInfo.totalFrameCount,
         ),
@@ -359,7 +359,7 @@ class AutoTrackService {
               range: range,
               referencePixels: coarseScan.referencePixels!,
               soundTransients: sound.soundTransients,
-              hasAudio: sound.hasAudio,
+              hasMeaningfulSoundCandidate: sound.hasMeaningfulSoundCandidate,
               settings: settings,
               videoDurationSeconds: videoInfo.durationSeconds,
             ),
@@ -504,22 +504,14 @@ class AutoTrackService {
     );
   }
 
-  /// 후보가 확정이 아닌 이유: 타구음 하한 미달로 강등, 발사 미확인·낮은 점수로 후보
+  /// 후보가 확정이 아닌 이유: 건전성 강등, 발사 미확인·낮은 점수로 후보
   String _describeDemotion(ImpactCandidate candidate) {
     final String? sanityDemotionReason =
         candidate.trajectorySanity?.demotionReason;
     if (sanityDemotionReason != null) {
       return 'demoted to possible (trajectory sanity: $sanityDemotionReason)';
     }
-    final bool isDemotedBySound =
-        candidate.kind == ImpactCandidateKind.ballLaunch &&
-        candidate.confidence >= ImpactConfidenceScorer.autoAcceptConfidence &&
-        candidate.hasAudio &&
-        candidate.clickScore <
-            ImpactConfidenceScorer.minimumConfirmedClickScore;
-    return isDemotedBySound
-        ? 'demoted to possible (click below minimum)'
-        : 'possible';
+    return 'possible';
   }
 
   /// 후보 판정 한 줄: 시각, 종류, 신뢰도, 타구음 점수, 판정
@@ -536,7 +528,7 @@ class AutoTrackService {
       ' kind=${candidate.kind.name}'
       ' confidence=${candidate.confidence.toStringAsFixed(2)}'
       ' click=${candidate.clickScore.toStringAsFixed(2)}'
-      ' audio=${candidate.hasAudio}'
+      ' meaningfulSound=${candidate.hasMeaningfulSoundCandidate}'
       ' > $decision',
     );
   }
@@ -560,11 +552,14 @@ class AutoTrackService {
   static int _min(int first, int second) => first < second ? first : second;
 }
 
-/// 소리 분석 결과: 소리 유무, 타구음 후보
+/// 소리 분석 결과: 의미 있는 타구음 후보 유무, 타구음 후보
 class _SoundAnalysis {
-  const _SoundAnalysis({required this.hasAudio, required this.soundTransients});
+  const _SoundAnalysis({
+    required this.hasMeaningfulSoundCandidate,
+    required this.soundTransients,
+  });
 
-  final bool hasAudio;
+  final bool hasMeaningfulSoundCandidate;
   final List<SoundTransient> soundTransients;
 }
 

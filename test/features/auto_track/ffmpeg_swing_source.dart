@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart
 /// 개발 컴퓨터의 ffmpeg로 영상 파일을 읽는 시험용 소스
 /// 처음 읽을 때 전 프레임을 분석 해상도 회색으로 한 번 디코드해 두고 번호로 꺼냄
 /// 폰 재현 옵션: JPEG 왕복(isJpegRoundTrip), 프레임 번호 밀림(frameOffset)
+/// 오디오 조건 실험(audioCondition): original 원본, none 트랙 없음, silent 무음 트랙, weak 약화(-30dB, 100Hz 고역 통과)
 class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
   FfmpegSwingSource(
     this.videoPath, {
@@ -17,6 +18,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
     this.analysisLongSidePixels = SwingFrameSource.analysisLongSidePixels,
     this.isJpegRoundTrip = false,
     this.frameOffset = 0,
+    this.audioCondition = 'original',
   });
 
   static const String ffmpegPath = '/opt/homebrew/bin/ffmpeg';
@@ -32,6 +34,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
   final bool isJpegRoundTrip;
   // 읽는 프레임 번호에 더하는 값 (프레임 시각 어긋남 재현용)
   final int frameOffset;
+  final String audioCondition;
   int readFrameCount = 0;
   int decodeMilliseconds = 0;
   Uint8List? _decodedFrames;
@@ -41,6 +44,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
     String videoPath, {
     bool isJpegRoundTrip = false,
     int frameOffset = 0,
+    String audioCondition = 'original',
   }) async {
     final _ProbeResult probe = await _probe(videoPath);
     return FfmpegSwingSource(
@@ -48,6 +52,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
       framesPerSecond: probe.framesPerSecond,
       isJpegRoundTrip: isJpegRoundTrip,
       frameOffset: frameOffset,
+      audioCondition: audioCondition,
     );
   }
 
@@ -178,6 +183,8 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
 
   @override
   Future<AudioSamples?> readAudioSamples() async {
+    // 트랙 없음 조건: 앱의 오디오 트랙 없음 경로와 같음
+    if (audioCondition == 'none') return null;
     final ProcessResult decoded = await Process.run(ffmpegPath, <String>[
       '-loglevel',
       'error',
@@ -188,6 +195,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
       '1',
       '-ar',
       '$audioSampleRate',
+      ..._conditionArguments(audioCondition),
       '-f',
       's16le',
       '-',
@@ -203,6 +211,14 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
     );
   }
 }
+
+/// 오디오 조건 > ffmpeg 필터 인자 (silent 무음 트랙, weak -30dB 약화)
+List<String> _conditionArguments(String audioCondition) =>
+    switch (audioCondition) {
+      'silent' => <String>['-af', 'volume=0'],
+      'weak' => <String>['-af', 'volume=-30dB,highpass=f=100'],
+      _ => <String>[],
+    };
 
 class _ProbeResult {
   const _ProbeResult({

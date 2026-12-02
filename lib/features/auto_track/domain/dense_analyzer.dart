@@ -27,7 +27,7 @@ class DenseAnalysisInput {
     required this.range,
     required this.referencePixels,
     required this.soundTransients,
-    required this.hasAudio,
+    required this.hasMeaningfulSoundCandidate,
     required this.settings,
     required this.videoDurationSeconds,
   });
@@ -36,7 +36,7 @@ class DenseAnalysisInput {
   final DenseRange range;
   final Uint8List referencePixels;
   final List<SoundTransient> soundTransients;
-  final bool hasAudio;
+  final bool hasMeaningfulSoundCandidate;
   final AnalysisSettings settings;
   final double videoDurationSeconds;
 }
@@ -131,7 +131,6 @@ abstract final class DenseAnalyzer {
     return ImpactCandidate(
       timeSeconds: impactTime,
       confidence: ImpactConfidenceScorer.scoreCandidate(
-        hasAudio: input.hasAudio,
         isAbrupt: departure.isAbrupt,
         trackScore: launch.trackScore,
         clickScore: clickScore,
@@ -145,7 +144,7 @@ abstract final class DenseAnalyzer {
       trackPoints: trajectory.trackPoints,
       draftPoints: trajectory.sanity?.points ?? const <TimedScreenPoint>[],
       isSlowMotionSuspected: launch.isLaunch && launch.judgement.isSuspected,
-      hasAudio: input.hasAudio,
+      hasMeaningfulSoundCandidate: input.hasMeaningfulSoundCandidate,
       clickScore: clickScore,
       screenSpeedDiametersPerSecond: _measureScreenSpeedDiameters(
         alignedFrames,
