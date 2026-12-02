@@ -1,8 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
-
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
@@ -190,7 +189,11 @@ class FileShotRepository implements ShotRepository {
       );
       return isExtracted && await File(thumbnailPath).exists();
     } catch (error) {
-      debugPrint('[shot library] thumbnail extract failed : $error');
+      AppLogger.warning(
+        'shot library thumbnail',
+        'extract failed',
+        error: error,
+      );
       return false;
     }
   }
@@ -206,7 +209,11 @@ class FileShotRepository implements ShotRepository {
         final File file = File(_toAbsolutePath(relativePath));
         if (await file.exists()) await file.delete();
       } on FileSystemException catch (error) {
-        debugPrint('[shot library] file delete failed : ${error.message}');
+        AppLogger.warning(
+          'shot library delete',
+          'file delete failed',
+          error: error.message,
+        );
       }
     }
   }

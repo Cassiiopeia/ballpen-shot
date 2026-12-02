@@ -30,6 +30,7 @@ class QueueFakeAutoTrackService extends AutoTrackService {
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
+    String videoFileName = 'unknown',
   }) async {
     final Completer<AutoTrackResult> pendingResult =
         Completer<AutoTrackResult>();

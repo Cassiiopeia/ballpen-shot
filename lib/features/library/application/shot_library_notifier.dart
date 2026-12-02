@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
@@ -91,8 +92,9 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
   ) async {
     try {
       _applyIndex(await change());
+      AppLogger.info('shot library $changeName', 'done');
     } catch (error) {
-      debugPrint('[shot library] $changeName failed : $error');
+      AppLogger.error('shot library $changeName', 'failed', error: error);
     }
   }
 

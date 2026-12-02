@@ -13,7 +13,7 @@ const List<String> _innerLayerFolders = <String>[
 final RegExp _presentationImport = RegExp(r'/presentation/');
 
 // 계층 규칙: 기능 간 의존은 아래 목록의 방향만 허용 (순환 금지)
-// trajectory <- auto_track / library <- analysis_queue / editor <- home
+// trajectory <- auto_track / library <- analysis_queue / editor / settings <- home
 const Map<String, Set<String>> _allowedFeatureDependencies =
     <String, Set<String>>{
       'trajectory': <String>{},
@@ -21,7 +21,14 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
       'library': <String>{'trajectory'},
       'analysis_queue': <String>{'auto_track'},
       'editor': <String>{'auto_track', 'library', 'trajectory'},
-      'home': <String>{'analysis_queue', 'editor', 'library', 'trajectory'},
+      'settings': <String>{},
+      'home': <String>{
+        'analysis_queue',
+        'editor',
+        'library',
+        'settings',
+        'trajectory',
+      },
     };
 final RegExp _featureImportPath = RegExp(r'features/([a-z_]+)/');
 

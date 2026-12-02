@@ -17,6 +17,7 @@ class ShotLibraryHeader extends StatelessWidget {
     required this.selectedShotCount,
     required this.onSelectPressed,
     required this.onCancelSelectionPressed,
+    this.trailing = const SizedBox.shrink(),
   });
 
   final ShotFilter filter;
@@ -25,6 +26,8 @@ class ShotLibraryHeader extends StatelessWidget {
   final int selectedShotCount;
   final VoidCallback onSelectPressed;
   final VoidCallback onCancelSelectionPressed;
+  // 선택 모드가 아닐 때 "선택" 앞에 놓는 위젯 (설정 버튼 등)
+  final Widget trailing;
 
   static const String _title = '보관함';
   static const String _selectLabel = '선택';
@@ -62,6 +65,7 @@ class ShotLibraryHeader extends StatelessWidget {
                     title: _title,
                     actionLabel: _selectLabel,
                     onActionPressed: onSelectPressed,
+                    leadingAction: trailing,
                   ),
           ),
           const SizedBox(height: BsSpacing.sm),
@@ -91,6 +95,7 @@ class ShotLibraryHeader extends StatelessWidget {
     required String title,
     required String actionLabel,
     required VoidCallback onActionPressed,
+    Widget leadingAction = const SizedBox.shrink(),
   }) {
     return Row(
       key: key,
@@ -103,6 +108,7 @@ class ShotLibraryHeader extends StatelessWidget {
             style: BsTypography.title,
           ),
         ),
+        leadingAction,
         BsPillButton(
           label: actionLabel,
           isCompact: true,
