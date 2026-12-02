@@ -2,8 +2,26 @@ import 'package:flutter/painting.dart';
 
 import 'bs_colors.dart';
 
-/// 글자 토큰: 크기 6단계, 기본 색 textPrimary
+/// 글자 토큰: 크기 8단계, 기본 색 textPrimary
 abstract final class BsTypography {
+  // 홈 큰 문구
+  static const TextStyle display = TextStyle(
+    fontSize: 34,
+    height: 1.15,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -1,
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
+  // 화면 큰 제목 (보관함·설정)
+  static const TextStyle largeTitle = TextStyle(
+    fontSize: 30,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.6,
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
   static const TextStyle title = TextStyle(
     fontSize: 28,
     height: 1.2,

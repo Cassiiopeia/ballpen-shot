@@ -1,9 +1,11 @@
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_surface.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_glass.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_surface.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -32,16 +34,16 @@ void main() {
     expect(BsColors.trajectoryPalette.toSet(), hasLength(10));
   });
 
-  testWidgets('BsGlassPanel: 자식 렌더', (WidgetTester tester) async {
+  testWidgets('BsPanel: 자식 렌더', (WidgetTester tester) async {
     await pumpComponent(
       tester,
-      const BsGlassPanel(
+      const BsPanel(
         padding: EdgeInsets.all(BsSpacing.md),
         child: Text('패널'),
       ),
     );
     expect(find.text('패널'), findsOneWidget);
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(BsSurface), findsOneWidget);
   });
 
   testWidgets('BsToolButton: 탭 콜백, 60x60, 선택 Semantics', (
@@ -171,7 +173,7 @@ void main() {
     semanticsHandle.dispose();
   });
 
-  testWidgets('BsIconButton: 탭 콜백, 터치 대상 44 이상, 유리 바탕 선택', (
+  testWidgets('BsIconButton: 탭 콜백, 터치 대상 44 이상, 반투명 바탕 선택', (
     WidgetTester tester,
   ) async {
     final SemanticsHandle semanticsHandle = tester.ensureSemantics();
@@ -184,7 +186,7 @@ void main() {
         onPressed: () => pressedCount++,
       ),
     );
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(BsSurface), findsOneWidget);
     final Size buttonSize = tester.getSize(find.byType(BsIconButton));
     expect(buttonSize.width, greaterThanOrEqualTo(BsSizes.touchTarget));
     expect(buttonSize.height, greaterThanOrEqualTo(BsSizes.touchTarget));
@@ -201,7 +203,7 @@ void main() {
       BsIconButton(
         icon: Icons.close,
         semanticLabel: '닫기',
-        hasGlassBackground: false,
+        hasBackground: false,
         onPressed: () {},
       ),
     );
@@ -310,7 +312,7 @@ void main() {
     });
   });
 
-  testWidgets('BsGlassSurface: 둥근 사각형·원, 라이트 스타일, 그림자 없음', (
+  testWidgets('BsSurface: 둥근 사각형·원, 영상 위 스타일, glow, 블러 없음', (
     WidgetTester tester,
   ) async {
     await pumpComponent(
@@ -318,24 +320,47 @@ void main() {
       const Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          BsGlassSurface(child: SizedBox(width: 80, height: 40)),
-          BsGlassSurface(
-            isCircle: true,
-            hasShadow: false,
-            child: SizedBox.square(dimension: 40),
-          ),
-          BsGlassSurface(
-            style: BsGlassStyle.light,
+          BsSurface(child: SizedBox(width: 80, height: 40)),
+          BsSurface(isCircle: true, child: SizedBox.square(dimension: 40)),
+          BsSurface(
+            style: BsSurfaceStyle.videoOverlay,
+            glow: BsGlow.primaryButton,
             child: SizedBox(width: 80, height: 40),
           ),
         ],
       ),
     );
-    expect(find.byType(BackdropFilter), findsNWidgets(3));
+    expect(find.byType(BackdropFilter), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('showBsBottomSheet: 유리 패널 안에 내용 표시', (WidgetTester tester) async {
+  testWidgets('BsSegmentedControl: 모든 값 표시, 누르면 바로 선택값 전달', (
+    WidgetTester tester,
+  ) async {
+    int selectedValue = 1;
+    await pumpComponent(
+      tester,
+      StatefulBuilder(
+        builder: (BuildContext context, StateSetter setState) =>
+            BsSegmentedControl<int>(
+              options: const <BsSegmentOption<int>>[
+                BsSegmentOption<int>(label: '0.5배', value: 0),
+                BsSegmentOption<int>(label: '1배', value: 1),
+                BsSegmentOption<int>(label: '2배', value: 2),
+              ],
+              selectedValue: selectedValue,
+              onChanged: (int value) => setState(() => selectedValue = value),
+            ),
+      ),
+    );
+    expect(find.text('0.5배'), findsOneWidget);
+    expect(find.text('2배'), findsOneWidget);
+    await tester.tap(find.text('2배'));
+    await tester.pumpAndSettle();
+    expect(selectedValue, 2);
+  });
+
+  testWidgets('showBsBottomSheet: 단색 패널 안에 내용 표시', (WidgetTester tester) async {
     await pumpComponent(
       tester,
       Builder(
@@ -351,7 +376,7 @@ void main() {
     await tester.tap(find.text('열기'));
     await tester.pumpAndSettle();
     expect(find.text('시트 내용'), findsOneWidget);
-    expect(find.byType(BsGlassPanel), findsOneWidget);
+    expect(find.byType(BsPanel), findsOneWidget);
   });
 
   testWidgets('showBsConfirmDialog: 선택 본문 표시, 확인은 true', (

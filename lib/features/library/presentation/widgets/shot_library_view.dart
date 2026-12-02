@@ -183,13 +183,14 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
 
   Widget _buildDateGroupGrid(ShotLibraryState library, ShotDateGroup group) {
     final String dateLabel = _libraryService.formatDateHeader(group.date);
+    // 가장자리까지 채운 격자, 칸 사이 2px
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
+      padding: EdgeInsets.zero,
       sliver: SliverGrid.builder(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: _columnCount,
-          mainAxisSpacing: BsSpacing.sm,
-          crossAxisSpacing: BsSpacing.sm,
+          mainAxisSpacing: BsSpacing.xxs,
+          crossAxisSpacing: BsSpacing.xxs,
           childAspectRatio: _tileAspectRatio,
         ),
         itemCount: group.shots.length,

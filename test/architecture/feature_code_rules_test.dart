@@ -55,7 +55,7 @@ final List<_ForbiddenPattern> _featureForbiddenPatterns = <_ForbiddenPattern>[
   ),
   _ForbiddenPattern('ListTile( (BsOptionTile 사용)', RegExp(r'ListTile\(')),
   _ForbiddenPattern(
-    '유리 효과 직접 구현 BackdropFilter( (BsGlassSurface 사용)',
+    '블러 직접 구현 BackdropFilter( (블러는 쓰지 않는 스타일)',
     RegExp(r'BackdropFilter\('),
   ),
   _ForbiddenPattern('그림자 직접 사용 BoxShadow(', RegExp(r'BoxShadow\(')),

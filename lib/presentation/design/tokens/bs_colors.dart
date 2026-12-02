@@ -1,34 +1,33 @@
 import 'dart:ui';
 
-/// 색 토큰: 다크 고정 화면색, 유리 패널, 선택 상태, 궤적 팔레트
+/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트
 abstract final class BsColors {
-  // 바탕 (녹색 기운의 검정)
-  static const Color background = Color(0xff070b08);
-  static const Color surface = Color(0xff101612);
-  static const Color surfaceRaised = Color(0xff19211b);
+  // 바탕 (순수 검정) + 면 2단계 (단색)
+  static const Color background = Color(0xff000000);
+  static const Color surface = Color(0xff0d0d0d);
+  static const Color surfaceRaised = Color(0xff161616);
 
-  // 유리 면의 채움·테두리·그림자는 BsGlassStyle이 원본 (bs_glass.dart)
-  // 유리 위 얇은 구분선, 유리 패널 안 타일 바탕
-  static const Color glassBorder = Color(0x2effffff);
-  static const Color tileFill = Color(0x14ffffff);
+  // 구분선: 흰색 9% (면 테두리, 목록 구분)
+  static const Color separatorLine = Color(0x17ffffff);
+  // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)
+  static const Color videoOverlayFill = Color(0x8c000000);
 
-  // 글자
-  static const Color textPrimary = Color(0xfff4f7f2);
-  static const Color textSecondary = Color(0xffa4aea6);
-  static const Color textDisabled = Color(0xff5c665e);
+  // 글자: 흰색 > 회색 > 어두운 회색
+  static const Color textPrimary = Color(0xfff5f5f5);
+  static const Color textSecondary = Color(0xff8a8a8a);
+  static const Color textDisabled = Color(0xff555555);
 
-  // 강조와 상태
-  static const Color accent = Color(0xffbbf777);
-  static const Color onAccent = Color(0xff0d1a05);
+  // 강조(흰색 단색)와 상태
+  static const Color accent = Color(0xffffffff);
+  static const Color onAccent = Color(0xff000000);
   static const Color danger = Color(0xffff5a5f);
   static const Color onDanger = Color(0xffffffff);
   static const Color scrim = Color(0x99000000);
   static const Color transparent = Color(0x00000000);
 
-  // 선택 상태 (밝은 바탕 + 어두운 글자)
-  static const Color selectedFill = Color(0xf2ffffff);
-  static const Color onSelected = Color(0xff0b100c);
+  // 선택 상태: 흰 글자 + 가는 고리 (꽉 찬 흰 타일 없음)
   static const Color selectionRing = Color(0xffffffff);
+  static const Color selectionRingSoft = Color(0x66ffffff);
 
   // 스크러버 트랙
   static const Color trackInactive = Color(0x47ffffff);

@@ -8,7 +8,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/effect_option_
 import 'package:ballpen_shot/features/editor/presentation/widgets/line_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/preset_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/video_option_panel.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -52,7 +52,7 @@ class EditorOptionBand extends ConsumerWidget {
         right: BsSpacing.screenEdge,
         bottom: BsSpacing.sm,
       ),
-      child: BsGlassPanel(
+      child: BsPanel(
         child: SizedBox(
           height: BsSizes.optionBandHeight,
           child: AnimatedSwitcher(

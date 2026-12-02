@@ -34,8 +34,6 @@ abstract final class BsSizes {
   // 칸 딱지 안 아이콘·진행 원 한 변
   static const double tileBadgeIcon = 12;
   static const double borderWidth = 1;
-  // 유리 상단 반사광이 퍼지는 높이 비율 (면 높이 대비)
-  static const double glassSheenExtent = 0.28;
 
   // 점 손잡이: 테두리 굵기, 드래그 중 확대 링 반지름
   static const double handleStrokeWidth = 2;

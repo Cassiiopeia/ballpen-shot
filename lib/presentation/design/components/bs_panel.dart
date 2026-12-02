@@ -1,27 +1,27 @@
 import 'package:flutter/widgets.dart';
 
-import '../tokens/bs_glass.dart';
 import '../tokens/bs_radius.dart';
-import 'bs_glass_surface.dart';
+import '../tokens/bs_surface_style.dart';
+import 'bs_surface.dart';
 
-/// 유리 패널: BsGlassSurface + 안쪽 여백
-class BsGlassPanel extends StatelessWidget {
-  const BsGlassPanel({
+/// 패널: BsSurface + 안쪽 여백
+class BsPanel extends StatelessWidget {
+  const BsPanel({
     super.key,
     required this.child,
     this.padding,
-    this.radius = BsRadius.xl,
-    this.style = BsGlassStyle.dark,
+    this.radius = BsRadius.lg,
+    this.style = BsSurfaceStyle.panel,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final double radius;
-  final BsGlassStyle style;
+  final BsSurfaceStyle style;
 
   @override
   Widget build(BuildContext context) {
-    return BsGlassSurface(
+    return BsSurface(
       radius: radius,
       style: style,
       child: Padding(padding: padding ?? EdgeInsets.zero, child: child),

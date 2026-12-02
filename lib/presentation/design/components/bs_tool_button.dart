@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
+import '../tokens/bs_glow.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
-import 'bs_glass_surface.dart';
 import 'bs_pressable.dart';
 
-/// 도구 줄 버튼: 60x60 유리 버튼, 아이콘 위 라벨 아래, 선택 시 밝은 바탕
+/// 도구 줄 버튼: 60x60 단색 면, 아이콘 위 라벨 아래, 선택 시 흰 글자 + 가는 흰 고리 + glow
 class BsToolButton extends StatelessWidget {
   const BsToolButton({
     super.key,
@@ -25,46 +25,41 @@ class BsToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius borderRadius = BorderRadius.circular(BsRadius.lg);
+    final Color foreground = isSelected
+        ? BsColors.textPrimary
+        : BsColors.textSecondary;
     return BsPressable(
       semanticLabel: label,
       isSelected: isSelected,
       onPressed: onPressed,
-      child: BsGlassSurface(
-        radius: BsRadius.lg,
-        hasShadow: false,
-        child: AnimatedContainer(
-          duration: BsMotion.normal,
-          curve: BsMotion.curve,
-          width: BsSizes.toolButton,
-          height: BsSizes.toolButton,
-          // 선택 시 유리 위에 밝은 바탕을 덮음
-          decoration: BoxDecoration(
-            color: isSelected ? BsColors.selectedFill : BsColors.transparent,
-            borderRadius: borderRadius,
+      child: AnimatedContainer(
+        duration: BsMotion.normal,
+        curve: BsMotion.curve,
+        width: BsSizes.toolButton,
+        height: BsSizes.toolButton,
+        decoration: BoxDecoration(
+          color: BsColors.surfaceRaised,
+          borderRadius: BorderRadius.circular(BsRadius.lg),
+          border: Border.all(
+            color: isSelected
+                ? BsColors.selectionRingSoft
+                : BsColors.separatorLine,
+            width: BsSizes.borderWidth,
           ),
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(
-              end: isSelected ? BsColors.onSelected : BsColors.textPrimary,
+          boxShadow: isSelected ? BsGlow.selectionRing : const <BoxShadow>[],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(icon, size: BsSizes.icon, color: foreground),
+            const SizedBox(height: BsSpacing.xxs),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BsTypography.caption.copyWith(color: foreground),
             ),
-            duration: BsMotion.normal,
-            curve: BsMotion.curve,
-            builder: (BuildContext context, Color? foreground, _) {
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Icon(icon, size: BsSizes.icon, color: foreground),
-                  const SizedBox(height: BsSpacing.xxs),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BsTypography.caption.copyWith(color: foreground),
-                  ),
-                ],
-              );
-            },
-          ),
+          ],
         ),
       ),
     );
