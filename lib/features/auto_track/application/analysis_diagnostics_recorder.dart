@@ -2,6 +2,7 @@ import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 
 /// 분석 한 번의 내부 판단값 수집: 영상 메타, 소리, 거친 탐색, 구간 읽기 이상, 후보별 점수·판정, 단계 시간
 /// 끝나면 한 묶음 텍스트로 DiagnosticSummaryLog에 기록 (영상 파일 이름은 넣고, 폴더 경로·영상 내용은 넣지 않음)
@@ -69,8 +70,18 @@ class AnalysisDiagnosticsRecorder {
       ' trackPoints=${candidate.trackPoints.length}'
       ' draftPoints=${candidate.draftPoints.length}'
       ' slowMotion=${candidate.isSlowMotionSuspected}'
+      ' ${_describeSanity(candidate.trajectorySanity)}'
       ' > $decision',
     );
+  }
+
+  /// 궤적 건전성: 검사 안 함 none, 이상 없음 ok, 이상 있음 보정 점 수·강등 사유
+  static String _describeSanity(TrajectorySanityReport? report) {
+    if (report == null) return 'sanity=none';
+    if (!report.hasIssue) return 'sanity=ok';
+    return 'sanity=corrected:${report.correctedPointCount}'
+        ' demotion:${report.demotionReason ?? 'none'}'
+        ' issues:[${report.issueDescriptions.join(' ; ')}]';
   }
 
   /// 성공 종료: 단계별 소요 시간 포함, 요약 기록

@@ -18,6 +18,7 @@ import 'moving_blob_detector.dart';
 import 'rest_ball.dart';
 import 'slow_motion_judge.dart';
 import 'trajectory_draft_builder.dart';
+import 'trajectory_sanity_checker.dart';
 
 /// 촘촘한 탐색 입력: 한 구간의 전 프레임과 거친 탐색에서 넘어온 값
 class DenseAnalysisInput {
@@ -179,8 +180,8 @@ abstract final class DenseAnalyzer {
       for (final LaunchTrackPoint point in track)
         toScreenPoint(point.centerX, point.centerY, point.frameIndex),
     ];
-    final List<TimedScreenPoint> draftPoints = condition != null
-        ? TrajectoryDraftBuilder.build(
+    final TrajectorySanityReport? trajectorySanity = condition != null
+        ? TrajectoryDraftBuilder.buildWithSanity(
             motion: motion!,
             condition: condition,
             ballPoint: ballPoint,
@@ -189,9 +190,12 @@ abstract final class DenseAnalyzer {
             frameHeight: frameHeight,
             videoDurationSeconds: input.videoDurationSeconds,
             frameSeconds: settings.frameSeconds,
+            ballDiameterPixels: restBall.diameter,
             timeScale: timeScale!,
           )
-        : const <TimedScreenPoint>[];
+        : null;
+    final List<TimedScreenPoint> draftPoints =
+        trajectorySanity?.points ?? const <TimedScreenPoint>[];
     return ImpactCandidate(
       timeSeconds: impactTime,
       confidence: ImpactConfidenceScorer.scoreCandidate(
@@ -216,6 +220,7 @@ abstract final class DenseAnalyzer {
       launchElevationDegrees: condition?.elevationDegrees,
       backspinRpm: condition?.backspinRpm,
       clubCategory: condition?.clubCategory,
+      trajectorySanity: trajectorySanity,
     );
   }
 
