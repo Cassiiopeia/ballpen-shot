@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ink_bru
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_streak_brush.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
-/// 궤적 선 그리기: 그림자 > 글로우 > 가장자리 > 본선(질감) > 밝은 심지 > 속도 잔상 > 공 표식
+/// 궤적 선 그리기: 그림자 > 글로우 > 본선(질감) > 밝은 심지 > 속도 잔상 > 공 표식
 /// 지면 페이드는 층마다 닫기 전에 같은 출발 구간을 지움 (그림자·글로우도 같은 페이드)
 /// 효과는 층(saveLayer) 단위 블러 1회, Paint와 필터는 굵기가 바뀔 때만 갱신
 class TrajectoryStrokeRenderer {
@@ -212,7 +212,7 @@ class TrajectoryStrokeRenderer {
     canvas.restore();
   }
 
-  /// 가장자리, 본선과 밝은 심지: 반투명 질감, 반투명 가장자리, 지면 페이드는 층 안에서 그림
+  /// 본선과 밝은 심지: 반투명 질감, 지면 페이드는 층 안에서 그림
   /// 분필은 층 안에서 구멍을 지움, 글로우가 있으면 밝은 심지를 위에 덮음
   void _drawCore(
     Canvas canvas,
@@ -231,7 +231,6 @@ class TrajectoryStrokeRenderer {
         isTranslucentTexture ? _coreLayerPaint : _opaqueLayerPaint,
       );
     }
-    _inkBrush.drawEdge(canvas, visiblePath, strokeWidthPixels: inkWidthPixels);
     _inkBrush.draw(
       canvas,
       visiblePath,
@@ -267,9 +266,7 @@ class TrajectoryStrokeRenderer {
       _inkBrush.finishLayer(
         canvas,
         visiblePath,
-        drawnWidthPixels: _inkBrush.hasEdge
-            ? TrajectoryInkBrush.edgeOuterWidthOf(inkWidthPixels)
-            : inkWidthPixels,
+        drawnWidthPixels: inkWidthPixels,
       );
       canvas.restore();
     }

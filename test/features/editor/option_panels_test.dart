@@ -140,7 +140,8 @@ void main() {
     ).style;
     expect(style.glowLevel, TrajectoryEffectLevel.soft);
     expect(style.shadowLevel, TrajectoryEffectLevel.soft);
-    expect(style.hasEdge, isFalse);
+    // 기본이 꺼짐이라 타일을 누르면 켜짐 (타일 제거는 #79 범위)
+    expect(style.hasEdge, isTrue);
     expect(style.isGroundFadeEnabled, isFalse);
     expect(style.isFadeOutEnabled, isTrue);
     expect(style.hasBallMarker, isTrue);

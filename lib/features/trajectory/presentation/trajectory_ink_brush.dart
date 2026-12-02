@@ -5,28 +5,26 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_depth.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_chalk_texture.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ground_fade_mask.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ink_colors.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_peak_color_paths.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
 /// 잉크 색조: base 스타일 색, brightCore 흰색을 섞은 심지, shadow 그림자 검정
 enum TrajectoryInkTone { base, brightCore, shadow }
 
-/// 잉크 붓: 보이는 구간을 스타일의 색, 굵기 변화, 원근, 가장자리, 선 끝 모양으로 그림
+/// 잉크 붓: 보이는 구간을 스타일의 색, 굵기 변화, 원근, 선 끝 모양으로 그림
 /// 굵기와 색이 일정하면 Path 한 번, 구간별로 다르면 선분을 겹쳐 이음매 제거
 /// 지면 페이드는 층을 닫기 전 finishLayer에서 출발 구간을 지워 적용
 class TrajectoryInkBrush {
   TrajectoryInkBrush(this.style)
-    : _baseColors = _buildColorSteps(style),
-      _brightCoreColors = _buildColorSteps(
+    : _baseColors = TrajectoryInkColors.buildSteps(style),
+      _brightCoreColors = TrajectoryInkColors.buildSteps(
         style,
         whiteMixRatio: style.glowLevel == TrajectoryEffectLevel.strong
             ? _strongBrightCoreWhiteMixRatio
             : _softBrightCoreWhiteMixRatio,
       ),
-      _shadowColors = _buildColorSteps(style, isShadow: true);
-
-  // 경로 진행률을 나누는 색 단계 수 (그라데이션)
-  static const int _colorStepCount = 64;
+      _shadowColors = TrajectoryInkColors.buildSteps(style, isShadow: true);
 
   // 밝은 심지에 섞는 흰색 비율: 글로우 strong, soft
   static const double _strongBrightCoreWhiteMixRatio = 0.72;
@@ -38,19 +36,8 @@ class TrajectoryInkBrush {
   // 원근으로 가늘어진 선의 최소 굵기 (논리 픽셀)
   static const double _minimumDepthWidthPixels = 1.2;
 
-  // 가장자리 한쪽 폭: 본선 굵기 대비 배율, 최소 (논리 픽셀), 검정 불투명도
-  static const double _edgeWidthRatio = 0.07;
-  static const double _minimumEdgeWidthPixels = 0.75;
-  static const double _edgeOpacity = 0.22;
-
   // 한 번에 그리는 선분 수 상한 (넘으면 표본을 건너뛰어 이음)
   static const int _maximumSegmentCount = 160;
-
-  static const Color _white = Color.from(alpha: 1, red: 1, green: 1, blue: 1);
-  static const Color _black = Color.from(alpha: 1, red: 0, green: 0, blue: 0);
-  static final List<Color> _edgeColors = <Color>[
-    _black.withValues(alpha: _edgeOpacity),
-  ];
 
   final TrajectoryStyle style;
 
@@ -71,9 +58,6 @@ class TrajectoryInkBrush {
   bool get _hasGroundFade =>
       style.isGroundFadeEnabled && style.texture != TrajectoryTexture.chalk;
 
-  // 가장자리 대상: 볼펜 질감만
-  bool get hasEdge => style.hasEdge && style.texture == TrajectoryTexture.solid;
-
   // 굵기와 색이 경로 전체에서 일정한지 여부
   bool get isUniform =>
       style.lineEnd == TrajectoryLineEnd.round &&
@@ -81,18 +65,13 @@ class TrajectoryInkBrush {
       style.texture != TrajectoryTexture.chalk &&
       !_hasDepth;
 
-  /// 지면 페이드(출발 구간 지우기)나 반투명 가장자리 선분 때문에 별도 층이 필요한지 여부
+  /// 지면 페이드(출발 구간 지우기) 때문에 별도 층이 필요한지 여부
   bool shouldDrawInSeparateLayer(TrajectoryVisiblePath visiblePath) =>
-      _isGroundFadeVisible(visiblePath) || (hasEdge && !isUniform);
+      _isGroundFadeVisible(visiblePath);
 
   /// 경로 진행률(0..1) > 그 위치의 스타일 색 (불투명)
   Color colorAt(double pathProgress) =>
-      _pickColor(_baseColors, pathProgress.clamp(0.0, 1.0));
-
-  /// 본선 굵기 > 가장자리를 더한 바깥 굵기 (양쪽 테두리 포함)
-  static double edgeOuterWidthOf(double inkWidthPixels) =>
-      inkWidthPixels +
-      2 * math.max(_minimumEdgeWidthPixels, inkWidthPixels * _edgeWidthRatio);
+      TrajectoryInkColors.pick(_baseColors, pathProgress.clamp(0.0, 1.0));
 
   /// 원근을 반영한 굵기 (최소 굵기 보장, 원래 굵기보다 굵어지지 않음)
   /// 지면 페이드가 있으면 선이 불투명해지는 지점부터 가늘어짐 (페이드 구간은 출발 굵기)
@@ -194,35 +173,6 @@ class TrajectoryInkBrush {
     }
   }
 
-  /// 가장자리: 본선 아래 같은 경로를 조금 더 굵게 반투명 검정으로 (본선보다 먼저 호출)
-  /// 선분은 src 합성이라 겹친 부분이 진해지지 않음 (구슬 이음매 없음, 층 안에서만)
-  void drawEdge(
-    Canvas canvas,
-    TrajectoryVisiblePath visiblePath, {
-    required double strokeWidthPixels,
-  }) {
-    if (!hasEdge) {
-      return;
-    }
-    _inkPaint.strokeCap = StrokeCap.round;
-    if (isUniform) {
-      _drawUniformPath(
-        canvas,
-        visiblePath,
-        edgeOuterWidthOf(strokeWidthPixels),
-        _edgeColors.first,
-      );
-      return;
-    }
-    _drawVaryingSegments(
-      canvas,
-      visiblePath,
-      strokeWidthPixels,
-      _edgeColors,
-      isEdge: true,
-    );
-  }
-
   /// 층 마무리: 지면 페이드 구간을 경로를 따라 지움 (층을 닫기 직전에 호출)
   /// drawnWidthPixels는 이 층에 그린 가장 굵은 선
   void finishLayer(
@@ -256,14 +206,12 @@ class TrajectoryInkBrush {
   }
 
   /// 선분마다 굵기와 색을 정해 그림 (끝 모양이 겹쳐 이음매가 보이지 않음)
-  /// isEdge: 굵기에 가장자리를 더하고 src 합성 (반투명 겹침이 쌓이지 않음)
   void _drawVaryingSegments(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath,
     double strokeWidthPixels,
-    List<Color> colors, {
-    bool isEdge = false,
-  }) {
+    List<Color> colors,
+  ) {
     final points = visiblePath.points;
     final sampleIndexes = visiblePath.sampleIndexes;
     final lastPointIndex = points.length - 1;
@@ -271,7 +219,7 @@ class TrajectoryInkBrush {
       1,
       (lastPointIndex / _maximumSegmentCount).ceil(),
     );
-    _inkPaint.blendMode = isEdge ? BlendMode.src : BlendMode.srcOver;
+    _inkPaint.blendMode = BlendMode.srcOver;
 
     for (
       var pointIndex = 0;
@@ -295,8 +243,8 @@ class TrajectoryInkBrush {
         segmentEndSampleIndex,
       );
       _inkPaint
-        ..color = _pickColor(colors, segmentMiddleProgress)
-        ..strokeWidth = isEdge ? edgeOuterWidthOf(widthPixels) : widthPixels;
+        ..color = TrajectoryInkColors.pick(colors, segmentMiddleProgress)
+        ..strokeWidth = widthPixels;
       canvas.drawLine(
         points[pointIndex],
         points[segmentEndPointIndex],
@@ -333,31 +281,5 @@ class TrajectoryInkBrush {
       );
     }
     return widthPixels;
-  }
-
-  static Color _pickColor(List<Color> colors, double pathProgress) =>
-      colors[(pathProgress * (colors.length - 1)).round()];
-
-  /// 진행률별 색 표: 스타일 색(단색, 그라데이션)에 흰색 섞기, 단색이면 1단계
-  static List<Color> _buildColorSteps(
-    TrajectoryStyle style, {
-    double whiteMixRatio = 0,
-    bool isShadow = false,
-  }) {
-    final gradientEndColor = isShadow ? null : style.gradientEndColor;
-    final stepCount = gradientEndColor == null ? 1 : _colorStepCount;
-    return List<Color>.generate(stepCount, (stepIndex) {
-      final pathProgress = stepCount == 1 ? 0.0 : stepIndex / (stepCount - 1);
-      if (isShadow) {
-        return _black;
-      }
-      return Color.lerp(
-        gradientEndColor == null
-            ? style.color
-            : Color.lerp(style.color, gradientEndColor, pathProgress),
-        _white,
-        whiteMixRatio,
-      )!;
-    }, growable: false);
   }
 }
