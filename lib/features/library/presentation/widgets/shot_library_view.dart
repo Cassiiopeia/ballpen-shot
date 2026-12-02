@@ -239,7 +239,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
         Expanded(
           child: BsPillButton(
             label: BsLabels.saveVideo,
-            icon: Icons.ios_share_rounded,
+            icon: Icons.download_rounded,
             isExpanded: true,
             onPressed: _selectedShotIds.length == 1
                 ? () => _onExportPressed(shots)

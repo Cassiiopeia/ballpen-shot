@@ -207,7 +207,7 @@ void main() {
       expect(readState().selectedFlightIndex, 1);
     });
 
-    test('자동으로 되돌리기: 자동 감지 타구만, 바뀐 뒤에만, 되돌리기 한 번으로 취소', () {
+    test('자동 결과로 복원: 자동 감지 타구만, 바뀐 뒤에만, 되돌리기 한 번으로 취소', () {
       final BallFlight autoFlight = _createFlight(2);
       notifier.addFlights(<BallFlight>[autoFlight]);
       expect(notifier.autoBaseline.of(readState().selectedFlight!), isNotNull);
@@ -298,7 +298,7 @@ void main() {
         _createFlight(3),
       ]);
       editorNotifier.removeSelectedFlight();
-      noticeNotifier.showRemoved('타구 1을 지웠어요');
+      noticeNotifier.showRemoved('타구 1을 삭제했어요');
       expect(container.read(editorNoticeProvider)?.isUndoable, isTrue);
 
       noticeNotifier.undoRemoval();
@@ -306,7 +306,7 @@ void main() {
       expect(container.read(editorNoticeProvider), isNull);
 
       editorNotifier.removeSelectedFlight();
-      noticeNotifier.showRemoved('타구 1을 지웠어요');
+      noticeNotifier.showRemoved('타구 1을 삭제했어요');
       // 지운 뒤 다른 편집(점 추가) > 알림 내림
       editorNotifier.addOrReplacePoint(
         const Duration(seconds: 9),

@@ -19,6 +19,7 @@ Future<FakeEditorPlayback> pumpEditorLayout(
   VoidCallback? onDonePressed,
   VoidCallback? onExportPressed,
   List<Override> overrides = const <Override>[],
+  double textScaleFactor = 1,
 }) async {
   tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
@@ -31,7 +32,10 @@ Future<FakeEditorPlayback> pumpEditorLayout(
         theme: buildBsTheme(),
         // 맥동 애니메이션을 꺼 pumpAndSettle이 끝나게 함 (시스템 '동작 줄이기'와 같은 경로)
         builder: (BuildContext context, Widget? child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: true,
+            textScaler: TextScaler.linear(textScaleFactor),
+          ),
           child: child!,
         ),
         home: Scaffold(

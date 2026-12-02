@@ -243,7 +243,7 @@ void main() {
       readEditorState(tester).flights.single.impactTime,
       const Duration(seconds: 3),
     );
-    expect(find.text('타구 1을 지웠어요'), findsOneWidget);
+    expect(find.text('타구 1을 삭제했어요'), findsOneWidget);
     expect(find.text('되돌리기'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
 
@@ -251,17 +251,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(readEditorState(tester).flights, hasLength(2));
     expect(readEditorState(tester).selectedFlightIndex, 0);
-    expect(find.text('타구 1을 지웠어요'), findsNothing);
+    expect(find.text('타구 1을 삭제했어요'), findsNothing);
 
     // 다시 지우고 4초를 넘기면 알림이 사라짐 (타구는 그대로 지워진 채)
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();
-    expect(find.text('타구 1을 지웠어요'), findsOneWidget);
+    expect(find.text('타구 1을 삭제했어요'), findsOneWidget);
     await tester.pump(
       EditorNoticeNotifier.noticeDuration + const Duration(milliseconds: 100),
     );
     await tester.pumpAndSettle();
-    expect(find.text('타구 1을 지웠어요'), findsNothing);
+    expect(find.text('타구 1을 삭제했어요'), findsNothing);
     expect(readEditorState(tester).flights, hasLength(1));
   });
 
@@ -278,7 +278,7 @@ void main() {
     await tester.longPressAt(firstHandle);
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, hasLength(1));
-    expect(find.text('점 1을 지웠어요'), findsOneWidget);
+    expect(find.text('점 1을 삭제했어요'), findsOneWidget);
 
     await tester.tap(find.text('되돌리기'));
     await tester.pumpAndSettle();
@@ -333,22 +333,22 @@ void main() {
     expect(find.text('타구 2 · 0:03'), findsOneWidget);
   });
 
-  testWidgets('자동으로 되돌리기: 자동 타구에서 점을 바꾼 뒤에만 눌림, 누르면 원래 점으로', (
+  testWidgets('자동 결과로 복원: 자동 타구에서 점을 바꾼 뒤에만 눌림, 누르면 원래 점으로', (
     WidgetTester tester,
   ) async {
     await _pumpTwoFlights(tester);
     await _tapFirstFlight(tester);
     final List<TrajectoryPoint> originalPoints = readEditorState(tester).points;
-    expect(find.text('자동으로 되돌리기'), findsOneWidget);
+    expect(find.text('자동 결과로 복원'), findsOneWidget);
     // 바꾼 곳이 없으면 눌러도 변화 없음
-    await tester.tap(find.text('자동으로 되돌리기'));
+    await tester.tap(find.text('자동 결과로 복원'));
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, originalPoints);
 
     readEditorContainer(tester).read(editorProvider.notifier).removePoint(0);
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, hasLength(1));
-    await tester.tap(find.text('자동으로 되돌리기'));
+    await tester.tap(find.text('자동 결과로 복원'));
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, originalPoints);
   });
@@ -366,11 +366,11 @@ void main() {
 
   for (final Size screenSize in const <Size>[Size(375, 667), Size(320, 568)]) {
     testWidgets(
-      '${screenSize.width.round()}x${screenSize.height.round()}: 동작 줄 넘침 없음 (타구 여럿 + 자동으로 되돌리기)',
+      '${screenSize.width.round()}x${screenSize.height.round()}: 동작 줄 넘침 없음 (타구 여럿 + 자동 결과로 복원)',
       (WidgetTester tester) async {
         await _pumpTwoFlights(tester, screenSize: screenSize);
         await _tapFirstFlight(tester);
-        expect(find.text('자동으로 되돌리기'), findsOneWidget);
+        expect(find.text('자동 결과로 복원'), findsOneWidget);
         expect(find.text('이 타구로 이동'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

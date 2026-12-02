@@ -67,7 +67,7 @@ void main() {
     expect(find.text('삭제'), findsOneWidget);
     expect(find.text('이 타구로 이동'), findsOneWidget);
     // 직접 찍은 타구는 자동 감지 결과가 없어 되돌리기 버튼 없음
-    expect(find.text('자동으로 되돌리기'), findsNothing);
+    expect(find.text('자동 결과로 복원'), findsNothing);
     expect(find.text('점 찍기'), findsNothing);
 
     await tester.tap(find.text('이 타구로 이동'));

@@ -10,13 +10,14 @@ import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 설정 화면: 의견 보내기, 앱 버전
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   static const String _title = '설정';
-  static const String _feedbackLabel = '의견 보내기';
+  static const String _feedbackLabel = BsLabels.sendFeedback;
   static const String _appVersionLabel = '앱 버전';
 
   static const Widget _rowDivider = Divider(

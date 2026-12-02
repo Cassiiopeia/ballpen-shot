@@ -7,6 +7,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속, 저장 후 동작을 칩 줄로 고름
 /// 궤적을 빼면 궤적 표시 방식 줄은 숨김 (고를 의미가 없음)
@@ -39,8 +40,8 @@ class EditorExportOptionsPanel extends ConsumerWidget {
       };
   static const Map<ExportAfterAction, String> afterActionLabels =
       <ExportAfterAction, String>{
-        ExportAfterAction.saveToGallery: '갤러리 저장',
-        ExportAfterAction.share: '공유',
+        ExportAfterAction.saveToGallery: BsLabels.saveToGallery,
+        ExportAfterAction.share: BsLabels.share,
       };
 
   @override

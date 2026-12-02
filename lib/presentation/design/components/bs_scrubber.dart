@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -183,19 +184,25 @@ class _BsScrubberState extends State<BsScrubber>
               widget.selectedEmphasisIndex != null ||
               widget.selectedHintIndex != null,
           builder: (BuildContext context, Animation<double> pulse) {
-            return RepaintBoundary(
-              child: CustomPaint(
-                size: Size(double.infinity, widget.height),
-                painter: BsScrubberPainter(
-                  value: clampedValue,
-                  markers: widget.markers,
-                  emphasisMarkers: widget.emphasisMarkers,
-                  emphasisLabels: widget.emphasisLabels,
-                  selectedEmphasisIndex: widget.selectedEmphasisIndex,
-                  hintMarkers: widget.hintMarkers,
-                  selectedHintIndex: widget.selectedHintIndex,
-                  dragEmphasis: _dragEmphasis,
-                  pulse: pulse,
+            // 그림은 height 그대로, 누르는 영역은 최소 터치 크기까지 확보
+            return SizedBox(
+              height: math.max(widget.height, BsSizes.touchTarget),
+              child: Center(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    size: Size(double.infinity, widget.height),
+                    painter: BsScrubberPainter(
+                      value: clampedValue,
+                      markers: widget.markers,
+                      emphasisMarkers: widget.emphasisMarkers,
+                      emphasisLabels: widget.emphasisLabels,
+                      selectedEmphasisIndex: widget.selectedEmphasisIndex,
+                      hintMarkers: widget.hintMarkers,
+                      selectedHintIndex: widget.selectedHintIndex,
+                      dragEmphasis: _dragEmphasis,
+                      pulse: pulse,
+                    ),
+                  ),
                 ),
               ),
             );

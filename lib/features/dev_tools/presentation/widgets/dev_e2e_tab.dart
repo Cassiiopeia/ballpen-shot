@@ -74,7 +74,7 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
     final int clearedCount = await ref
         .read(devE2eActionsProvider)
         .clearLibrary();
-    _showMessage('샷 $clearedCount개를 지웠어요');
+    _showMessage('샷 $clearedCount개를 삭제했어요');
   }
 
   Future<void> _fillExampleShots() async {

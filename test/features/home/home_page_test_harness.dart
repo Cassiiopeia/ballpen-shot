@@ -21,6 +21,7 @@ Future<void> pumpHomePage(
   ShotRepository? repository,
   bool isShotLibrarySupported = true,
   List<Override> extraOverrides = const <Override>[],
+  double textScaleFactor = 1,
 }) async {
   tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
@@ -41,6 +42,13 @@ Future<void> pumpHomePage(
       ],
       child: MaterialApp(
         theme: buildBsTheme(),
+        // 시스템 글자 배율 (큰 글자 설정 시험용)
+        builder: (BuildContext context, Widget? child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScaleFactor)),
+          child: child!,
+        ),
         home: HomePage(videoPicker: videoPicker),
       ),
     ),

@@ -14,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 영상 위 상태 알림: 점 편집 중 '점 4 / 8 · 정점', 재생 중 '재생 중', 후보 장면이 있으면 '후보 장면 2곳'
+/// 영상 위 상태 알림: 점 편집 중 '점 4 / 8 · 정점', 재생 중 '재생 중', 후보 장면이 있으면 '후보 2개'
 /// 상태가 바뀌면 페이드 (우선순위: 점 편집 > 재생 중 > 후보 장면)
 class EditorStatusBadge extends ConsumerWidget {
   const EditorStatusBadge({super.key, required this.playback});
@@ -74,6 +74,6 @@ class EditorStatusBadge extends ConsumerWidget {
       return role == null ? position : '$position · $role';
     }
     if (isPlaying) return _playingLabel;
-    return possibleCount > 0 ? '후보 장면 $possibleCount곳' : null;
+    return possibleCount > 0 ? '후보 $possibleCount개' : null;
   }
 }
