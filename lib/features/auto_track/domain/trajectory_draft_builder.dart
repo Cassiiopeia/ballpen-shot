@@ -81,6 +81,7 @@ abstract final class TrajectoryDraftBuilder {
     timeScale: timeScale,
   ).draft;
 
+  /// 초안 조립: 시작점 + 관측 점 > 물리 비행 점 (점이 모자라면 빈 초안)
   static _DraftAssembly _assemble({
     required LaunchMotion motion,
     required LaunchCondition condition,
@@ -92,31 +93,42 @@ abstract final class TrajectoryDraftBuilder {
     required double frameSeconds,
     required double timeScale,
   }) {
-    final List<FlightSample> samples = BallFlightSimulator.simulate(
-      startPosition: motion.startPosition,
-      startVelocity: condition.velocity,
-      backspinRpm: condition.backspinRpm,
+    final _FlightProjector projector = _FlightProjector(
+      motion: motion,
+      condition: condition,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+      videoDurationSeconds: videoDurationSeconds,
+      timeScale: timeScale,
     );
-    TimedScreenPoint project(int sampleIndex) {
-      final FlightSample sample = samples[sampleIndex];
-      final double scale = motion.focalLengthPixels / sample.position.forward;
-      return (
-        timeSeconds:
-            motion.startTimeSeconds + sample.elapsedSeconds * timeScale,
-        x: (frameWidth / 2 + sample.position.right * scale) / frameWidth,
-        y: (frameHeight / 2 - sample.position.up * scale) / frameHeight,
-      );
-    }
+    final List<TimedScreenPoint> draft = _startWithObservedPoints(
+      motion: motion,
+      ballPoint: ballPoint,
+      trackPoints: trackPoints,
+      frameSeconds: frameSeconds,
+      projector: projector,
+    );
+    final int observedCount = draft.length - 1;
+    _addSimulatedPoints(draft, projector);
+    return (
+      draft: draft.length < minimumDraftPointCount
+          ? const <TimedScreenPoint>[]
+          : draft,
+      observedCount: observedCount,
+      physicsPointAt: projector.physicsPointAt,
+      physicsStartPoint: projector.project(0),
+    );
+  }
 
-    bool isVisible(TimedScreenPoint point) =>
-        point.x >= 0 &&
-        point.x <= 1 &&
-        point.y >= 0 &&
-        point.y <= 1 &&
-        point.timeSeconds <= videoDurationSeconds;
-
-    // 시작점 + 관측 점 (영상에 실제로 찍힌 위치라 그대로 지남)
-    // 시작 시각은 첫 관측 프레임의 한 프레임 전 이하 (그 프레임까지 공은 제자리에 찍혀 있음)
+  /// 시작점 + 관측 점 (영상에 실제로 찍힌 위치라 그대로 지남)
+  /// 시작 시각은 첫 관측 프레임의 한 프레임 전 이하 (그 프레임까지 공은 제자리에 찍혀 있음)
+  static List<TimedScreenPoint> _startWithObservedPoints({
+    required LaunchMotion motion,
+    required TimedScreenPoint ballPoint,
+    required List<TimedScreenPoint> trackPoints,
+    required double frameSeconds,
+    required _FlightProjector projector,
+  }) {
     final double startTimeSeconds = trackPoints.isEmpty
         ? motion.startTimeSeconds
         : _min(
@@ -129,31 +141,23 @@ abstract final class TrajectoryDraftBuilder {
     for (final TimedScreenPoint observed in _pickSpread(trackPoints)) {
       if (observed.timeSeconds - draft.last.timeSeconds >=
               minimumPointGapSeconds &&
-          isVisible(observed)) {
+          projector.isVisible(observed)) {
         draft.add(observed);
       }
     }
-    final int observedCount = draft.length - 1;
-    // 마지막 관측 시각 뒤는 물리 비행: 정점까지 2점, 낙하까지 3점
-    int firstSimulatedIndex = 0;
-    while (firstSimulatedIndex < samples.length - 1 &&
-        project(firstSimulatedIndex).timeSeconds <= draft.last.timeSeconds) {
-      firstSimulatedIndex++;
-    }
-    int apexIndex = firstSimulatedIndex;
-    double apexY = double.infinity;
-    for (
-      int sampleIndex = firstSimulatedIndex;
-      sampleIndex < samples.length;
-      sampleIndex++
-    ) {
-      final double screenY = project(sampleIndex).y;
-      if (screenY < apexY) {
-        apexY = screenY;
-        apexIndex = sampleIndex;
-      }
-    }
-    final int lastIndex = samples.length - 1;
+    return draft;
+  }
+
+  /// 마지막 관측 시각 뒤는 물리 비행: 정점까지 2점, 낙하까지 3점 (화면을 벗어나면 직전 표본에서 끝)
+  static void _addSimulatedPoints(
+    List<TimedScreenPoint> draft,
+    _FlightProjector projector,
+  ) {
+    final int firstSimulatedIndex = projector.findFirstSampleAfter(
+      draft.last.timeSeconds,
+    );
+    final int apexIndex = projector.findApexSampleIndex(firstSimulatedIndex);
+    final int lastIndex = projector.sampleCount - 1;
     final Set<int> keyIndices = <int>{
       for (final double fraction in risingFractions)
         firstSimulatedIndex +
@@ -163,27 +167,24 @@ abstract final class TrajectoryDraftBuilder {
     };
     int previousIndex = firstSimulatedIndex;
     for (final int keyIndex in keyIndices) {
-      final TimedScreenPoint keyPoint = project(keyIndex);
+      final TimedScreenPoint keyPoint = projector.project(keyIndex);
       if (keyPoint.timeSeconds - draft.last.timeSeconds <
           minimumPointGapSeconds) {
         continue;
       }
-      if (isVisible(keyPoint)) {
+      if (projector.isVisible(keyPoint)) {
         draft.add(keyPoint);
         previousIndex = keyIndex;
         continue;
       }
       // 보이는 마지막 표본을 끝점으로
-      int lastVisibleIndex = previousIndex;
-      for (
-        int sampleIndex = previousIndex + 1;
-        sampleIndex < keyIndex;
-        sampleIndex++
-      ) {
-        if (!isVisible(project(sampleIndex))) break;
-        lastVisibleIndex = sampleIndex;
-      }
-      final TimedScreenPoint lastVisiblePoint = project(lastVisibleIndex);
+      final int lastVisibleIndex = projector.findLastVisibleSampleIndex(
+        previousIndex,
+        keyIndex,
+      );
+      final TimedScreenPoint lastVisiblePoint = projector.project(
+        lastVisibleIndex,
+      );
       if (lastVisibleIndex > previousIndex &&
           lastVisiblePoint.timeSeconds - draft.last.timeSeconds >=
               minimumPointGapSeconds) {
@@ -191,28 +192,6 @@ abstract final class TrajectoryDraftBuilder {
       }
       break;
     }
-    // 해당 시각의 물리 모델 위치 (표본 간격 기준 가장 가까운 표본, 범위 밖·화면 밖이면 null)
-    TimedScreenPoint? physicsPointAt(double timeSeconds) {
-      final double elapsedSeconds =
-          (timeSeconds - motion.startTimeSeconds) / timeScale;
-      if (elapsedSeconds < 0) return null;
-      final int sampleIndex = (elapsedSeconds / BallFlightSimulator.stepSeconds)
-          .round();
-      if (sampleIndex >= samples.length) return null;
-      final TimedScreenPoint point = project(sampleIndex);
-      return isVisible(point)
-          ? (timeSeconds: timeSeconds, x: point.x, y: point.y)
-          : null;
-    }
-
-    return (
-      draft: draft.length < minimumDraftPointCount
-          ? const <TimedScreenPoint>[]
-          : draft,
-      observedCount: observedCount,
-      physicsPointAt: physicsPointAt,
-      physicsStartPoint: project(0),
-    );
   }
 
   static double _min(double first, double second) =>
@@ -236,3 +215,102 @@ typedef _DraftAssembly = ({
   TimedScreenPoint? Function(double timeSeconds) physicsPointAt,
   TimedScreenPoint physicsStartPoint,
 });
+
+/// 비행 표본 > 화면 좌표: 표본 투영, 화면·영상 길이 안 판정, 정점·끝점 표본 찾기, 시각별 물리 위치 조회
+class _FlightProjector {
+  _FlightProjector({
+    required this.motion,
+    required this.condition,
+    required this.frameWidth,
+    required this.frameHeight,
+    required this.videoDurationSeconds,
+    required this.timeScale,
+  }) : _samples = BallFlightSimulator.simulate(
+         startPosition: motion.startPosition,
+         startVelocity: condition.velocity,
+         backspinRpm: condition.backspinRpm,
+       );
+
+  final LaunchMotion motion;
+  final LaunchCondition condition;
+  final int frameWidth;
+  final int frameHeight;
+  final double videoDurationSeconds;
+  final double timeScale;
+  final List<FlightSample> _samples;
+
+  int get sampleCount => _samples.length;
+
+  TimedScreenPoint project(int sampleIndex) {
+    final FlightSample sample = _samples[sampleIndex];
+    final double scale = motion.focalLengthPixels / sample.position.forward;
+    return (
+      timeSeconds: motion.startTimeSeconds + sample.elapsedSeconds * timeScale,
+      x: (frameWidth / 2 + sample.position.right * scale) / frameWidth,
+      y: (frameHeight / 2 - sample.position.up * scale) / frameHeight,
+    );
+  }
+
+  bool isVisible(TimedScreenPoint point) =>
+      point.x >= 0 &&
+      point.x <= 1 &&
+      point.y >= 0 &&
+      point.y <= 1 &&
+      point.timeSeconds <= videoDurationSeconds;
+
+  /// 해당 시각 뒤 첫 표본 번호 (끝까지 없으면 마지막 표본)
+  int findFirstSampleAfter(double timeSeconds) {
+    int sampleIndex = 0;
+    while (sampleIndex < _samples.length - 1 &&
+        project(sampleIndex).timeSeconds <= timeSeconds) {
+      sampleIndex++;
+    }
+    return sampleIndex;
+  }
+
+  /// 시작 표본부터 화면 y가 가장 작은(가장 높은) 표본 번호
+  int findApexSampleIndex(int firstSampleIndex) {
+    int apexIndex = firstSampleIndex;
+    double apexY = double.infinity;
+    for (
+      int sampleIndex = firstSampleIndex;
+      sampleIndex < _samples.length;
+      sampleIndex++
+    ) {
+      final double screenY = project(sampleIndex).y;
+      if (screenY < apexY) {
+        apexY = screenY;
+        apexIndex = sampleIndex;
+      }
+    }
+    return apexIndex;
+  }
+
+  /// 이전 표본 다음부터 목표 표본 전까지 계속 보이는 마지막 표본 번호
+  int findLastVisibleSampleIndex(int previousIndex, int keyIndex) {
+    int lastVisibleIndex = previousIndex;
+    for (
+      int sampleIndex = previousIndex + 1;
+      sampleIndex < keyIndex;
+      sampleIndex++
+    ) {
+      if (!isVisible(project(sampleIndex))) break;
+      lastVisibleIndex = sampleIndex;
+    }
+    return lastVisibleIndex;
+  }
+
+  /// 해당 시각의 물리 모델 위치 (표본 간격 기준 가장 가까운 표본, 범위 밖·화면 밖이면 null)
+  TimedScreenPoint? physicsPointAt(double timeSeconds) {
+    final double elapsedSeconds =
+        (timeSeconds - motion.startTimeSeconds) / timeScale;
+    if (elapsedSeconds < 0) return null;
+    final int sampleIndex = (elapsedSeconds / BallFlightSimulator.stepSeconds)
+        .round();
+    if (sampleIndex >= _samples.length) return null;
+    final TimedScreenPoint point = project(sampleIndex);
+    return isVisible(point)
+        ? (timeSeconds: timeSeconds, x: point.x, y: point.y)
+        : null;
+  }
+}
