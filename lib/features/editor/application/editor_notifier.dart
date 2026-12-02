@@ -71,6 +71,24 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
+  /// 점 목록 전체 교체 (자동 궤적 적용): 되돌리기 기록 1회, 시간순 정렬, 화면 안으로 제한
+  void replacePoints(List<TrajectoryPoint> points) {
+    _recordUndoSnapshot();
+    final nextPoints = [
+      for (final point in points)
+        TrajectoryPoint(
+          time: point.time,
+          position: _clampToFrame(point.position),
+        ),
+    ]..sort((first, second) => first.time.compareTo(second.time));
+    state = state.copyWith(
+      points: nextPoints,
+      selectedPointIndex: () => null,
+      canUndo: true,
+      canRedo: false,
+    );
+  }
+
   /// 드래그 시작: 되돌리기 기록 1회 + 선택
   void beginPointDrag(int index) {
     if (!_isValidPointIndex(index)) return;

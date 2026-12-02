@@ -7,7 +7,7 @@ import '../tokens/bs_colors.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 
-/// 재생 위치 스크러버: 탭·수평 드래그 > 0..1 값, 드래그 중 트랙 굵어짐, 점 눈금 표시
+/// 재생 위치 스크러버: 탭·수평 드래그 > 0..1 값, 드래그 중 트랙 굵어짐, 점 눈금·강조 눈금 표시
 class BsScrubber extends StatefulWidget {
   const BsScrubber({
     super.key,
@@ -16,6 +16,7 @@ class BsScrubber extends StatefulWidget {
     this.onChangeStart,
     this.onChangeEnd,
     this.markers = const <double>[],
+    this.emphasisMarker,
     this.semanticLabel = '재생 위치',
   });
 
@@ -26,6 +27,8 @@ class BsScrubber extends StatefulWidget {
   final ValueChanged<double>? onChangeEnd;
   // 찍은 점 위치 (0..1)
   final List<double> markers;
+  // 강조할 한 지점 (0..1, 세로 눈금으로 표시. 예: 임팩트 시각)
+  final double? emphasisMarker;
   final String semanticLabel;
 
   @override
@@ -127,6 +130,7 @@ class _BsScrubberState extends State<BsScrubber>
             painter: _BsScrubberPainter(
               value: clampedValue,
               markers: widget.markers,
+              emphasisMarker: widget.emphasisMarker,
               dragEmphasis: _dragEmphasis,
             ),
           ),
@@ -136,17 +140,21 @@ class _BsScrubberState extends State<BsScrubber>
   }
 }
 
-/// 스크러버 그림: 전체 트랙 > 진행 부분 > 점 눈금
+/// 스크러버 그림: 전체 트랙 > 진행 부분 > 강조 눈금 > 점 눈금
 class _BsScrubberPainter extends CustomPainter {
   _BsScrubberPainter({
     required this.value,
     required this.markers,
+    required this.emphasisMarker,
     required this.dragEmphasis,
   }) : super(repaint: dragEmphasis);
 
   static const double _trackHeight = 4;
   static const double _draggingTrackHeight = 8;
   static const double _markerRadius = 2.5;
+  // 강조 눈금: 세로 길이와 굵기
+  static const double _emphasisMarkerHeight = 18;
+  static const double _emphasisMarkerWidth = 2.5;
 
   static final Paint _inactivePaint = Paint()
     ..color = BsColors.trackInactive
@@ -155,9 +163,14 @@ class _BsScrubberPainter extends CustomPainter {
     ..color = BsColors.trackActive
     ..strokeCap = StrokeCap.round;
   static final Paint _markerPaint = Paint()..color = BsColors.accent;
+  static final Paint _emphasisMarkerPaint = Paint()
+    ..color = BsColors.accent
+    ..strokeWidth = _emphasisMarkerWidth
+    ..strokeCap = StrokeCap.round;
 
   final double value;
   final List<double> markers;
+  final double? emphasisMarker;
   // 0: 기본 굵기, 1: 드래그 중 굵기
   final Animation<double> dragEmphasis;
 
@@ -188,6 +201,19 @@ class _BsScrubberPainter extends CustomPainter {
         _activePaint,
       );
     }
+    final double? emphasisMarker = this.emphasisMarker;
+    if (emphasisMarker != null) {
+      final double emphasisX = lerpDouble(
+        startX,
+        endX,
+        clampDouble(emphasisMarker, 0, 1),
+      )!;
+      canvas.drawLine(
+        Offset(emphasisX, centerY - _emphasisMarkerHeight / 2),
+        Offset(emphasisX, centerY + _emphasisMarkerHeight / 2),
+        _emphasisMarkerPaint,
+      );
+    }
     for (final double marker in markers) {
       final double markerX = lerpDouble(
         startX,
@@ -201,6 +227,7 @@ class _BsScrubberPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BsScrubberPainter oldDelegate) {
     return oldDelegate.value != value ||
+        oldDelegate.emphasisMarker != emphasisMarker ||
         !listEquals(oldDelegate.markers, markers);
   }
 }

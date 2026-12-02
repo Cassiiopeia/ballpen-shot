@@ -1,0 +1,211 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'analysis_settings.dart';
+import 'gray_frame.dart';
+import 'gray_image_operations.dart';
+import 'pixel_component.dart';
+import 'rest_ball.dart';
+
+/// 정지 공 찾기: 창 평균의 top-hat > 정지 마스크 > 가는 선 제거 > 크기·모양 검사 > 창 사이 연결
+/// 조건 4개: 주변보다 훨씬 밝음, 창 안에서 변하지 않음, 작고 둥긂, 최소 정지 시간 이상 유지
+abstract final class RestBallFinder {
+  // 배경 추정 사각 열림 반경 (픽셀): 한 변 19, 공 최대 지름의 약 2배
+  static const int backgroundOpeningRadius = 9;
+  // 창 안 밝기 변화 허용 폭 (회색 단계)
+  static const int maximumStaticRange = 30;
+  // 주변 대비 최소 밝기 차 (회색 단계)와 흰색까지 남은 밝기 대비 비율
+  static const double minimumBrightnessGain = 35;
+  static const double minimumWhiteGainRatio = 0.45;
+  // 공 면적 범위 (픽셀)
+  static const int minimumBallArea = 6;
+  static const int maximumBallArea = 130;
+  // 테두리 상자 가로/세로 비 범위와 상자 채움 비율 하한
+  static const double minimumAspectRatio = 0.6;
+  static const double maximumAspectRatio = 1.7;
+  static const double minimumBoxFillRatio = 0.55;
+  // 같은 공으로 보는 창 사이 위치 차 (픽셀)
+  static const double sameBallDistance = 3;
+
+  static List<RestBall> find(
+    List<GrayFrame> coarseFrames,
+    AnalysisSettings settings,
+  ) {
+    const int windowFrames = AnalysisSettings.restWindowFrames;
+    final List<_RestTrack> restTracks = <_RestTrack>[];
+    for (
+      int windowStart = 0;
+      windowStart + windowFrames <= coarseFrames.length;
+      windowStart += windowFrames
+    ) {
+      final List<GrayFrame> window = coarseFrames.sublist(
+        windowStart,
+        windowStart + windowFrames,
+      );
+      for (final _BallShape shape in _findBallShapes(window)) {
+        final _RestTrack? matchedTrack = _findMatchingTrack(
+          restTracks,
+          shape,
+          windowStart,
+        );
+        if (matchedTrack == null) {
+          restTracks.add(
+            _RestTrack(shape, windowStart, windowStart + windowFrames),
+          );
+        } else {
+          matchedTrack.endCoarseIndex = windowStart + windowFrames;
+          matchedTrack.diameters.add(shape.diameter);
+        }
+      }
+    }
+    final int minimumRestFrames =
+        settings.minimumRestWindowCount * windowFrames;
+    return <RestBall>[
+      for (final _RestTrack track in restTracks)
+        if (track.endCoarseIndex - track.firstCoarseIndex >= minimumRestFrames)
+          RestBall(
+            centerX: track.centerX,
+            centerY: track.centerY,
+            diameter: _median(track.diameters),
+            firstCoarseIndex: track.firstCoarseIndex,
+            endCoarseIndex: track.endCoarseIndex,
+          ),
+    ];
+  }
+
+  /// 창 하나에서 공 모양 덩어리 목록 (지름은 가운데 프레임 한 장에서 측정)
+  static List<_BallShape> _findBallShapes(List<GrayFrame> window) {
+    final int width = window.first.width;
+    final int height = window.first.height;
+    final int pixelCount = width * height;
+    final Uint8List meanImage = Uint8List(pixelCount);
+    final Uint8List staticMask = Uint8List(pixelCount);
+    for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++) {
+      int sum = 0, lowest = 255, highest = 0;
+      for (final GrayFrame frame in window) {
+        final int value = frame.pixels[pixelIndex];
+        sum += value;
+        if (value < lowest) lowest = value;
+        if (value > highest) highest = value;
+      }
+      meanImage[pixelIndex] = sum ~/ window.length;
+      staticMask[pixelIndex] = highest - lowest < maximumStaticRange ? 1 : 0;
+    }
+    final Uint8List background = GrayImageOperations.openWithSquare(
+      meanImage,
+      width,
+      height,
+      backgroundOpeningRadius,
+    );
+    final Uint8List middlePixels = window[window.length ~/ 2].pixels;
+    final Uint8List restMask = Uint8List(pixelCount);
+    final Uint8List momentMask = Uint8List(pixelCount);
+    for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++) {
+      final int localBackground = background[pixelIndex];
+      final double requiredGain = math.max(
+        minimumBrightnessGain,
+        minimumWhiteGainRatio * (255 - localBackground),
+      );
+      if (staticMask[pixelIndex] == 1 &&
+          meanImage[pixelIndex] - localBackground > requiredGain) {
+        restMask[pixelIndex] = 1;
+      }
+      if (middlePixels[pixelIndex] - localBackground > requiredGain) {
+        momentMask[pixelIndex] = 1;
+      }
+    }
+    final PixelComponentMap restComponents = PixelComponentFinder.find(
+      GrayImageOperations.openMaskThreeByThree(restMask, width, height),
+      width,
+      height,
+    );
+    // 정지 마스크는 흔들림만큼 공을 깎아내므로 지름은 한 장짜리 마스크에서 측정
+    final PixelComponentMap momentComponents = PixelComponentFinder.find(
+      GrayImageOperations.openMaskThreeByThree(momentMask, width, height),
+      width,
+      height,
+    );
+    final List<_BallShape> shapes = <_BallShape>[];
+    for (final PixelComponent component in restComponents.components) {
+      final double aspectRatio = component.boxWidth / component.boxHeight;
+      final double boxFillRatio =
+          component.area / (component.boxWidth * component.boxHeight);
+      final bool isBallSized =
+          component.area >= minimumBallArea &&
+          component.area <= maximumBallArea;
+      final bool isRound =
+          aspectRatio >= minimumAspectRatio &&
+          aspectRatio <= maximumAspectRatio &&
+          boxFillRatio >= minimumBoxFillRatio;
+      if (!isBallSized || !isRound) continue;
+      final int momentLabel =
+          momentComponents.labels[component.centerY.round() * width +
+              component.centerX.round()];
+      final int momentArea = momentLabel >= 0
+          ? momentComponents.components[momentLabel].area
+          : component.area;
+      // 한 장짜리 면적이 비정상적으로 크면(다른 물체와 붙음) 정지 면적 기준으로 제한
+      final int measuredArea = math.min(
+        math.max(momentArea, component.area),
+        2 * component.area + 8,
+      );
+      shapes.add(
+        _BallShape(
+          component.centerX,
+          component.centerY,
+          2 * math.sqrt(measuredArea / math.pi),
+        ),
+      );
+    }
+    return shapes;
+  }
+
+  /// 직전 창까지 이어진 같은 위치의 정지 후보
+  static _RestTrack? _findMatchingTrack(
+    List<_RestTrack> restTracks,
+    _BallShape shape,
+    int windowStart,
+  ) {
+    for (final _RestTrack track in restTracks) {
+      final double distance = math.sqrt(
+        math.pow(track.centerX - shape.centerX, 2) +
+            math.pow(track.centerY - shape.centerY, 2),
+      );
+      if (distance < sameBallDistance && track.endCoarseIndex >= windowStart) {
+        return track;
+      }
+    }
+    return null;
+  }
+
+  static double _median(List<double> values) {
+    final List<double> sorted = List<double>.of(values)..sort();
+    final int middle = sorted.length ~/ 2;
+    return sorted.length.isOdd
+        ? sorted[middle]
+        : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+}
+
+/// 창 하나에서 찾은 공 모양: 위치와 지름
+class _BallShape {
+  const _BallShape(this.centerX, this.centerY, this.diameter);
+
+  final double centerX;
+  final double centerY;
+  final double diameter;
+}
+
+/// 창 사이로 이어지는 정지 후보 (위치는 처음 찾은 값 유지)
+class _RestTrack {
+  _RestTrack(_BallShape shape, this.firstCoarseIndex, this.endCoarseIndex)
+    : centerX = shape.centerX,
+      centerY = shape.centerY,
+      diameters = <double>[shape.diameter];
+
+  final double centerX;
+  final double centerY;
+  final int firstCoarseIndex;
+  int endCoarseIndex;
+  final List<double> diameters;
+}

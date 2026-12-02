@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -9,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_scrubber.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 재생 줄: 재생·정지, 스크러버(점 눈금), 이전·다음 프레임
+/// 재생 줄: 재생·정지, 스크러버(점 눈금, 임팩트 눈금), 이전·다음 프레임
 class EditorPlaybackBar extends ConsumerWidget {
   const EditorPlaybackBar({super.key, required this.playback});
 
@@ -31,6 +33,12 @@ class EditorPlaybackBar extends ConsumerWidget {
       for (final TrajectoryPoint point in points)
         playback.toProgress(point.time),
     ];
+    final Duration? impactTime = ref.watch(
+      autoTrackProvider.select((AutoTrackState state) => state.impactTime),
+    );
+    final double? impactMarker = impactTime == null
+        ? null
+        : playback.toProgress(impactTime);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.screenEdge,
@@ -40,7 +48,7 @@ class EditorPlaybackBar extends ConsumerWidget {
         children: <Widget>[
           _buildPlayPauseButton(),
           const SizedBox(width: BsSpacing.md),
-          Expanded(child: _buildScrubber(markers)),
+          Expanded(child: _buildScrubber(markers, impactMarker)),
           const SizedBox(width: BsSpacing.sm),
           BsIconButton(
             icon: Icons.chevron_left_rounded,
@@ -73,13 +81,14 @@ class EditorPlaybackBar extends ConsumerWidget {
   }
 
   /// 재생 시각으로 다시 빌드되는 범위는 스크러버 하나
-  Widget _buildScrubber(List<double> markers) {
+  Widget _buildScrubber(List<double> markers, double? impactMarker) {
     return ValueListenableBuilder<Duration>(
       valueListenable: playback.position,
       builder: (BuildContext context, Duration position, _) {
         return BsScrubber(
           value: playback.toProgress(position),
           markers: markers,
+          emphasisMarker: impactMarker,
           onChanged: playback.seekToProgress,
         );
       },
