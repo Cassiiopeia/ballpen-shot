@@ -157,20 +157,28 @@ void main() {
     await _pumpPanel(tester, const EffectOptionPanel());
     TrajectoryStyle readStyle() =>
         _readEditorState(tester, EffectOptionPanel).style;
-    expect(readStyle().depthLevel, TrajectoryEffectLevel.off);
+    // 원근은 기본 약하게(soft), 잔상은 끔에서 시작
+    expect(readStyle().depthLevel, TrajectoryEffectLevel.soft);
     expect(readStyle().streakLevel, TrajectoryEffectLevel.off);
 
-    const List<TrajectoryEffectLevel> expectedLevels = <TrajectoryEffectLevel>[
-      TrajectoryEffectLevel.soft,
-      TrajectoryEffectLevel.strong,
-      TrajectoryEffectLevel.off,
-    ];
-    for (final TrajectoryEffectLevel expectedLevel in expectedLevels) {
+    const List<TrajectoryEffectLevel> expectedDepthLevels =
+        <TrajectoryEffectLevel>[
+          TrajectoryEffectLevel.strong,
+          TrajectoryEffectLevel.off,
+          TrajectoryEffectLevel.soft,
+        ];
+    const List<TrajectoryEffectLevel> expectedStreakLevels =
+        <TrajectoryEffectLevel>[
+          TrajectoryEffectLevel.soft,
+          TrajectoryEffectLevel.strong,
+          TrajectoryEffectLevel.off,
+        ];
+    for (int cycleIndex = 0; cycleIndex < 3; cycleIndex++) {
       await tester.tap(find.text('원근'));
       await tester.tap(find.text('잔상'));
       await tester.pumpAndSettle();
-      expect(readStyle().depthLevel, expectedLevel);
-      expect(readStyle().streakLevel, expectedLevel);
+      expect(readStyle().depthLevel, expectedDepthLevels[cycleIndex]);
+      expect(readStyle().streakLevel, expectedStreakLevels[cycleIndex]);
     }
 
     // 스크롤 뒤쪽 타일도 끌어와 누를 수 있음

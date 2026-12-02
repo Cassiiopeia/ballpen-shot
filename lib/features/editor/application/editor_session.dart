@@ -18,6 +18,7 @@ class EditorSession {
   const EditorSession._({
     required this.shotId,
     required this.sourceVideoPath,
+    required this.analysisVideoPath,
     required this.content,
   });
 
@@ -30,6 +31,7 @@ class EditorSession {
     return EditorSession._(
       shotId: null,
       sourceVideoPath: sourceVideoPath,
+      analysisVideoPath: sourceVideoPath,
       content: ShotContent(
         style: style,
         selectedPresetId: _findPresetId(style),
@@ -38,10 +40,11 @@ class EditorSession {
   }
 
   /// 저장된 샷 이어서 편집
-  factory EditorSession.savedShot(Shot shot) {
+  factory EditorSession.savedShot(Shot shot, {String? savedVideoPath}) {
     return EditorSession._(
       shotId: shot.id,
       sourceVideoPath: null,
+      analysisVideoPath: savedVideoPath,
       content: shot.content,
     );
   }
@@ -51,6 +54,9 @@ class EditorSession {
 
   /// 새 영상의 원본 파일 경로 (저장 시 복사 대상, 웹과 저장된 샷은 null)
   final String? sourceVideoPath;
+
+  /// 자동 감지 분석 대상 영상 (새 영상은 원본, 저장된 샷은 저장된 사본, 웹은 null)
+  final String? analysisVideoPath;
   final ShotContent content;
 
   /// 스타일이 그대로인 프리셋의 id (없으면 null)

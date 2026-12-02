@@ -47,13 +47,18 @@ class _EditorPageState extends ConsumerState<EditorPage>
     WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoTrack());
   }
 
-  /// 새로 고른 영상만 자동 감지 (저장된 샷과 웹은 원본 경로가 없어 제외)
+  /// 새 영상은 자동 분석 시작, 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
   void _startAutoTrack() {
     if (!mounted) return;
     final EditorSession session = ref.read(editorSessionProvider);
-    final String? sourceVideoPath = session.sourceVideoPath;
-    if (session.shotId != null || sourceVideoPath == null) return;
-    ref.read(autoTrackProvider.notifier).start(sourceVideoPath);
+    final String? analysisVideoPath = session.analysisVideoPath;
+    if (analysisVideoPath == null) return;
+    final AutoTrackNotifier notifier = ref.read(autoTrackProvider.notifier);
+    if (session.shotId == null) {
+      notifier.start(analysisVideoPath);
+    } else {
+      notifier.prepare(analysisVideoPath);
+    }
   }
 
   @override

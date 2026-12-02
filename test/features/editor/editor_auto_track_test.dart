@@ -190,7 +190,7 @@ void main() {
     expect(playback.position.value, const Duration(seconds: 3));
   });
 
-  testWidgets('비디오 패널: 궤적 추가·삭제, 분석할 영상이 있으면 다시 분석', (
+  testWidgets('비디오 패널: 궤적 추가·삭제, 분석할 영상이 있으면 자동 분석', (
     WidgetTester tester,
   ) async {
     final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
@@ -215,8 +215,8 @@ void main() {
     expect(readEditorState(tester).flights, hasLength(2));
     expect(readEditorState(tester).points, isEmpty);
 
-    await tester.ensureVisible(find.text('다시 분석'));
-    await tester.tap(find.text('다시 분석'));
+    await tester.ensureVisible(find.text('자동 분석'));
+    await tester.tap(find.text('자동 분석'));
     await tester.pump();
     expect(service.analyzeCallCount, 2);
     expect(find.text('소리 분석 중'), findsOneWidget);
@@ -224,13 +224,13 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('분석할 영상이 없으면(웹·저장된 샷) 다시 분석 칸이 없음', (WidgetTester tester) async {
+  testWidgets('분석할 영상이 없으면(웹·저장된 샷) 자동 분석 칸이 없음', (WidgetTester tester) async {
     await pumpEditorLayout(tester);
     readEditorContainer(
       tester,
     ).read(editorProvider.notifier).selectTool(EditorTool.video);
     await tester.pumpAndSettle();
-    expect(find.text('다시 분석'), findsNothing);
+    expect(find.text('자동 분석'), findsNothing);
     expect(find.text('궤적 추가'), findsOneWidget);
     expect(find.text('궤적 삭제'), findsNothing);
   });
