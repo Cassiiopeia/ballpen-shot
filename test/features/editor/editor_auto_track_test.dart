@@ -1,8 +1,11 @@
+import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
+import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_scrubber.dart';
@@ -17,6 +20,7 @@ import 'editor_layout_test_harness.dart';
 import 'fake_editor_playback.dart';
 
 List<Override> _createOverrides(FakeAutoTrackService service) => <Override>[
+  appPreferenceStoreProvider.overrideWithValue(MemoryAppPreferenceStore()),
   isAutoTrackSupportedProvider.overrideWithValue(true),
   autoTrackServiceProvider.overrideWithValue(service),
   swingSourcesFactoryProvider.overrideWithValue((String videoPath) {
@@ -98,7 +102,8 @@ void main() {
 
     EditorState state = readEditorState(tester);
     expect(state.flights, hasLength(2));
-    expect(state.selectedFlightIndex, 0);
+    // 자동 적용은 타구를 선택하지 않음 (손잡이 없음, 선을 눌러 고름)
+    expect(state.selectedFlightIndex, isNull);
     expect(playback.position.value, const Duration(seconds: 1));
     expect(find.text('타구 2개를 찾았어요'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -112,6 +117,33 @@ void main() {
     await tester.pump(AutoTrackNotifier.noticeDuration);
     await tester.pumpAndSettle();
     expect(find.byType(BsStatusPill), findsNothing);
+  });
+
+  testWidgets('처음 자동 결과가 적용될 때 선 누르기 안내를 한 번만 보여 줌', (
+    WidgetTester tester,
+  ) async {
+    final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
+      tester,
+    );
+    service.complete(createTestResult(confirmedTimes: const <double>[1, 3]));
+    await tester.pumpAndSettle();
+    expect(find.text('선을 눌러 고르고 지울 수 있어요'), findsOneWidget);
+    expect(readEditorState(tester).selectedFlightIndex, isNull);
+
+    await tester.pump(EditorNoticeNotifier.noticeDuration);
+    await tester.pumpAndSettle();
+    expect(find.text('선을 눌러 고르고 지울 수 있어요'), findsNothing);
+
+    // 같은 저장소로 다시 적용해도 안내는 다시 뜨지 않음
+    final EditorNotifier editorNotifier = readEditorContainer(
+      tester,
+    ).read(editorProvider.notifier);
+    editorNotifier.undo();
+    readEditorContainer(
+      tester,
+    ).read(editorNoticeProvider.notifier).showFlightTapHintOnce();
+    await tester.pumpAndSettle();
+    expect(find.text('선을 눌러 고르고 지울 수 있어요'), findsNothing);
   });
 
   testWidgets('이미 점을 찍었으면 덮어쓰지 않고 적용 알약으로 물어봄', (WidgetTester tester) async {
@@ -178,7 +210,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(AutoTrackNotifier.noticeDuration);
     await tester.pumpAndSettle();
-    expect(readEditorState(tester).selectedFlightIndex, 0);
+    expect(readEditorState(tester).selectedFlightIndex, isNull);
 
     // 4초 영상의 3초 = 스크러버 폭의 3/4
     final Rect scrubberRect = tester.getRect(find.byType(BsScrubber));
@@ -193,7 +225,7 @@ void main() {
     expect(playback.position.value, const Duration(seconds: 3));
   });
 
-  testWidgets('비디오 패널: 궤적 추가·삭제, 분석할 영상이 있으면 자동 분석', (
+  testWidgets('비디오 패널: 궤적 추가·삭제 버튼 없음, 분석할 영상이 있으면 자동 분석', (
     WidgetTester tester,
   ) async {
     final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
@@ -208,15 +240,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.ensureVisible(find.text('궤적 삭제'));
-    await tester.tap(find.text('궤적 삭제'));
-    await tester.pumpAndSettle();
-    expect(readEditorState(tester).flights, hasLength(1));
-
-    await tester.tap(find.text('궤적 추가'));
-    await tester.pumpAndSettle();
-    expect(readEditorState(tester).flights, hasLength(2));
-    expect(readEditorState(tester).points, isEmpty);
+    expect(find.text('궤적 추가'), findsNothing);
+    expect(find.text('궤적 삭제'), findsNothing);
 
     await tester.ensureVisible(find.text('자동 분석'));
     await tester.tap(find.text('자동 분석'));
@@ -234,7 +259,7 @@ void main() {
     ).read(editorProvider.notifier).selectTab(EditorTab.video);
     await tester.pumpAndSettle();
     expect(find.text('자동 분석'), findsNothing);
-    expect(find.text('궤적 추가'), findsOneWidget);
+    expect(find.text('궤적 추가'), findsNothing);
     expect(find.text('궤적 삭제'), findsNothing);
   });
 }

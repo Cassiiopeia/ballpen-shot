@@ -186,7 +186,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('영상 탭: 좌우 반전·전체 궤적 켬, 궤적 추가, 저장 가능할 때만 영상 저장', (
+  testWidgets('영상 탭: 좌우 반전·전체 궤적 켬, 궤적 추가·삭제 없음, 저장 가능할 때만 영상 저장', (
     WidgetTester tester,
   ) async {
     await _pumpPanel(tester, const VideoOptionPanel());
@@ -196,14 +196,13 @@ void main() {
 
     await tester.tap(_findOption('좌우 반전', '켬'));
     await tester.tap(_findOption('전체 궤적', '켬'));
-    await tester.tap(find.text('궤적 추가'));
     await tester.pumpAndSettle();
 
     final EditorState state = _readEditorState(tester, VideoOptionPanel);
     expect(state.isMirrored, isTrue);
     expect(state.isFullPathVisible, isTrue);
-    expect(state.flights, hasLength(1));
-    expect(find.text('궤적 삭제'), findsOneWidget);
+    expect(find.text('궤적 추가'), findsNothing);
+    expect(find.text('궤적 삭제'), findsNothing);
 
     await _pumpPanel(tester, VideoOptionPanel(onExportPressed: () {}));
     await tester.pumpAndSettle();

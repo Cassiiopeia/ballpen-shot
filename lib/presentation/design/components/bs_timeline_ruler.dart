@@ -19,6 +19,7 @@ class BsTimelineRuler extends StatefulWidget {
     required this.totalFrameCount,
     required this.onFrameChanged,
     this.emphasisFrames = const <int>[],
+    this.emphasisLabels = const <String>[],
     this.selectedEmphasisIndex,
     this.hintFrames = const <int>[],
     this.selectedHintIndex,
@@ -33,6 +34,8 @@ class BsTimelineRuler extends StatefulWidget {
   // 끄는 동안 프레임이 바뀔 때마다 호출 (0..totalFrameCount)
   final ValueChanged<int> onFrameChanged;
   final List<int> emphasisFrames;
+  // 강조 눈금 옆에 붙일 번호 (emphasisFrames와 같은 순서)
+  final List<String> emphasisLabels;
   final int? selectedEmphasisIndex;
   final List<int> hintFrames;
   final int? selectedHintIndex;
@@ -125,6 +128,7 @@ class _BsTimelineRulerState extends State<BsTimelineRuler> {
                   framesPerSecond: widget.framesPerSecond,
                   totalFrameCount: widget.totalFrameCount,
                   emphasisFrames: widget.emphasisFrames,
+                  emphasisLabels: widget.emphasisLabels,
                   selectedEmphasisIndex: widget.selectedEmphasisIndex,
                   hintFrames: widget.hintFrames,
                   selectedHintIndex: widget.selectedHintIndex,

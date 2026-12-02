@@ -36,7 +36,7 @@ void main() {
     await pumpEditorLayout(tester);
     expect(find.textContaining('공이 맞는 장면에서 멈추고'), findsOneWidget);
     expect(find.text('점 찍기'), findsOneWidget);
-    expect(find.text('임팩트로 이동'), findsNothing);
+    expect(find.text('이 타구로 이동'), findsNothing);
 
     await tester.tap(find.text('점 찍기'));
     await tester.pumpAndSettle();
@@ -56,25 +56,26 @@ void main() {
     expect(find.text('재생 중'), findsOneWidget);
   });
 
-  testWidgets('상황 ② 궤적 선택: 임팩트로 이동·점 편집·삭제, 점 편집 > 상황 ③', (
+  testWidgets('상황 ② 타구 선택: 이름 + 삭제·이 타구로 이동, 손잡이 탭 > 상황 ③', (
     WidgetTester tester,
   ) async {
     final FakeEditorPlayback playback = await _pumpWithThreePoints(tester);
     await tester.tap(find.bySemanticsLabel('점 편집 끝'));
     await tester.pumpAndSettle();
     expect(readEditorState(tester).selectedPointIndex, isNull);
-    expect(find.text('임팩트로 이동'), findsOneWidget);
-    expect(find.text('점 편집'), findsOneWidget);
+    expect(find.text('타구 1 · 0:01'), findsOneWidget);
     expect(find.text('삭제'), findsOneWidget);
+    expect(find.text('이 타구로 이동'), findsOneWidget);
+    // 직접 찍은 타구는 자동 감지 결과가 없어 되돌리기 버튼 없음
+    expect(find.text('자동으로 되돌리기'), findsNothing);
     expect(find.text('점 찍기'), findsNothing);
 
-    await tester.tap(find.text('임팩트로 이동'));
+    await tester.tap(find.text('이 타구로 이동'));
     await tester.pumpAndSettle();
     expect(playback.positionNotifier.value, _firstPointTime);
 
-    // 점 편집: 현재 시각에서 가장 가까운 점 선택
-    playback.positionNotifier.value = _apexPointTime;
-    await tester.tap(find.text('점 편집'));
+    // 점 손잡이를 누르면 점 편집
+    await tester.tapAt(findViewportPosition(tester, const Offset(0.5, 0.2)));
     await tester.pumpAndSettle();
     expect(readEditorState(tester).selectedPointIndex, 1);
     expect(find.text('점 2 / 3 · 정점'), findsOneWidget);
@@ -83,7 +84,7 @@ void main() {
     expect(find.text('점 삭제'), findsOneWidget);
   });
 
-  testWidgets('상황 ② 삭제: 선택한 궤적이 지워지고 상황 ①로 돌아감', (WidgetTester tester) async {
+  testWidgets('상황 ② 삭제: 확인 없이 지워지고 상황 ①로 돌아감', (WidgetTester tester) async {
     await _pumpWithThreePoints(tester);
     await tester.tap(find.bySemanticsLabel('점 편집 끝'));
     await tester.pumpAndSettle();
@@ -116,10 +117,10 @@ void main() {
     await tester.tap(find.text('점 삭제'));
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, hasLength(2));
-    expect(find.text('임팩트로 이동'), findsOneWidget);
+    expect(find.text('이 타구로 이동'), findsOneWidget);
   });
 
-  test('상황 판정: 후보 선택 > 점 편집 > 궤적 선택 > 궤적 없음', () {
+  test('상황 판정: 후보 선택 > 점 편집 > 타구 선택 > 선택 안 함 > 궤적 없음', () {
     final BallFlight flight = BallFlight(
       points: const <TrajectoryPoint>[
         TrajectoryPoint(time: _firstPointTime, position: Offset(0.2, 0.8)),
@@ -145,6 +146,24 @@ void main() {
     );
     expect(
       resolve(
+        EditorState(flights: <BallFlight>[flight]),
+        const AutoTrackState(),
+      ),
+      EditorSituation.noFlightSelected,
+    );
+    // 빈 타구를 골라 둔 상태는 궤적 없음과 같은 한 줄
+    expect(
+      resolve(
+        EditorState(
+          flights: <BallFlight>[BallFlight()],
+          selectedFlightIndex: 0,
+        ),
+        const AutoTrackState(),
+      ),
+      EditorSituation.noTrajectory,
+    );
+    expect(
+      resolve(
         EditorState(flights: <BallFlight>[flight], selectedFlightIndex: 0),
         const AutoTrackState(),
       ),
@@ -165,27 +184,12 @@ void main() {
     );
   });
 
-  test('점 이동 보조: 가장 가까운 점, 양 끝 정지, 역할 이름', () {
+  test('점 이동 보조: 양 끝 정지, 역할 이름', () {
     final List<TrajectoryPoint> points = <TrajectoryPoint>[
       const TrajectoryPoint(time: _firstPointTime, position: Offset(0.2, 0.8)),
       const TrajectoryPoint(time: _apexPointTime, position: Offset(0.5, 0.2)),
       const TrajectoryPoint(time: _lastPointTime, position: Offset(0.8, 0.8)),
     ];
-    expect(PointNavigation.findNearestPointIndex(points, Duration.zero), 0);
-    expect(
-      PointNavigation.findNearestPointIndex(
-        points,
-        const Duration(milliseconds: 1300),
-      ),
-      2,
-    );
-    expect(
-      PointNavigation.findNearestPointIndex(
-        const <TrajectoryPoint>[],
-        Duration.zero,
-      ),
-      isNull,
-    );
     expect(PointNavigation.toSteppedIndex(0, -1, 3), 0);
     expect(PointNavigation.toSteppedIndex(2, 1, 3), 2);
     expect(PointNavigation.toRoleLabel(points, 0), '시작');

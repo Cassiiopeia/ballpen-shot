@@ -113,13 +113,17 @@ void main() {
     notifier.selectFlight(1);
     notifier.removeSelectedFlight();
     expect(readState().flights.single.impactTime, const Duration(seconds: 2));
-    expect(readState().selectedFlightIndex, 0);
+    // 지운 뒤에는 아무것도 선택하지 않음
+    expect(readState().selectedFlightIndex, isNull);
+    notifier.selectFlight(0);
     notifier.removeSelectedFlight();
     expect(readState().flights, isEmpty);
     expect(readState().selectedFlightIndex, isNull);
     notifier.undo();
     notifier.undo();
     expect(readState().flights, hasLength(2));
+    // 되돌리면 지운 타구가 다시 선택됨
+    expect(readState().selectedFlightIndex, 1);
   });
 
   test('저장할 내용에는 점이 있는 타구만 들어가고, 타구가 바뀌면 변경으로 봄', () {

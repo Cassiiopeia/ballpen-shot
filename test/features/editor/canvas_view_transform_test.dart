@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -104,4 +105,75 @@ void main() {
       expect(findAt(const Offset(30, 0)), isNull);
     }
   });
+
+  test('선 판정 반경은 확대·반전해도 화면 거리 24 기준, 겹치면 가장 가까운 타구', () {
+    // 가로로 나란한 두 직선 타구 (정규화 y 0.5, 0.6)
+    final List<BallFlight> flights = <BallFlight>[
+      _buildLineFlight(0.5),
+      _buildLineFlight(0.6),
+    ];
+    for (final CanvasZoom zoom in <CanvasZoom>[
+      CanvasZoom.identity,
+      _doubleZoom,
+    ]) {
+      for (final bool isMirrored in <bool>[false, true]) {
+        final CanvasViewTransform transform = _buildTransform(
+          zoom: zoom,
+          isMirrored: isMirrored,
+        );
+        final Offset lineCenter = transform.toViewportPosition(
+          const Offset(0.5, 0.5),
+        );
+        int? findAt(Offset offsetFromLine, {double radius = 24}) {
+          return transform.findNearestFlightIndex(
+            flights: flights,
+            viewportPosition: lineCenter + offsetFromLine,
+            hitRadius: radius,
+          );
+        }
+
+        expect(findAt(const Offset(0, 20)), 0);
+        // 화면 거리 30은 반경 밖 (확대하면 캔버스 거리는 줄지만 판정은 화면 기준)
+        expect(findAt(const Offset(0, -30)), isNull);
+        expect(findAt(const Offset(0, -30), radius: 31), 0);
+      }
+    }
+  });
+
+  test('선 판정: 두 선이 모두 반경 안이면 더 가까운 선, 점 없는 타구는 건너뜀', () {
+    final CanvasViewTransform transform = _buildTransform();
+    final List<BallFlight> flights = <BallFlight>[
+      BallFlight(),
+      _buildLineFlight(0.5),
+      _buildLineFlight(0.55),
+    ];
+    // y 0.5는 200, 0.55는 220: 215에서는 두 선 모두 24 안, 0.55 쪽이 더 가까움
+    expect(
+      transform.findNearestFlightIndex(
+        flights: flights,
+        viewportPosition: const Offset(100, 215),
+        hitRadius: 24,
+      ),
+      2,
+    );
+    expect(
+      transform.findNearestFlightIndex(
+        flights: flights,
+        viewportPosition: const Offset(100, 205),
+        hitRadius: 24,
+      ),
+      1,
+    );
+  });
 }
+
+/// 정규화 y 높이의 가로 직선 타구 (점 2개)
+BallFlight _buildLineFlight(double normalizedY) => BallFlight(
+  points: <TrajectoryPoint>[
+    TrajectoryPoint(time: Duration.zero, position: Offset(0.1, normalizedY)),
+    TrajectoryPoint(
+      time: const Duration(seconds: 1),
+      position: Offset(0.9, normalizedY),
+    ),
+  ],
+);

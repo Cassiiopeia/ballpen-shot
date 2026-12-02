@@ -1,25 +1,10 @@
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
-/// 점 편집 보조: 현재 시각에 가장 가까운 점, 이전·다음 점, 점 역할 이름(시작·정점·끝)
+/// 점 편집 보조: 이전·다음 점, 점 역할 이름(시작·정점·끝)
 abstract final class PointNavigation {
   static const String startRoleLabel = '시작';
   static const String apexRoleLabel = '정점';
   static const String endRoleLabel = '끝';
-
-  /// 시각에 가장 가까운 점 번호 (점이 없으면 null)
-  static int? findNearestPointIndex(
-    List<TrajectoryPoint> points,
-    Duration time,
-  ) {
-    if (points.isEmpty) return null;
-    int nearestIndex = 0;
-    for (int pointIndex = 1; pointIndex < points.length; pointIndex++) {
-      final Duration distance = (points[pointIndex].time - time).abs();
-      final Duration nearestDistance = (points[nearestIndex].time - time).abs();
-      if (distance < nearestDistance) nearestIndex = pointIndex;
-    }
-    return nearestIndex;
-  }
 
   /// 현재 점에서 step만큼 이동한 번호 (양 끝에서는 멈춤)
   static int toSteppedIndex(int currentIndex, int step, int pointCount) =>

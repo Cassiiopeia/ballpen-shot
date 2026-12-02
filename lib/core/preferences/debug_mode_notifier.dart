@@ -14,7 +14,7 @@ final appPreferenceStoreProvider = Provider<AppPreferenceStore>((Ref ref) {
   );
 });
 
-/// 디버그 모드: 켜면 편집 화면 궤적 점 상시 표시 + 분석 판단값 표시 (#58)
+/// 디버그 모드: 켜면 편집 화면에 분석 판단값 표시 (#58)
 enum DebugMode {
   disabled,
   enabled;

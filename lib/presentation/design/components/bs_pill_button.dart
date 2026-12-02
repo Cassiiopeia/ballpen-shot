@@ -18,6 +18,7 @@ class BsPillButton extends StatelessWidget {
     this.isPrimary = false,
     this.isDestructive = false,
     this.isCompact = false,
+    this.isDense = false,
     this.isExpanded = false,
     this.isTextOnly = false,
   });
@@ -29,6 +30,8 @@ class BsPillButton extends StatelessWidget {
   final bool isDestructive;
   // 낮은 높이 + 작은 글자 + 알약 모양 (위 줄, 머리 줄용)
   final bool isCompact;
+  // 가로 여백을 줄임 (한 줄에 버튼이 여럿일 때, isCompact와 함께 씀)
+  final bool isDense;
   // 부모 폭을 가득 채움 (대화상자 하단 버튼)
   final bool isExpanded;
   // 채움·선 없이 글자만 (isPrimary와 함께 쓰지 않음)
@@ -49,9 +52,7 @@ class BsPillButton extends StatelessWidget {
         height: isCompact
             ? BsSizes.compactPillHeight
             : BsSizes.pillButtonHeight,
-        padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? BsSpacing.lg : BsSpacing.xl,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: _horizontalPadding()),
         decoration: BoxDecoration(
           color: isPrimary ? BsColors.accent : BsColors.transparent,
           borderRadius: BorderRadius.circular(
@@ -71,18 +72,27 @@ class BsPillButton extends StatelessWidget {
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
               SizedBox(width: isCompact ? BsSpacing.xs : BsSpacing.sm),
             ],
-            Text(
-              label,
-              maxLines: 1,
-              style: labelStyle.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
+            // 폭이 모자라면 글자를 줄임표로 줄임
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  double _horizontalPadding() {
+    if (!isCompact) return BsSpacing.xl;
+    return isDense ? BsSpacing.md : BsSpacing.lg;
   }
 
   Color _foregroundColor() {

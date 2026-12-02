@@ -12,6 +12,7 @@ class EditorTimelineMarkers {
     required this.selectedPointIndex,
     required this.flightTimes,
     required this.flightIndices,
+    required this.flightNumberLabels,
     required this.selectedFlightMarkerIndex,
     required this.possibleTimes,
     required this.selectedPossibleIndex,
@@ -38,6 +39,10 @@ class EditorTimelineMarkers {
           flights[flightIndex].markerTime!,
       ],
       flightIndices: flightIndices,
+      flightNumberLabels: <String>[
+        for (final (int markerIndex, _) in flightIndices.indexed)
+          '${markerIndex + 1}',
+      ],
       selectedFlightMarkerIndex: selectedFlightIndex == null
           ? null
           : _toMarkerIndex(flightIndices, selectedFlightIndex),
@@ -53,6 +58,8 @@ class EditorTimelineMarkers {
   final int? selectedPointIndex;
   final List<Duration> flightTimes;
   final List<int> flightIndices;
+  // 눈금에 붙일 타구 번호 ("1", "2", ...): FlightNumbering과 같은 번호
+  final List<String> flightNumberLabels;
   final int? selectedFlightMarkerIndex;
   final List<Duration> possibleTimes;
   final int? selectedPossibleIndex;

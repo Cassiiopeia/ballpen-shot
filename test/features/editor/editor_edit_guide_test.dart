@@ -32,7 +32,10 @@ void main() {
     final FakeEditorPlayback playback = await pumpEditorLayout(tester);
     await tester.tapAt(findViewportPosition(tester, const Offset(0.2, 0.7)));
     playback.positionNotifier.value = const Duration(seconds: 1);
-    await tester.tapAt(findViewportPosition(tester, const Offset(0.5, 0.4)));
+    // 타구가 선택된 뒤에는 빈 곳 오래 누르기로 점 추가
+    await tester.longPressAt(
+      findViewportPosition(tester, const Offset(0.5, 0.4)),
+    );
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, hasLength(2));
 

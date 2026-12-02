@@ -21,6 +21,7 @@ class BsScrubber extends StatefulWidget {
     this.onChangeEnd,
     this.markers = const <double>[],
     this.emphasisMarkers = const <double>[],
+    this.emphasisLabels = const <String>[],
     this.selectedEmphasisIndex,
     this.onEmphasisMarkerPressed,
     this.hintMarkers = const <double>[],
@@ -39,6 +40,8 @@ class BsScrubber extends StatefulWidget {
   final List<double> markers;
   // 강조할 지점들 (0..1, 세로 줄. 예: 타구별 임팩트 시각)과 그중 선택된 것
   final List<double> emphasisMarkers;
+  // 강조 눈금 옆에 붙일 번호 (emphasisMarkers와 같은 순서)
+  final List<String> emphasisLabels;
   final int? selectedEmphasisIndex;
   final ValueChanged<int>? onEmphasisMarkerPressed;
   // 덜 확실한 지점들 (0..1, 빈 고리. 예: 임팩트 후보)과 그중 선택된 것
@@ -187,6 +190,7 @@ class _BsScrubberState extends State<BsScrubber>
                   value: clampedValue,
                   markers: widget.markers,
                   emphasisMarkers: widget.emphasisMarkers,
+                  emphasisLabels: widget.emphasisLabels,
                   selectedEmphasisIndex: widget.selectedEmphasisIndex,
                   hintMarkers: widget.hintMarkers,
                   selectedHintIndex: widget.selectedHintIndex,

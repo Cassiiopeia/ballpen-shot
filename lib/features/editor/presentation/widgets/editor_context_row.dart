@@ -4,13 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_candidate_actions.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_removal_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_situation.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
-import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_action_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -21,7 +23,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 재생 탭 아래 한 줄: 지금 할 수 있는 일만 보여 주고 주 버튼은 하나
-/// 상황 4가지: 궤적 없음(점 찍기), 궤적 선택(임팩트로 이동·점 편집·삭제), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
+/// 상황 5가지: 궤적 없음(점 찍기), 선택 안 함(새 타구), 타구 선택(동작 줄), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
 class EditorContextRow extends ConsumerWidget {
   const EditorContextRow({super.key, required this.playback});
@@ -31,10 +33,9 @@ class EditorContextRow extends ConsumerWidget {
   static const String _noTrajectoryHint = '공이 맞는 장면에서 멈추고\n점을 찍어 궤적을 만들어요';
   static const String _playingHint = '멈추면 점을 찍을 수 있어요';
   static const String _candidateHint = '이 장면에서 공이 출발한 것 같아요';
+  static const String _noFlightSelectedHint = '선이나 눈금을 눌러 타구 고르기';
   static const String addPointLabel = '점 찍기';
-  static const String moveToImpactLabel = '임팩트로 이동';
-  static const String editPointLabel = '점 편집';
-  static const String removeFlightLabel = '삭제';
+  static const String addFlightLabel = '새 타구';
   static const String previousPointLabel = '이전 점';
   static const String nextPointLabel = '다음 점';
   static const String removePointLabel = '점 삭제';
@@ -75,12 +76,15 @@ class EditorContextRow extends ConsumerWidget {
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     return switch (situation) {
       EditorSituation.noTrajectory => _buildNoTrajectoryRow(editorNotifier),
-      EditorSituation.trajectorySelected => _buildTrajectorySelectedRow(
+      EditorSituation.noFlightSelected => _buildNoFlightSelectedRow(
         editorNotifier,
-        editorState,
+      ),
+      EditorSituation.trajectorySelected => EditorFlightActionRow(
+        playback: playback,
       ),
       EditorSituation.editingPoint => _buildEditingPointRow(
         editorNotifier,
+        ref.read(editorNoticeProvider.notifier),
         editorState,
       ),
       EditorSituation.candidateSelected => _buildCandidateRow(
@@ -113,33 +117,18 @@ class EditorContextRow extends ConsumerWidget {
     );
   }
 
-  /// 임팩트로 이동, 점 편집 > (빈 공간) > 삭제
-  Widget _buildTrajectorySelectedRow(
-    EditorNotifier editorNotifier,
-    EditorState editorState,
-  ) {
-    final BallFlight? selectedFlight = editorState.selectedFlight;
+  /// 안내 문구 > 새 타구 (타구는 있는데 아무것도 선택하지 않은 상태)
+  Widget _buildNoFlightSelectedRow(EditorNotifier editorNotifier) {
     return _buildLine(<Widget>[
-      _buildButton(moveToImpactLabel, () {
-        final Duration? impactTime = selectedFlight?.markerTime;
-        if (impactTime != null) playback.seekTo(impactTime);
-      }),
-      _buildButton(
-        editPointLabel,
-        () => _startPointEdit(editorNotifier, editorState.points),
-      ),
-      const Spacer(),
-      _buildButton(
-        removeFlightLabel,
-        editorNotifier.removeSelectedFlight,
-        isDestructive: true,
-      ),
+      _buildHint(_noFlightSelectedHint),
+      _buildButton(addFlightLabel, editorNotifier.addEmptyFlight),
     ]);
   }
 
   /// 이전 점, 다음 점, 닫기(X) > (빈 공간) > 점 삭제(주 버튼)
   Widget _buildEditingPointRow(
     EditorNotifier editorNotifier,
+    EditorNoticeNotifier noticeNotifier,
     EditorState editorState,
   ) {
     final int? selectedPointIndex = editorState.selectedPointIndex;
@@ -162,7 +151,11 @@ class EditorContextRow extends ConsumerWidget {
       const Spacer(),
       _buildButton(
         removePointLabel,
-        () => editorNotifier.removePoint(selectedPointIndex),
+        () => removePointWithNotice(
+          editorNotifier: editorNotifier,
+          noticeNotifier: noticeNotifier,
+          pointIndex: selectedPointIndex,
+        ),
         isPrimary: true,
       ),
     ]);
@@ -193,20 +186,6 @@ class EditorContextRow extends ConsumerWidget {
     ]);
   }
 
-  /// 가장 가까운 점을 선택하고 그 시각으로 이동
-  void _startPointEdit(
-    EditorNotifier editorNotifier,
-    List<TrajectoryPoint> points,
-  ) {
-    final int? nearestIndex = PointNavigation.findNearestPointIndex(
-      points,
-      playback.position.value,
-    );
-    if (nearestIndex == null) return;
-    editorNotifier.selectPoint(nearestIndex);
-    playback.seekTo(points[nearestIndex].time);
-  }
-
   /// 선택한 점에서 step만큼 떨어진 점을 선택하고 그 시각으로 이동
   void _selectPointByStep(
     EditorNotifier editorNotifier,
@@ -224,29 +203,8 @@ class EditorContextRow extends ConsumerWidget {
     playback.seekTo(editorState.points[steppedIndex].time);
   }
 
-  /// 한 줄 배치: 자식 순서대로 등장 지연을 줌
-  Widget _buildLine(List<Widget> children) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
-      child: Row(
-        children: <Widget>[
-          for (final (int childIndex, Widget child) in children.indexed)
-            if (child is Spacer || child is Expanded)
-              child
-            else
-              Padding(
-                padding: EdgeInsets.only(
-                  right: childIndex == children.length - 1 ? 0 : BsSpacing.xs,
-                ),
-                child: BsRiseIn(
-                  delay: BsMotion.staggerStep * childIndex,
-                  child: child,
-                ),
-              ),
-        ],
-      ),
-    );
-  }
+  Widget _buildLine(List<Widget> children) =>
+      EditorContextLine(children: children);
 
   Widget _buildHint(String message) {
     return Expanded(

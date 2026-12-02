@@ -3,10 +3,12 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
+import 'package:ballpen_shot/features/editor/application/flight_hit_test.dart';
 import 'package:ballpen_shot/features/editor/application/point_handle_geometry.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
-/// 캔버스 보기 변환: 뷰포트(화면) 위치 <-> 정규화 좌표, 화면 기준 손잡이·곡선 판정
+/// 캔버스 보기 변환: 뷰포트(화면) 위치 <-> 정규화 좌표, 화면 기준 손잡이·타구 선 판정
 /// 적용 순서: 정규화 > 캔버스 > 좌우 반전 > 확대·이동 > 뷰포트
 @immutable
 class CanvasViewTransform {
@@ -53,30 +55,23 @@ class CanvasViewTransform {
     );
   }
 
-  /// 터치 위치가 화면 기준 hitRadius 안에서 점이나 곡선에 닿는지 (숨은 손잡이 꺼내기 판정)
-  bool isNearTrajectory({
-    required List<TrajectoryPoint> points,
-    required List<Offset> curveSamples,
+  /// 터치 위치에서 화면 기준 hitRadius 안의 가장 가까운 타구 번호, 없으면 null (점 없는 타구는 건너뜀)
+  int? findNearestFlightIndex({
+    required List<BallFlight> flights,
     required Offset viewportPosition,
     required double hitRadius,
   }) {
-    final bool isNearPoint =
-        findNearestPointIndex(
-          points: points,
-          viewportPosition: viewportPosition,
-          hitRadius: hitRadius,
-        ) !=
-        null;
-    if (isNearPoint) return true;
-    for (int index = 1; index < curveSamples.length; index++) {
-      final double distance = PointHandleGeometry.distanceToSegment(
-        viewportPosition,
-        toViewportPosition(curveSamples[index - 1]),
-        toViewportPosition(curveSamples[index]),
-      );
-      if (distance <= hitRadius) return true;
-    }
-    return false;
+    return FlightHitTest.findNearestPolylineIndex(
+      polylines: <List<Offset>>[
+        for (final BallFlight flight in flights)
+          <Offset>[
+            for (final Offset sample in flight.curve.samples)
+              toViewportPosition(sample),
+          ],
+      ],
+      position: viewportPosition,
+      hitRadius: hitRadius,
+    );
   }
 
   Offset _flipIfMirrored(Offset canvasPosition) {

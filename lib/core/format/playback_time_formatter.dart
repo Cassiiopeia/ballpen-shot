@@ -16,4 +16,13 @@ abstract final class PlaybackTimeFormatter {
     return '$minutes:${seconds.toString().padLeft(2, '0')}'
         '.${centiseconds.toString().padLeft(2, '0')}';
   }
+
+  /// 재생 시각 > 초 단위 문구 (12.88초 > "0:13", 반올림)
+  static String formatWholeSeconds(Duration time) {
+    final int totalSeconds =
+        (time.inMilliseconds / Duration.millisecondsPerSecond).round();
+    final int minutes = totalSeconds ~/ _secondsPerMinute;
+    final int seconds = totalSeconds % _secondsPerMinute;
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
 }

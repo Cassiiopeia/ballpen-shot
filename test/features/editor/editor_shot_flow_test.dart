@@ -124,14 +124,17 @@ void main() {
       container
           .read(editorSessionProvider.notifier)
           .open(EditorSession.savedShot(savedShot));
-      expect(readEditor().points, savedShot.content.points);
+      expect(readEditor().currentContent.points, savedShot.content.points);
+      // 열면 아무 타구도 선택하지 않음
+      expect(readEditor().selectedFlightIndex, isNull);
       expect(readEditor().style, trajectoryPresets[2].style);
       expect(readEditor().selectedPresetId, trajectoryPresets[2].id);
       expect(readEditor().isMirrored, isTrue);
       expect(readEditor().hasUnsavedChanges, isFalse);
       expect(readEditor().canUndo, isFalse);
 
-      // 이어서 편집 후 완료: 새로 만들지 않고 갱신
+      // 이어서 편집 후 완료: 새로 만들지 않고 갱신 (타구를 골라 점 추가)
+      container.read(editorProvider.notifier).selectFlight(0);
       container
           .read(editorProvider.notifier)
           .addOrReplacePoint(
