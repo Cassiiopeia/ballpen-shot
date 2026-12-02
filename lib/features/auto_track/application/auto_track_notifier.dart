@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -45,6 +47,9 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   // 알림 한 줄을 보여 주는 시간
   static const Duration noticeDuration = Duration(milliseconds: 2500);
 
+  // 로그 접두사
+  static const String _logTag = 'auto track run';
+
   String? _videoPath;
   AutoTrackRun? _run;
   Timer? _noticeTimer;
@@ -73,6 +78,10 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       },
     );
     _run = run;
+    AppLogger.info(
+      _logTag,
+      'started : ${LogValueSanitizer.describeVideoFile(videoPath)}',
+    );
     state = const AutoTrackState(
       status: AutoTrackStatus.analyzing,
       canAnalyze: true,
@@ -87,14 +96,16 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
             frameSource: sources.frameSource,
             audioSource: sources.audioSource,
             run: run,
+            videoFileName: LogValueSanitizer.fileNameOf(videoPath),
           );
       if (run.isCancelled || !identical(_run, run)) return;
       _showResult(result);
     } on AutoTrackCancelledException {
-      // 취소는 조용히 끝냄
+      // 취소는 조용히 끝냄 (기록만)
+      AppLogger.info(_logTag, 'cancelled');
     } catch (error) {
       if (run.isCancelled || !identical(_run, run)) return;
-      debugPrint('[auto track] failed : $error');
+      AppLogger.error(_logTag, 'failed', error: error);
       _finishWithNotice(AutoTrackNotice.failed);
     }
   }
@@ -124,6 +135,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
 
   /// 분석 취소: 화면은 바로 평소 상태로, 진행 중이던 읽기는 버림
   void cancel() {
+    if (_run != null) AppLogger.info(_logTag, 'cancel requested');
     _run?.cancel();
     state = state.copyWith(
       status: AutoTrackStatus.idle,
@@ -165,6 +177,11 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
 
   /// 결과 > 상태: 확인된 타구가 있으면 적용 대기, 후보만 있으면 표시 알림, 없으면 못 찾음 알림
   void _showResult(AutoTrackResult result) {
+    AppLogger.info(
+      _logTag,
+      'finished : confirmed=${result.confirmedShots.length}'
+      ' possible=${result.possibleShots.length}',
+    );
     state = state.copyWith(possibleShots: result.possibleShots);
     if (result.confirmedShots.isNotEmpty) {
       state = state.copyWith(

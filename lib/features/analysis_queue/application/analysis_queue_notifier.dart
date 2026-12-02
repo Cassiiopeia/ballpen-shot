@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -17,6 +18,9 @@ final analysisQueueProvider =
 /// 분석 대기열: 영상을 순서대로 하나씩 자동 분석, 취소·지우기, 끝난 결과 보관
 /// 동시 분석은 폰 부담이 커서 하나가 끝나야(실패·취소 포함) 다음을 시작
 class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
+  // 로그 접두사
+  static const String _logTag = 'analysis queue';
+
   int _nextJobId = 0;
   bool _isRunningJob = false;
   bool _isDisposed = false;
@@ -39,6 +43,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       for (final String videoPath in videoPaths)
         AnalysisJob(id: _nextJobId++, videoPath: videoPath),
     ];
+    AppLogger.info(
+      _logTag,
+      'enqueued : count=${videoPaths.length} total=${state.length}',
+    );
     unawaited(_startNextJob());
   }
 
@@ -46,6 +54,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   void cancel(int jobId) {
     final AnalysisJob? job = _findJob(jobId);
     if (job == null || !job.isActive) return;
+    AppLogger.info(_logTag, 'cancelled : job=$jobId status=${job.status.name}');
     if (job.status == AnalysisJobStatus.analyzing) _currentRun?.cancel();
     _removeJob(jobId);
   }
@@ -108,6 +117,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       },
     );
     _currentRun = run;
+    AppLogger.info(
+      _logTag,
+      'job started : job=${job.id} ${LogValueSanitizer.describeVideoFile(job.videoPath)}',
+    );
     _updateJob(
       job.id,
       (AnalysisJob current) =>
@@ -123,8 +136,15 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
             frameSource: sources.frameSource,
             audioSource: sources.audioSource,
             run: run,
+            videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
           );
       if (!run.isCancelled) {
+        AppLogger.info(
+          _logTag,
+          'job finished : job=${job.id}'
+          ' confirmed=${result.confirmedShots.length}'
+          ' possible=${result.possibleShots.length}',
+        );
         _updateJob(
           job.id,
           (AnalysisJob current) => current.copyWith(
@@ -138,7 +158,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       // 취소는 이미 목록에서 빠짐
     } catch (error) {
       if (!run.isCancelled) {
-        debugPrint('[analysis queue] failed : ${job.fileName} $error');
+        AppLogger.error(_logTag, 'job failed : job=${job.id}', error: error);
         _updateJob(
           job.id,
           (AnalysisJob current) =>

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_candidate_mapper.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_logger.dart';
@@ -24,6 +26,9 @@ import 'package:ballpen_shot/features/auto_track/domain/rest_ball_finder.dart';
 class AutoTrackService {
   const AutoTrackService();
 
+  // 로그 접두사
+  static const String _logTag = 'auto track analyze';
+
   // 솎아 읽기 묶음 크기 (정지 판정 창 3장의 배수, 진행률 갱신과 취소 확인 단위)
   static const int coarseChunkFrames = 15;
   // 촘촘한 읽기 묶음 크기
@@ -37,10 +42,39 @@ class AutoTrackService {
   static const double coarseProgressEnd = 0.7;
   static const double coarseFinishProgressEnd = 0.75;
 
+  /// 분석 실행 + 내부 판단값 요약 기록 (성공·실패·취소 공통)
   Future<AutoTrackResult> analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
+    String videoFileName = 'unknown',
+  }) async {
+    final AnalysisDiagnosticsRecorder diagnostics = AnalysisDiagnosticsRecorder(
+      videoFileName: videoFileName,
+    );
+    try {
+      final AutoTrackResult result = await _analyze(
+        frameSource: frameSource,
+        audioSource: audioSource,
+        run: run,
+        diagnostics: diagnostics,
+      );
+      diagnostics.finishSuccess(result);
+      return result;
+    } on AutoTrackCancelledException {
+      diagnostics.finishWithoutResult('cancelled');
+      rethrow;
+    } catch (error) {
+      diagnostics.finishWithoutResult('failed', error: error);
+      rethrow;
+    }
+  }
+
+  Future<AutoTrackResult> _analyze({
+    required SwingFrameSource frameSource,
+    required SwingAudioSource audioSource,
+    required AutoTrackRun run,
+    required AnalysisDiagnosticsRecorder diagnostics,
   }) async {
     final Stopwatch totalWatch = Stopwatch()..start();
     final SwingVideoInfo videoInfo = await run.timeStage(
@@ -50,6 +84,13 @@ class AutoTrackService {
     if (videoInfo.totalFrameCount <= 0) {
       throw const AutoTrackFailedException('video has no frames');
     }
+    AppLogger.info(
+      _logTag,
+      'video info : fps=${videoInfo.framesPerSecond.toStringAsFixed(2)}'
+      ' frames=${videoInfo.totalFrameCount}'
+      ' duration=${videoInfo.durationSeconds.toStringAsFixed(2)}s',
+    );
+    diagnostics.recordVideoInfo(videoInfo);
     final AnalysisSettings settings = AnalysisSettings.fromVideo(
       framesPerSecond: videoInfo.framesPerSecond,
       durationSeconds: videoInfo.durationSeconds,
@@ -66,6 +107,16 @@ class AutoTrackService {
             'soundAnalysis',
             () => compute(ImpactSoundFinder.find, audio),
           );
+    diagnostics.recordSound(
+      hasAudio: audio != null,
+      transientCount: soundTransients.length,
+    );
+    AppLogger.info(
+      _logTag,
+      audio == null
+          ? 'sound : silent (no audio)'
+          : 'sound : transients=${soundTransients.length}',
+    );
     // 0단계: 일정 간격으로 솎아 읽으며 묶음마다 흔들림 보정 + 정지 공 모양 탐색
     final List<AlignedFrame> alignedFrames = <AlignedFrame>[];
     final List<List<BallShape>> shapesByWindow = <List<BallShape>>[];
@@ -101,6 +152,10 @@ class AutoTrackService {
         ),
       );
       if (chunkFrames.isEmpty) {
+        AppLogger.error(
+          _logTag,
+          'frame read returned nothing : chunkStart=$chunkStart',
+        );
         throw const AutoTrackFailedException('frame read returned nothing');
       }
       referencePixels ??= chunkFrames.first.pixels;
@@ -133,6 +188,17 @@ class AutoTrackService {
         ),
       ),
     );
+    AppLogger.info(
+      _logTag,
+      'coarse done : frames=${coarseFrameIndices.length}'
+      ' restBalls=${coarseResult.restBallCount}'
+      ' ranges=${coarseResult.denseRanges.length}',
+    );
+    diagnostics.recordCoarse(
+      frameCount: coarseFrameIndices.length,
+      restBallCount: coarseResult.restBallCount,
+      rangeCount: coarseResult.denseRanges.length,
+    );
     // 공이 사라진 구간만 전 프레임으로 다시 읽어 분석
     final List<ImpactCandidate> candidates = <ImpactCandidate>[];
     final List<DenseRange> denseRanges = coarseResult.denseRanges;
@@ -150,6 +216,7 @@ class AutoTrackService {
           range,
           videoInfo,
           run,
+          diagnostics,
           (double share) =>
               run.report(AutoTrackStage.buildingTrajectory, toProgress(share)),
         ),
@@ -178,6 +245,7 @@ class AutoTrackService {
       candidates,
       videoInfo,
       run.stageMilliseconds,
+      diagnostics,
     );
     run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
     run.report(AutoTrackStage.buildingTrajectory, 1);
@@ -199,7 +267,7 @@ class AutoTrackService {
     } on AutoTrackCancelledException {
       rethrow;
     } catch (error) {
-      debugPrint('[auto track] audio skipped : $error');
+      AppLogger.warning(_logTag, 'audio skipped', error: error);
       return null;
     }
   }
@@ -210,6 +278,7 @@ class AutoTrackService {
     DenseRange range,
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
+    AnalysisDiagnosticsRecorder diagnostics,
     ValueChanged<double> onRangeProgress,
   ) async {
     final List<int> frameIndices = <int>[
@@ -245,10 +314,34 @@ class AutoTrackService {
     } on AutoTrackCancelledException {
       rethrow;
     } catch (error) {
-      debugPrint('[auto track] range skipped : $error');
+      AppLogger.warning(
+        _logTag,
+        'range skipped : frames=${range.firstFrameIndex}-${range.lastFrameIndex}',
+        error: error,
+      );
+      diagnostics.recordRangeReadProblem(
+        firstFrameIndex: range.firstFrameIndex,
+        lastFrameIndex: range.lastFrameIndex,
+        requestedCount: frameIndices.length,
+        readCount: frames.length,
+        error: error,
+      );
       return null;
     }
-    return frames.length == frameIndices.length ? frames : null;
+    if (frames.length != frameIndices.length) {
+      AppLogger.warning(
+        _logTag,
+        'range frame count mismatch : requested=${frameIndices.length} read=${frames.length}',
+      );
+      diagnostics.recordRangeReadProblem(
+        firstFrameIndex: range.firstFrameIndex,
+        lastFrameIndex: range.lastFrameIndex,
+        requestedCount: frameIndices.length,
+        readCount: frames.length,
+      );
+      return null;
+    }
+    return frames;
   }
 
   /// 후보 > 확인된 타구(발사 확인 + 신뢰도 높음)와 후보(그 아래)로 나눠 시간순 정렬
@@ -256,6 +349,7 @@ class AutoTrackService {
     List<ImpactCandidate> candidates,
     SwingVideoInfo videoInfo,
     Map<String, int> stageMilliseconds,
+    AnalysisDiagnosticsRecorder diagnostics,
   ) {
     final Duration videoDuration = Duration(
       microseconds: (videoInfo.durationSeconds * Duration.microsecondsPerSecond)
@@ -271,9 +365,21 @@ class AutoTrackService {
       );
       if (ImpactConfidenceScorer.isConfirmedShot(candidate)) {
         confirmedShots.add(mapped);
+        _logCandidateDecision(candidate, 'confirmed', diagnostics);
       } else if (candidate.confidence >=
           ImpactConfidenceScorer.reviewConfidence) {
         possibleShots.add(mapped);
+        _logCandidateDecision(
+          candidate,
+          _describeDemotion(candidate),
+          diagnostics,
+        );
+      } else {
+        _logCandidateDecision(
+          candidate,
+          'dropped (low confidence)',
+          diagnostics,
+        );
       }
     }
     int byTime(AutoTrackCandidate first, AutoTrackCandidate second) =>
@@ -283,6 +389,37 @@ class AutoTrackService {
       possibleShots: possibleShots..sort(byTime),
       framesPerSecond: videoInfo.framesPerSecond,
       stageMilliseconds: stageMilliseconds,
+    );
+  }
+
+  /// 후보가 확정이 아닌 이유: 타구음 하한 미달로 강등, 발사 미확인·낮은 점수로 후보
+  String _describeDemotion(ImpactCandidate candidate) {
+    final bool isDemotedBySound =
+        candidate.kind == ImpactCandidateKind.ballLaunch &&
+        candidate.confidence >= ImpactConfidenceScorer.autoAcceptConfidence &&
+        candidate.hasAudio &&
+        candidate.clickScore <
+            ImpactConfidenceScorer.minimumConfirmedClickScore;
+    return isDemotedBySound
+        ? 'demoted to possible (click below minimum)'
+        : 'possible';
+  }
+
+  /// 후보 판정 한 줄: 시각, 종류, 신뢰도, 타구음 점수, 판정
+  void _logCandidateDecision(
+    ImpactCandidate candidate,
+    String decision,
+    AnalysisDiagnosticsRecorder diagnostics,
+  ) {
+    diagnostics.recordCandidate(candidate, decision);
+    AppLogger.info(
+      _logTag,
+      'candidate : t=${candidate.timeSeconds.toStringAsFixed(2)}s'
+      ' kind=${candidate.kind.name}'
+      ' confidence=${candidate.confidence.toStringAsFixed(2)}'
+      ' click=${candidate.clickScore.toStringAsFixed(2)}'
+      ' audio=${candidate.hasAudio}'
+      ' > $decision',
     );
   }
 

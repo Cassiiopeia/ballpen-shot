@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
@@ -104,9 +105,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
             videoAspectRatio: widget.controller.value.aspectRatio,
             content: content,
           );
+      AppLogger.info(
+        'shot library save',
+        session.shotId == null ? 'created new shot' : 'updated shot',
+      );
       return true;
     } catch (error) {
-      debugPrint('[shot library] save failed : $error');
+      AppLogger.error('shot library save', 'failed', error: error);
       return false;
     }
   }

@@ -4,11 +4,23 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 
 /// 스윙 영상 열기: 파일 선택(또는 저장된 영상 경로) > 한 개면 컨트롤러 생성 > initialize, 여러 개면 경로만 반환
 class SwingVideoPicker {
   const SwingVideoPicker();
+
+  // 로그 접두사
+  static const String _logTag = 'video pick';
+
+  /// 열린 영상 정보 한 줄: 해상도, 길이
+  static String _describeControllerSize(VideoPlayerController controller) {
+    final VideoPlayerValue value = controller.value;
+    return 'size=${value.size.width.round()}x${value.size.height.round()}'
+        ' duration=${(value.duration.inMilliseconds / 1000).toStringAsFixed(1)}s';
+  }
 
   /// 실패 시 만든 컨트롤러 dispose 후 failed 반환 (웹은 분석 대기열이 없어 한 개만 고름)
   Future<SwingVideoPickResult> pickAndOpen() async {
@@ -18,8 +30,15 @@ class SwingVideoPicker {
       final List<PlatformFile> files = kIsWeb
           ? <PlatformFile>[?await FilePicker.pickFile(type: FileType.video)]
           : await FilePicker.pickFiles(type: FileType.video);
-      if (files.isEmpty) return const SwingVideoPickResult.cancelled();
+      if (files.isEmpty) {
+        AppLogger.info(_logTag, 'pick cancelled');
+        return const SwingVideoPickResult.cancelled();
+      }
       final PlatformFile file = files.first;
+      AppLogger.info(
+        _logTag,
+        'picked : count=${files.length} ${LogValueSanitizer.describeVideoFile(file.name)}',
+      );
       if (files.length > 1) {
         return SwingVideoPickResult.multiple(<String>[
           for (final PlatformFile pickedFile in files)
@@ -31,11 +50,16 @@ class SwingVideoPicker {
           ? VideoPlayerController.networkUrl(file.uri)
           : VideoPlayerController.file(File(file.path!));
       await controller.initialize();
+      AppLogger.info(
+        _logTag,
+        'opened : ${_describeControllerSize(controller)}',
+      );
       return SwingVideoPickResult.opened(
         controller,
         sourceVideoPath: kIsWeb ? null : file.path,
       );
-    } catch (_) {
+    } catch (error) {
+      AppLogger.error(_logTag, 'pick open failed', error: error);
       await controller?.dispose();
       return const SwingVideoPickResult.failed();
     }
@@ -47,8 +71,13 @@ class SwingVideoPicker {
     try {
       controller = VideoPlayerController.file(File(videoFilePath));
       await controller.initialize();
+      AppLogger.info(
+        _logTag,
+        'opened saved video : ${_describeControllerSize(controller)}',
+      );
       return SwingVideoPickResult.opened(controller);
-    } catch (_) {
+    } catch (error) {
+      AppLogger.error(_logTag, 'saved video open failed', error: error);
       await controller?.dispose();
       return const SwingVideoPickResult.failed();
     }
