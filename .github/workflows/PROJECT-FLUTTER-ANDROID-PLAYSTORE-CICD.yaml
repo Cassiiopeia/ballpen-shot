@@ -22,6 +22,9 @@ name: PROJECT-FLUTTER-ANDROID-PLAYSTORE-INTERNAL-CICD
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('PLAYSTORE deploy_mode={0} closed_testing={1}', inputs.deploy_mode, inputs.promote_to_closed_testing) || github.event.head_commit.message }}
 
 on:
+  # deploy 브랜치 푸시로 Play 내부 트랙 업로드 (심사 제출 없음: 기본 store_only)
+  push:
+    branches: [deploy]
   workflow_dispatch:
     inputs:
       deploy_mode:
