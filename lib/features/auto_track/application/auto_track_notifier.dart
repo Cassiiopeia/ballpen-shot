@@ -99,6 +99,13 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     }
   }
 
+  /// 분석 대상만 지정 (자동 시작 없이 분석 버튼 노출)
+  void prepare(String videoPath) {
+    if (!ref.read(isAutoTrackSupportedProvider)) return;
+    _videoPath = videoPath;
+    state = state.copyWith(canAnalyze: true);
+  }
+
   /// 같은 영상 다시 분석
   Future<void> restart() async {
     final String? videoPath = _videoPath;

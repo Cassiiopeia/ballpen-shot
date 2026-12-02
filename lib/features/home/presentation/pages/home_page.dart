@@ -53,7 +53,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       openVideo: () async => videoFilePath == null
           ? const SwingVideoPickResult.failed()
           : await widget.videoPicker.openSavedVideo(videoFilePath),
-      createSession: (_) => EditorSession.savedShot(shot),
+      createSession: (_) =>
+          EditorSession.savedShot(shot, savedVideoPath: videoFilePath),
     );
   }
 

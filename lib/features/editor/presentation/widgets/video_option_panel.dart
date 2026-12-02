@@ -19,7 +19,7 @@ class VideoOptionPanel extends ConsumerWidget {
   static const String _fullPathLabel = '전체 궤적';
   static const String _addFlightLabel = '궤적 추가';
   static const String _removeFlightLabel = '궤적 삭제';
-  static const String _reanalyzeLabel = '다시 분석';
+  static const String _reanalyzeLabel = '자동 분석';
   // 칸이 넘칠 때 한 화면에 보이는 칸 수 (마지막 칸이 반쯤 걸쳐 보임)
   static const double _peekingTileCount = 4.5;
 

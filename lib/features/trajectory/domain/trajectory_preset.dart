@@ -35,17 +35,22 @@ class TrajectoryPreset {
 }
 
 /// 프리셋 11종: 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저
-/// 펜 질감(볼펜, 형광펜, 분필, 얇은 선)은 원근·잔상 끔
+/// 원근은 모든 프리셋 기본 켬 (가까우면 굵고 멀어지면 가늘게), 펜 질감은 잔상 끔
 const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   TrajectoryPreset(
     id: 'ballpen',
     name: '볼펜',
-    style: TrajectoryStyle(color: _ballpenBlue, thickness: 3),
+    style: TrajectoryStyle(
+      depthLevel: TrajectoryEffectLevel.soft,
+      color: _ballpenBlue,
+      thickness: 3,
+    ),
   ),
   TrajectoryPreset(
     id: 'highlighter',
     name: '형광펜',
     style: TrajectoryStyle(
+      depthLevel: TrajectoryEffectLevel.soft,
       color: _highlighterYellow,
       thickness: 6,
       texture: TrajectoryTexture.highlighter,
@@ -67,6 +72,7 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
     id: 'chalk',
     name: '분필',
     style: TrajectoryStyle(
+      depthLevel: TrajectoryEffectLevel.soft,
       color: _chalkWhite,
       thickness: 6,
       texture: TrajectoryTexture.chalk,
@@ -112,6 +118,7 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
     id: 'thin_line',
     name: '얇은 선',
     style: TrajectoryStyle(
+      depthLevel: TrajectoryEffectLevel.soft,
       color: _thinLineWhite,
       thickness: 2,
       shadowLevel: TrajectoryEffectLevel.soft,
