@@ -1,0 +1,4 @@
+description=presentation 계층은 data 계층을 직접 import 하지 않음 (application 의 Notifier·Provider 를 거침)
+paths=lib/features/auto_track/presentation/,lib/features/editor/presentation/,lib/features/home/presentation/,lib/features/library/presentation/,lib/features/settings/presentation/,lib/features/trajectory/presentation/,lib/features/analysis_queue/presentation/,lib/presentation/
+extensions=.dart
+pattern=^import\s+['"][^'"]*/data/

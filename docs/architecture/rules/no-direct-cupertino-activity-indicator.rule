@@ -1,0 +1,4 @@
+description=화면 코드에서 iOS 로딩 표시 직접 사용 금지 (공통 BsProgressSpinner 사용)
+paths=lib/
+extensions=.dart
+pattern=\bCupertinoActivityIndicator\(

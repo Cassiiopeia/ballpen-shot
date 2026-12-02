@@ -1,0 +1,40 @@
+# 볼핀샷 (ballpen-shot) 작업 규칙
+
+Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택별 규칙은 `docs/architecture/stacks/flutter.md`.
+사용자 전역 규칙(`~/.claude/coding-conventions.md`)과 같은 기준이며, 이 레포 표현은 CONVENTIONS.md 맨 앞 「볼핀샷 보정」에 있다.
+
+## 코딩 규칙
+
+코드를 쓰거나 고칠 때 `docs/architecture/CONVENTIONS.md`와 `docs/architecture/stacks/flutter.md`를 따른다.
+- 새로 만들기 전에 비슷한 것을 찾는다. 같은 계층의 모델 파일을 먼저 읽는다
+- 주석은 현재 동작, 코드가 보여 주지 못하는 이유, 값의 뜻을 한국어 한 줄로 쓴다. 경위·변경 이력·대화 흔적은 커밋에 남긴다
+- 로직을 바꾸면 그 위 주석을 현재 동작에 맞춘다. 건드리지 않은 코드의 주석은 고치지 않는다
+- 얼린 목록(`docs/architecture/rules/*.allow`)에는 줄을 추가하지 않는다 (줄 삭제만 가능)
+- 용어는 `docs/` 아래 용어표를 따른다 (#91에서 작성 예정, 파일이 생기면 여기에 경로 기록)
+
+## 코드 점검 (pro-code-consult)
+
+- **커밋 전**: 코드를 고쳤으면 `/pro-code-consult` check 모드로 방금 바꾼 diff를 점검한다 (오래된 주석, 줄글·경위 주석, 중복, 이름 규칙, 300줄 초과). 지적을 고친 뒤 커밋하고, 완료 보고서에 check 결과를 한 줄로 쓴다 (지적 수·고친 수)
+- **기능 묶음이 main에 병합된 뒤, 배포 직전**: audit 모드로 전체 점검한다. 새 위반은 얼린 목록에 추가하지 않고 코드를 고친다. 과거 감사 보고서는 `docs/architecture/audits/`
+
+## 아키텍처 규칙 테스트
+
+- 위치: `test/architecture/` (직접 짠 규칙 테스트 6개 + `architecture_rules_test.dart`가 읽는 `docs/architecture/rules/*.rule`)
+- 실행: `flutter test test/architecture` (전체는 `flutter test`, 정적 분석은 `flutter analyze`)
+- 새 규칙은 먼저 `.rule` 파일로 추가하고, 위반이 있으면 코드를 고친다. 규칙 형식은 `docs/architecture/rules/README.md`
+
+## 브랜치와 배포
+
+- 작업 브랜치 > main. 개발 브랜치는 따로 없다
+- 배포는 main > deploy PR (`/pro-changelog-deploy`). `deploy` 브랜치에는 직접 커밋하지 않는다
+- 배포는 사용자가 요청할 때만 한다. 앱 배포는 개별 확인을 받는다
+
+## 영상·테스트 자료
+
+- 참고 영상과 사용자 영상은 레포 밖 `ballpen-shot-fixtures` 폴더에만 둔다. 커밋·업로드·이슈 첨부 금지
+- 테스트 빌드 전용 개발자 도구는 빌드 판정 상수 밖에서 참조하지 않는다 (#89에서 구현 예정, 구현되면 상수 위치를 여기에 기록)
+
+## 설계와 GitHub 작업
+
+- 설계 문서는 `docs/superpowers/specs/`에 남긴다
+- 이슈·PR·댓글·라벨·커밋·배포·보고서는 projectops 스킬(`/pro-github`, `/pro-commit`, `/pro-report`, `/pro-changelog-deploy`)로 처리한다. `gh` CLI는 쓰지 않는다

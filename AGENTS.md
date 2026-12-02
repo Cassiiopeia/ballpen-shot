@@ -1,0 +1,11 @@
+# 볼핀샷 (ballpen-shot) 에이전트 규칙
+
+작업 규칙의 원본은 레포 루트 `CLAUDE.md` 한 곳이다. 같은 내용을 두 곳에 적지 않으므로 먼저 `CLAUDE.md`를 읽고 따른다.
+
+요약 (자세한 내용은 `CLAUDE.md`)
+- 코드 규칙: `docs/architecture/CONVENTIONS.md`, `docs/architecture/stacks/flutter.md`
+- 얼린 목록 `docs/architecture/rules/*.allow`에는 줄 추가 금지
+- 규칙 테스트: `flutter test test/architecture`
+- 커밋 전 pro-code-consult check, 배포 직전 audit
+- 배포는 main > deploy PR, `deploy` 브랜치 직접 커밋 금지
+- 참고·사용자 영상은 레포 밖 `ballpen-shot-fixtures`에만
