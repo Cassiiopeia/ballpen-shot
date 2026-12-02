@@ -152,13 +152,13 @@ void main() {
       ]);
     });
 
-    test('투어·클린: 불투명 단색, 강한 원근, 가장자리, 지면 페이드, 효과 없음', () {
+    test('투어·클린: 불투명 단색, 강한 원근, 가장자리 없음, 지면 페이드, 효과 없음', () {
       expect(trajectoryPresets.first.id, 'tour');
       expect(trajectoryPresets[2].id, 'clean');
       for (final preset in [trajectoryPresets[0], trajectoryPresets[2]]) {
         final style = preset.style;
         expect(style.depthLevel, TrajectoryEffectLevel.strong);
-        expect(style.hasEdge, isTrue);
+        expect(style.hasEdge, isFalse);
         expect(style.isGroundFadeEnabled, isTrue);
         expect(style.glowLevel, TrajectoryEffectLevel.off);
         expect(style.streakLevel, TrajectoryEffectLevel.off);
