@@ -6,7 +6,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -43,7 +43,7 @@ class EditorEmptyHint extends ConsumerWidget {
                   : hint,
             );
           },
-          child: const BsGlassPanel(
+          child: const BsPanel(
             radius: BsRadius.pill,
             padding: EdgeInsets.symmetric(
               horizontal: BsSpacing.lg,

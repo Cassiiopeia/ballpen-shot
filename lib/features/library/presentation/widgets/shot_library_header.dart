@@ -104,7 +104,7 @@ class ShotLibraryHeader extends StatelessWidget {
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: BsTypography.title,
+            style: BsTypography.largeTitle,
           ),
         ),
         leadingAction,

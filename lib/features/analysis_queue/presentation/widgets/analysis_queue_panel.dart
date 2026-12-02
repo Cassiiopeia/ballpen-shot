@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_job_row.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
@@ -62,7 +62,7 @@ class AnalysisQueuePanel extends ConsumerWidget {
         .length;
     final bool isAllFinished = finishedCount == jobs.length;
     int waitingPosition = 0;
-    return BsGlassPanel(
+    return BsPanel(
       radius: BsRadius.lg,
       padding: const EdgeInsets.only(
         left: BsSpacing.lg,

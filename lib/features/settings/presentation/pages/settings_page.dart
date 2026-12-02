@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -24,7 +24,7 @@ class SettingsPage extends ConsumerWidget {
   static const Widget _rowDivider = Divider(
     height: BsSizes.borderWidth,
     thickness: BsSizes.borderWidth,
-    color: BsColors.glassBorder,
+    color: BsColors.separatorLine,
   );
 
   @override
@@ -36,7 +36,7 @@ class SettingsPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
         children: <Widget>[
-          BsGlassPanel(
+          BsPanel(
             radius: BsRadius.lg,
             child: Column(
               children: <Widget>[

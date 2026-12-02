@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostic
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -44,7 +44,7 @@ class EditorDebugAnalysisOverlay extends ConsumerWidget {
           widthFactor: _maximumWidthFactor,
           child: Padding(
             padding: const EdgeInsets.all(BsSpacing.sm),
-            child: BsGlassPanel(
+            child: BsPanel(
               radius: BsRadius.sm,
               padding: const EdgeInsets.all(BsSpacing.sm),
               child: _buildContent(snapshot),

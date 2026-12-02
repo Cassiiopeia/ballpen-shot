@@ -1,13 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
+import '../tokens/bs_glow.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 옵션 띠 타일: 그림(preview 우선, 없으면 icon) > 라벨 > 현재 값, 선택 시 밝은 바탕
+/// 옵션 띠 타일: 그림(preview 우선, 없으면 icon) > 라벨 > 현재 값, 선택 시 흰 글자 + 가는 흰 고리 + glow
 class BsOptionTile extends StatelessWidget {
   const BsOptionTile({
     super.key,
@@ -21,8 +22,6 @@ class BsOptionTile extends StatelessWidget {
 
   // preview 그림 폭
   static const double _previewWidth = 72;
-  // 선택 바탕 위 보조 글자 불투명도
-  static const double _valueLabelOpacity = 0.64;
 
   final String label;
   final String? valueLabel;
@@ -48,22 +47,18 @@ class BsOptionTile extends StatelessWidget {
           vertical: BsSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? BsColors.selectedFill : BsColors.tileFill,
+          color: BsColors.surfaceRaised,
           borderRadius: BorderRadius.circular(BsRadius.md),
           border: Border.all(
-            color: BsColors.glassBorder,
+            color: isSelected
+                ? BsColors.selectionRingSoft
+                : BsColors.separatorLine,
             width: BsSizes.borderWidth,
           ),
+          boxShadow: isSelected ? BsGlow.selectionRing : const <BoxShadow>[],
         ),
-        child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(
-            end: isSelected ? BsColors.onSelected : BsColors.textPrimary,
-          ),
-          duration: BsMotion.normal,
-          curve: BsMotion.curve,
-          builder: (BuildContext context, Color? foreground, _) {
-            return _buildContent(foreground ?? BsColors.textPrimary);
-          },
+        child: _buildContent(
+          isSelected ? BsColors.textPrimary : BsColors.textSecondary,
         ),
       ),
     );
@@ -95,7 +90,7 @@ class BsOptionTile extends StatelessWidget {
             valueLabel,
             maxLines: 1,
             style: BsTypography.caption.copyWith(
-              color: foreground.withValues(alpha: _valueLabelOpacity),
+              color: BsColors.textSecondary,
             ),
           ),
       ],

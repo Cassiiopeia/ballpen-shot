@@ -32,10 +32,10 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
     };
 final RegExp _featureImportPath = RegExp(r'features/([a-z_]+)/');
 
-// 색 원본: 이 두 파일만 Color(0x 리터럴을 가짐
+// 색 원본: 색 토큰과 glow 토큰 두 파일만 Color(0x 리터럴을 가짐
 const Set<String> _colorLiteralOwnerPaths = <String>{
   'lib/presentation/design/tokens/bs_colors.dart',
-  'lib/presentation/design/tokens/bs_glass.dart',
+  'lib/presentation/design/tokens/bs_glow.dart',
 };
 final RegExp _colorLiteral = RegExp(r'(?<![A-Za-z_])Color\(0x');
 

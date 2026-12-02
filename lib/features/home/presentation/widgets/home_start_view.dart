@@ -65,14 +65,18 @@ class HomeStartView extends StatelessWidget {
     );
   }
 
-  /// 소개 묶음: 그림 + 이름 + 한 줄 소개 (버튼 위 영역 가운데, 낮은 화면에서는 그림이 줄어듦)
+  /// 소개 묶음: 그림 + 큰 이름 + 한 줄 소개 (버튼 위 영역 가운데, 낮은 화면에서는 그림이 줄어듦)
   Widget _buildIntroduction() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         const Flexible(child: HomeTrajectoryHero()),
         const SizedBox(height: BsSpacing.xxl),
-        const Text(AppBrand.displayName, style: BsTypography.title),
+        const Text(
+          AppBrand.displayName,
+          textAlign: TextAlign.center,
+          style: BsTypography.display,
+        ),
         const SizedBox(height: BsSpacing.sm),
         Text(
           _introduction,

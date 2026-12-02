@@ -78,13 +78,13 @@ class EditorPlaybackBar extends ConsumerWidget {
           BsIconButton(
             icon: Icons.chevron_left_rounded,
             semanticLabel: _previousFrameLabel,
-            hasGlassBackground: false,
+            hasBackground: false,
             onPressed: () => playback.stepFrames(_previousFrameCount),
           ),
           BsIconButton(
             icon: Icons.chevron_right_rounded,
             semanticLabel: _nextFrameLabel,
-            hasGlassBackground: false,
+            hasBackground: false,
             onPressed: () => playback.stepFrames(_nextFrameCount),
           ),
         ],
