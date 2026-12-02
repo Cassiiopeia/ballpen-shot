@@ -1,0 +1,45 @@
+import '../../auto_track/application/auto_track_result.dart';
+import '../../auto_track/domain/impact_candidate.dart';
+import '../../trajectory/domain/ball_flight.dart';
+
+/// 자동 감지 타구 <-> 저장하는 타구 (단일 변환 지점)
+abstract final class AutoTrackFlightMapper {
+  static BallFlight toFlight(AutoTrackCandidate candidate) =>
+      BallFlight(points: candidate.points, impactTime: candidate.impactTime);
+
+  static List<BallFlight> toFlights(
+    List<AutoTrackCandidate> candidates,
+  ) => <BallFlight>[
+    for (final AutoTrackCandidate candidate in candidates) toFlight(candidate),
+  ];
+
+  /// 저장해 둔 적용 대기 타구 > 확인된 타구 (진단값은 저장하지 않아 빈 값)
+  static AutoTrackCandidate toConfirmedCandidate(BallFlight flight) =>
+      AutoTrackCandidate(
+        impactTime: flight.markerTime ?? Duration.zero,
+        confidence: 1,
+        kind: ImpactCandidateKind.ballLaunch,
+        points: flight.points,
+        launchPoints: flight.points,
+        hasTrajectoryDraft: true,
+        clickScore: 0,
+        screenSpeedDiametersPerSecond: 0,
+        launchSpeedMetersPerSecond: null,
+        isSlowMotionSuspected: false,
+      );
+
+  /// 편집기를 열 때 보여 줄 결과: 적용 대기 타구(확인된 타구로) + 이번 실행에서 찾은 후보
+  static AutoTrackResult toStoredResult({
+    required List<BallFlight> pendingFlights,
+    required AutoTrackResult? finishedResult,
+  }) => AutoTrackResult(
+    confirmedShots: <AutoTrackCandidate>[
+      for (final BallFlight flight in pendingFlights)
+        toConfirmedCandidate(flight),
+    ],
+    possibleShots:
+        finishedResult?.possibleShots ?? const <AutoTrackCandidate>[],
+    framesPerSecond: finishedResult?.framesPerSecond ?? 0,
+    stageMilliseconds: const <String, int>{},
+  );
+}

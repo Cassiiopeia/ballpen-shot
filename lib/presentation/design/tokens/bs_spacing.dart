@@ -31,9 +31,11 @@ abstract final class BsSizes {
   static const double selectionMarkStrokeWidth = 2;
   static const double icon = 22;
   static const double iconSmall = 18;
+  // 칸 딱지 안 아이콘·진행 원 한 변
+  static const double tileBadgeIcon = 12;
   static const double borderWidth = 1;
-  // 유리 패널 배경 블러 세기 (sigma)
-  static const double glassBlurSigma = 24;
+  // 유리 상단 반사광이 퍼지는 높이 비율 (면 높이 대비)
+  static const double glassSheenExtent = 0.28;
 
   // 점 손잡이: 테두리 굵기, 드래그 중 확대 링 반지름
   static const double handleStrokeWidth = 2;
@@ -45,6 +47,9 @@ abstract final class BsSizes {
   static const double guideLineWidth = 1.5;
   // 확인 대화상자 최대 폭
   static const double dialogMaxWidth = 320;
+  // 분석 대기열 목록 한 줄 높이, 목록이 이보다 길면 스크롤 (4줄)
+  static const double queueRowHeight = 48;
+  static const double queueListMaxHeight = 192;
   // 진행 표시 원 선 굵기
   static const double progressStrokeWidth = 2.5;
 }

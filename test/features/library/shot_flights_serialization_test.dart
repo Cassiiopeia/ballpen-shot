@@ -63,7 +63,7 @@ void main() {
       expect(legacy.points, isEmpty);
     });
 
-    test('새 형식은 첫 타구의 점을 points에도 남기고 색인 버전은 2', () {
+    test('새 형식은 첫 타구의 점을 points에도 남김', () {
       final ShotContent content = ShotContent(
         flights: <BallFlight>[createFlight(2), createFlight(7)],
         style: trajectoryPresets.first.style,
@@ -71,7 +71,6 @@ void main() {
       final Map<String, Object?> json = content.toJson();
       expect((json['points']! as List<Object?>), hasLength(2));
       expect((json['flights']! as List<Object?>), hasLength(2));
-      expect(ShotLibraryIndex.currentSchemaVersion, 2);
     });
 
     test('버전 1 색인 파일의 샷을 읽으면 궤적이 타구 하나로 들어옴', () {

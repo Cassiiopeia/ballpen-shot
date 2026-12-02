@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart
 import 'package:ballpen_shot/features/auto_track/domain/launch_condition_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/launch_motion_fitter.dart';
 import 'package:ballpen_shot/features/auto_track/domain/trajectory_draft_builder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -51,6 +52,31 @@ void main() {
         );
         expect(draft[pointIndex].x, inInclusiveRange(0, 1));
         expect(draft[pointIndex].y, inInclusiveRange(0, 1));
+      }
+    });
+
+    test('buildWithSanity: 검사를 거친 점은 이상이 없으면 build 결과와 같음', () {
+      final TrajectorySanityReport report =
+          TrajectoryDraftBuilder.buildWithSanity(
+            motion: motion,
+            condition: condition,
+            ballPoint: (timeSeconds: 2.0, x: 0.62, y: 0.73),
+            trackPoints: const <TimedScreenPoint>[
+              (timeSeconds: 2.02, x: 0.615, y: 0.65),
+              (timeSeconds: 2.05, x: 0.61, y: 0.6),
+              (timeSeconds: 2.1, x: 0.605, y: 0.57),
+            ],
+            frameWidth: 360,
+            frameHeight: 640,
+            videoDurationSeconds: 20,
+            frameSeconds: 1 / 60,
+            ballDiameterPixels: 12,
+          );
+      // 이 합성 입력은 물리 모델과 시작 위치가 어긋나 있어 검사에서 걸러질 수 있음: 결과 일관성만 확인
+      if (report.hasIssue) {
+        expect(report.isDemoted || report.correctedPointCount > 0, isTrue);
+      } else {
+        expect(report.points, build(20));
       }
     });
 

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -12,6 +14,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 완료 시 샷 저장, 컨트롤러·시계 소유와 정리
 /// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
@@ -28,11 +31,9 @@ class EditorPage extends ConsumerStatefulWidget {
 class _EditorPageState extends ConsumerState<EditorPage>
     with SingleTickerProviderStateMixin {
   static const String _closeConfirmTitle = '편집을 닫을까요?';
-  static const String _closeConfirmLabel = '닫기';
   static const String _keepEditingLabel = '계속 편집';
   static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
   static const String _retrySaveLabel = '다시 시도';
-  static const String _cancelLabel = '취소';
 
   late final VideoEditorPlayback _playback;
   bool _isSavingShot = false;
@@ -47,13 +48,21 @@ class _EditorPageState extends ConsumerState<EditorPage>
     WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoTrack());
   }
 
-  /// 새로 고른 영상만 자동 감지 (저장된 샷과 웹은 원본 경로가 없어 제외)
+  /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
   void _startAutoTrack() {
     if (!mounted) return;
     final EditorSession session = ref.read(editorSessionProvider);
-    final String? sourceVideoPath = session.sourceVideoPath;
-    if (session.shotId != null || sourceVideoPath == null) return;
-    ref.read(autoTrackProvider.notifier).start(sourceVideoPath);
+    final String? analysisVideoPath = session.analysisVideoPath;
+    if (analysisVideoPath == null) return;
+    final AutoTrackNotifier notifier = ref.read(autoTrackProvider.notifier);
+    final AutoTrackResult? analysisResult = session.analysisResult;
+    if (session.shotId == null && analysisResult != null) {
+      notifier.useFinishedResult(analysisVideoPath, analysisResult);
+    } else if (session.shotId == null) {
+      notifier.start(analysisVideoPath);
+    } else {
+      notifier.prepare(analysisVideoPath);
+    }
   }
 
   @override
@@ -78,7 +87,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
       context: context,
       title: _saveFailedTitle,
       confirmLabel: _retrySaveLabel,
-      cancelLabel: _cancelLabel,
+      cancelLabel: BsLabels.cancel,
     );
     if (shouldRetry && mounted) await _onDonePressed();
   }
@@ -95,9 +104,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
             videoAspectRatio: widget.controller.value.aspectRatio,
             content: content,
           );
+      AppLogger.info(
+        'shot library save',
+        session.shotId == null ? 'created new shot' : 'updated shot',
+      );
       return true;
     } catch (error) {
-      debugPrint('[shot library] save failed : $error');
+      AppLogger.error('shot library save', 'failed', error: error);
       return false;
     }
   }
@@ -110,8 +123,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
       final bool isCloseConfirmed = await showBsConfirmDialog(
         context: context,
         title: _closeConfirmTitle,
-        confirmLabel: _closeConfirmLabel,
+        confirmLabel: BsLabels.close,
         cancelLabel: _keepEditingLabel,
+        isDestructive: true,
       );
       if (!isCloseConfirmed || !mounted) return;
     }

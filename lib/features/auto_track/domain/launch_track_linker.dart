@@ -132,56 +132,17 @@ abstract final class LaunchTrackLinker {
       if (frameIndex <= seedPoint.frameIndex) continue;
       final LaunchTrackPoint lastPoint = track.last;
       final int frameGap = frameIndex - lastPoint.frameIndex;
-      LaunchTrackPoint? bestPoint;
-      double bestCost = double.infinity;
-      for (final MovingBlob blob in blobsByFrame[frameIndex]!) {
-        final double relativeX = blob.centerX - anchorX;
-        final double relativeY = blob.centerY - anchorY;
-        final double alongDistance =
-            relativeX * directionX + relativeY * directionY;
-        final double sideDistance =
-            (relativeX * directionY - relativeY * directionX).abs();
-        final double step =
-            (alongDistance - lastPoint.alongDistance) / frameGap;
-        final bool isOnRay =
-            alongDistance >
-                lastPoint.alongDistance + minimumAdvanceRatio * diameter &&
-            sideDistance <
-                baseSideTolerance + sideToleranceRatio * alongDistance;
-        final bool isNotAccelerating =
-            step <= maximumStepGrowthRatio * lastStep + stepGrowthAllowance;
-        final bool isNotStopping =
-            step >=
-            (track.length > 1 ? minimumStepRatio : minimumFirstStepRatio) *
-                lastStep;
-        final bool isNotGrowing =
-            blob.area <=
-            maximumAreaGrowthRatio * lastPoint.area + areaGrowthAllowance;
-        if (!blob.isBrighter ||
-            !isOnRay ||
-            !isNotAccelerating ||
-            !isNotStopping ||
-            !isNotGrowing) {
-          continue;
-        }
-        final double cost =
-            sideDistance +
-            (track.length > 1
-                ? stepMismatchWeight *
-                      (step - expectedStepRatio * lastStep).abs()
-                : 0);
-        if (cost < bestCost) {
-          bestCost = cost;
-          bestPoint = LaunchTrackPoint(
-            frameIndex: frameIndex,
-            centerX: blob.centerX,
-            centerY: blob.centerY,
-            alongDistance: alongDistance,
-            sideDistance: sideDistance,
-            area: blob.area,
-          );
-        }
-      }
+      final LaunchTrackPoint? bestPoint = _findBestNextPoint(
+        blobs: blobsByFrame[frameIndex]!,
+        frameIndex: frameIndex,
+        track: track,
+        lastStep: lastStep,
+        directionX: directionX,
+        directionY: directionY,
+        anchorX: anchorX,
+        anchorY: anchorY,
+        diameter: diameter,
+      );
       if (bestPoint == null) {
         missedFrames++;
         if (missedFrames > settings.maximumMissedTrackFrames) break;
@@ -192,6 +153,70 @@ abstract final class LaunchTrackLinker {
       track.add(bestPoint);
     }
     return track;
+  }
+
+  /// 한 프레임의 물체 중 연결 조건 5개를 모두 만족하고 비용(옆 거리 + 걸음 예상 차이)이 가장 작은 점
+  static LaunchTrackPoint? _findBestNextPoint({
+    required List<MovingBlob> blobs,
+    required int frameIndex,
+    required List<LaunchTrackPoint> track,
+    required double lastStep,
+    required double directionX,
+    required double directionY,
+    required double anchorX,
+    required double anchorY,
+    required double diameter,
+  }) {
+    final LaunchTrackPoint lastPoint = track.last;
+    final int frameGap = frameIndex - lastPoint.frameIndex;
+    LaunchTrackPoint? bestPoint;
+    double bestCost = double.infinity;
+    for (final MovingBlob blob in blobs) {
+      final double relativeX = blob.centerX - anchorX;
+      final double relativeY = blob.centerY - anchorY;
+      final double alongDistance =
+          relativeX * directionX + relativeY * directionY;
+      final double sideDistance =
+          (relativeX * directionY - relativeY * directionX).abs();
+      final double step = (alongDistance - lastPoint.alongDistance) / frameGap;
+      final bool isOnRay =
+          alongDistance >
+              lastPoint.alongDistance + minimumAdvanceRatio * diameter &&
+          sideDistance < baseSideTolerance + sideToleranceRatio * alongDistance;
+      final bool isNotAccelerating =
+          step <= maximumStepGrowthRatio * lastStep + stepGrowthAllowance;
+      final bool isNotStopping =
+          step >=
+          (track.length > 1 ? minimumStepRatio : minimumFirstStepRatio) *
+              lastStep;
+      final bool isNotGrowing =
+          blob.area <=
+          maximumAreaGrowthRatio * lastPoint.area + areaGrowthAllowance;
+      if (!blob.isBrighter ||
+          !isOnRay ||
+          !isNotAccelerating ||
+          !isNotStopping ||
+          !isNotGrowing) {
+        continue;
+      }
+      final double cost =
+          sideDistance +
+          (track.length > 1
+              ? stepMismatchWeight * (step - expectedStepRatio * lastStep).abs()
+              : 0);
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestPoint = LaunchTrackPoint(
+          frameIndex: frameIndex,
+          centerX: blob.centerX,
+          centerY: blob.centerY,
+          alongDistance: alongDistance,
+          sideDistance: sideDistance,
+          area: blob.area,
+        );
+      }
+    }
+    return bestPoint;
   }
 
   static List<LaunchTrackPoint> _selectStrongestTrack(

@@ -2,7 +2,7 @@ import 'package:flutter/painting.dart';
 
 import 'bs_colors.dart';
 
-/// 글자 토큰: 크기 5단계, 기본 색 textPrimary
+/// 글자 토큰: 크기 6단계, 기본 색 textPrimary
 abstract final class BsTypography {
   static const TextStyle title = TextStyle(
     fontSize: 28,
@@ -17,6 +17,15 @@ abstract final class BsTypography {
     height: 1.25,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.3,
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
+  // 묶음 제목 (날짜 머리글 등): headline보다 작고 body·label보다 위계가 높음
+  static const TextStyle sectionTitle = TextStyle(
+    fontSize: 17,
+    height: 1.25,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );

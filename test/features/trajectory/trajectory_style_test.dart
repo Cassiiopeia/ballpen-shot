@@ -158,11 +158,11 @@ void main() {
       ]);
     });
 
-    test('펜 질감 프리셋은 원근·잔상 끔, 새 프리셋은 원근·잔상 켬', () {
+    test('펜 질감 프리셋은 원근 약하게·잔상 끔, 새 프리셋은 원근·잔상 켬', () {
       TrajectoryStyle styleOf(String presetId) =>
           trajectoryPresets.firstWhere((preset) => preset.id == presetId).style;
       for (final presetId in ['ballpen', 'highlighter', 'chalk', 'thin_line']) {
-        expect(styleOf(presetId).depthLevel, TrajectoryEffectLevel.off);
+        expect(styleOf(presetId).depthLevel, TrajectoryEffectLevel.soft);
         expect(styleOf(presetId).streakLevel, TrajectoryEffectLevel.off);
       }
       for (final presetId in ['tracer', 'meteor', 'laser']) {

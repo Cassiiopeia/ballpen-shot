@@ -1,4 +1,5 @@
 import 'launch_condition_estimator.dart';
+import 'trajectory_sanity_checker.dart';
 
 /// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함
 enum ImpactCandidateKind { ballLaunch, ballMoved }
@@ -20,12 +21,14 @@ class ImpactCandidate {
     this.trackPoints = const <TimedScreenPoint>[],
     this.draftPoints = const <TimedScreenPoint>[],
     this.isSlowMotionSuspected = false,
+    this.hasAudio = false,
     this.clickScore = 0,
     this.screenSpeedDiametersPerSecond = 0,
     this.launchSpeedMetersPerSecond,
     this.launchElevationDegrees,
     this.backspinRpm,
     this.clubCategory,
+    this.trajectorySanity,
   });
 
   final double timeSeconds;
@@ -39,6 +42,8 @@ class ImpactCandidate {
   // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실)
   final List<TimedScreenPoint> draftPoints;
   final bool isSlowMotionSuspected;
+  // 영상에 소리가 있었는지 (타구음 대조를 확정 조건에 쓸지 결정)
+  final bool hasAudio;
   final double clickScore;
   final double screenSpeedDiametersPerSecond;
   final double? launchSpeedMetersPerSecond;
@@ -46,4 +51,6 @@ class ImpactCandidate {
   final double? launchElevationDegrees;
   final double? backspinRpm;
   final ClubCategory? clubCategory;
+  // 궤적 초안 건전성 검사 결과 (초안을 만들지 않았으면 null)
+  final TrajectorySanityReport? trajectorySanity;
 }

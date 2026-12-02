@@ -4,43 +4,90 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 
-/// 스윙 영상 열기: 파일 선택(또는 저장된 영상 경로) > 컨트롤러 생성 > initialize
+/// 스윙 영상 열기: 파일 선택(또는 저장된 영상 경로) > 한 개면 컨트롤러 생성 > initialize, 여러 개면 경로만 반환
 class SwingVideoPicker {
   const SwingVideoPicker();
 
-  /// 실패 시 만든 컨트롤러 dispose 후 failed 반환
+  // 로그 접두사
+  static const String _logTag = 'video pick';
+
+  /// 열린 영상 정보 한 줄: 해상도, 길이
+  static String _describeControllerSize(VideoPlayerController controller) {
+    final VideoPlayerValue playerValue = controller.value;
+    return 'size=${playerValue.size.width.round()}x${playerValue.size.height.round()}'
+        ' duration=${(playerValue.duration.inMilliseconds / 1000).toStringAsFixed(1)}s';
+  }
+
+  /// 실패 시 만든 컨트롤러 dispose 후 failed 반환 (웹은 분석 대기열이 없어 한 개만 고름)
   Future<SwingVideoPickResult> pickAndOpen() async {
     VideoPlayerController? controller;
     try {
-      final PlatformFile? file = await FilePicker.pickFile(
-        type: FileType.video,
+      // pickFiles는 여러 개 선택, pickFile은 한 개 선택
+      final List<PlatformFile> files = kIsWeb
+          ? <PlatformFile>[?await FilePicker.pickFile(type: FileType.video)]
+          : await FilePicker.pickFiles(type: FileType.video);
+      if (files.isEmpty) {
+        AppLogger.info(_logTag, 'pick cancelled');
+        return const SwingVideoPickResult.cancelled();
+      }
+      final PlatformFile file = files.first;
+      AppLogger.info(
+        _logTag,
+        'picked : count=${files.length} ${LogValueSanitizer.describeVideoFile(file.name)}',
       );
-      if (file == null) return const SwingVideoPickResult.cancelled();
+      if (files.length > 1) {
+        return SwingVideoPickResult.multiple(<String>[
+          for (final PlatformFile pickedFile in files)
+            if (pickedFile.path != null) pickedFile.path!,
+        ]);
+      }
       // 웹은 파일 경로가 없어 blob 주소로 재생
       controller = kIsWeb
           ? VideoPlayerController.networkUrl(file.uri)
           : VideoPlayerController.file(File(file.path!));
       await controller.initialize();
+      AppLogger.info(
+        _logTag,
+        'opened : ${_describeControllerSize(controller)}',
+      );
       return SwingVideoPickResult.opened(
         controller,
         sourceVideoPath: kIsWeb ? null : file.path,
       );
-    } catch (_) {
+    } catch (error) {
+      AppLogger.error(_logTag, 'pick open failed', error: error);
       await controller?.dispose();
       return const SwingVideoPickResult.failed();
     }
   }
 
-  /// 저장된 샷의 영상 사본 열기 (파일이 없거나 열 수 없으면 failed)
-  Future<SwingVideoPickResult> openSavedVideo(String videoFilePath) async {
+  /// 영상 가로 / 세로 비율 읽기: 잠깐 열어 크기만 확인 (열 수 없으면 null)
+  Future<double?> readVideoAspectRatio(String videoFilePath) async {
+    final SwingVideoPickResult pickResult = await openVideoFile(videoFilePath);
+    final VideoPlayerController? controller = pickResult.controller;
+    if (controller == null) return null;
+    final double aspectRatio = controller.value.aspectRatio;
+    await controller.dispose();
+    return aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : null;
+  }
+
+  /// 영상 파일 경로로 열기: 저장된 샷의 사본, 분석이 끝난 대기열 영상 (파일이 없거나 열 수 없으면 failed)
+  Future<SwingVideoPickResult> openVideoFile(String videoFilePath) async {
     VideoPlayerController? controller;
     try {
       controller = VideoPlayerController.file(File(videoFilePath));
       await controller.initialize();
+      AppLogger.info(
+        _logTag,
+        'opened saved video : ${_describeControllerSize(controller)}',
+      );
       return SwingVideoPickResult.opened(controller);
-    } catch (_) {
+    } catch (error) {
+      AppLogger.error(_logTag, 'saved video open failed', error: error);
       await controller?.dispose();
       return const SwingVideoPickResult.failed();
     }

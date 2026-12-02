@@ -2,11 +2,13 @@ import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 홈 화면을 메모리 저장소로 띄우고 보관함 읽기·본문 전환이 끝날 때까지 진행
@@ -16,7 +18,9 @@ Future<void> pumpHomePage(
   SwingVideoPicker videoPicker = const SwingVideoPicker(),
   Size screenSize = const Size(375, 667),
   List<Shot> savedShots = const <Shot>[],
+  ShotRepository? repository,
   bool isShotLibrarySupported = true,
+  List<Override> extraOverrides = const <Override>[],
 }) async {
   tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
@@ -25,13 +29,15 @@ Future<void> pumpHomePage(
     ProviderScope(
       overrides: [
         shotRepositoryProvider.overrideWithValue(
-          MemoryShotRepository(
-            initialIndex: ShotLibraryIndex(shots: savedShots),
-          ),
+          repository ??
+              MemoryShotRepository(
+                initialIndex: ShotLibraryIndex(shots: savedShots),
+              ),
         ),
         isShotLibrarySupportedProvider.overrideWithValue(
           isShotLibrarySupported,
         ),
+        ...extraOverrides,
       ],
       child: MaterialApp(
         theme: buildBsTheme(),

@@ -3,11 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
+import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/point_handle_reveal_controller.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_empty_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
@@ -17,6 +20,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
 /// 영상 캔버스: 비율 유지 최대 크기, 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
 /// 확대·이동과 좌우 반전은 네 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
+/// 점 손잡이는 편집 동작 중에만 표시, 디버그 모드는 손잡이 상시 + 분석 판단값 패널
 class EditorVideoCanvas extends ConsumerStatefulWidget {
   const EditorVideoCanvas({
     super.key,
@@ -41,10 +45,25 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
   static const double _mirroredScaleX = -1;
 
   final ValueNotifier<bool> _isPointDragging = ValueNotifier<bool>(false);
+  final PointHandleRevealController _handleReveal =
+      PointHandleRevealController();
+
+  @override
+  void initState() {
+    super.initState();
+    // 디버그 모드 > 손잡이 상시 표시 (빌드 밖에서 반영)
+    ref.listenManual<bool>(
+      isDebugModeEnabledProvider,
+      (_, bool isDebugModeEnabled) =>
+          _handleReveal.isAlwaysVisible = isDebugModeEnabled,
+      fireImmediately: true,
+    );
+  }
 
   @override
   void dispose() {
     _isPointDragging.dispose();
+    _handleReveal.dispose();
     super.dispose();
   }
 
@@ -53,6 +72,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
     final bool isMirrored = ref.watch(
       editorProvider.select((EditorState state) => state.isMirrored),
     );
+    final bool isDebugModeEnabled = ref.watch(isDebugModeEnabledProvider);
     return Center(
       child: AspectRatio(
         aspectRatio: widget.videoAspectRatio,
@@ -69,9 +89,11 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                   playback: widget.playback,
                   canvasZoom: widget.canvasZoom,
                   isPointDragging: _isPointDragging,
+                  handleReveal: _handleReveal,
                 ),
               ),
               EditorEmptyHint(isPlaying: widget.playback.isPlaying),
+              if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),
             ],
           ),
         ),
@@ -124,18 +146,27 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             canvasZoom: widget.canvasZoom,
             isPointDragging: _isPointDragging,
           ),
+          isRevealed: _handleReveal,
         ),
       ],
     );
   }
 
-  /// 편집용 층: 재생 중 숨김
-  Widget _buildPausedOnlyLayer(Widget layer) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: widget.playback.isPlaying,
-      builder: (BuildContext context, bool isPlaying, Widget? layer) {
+  /// 편집용 층: 재생 중 숨김, isRevealed가 있으면 그 값이 false일 때도 숨김
+  Widget _buildPausedOnlyLayer(
+    Widget layer, {
+    ValueListenable<bool>? isRevealed,
+  }) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable?>[
+        widget.playback.isPlaying,
+        isRevealed,
+      ]),
+      builder: (BuildContext context, Widget? layer) {
+        final bool isVisible =
+            !widget.playback.isPlaying.value && (isRevealed?.value ?? true);
         return AnimatedOpacity(
-          opacity: isPlaying ? 0 : 1,
+          opacity: isVisible ? 1 : 0,
           duration: BsMotion.fast,
           child: layer,
         );

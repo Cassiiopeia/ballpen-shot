@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_analysis_badge.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_glass_edge.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_selection_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -9,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 격자 칸: 샷 그림 + 즐겨찾기 별 + (선택 모드) 선택 표시, 등장 시 페이드
+/// 격자 칸: 샷 그림 + 분석 상태 딱지 + 즐겨찾기 별 + (선택 모드) 선택 표시, 등장 시 페이드
 class ShotGridTile extends StatelessWidget {
   const ShotGridTile({
     super.key,
@@ -42,7 +44,7 @@ class ShotGridTile extends StatelessWidget {
         onPressed: onPressed,
         child: SizedBox.expand(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(BsRadius.sm),
+            borderRadius: BorderRadius.circular(BsRadius.md),
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
@@ -55,6 +57,8 @@ class ShotGridTile extends StatelessWidget {
                   ),
                 ),
                 _buildSelectedScrim(),
+                const BsGlassEdge(radius: BsRadius.md),
+                _buildAnalysisBadge(),
                 if (shot.isFavorite) _buildFavoriteStar(),
                 _buildSelectionMark(),
               ],
@@ -72,6 +76,19 @@ class ShotGridTile extends StatelessWidget {
         opacity: isSelecting && isSelected ? 1 : 0,
         duration: BsMotion.fast,
         child: const ColoredBox(color: BsColors.scrim),
+      ),
+    );
+  }
+
+  /// 분석 상태 딱지: 왼쪽 위 (오른쪽 위 선택 표시 자리는 비움)
+  Widget _buildAnalysisBadge() {
+    return Positioned(
+      left: BsSpacing.xs,
+      top: BsSpacing.xs,
+      right: BsSpacing.xs + BsSizes.selectionMark + BsSpacing.xs,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ShotAnalysisBadge(shot: shot),
       ),
     );
   }

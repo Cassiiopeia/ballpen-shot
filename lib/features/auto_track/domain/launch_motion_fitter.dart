@@ -64,20 +64,45 @@ abstract final class LaunchMotionFitter {
       for (final LaunchTrackPoint point in track)
         toTimeSeconds(point.frameIndex),
     ];
-    final double impactFrameTime = toTimeSeconds(impactFrameIndex);
-    final List<double> startCandidates =
-        track.length >= minimumPointCountForTimeSearch
-        ? <double>[
-            for (int step = 0; step < searchStepCount; step++)
-              impactFrameTime +
-                  frameSeconds *
-                      (searchStartFrames +
-                          (searchEndFrames - searchStartFrames) *
-                              step /
-                              (searchStepCount - 1)),
-          ]
-        : <double>[impactFrameTime + fixedStartFrames * frameSeconds];
-    ({double startTime, double speed, double depthRate, double error})? best;
+    final _BestFit? best = _findBestFit(
+      track,
+      times,
+      _listStartCandidates(
+        track.length,
+        toTimeSeconds(impactFrameIndex),
+        frameSeconds,
+      ),
+      frameSeconds,
+    );
+    if (best == null) return null;
+    return _toLaunchMotion(best, track.last, restBall, frameWidth, frameHeight);
+  }
+
+  /// 임팩트 시각 후보: 점이 충분하면 탐색 범위를 격자로, 아니면 프레임 중간 하나
+  static List<double> _listStartCandidates(
+    int trackLength,
+    double impactFrameTime,
+    double frameSeconds,
+  ) => trackLength >= minimumPointCountForTimeSearch
+      ? <double>[
+          for (int step = 0; step < searchStepCount; step++)
+            impactFrameTime +
+                frameSeconds *
+                    (searchStartFrames +
+                        (searchEndFrames - searchStartFrames) *
+                            step /
+                            (searchStepCount - 1)),
+        ]
+      : <double>[impactFrameTime + fixedStartFrames * frameSeconds];
+
+  /// 임팩트 시각 후보 중 맞춤 오차가 가장 작은 것 (모두 실패하면 null)
+  static _BestFit? _findBestFit(
+    List<LaunchTrackPoint> track,
+    List<double> times,
+    List<double> startCandidates,
+    double frameSeconds,
+  ) {
+    _BestFit? best;
     for (final double startTime in startCandidates) {
       final ({double speed, double depthRate, double error})? solved = _solve(
         track,
@@ -94,8 +119,17 @@ abstract final class LaunchMotionFitter {
         );
       }
     }
-    if (best == null) return null;
-    final LaunchTrackPoint lastPoint = track.last;
+    return best;
+  }
+
+  /// 맞춤 결과 > 3D 발사 위치·속도 (공 지름으로 거리, 마지막 점 방향으로 속도 방향)
+  static LaunchMotion _toLaunchMotion(
+    _BestFit best,
+    LaunchTrackPoint lastPoint,
+    RestBall restBall,
+    int frameWidth,
+    int frameHeight,
+  ) {
     final double directionLength = math.sqrt(
       math.pow(lastPoint.centerX - restBall.centerX, 2) +
           math.pow(lastPoint.centerY - restBall.centerY, 2),
@@ -193,3 +227,11 @@ abstract final class LaunchMotionFitter {
     return (speed: speed, depthRate: depthRate, error: errorSum / track.length);
   }
 }
+
+/// 최적 맞춤: 임팩트 시각, 화면 초기 속도, 깊이 비율, 평균 오차
+typedef _BestFit = ({
+  double startTime,
+  double speed,
+  double depthRate,
+  double error,
+});

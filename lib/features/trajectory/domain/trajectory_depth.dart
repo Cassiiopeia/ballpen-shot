@@ -6,8 +6,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 /// 굵기 배율 = 1 / (1 + 거리 증가율 * 진행률): 처음에 빨리 줄고 뒤로 갈수록 완만
 abstract final class TrajectoryDepth {
   // 끝 지점 거리 증가율 (출발 거리 대비 늘어난 배수): soft, strong
-  static const double _softDistanceGain = 0.8;
-  static const double _strongDistanceGain = 2.0;
+  static const double _softDistanceGain = 1.2;
+  static const double _strongDistanceGain = 2.2;
 
   // 끝 지점 불투명도: soft, strong
   static const double _softEndOpacity = 0.86;

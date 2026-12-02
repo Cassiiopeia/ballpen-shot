@@ -5,9 +5,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_glass_surface.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 홈 그림: 고정 궤적이 그려졌다 사라지기를 반복
 class HomeTrajectoryHero extends StatefulWidget {
@@ -67,15 +66,8 @@ class _HomeTrajectoryHeroState extends State<HomeTrajectoryHero>
   Widget build(BuildContext context) {
     return AspectRatio(
       aspectRatio: _aspectRatio,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: BsColors.surface,
-          borderRadius: BorderRadius.circular(BsRadius.xl),
-          border: Border.all(
-            color: BsColors.glassBorder,
-            width: BsSizes.borderWidth,
-          ),
-        ),
+      child: BsGlassSurface(
+        radius: BsRadius.xl,
         child: RepaintBoundary(
           child: CustomPaint(
             painter: TrajectoryPainter(

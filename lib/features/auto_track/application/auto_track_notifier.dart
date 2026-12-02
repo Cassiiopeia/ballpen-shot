@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -45,6 +47,9 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   // 알림 한 줄을 보여 주는 시간
   static const Duration noticeDuration = Duration(milliseconds: 2500);
 
+  // 로그 접두사
+  static const String _logTag = 'auto track run';
+
   String? _videoPath;
   AutoTrackRun? _run;
   Timer? _noticeTimer;
@@ -73,6 +78,10 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       },
     );
     _run = run;
+    AppLogger.info(
+      _logTag,
+      'started : ${LogValueSanitizer.describeVideoFile(videoPath)}',
+    );
     state = const AutoTrackState(
       status: AutoTrackStatus.analyzing,
       canAnalyze: true,
@@ -81,22 +90,58 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         videoPath,
       );
-      final AutoTrackResult result = await ref
+      final AutoTrackResult autoTrackResult = await ref
           .read(autoTrackServiceProvider)
           .analyze(
             frameSource: sources.frameSource,
             audioSource: sources.audioSource,
             run: run,
+            videoFileName: LogValueSanitizer.fileNameOf(videoPath),
           );
       if (run.isCancelled || !identical(_run, run)) return;
-      _showResult(result);
+      _showResult(autoTrackResult);
     } on AutoTrackCancelledException {
-      // 취소는 조용히 끝냄
+      // 취소는 조용히 끝냄 (기록만)
+      AppLogger.info(_logTag, 'cancelled');
     } catch (error) {
       if (run.isCancelled || !identical(_run, run)) return;
-      debugPrint('[auto track] failed : $error');
+      AppLogger.error(_logTag, 'failed', error: error);
       _finishWithNotice(AutoTrackNotice.failed);
     }
+  }
+
+  /// 이미 끝난 결과를 그대로 반영 (분석 대기열 결과 > 다시 분석하지 않음)
+  void useFinishedResult(String videoPath, AutoTrackResult autoTrackResult) {
+    if (!ref.read(isAutoTrackSupportedProvider)) return;
+    _videoPath = videoPath;
+    _run?.cancel();
+    _noticeTimer?.cancel();
+    state = const AutoTrackState(canAnalyze: true);
+    _showResult(autoTrackResult);
+  }
+
+  /// 화면 밖(분석 대기열)에서 도는 분석의 진행 표시 (화면 안에서 돌던 분석은 취소)
+  void showExternalProgress(AutoTrackStage stage, double progress) {
+    if (!ref.read(isAutoTrackSupportedProvider)) return;
+    _run?.cancel();
+    _noticeTimer?.cancel();
+    state = state.copyWith(
+      status: AutoTrackStatus.analyzing,
+      stage: stage,
+      progress: progress,
+      confirmedShots: const <AutoTrackCandidate>[],
+      notice: AutoTrackNotice.none,
+    );
+  }
+
+  /// 화면 밖 분석이 실패함: 진행 표시를 내리고 실패 알림
+  void showExternalFailure() => _finishWithNotice(AutoTrackNotice.failed);
+
+  /// 분석 대상만 지정 (자동 시작 없이 분석 버튼 노출)
+  void prepare(String videoPath) {
+    if (!ref.read(isAutoTrackSupportedProvider)) return;
+    _videoPath = videoPath;
+    state = state.copyWith(canAnalyze: true);
   }
 
   /// 같은 영상 다시 분석
@@ -107,6 +152,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
 
   /// 분석 취소: 화면은 바로 평소 상태로, 진행 중이던 읽기는 버림
   void cancel() {
+    if (_run != null) AppLogger.info(_logTag, 'cancel requested');
     _run?.cancel();
     state = state.copyWith(
       status: AutoTrackStatus.idle,
@@ -147,17 +193,22 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   }
 
   /// 결과 > 상태: 확인된 타구가 있으면 적용 대기, 후보만 있으면 표시 알림, 없으면 못 찾음 알림
-  void _showResult(AutoTrackResult result) {
-    state = state.copyWith(possibleShots: result.possibleShots);
-    if (result.confirmedShots.isNotEmpty) {
+  void _showResult(AutoTrackResult autoTrackResult) {
+    AppLogger.info(
+      _logTag,
+      'finished : confirmed=${autoTrackResult.confirmedShots.length}'
+      ' possible=${autoTrackResult.possibleShots.length}',
+    );
+    state = state.copyWith(possibleShots: autoTrackResult.possibleShots);
+    if (autoTrackResult.confirmedShots.isNotEmpty) {
       state = state.copyWith(
         status: AutoTrackStatus.awaitingApply,
-        confirmedShots: result.confirmedShots,
+        confirmedShots: autoTrackResult.confirmedShots,
       );
-    } else if (result.possibleShots.isNotEmpty) {
+    } else if (autoTrackResult.possibleShots.isNotEmpty) {
       _finishWithNotice(
         AutoTrackNotice.possiblesMarked,
-        noticeCount: result.possibleShots.length,
+        noticeCount: autoTrackResult.possibleShots.length,
       );
     } else {
       _finishWithNotice(AutoTrackNotice.notFound);

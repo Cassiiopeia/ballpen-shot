@@ -42,4 +42,20 @@ abstract final class PointHandleGeometry {
     }
     return nearestPointIndex;
   }
+
+  /// 점에서 선분(start-end)까지 최단 거리
+  static double distanceToSegment(Offset point, Offset start, Offset end) {
+    final Offset segment = end - start;
+    final double segmentLengthSquared = segment.distanceSquared;
+    if (segmentLengthSquared == 0) return (point - start).distance;
+    // 선분 위 가장 가까운 위치의 비율 (0 시작점, 1 끝점)
+    final Offset fromStart = point - start;
+    final double projection = clampDouble(
+      (fromStart.dx * segment.dx + fromStart.dy * segment.dy) /
+          segmentLengthSquared,
+      0,
+      1,
+    );
+    return (point - (start + segment * projection)).distance;
+  }
 }

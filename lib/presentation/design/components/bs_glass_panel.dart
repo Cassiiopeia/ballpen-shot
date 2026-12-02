@@ -1,46 +1,30 @@
-import 'dart:ui';
-
 import 'package:flutter/widgets.dart';
 
-import '../tokens/bs_colors.dart';
+import '../tokens/bs_glass.dart';
 import '../tokens/bs_radius.dart';
-import '../tokens/bs_spacing.dart';
+import 'bs_glass_surface.dart';
 
-/// 유리 패널: 배경 블러 > 반투명 채움 > 얇은 밝은 테두리
+/// 유리 패널: BsGlassSurface + 안쪽 여백
 class BsGlassPanel extends StatelessWidget {
   const BsGlassPanel({
     super.key,
     required this.child,
     this.padding,
     this.radius = BsRadius.xl,
+    this.style = BsGlassStyle.dark,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final double radius;
+  final BsGlassStyle style;
 
   @override
   Widget build(BuildContext context) {
-    final BorderRadius borderRadius = BorderRadius.circular(radius);
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: BsSizes.glassBlurSigma,
-          sigmaY: BsSizes.glassBlurSigma,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: BsColors.glassFill,
-            borderRadius: borderRadius,
-            border: Border.all(
-              color: BsColors.glassBorder,
-              width: BsSizes.borderWidth,
-            ),
-          ),
-          child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-        ),
-      ),
+    return BsGlassSurface(
+      radius: radius,
+      style: style,
+      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
     );
   }
 }

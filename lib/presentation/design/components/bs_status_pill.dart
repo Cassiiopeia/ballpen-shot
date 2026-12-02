@@ -6,6 +6,8 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_glass_panel.dart';
 import 'bs_pressable.dart';
+import 'bs_progress_spinner.dart';
+import '../tokens/bs_labels.dart';
 
 /// 상태 알약: 영상 위 유리 알약 한 줄. 진행 원·아이콘 > 라벨 > 값 > 닫기
 /// onPressed가 있으면 라벨 영역이 버튼, onClosePressed가 있으면 닫기 버튼 표시
@@ -18,7 +20,7 @@ class BsStatusPill extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.onClosePressed,
-    this.closeSemanticLabel = '닫기',
+    this.closeSemanticLabel = BsLabels.close,
   });
 
   final String label;
@@ -32,11 +34,40 @@ class BsStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final VoidCallback? onPressed = this.onPressed;
+    final VoidCallback? onClosePressed = this.onClosePressed;
+    final Widget content = _buildContent();
+    return BsGlassPanel(
+      radius: BsRadius.pill,
+      child: SizedBox(
+        height: BsSizes.touchTarget,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (onPressed == null)
+              content
+            else
+              BsPressable(
+                semanticLabel: label,
+                onPressed: onPressed,
+                child: SizedBox(
+                  height: BsSizes.touchTarget,
+                  child: Center(widthFactor: 1, child: content),
+                ),
+              ),
+            if (onClosePressed != null) _buildCloseButton(onClosePressed),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 진행 원·아이콘 > 라벨 > 값 (닫기 버튼이 있으면 오른쪽 여백을 줄임)
+  Widget _buildContent() {
     final double? progress = this.progress;
     final IconData? icon = this.icon;
     final String? valueLabel = this.valueLabel;
-    final VoidCallback? onClosePressed = this.onClosePressed;
-    final Widget content = Padding(
+    return Padding(
       padding: EdgeInsets.only(
         left: BsSpacing.lg,
         right: onClosePressed == null ? BsSpacing.lg : BsSpacing.xs,
@@ -45,15 +76,7 @@ class BsStatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           if (progress != null) ...<Widget>[
-            SizedBox.square(
-              dimension: BsSizes.iconSmall,
-              child: CircularProgressIndicator(
-                value: progress,
-                strokeWidth: BsSizes.progressStrokeWidth,
-                color: BsColors.accent,
-                backgroundColor: BsColors.trackInactive,
-              ),
-            ),
+            BsProgressSpinner(progress: progress),
             const SizedBox(width: BsSpacing.sm),
           ],
           if (icon != null) ...<Widget>[
@@ -75,38 +98,18 @@ class BsStatusPill extends StatelessWidget {
         ],
       ),
     );
-    return BsGlassPanel(
-      radius: BsRadius.pill,
-      child: SizedBox(
-        height: BsSizes.touchTarget,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            if (onPressed == null)
-              content
-            else
-              BsPressable(
-                semanticLabel: label,
-                onPressed: onPressed,
-                child: SizedBox(
-                  height: BsSizes.touchTarget,
-                  child: Center(widthFactor: 1, child: content),
-                ),
-              ),
-            if (onClosePressed != null)
-              BsPressable(
-                semanticLabel: closeSemanticLabel,
-                onPressed: onClosePressed,
-                child: const SizedBox.square(
-                  dimension: BsSizes.touchTarget,
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: BsSizes.iconSmall,
-                    color: BsColors.textSecondary,
-                  ),
-                ),
-              ),
-          ],
+  }
+
+  Widget _buildCloseButton(VoidCallback onClosePressed) {
+    return BsPressable(
+      semanticLabel: closeSemanticLabel,
+      onPressed: onClosePressed,
+      child: const SizedBox.square(
+        dimension: BsSizes.touchTarget,
+        child: Icon(
+          Icons.close_rounded,
+          size: BsSizes.iconSmall,
+          color: BsColors.textSecondary,
         ),
       ),
     );

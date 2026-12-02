@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
 /// 칸 그림: 영상 첫 장면(없으면 빈 바탕) 위에 궤적 전체, 영상 비율로 칸을 채움
+/// 궤적이 바뀌면(자동 분석 결과 반영 등) 새 궤적으로 페이드 전환
 class ShotTilePreview extends StatefulWidget {
   const ShotTilePreview({
     super.key,
@@ -43,14 +44,12 @@ class _ShotTilePreviewState extends State<ShotTilePreview> {
                   fit: StackFit.expand,
                   children: <Widget>[
                     _buildThumbnail(context, coverSize),
-                    // 타구마다 궤적 전체를 그림 (곡선은 타구가 한 번 계산해 보관)
-                    for (final BallFlight flight in widget.shot.content.flights)
-                      CustomPaint(
-                        painter: TrajectoryPainter.thumbnail(
-                          curve: flight.curve,
-                          style: widget.shot.content.style,
-                        ),
-                      ),
+                    AnimatedSwitcher(
+                      duration: BsMotion.slow,
+                      switchInCurve: BsMotion.curve,
+                      switchOutCurve: BsMotion.curve,
+                      child: _buildTrajectories(),
+                    ),
                   ],
                 ),
               ),
@@ -58,6 +57,26 @@ class _ShotTilePreviewState extends State<ShotTilePreview> {
           ),
         );
       },
+    );
+  }
+
+  /// 타구마다 궤적 전체를 그림 (곡선은 타구가 한 번 계산해 보관)
+  Widget _buildTrajectories() {
+    final List<BallFlight> flights = widget.shot.content.flights;
+    return SizedBox.expand(
+      key: ObjectKey(flights),
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          for (final BallFlight flight in flights)
+            CustomPaint(
+              painter: TrajectoryPainter.thumbnail(
+                curve: flight.curve,
+                style: widget.shot.content.style,
+              ),
+            ),
+        ],
+      ),
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_toggle_option_tile.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart';
 
 /// 비디오 패널: 재생 속도(순환), 좌우 반전, 전체 궤적(켬·끔), 궤적 추가, 궤적 삭제, 다시 분석
@@ -19,21 +20,17 @@ class VideoOptionPanel extends ConsumerWidget {
   static const String _fullPathLabel = '전체 궤적';
   static const String _addFlightLabel = '궤적 추가';
   static const String _removeFlightLabel = '궤적 삭제';
-  static const String _reanalyzeLabel = '다시 분석';
-  // 칸이 넘칠 때 한 화면에 보이는 칸 수 (마지막 칸이 반쯤 걸쳐 보임)
-  static const double _peekingTileCount = 4.5;
+  static const String _reanalyzeLabel = '자동 분석';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final (
-      double playbackSpeed,
       bool isMirrored,
       bool isFullPathVisible,
       bool hasSelectedFlight,
     ) = ref.watch(
       editorProvider.select(
         (EditorState state) => (
-          state.playbackSpeed,
           state.isMirrored,
           state.isFullPathVisible,
           state.selectedFlight != null,
@@ -41,42 +38,24 @@ class VideoOptionPanel extends ConsumerWidget {
       ),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
-    final (bool canAnalyze, bool isAnalyzing) = ref.watch(
-      autoTrackProvider.select(
-        (AutoTrackState state) =>
-            (state.canAnalyze, state.status == AutoTrackStatus.analyzing),
-      ),
+    final bool canAnalyze = ref.watch(
+      autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
     );
     return EditorOptionRow(
       isScrollable: true,
-      peekingChildCount: _peekingTileCount,
+      peekingChildCount: EditorOptionRow.scrollablePeekingChildCount,
       children: <Widget>[
-        BsOptionTile(
-          label: _speedLabel,
-          valueLabel: TrajectoryStyleOptions.toPlaybackSpeedLabel(
-            playbackSpeed,
-          ),
-          icon: Icons.speed_rounded,
-          isSelected: false,
-          onPressed: () => editorNotifier.setPlaybackSpeed(
-            TrajectoryStyleOptions.nextPlaybackSpeed(
-              playbackSpeed,
-              EditorNotifier.playbackSpeeds,
-            ),
-          ),
-        ),
-        BsOptionTile(
+        const _PlaybackSpeedTile(),
+        EditorToggleOptionTile(
           label: _mirrorLabel,
-          valueLabel: TrajectoryStyleOptions.toToggleLabel(isMirrored),
           icon: Icons.flip_rounded,
-          isSelected: isMirrored,
+          isEnabled: isMirrored,
           onPressed: editorNotifier.toggleMirror,
         ),
-        BsOptionTile(
+        EditorToggleOptionTile(
           label: _fullPathLabel,
-          valueLabel: TrajectoryStyleOptions.toToggleLabel(isFullPathVisible),
           icon: Icons.route_rounded,
-          isSelected: isFullPathVisible,
+          isEnabled: isFullPathVisible,
           onPressed: editorNotifier.toggleFullPath,
         ),
         BsOptionTile(
@@ -92,16 +71,56 @@ class VideoOptionPanel extends ConsumerWidget {
             isSelected: false,
             onPressed: editorNotifier.removeSelectedFlight,
           ),
-        if (canAnalyze)
-          BsOptionTile(
-            label: _reanalyzeLabel,
-            icon: Icons.auto_awesome_rounded,
-            isSelected: isAnalyzing,
-            onPressed: () {
-              if (!isAnalyzing) ref.read(autoTrackProvider.notifier).restart();
-            },
-          ),
+        if (canAnalyze) const _ReanalyzeTile(),
       ],
+    );
+  }
+}
+
+/// 재생 속도 타일: 누를 때마다 다음 속도로 순환
+class _PlaybackSpeedTile extends ConsumerWidget {
+  const _PlaybackSpeedTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final double playbackSpeed = ref.watch(
+      editorProvider.select((EditorState state) => state.playbackSpeed),
+    );
+    return BsOptionTile(
+      label: VideoOptionPanel._speedLabel,
+      valueLabel: TrajectoryStyleOptions.toPlaybackSpeedLabel(playbackSpeed),
+      icon: Icons.speed_rounded,
+      isSelected: false,
+      onPressed: () => ref
+          .read(editorProvider.notifier)
+          .setPlaybackSpeed(
+            TrajectoryStyleOptions.nextPlaybackSpeed(
+              playbackSpeed,
+              EditorNotifier.playbackSpeeds,
+            ),
+          ),
+    );
+  }
+}
+
+/// 다시 분석 타일: 분석 중에는 선택 표시만 (표시 여부는 패널이 canAnalyze로 정함)
+class _ReanalyzeTile extends ConsumerWidget {
+  const _ReanalyzeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool isAnalyzing = ref.watch(
+      autoTrackProvider.select(
+        (AutoTrackState state) => state.status == AutoTrackStatus.analyzing,
+      ),
+    );
+    return BsOptionTile(
+      label: VideoOptionPanel._reanalyzeLabel,
+      icon: Icons.auto_awesome_rounded,
+      isSelected: isAnalyzing,
+      onPressed: () {
+        if (!isAnalyzing) ref.read(autoTrackProvider.notifier).restart();
+      },
     );
   }
 }

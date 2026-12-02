@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_candidate_mapper.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_logger.dart';
@@ -18,11 +20,17 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_confidence_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_finder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 
 /// 자동 감지 실행: 소리 분석 > 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
 class AutoTrackService {
   const AutoTrackService();
+
+  // 로그 접두사
+  static const String _logTag = 'auto track analyze';
+  // 궤적 건전성 보정·강등 로그: [auto track sanity] ...
+  static const String _sanityLogTag = 'auto track sanity';
 
   // 솎아 읽기 묶음 크기 (정지 판정 창 3장의 배수, 진행률 갱신과 취소 확인 단위)
   static const int coarseChunkFrames = 15;
@@ -37,12 +45,104 @@ class AutoTrackService {
   static const double coarseProgressEnd = 0.7;
   static const double coarseFinishProgressEnd = 0.75;
 
+  /// 분석 실행 + 내부 판단값 요약 기록 (성공·실패·취소 공통)
   Future<AutoTrackResult> analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
+    String videoFileName = 'unknown',
+  }) async {
+    final AnalysisDiagnosticsRecorder diagnostics = AnalysisDiagnosticsRecorder(
+      videoFileName: videoFileName,
+    );
+    try {
+      final AutoTrackResult autoTrackResult = await _analyze(
+        frameSource: frameSource,
+        audioSource: audioSource,
+        run: run,
+        diagnostics: diagnostics,
+      );
+      diagnostics.finishSuccess(autoTrackResult);
+      return autoTrackResult;
+    } on AutoTrackCancelledException {
+      diagnostics.finishWithoutResult('cancelled');
+      rethrow;
+    } catch (error) {
+      diagnostics.finishWithoutResult('failed', error: error);
+      rethrow;
+    }
+  }
+
+  /// 전체 분석: 영상 정보 > 소리 > 솎아 읽기 탐색 > 거친 탐색 마무리 > 구간 분석 > 결과 조립
+  Future<AutoTrackResult> _analyze({
+    required SwingFrameSource frameSource,
+    required SwingAudioSource audioSource,
+    required AutoTrackRun run,
+    required AnalysisDiagnosticsRecorder diagnostics,
   }) async {
     final Stopwatch totalWatch = Stopwatch()..start();
+    final SwingVideoInfo videoInfo = await _readVideoInfo(
+      frameSource,
+      run,
+      diagnostics,
+    );
+    final AnalysisSettings settings = AnalysisSettings.fromVideo(
+      framesPerSecond: videoInfo.framesPerSecond,
+      durationSeconds: videoInfo.durationSeconds,
+    );
+    final _SoundAnalysis sound = await _analyzeSound(
+      audioSource,
+      run,
+      diagnostics,
+    );
+    final _CoarseScan coarseScan = await _scanCoarseFrames(
+      frameSource,
+      videoInfo,
+      settings,
+      run,
+    );
+    final CoarseAnalysisResult coarseResult = await _finishCoarseAnalysis(
+      coarseScan,
+      sound,
+      settings,
+      videoInfo,
+      run,
+      diagnostics,
+    );
+    final List<ImpactCandidate> candidates = await _analyzeDenseRanges(
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      settings: settings,
+      sound: sound,
+      coarseScan: coarseScan,
+      denseRanges: coarseResult.denseRanges,
+      run: run,
+      diagnostics: diagnostics,
+    );
+    run.throwIfCancelled();
+    final AutoTrackResult autoTrackResult = _buildResult(
+      candidates,
+      videoInfo,
+      run.stageMilliseconds,
+      diagnostics,
+    );
+    run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
+    run.report(AutoTrackStage.buildingTrajectory, 1);
+    AutoTrackResultLogger.log(
+      autoTrackResult,
+      restBallCount: coarseResult.restBallCount,
+      denseRangeCount: coarseResult.denseRanges.length,
+      coarseFrameCount: coarseScan.frameIndices.length,
+    );
+    return autoTrackResult;
+  }
+
+  /// 영상 정보 읽기 (프레임 0장이면 실패)
+  Future<SwingVideoInfo> _readVideoInfo(
+    SwingFrameSource frameSource,
+    AutoTrackRun run,
+    AnalysisDiagnosticsRecorder diagnostics,
+  ) async {
     final SwingVideoInfo videoInfo = await run.timeStage(
       'info',
       () => run.guard(frameSource.readVideoInfo(), infoTimeout),
@@ -50,11 +150,22 @@ class AutoTrackService {
     if (videoInfo.totalFrameCount <= 0) {
       throw const AutoTrackFailedException('video has no frames');
     }
-    final AnalysisSettings settings = AnalysisSettings.fromVideo(
-      framesPerSecond: videoInfo.framesPerSecond,
-      durationSeconds: videoInfo.durationSeconds,
+    AppLogger.info(
+      _logTag,
+      'video info : fps=${videoInfo.framesPerSecond.toStringAsFixed(2)}'
+      ' frames=${videoInfo.totalFrameCount}'
+      ' duration=${videoInfo.durationSeconds.toStringAsFixed(2)}s',
     );
-    // 소리 (실패하거나 오래 걸리면 무음으로 계속)
+    diagnostics.recordVideoInfo(videoInfo);
+    return videoInfo;
+  }
+
+  /// 소리 읽기 + 타구음 후보 찾기 (실패하거나 오래 걸리면 무음으로 계속)
+  Future<_SoundAnalysis> _analyzeSound(
+    SwingAudioSource audioSource,
+    AutoTrackRun run,
+    AnalysisDiagnosticsRecorder diagnostics,
+  ) async {
     run.report(AutoTrackStage.readingSound, 0);
     final AudioSamples? audio = await run.timeStage(
       'audio',
@@ -66,51 +177,68 @@ class AutoTrackService {
             'soundAnalysis',
             () => compute(ImpactSoundFinder.find, audio),
           );
-    // 0단계: 일정 간격으로 솎아 읽으며 묶음마다 흔들림 보정 + 정지 공 모양 탐색
+    diagnostics.recordSound(
+      hasAudio: audio != null,
+      transientCount: soundTransients.length,
+    );
+    AppLogger.info(
+      _logTag,
+      audio == null
+          ? 'sound : silent (no audio)'
+          : 'sound : transients=${soundTransients.length}',
+    );
+    return _SoundAnalysis(
+      hasAudio: audio != null,
+      soundTransients: soundTransients,
+    );
+  }
+
+  /// 0단계: 일정 간격으로 솎아 읽으며 묶음마다 흔들림 보정 + 정지 공 모양 탐색
+  Future<_CoarseScan> _scanCoarseFrames(
+    SwingFrameSource frameSource,
+    SwingVideoInfo videoInfo,
+    AnalysisSettings settings,
+    AutoTrackRun run,
+  ) async {
     final List<AlignedFrame> alignedFrames = <AlignedFrame>[];
     final List<List<BallShape>> shapesByWindow = <List<BallShape>>[];
-    final List<int> coarseFrameIndices = CoarseAnalyzer.listCoarseFrameIndices(
+    final List<int> frameIndices = CoarseAnalyzer.listCoarseFrameIndices(
       settings: settings,
       totalFrameCount: videoInfo.totalFrameCount,
     );
     Uint8List? referencePixels;
     for (
       int chunkStart = 0;
-      chunkStart < coarseFrameIndices.length;
+      chunkStart < frameIndices.length;
       chunkStart += coarseChunkFrames
     ) {
       final int chunkEnd = _min(
         chunkStart + coarseChunkFrames,
-        coarseFrameIndices.length,
+        frameIndices.length,
       );
       run.report(
         AutoTrackStage.findingImpact,
         soundProgressEnd +
             (coarseProgressEnd - soundProgressEnd) *
                 chunkStart /
-                coarseFrameIndices.length,
+                frameIndices.length,
       );
-      final List<GrayFrame> chunkFrames = await run.timeStage(
-        'coarseRead',
-        () => run.guard(
-          frameSource.readGrayFrames(
-            coarseFrameIndices.sublist(chunkStart, chunkEnd),
-            videoInfo,
-          ),
-          chunkTimeout,
-        ),
+      final List<GrayFrame> chunkFrames = await _readCoarseChunk(
+        frameSource,
+        videoInfo,
+        run,
+        frameIndices.sublist(chunkStart, chunkEnd),
+        chunkStart,
       );
-      if (chunkFrames.isEmpty) {
-        throw const AutoTrackFailedException('frame read returned nothing');
-      }
       referencePixels ??= chunkFrames.first.pixels;
+      final Uint8List chunkReferencePixels = referencePixels;
       final CoarseChunkResult chunkResult = await run.timeStage(
         'coarseScan',
         () => compute(
           CoarseChunkScanner.scan,
           CoarseChunkInput(
             frames: chunkFrames,
-            referencePixels: referencePixels!,
+            referencePixels: chunkReferencePixels,
             startShiftX: alignedFrames.isEmpty ? 0 : alignedFrames.last.shiftX,
             startShiftY: alignedFrames.isEmpty ? 0 : alignedFrames.last.shiftY,
           ),
@@ -119,23 +247,88 @@ class AutoTrackService {
       alignedFrames.addAll(chunkResult.alignedFrames);
       shapesByWindow.addAll(chunkResult.shapesByWindow);
     }
+    return _CoarseScan(
+      frameIndices: frameIndices,
+      alignedFrames: alignedFrames,
+      shapesByWindow: shapesByWindow,
+      referencePixels: referencePixels,
+    );
+  }
+
+  /// 솎아 읽기 묶음 하나 읽기 (빈 결과면 실패)
+  Future<List<GrayFrame>> _readCoarseChunk(
+    SwingFrameSource frameSource,
+    SwingVideoInfo videoInfo,
+    AutoTrackRun run,
+    List<int> chunkFrameIndices,
+    int chunkStart,
+  ) async {
+    final List<GrayFrame> chunkFrames = await run.timeStage(
+      'coarseRead',
+      () => run.guard(
+        frameSource.readGrayFrames(chunkFrameIndices, videoInfo),
+        chunkTimeout,
+      ),
+    );
+    if (chunkFrames.isEmpty) {
+      AppLogger.error(
+        _logTag,
+        'frame read returned nothing : chunkStart=$chunkStart',
+      );
+      throw const AutoTrackFailedException('frame read returned nothing');
+    }
+    return chunkFrames;
+  }
+
+  /// 거친 탐색 마무리: 정지 공 확정 > 전 프레임 분석할 구간 선정
+  Future<CoarseAnalysisResult> _finishCoarseAnalysis(
+    _CoarseScan coarseScan,
+    _SoundAnalysis sound,
+    AnalysisSettings settings,
+    SwingVideoInfo videoInfo,
+    AutoTrackRun run,
+    AnalysisDiagnosticsRecorder diagnostics,
+  ) async {
     run.report(AutoTrackStage.findingImpact, coarseProgressEnd);
     final CoarseAnalysisResult coarseResult = await run.timeStage(
       'coarseFinish',
       () => compute(
         CoarseAnalyzer.analyze,
         CoarseAnalysisInput(
-          alignedFrames: alignedFrames,
-          shapesByWindow: shapesByWindow,
-          soundTransients: soundTransients,
+          alignedFrames: coarseScan.alignedFrames,
+          shapesByWindow: coarseScan.shapesByWindow,
+          soundTransients: sound.soundTransients,
           settings: settings,
           totalFrameCount: videoInfo.totalFrameCount,
         ),
       ),
     );
-    // 공이 사라진 구간만 전 프레임으로 다시 읽어 분석
+    AppLogger.info(
+      _logTag,
+      'coarse done : frames=${coarseScan.frameIndices.length}'
+      ' restBalls=${coarseResult.restBallCount}'
+      ' ranges=${coarseResult.denseRanges.length}',
+    );
+    diagnostics.recordCoarse(
+      frameCount: coarseScan.frameIndices.length,
+      restBallCount: coarseResult.restBallCount,
+      rangeCount: coarseResult.denseRanges.length,
+    );
+    return coarseResult;
+  }
+
+  /// 공이 사라진 구간만 전 프레임으로 다시 읽어 분석
+  Future<List<ImpactCandidate>> _analyzeDenseRanges({
+    required SwingFrameSource frameSource,
+    required SwingVideoInfo videoInfo,
+    required AnalysisSettings settings,
+    required _SoundAnalysis sound,
+    required _CoarseScan coarseScan,
+    required List<DenseRange> denseRanges,
+    required AutoTrackRun run,
+    required AnalysisDiagnosticsRecorder diagnostics,
+  }) async {
     final List<ImpactCandidate> candidates = <ImpactCandidate>[];
-    final List<DenseRange> denseRanges = coarseResult.denseRanges;
     for (final (int rangeIndex, DenseRange range) in denseRanges.indexed) {
       double toProgress(double rangeShare) =>
           coarseFinishProgressEnd +
@@ -150,6 +343,7 @@ class AutoTrackService {
           range,
           videoInfo,
           run,
+          diagnostics,
           (double share) =>
               run.report(AutoTrackStage.buildingTrajectory, toProgress(share)),
         ),
@@ -163,9 +357,9 @@ class AutoTrackService {
             DenseAnalysisInput(
               denseFrames: denseFrames,
               range: range,
-              referencePixels: referencePixels!,
-              soundTransients: soundTransients,
-              hasAudio: audio != null,
+              referencePixels: coarseScan.referencePixels!,
+              soundTransients: sound.soundTransients,
+              hasAudio: sound.hasAudio,
               settings: settings,
               videoDurationSeconds: videoInfo.durationSeconds,
             ),
@@ -173,21 +367,7 @@ class AutoTrackService {
         ),
       );
     }
-    run.throwIfCancelled();
-    final AutoTrackResult result = _buildResult(
-      candidates,
-      videoInfo,
-      run.stageMilliseconds,
-    );
-    run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
-    run.report(AutoTrackStage.buildingTrajectory, 1);
-    AutoTrackResultLogger.log(
-      result,
-      restBallCount: coarseResult.restBallCount,
-      denseRangeCount: coarseResult.denseRanges.length,
-      coarseFrameCount: coarseFrameIndices.length,
-    );
-    return result;
+    return candidates;
   }
 
   Future<AudioSamples?> _readAudioOrNull(
@@ -199,7 +379,7 @@ class AutoTrackService {
     } on AutoTrackCancelledException {
       rethrow;
     } catch (error) {
-      debugPrint('[auto track] audio skipped : $error');
+      AppLogger.warning(_logTag, 'audio skipped', error: error);
       return null;
     }
   }
@@ -210,6 +390,7 @@ class AutoTrackService {
     DenseRange range,
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
+    AnalysisDiagnosticsRecorder diagnostics,
     ValueChanged<double> onRangeProgress,
   ) async {
     final List<int> frameIndices = <int>[
@@ -245,10 +426,34 @@ class AutoTrackService {
     } on AutoTrackCancelledException {
       rethrow;
     } catch (error) {
-      debugPrint('[auto track] range skipped : $error');
+      AppLogger.warning(
+        _logTag,
+        'range skipped : frames=${range.firstFrameIndex}-${range.lastFrameIndex}',
+        error: error,
+      );
+      diagnostics.recordRangeReadProblem(
+        firstFrameIndex: range.firstFrameIndex,
+        lastFrameIndex: range.lastFrameIndex,
+        requestedCount: frameIndices.length,
+        readCount: frames.length,
+        error: error,
+      );
       return null;
     }
-    return frames.length == frameIndices.length ? frames : null;
+    if (frames.length != frameIndices.length) {
+      AppLogger.warning(
+        _logTag,
+        'range frame count mismatch : requested=${frameIndices.length} read=${frames.length}',
+      );
+      diagnostics.recordRangeReadProblem(
+        firstFrameIndex: range.firstFrameIndex,
+        lastFrameIndex: range.lastFrameIndex,
+        requestedCount: frameIndices.length,
+        readCount: frames.length,
+      );
+      return null;
+    }
+    return frames;
   }
 
   /// 후보 > 확인된 타구(발사 확인 + 신뢰도 높음)와 후보(그 아래)로 나눠 시간순 정렬
@@ -256,6 +461,7 @@ class AutoTrackService {
     List<ImpactCandidate> candidates,
     SwingVideoInfo videoInfo,
     Map<String, int> stageMilliseconds,
+    AnalysisDiagnosticsRecorder diagnostics,
   ) {
     final Duration videoDuration = Duration(
       microseconds: (videoInfo.durationSeconds * Duration.microsecondsPerSecond)
@@ -271,9 +477,21 @@ class AutoTrackService {
       );
       if (ImpactConfidenceScorer.isConfirmedShot(candidate)) {
         confirmedShots.add(mapped);
+        _logCandidateDecision(candidate, 'confirmed', diagnostics);
       } else if (candidate.confidence >=
           ImpactConfidenceScorer.reviewConfidence) {
         possibleShots.add(mapped);
+        _logCandidateDecision(
+          candidate,
+          _describeDemotion(candidate),
+          diagnostics,
+        );
+      } else {
+        _logCandidateDecision(
+          candidate,
+          'dropped (low confidence)',
+          diagnostics,
+        );
       }
     }
     int byTime(AutoTrackCandidate first, AutoTrackCandidate second) =>
@@ -286,5 +504,81 @@ class AutoTrackService {
     );
   }
 
+  /// 후보가 확정이 아닌 이유: 타구음 하한 미달로 강등, 발사 미확인·낮은 점수로 후보
+  String _describeDemotion(ImpactCandidate candidate) {
+    final String? sanityDemotionReason =
+        candidate.trajectorySanity?.demotionReason;
+    if (sanityDemotionReason != null) {
+      return 'demoted to possible (trajectory sanity: $sanityDemotionReason)';
+    }
+    final bool isDemotedBySound =
+        candidate.kind == ImpactCandidateKind.ballLaunch &&
+        candidate.confidence >= ImpactConfidenceScorer.autoAcceptConfidence &&
+        candidate.hasAudio &&
+        candidate.clickScore <
+            ImpactConfidenceScorer.minimumConfirmedClickScore;
+    return isDemotedBySound
+        ? 'demoted to possible (click below minimum)'
+        : 'possible';
+  }
+
+  /// 후보 판정 한 줄: 시각, 종류, 신뢰도, 타구음 점수, 판정
+  void _logCandidateDecision(
+    ImpactCandidate candidate,
+    String decision,
+    AnalysisDiagnosticsRecorder diagnostics,
+  ) {
+    diagnostics.recordCandidate(candidate, decision);
+    _logTrajectorySanity(candidate);
+    AppLogger.info(
+      _logTag,
+      'candidate : t=${candidate.timeSeconds.toStringAsFixed(2)}s'
+      ' kind=${candidate.kind.name}'
+      ' confidence=${candidate.confidence.toStringAsFixed(2)}'
+      ' click=${candidate.clickScore.toStringAsFixed(2)}'
+      ' audio=${candidate.hasAudio}'
+      ' > $decision',
+    );
+  }
+
+  /// 궤적 건전성 이상이 있었던 후보만: 이상 사유, 보정 전후 값, 강등 사유
+  void _logTrajectorySanity(ImpactCandidate candidate) {
+    final TrajectorySanityReport? report = candidate.trajectorySanity;
+    if (report == null || !report.hasIssue) return;
+    final String candidateTime = candidate.timeSeconds.toStringAsFixed(2);
+    AppLogger.warning(
+      _sanityLogTag,
+      't=${candidateTime}s issues : ${report.issueDescriptions.join(' ; ')}'
+      ' corrected=${report.correctedPointCount}'
+      ' demoted=${report.demotionReason ?? 'no'}',
+    );
+    for (final String note in report.correctionNotes) {
+      AppLogger.info(_sanityLogTag, 't=${candidateTime}s $note');
+    }
+  }
+
   static int _min(int first, int second) => first < second ? first : second;
+}
+
+/// 소리 분석 결과: 소리 유무, 타구음 후보
+class _SoundAnalysis {
+  const _SoundAnalysis({required this.hasAudio, required this.soundTransients});
+
+  final bool hasAudio;
+  final List<SoundTransient> soundTransients;
+}
+
+/// 솎아 읽기 결과: 읽은 프레임 번호, 보정된 프레임, 창별 공 모양, 첫 프레임 기준 픽셀
+class _CoarseScan {
+  const _CoarseScan({
+    required this.frameIndices,
+    required this.alignedFrames,
+    required this.shapesByWindow,
+    required this.referencePixels,
+  });
+
+  final List<int> frameIndices;
+  final List<AlignedFrame> alignedFrames;
+  final List<List<BallShape>> shapesByWindow;
+  final Uint8List? referencePixels;
 }

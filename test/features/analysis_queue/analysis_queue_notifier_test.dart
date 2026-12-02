@@ -1,0 +1,180 @@
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../auto_track/auto_track_test_factory.dart';
+import 'analysis_queue_test_support.dart';
+
+List<AnalysisJobStatus> _readStatuses(ProviderContainer container) =>
+    <AnalysisJobStatus>[
+      for (final AnalysisJob job in container.read(analysisQueueProvider))
+        job.status,
+    ];
+
+/// 비동기 후속 처리(다음 영상 시작)가 끝나도록 한 번 양보
+Future<void> _settle() => Future<void>.delayed(Duration.zero);
+
+void main() {
+  late QueueFakeAutoTrackService service;
+  late ProviderContainer container;
+
+  setUp(() {
+    service = QueueFakeAutoTrackService();
+    container = ProviderContainer(overrides: createQueueOverrides(service));
+    addTearDown(container.dispose);
+  });
+
+  AnalysisQueueNotifier readNotifier() =>
+      container.read(analysisQueueProvider.notifier);
+
+  test('여러 영상은 고른 순서대로 하나씩만 분석하고 나머지는 대기', () async {
+    readNotifier().enqueue(<String>[
+      '/a/one.mp4',
+      '/a/two.mp4',
+      '/a/three.mp4',
+    ]);
+    await _settle();
+    expect(_readStatuses(container), <AnalysisJobStatus>[
+      AnalysisJobStatus.analyzing,
+      AnalysisJobStatus.waiting,
+      AnalysisJobStatus.waiting,
+    ]);
+    expect(service.analyzeCallCount, 1);
+
+    service.complete(0, createTestResult(confirmedTimes: const <double>[1]));
+    await _settle();
+    expect(_readStatuses(container), <AnalysisJobStatus>[
+      AnalysisJobStatus.finished,
+      AnalysisJobStatus.analyzing,
+      AnalysisJobStatus.waiting,
+    ]);
+
+    service.complete(1, createTestResult());
+    await _settle();
+    service.complete(2, createTestResult(possibleTimes: const <double>[2]));
+    await _settle();
+
+    final List<AnalysisJob> jobs = container.read(analysisQueueProvider);
+    expect(jobs.map((AnalysisJob job) => job.outcome), <AnalysisJobOutcome?>[
+      AnalysisJobOutcome.foundShots,
+      AnalysisJobOutcome.notFound,
+      AnalysisJobOutcome.foundPossibles,
+    ]);
+    expect(service.analyzeCallCount, 3);
+    expect(service.maximumConcurrentCount, 1);
+  });
+
+  test('분석 중 단계와 진행률이 해당 영상에만 반영됨', () async {
+    readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
+    await _settle();
+    service.report(0, AutoTrackStage.findingImpact, 0.4);
+    final List<AnalysisJob> jobs = container.read(analysisQueueProvider);
+    expect(jobs[0].stage, AutoTrackStage.findingImpact);
+    expect(jobs[0].progress, 0.4);
+    expect(jobs[1].progress, 0);
+  });
+
+  test('분석 중인 영상을 취소하면 목록에서 빠지고 다음 영상이 시작됨', () async {
+    readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
+    await _settle();
+    final int firstJobId = container.read(analysisQueueProvider).first.id;
+
+    readNotifier().cancel(firstJobId);
+    await _settle();
+
+    expect(service.runs[0].isCancelled, isTrue);
+    final List<AnalysisJob> jobs = container.read(analysisQueueProvider);
+    expect(jobs.map((AnalysisJob job) => job.fileName), <String>['two.mp4']);
+    expect(jobs.single.status, AnalysisJobStatus.analyzing);
+    expect(service.analyzeCallCount, 2);
+    expect(service.maximumConcurrentCount, 1);
+  });
+
+  test('대기 중인 영상을 빼면 분석 순서에서 건너뜀', () async {
+    readNotifier().enqueue(<String>[
+      '/a/one.mp4',
+      '/a/two.mp4',
+      '/a/three.mp4',
+    ]);
+    await _settle();
+    final int secondJobId = container.read(analysisQueueProvider)[1].id;
+    readNotifier().cancel(secondJobId);
+
+    service.complete(0, createTestResult());
+    await _settle();
+    expect(service.analyzeCallCount, 2);
+    expect(
+      container
+          .read(analysisQueueProvider)
+          .map((AnalysisJob job) => job.fileName),
+      <String>['one.mp4', 'three.mp4'],
+    );
+    expect(_readStatuses(container).last, AnalysisJobStatus.analyzing);
+  });
+
+  test('분석이 실패해도 그 영상만 실패로 두고 다음 영상을 진행', () async {
+    readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
+    await _settle();
+    service.fail(0, const AutoTrackFailedException('read failed'));
+    await _settle();
+    expect(_readStatuses(container), <AnalysisJobStatus>[
+      AnalysisJobStatus.failed,
+      AnalysisJobStatus.analyzing,
+    ]);
+    // 분석이 스스로 끝내지 못한 실패는 별도 사유로 남음
+    expect(
+      container.read(analysisQueueProvider).first.failureReason,
+      FailureReason.incompleteOperation,
+    );
+
+    service.complete(1, createTestResult(confirmedTimes: const <double>[1]));
+    await _settle();
+    expect(_readStatuses(container).last, AnalysisJobStatus.finished);
+  });
+
+  test('끝난 영상은 지울 수 있고 진행 중인 영상은 dismiss로 지워지지 않음', () async {
+    readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
+    await _settle();
+    service.complete(0, createTestResult(confirmedTimes: const <double>[1]));
+    await _settle();
+    final List<AnalysisJob> jobs = container.read(analysisQueueProvider);
+
+    readNotifier().dismiss(jobs[1].id);
+    expect(container.read(analysisQueueProvider), hasLength(2));
+    readNotifier().dismiss(jobs[0].id);
+    expect(container.read(analysisQueueProvider), hasLength(1));
+
+    service.complete(1, createTestResult());
+    await _settle();
+    readNotifier().dismissAllFinished();
+    expect(container.read(analysisQueueProvider), isEmpty);
+  });
+
+  test('분석 중에 영상을 더 고르면 대기열 뒤에 붙음', () async {
+    readNotifier().enqueue(<String>['/a/one.mp4']);
+    await _settle();
+    readNotifier().enqueue(<String>['/a/two.mp4']);
+    await _settle();
+    expect(_readStatuses(container), <AnalysisJobStatus>[
+      AnalysisJobStatus.analyzing,
+      AnalysisJobStatus.waiting,
+    ]);
+    expect(service.analyzeCallCount, 1);
+  });
+
+  test('분석할 수 없는 환경(웹)에서는 대기열에 넣지 않음', () async {
+    final ProviderContainer webContainer = ProviderContainer(
+      overrides: createQueueOverrides(service, isSupported: false),
+    );
+    addTearDown(webContainer.dispose);
+    webContainer.read(analysisQueueProvider.notifier).enqueue(<String>[
+      '/a/one.mp4',
+    ]);
+    await _settle();
+    expect(webContainer.read(analysisQueueProvider), isEmpty);
+    expect(service.analyzeCallCount, 0);
+  });
+}

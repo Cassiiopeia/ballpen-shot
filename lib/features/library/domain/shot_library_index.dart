@@ -10,8 +10,9 @@ class ShotLibraryIndex {
 
   static const ShotLibraryIndex empty = ShotLibraryIndex();
 
-  // 색인 파일 형식 버전 (형식이 바뀌면 올림): 1 샷마다 궤적 하나(points), 2 샷마다 타구 여러 개(flights)
-  static const int currentSchemaVersion = 2;
+  // 색인 파일 형식 버전 (형식이 바뀌면 올림): 1 샷마다 궤적 하나(points), 2 샷마다 타구 여러 개(flights),
+  // 3 샷마다 자동 분석 기록(analysis, 없으면 분석 기록 없음)
+  static const int currentSchemaVersion = 3;
 
   // JSON 키
   static const String schemaVersionKey = 'schemaVersion';

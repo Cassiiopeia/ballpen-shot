@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_panel.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart';
+import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
@@ -11,11 +14,15 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
+import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 홈 화면: 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
 /// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동
+/// 고른 영상은 바로 샷이 되어 대기열에서 분석 (한 개면 편집 화면으로, 여러 개면 보관함에 남음)
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, this.videoPicker = const SwingVideoPicker()});
 
@@ -29,31 +36,70 @@ class HomePage extends ConsumerStatefulWidget {
 enum _HomeBody { loading, start, library }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  static const String _settingsLabel = '설정';
+
   bool _isOpeningVideo = false;
   bool _hasOpenFailed = false;
 
-  /// 영상 고르기: 선택·초기화 > 기본 스타일로 새 편집
+  BackgroundAnalysisCoordinator get _analysisCoordinator =>
+      ref.read(backgroundAnalysisCoordinatorProvider);
+
+  /// 영상 고르기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
   Future<void> _onPickVideoPressed() {
     return _openEditor(
       openVideo: widget.videoPicker.pickAndOpen,
-      createSession: (SwingVideoPickResult pickResult) =>
-          EditorSession.newVideo(
-            sourceVideoPath: pickResult.sourceVideoPath,
-            defaultStyle: _readLibrary()?.defaultStyle,
-          ),
+      createSession: (SwingVideoPickResult pickResult) async {
+        final String? sourceVideoPath = pickResult.sourceVideoPath;
+        final double? videoAspectRatio =
+            pickResult.controller?.value.aspectRatio;
+        final Shot? shot = sourceVideoPath == null || videoAspectRatio == null
+            ? null
+            : await _analysisCoordinator.importVideo(
+                sourceVideoPath: sourceVideoPath,
+                videoAspectRatio: videoAspectRatio,
+                shouldRunNext: true,
+              );
+        return shot == null
+            ? EditorSession.newVideo(
+                sourceVideoPath: sourceVideoPath,
+                defaultStyle: _readLibrary()?.defaultStyle,
+              )
+            : _createShotSession(shot);
+      },
     );
   }
 
   /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집
   Future<void> _onShotPressed(Shot shot) {
-    final String? videoFilePath = _readLibrary()?.resolveFilePath(
-      shot.videoRelativePath,
-    );
+    final String? videoFilePath = _resolveVideoFilePath(shot);
     return _openEditor(
       openVideo: () async => videoFilePath == null
           ? const SwingVideoPickResult.failed()
-          : await widget.videoPicker.openSavedVideo(videoFilePath),
-      createSession: (_) => EditorSession.savedShot(shot),
+          : await widget.videoPicker.openVideoFile(videoFilePath),
+      createSession: (_) async => _createShotSession(shot),
+    );
+  }
+
+  String? _resolveVideoFilePath(Shot shot) =>
+      _readLibrary()?.resolveFilePath(shot.videoRelativePath);
+
+  /// 저장된 샷 편집 대상: 그 샷의 화면 밖 분석을 따라가는 연결 포함
+  EditorSession _createShotSession(Shot shot) => EditorSession.savedShot(
+    shot,
+    savedVideoPath: _resolveVideoFilePath(shot),
+    analysisLink: _analysisCoordinator.createEditorLink(shot.id),
+  );
+
+  /// 분석 현황 패널에서 끝난 영상 열기: 분석 결과를 편집기로 넘겨 다시 분석하지 않음
+  Future<void> _onFinishedJobPressed(AnalysisJob job) {
+    return _openEditor(
+      openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
+      createSession: (SwingVideoPickResult pickResult) async =>
+          EditorSession.newVideo(
+            sourceVideoPath: job.videoPath,
+            defaultStyle: _readLibrary()?.defaultStyle,
+            analysisResult: job.autoTrackResult,
+          ),
     );
   }
 
@@ -63,10 +109,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ref.read(shotLibraryProvider).value;
   }
 
-  /// 영상 열기 > 성공 시 편집 화면, 실패 시 오류 한 줄
+  /// 영상 열기 > 여러 개면 샷으로 만들어 분석 예약, 한 개면 편집 화면, 실패 시 오류 한 줄
   Future<void> _openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
-    required EditorSession Function(SwingVideoPickResult pickResult)
+    required Future<EditorSession> Function(SwingVideoPickResult pickResult)
     createSession,
   }) async {
     if (_isOpeningVideo) return;
@@ -76,6 +122,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     });
     final SwingVideoPickResult pickResult = await openVideo();
     final controller = pickResult.controller;
+    EditorSession? session;
+    if (pickResult.status == SwingVideoPickStatus.multiple) {
+      await _analysisCoordinator.importVideos(
+        pickResult.videoPaths,
+        readVideoAspectRatio: widget.videoPicker.readVideoAspectRatio,
+      );
+    } else if (controller != null) {
+      session = await createSession(pickResult);
+    }
     if (!mounted) {
       await controller?.dispose();
       return;
@@ -84,8 +139,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       _isOpeningVideo = false;
       _hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
     });
-    if (controller == null) return;
-    ref.read(editorSessionProvider.notifier).open(createSession(pickResult));
+    if (controller == null || session == null) return;
+    ref.read(editorSessionProvider.notifier).open(session);
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
     await Navigator.of(context).push(
       BsFadeScaleRoute<void>(
@@ -110,6 +165,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // 편집 화면을 오가도 분석 결과 저장이 이어지게 유지
+    ref.watch(backgroundAnalysisCoordinatorProvider);
     final _HomeBody homeBody = _watchHomeBody();
     return Scaffold(
       body: AnimatedSwitcher(
@@ -121,16 +178,40 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: switch (homeBody) {
             _HomeBody.loading => const SizedBox.expand(),
             _HomeBody.start => HomeStartView(
+              queuePanel: _buildQueuePanel(),
               pickVideoAction: _buildPickVideoAction(isFloating: false),
+              topTrailing: _buildSettingsButton(),
             ),
             _HomeBody.library => ShotLibraryView(
               onShotPressed: _onShotPressed,
+              queuePanel: _buildQueuePanel(),
+              headerTrailing: Padding(
+                padding: const EdgeInsets.only(right: BsSpacing.sm),
+                child: _buildSettingsButton(),
+              ),
               bottomAction: _buildPickVideoAction(isFloating: true),
             ),
           },
         ),
       ),
     );
+  }
+
+  /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄)
+  Widget _buildSettingsButton() {
+    return BsIconButton(
+      icon: Icons.settings_rounded,
+      semanticLabel: _settingsLabel,
+      onPressed: () => Navigator.of(context).push(
+        BsFadeScaleRoute<void>(
+          builder: (BuildContext context) => const SettingsPage(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQueuePanel() {
+    return AnalysisQueuePanel(onFinishedJobPressed: _onFinishedJobPressed);
   }
 
   Widget _buildPickVideoAction({required bool isFloating}) {

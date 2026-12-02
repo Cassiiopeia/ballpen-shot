@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
-
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 
 /// 색인 파일 입출력: 읽기(깨진 파일 격리), 임시 파일 > rename 교체 쓰기
@@ -31,7 +30,11 @@ class ShotIndexFile {
         jsonDecode(await _indexFile.readAsString()),
       );
     } on FormatException catch (error) {
-      debugPrint('[shot library] index unreadable, quarantined : $error');
+      AppLogger.error(
+        'shot library index',
+        'unreadable, quarantined',
+        error: error,
+      );
       await _indexFile.rename(_corruptFile.path);
       return ShotLibraryIndex.empty;
     }

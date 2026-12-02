@@ -168,11 +168,14 @@ void main() {
     await repository.setFavorite(created.id, isFavorite: true);
 
     now = DateTime(2026, 12, 3, 9);
-    final ShotLibraryIndex index = await repository.updateShotContent(
+    final ShotLibraryIndex index = await repository.updateShot(
       created.id,
-      createTestShotContent(
-        points: testTrajectoryPoints.sublist(0, 2),
-        style: trajectoryPresets[5].style,
+      (Shot latestShot, DateTime now) => latestShot.withUserEdit(
+        createTestShotContent(
+          points: testTrajectoryPoints.sublist(0, 2),
+          style: trajectoryPresets[5].style,
+        ),
+        now,
       ),
     );
     final Shot updated = index.shots.single;
@@ -189,7 +192,11 @@ void main() {
 
   test('없는 샷을 갱신하면 StateError', () async {
     await expectLater(
-      createRepository().updateShotContent('missing', createTestShotContent()),
+      createRepository().updateShot(
+        'missing',
+        (Shot latestShot, DateTime now) =>
+            latestShot.withUserEdit(createTestShotContent(), now),
+      ),
       throwsStateError,
     );
   });

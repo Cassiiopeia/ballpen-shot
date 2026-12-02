@@ -1,15 +1,16 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
-
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 파일 저장소: 문서 폴더 아래 shots/ 에 영상 사본·미리보기·색인 보관
 /// 모든 작업은 한 줄로 세워 순서대로 실행
@@ -56,6 +57,7 @@ class FileShotRepository implements ShotRepository {
     required String sourceVideoPath,
     required double videoAspectRatio,
     required ShotContent content,
+    ShotAnalysis? analysis,
   }) {
     return _runInOrder(() async {
       final DateTime now = _readNow();
@@ -77,6 +79,7 @@ class FileShotRepository implements ShotRepository {
         thumbnailRelativePath: hasThumbnail ? thumbnailRelativePath : null,
         videoAspectRatio: videoAspectRatio,
         content: content,
+        analysis: analysis,
         createdAt: now,
         updatedAt: now,
       );
@@ -92,17 +95,10 @@ class FileShotRepository implements ShotRepository {
   }
 
   @override
-  Future<ShotLibraryIndex> updateShotContent(
-    String shotId,
-    ShotContent content,
-  ) {
+  Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change) {
     return _runInOrder(
       () => _replaceIndex(
-        _index.withShotReplaced(
-          _requireShot(
-            shotId,
-          ).copyWith(content: content, updatedAt: _readNow()),
-        ),
+        _index.withShotReplaced(change(_requireShot(shotId), _readNow())),
       ),
     );
   }
@@ -190,7 +186,11 @@ class FileShotRepository implements ShotRepository {
       );
       return isExtracted && await File(thumbnailPath).exists();
     } catch (error) {
-      debugPrint('[shot library] thumbnail extract failed : $error');
+      AppLogger.warning(
+        'shot library thumbnail',
+        'extract failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
       return false;
     }
   }
@@ -206,7 +206,11 @@ class FileShotRepository implements ShotRepository {
         final File file = File(_toAbsolutePath(relativePath));
         if (await file.exists()) await file.delete();
       } on FileSystemException catch (error) {
-        debugPrint('[shot library] file delete failed : ${error.message}');
+        AppLogger.warning(
+          'shot library delete',
+          'file delete failed',
+          error: error.message,
+        );
       }
     }
   }

@@ -15,6 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 주 버튼
 /// 선택 모드에서는 칸 탭이 고르기, 아래 버튼이 "삭제"
@@ -23,9 +24,17 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     super.key,
     required this.onShotPressed,
     required this.bottomAction,
+    this.queuePanel = const SizedBox.shrink(),
+    this.headerTrailing = const SizedBox.shrink(),
   });
 
   final ValueChanged<Shot> onShotPressed;
+
+  // 머리 줄 아래 분석 현황 (비면 높이 0)
+  final Widget queuePanel;
+
+  // 머리 줄 오른쪽 끝, "선택" 앞 (설정 진입 버튼 등)
+  final Widget headerTrailing;
 
   // 선택 모드가 아닐 때 아래에 떠 있는 주 버튼 (영상 고르기)
   final Widget bottomAction;
@@ -40,7 +49,6 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   // 칸 가로 / 세로 (세로 영상 기준)
   static const double _tileAspectRatio = 3 / 4;
   static const String _deleteLabel = '삭제';
-  static const String _cancelLabel = '취소';
   static const String _noFavoritesMessage = '즐겨찾기한 샷이 없어요';
 
   ShotFilter _filter = ShotFilter.all;
@@ -81,7 +89,8 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       context: context,
       title: _formatDeleteConfirmTitle(shotIds.length),
       confirmLabel: _deleteLabel,
-      cancelLabel: _cancelLabel,
+      cancelLabel: BsLabels.cancel,
+      isDestructive: true,
     );
     if (!isDeleteConfirmed || !mounted) return;
     _setSelecting(false);
@@ -106,9 +115,11 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                 onFilterSelected: _onFilterSelected,
                 isSelecting: _isSelecting,
                 selectedShotCount: _selectedShotIds.length,
+                trailing: widget.headerTrailing,
                 onSelectPressed: () => _setSelecting(true),
                 onCancelSelectionPressed: () => _setSelecting(false),
               ),
+              widget.queuePanel,
               Expanded(
                 child: AnimatedSwitcher(
                   duration: BsMotion.normal,
@@ -173,8 +184,8 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       sliver: SliverGrid.builder(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: _columnCount,
-          mainAxisSpacing: BsSpacing.xs,
-          crossAxisSpacing: BsSpacing.xs,
+          mainAxisSpacing: BsSpacing.sm,
+          crossAxisSpacing: BsSpacing.sm,
           childAspectRatio: _tileAspectRatio,
         ),
         itemCount: group.shots.length,
