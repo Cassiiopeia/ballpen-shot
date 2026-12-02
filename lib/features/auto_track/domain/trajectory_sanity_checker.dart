@@ -131,36 +131,51 @@ abstract final class TrajectorySanityChecker {
     );
   }
 
-  /// 이상 사유 목록 (없으면 빈 목록)
+  /// 이상 사유 목록 (없으면 빈 목록): 시간 역행 > 시작점-공 거리 > 좌우 편차 > 방향 꺾임 > 속도 불연속
   static List<String> _findIssues(
     List<TimedScreenPoint> points,
     int observedCount,
     _Geometry geometry,
     TimedScreenPoint? physicsStartPoint,
   ) {
-    final List<String> issues = <String>[];
-    // 시간 역행
+    return <String>[
+      ?_findTimeReversalIssue(points),
+      ?_findStartGapIssue(points, geometry, physicsStartPoint),
+      ?_findLateralDeviationIssue(points),
+      ..._findReversalIssues(points, geometry),
+      ?_findSpeedJumpIssue(points, observedCount, geometry),
+    ];
+  }
+
+  /// 시간 역행: 앞 점보다 시각이 늦지 않은 첫 점
+  static String? _findTimeReversalIssue(List<TimedScreenPoint> points) {
     for (int pointIndex = 1; pointIndex < points.length; pointIndex++) {
       if (points[pointIndex].timeSeconds <=
           points[pointIndex - 1].timeSeconds) {
-        issues.add('time reversed at point $pointIndex');
-        break;
+        return 'time reversed at point $pointIndex';
       }
     }
-    // 시작점-공 거리 (물리 모델 시작 위치 <-> 실제 공 위치)
-    if (physicsStartPoint != null) {
-      final double gap = geometry.distanceDiameters(
-        points.first,
-        physicsStartPoint,
-      );
-      if (gap > maximumStartGapDiameters) {
-        issues.add(
-          'start far from ball : ${gap.toStringAsFixed(1)} diameters'
-          ' (max ${maximumStartGapDiameters.toStringAsFixed(0)})',
-        );
-      }
-    }
-    // 좌우 편차 (공 위치 기준)
+    return null;
+  }
+
+  /// 시작점-공 거리 (물리 모델 시작 위치 <-> 실제 공 위치)
+  static String? _findStartGapIssue(
+    List<TimedScreenPoint> points,
+    _Geometry geometry,
+    TimedScreenPoint? physicsStartPoint,
+  ) {
+    if (physicsStartPoint == null) return null;
+    final double gap = geometry.distanceDiameters(
+      points.first,
+      physicsStartPoint,
+    );
+    if (gap <= maximumStartGapDiameters) return null;
+    return 'start far from ball : ${gap.toStringAsFixed(1)} diameters'
+        ' (max ${maximumStartGapDiameters.toStringAsFixed(0)})';
+  }
+
+  /// 좌우 편차 (공 위치 기준)
+  static String? _findLateralDeviationIssue(List<TimedScreenPoint> points) {
     double maximumDeviation = 0;
     for (final TimedScreenPoint point in points) {
       maximumDeviation = math.max(
@@ -168,30 +183,40 @@ abstract final class TrajectorySanityChecker {
         (point.x - points.first.x).abs(),
       );
     }
-    if (maximumDeviation > maximumLateralDeviationFraction) {
-      issues.add(
-        'lateral deviation : ${maximumDeviation.toStringAsFixed(2)} of width'
-        ' (max ${maximumLateralDeviationFraction.toStringAsFixed(2)})',
-      );
-    }
-    // 방향 꺾임 (좌우 전환, 위아래 정점 외 추가 전환)
+    if (maximumDeviation <= maximumLateralDeviationFraction) return null;
+    return 'lateral deviation : ${maximumDeviation.toStringAsFixed(2)} of width'
+        ' (max ${maximumLateralDeviationFraction.toStringAsFixed(2)})';
+  }
+
+  /// 방향 꺾임 (좌우 전환, 위아래 정점 외 추가 전환)
+  static List<String> _findReversalIssues(
+    List<TimedScreenPoint> points,
+    _Geometry geometry,
+  ) {
     final int horizontalReversals = _countReversals(
       points,
       geometry,
       isHorizontal: true,
     );
-    if (horizontalReversals > maximumHorizontalReversalCount) {
-      issues.add('horizontal direction reversed $horizontalReversals times');
-    }
     final int verticalReversals = _countReversals(
       points,
       geometry,
       isHorizontal: false,
     );
-    if (verticalReversals > maximumVerticalReversalCount) {
-      issues.add('vertical direction reversed $verticalReversals times');
-    }
-    // 속도 불연속 (관측 구간의 이웃 구간 속도 비)
+    return <String>[
+      if (horizontalReversals > maximumHorizontalReversalCount)
+        'horizontal direction reversed $horizontalReversals times',
+      if (verticalReversals > maximumVerticalReversalCount)
+        'vertical direction reversed $verticalReversals times',
+    ];
+  }
+
+  /// 속도 불연속 (관측 구간의 이웃 구간 속도 비, 첫 위반만)
+  static String? _findSpeedJumpIssue(
+    List<TimedScreenPoint> points,
+    int observedCount,
+    _Geometry geometry,
+  ) {
     final int lastSpeedPoint = math.min(observedCount, points.length - 1);
     double? previousSpeed;
     for (int pointIndex = 1; pointIndex <= lastSpeedPoint; pointIndex++) {
@@ -206,15 +231,12 @@ abstract final class TrajectorySanityChecker {
       if (previousSpeed != null) {
         final double ratio = speed / previousSpeed;
         if (ratio > maximumSpeedUpRatio || ratio < minimumSlowDownRatio) {
-          issues.add(
-            'speed jump at point $pointIndex : x${ratio.toStringAsFixed(2)}',
-          );
-          break;
+          return 'speed jump at point $pointIndex : x${ratio.toStringAsFixed(2)}';
         }
       }
       previousSpeed = speed;
     }
-    return issues;
+    return null;
   }
 
   /// 이동 방향 전환 횟수 (공 지름 배수 이상 움직인 구간만, 흔들림 제외)
