@@ -23,6 +23,6 @@ flutter run -d chrome
 연결된 iOS 15 이상 또는 Android 기기에서는 `flutter devices`로 ID를 확인한 뒤 `flutter run -d <ID>`를 실행합니다.
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## 최신 버전 : v0.4.0 (2026-12-02)
+## 최신 버전 : v0.5.0 (2026-12-02)
 
 [전체 버전 기록 보기](CHANGELOG.md)
