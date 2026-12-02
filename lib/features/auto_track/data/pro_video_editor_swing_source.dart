@@ -52,6 +52,33 @@ class ProVideoEditorSwingSource implements SwingFrameSource, SwingAudioSource {
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
   ) async {
+    final List<Uint8List> encodedFrames = await _readEncodedFrames(<Duration>[
+      for (final int frameIndex in frameIndices)
+        // 프레임 표시 구간의 가운데 시각 (반올림으로 옆 프레임이 잡히지 않게)
+        Duration(
+          microseconds:
+              ((frameIndex + 0.5) /
+                      videoInfo.framesPerSecond *
+                      Duration.microsecondsPerSecond)
+                  .round(),
+        ),
+    ], videoInfo);
+    return <GrayFrame>[
+      for (final (int position, Uint8List encodedFrame)
+          in encodedFrames.indexed)
+        await _decodeGrayFrame(
+          encodedFrame,
+          frameIndices[position] / videoInfo.framesPerSecond,
+        ),
+    ];
+  }
+
+  /// 시각 목록 > 인코딩된 프레임 (요청 수와 같아야 함)
+  /// 플러그인은 못 읽은 프레임을 빼고 돌려줘 번호가 한 칸씩 밀리므로, 개수가 다르면 절반씩 나눠 다시 읽음
+  Future<List<Uint8List>> _readEncodedFrames(
+    List<Duration> timestamps,
+    SwingVideoInfo videoInfo,
+  ) async {
     final List<Uint8List> encodedFrames = await ProVideoEditor.instance
         .getThumbnails(
           ThumbnailConfigs(
@@ -63,26 +90,17 @@ class ProVideoEditorSwingSource implements SwingFrameSource, SwingAudioSource {
             outputFormat: ThumbnailFormat.jpeg,
             jpegQuality: analysisJpegQuality,
             boxFit: ThumbnailBoxFit.contain,
-            timestamps: <Duration>[
-              for (final int frameIndex in frameIndices)
-                // 프레임 표시 구간의 가운데 시각 (반올림으로 옆 프레임이 잡히지 않게)
-                Duration(
-                  microseconds:
-                      ((frameIndex + 0.5) /
-                              videoInfo.framesPerSecond *
-                              Duration.microsecondsPerSecond)
-                          .round(),
-                ),
-            ],
+            timestamps: timestamps,
           ),
         );
-    return <GrayFrame>[
-      for (final (int position, Uint8List encodedFrame)
-          in encodedFrames.indexed)
-        await _decodeGrayFrame(
-          encodedFrame,
-          frameIndices[position] / videoInfo.framesPerSecond,
-        ),
+    if (encodedFrames.length == timestamps.length) return encodedFrames;
+    if (timestamps.length <= 1) {
+      throw StateError('frame read failed at ${timestamps.first}');
+    }
+    final int halfCount = timestamps.length ~/ 2;
+    return <Uint8List>[
+      ...await _readEncodedFrames(timestamps.sublist(0, halfCount), videoInfo),
+      ...await _readEncodedFrames(timestamps.sublist(halfCount), videoInfo),
     ];
   }
 
