@@ -44,9 +44,9 @@ EditorState _readEditorState(WidgetTester tester, Type panelType) {
 }
 
 void main() {
-  testWidgets('프리셋 패널: 8종 타일, 탭하면 스타일 적용', (WidgetTester tester) async {
+  testWidgets('프리셋 패널: 11종 타일, 탭하면 스타일 적용', (WidgetTester tester) async {
     await _pumpPanel(tester, const PresetOptionPanel());
-    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(8));
+    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(11));
     expect(
       _readEditorState(tester, PresetOptionPanel).selectedPresetId,
       'ballpen',
@@ -114,7 +114,11 @@ void main() {
 
     await tester.tap(find.text('글로우'));
     await tester.tap(find.text('그림자'));
+    await tester.ensureVisible(find.text('페이드'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('페이드'));
+    await tester.ensureVisible(find.text('공 표식'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('공 표식'));
     await tester.pumpAndSettle();
 
@@ -126,6 +130,55 @@ void main() {
     expect(style.shadowLevel, TrajectoryEffectLevel.soft);
     expect(style.isFadeOutEnabled, isTrue);
     expect(style.hasBallMarker, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('효과 패널: 타일 6개, 375 폭에서 넘침 없이 다섯째 타일이 걸쳐 보임', (
+    WidgetTester tester,
+  ) async {
+    await _pumpPanel(tester, const EffectOptionPanel());
+    expect(tester.takeException(), isNull);
+    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(6));
+
+    final Rect bandRect = tester.getRect(find.byType(EffectOptionPanel));
+    final List<Rect> tileRects = <Rect>[
+      for (final Element tile
+          in find.byType(BsOptionTile, skipOffstage: false).evaluate())
+        tester.getRect(find.byWidget(tile.widget, skipOffstage: false)),
+    ];
+    expect(tileRects[3].right, lessThanOrEqualTo(bandRect.right));
+    expect(tileRects[4].left, lessThan(bandRect.right));
+    expect(tileRects[4].right, greaterThan(bandRect.right));
+  });
+
+  testWidgets('효과 패널: 원근·잔상이 끔 > 약하게 > 강하게 > 끔 순환', (
+    WidgetTester tester,
+  ) async {
+    await _pumpPanel(tester, const EffectOptionPanel());
+    TrajectoryStyle readStyle() =>
+        _readEditorState(tester, EffectOptionPanel).style;
+    expect(readStyle().depthLevel, TrajectoryEffectLevel.off);
+    expect(readStyle().streakLevel, TrajectoryEffectLevel.off);
+
+    const List<TrajectoryEffectLevel> expectedLevels = <TrajectoryEffectLevel>[
+      TrajectoryEffectLevel.soft,
+      TrajectoryEffectLevel.strong,
+      TrajectoryEffectLevel.off,
+    ];
+    for (final TrajectoryEffectLevel expectedLevel in expectedLevels) {
+      await tester.tap(find.text('원근'));
+      await tester.tap(find.text('잔상'));
+      await tester.pumpAndSettle();
+      expect(readStyle().depthLevel, expectedLevel);
+      expect(readStyle().streakLevel, expectedLevel);
+    }
+
+    // 스크롤 뒤쪽 타일도 끌어와 누를 수 있음
+    await tester.ensureVisible(find.text('공 표식'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('공 표식'));
+    await tester.pumpAndSettle();
+    expect(readStyle().hasBallMarker, isTrue);
     expect(tester.takeException(), isNull);
   });
 

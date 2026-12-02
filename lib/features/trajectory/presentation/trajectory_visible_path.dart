@@ -8,7 +8,15 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 class TrajectoryVisiblePath {
   TrajectoryCurve? _cachedCurve;
   Size? _cachedSize;
+  // 출발 페이드 반지름: 경로 전체 길이 대비 배율, 최소(선 굵기 대비 배율)
+  static const double _launchFadeRadiusRatio = 0.07;
+  static const double _minimumLaunchFadeWidthRatio = 3.5;
+
   List<Offset> _screenSamples = const <Offset>[];
+  double _pathLengthPixels = 0;
+
+  // 출발 페이드 반지름 (논리 픽셀): 출발점에서 이 거리까지 투명 > 불투명
+  double launchFadeRadiusPixels = 0;
 
   // 보이는 구간의 화면 좌표 점 (양 끝은 보간 위치, 항상 2개 이상)
   final List<Offset> points = <Offset>[];
@@ -28,17 +36,32 @@ class TrajectoryVisiblePath {
 
   Offset get head => points.last;
 
+  // 경로 출발점 (화면 좌표)
+  Offset get launchPoint => _screenSamples.first;
+
+  /// 보이는 구간이 출발 페이드 범위(반지름 * radiusFactor)에 걸쳐 있는지 여부
+  bool isLaunchZoneVisible({double radiusFactor = 1}) =>
+      (points.first - launchPoint).distance <
+      launchFadeRadiusPixels * radiusFactor;
+
   /// 표본 인덱스 > 경로 전체 기준 진행률(0..1)
   double pathProgressAt(double sampleIndex) => sampleIndex / lastSampleIndex;
 
-  /// 진행 구간 갱신: 화면 좌표 표본 확인 > 점 목록 > Path와 경계
+  /// 진행 구간 갱신: 화면 좌표 표본 확인 > 출발 페이드 반지름 > 점 목록 > Path와 경계
   void update({
     required TrajectoryCurve curve,
     required Size size,
     required double startProgress,
     required double endProgress,
+    double strokeWidthPixels = 0,
   }) {
     _resolveScreenSamples(curve, size);
+    launchFadeRadiusPixels = _pathLengthPixels == 0
+        ? 0
+        : math.max(
+            _pathLengthPixels * _launchFadeRadiusRatio,
+            strokeWidthPixels * _minimumLaunchFadeWidthRatio,
+          );
     _collectPoints(startProgress, endProgress);
     _rebuildPathAndBounds();
   }
@@ -54,6 +77,11 @@ class TrajectoryVisiblePath {
       for (final sample in curve.samples)
         Offset(sample.dx * size.width, sample.dy * size.height),
     ];
+    _pathLengthPixels = 0;
+    for (var index = 1; index < _screenSamples.length; index++) {
+      _pathLengthPixels +=
+          (_screenSamples[index] - _screenSamples[index - 1]).distance;
+    }
   }
 
   /// 진행 구간 > 양 끝 보간 점과 그 사이 표본

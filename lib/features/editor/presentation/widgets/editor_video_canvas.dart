@@ -115,7 +115,10 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
         _buildPausedOnlyLayer(
           EditorTrajectoryGuideLayer(canvasZoom: widget.canvasZoom),
         ),
-        EditorTrajectoryLayer(position: widget.playback.position),
+        EditorTrajectoryLayer(
+          position: widget.playback.position,
+          isPlaying: widget.playback.isPlaying,
+        ),
         _buildPausedOnlyLayer(
           EditorPointHandleLayer(
             canvasZoom: widget.canvasZoom,

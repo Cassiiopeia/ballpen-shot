@@ -27,6 +27,14 @@ ui.Picture paintFrame(TrajectoryPainter painter, {Size size = videoSize}) {
   return recorder.endRecording();
 }
 
+/// 기록된 Picture > 래스터한 RGBA 바이트
+Future<List<int>> rasterize(ui.Picture picture, Size size) async {
+  final image = await picture.toImage(size.width.ceil(), size.height.ceil());
+  final byteData = await image.toByteData();
+  image.dispose();
+  return byteData!.buffer.asUint8List();
+}
+
 /// 기록된 Picture > 래스터 결과에 보이는 픽셀이 있는지
 Future<bool> hasVisiblePixels(ui.Picture picture, Size size) async {
   final image = await picture.toImage(size.width.ceil(), size.height.ceil());
@@ -50,7 +58,7 @@ void main() {
   ]);
   final repaint = ValueNotifier<int>(0);
 
-  // 프리셋 8종에 옵션 조합을 더한 스타일 목록
+  // 프리셋 전체에 옵션 조합을 더한 스타일 목록
   final styles = <TrajectoryStyle>[
     for (final preset in trajectoryPresets) preset.style,
     for (final preset in trajectoryPresets)
@@ -60,6 +68,12 @@ void main() {
         glowLevel: TrajectoryEffectLevel.strong,
         shadowLevel: TrajectoryEffectLevel.strong,
         isFadeOutEnabled: true,
+        hasBallMarker: true,
+      ),
+    for (final preset in trajectoryPresets)
+      preset.style.copyWith(
+        depthLevel: TrajectoryEffectLevel.strong,
+        streakLevel: TrajectoryEffectLevel.strong,
         hasBallMarker: true,
       ),
   ];
@@ -75,7 +89,7 @@ void main() {
     Duration(milliseconds: 2500),
   ];
 
-  testWidgets('프리셋 8종 미리보기 그림이 예외 없이 그려짐', (tester) async {
+  testWidgets('프리셋 전체 미리보기 그림이 예외 없이 그려짐', (tester) async {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -92,7 +106,10 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
-    expect(find.byType(TrajectoryPresetThumbnail), findsNWidgets(8));
+    expect(
+      find.byType(TrajectoryPresetThumbnail),
+      findsNWidgets(trajectoryPresets.length),
+    );
     expect(
       tester.getSize(find.byType(TrajectoryPresetThumbnail).first),
       const Size(64, 44),
@@ -169,6 +186,80 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('모든 프리셋이 진행률 0.3, 0.6, 1.0 시점에 보이는 픽셀을 남김', (tester) async {
+    final flightDuration = curve.endTime - curve.startTime;
+    for (final preset in trajectoryPresets) {
+      for (final progress in const [0.3, 0.6, 1.0]) {
+        final picture = paintFrame(
+          TrajectoryPainter(
+            curve: curve,
+            style: preset.style,
+            readPosition: () => curve.startTime + flightDuration * progress,
+            isFullPathVisible: false,
+            repaint: repaint,
+          ),
+        );
+        final isVisible = await tester.runAsync(
+          () => hasVisiblePixels(picture, videoSize),
+        );
+        expect(isVisible, isTrue, reason: '${preset.id} $progress');
+      }
+    }
+  });
+
+  testWidgets('보관함 칸 그림은 원근이 켜진 스타일도 보이는 픽셀을 남김', (tester) async {
+    const tileSize = Size(120, 160);
+    for (final preset in trajectoryPresets) {
+      final picture = paintFrame(
+        TrajectoryPainter.thumbnail(curve: curve, style: preset.style),
+        size: tileSize,
+      );
+      final isVisible = await tester.runAsync(
+        () => hasVisiblePixels(picture, tileSize),
+      );
+      expect(isVisible, isTrue, reason: preset.id);
+    }
+  });
+
+  testWidgets('속도 잔상은 재생 중에만 그려지고 정지·전체 궤적 보기에서는 없음', (tester) async {
+    const flightTime = Duration(milliseconds: 700);
+    final streakStyle = TrajectoryStyle.fallback.copyWith(
+      streakLevel: TrajectoryEffectLevel.strong,
+    );
+    Future<List<int>> render({
+      required TrajectoryStyle style,
+      bool Function()? readIsPlaying,
+      bool isFullPathVisible = false,
+    }) async {
+      final picture = paintFrame(
+        TrajectoryPainter(
+          curve: curve,
+          style: style,
+          readPosition: () => flightTime,
+          isFullPathVisible: isFullPathVisible,
+          repaint: repaint,
+          readIsPlaying: readIsPlaying,
+        ),
+      );
+      return (await tester.runAsync(() => rasterize(picture, videoSize)))!;
+    }
+
+    final withoutStreak = await render(style: TrajectoryStyle.fallback);
+    expect(await render(style: streakStyle), isNot(withoutStreak));
+    expect(
+      await render(style: streakStyle, readIsPlaying: () => true),
+      isNot(withoutStreak),
+    );
+    expect(
+      await render(style: streakStyle, readIsPlaying: () => false),
+      withoutStreak,
+    );
+    expect(
+      await render(style: streakStyle, isFullPathVisible: true),
+      await render(style: TrajectoryStyle.fallback, isFullPathVisible: true),
+    );
   });
 
   test('점 0개, 1개, 2개, 중복 위치 곡선도 예외 없이 그려짐', () {

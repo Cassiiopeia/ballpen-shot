@@ -15,6 +15,10 @@ const Color _broadcastRed = Color(0xFFFF2D2D);
 const Color _sunsetOrange = Color(0xFFFF8A1F);
 const Color _sunsetPink = Color(0xFFFF4F9A);
 const Color _thinLineWhite = Color(0xFFFFFFFF);
+const Color _tracerRed = Color(0xFFFF3B4E);
+const Color _meteorViolet = Color(0xFF7B5CFF);
+const Color _meteorCyan = Color(0xFF3FD0FF);
+const Color _laserMagenta = Color(0xFFFF2BD6);
 
 /// 궤적 프리셋: 고유 id, 표시 이름, 스타일
 @immutable
@@ -30,7 +34,8 @@ class TrajectoryPreset {
   final TrajectoryStyle style;
 }
 
-/// 프리셋 8종: 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선
+/// 프리셋 11종: 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저
+/// 펜 질감(볼펜, 형광펜, 분필, 얇은 선)은 원근·잔상 끔
 const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   TrajectoryPreset(
     id: 'ballpen',
@@ -54,6 +59,8 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       gradientEndColor: _neonSky,
       thickness: 4,
       glowLevel: TrajectoryEffectLevel.strong,
+      depthLevel: TrajectoryEffectLevel.soft,
+      streakLevel: TrajectoryEffectLevel.soft,
     ),
   ),
   TrajectoryPreset(
@@ -74,6 +81,8 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       tail: TrajectoryTail.long,
       lineEnd: TrajectoryLineEnd.tapered,
       glowLevel: TrajectoryEffectLevel.soft,
+      depthLevel: TrajectoryEffectLevel.soft,
+      streakLevel: TrajectoryEffectLevel.strong,
       hasBallMarker: true,
     ),
   ),
@@ -84,6 +93,7 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       color: _broadcastRed,
       thickness: 8,
       shadowLevel: TrajectoryEffectLevel.soft,
+      depthLevel: TrajectoryEffectLevel.soft,
     ),
   ),
   TrajectoryPreset(
@@ -94,6 +104,8 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       gradientEndColor: _sunsetPink,
       thickness: 5,
       glowLevel: TrajectoryEffectLevel.soft,
+      depthLevel: TrajectoryEffectLevel.soft,
+      streakLevel: TrajectoryEffectLevel.soft,
     ),
   ),
   TrajectoryPreset(
@@ -103,6 +115,45 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       color: _thinLineWhite,
       thickness: 2,
       shadowLevel: TrajectoryEffectLevel.soft,
+    ),
+  ),
+  TrajectoryPreset(
+    id: 'tracer',
+    name: '트레이서',
+    style: TrajectoryStyle(
+      color: _tracerRed,
+      thickness: 5,
+      glowLevel: TrajectoryEffectLevel.soft,
+      depthLevel: TrajectoryEffectLevel.strong,
+      streakLevel: TrajectoryEffectLevel.soft,
+      hasBallMarker: true,
+    ),
+  ),
+  TrajectoryPreset(
+    id: 'meteor',
+    name: '유성',
+    style: TrajectoryStyle(
+      color: _meteorViolet,
+      gradientEndColor: _meteorCyan,
+      thickness: 7,
+      tail: TrajectoryTail.long,
+      lineEnd: TrajectoryLineEnd.tapered,
+      glowLevel: TrajectoryEffectLevel.soft,
+      depthLevel: TrajectoryEffectLevel.soft,
+      streakLevel: TrajectoryEffectLevel.strong,
+      isFadeOutEnabled: true,
+      hasBallMarker: true,
+    ),
+  ),
+  TrajectoryPreset(
+    id: 'laser',
+    name: '레이저',
+    style: TrajectoryStyle(
+      color: _laserMagenta,
+      thickness: 4,
+      glowLevel: TrajectoryEffectLevel.strong,
+      depthLevel: TrajectoryEffectLevel.strong,
+      streakLevel: TrajectoryEffectLevel.soft,
     ),
   ),
 ];
