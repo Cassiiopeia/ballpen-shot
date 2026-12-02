@@ -1,13 +1,15 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/features/editor/presentation/export/trajectory_overlay_rasterizer.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 
 const int _widthPixels = 200;
 const int _heightPixels = 100;
@@ -138,5 +140,87 @@ void main() {
     });
 
     expect(drawnPixels, (0, 0));
+  });
+
+  test('투어 스타일(지면 페이드·가장자리)이 편집 화면 그림과 같게 저장, 출발점은 투명', () async {
+    const int tourWidthPixels = 270;
+    const int tourHeightPixels = 480;
+    final BallFlight flight = BallFlight(
+      points: const <TrajectoryPoint>[
+        TrajectoryPoint(time: Duration.zero, position: ui.Offset(0.45, 0.92)),
+        TrajectoryPoint(
+          time: Duration(milliseconds: 800),
+          position: ui.Offset(0.43, 0.36),
+        ),
+        TrajectoryPoint(
+          time: Duration(milliseconds: 2200),
+          position: ui.Offset(0.34, 0.2),
+        ),
+      ],
+    );
+    final TrajectoryStyle tourStyle = trajectoryPresets.first.style;
+    late ByteData savedPixels;
+    late ByteData paintedPixels;
+    await TestWidgetsFlutterBinding.ensureInitialized().runAsync(() async {
+      final File frameFile = File('${workDirectory.path}/tour.png');
+      await TrajectoryOverlayRasterizer(
+        flights: <BallFlight>[flight],
+        style: tourStyle,
+        isFullPathVisible: false,
+      ).rasterizeToFile(
+        sampleTime: const Duration(seconds: 3),
+        widthPixels: tourWidthPixels,
+        heightPixels: tourHeightPixels,
+        isMirrored: false,
+        filePath: frameFile.path,
+      );
+      final ui.Codec codec = await ui.instantiateImageCodec(
+        frameFile.readAsBytesSync(),
+      );
+      final ui.Image savedImage = (await codec.getNextFrame()).image;
+      savedPixels = (await savedImage.toByteData())!;
+
+      // 같은 시각을 편집 화면 painter로 직접 그림
+      final ui.PictureRecorder recorder = ui.PictureRecorder();
+      TrajectoryPainter(
+        curve: flight.curve,
+        style: tourStyle,
+        readPosition: () => const Duration(seconds: 3),
+        isFullPathVisible: false,
+        repaint: Listenable.merge(const <Listenable>[]),
+      ).paint(
+        ui.Canvas(recorder),
+        const ui.Size(tourWidthPixels * 1.0, tourHeightPixels * 1.0),
+      );
+      final ui.Image paintedImage = await recorder.endRecording().toImage(
+        tourWidthPixels,
+        tourHeightPixels,
+      );
+      paintedPixels = (await paintedImage.toByteData())!;
+    });
+
+    var opaquePixelCount = 0;
+    for (var offset = 3; offset < savedPixels.lengthInBytes; offset += 4) {
+      if (savedPixels.getUint8(offset) == 255) opaquePixelCount++;
+    }
+    expect(opaquePixelCount, greaterThan(0));
+
+    var maximumChannelDifference = 0;
+    for (var offset = 0; offset < savedPixels.lengthInBytes; offset++) {
+      final int difference =
+          (savedPixels.getUint8(offset) - paintedPixels.getUint8(offset)).abs();
+      if (difference > maximumChannelDifference) {
+        maximumChannelDifference = difference;
+      }
+    }
+    expect(maximumChannelDifference, lessThanOrEqualTo(1));
+
+    // 출발점(0.45, 0.92)은 지면 페이드로 완전히 투명
+    final int launchAlphaOffset =
+        ((0.92 * tourHeightPixels).round() * tourWidthPixels +
+                (0.45 * tourWidthPixels).round()) *
+            4 +
+        3;
+    expect(savedPixels.getUint8(launchAlphaOffset), 0);
   });
 }

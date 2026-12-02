@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -57,6 +58,8 @@ void main() {
     Offset(0.9, 0.7),
   ]);
   final repaint = ValueNotifier<int>(0);
+  // 출발 직후 시각 (머리가 지면 페이드 투명 구간 안)
+  const launchZoneFrameTime = Duration(milliseconds: 517);
 
   // 프리셋 전체에 옵션 조합을 더한 스타일 목록
   final styles = <TrajectoryStyle>[
@@ -78,7 +81,7 @@ void main() {
       ),
   ];
 
-  // 시작 전, 시작, 구간 중간, 끝, 페이드 아웃 중, 페이드 아웃 이후
+  // 시작 전, 시작, 구간 중간, 끝, 착지 후 유지, 페이드 아웃 중, 페이드 아웃 이후
   const frameTimes = <Duration>[
     Duration.zero,
     Duration(milliseconds: 500),
@@ -86,7 +89,8 @@ void main() {
     Duration(milliseconds: 933),
     Duration(milliseconds: 1400),
     Duration(milliseconds: 1800),
-    Duration(milliseconds: 2500),
+    Duration(milliseconds: 2650),
+    Duration(milliseconds: 3000),
   ];
 
   testWidgets('프리셋 전체 미리보기 그림이 예외 없이 그려짐', (tester) async {
@@ -177,7 +181,14 @@ void main() {
           final isBeforeStart = frameTime < curve.startTime;
           final isFadedOut =
               style.isFadeOutEnabled &&
-              frameTime >= curve.endTime + const Duration(milliseconds: 800);
+              frameTime >= curve.endTime + TrajectoryFadeOut.duration;
+          // 출발 직후 머리가 지면 페이드 투명 구간 안이면 보이지 않을 수 있음 (공 표식만 남기도 함)
+          final isInsideGroundFadeZone =
+              !isFullPathVisible &&
+              style.isGroundFadeEnabled &&
+              style.texture != TrajectoryTexture.chalk &&
+              frameTime <= launchZoneFrameTime;
+          if (isInsideGroundFadeZone) continue;
           expect(
             isVisible,
             isFullPathVisible || !(isBeforeStart || isFadedOut),
@@ -185,6 +196,80 @@ void main() {
           );
         }
       }
+    }
+  });
+
+  test('페이드 아웃: 착지 후 1초 유지 > 0.5초 사라짐, 전체 시간 = 유지 + 사라짐', () {
+    expect(TrajectoryFadeOut.holdDuration, const Duration(seconds: 1));
+    expect(TrajectoryFadeOut.fadeDuration, const Duration(milliseconds: 500));
+    expect(
+      TrajectoryFadeOut.duration,
+      TrajectoryFadeOut.holdDuration + TrajectoryFadeOut.fadeDuration,
+    );
+  });
+
+  testWidgets('지면 페이드: 출발 직후 선은 투명, 끄면 보임', (tester) async {
+    final groundFadeStyle = TrajectoryStyle.fallback.copyWith(thickness: 9);
+    for (final isGroundFadeEnabled in [true, false]) {
+      final picture = paintFrame(
+        TrajectoryPainter(
+          curve: curve,
+          style: groundFadeStyle.copyWith(
+            isGroundFadeEnabled: isGroundFadeEnabled,
+          ),
+          readPosition: () => launchZoneFrameTime,
+          isFullPathVisible: false,
+          repaint: repaint,
+        ),
+      );
+      final isVisible = await tester.runAsync(
+        () => hasVisiblePixels(picture, videoSize),
+      );
+      expect(isVisible, !isGroundFadeEnabled);
+    }
+  });
+
+  testWidgets('여러 샷 누적: 꼬리 전체·페이드 아웃 끔이면 끝난 타구 3개의 선이 모두 남음', (tester) async {
+    final shotCurves = <TrajectoryCurve>[
+      buildCurve(const [
+        Offset(0.2, 0.9),
+        Offset(0.22, 0.5),
+        Offset(0.25, 0.3),
+      ]),
+      buildCurve(const [
+        Offset(0.5, 0.9),
+        Offset(0.52, 0.5),
+        Offset(0.55, 0.3),
+      ]),
+      buildCurve(const [
+        Offset(0.8, 0.9),
+        Offset(0.78, 0.5),
+        Offset(0.75, 0.3),
+      ]),
+    ];
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    // 모든 타구가 끝나고 한참 지난 시각
+    const lateTime = Duration(seconds: 10);
+    for (final shotCurve in shotCurves) {
+      TrajectoryPainter(
+        curve: shotCurve,
+        style: trajectoryPresets.first.style,
+        readPosition: () => lateTime,
+        isFullPathVisible: false,
+        repaint: repaint,
+      ).paint(canvas, videoSize);
+    }
+    final bytes = await tester.runAsync(
+      () => rasterize(recorder.endRecording(), videoSize),
+    );
+    for (final shotCurve in shotCurves) {
+      final apex = shotCurve.samples.last;
+      final pixelOffset =
+          ((apex.dy * videoSize.height).round() * videoSize.width.ceil() +
+              (apex.dx * videoSize.width).round()) *
+          4;
+      expect(bytes![pixelOffset + 3], greaterThan(0), reason: '$apex');
     }
   });
 

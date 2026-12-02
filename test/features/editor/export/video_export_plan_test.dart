@@ -38,13 +38,13 @@ void main() {
     expect(_buildPlan(flights: <BallFlight>[BallFlight()]).isEmpty, isTrue);
   });
 
-  test('페이드 아웃 켬: 첫 점부터 마지막 점 + 800ms까지 같은 간격으로 나눔', () {
+  test('페이드 아웃 켬: 첫 점부터 마지막 점 + 1500ms(유지 1s + 사라짐 0.5s)까지 같은 간격으로 나눔', () {
     final VideoExportPlan plan = _buildPlan(style: fadingStyle);
 
     expect(plan.slots.first.startTime, const Duration(seconds: 1));
-    // 1.0s ~ 2.3s (점 구간 0.5s + 페이드 0.8s) / 30fps
-    expect(plan.slots.last.endTime, const Duration(milliseconds: 2300));
-    expect(plan.slots.length, closeTo(39, 1));
+    // 1.0s ~ 3.0s (점 구간 0.5s + 페이드 1.5s) / 30fps
+    expect(plan.slots.last.endTime, const Duration(milliseconds: 3000));
+    expect(plan.slots.length, closeTo(60, 1));
     for (var index = 1; index < plan.slots.length; index++) {
       // 구간이 빈틈·겹침 없이 이어짐
       expect(plan.slots[index].startTime, plan.slots[index - 1].endTime);
@@ -81,13 +81,13 @@ void main() {
     final VideoExportPlan plan = _buildPlan(
       style: fadingStyle,
       flights: <BallFlight>[
-        createTestFlight(startTime: const Duration(milliseconds: 2000)),
+        createTestFlight(startTime: const Duration(milliseconds: 1800)),
         createTestFlight(startTime: const Duration(milliseconds: 500)),
       ],
     );
 
     expect(plan.slots.first.startTime, const Duration(milliseconds: 500));
-    expect(plan.slots.last.endTime, const Duration(milliseconds: 3300));
+    expect(plan.slots.last.endTime, const Duration(milliseconds: 3800));
   });
 
   test('영상 프레임률이 낮으면 그 값으로 나눔', () {
@@ -96,7 +96,7 @@ void main() {
       videoFramesPerSecond: 10,
     );
 
-    expect(plan.slots.length, closeTo(13, 1));
+    expect(plan.slots.length, closeTo(20, 1));
   });
 
   test('긴 구간은 최대 장수를 넘지 않게 간격을 넓힘', () {

@@ -23,7 +23,11 @@ void main() {
         streakLevel: TrajectoryEffectLevel.soft,
         isFadeOutEnabled: true,
         hasBallMarker: true,
+        isGroundFadeEnabled: false,
+        hasEdge: true,
       );
+      expect(changed.isGroundFadeEnabled, isFalse);
+      expect(changed.hasEdge, isTrue);
       expect(changed.depthLevel, TrajectoryEffectLevel.strong);
       expect(changed.streakLevel, TrajectoryEffectLevel.soft);
       expect(changed.copyWith(thickness: 3).depthLevel, changed.depthLevel);
@@ -126,11 +130,13 @@ void main() {
   });
 
   group('trajectoryPresets', () {
-    test('11종이고 id와 이름이 겹치지 않음', () {
-      expect(trajectoryPresets.length, 11);
-      expect(trajectoryPresets.map((preset) => preset.id).toSet().length, 11);
-      expect(trajectoryPresets.map((preset) => preset.name).toSet().length, 11);
+    test('13종이고 id와 이름이 겹치지 않음', () {
+      expect(trajectoryPresets.length, 13);
+      expect(trajectoryPresets.map((preset) => preset.id).toSet().length, 13);
+      expect(trajectoryPresets.map((preset) => preset.name).toSet().length, 13);
       expect(trajectoryPresets.map((preset) => preset.name), [
+        '투어',
+        '클린',
         '볼펜',
         '형광펜',
         '네온',
@@ -145,8 +151,28 @@ void main() {
       ]);
     });
 
-    test('저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지', () {
-      expect(trajectoryPresets.take(8).map((preset) => preset.id), [
+    test('투어·클린이 맨 앞: 불투명 단색, 강한 원근, 가장자리, 지면 페이드, 효과 없음', () {
+      expect(trajectoryPresets.first.id, 'tour');
+      expect(trajectoryPresets[1].id, 'clean');
+      for (final preset in trajectoryPresets.take(2)) {
+        final style = preset.style;
+        expect(style.depthLevel, TrajectoryEffectLevel.strong);
+        expect(style.hasEdge, isTrue);
+        expect(style.isGroundFadeEnabled, isTrue);
+        expect(style.glowLevel, TrajectoryEffectLevel.off);
+        expect(style.streakLevel, TrajectoryEffectLevel.off);
+        expect(style.shadowLevel, TrajectoryEffectLevel.off);
+        expect(style.gradientEndColor, isNull);
+        expect(style.tail, TrajectoryTail.full);
+        expect(style.lineEnd, TrajectoryLineEnd.round);
+        expect(style.isFadeOutEnabled, isFalse);
+      }
+      expect(trajectoryPresets[0].style.thickness, 9);
+      expect(trajectoryPresets[1].style.thickness, 4);
+    });
+
+    test('저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지 (투어·클린 뒤)', () {
+      expect(trajectoryPresets.skip(2).take(8).map((preset) => preset.id), [
         'ballpen',
         'highlighter',
         'neon',
@@ -185,7 +211,7 @@ void main() {
       }
       expect(
         trajectoryPresets.map((preset) => preset.style).toSet().length,
-        11,
+        13,
       );
     });
   });

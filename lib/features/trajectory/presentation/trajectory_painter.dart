@@ -51,7 +51,7 @@ class TrajectoryPainter extends CustomPainter {
   static const double _longTailProgressLength = 0.45;
   static const double _shortTailProgressLength = 0.18;
 
-  // 마지막 점 이후 사라지는 시간: TrajectoryFadeOut.duration
+  // 페이드 아웃 시간: TrajectoryFadeOut (착지 후 유지 > 사라짐)
 
   // 미리보기에서 꼬리 스타일의 머리 위치 (진행률)
   static const double _previewTailHeadProgress = 0.8;
@@ -124,7 +124,6 @@ class TrajectoryPainter extends CustomPainter {
       size: size,
       startProgress: startProgress,
       endProgress: endProgress,
-      strokeWidthPixels: strokeWidthPixels,
     );
     _strokeRenderer.draw(
       canvas,
@@ -162,14 +161,15 @@ class TrajectoryPainter extends CustomPainter {
     return math.max(0.0, headProgress - tailProgressLength);
   }
 
-  /// 페이드 아웃: endTime 이후 800ms 동안 1 > 0, 꺼져 있으면 항상 1
+  /// 페이드 아웃: endTime 이후 1초 유지 > 0.5초 동안 1 > 0, 꺼져 있으면 항상 1
   double _fadeOpacityAt(Duration time) {
-    if (!style.isFadeOutEnabled || time <= curve.endTime) {
+    final fadeStartTime = curve.endTime + TrajectoryFadeOut.holdDuration;
+    if (!style.isFadeOutEnabled || time <= fadeStartTime) {
       return 1;
     }
     final elapsedRatio =
-        (time - curve.endTime).inMicroseconds /
-        TrajectoryFadeOut.duration.inMicroseconds;
+        (time - fadeStartTime).inMicroseconds /
+        TrajectoryFadeOut.fadeDuration.inMicroseconds;
     return (1 - elapsedRatio).clamp(0.0, 1.0);
   }
 
