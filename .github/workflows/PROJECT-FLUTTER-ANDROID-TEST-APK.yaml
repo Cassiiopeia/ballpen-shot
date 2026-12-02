@@ -972,6 +972,7 @@ jobs:
           ISSUE_NUMBER: ${{ needs.prepare-test-build.outputs.issue_number }}
           ISSUE_TITLE: ${{ needs.prepare-test-build.outputs.issue_title }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           NOTES_FILE="$RUNNER_TEMP/firebase-release-notes.txt"
           NOTES_SCRIPTS="$RUNNER_TEMP/notes-scripts"

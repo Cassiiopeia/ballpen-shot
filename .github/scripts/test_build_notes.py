@@ -2,6 +2,7 @@
 """Tester notes for every test build: sections build > issue > changes, one layout, stdlib only.
 
 Option: version.yml options.test_build_notes (sections, max_changes). Limits: firebase 4000 chars, testflight 4000 bytes.
+Default branch builds list commits and linked issues since the deploy branch tip (last deploy), branch builds since their parent.
 Never exits non-zero, so notes never fail a build.
   test_build_notes.py write --target firebase|testflight --output FILE --branch B --commit SHA [--build-number N]
       [--version V] [--issue-number N] [--issue-title T] [--default-branch main] [--repo-root .]
@@ -14,12 +15,13 @@ import os
 import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i18n import messages  # noqa: E402
 
-DEFAULT_SECTIONS = ["build", "issue", "changes"]
+DEFAULT_SECTIONS = ["build", "issue", "linked_issues", "changes"]
 DEFAULT_MAX_CHANGES = 20
 # One change line at most this long (paragraph-long commit subjects stay readable)
 MAX_CHANGE_LINE_CHARACTERS = 120
@@ -28,6 +30,11 @@ COMMON_BASE_BRANCHES = ["develop"]
 # Tester notes limit per target: (maximum, unit)
 TARGET_LIMITS = {"firebase": (4000, "char"), "testflight": (4000, "byte")}
 GITHUB_SERVER_URL = "https://github.com"
+# 배포 브랜치 이름 (기본 브랜치 빌드의 "마지막 배포 이후" 기준점)
+DEFAULT_DEPLOY_BRANCH = "deploy"
+# 관련 이슈 목록 최대 개수와 이슈 제목 조회 제한 시간
+MAX_LINKED_ISSUES = 15
+ISSUE_TITLE_TIMEOUT_SECONDS = 10
 
 # Commits that tell testers nothing: release bookkeeping (version commits carry [skip ci]) and merges
 _SKIPPED_SUBJECT = re.compile(r"\[skip ci\]|^Merge |^Sync plugin manifest", re.I)
@@ -37,6 +44,10 @@ _CONVENTIONAL_SUBJECT = re.compile(r"^[a-z]+(?:\([^)]*\))?!?: (?P<content>.+)$")
 _URL = re.compile(r"\s*https?://\S+")
 # Branch convention YYYYMMDD_#number_title > issue number
 _BRANCH_ISSUE = re.compile(r"#(\d+)")
+# 커밋 속 이슈 번호: 이슈 URL(.../issues/62), 병합 커밋의 브랜치 이름(from owner/YYYYMMDD_#62_...), 제목 속 " #62"
+_ISSUE_URL = re.compile(r"/issues/(\d+)")
+_MERGE_BRANCH_ISSUE = re.compile(r"^Merge .* from \S*?#(\d+)_")
+_SUBJECT_ISSUE = re.compile(r"(?:^|\s)#(\d+)\b")
 
 
 def read_options(version_yml_text: str) -> dict:
@@ -110,6 +121,41 @@ def collect_branch_changes(repo_root: str, commit: str, base_ref: str) -> list[s
     return seen
 
 
+def extract_issue_numbers(log_text: str) -> list[str]:
+    """Commit messages (one per line) > issue numbers in order of appearance, de-duplicated"""
+    numbers: list[str] = []
+    for line in log_text.splitlines():
+        if line.startswith("Merge "):
+            found = _MERGE_BRANCH_ISSUE.findall(line)
+        else:
+            found = _ISSUE_URL.findall(line) or _SUBJECT_ISSUE.findall(line)
+        for number in found:
+            if number not in numbers:
+                numbers.append(number)
+    return numbers
+
+
+def fetch_issue_title(repo: str, issue_number: str) -> str:
+    """GitHub issue title (no token, no network or any error > empty string)"""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not (token and repo):
+        return ""
+    request = urllib.request.Request(f"https://api.github.com/repos/{repo}/issues/{issue_number}",
+                                     headers={"Authorization": f"token {token}", "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=ISSUE_TITLE_TIMEOUT_SECONDS) as response:
+            return str(json.load(response).get("title") or "").strip()
+    except Exception:
+        return ""
+
+
+def collect_linked_issues(repo_root: str, commit: str, base_ref: str, repo: str, excluded_number: str) -> list[tuple[str, str]]:
+    """Issues linked by commits in base_ref..commit > [(number, title)] (the branch's own issue excluded)"""
+    log = _git(repo_root, "log", "--format=%s", f"{base_ref}..{commit}")
+    numbers = [number for number in extract_issue_numbers(log) if number != excluded_number]
+    return [(number, fetch_issue_title(repo, number)) for number in numbers[:MAX_LINKED_ISSUES]]
+
+
 def collect_release_changes(repo_root: str, version: str) -> list[str]:
     """CHANGELOG.json entry of version > item lines (empty when missing)"""
     try:
@@ -124,11 +170,14 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     return [to_change_line(entry) for entry in items]
 
 
-def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str) -> str:
+def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str,
+                  deploy_branch: str = DEFAULT_DEPLOY_BRANCH) -> str:
     """Nearest parent branch: of develop, the development branch and the default branch on origin, the one fewest
     commits behind the build commit (version.yml can name a branch the issue branch was not cut from).
-    Building the default branch itself > "" (the CHANGELOG entry is used)"""
+    Building the default branch itself > the deploy branch tip (= last deploy), "" without one (the CHANGELOG entry is used)"""
     if branch == default_branch:
+        if deploy_branch and _git(repo_root, "rev-parse", "--verify", "--quiet", f"origin/{deploy_branch}"):
+            return f"origin/{deploy_branch}"
         return ""
     candidates = []
     for name in [*COMMON_BASE_BRANCHES, development_branch, default_branch]:
@@ -166,6 +215,14 @@ def issue_section(context: dict) -> list[str]:
     return lines
 
 
+def linked_issues_section(context: dict) -> list[str]:
+    linked_issues = context["linked_issues"]
+    if not linked_issues:
+        return []
+    heading = messages.t("test_build_notes.linked_issues", context["lang"], count=len(linked_issues))
+    return [heading, *[f"- #{number} {title}".rstrip() for number, title in linked_issues]]
+
+
 def changes_section(context: dict) -> list[str]:
     changes, heading = context["changes"], context["changes_heading"]
     if not changes:
@@ -178,7 +235,8 @@ def changes_section(context: dict) -> list[str]:
 
 
 # Section name > builder (a new section is one function here plus its name in the option docs)
-SECTION_BUILDERS = {"build": build_section, "issue": issue_section, "changes": changes_section}
+SECTION_BUILDERS = {"build": build_section, "issue": issue_section, "linked_issues": linked_issues_section,
+                    "changes": changes_section}
 
 
 def render_notes(context: dict, sections: list[str]) -> str:
@@ -216,13 +274,17 @@ def command_write(args: argparse.Namespace) -> dict:
     issue_number = args.issue_number or (_BRANCH_ISSUE.search(args.branch or "") or [None, ""])[1]
 
     # Change list (branch commits, else the release entry on the default branch)
-    changes, heading = [], ""
-    if "changes" in options["sections"]:
-        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch, read_development_branch(version_yml_text))
+    changes, heading, linked_issues = [], "", []
+    if "changes" in options["sections"] or "linked_issues" in options["sections"]:
+        base_ref = pick_base_ref(repo_root, args.commit, args.branch, args.default_branch,
+                                 read_development_branch(version_yml_text), args.deploy_branch)
         if base_ref:
             changes = collect_branch_changes(repo_root, args.commit, base_ref)
-            heading = messages.t("test_build_notes.changes", lang, count=len(changes))
-        if not changes and args.version:
+            heading_key = "test_build_notes.changes_since_deploy" if base_ref == f"origin/{args.deploy_branch}" else "test_build_notes.changes"
+            heading = messages.t(heading_key, lang, count=len(changes))
+            if "linked_issues" in options["sections"]:
+                linked_issues = collect_linked_issues(repo_root, args.commit, base_ref, args.repo, issue_number)
+        if not changes and args.version and "changes" in options["sections"]:
             changes = collect_release_changes(repo_root, args.version)
             heading = messages.t("test_build_notes.release_changes", lang, version=args.version)
 
@@ -230,11 +292,11 @@ def command_write(args: argparse.Namespace) -> dict:
         "lang": lang, "build_number": args.build_number, "version": args.version, "branch": args.branch,
         "commit_short": _git(repo_root, "rev-parse", "--short=7", args.commit) or args.commit[:7], "commit_date": _git(repo_root, "log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M", args.commit),
         "issue_number": issue_number, "issue_title": args.issue_title, "repo": args.repo, "server_url": args.server_url,
-        "changes": changes, "changes_heading": heading, "max_changes": options["max_changes"],
+        "changes": changes, "changes_heading": heading, "linked_issues": linked_issues, "max_changes": options["max_changes"],
     }
     text, is_truncated = fit_to_limit(context, options["sections"], args.target)
     Path(args.output).write_text(text + "\n", encoding="utf-8")
-    return {"ok": True, "output": args.output, "sections": options["sections"], "changes": len(changes),
+    return {"ok": True, "output": args.output, "sections": options["sections"], "changes": len(changes), "linked_issues": len(linked_issues),
             "is_truncated": is_truncated, "language": lang}
 
 
@@ -253,6 +315,7 @@ def main(argv=None) -> int:
     write.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     write.add_argument("--server-url", default=os.environ.get("GITHUB_SERVER_URL", GITHUB_SERVER_URL))
     write.add_argument("--default-branch", default="main")
+    write.add_argument("--deploy-branch", default=DEFAULT_DEPLOY_BRANCH)
     write.add_argument("--repo-root", default=".")
     args = parser.parse_args(argv)
     try:

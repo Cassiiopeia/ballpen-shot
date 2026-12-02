@@ -307,23 +307,19 @@ jobs:
       - name: Create release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
-          # Default text shown to stores/testers, so it follows the repo language (#769). English if the catalog cannot be read
           DEFAULT_NOTES=$(python3 .github/scripts/i18n/messages.py get test_testflight.notes.version_update --var "version=$VERSION" 2>/dev/null) \
             || DEFAULT_NOTES="v$VERSION update"
-
-          if [ -f "CHANGELOG.json" ]; then
-            python3 ./.github/scripts/changelog_manager.py generate-md
-            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt
-
-            # Use the default text when the extraction is empty
-            if [ ! -s final_release_notes.txt ]; then
-              echo "$DEFAULT_NOTES" > final_release_notes.txt
-            fi
-          else
-            echo "$DEFAULT_NOTES" > final_release_notes.txt
-          fi
+          # CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구 순, 대체되면 ::warning:: (#92)
+          python3 ./.github/scripts/deploy_release_notes.py resolve --version "$VERSION" \
+            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES"
+          echo "📋 Release notes:"
+          echo "----------------------------------------"
+          cat final_release_notes.txt
+          echo "----------------------------------------"
 
       - name: Upload release notes
         uses: actions/upload-artifact@v4
