@@ -14,7 +14,7 @@ class BallpenShot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '볼펜샷',
+      title: '볼핀샷',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
@@ -132,7 +132,7 @@ class _ShotEditorState extends State<ShotEditor> {
     final player = video;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('볼펜샷'),
+        title: const Text('볼핀샷'),
         actions: [
           if (player != null)
             IconButton(

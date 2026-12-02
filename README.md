@@ -1,4 +1,4 @@
-# 볼펜샷 · Ballpen Shot
+# 볼핀샷 · BallPinShot
 
 골프 스윙 영상에 공의 비행 궤적을 그려 보는 Flutter 앱입니다.
 
