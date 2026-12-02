@@ -42,6 +42,10 @@ class AutoTrackState {
   // 분석할 영상이 지정돼 다시 분석할 수 있는지
   final bool canAnalyze;
 
+  /// 자동 감지가 분석 중이거나 결과(확정·후보)를 쥐고 있어 수동 안내가 필요 없는 상태
+  bool get hasAutomaticGuidance =>
+      status != AutoTrackStatus.idle || possibleShots.isNotEmpty;
+
   AutoTrackCandidate? get selectedPossible {
     final int? possibleIndex = selectedPossibleIndex;
     return possibleIndex != null && possibleIndex < possibleShots.length

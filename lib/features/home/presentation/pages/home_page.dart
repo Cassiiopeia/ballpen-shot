@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_panel.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
@@ -15,7 +18,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
 /// 홈 화면: 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
-/// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동
+/// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동, 여러 영상을 고르면 분석 대기열에 넣고 위쪽에 현황 표시
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, this.videoPicker = const SwingVideoPicker()});
 
@@ -52,9 +55,22 @@ class _HomePageState extends ConsumerState<HomePage> {
     return _openEditor(
       openVideo: () async => videoFilePath == null
           ? const SwingVideoPickResult.failed()
-          : await widget.videoPicker.openSavedVideo(videoFilePath),
+          : await widget.videoPicker.openVideoFile(videoFilePath),
       createSession: (_) =>
           EditorSession.savedShot(shot, savedVideoPath: videoFilePath),
+    );
+  }
+
+  /// 대기열에서 끝난 영상 열기: 분석 결과를 편집기로 넘겨 다시 분석하지 않음
+  Future<void> _onFinishedJobPressed(AnalysisJob job) {
+    return _openEditor(
+      openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
+      createSession: (SwingVideoPickResult pickResult) =>
+          EditorSession.newVideo(
+            sourceVideoPath: job.videoPath,
+            defaultStyle: _readLibrary()?.defaultStyle,
+            analysisResult: job.result,
+          ),
     );
   }
 
@@ -85,6 +101,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       _isOpeningVideo = false;
       _hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
     });
+    if (pickResult.status == SwingVideoPickStatus.multiple) {
+      ref.read(analysisQueueProvider.notifier).enqueue(pickResult.videoPaths);
+      return;
+    }
     if (controller == null) return;
     ref.read(editorSessionProvider.notifier).open(createSession(pickResult));
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
@@ -122,16 +142,22 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: switch (homeBody) {
             _HomeBody.loading => const SizedBox.expand(),
             _HomeBody.start => HomeStartView(
+              queuePanel: _buildQueuePanel(),
               pickVideoAction: _buildPickVideoAction(isFloating: false),
             ),
             _HomeBody.library => ShotLibraryView(
               onShotPressed: _onShotPressed,
+              queuePanel: _buildQueuePanel(),
               bottomAction: _buildPickVideoAction(isFloating: true),
             ),
           },
         ),
       ),
     );
+  }
+
+  Widget _buildQueuePanel() {
+    return AnalysisQueuePanel(onFinishedJobPressed: _onFinishedJobPressed);
   }
 
   Widget _buildPickVideoAction({required bool isFloating}) {

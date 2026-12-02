@@ -99,6 +99,16 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     }
   }
 
+  /// 이미 끝난 결과를 그대로 반영 (분석 대기열 결과 > 다시 분석하지 않음)
+  void useFinishedResult(String videoPath, AutoTrackResult result) {
+    if (!ref.read(isAutoTrackSupportedProvider)) return;
+    _videoPath = videoPath;
+    _run?.cancel();
+    _noticeTimer?.cancel();
+    state = const AutoTrackState(canAnalyze: true);
+    _showResult(result);
+  }
+
   /// 분석 대상만 지정 (자동 시작 없이 분석 버튼 노출)
   void prepare(String videoPath) {
     if (!ref.read(isAutoTrackSupportedProvider)) return;

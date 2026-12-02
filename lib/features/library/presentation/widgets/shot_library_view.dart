@@ -23,9 +23,13 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     super.key,
     required this.onShotPressed,
     required this.bottomAction,
+    this.queuePanel = const SizedBox.shrink(),
   });
 
   final ValueChanged<Shot> onShotPressed;
+
+  // 머리 줄 아래 분석 현황 (비면 높이 0)
+  final Widget queuePanel;
 
   // 선택 모드가 아닐 때 아래에 떠 있는 주 버튼 (영상 고르기)
   final Widget bottomAction;
@@ -109,6 +113,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                 onSelectPressed: () => _setSelecting(true),
                 onCancelSelectionPressed: () => _setSelecting(false),
               ),
+              widget.queuePanel,
               Expanded(
                 child: AnimatedSwitcher(
                   duration: BsMotion.normal,
