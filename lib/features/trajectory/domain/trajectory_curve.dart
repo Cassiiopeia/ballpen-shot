@@ -7,6 +7,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
 import 'package:ballpen_shot/features/trajectory/domain/quadratic_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fold_fitter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 
 /// 궤적 곡선: 찍은 점 > 하나의 2차 곡선 피팅(모양) + 단조 시각 보간(진행률), 진행률 0..1
@@ -44,9 +45,10 @@ class TrajectoryCurve {
         droppedPointCount: 0,
       );
     }
-    final TrajectoryShapeFit fit = TrajectoryShapeFitter.fit(<Offset>[
-      for (final TrajectoryPoint point in distinctTimePoints) point.position,
-    ], isOutlierRejectionEnabled: isOutlierRejectionEnabled);
+    final TrajectoryShapeFit fit = _fitShape(
+      distinctTimePoints,
+      isOutlierRejectionEnabled,
+    );
     final List<TrajectoryPoint> keptPoints = <TrajectoryPoint>[
       for (final int index in fit.keptIndexes) distinctTimePoints[index],
     ];
@@ -218,6 +220,25 @@ class TrajectoryCurve {
     );
     final int neededCount = (pathLength / maximumStepLength).ceil() + 1;
     return math.min(math.max(baseCount, neededCount), _maximumSampleCount);
+  }
+
+  /// 점 > 모양 피팅: 자동 감지 점이 정점 뒤 내려오면 접힘 피팅을 먼저 시도, 안 되면 기존 피팅 (#84)
+  static TrajectoryShapeFit _fitShape(
+    List<TrajectoryPoint> points,
+    bool isOutlierRejectionEnabled,
+  ) {
+    final List<Offset> positions = <Offset>[
+      for (final TrajectoryPoint point in points) point.position,
+    ];
+    if (isOutlierRejectionEnabled &&
+        TrajectoryFoldFitter.hasDescentAfterApex(positions)) {
+      final TrajectoryShapeFit? foldFit = TrajectoryFoldFitter.fit(positions);
+      if (foldFit != null) return foldFit;
+    }
+    return TrajectoryShapeFitter.fit(
+      positions,
+      isOutlierRejectionEnabled: isOutlierRejectionEnabled,
+    );
   }
 
   /// 시각 정렬 > 같은 시각 점은 마지막 하나만 (구간 길이 0 방지)

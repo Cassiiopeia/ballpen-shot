@@ -79,6 +79,7 @@ class FakeVideoExportEngine implements VideoExportEngine {
   bool? renderedIsMirrored;
   int? renderedTargetShortSide;
   double? renderedSpeedFactor;
+  Duration? renderedLastFrameHold;
   VoidCallback? onRenderStarted;
 
   final Completer<void> _cancelSignal = Completer<void>();
@@ -91,8 +92,11 @@ class FakeVideoExportEngine implements VideoExportEngine {
     required bool isMirrored,
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,
+    required Duration lastFrameHoldDuration,
+    required Duration sourceDuration,
     required ValueChanged<double> onProgress,
   }) async {
+    renderedLastFrameHold = lastFrameHoldDuration;
     renderedTargetShortSide = targetShortSidePixels;
     renderedSpeedFactor = playbackSpeedFactor;
     renderedFrames = overlayFrames;

@@ -6,8 +6,12 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 
 /// pro_video_editor로 영상 합성: 겹침 그림 PNG를 구간마다 ImageLayer로 올려 mp4 저장
+/// 영상 끝을 넘는 궤적은 마지막 프레임 근처를 아주 느리게 늘린 구간을 끝에 붙여 멈춘 화면처럼 보이게 함 (소리 없음, #84)
 /// 좌우 반전은 영상에만 적용되고 겹침 그림에는 적용되지 않아(Android 처리 순서) 그림을 미리 뒤집어 받음
 class ProVideoEditorExportEngine implements VideoExportEngine {
+  // 멈춘 화면으로 늘릴 원본 끝부분 길이 (프레임 하나쯤)
+  static const Duration freezeSourceSpan = Duration(milliseconds: 40);
+
   String? _runningTaskId;
 
   @override
@@ -18,6 +22,8 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required bool isMirrored,
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,
+    required Duration lastFrameHoldDuration,
+    required Duration sourceDuration,
     required ValueChanged<double> onProgress,
   }) async {
     final EditorVideo sourceVideo = EditorVideo.file(sourceVideoPath);
@@ -31,6 +37,18 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
           video: sourceVideo,
           playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
         ),
+        if (lastFrameHoldDuration > Duration.zero &&
+            sourceDuration > freezeSourceSpan)
+          VideoSegment(
+            video: sourceVideo,
+            startTime: sourceDuration - freezeSourceSpan,
+            endTime: sourceDuration,
+            // 원본 끝부분을 유지 시간에 걸쳐 늘려 멈춘 화면처럼
+            playbackSpeed:
+                freezeSourceSpan.inMicroseconds /
+                lastFrameHoldDuration.inMicroseconds,
+            volume: 0,
+          ),
       ],
       imageLayers: <ImageLayer>[
         for (final OverlayFrameFile frame in overlayFrames)
