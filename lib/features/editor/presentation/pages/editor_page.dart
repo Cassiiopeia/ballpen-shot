@@ -121,6 +121,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
         title: _closeConfirmTitle,
         confirmLabel: _closeConfirmLabel,
         cancelLabel: _keepEditingLabel,
+        isDestructive: true,
       );
       if (!isCloseConfirmed || !mounted) return;
     }

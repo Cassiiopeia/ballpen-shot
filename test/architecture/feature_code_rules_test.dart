@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'architecture_test_support.dart';
+
 /// 금지 규칙 하나: 이름, 찾을 패턴, 허용 파일 목록
 class _ForbiddenPattern {
   const _ForbiddenPattern(
@@ -29,8 +31,11 @@ final List<_ForbiddenPattern> _featureForbiddenPatterns = <_ForbiddenPattern>[
   _ForbiddenPattern('Material 색 Colors.', RegExp(r'(?<![A-Za-z_])Colors\.')),
   _ForbiddenPattern('showModalBottomSheet(', RegExp(r'showModalBottomSheet\(')),
   _ForbiddenPattern(
-    'showDialog( (showBsConfirmDialog 사용)',
-    RegExp(r'(?<![A-Za-z_])show(General)?Dialog\('),
+    '대화상자 직접 사용 showDialog/AlertDialog 등 (showBsConfirmDialog 사용)',
+    RegExp(
+      r'(?<![A-Za-z_])show(General|Cupertino)?Dialog\(|'
+      r'(?<![A-Za-z_])(Alert|Simple|CupertinoAlert)?Dialog\(',
+    ),
   ),
   _ForbiddenPattern(
     '숫자 간격 EdgeInsets.all(<숫자>)',
@@ -44,6 +49,24 @@ final List<_ForbiddenPattern> _featureForbiddenPatterns = <_ForbiddenPattern>[
     ),
   ),
   _ForbiddenPattern('글자 크기 fontSize:', RegExp(r'fontSize\s*:')),
+  _ForbiddenPattern(
+    '자산 경로 직접 사용 Image.asset/AssetImage (공통 컴포넌트를 거침)',
+    RegExp(r'Image\.asset\(|AssetImage\('),
+  ),
+  _ForbiddenPattern('ListTile( (BsOptionTile 사용)', RegExp(r'ListTile\(')),
+  _ForbiddenPattern(
+    '유리 효과 직접 구현 BackdropFilter( (BsGlassSurface 사용)',
+    RegExp(r'BackdropFilter\('),
+  ),
+  _ForbiddenPattern('그림자 직접 사용 BoxShadow(', RegExp(r'BoxShadow\(')),
+  _ForbiddenPattern(
+    '숫자 모서리 BorderRadius/Radius.circular(<숫자>)',
+    RegExp(r'(BorderRadius|Radius)\.circular\(\s*\d'),
+  ),
+  _ForbiddenPattern(
+    '숫자 크기 SizedBox(width/height: <숫자>)',
+    RegExp(r'SizedBox\(\s*(width|height)\s*:\s*\d'),
+  ),
 ];
 
 // 계층 규칙: domain은 화면·상태·영상 패키지를 모름
@@ -80,28 +103,8 @@ const String _libraryApplicationPath = 'lib/features/library/application/';
 // 계층 규칙: 디자인 시스템은 features를 모름
 final RegExp _featureImport = RegExp(r'''import\s+['"][^'"]*features/''');
 
-List<File> _listDartFiles(String directoryPath) {
-  final Directory directory = Directory(directoryPath);
-  if (!directory.existsSync()) return <File>[];
-  return directory
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((File file) => file.path.endsWith('.dart'))
-      .toList();
-}
-
-String _toProjectPath(File file) => file.path.replaceAll(r'\', '/');
-
-/// 주석을 뺀 소스 (주석 속 예시가 규칙에 걸리지 않게)
-String _readCodeWithoutComments(File file) {
-  return file
-      .readAsLinesSync()
-      .map((String line) => line.replaceFirst(RegExp(r'\s*//.*$'), ''))
-      .join('\n');
-}
-
 void main() {
-  final List<File> featureFiles = _listDartFiles('lib/features');
+  final List<File> featureFiles = listDartFiles('lib/features');
 
   test('lib/features 소스 파일을 찾음', () {
     expect(featureFiles, isNotEmpty);
@@ -113,10 +116,18 @@ void main() {
       'Colors.white',
       'showModalBottomSheet(context: context)',
       'showDialog(context: context)',
+      'AlertDialog(title: title)',
+      'showCupertinoDialog(context: context)',
       'EdgeInsets.all(13)',
       'EdgeInsets.symmetric(horizontal: BsSpacing.md, vertical: 4)',
       'EdgeInsets.only(bottom: 12)',
       'TextStyle(fontSize: 13)',
+      "Image.asset('assets/logo.png')",
+      'ListTile(title: text)',
+      'BackdropFilter(filter: blur)',
+      'BoxShadow(blurRadius: 4)',
+      'BorderRadius.circular(12)',
+      'SizedBox(height: 16)',
     ];
     for (final String snippet in violatingSnippets) {
       expect(
@@ -132,6 +143,9 @@ void main() {
       'EdgeInsets.all(BsSpacing.md)',
       'EdgeInsets.only(bottom: BsSpacing.md), child: Flexible(flex: 6)',
       'showBsConfirmDialog(context: context)',
+      'BorderRadius.circular(BsRadius.md)',
+      'SizedBox(width: double.infinity)',
+      'SizedBox(height: BsSpacing.md)',
     ];
     for (final String snippet in allowedSnippets) {
       expect(
@@ -147,8 +161,8 @@ void main() {
   test('features 코드는 색·간격·글자 크기·대화상자를 직접 쓰지 않음', () {
     final List<String> violations = <String>[];
     for (final File file in featureFiles) {
-      final String projectPath = _toProjectPath(file);
-      final String code = _readCodeWithoutComments(file);
+      final String projectPath = toProjectPath(file);
+      final String code = readCodeWithoutComments(file);
       for (final _ForbiddenPattern forbidden in _featureForbiddenPatterns) {
         if (forbidden.allowedPaths.contains(projectPath)) continue;
         if (forbidden.pattern.hasMatch(code)) {
@@ -162,9 +176,9 @@ void main() {
   test('features/*/domain은 화면·상태·영상 패키지를 import하지 않음', () {
     final List<String> violations = <String>[];
     for (final File file in featureFiles) {
-      final String projectPath = _toProjectPath(file);
+      final String projectPath = toProjectPath(file);
       if (!projectPath.contains('/domain/')) continue;
-      final String code = _readCodeWithoutComments(file);
+      final String code = readCodeWithoutComments(file);
       for (final RegExp forbiddenImport in _domainForbiddenImports) {
         if (forbiddenImport.hasMatch(code)) {
           violations.add('$projectPath: ${forbiddenImport.pattern}');
@@ -177,9 +191,9 @@ void main() {
   test('features/*/presentation은 저장소·저장 플러그인을 import하지 않음', () {
     final List<String> violations = <String>[];
     for (final File file in featureFiles) {
-      final String projectPath = _toProjectPath(file);
+      final String projectPath = toProjectPath(file);
       if (!projectPath.contains('/presentation/')) continue;
-      final String code = _readCodeWithoutComments(file);
+      final String code = readCodeWithoutComments(file);
       for (final RegExp forbiddenImport in _presentationForbiddenImports) {
         if (forbiddenImport.hasMatch(code)) {
           violations.add('$projectPath: ${forbiddenImport.pattern}');
@@ -190,24 +204,24 @@ void main() {
   });
 
   test('features/library는 editor·home을 import하지 않음', () {
-    final List<File> libraryFiles = _listDartFiles('lib/features/library');
+    final List<File> libraryFiles = listDartFiles('lib/features/library');
     expect(libraryFiles, isNotEmpty);
     final List<String> violations = <String>[
       for (final File file in libraryFiles)
         if (_libraryForbiddenFeatureImport.hasMatch(
-          _readCodeWithoutComments(file),
+          readCodeWithoutComments(file),
         ))
-          _toProjectPath(file),
+          toProjectPath(file),
     ];
     expect(violations, isEmpty, reason: violations.join('\n'));
   });
 
   test('파일 저장소 구현은 library/application 밖에서 import하지 않음', () {
     final List<String> violations = <String>[
-      for (final File file in _listDartFiles('lib'))
-        if (!_toProjectPath(file).startsWith(_libraryApplicationPath) &&
-            _fileShotRepositoryImport.hasMatch(_readCodeWithoutComments(file)))
-          _toProjectPath(file),
+      for (final File file in listDartFiles('lib'))
+        if (!toProjectPath(file).startsWith(_libraryApplicationPath) &&
+            _fileShotRepositoryImport.hasMatch(readCodeWithoutComments(file)))
+          toProjectPath(file),
     ];
     expect(violations, isEmpty, reason: violations.join('\n'));
   });
@@ -246,12 +260,12 @@ void main() {
   });
 
   test('presentation/design은 features를 import하지 않음', () {
-    final List<File> designFiles = _listDartFiles('lib/presentation/design');
+    final List<File> designFiles = listDartFiles('lib/presentation/design');
     expect(designFiles, isNotEmpty);
     final List<String> violations = <String>[
       for (final File file in designFiles)
-        if (_featureImport.hasMatch(_readCodeWithoutComments(file)))
-          _toProjectPath(file),
+        if (_featureImport.hasMatch(readCodeWithoutComments(file)))
+          toProjectPath(file),
     ];
     expect(violations, isEmpty, reason: violations.join('\n'));
   });

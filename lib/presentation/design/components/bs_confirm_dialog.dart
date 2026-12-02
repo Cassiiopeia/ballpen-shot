@@ -14,6 +14,8 @@ Future<bool> showBsConfirmDialog({
   required String title,
   required String confirmLabel,
   required String cancelLabel,
+  String? message,
+  bool isDestructive = false,
 }) async {
   final bool? isConfirmed = await showGeneralDialog<bool>(
     context: context,
@@ -25,24 +27,31 @@ Future<bool> showBsConfirmDialog({
       title: title,
       confirmLabel: confirmLabel,
       cancelLabel: cancelLabel,
+      message: message,
+      isDestructive: isDestructive,
     ),
     transitionBuilder: BsFadeScaleRoute.buildFadeScaleTransition,
   );
   return isConfirmed ?? false;
 }
 
-/// 확인 대화상자: 유리 패널 안 제목 한 줄 + 취소·확인 버튼
+/// 확인 대화상자: 유리 패널 안 제목 + 선택 본문 한 줄 + 취소·확인 버튼 쌍
+/// 강조는 한 버튼만: 위험 동작(닫기·삭제)은 확인이 경고색, 아니면 확인이 강조색
 class BsConfirmDialog extends StatelessWidget {
   const BsConfirmDialog({
     super.key,
     required this.title,
     required this.confirmLabel,
     required this.cancelLabel,
+    this.message,
+    this.isDestructive = false,
   });
 
   final String title;
   final String confirmLabel;
   final String cancelLabel;
+  final String? message;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
@@ -67,20 +76,35 @@ class BsConfirmDialog extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: BsTypography.headline,
                     ),
-                    const SizedBox(height: BsSpacing.xl),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: BsSpacing.sm,
-                      runSpacing: BsSpacing.sm,
-                      children: <Widget>[
-                        BsPillButton(
-                          label: cancelLabel,
-                          onPressed: () => Navigator.of(context).pop(false),
+                    if (message != null) ...<Widget>[
+                      const SizedBox(height: BsSpacing.sm),
+                      Text(
+                        message!,
+                        textAlign: TextAlign.center,
+                        style: BsTypography.body.copyWith(
+                          color: BsColors.textSecondary,
                         ),
-                        BsPillButton(
-                          label: confirmLabel,
-                          isPrimary: true,
-                          onPressed: () => Navigator.of(context).pop(true),
+                      ),
+                    ],
+                    const SizedBox(height: BsSpacing.xl),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: BsPillButton(
+                            label: cancelLabel,
+                            isExpanded: true,
+                            onPressed: () => Navigator.of(context).pop(false),
+                          ),
+                        ),
+                        const SizedBox(width: BsSpacing.sm),
+                        Expanded(
+                          child: BsPillButton(
+                            label: confirmLabel,
+                            isExpanded: true,
+                            isPrimary: !isDestructive,
+                            isDestructive: isDestructive,
+                            onPressed: () => Navigator.of(context).pop(true),
+                          ),
                         ),
                       ],
                     ),

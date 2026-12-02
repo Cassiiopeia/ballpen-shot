@@ -1,4 +1,8 @@
+import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_glass_surface.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_glass.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart';
@@ -304,5 +308,77 @@ void main() {
       expect(startValues, hasLength(1));
       expect(endValues, <double>[1]);
     });
+  });
+
+  testWidgets('BsGlassSurface: 둥근 사각형·원, 라이트 스타일, 그림자 없음', (
+    WidgetTester tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          BsGlassSurface(child: SizedBox(width: 80, height: 40)),
+          BsGlassSurface(
+            isCircle: true,
+            hasShadow: false,
+            child: SizedBox.square(dimension: 40),
+          ),
+          BsGlassSurface(
+            style: BsGlassStyle.light,
+            child: SizedBox(width: 80, height: 40),
+          ),
+        ],
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('showBsBottomSheet: 유리 패널 안에 내용 표시', (WidgetTester tester) async {
+    await pumpComponent(
+      tester,
+      Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () => showBsBottomSheet<void>(
+            context: context,
+            builder: (_) => const Text('시트 내용'),
+          ),
+          child: const Text('열기'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('시트 내용'), findsOneWidget);
+    expect(find.byType(BsGlassPanel), findsOneWidget);
+  });
+
+  testWidgets('showBsConfirmDialog: 선택 본문 표시, 확인은 true', (
+    WidgetTester tester,
+  ) async {
+    bool? result;
+    await pumpComponent(
+      tester,
+      Builder(
+        builder: (BuildContext context) => TextButton(
+          onPressed: () async => result = await showBsConfirmDialog(
+            context: context,
+            title: '제목',
+            message: '본문',
+            confirmLabel: '닫기',
+            cancelLabel: '취소',
+            isDestructive: true,
+          ),
+          child: const Text('열기'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('본문'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
   });
 }

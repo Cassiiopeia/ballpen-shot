@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_glass_surface.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
@@ -27,17 +29,24 @@ class ShotDateGroupHeader extends StatelessWidget {
           bottom: BsSpacing.sm,
         ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
           children: <Widget>[
-            Text(
-              dateLabel,
-              style: BsTypography.body.copyWith(fontWeight: FontWeight.w600),
-            ),
+            Text(dateLabel, style: BsTypography.sectionTitle),
             const SizedBox(width: BsSpacing.sm),
-            Text(
-              '$shotCount',
-              style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+            BsGlassSurface(
+              radius: BsRadius.pill,
+              hasShadow: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: BsSpacing.md,
+                  vertical: BsSpacing.xs,
+                ),
+                child: Text(
+                  '$shotCount',
+                  style: BsTypography.caption.copyWith(
+                    color: BsColors.textSecondary,
+                  ),
+                ),
+              ),
             ),
           ],
         ),

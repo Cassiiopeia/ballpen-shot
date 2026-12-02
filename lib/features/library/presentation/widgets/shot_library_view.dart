@@ -86,6 +86,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       title: _formatDeleteConfirmTitle(shotIds.length),
       confirmLabel: _deleteLabel,
       cancelLabel: _cancelLabel,
+      isDestructive: true,
     );
     if (!isDeleteConfirmed || !mounted) return;
     _setSelecting(false);
@@ -178,8 +179,8 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       sliver: SliverGrid.builder(
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: _columnCount,
-          mainAxisSpacing: BsSpacing.xs,
-          crossAxisSpacing: BsSpacing.xs,
+          mainAxisSpacing: BsSpacing.sm,
+          crossAxisSpacing: BsSpacing.sm,
           childAspectRatio: _tileAspectRatio,
         ),
         itemCount: group.shots.length,
