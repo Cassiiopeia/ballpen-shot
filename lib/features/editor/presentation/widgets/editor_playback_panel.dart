@@ -14,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_timeline_ruler.da
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 재생 탭: 큰 시간·프레임·속도 > 눈금자 조그 > 전체 바 > 재생 조작 > 상황별 한 줄
-/// 눈금자는 프레임 단위 정밀 이동, 전체 바는 타구(◆) 눈금 탭으로 타구 선택, 후보(○) 탭으로 그 장면 이동
+/// 눈금자는 프레임 단위 정밀 이동, 전체 바는 번호 붙은 타구(◆) 눈금 탭으로 타구 선택 + 그 시각 이동, 후보(○) 탭으로 그 장면 이동
 class EditorPlaybackPanel extends ConsumerWidget {
   const EditorPlaybackPanel({super.key, required this.playback});
 
@@ -78,6 +78,7 @@ class EditorPlaybackPanel extends ConsumerWidget {
           totalFrameCount: playback.totalFrameCount,
           onFrameChanged: playback.seekToFrame,
           emphasisFrames: _toFrames(markers.flightTimes),
+          emphasisLabels: markers.flightNumberLabels,
           selectedEmphasisIndex: markers.selectedFlightMarkerIndex,
           hintFrames: _toFrames(markers.possibleTimes),
           selectedHintIndex: markers.selectedPossibleIndex,
@@ -88,7 +89,7 @@ class EditorPlaybackPanel extends ConsumerWidget {
     );
   }
 
-  /// 전체 위치 바: 타구 눈금 탭 = 그 타구 선택, 후보 눈금 탭 = 그 장면으로 이동 + 후보 선택
+  /// 전체 위치 바: 타구 눈금 탭 = 그 시각으로 이동 + 그 타구 선택, 후보 눈금 탭 = 그 장면으로 이동 + 후보 선택
   Widget _buildOverviewBar(WidgetRef ref, EditorTimelineMarkers markers) {
     final AutoTrackNotifier autoTrackNotifier = ref.read(
       autoTrackProvider.notifier,
@@ -105,6 +106,7 @@ class EditorPlaybackPanel extends ConsumerWidget {
               for (final Duration time in markers.flightTimes)
                 playback.toProgress(time),
             ],
+            emphasisLabels: markers.flightNumberLabels,
             selectedEmphasisIndex: markers.selectedFlightMarkerIndex,
             onEmphasisMarkerPressed: (int markerIndex) {
               ref

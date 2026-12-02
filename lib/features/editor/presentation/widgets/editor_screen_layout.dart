@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
@@ -96,7 +97,7 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
     );
   }
 
-  /// 영상 위 겹침: 영상 > 상단 바, 상태 알림, 자동 분석 알림
+  /// 영상 위 겹침: 영상 > 상단 바, 상태 알림, 아래쪽 알림(지움 되돌리기·안내) + 자동 분석 알림
   Widget _buildVideoStage() {
     return Stack(
       children: <Widget>[
@@ -130,7 +131,13 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
           left: BsSpacing.screenEdge,
           right: BsSpacing.screenEdge,
           bottom: BsSpacing.md,
-          child: Center(child: EditorAutoTrackLayer(playback: widget.playback)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const EditorNoticeToast(),
+              EditorAutoTrackLayer(playback: widget.playback),
+            ],
+          ),
         ),
       ],
     );

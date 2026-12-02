@@ -8,8 +8,9 @@ import '../tokens/bs_colors.dart';
 import '../tokens/bs_glow.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_marker_label.dart';
 
-/// 눈금자 그림: 작은·큰 눈금(+ 초 숫자) > 점 > 암시 고리 > 강조 마름모 > 가운데 고정 위치 선
+/// 눈금자 그림: 작은·큰 눈금(+ 초 숫자) > 점 > 암시 고리 > 강조 마름모(+ 번호) > 가운데 고정 위치 선
 /// 프레임 f의 가로 위치 = 가운데 + (f - 현재 프레임) * 프레임 폭, 양쪽 끝으로 갈수록 흐려짐
 class BsTimelineRulerPainter extends CustomPainter {
   BsTimelineRulerPainter({
@@ -17,6 +18,7 @@ class BsTimelineRulerPainter extends CustomPainter {
     required this.framesPerSecond,
     required this.totalFrameCount,
     required this.emphasisFrames,
+    required this.emphasisLabels,
     required this.selectedEmphasisIndex,
     required this.hintFrames,
     required this.selectedHintIndex,
@@ -52,6 +54,8 @@ class BsTimelineRulerPainter extends CustomPainter {
   final int framesPerSecond;
   final int totalFrameCount;
   final List<int> emphasisFrames;
+  // 강조 마름모 옆 번호 (비어 있으면 표시 안 함)
+  final List<String> emphasisLabels;
   final int? selectedEmphasisIndex;
   final List<int> hintFrames;
   final int? selectedHintIndex;
@@ -214,14 +218,20 @@ class BsTimelineRulerPainter extends CustomPainter {
         ..lineTo(x, center.dy + halfSize)
         ..lineTo(x - halfSize, center.dy)
         ..close();
-      canvas.drawPath(
-        diamond,
-        Paint()
-          ..color = (isSelected ? BsColors.accent : BsColors.markerDim)
-              .withValues(
-                alpha: (isSelected ? 1 : BsColors.markerDim.a) * fade,
-              ),
-      );
+      final Color markerColor =
+          (isSelected ? BsColors.accent : BsColors.markerDim).withValues(
+            alpha: (isSelected ? 1 : BsColors.markerDim.a) * fade,
+          );
+      canvas.drawPath(diamond, Paint()..color = markerColor);
+      if (emphasisIndex < emphasisLabels.length) {
+        BsMarkerLabel.paint(
+          canvas,
+          text: emphasisLabels[emphasisIndex],
+          markerRightEdge: x + halfSize,
+          centerY: center.dy,
+          color: markerColor,
+        );
+      }
     }
   }
 
@@ -275,6 +285,7 @@ class BsTimelineRulerPainter extends CustomPainter {
         oldDelegate.selectedHintIndex != selectedHintIndex ||
         oldDelegate.selectedDotIndex != selectedDotIndex ||
         !listEquals(oldDelegate.emphasisFrames, emphasisFrames) ||
+        !listEquals(oldDelegate.emphasisLabels, emphasisLabels) ||
         !listEquals(oldDelegate.hintFrames, hintFrames) ||
         !listEquals(oldDelegate.dotFrames, dotFrames);
   }

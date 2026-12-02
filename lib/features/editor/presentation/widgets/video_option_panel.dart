@@ -10,10 +10,9 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 영상 탭: 좌우 반전·전체 궤적(끔·켬), 궤적 추가·삭제·자동 분석, 영상 저장(주 버튼)
-/// 궤적 삭제는 선택한 타구가 있을 때, 자동 분석은 분석할 영상이 있을 때, 영상 저장은 저장 가능할 때만 표시
+/// 영상 탭: 좌우 반전·전체 궤적(끔·켬), 자동 분석, 영상 저장(주 버튼)
+/// 자동 분석은 분석할 영상이 있을 때, 영상 저장은 저장 가능할 때만 표시
 class VideoOptionPanel extends ConsumerWidget {
   const VideoOptionPanel({super.key, this.onExportPressed});
 
@@ -22,8 +21,6 @@ class VideoOptionPanel extends ConsumerWidget {
 
   static const String _mirrorLabel = '좌우 반전';
   static const String _fullPathLabel = '전체 궤적';
-  static const String _addFlightLabel = '궤적 추가';
-  static const String _removeFlightLabel = '궤적 삭제';
   static const String _reanalyzeLabel = '자동 분석';
 
   @override
@@ -35,7 +32,10 @@ class VideoOptionPanel extends ConsumerWidget {
           first: _buildMirrorField(ref),
           second: _buildFullPathField(ref),
         ),
-        _buildFlightButtons(ref),
+        if (ref.watch(
+          autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
+        ))
+          _buildAnalyzeButton(ref),
         if (onExportPressed != null)
           EditorExportButton(onPressed: onExportPressed),
       ],
@@ -76,49 +76,22 @@ class VideoOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 궤적 추가 · 궤적 삭제(선택한 타구가 있을 때) · 자동 분석(분석 가능할 때)
-  Widget _buildFlightButtons(WidgetRef ref) {
-    final bool hasSelectedFlight = ref.watch(
-      editorProvider.select(
-        (EditorState state) => state.selectedFlight != null,
-      ),
-    );
-    final bool canAnalyze = ref.watch(
-      autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
-    );
+  /// 자동 분석 (분석 중에는 누를 수 없음)
+  Widget _buildAnalyzeButton(WidgetRef ref) {
     final bool isAnalyzing = ref.watch(
       autoTrackProvider.select(
         (AutoTrackState state) => state.status == AutoTrackStatus.analyzing,
       ),
     );
-    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
-    return Wrap(
-      spacing: BsSpacing.sm,
-      runSpacing: BsSpacing.sm,
-      children: <Widget>[
-        BsPillButton(
-          label: _addFlightLabel,
-          icon: Icons.add_rounded,
-          isCompact: true,
-          onPressed: editorNotifier.addEmptyFlight,
-        ),
-        if (hasSelectedFlight)
-          BsPillButton(
-            label: _removeFlightLabel,
-            isCompact: true,
-            isDestructive: true,
-            onPressed: editorNotifier.removeSelectedFlight,
-          ),
-        if (canAnalyze)
-          BsPillButton(
-            label: _reanalyzeLabel,
-            isCompact: true,
-            // 분석 중에는 누를 수 없음
-            onPressed: isAnalyzing
-                ? null
-                : ref.read(autoTrackProvider.notifier).restart,
-          ),
-      ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: BsPillButton(
+        label: _reanalyzeLabel,
+        isCompact: true,
+        onPressed: isAnalyzing
+            ? null
+            : ref.read(autoTrackProvider.notifier).restart,
+      ),
     );
   }
 }

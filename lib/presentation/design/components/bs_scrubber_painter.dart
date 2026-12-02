@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_glow.dart';
+import 'bs_marker_label.dart';
 
 /// 스크러버 그림: 전체 트랙 > 진행 부분 > 암시 눈금 > 강조 눈금 > 점 눈금 > 현재 위치 막대
 /// 선택한 눈금은 더 크고 흰색 + glow(맥동), 선택 안 된 눈금은 작고 흐림
@@ -13,6 +14,7 @@ class BsScrubberPainter extends CustomPainter {
     required this.value,
     required this.markers,
     required this.emphasisMarkers,
+    required this.emphasisLabels,
     required this.selectedEmphasisIndex,
     required this.hintMarkers,
     required this.selectedHintIndex,
@@ -62,6 +64,8 @@ class BsScrubberPainter extends CustomPainter {
   final double value;
   final List<double> markers;
   final List<double> emphasisMarkers;
+  // 강조 눈금 옆 번호 (비어 있으면 표시 안 함)
+  final List<String> emphasisLabels;
   final int? selectedEmphasisIndex;
   final List<double> hintMarkers;
   final int? selectedHintIndex;
@@ -156,6 +160,15 @@ class BsScrubberPainter extends CustomPainter {
           ? _selectedEmphasisMarkerWidth
           : _emphasisMarkerWidth;
       canvas.drawLine(top, bottom, paint);
+      if (emphasisIndex < emphasisLabels.length) {
+        BsMarkerLabel.paint(
+          canvas,
+          text: emphasisLabels[emphasisIndex],
+          markerRightEdge: emphasisX + paint.strokeWidth / 2,
+          centerY: centerY,
+          color: paint.color,
+        );
+      }
     }
   }
 
@@ -207,6 +220,7 @@ class BsScrubberPainter extends CustomPainter {
         oldDelegate.selectedEmphasisIndex != selectedEmphasisIndex ||
         oldDelegate.selectedHintIndex != selectedHintIndex ||
         !listEquals(oldDelegate.emphasisMarkers, emphasisMarkers) ||
+        !listEquals(oldDelegate.emphasisLabels, emphasisLabels) ||
         !listEquals(oldDelegate.hintMarkers, hintMarkers) ||
         !listEquals(oldDelegate.markers, markers);
   }

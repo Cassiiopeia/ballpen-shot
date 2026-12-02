@@ -8,7 +8,6 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/point_handle_reveal_controller.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
@@ -19,7 +18,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
 /// 영상 캔버스: 비율 유지 최대 크기, 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
 /// 확대·이동과 좌우 반전은 네 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
-/// 점 손잡이는 편집 동작 중에만 표시, 디버그 모드는 손잡이 상시 + 분석 판단값 패널
+/// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 디버그 모드는 분석 판단값 패널
 class EditorVideoCanvas extends ConsumerStatefulWidget {
   const EditorVideoCanvas({
     super.key,
@@ -44,32 +43,10 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
   static const double _mirroredScaleX = -1;
 
   final ValueNotifier<bool> _isPointDragging = ValueNotifier<bool>(false);
-  final PointHandleRevealController _handleReveal =
-      PointHandleRevealController();
-
-  @override
-  void initState() {
-    super.initState();
-    // 디버그 모드 > 손잡이 상시 표시 (빌드 밖에서 반영)
-    ref.listenManual<bool>(
-      isDebugModeEnabledProvider,
-      (_, bool isDebugModeEnabled) =>
-          _handleReveal.isAlwaysVisible = isDebugModeEnabled,
-      fireImmediately: true,
-    );
-    // 점 선택·추가 > 손잡이 꺼내기 (재생 탭의 점 찍기·이전·다음 점도 손잡이로 보이게)
-    ref.listenManual<int?>(
-      editorProvider.select((EditorState state) => state.selectedPointIndex),
-      (_, int? selectedPointIndex) {
-        if (selectedPointIndex != null) _handleReveal.reveal();
-      },
-    );
-  }
 
   @override
   void dispose() {
     _isPointDragging.dispose();
-    _handleReveal.dispose();
     super.dispose();
   }
 
@@ -95,7 +72,6 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                   playback: widget.playback,
                   canvasZoom: widget.canvasZoom,
                   isPointDragging: _isPointDragging,
-                  handleReveal: _handleReveal,
                 ),
               ),
               if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),
@@ -152,27 +128,18 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             canvasZoom: widget.canvasZoom,
             isPointDragging: _isPointDragging,
           ),
-          isRevealed: _handleReveal,
         ),
       ],
     );
   }
 
-  /// 편집용 층: 재생 중 숨김, isRevealed가 있으면 그 값이 false일 때도 숨김
-  Widget _buildPausedOnlyLayer(
-    Widget layer, {
-    ValueListenable<bool>? isRevealed,
-  }) {
+  /// 편집용 층: 재생 중 숨김
+  Widget _buildPausedOnlyLayer(Widget layer) {
     return ListenableBuilder(
-      listenable: Listenable.merge(<Listenable?>[
-        widget.playback.isPlaying,
-        isRevealed,
-      ]),
+      listenable: widget.playback.isPlaying,
       builder: (BuildContext context, Widget? layer) {
-        final bool isVisible =
-            !widget.playback.isPlaying.value && (isRevealed?.value ?? true);
         return AnimatedOpacity(
-          opacity: isVisible ? 1 : 0,
+          opacity: widget.playback.isPlaying.value ? 0 : 1,
           duration: BsMotion.fast,
           child: layer,
         );

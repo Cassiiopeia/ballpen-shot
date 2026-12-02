@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_state.da
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/auto_track_status_pill.dart';
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
@@ -108,7 +109,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
   }
 
-  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회) > 첫 임팩트 시각으로 이동 > 적용 표시
+  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 임팩트 시각으로 이동 > 적용 표시 > 선 누르기 안내(처음 한 번)
   void _applyConfirmedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
@@ -116,9 +117,13 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     if (shots.isEmpty) return;
     ref
         .read(editorProvider.notifier)
-        .addFlights(AutoTrackFlightMapper.toFlights(shots));
+        .addFlights(
+          AutoTrackFlightMapper.toFlights(shots),
+          shouldSelectAdded: false,
+        );
     widget.playback.seekTo(shots.first.impactTime);
     _autoTrackNotifier.markApplied();
+    ref.read(editorNoticeProvider.notifier).showFlightTapHintOnce();
   }
 
   @override

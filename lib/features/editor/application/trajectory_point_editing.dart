@@ -1,0 +1,30 @@
+import 'dart:ui';
+
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+
+/// 점 목록 편집 계산: 같은 시각 점 교체, 화면 안으로 제한
+abstract final class TrajectoryPointEditing {
+  // 같은 시각으로 보는 허용 오차 (ms)
+  static const int sameTimeToleranceMilliseconds = 8;
+
+  /// 같은 시각 점을 빼고 newPoint를 넣은 시간순 목록
+  static List<TrajectoryPoint> withPointAtTime(
+    List<TrajectoryPoint> points,
+    TrajectoryPoint newPoint,
+  ) {
+    return <TrajectoryPoint>[
+      for (final TrajectoryPoint point in points)
+        if (!_isSameTime(point.time, newPoint.time)) point,
+      newPoint,
+    ]..sort((first, second) => first.time.compareTo(second.time));
+  }
+
+  /// 정규화 좌표를 0..1 안으로 제한
+  static Offset clampToFrame(Offset normalizedPosition) => Offset(
+    normalizedPosition.dx.clamp(0.0, 1.0),
+    normalizedPosition.dy.clamp(0.0, 1.0),
+  );
+
+  static bool _isSameTime(Duration first, Duration second) =>
+      (first - second).inMilliseconds.abs() <= sameTimeToleranceMilliseconds;
+}

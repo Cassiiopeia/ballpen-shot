@@ -134,7 +134,10 @@ void main() {
     );
     await tester.tapAt(firstHandle);
     playback.positionNotifier.value = const Duration(seconds: 2);
-    await tester.tapAt(_findCanvasPosition(tester, const Offset(0.5, 0.4)));
+    // 타구가 선택된 뒤에는 빈 곳 오래 누르기로 점 추가
+    await tester.longPressAt(
+      _findCanvasPosition(tester, const Offset(0.5, 0.4)),
+    );
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, hasLength(2));
 

@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_h
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 점 손잡이 층: 찍은 점마다 고리 손잡이 표시, 드래그 중 확대 링
+/// 점 손잡이 층: 선택한 타구의 점마다 고리 손잡이 표시 (선택 없으면 없음), 드래그 중 확대 링
 /// 터치는 EditorCanvasGestureLayer가 받음. 확대해도 화면상 크기 일정
 class EditorPointHandleLayer extends ConsumerStatefulWidget {
   const EditorPointHandleLayer({
