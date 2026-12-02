@@ -37,7 +37,7 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
     style: TrajectoryStyle(
       color: PenColorPalette.broadcastDuoBlue,
       peakColor: PenColorPalette.broadcastDuoRed,
-      thickness: 8,
+      thickness: 6,
     ),
   ),
   TrajectoryPreset(
