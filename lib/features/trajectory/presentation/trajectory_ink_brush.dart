@@ -40,7 +40,7 @@ class TrajectoryInkBrush {
   // 가장자리 한쪽 폭: 본선 굵기 대비 배율, 최소 (논리 픽셀), 검정 불투명도
   static const double _edgeWidthRatio = 0.07;
   static const double _minimumEdgeWidthPixels = 0.75;
-  static const double _edgeOpacity = 0.38;
+  static const double _edgeOpacity = 0.22;
 
   // 한 번에 그리는 선분 수 상한 (넘으면 표본을 건너뛰어 이음)
   static const int _maximumSegmentCount = 160;
