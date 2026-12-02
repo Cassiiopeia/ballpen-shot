@@ -64,6 +64,18 @@ void main() {
       expect(style, TrajectoryStyle.fallback);
     });
 
+    test('지면 페이드·가장자리 키가 없는 옛 저장본: 지면 페이드 켬, 가장자리 끔', () {
+      final Map<String, Object?> legacyJson =
+          TrajectoryStyle.fallback
+              .copyWith(isGroundFadeEnabled: false, hasEdge: true)
+              .toJson()
+            ..remove('isGroundFadeEnabled')
+            ..remove('hasEdge');
+      final TrajectoryStyle style = TrajectoryStyle.fromJson(legacyJson);
+      expect(style.isGroundFadeEnabled, isTrue);
+      expect(style.hasEdge, isFalse);
+    });
+
     test('모르는 enum 이름·형이 다른 값·빠진 값은 기본값', () {
       final TrajectoryStyle style = TrajectoryStyle.fromJson(<String, Object?>{
         'color': 'red',

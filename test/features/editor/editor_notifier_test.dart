@@ -87,9 +87,9 @@ void main() {
   });
 
   test('스타일을 직접 바꾸면 프리셋 선택이 풀리고 되돌리면 복원된다', () {
-    notifier.updateStyle((style) => style.copyWith(thickness: 9));
+    notifier.updateStyle((style) => style.copyWith(thickness: 5));
     expect(readState().selectedPresetId, isNull);
-    expect(readState().style.thickness, 9);
+    expect(readState().style.thickness, 5);
 
     notifier.undo();
     expect(readState().selectedPresetId, trajectoryPresets.first.id);

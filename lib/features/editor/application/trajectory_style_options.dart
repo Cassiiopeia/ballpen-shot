@@ -11,6 +11,9 @@ abstract final class TrajectoryStyleOptions {
   static const String onLabel = '켬';
   static const String offLabel = '끔';
 
+  // 페이드 아웃 켬: 착지 후 잠시 뒤 사라짐
+  static const String fadeOutEnabledLabel = '착지 후';
+
   /// 두께 > 가장 가까운 단계 이름
   static String toThicknessLabel(double thickness) {
     return _thicknessLabels[_nearestThicknessStepIndex(thickness)];
@@ -51,7 +54,11 @@ abstract final class TrajectoryStyleOptions {
     return _nextOf(TrajectoryEffectLevel.values, level);
   }
 
-  static String toToggleLabel(bool isEnabled) => isEnabled ? onLabel : offLabel;
+  /// 켬·끔 > 값 문구 (enabledLabel: 켬 대신 쓸 문구)
+  static String toToggleLabel(
+    bool isEnabled, {
+    String enabledLabel = onLabel,
+  }) => isEnabled ? enabledLabel : offLabel;
 
   /// 배속 > 표시 문구 (0.25 > 0.25x, 1.0 > 1x)
   static String toPlaybackSpeedLabel(double speed) {

@@ -17,6 +17,7 @@ Future<FakeEditorPlayback> pumpEditorLayout(
   double videoAspectRatio = 9 / 16,
   VoidCallback? onClosePressed,
   VoidCallback? onDonePressed,
+  VoidCallback? onExportPressed,
   List<Override> overrides = const <Override>[],
 }) async {
   tester.view.physicalSize = screenSize;
@@ -35,6 +36,7 @@ Future<FakeEditorPlayback> pumpEditorLayout(
             videoAspectRatio: videoAspectRatio,
             onClosePressed: onClosePressed ?? () {},
             onDonePressed: onDonePressed,
+            onExportPressed: onExportPressed,
           ),
         ),
       ),

@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_panel.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
 import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart';
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
@@ -77,6 +81,36 @@ class _HomePageState extends ConsumerState<HomePage> {
           ? const SwingVideoPickResult.failed()
           : await widget.videoPicker.openVideoFile(videoFilePath),
       createSession: (_) async => _createShotSession(shot),
+    );
+  }
+
+  /// 보관함 영상 저장: 저장된 영상 정보 읽기 > 편집 화면과 같은 저장 시트 (저장된 궤적으로 합성, 읽기 실패 시 오류 한 줄)
+  Future<void> _onExportShotPressed(Shot shot) async {
+    final String? videoFilePath = _resolveVideoFilePath(shot);
+    if (videoFilePath == null || _isOpeningVideo) return;
+    setState(() => _hasOpenFailed = false);
+    final ExportSourceVideoInfo sourceVideo;
+    try {
+      sourceVideo = await ref
+          .read(exportSourceVideoReaderProvider)
+          .read(videoFilePath);
+    } catch (error) {
+      AppLogger.error(
+        'library video export',
+        'source read failed',
+        error: error,
+      );
+      if (mounted) setState(() => _hasOpenFailed = true);
+      return;
+    }
+    if (!mounted) return;
+    await showShotVideoExportSheet(
+      context,
+      ref,
+      sourceVideoPath: videoFilePath,
+      videoAspectRatio: shot.videoAspectRatio,
+      sourceVideo: sourceVideo,
+      readContent: () => shot.content,
     );
   }
 
@@ -184,6 +218,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
             _HomeBody.library => ShotLibraryView(
               onShotPressed: _onShotPressed,
+              onExportShotPressed: _onExportShotPressed,
               queuePanel: _buildQueuePanel(),
               headerTrailing: Padding(
                 padding: const EdgeInsets.only(right: BsSpacing.sm),

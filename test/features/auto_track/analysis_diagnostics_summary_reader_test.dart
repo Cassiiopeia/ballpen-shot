@@ -18,7 +18,7 @@ void main() {
         timeSeconds: 3.5,
         confidence: 0.8,
         kind: ImpactCandidateKind.ballLaunch,
-        hasAudio: true,
+        hasMeaningfulSoundCandidate: true,
         clickScore: 0.2,
       ),
       'demoted to possible (click below minimum)',

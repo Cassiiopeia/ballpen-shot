@@ -1,0 +1,184 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
+import 'package:ballpen_shot/features/editor/data/platform_exported_video_delivery.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_export_engine.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
+
+final videoExportEngineProvider = Provider<VideoExportEngine>(
+  (Ref ref) => ProVideoEditorExportEngine(),
+);
+
+final exportedVideoDeliveryProvider = Provider<ExportedVideoDelivery>(
+  (Ref ref) => const PlatformExportedVideoDelivery(),
+);
+
+final exportSourceVideoReaderProvider = Provider<ExportSourceVideoReader>(
+  (Ref ref) => const ProVideoEditorSourceVideoReader(),
+);
+
+final videoExportServiceProvider = Provider<VideoExportService>(
+  (Ref ref) => VideoExportService(
+    engine: ref.watch(videoExportEngineProvider),
+    resolveWorkDirectory: getTemporaryDirectory,
+    fadeOutDuration: TrajectoryFadeOut.duration,
+  ),
+);
+
+/// 편집 화면의 영상 내보내기 상태 (편집 화면 밖에서 시트를 닫아도 끝까지 진행)
+final videoExportProvider =
+    NotifierProvider<VideoExportNotifier, VideoExportState>(
+      VideoExportNotifier.new,
+    );
+
+/// 영상 내보내기 진행: 시작, 취소, 다시 시도, 보관함 저장·공유, 결과 정리
+class VideoExportNotifier extends Notifier<VideoExportState> {
+  VideoExportRequest? _lastRequest;
+  OverlayFrameRasterizer? _lastRasterizer;
+  bool _isCancelRequested = false;
+
+  @override
+  VideoExportState build() => const VideoExportState();
+
+  /// 내보내기 시작: 만드는 중 > 완료 / 실패 / 취소됨 (이미 진행 중이면 무시)
+  Future<void> start(
+    VideoExportRequest request,
+    OverlayFrameRasterizer rasterizer,
+  ) async {
+    if (state.isRunning) return;
+    _lastRequest = request;
+    _lastRasterizer = rasterizer;
+    _isCancelRequested = false;
+    state = const VideoExportState(status: VideoExportStatus.running);
+    final VideoExportService service = ref.read(videoExportServiceProvider);
+    try {
+      final String outputVideoPath = await service.export(
+        request: request,
+        rasterizer: rasterizer,
+        onProgress: _onProgress,
+        onStageChanged: _onStageChanged,
+        isCancelRequested: () => _isCancelRequested,
+      );
+      if (_isCancelRequested) {
+        // 취소 요청 직후 합성이 끝난 경우: 결과를 버림
+        await service.deleteExport(outputVideoPath);
+        throw const VideoExportCancelledException();
+      }
+      state = VideoExportState(
+        status: VideoExportStatus.completed,
+        progress: 1,
+        outputVideoPath: outputVideoPath,
+      );
+      // 옵션의 저장 후 동작을 이어서 실행 (실패해도 완료 화면에서 다시 고를 수 있음)
+      await switch (request.options.afterAction) {
+        ExportAfterAction.saveToGallery => saveToGallery(),
+        ExportAfterAction.share => share(),
+      };
+    } on VideoExportCancelledException {
+      AppLogger.info('video export cancelled', 'stopped by user');
+      state = const VideoExportState(status: VideoExportStatus.cancelled);
+    } catch (error) {
+      final FailureReason reason = FailureReasonClassifier.classify(error);
+      AppLogger.error('video export failed', reason.name, error: error);
+      state = VideoExportState(
+        status: VideoExportStatus.failed,
+        failureReason: reason,
+      );
+    }
+  }
+
+  /// 취소: 겹침 그림 만들기는 다음 장 전에, 합성은 플러그인 취소로 멈춤
+  Future<void> cancel() async {
+    if (!state.isRunning) return;
+    _isCancelRequested = true;
+    await ref.read(videoExportEngineProvider).cancel();
+  }
+
+  /// 같은 내용으로 다시 시도 (실패·취소 후)
+  Future<void> retry() async {
+    final VideoExportRequest? request = _lastRequest;
+    final OverlayFrameRasterizer? rasterizer = _lastRasterizer;
+    if (request == null || rasterizer == null) return;
+    await start(request, rasterizer);
+  }
+
+  /// 완료한 영상을 사진 보관함에 저장
+  Future<void> saveToGallery() => _deliver(
+    deliver: ref.read(exportedVideoDeliveryProvider).saveToGallery,
+    successNotice: VideoExportDeliveryNotice.savedToGallery,
+    failureNotice: VideoExportDeliveryNotice.galleryFailed,
+    actionName: 'gallery save',
+  );
+
+  /// 완료한 영상을 공유 시트로 보냄
+  Future<void> share() => _deliver(
+    deliver: ref.read(exportedVideoDeliveryProvider).share,
+    successNotice: VideoExportDeliveryNotice.none,
+    failureNotice: VideoExportDeliveryNotice.shareFailed,
+    actionName: 'share',
+  );
+
+  /// 시트를 닫을 때: 내보낸 영상 삭제 > 대기 상태 (진행 중에는 무시)
+  Future<void> reset() async {
+    if (state.isRunning) return;
+    final String? outputVideoPath = state.outputVideoPath;
+    state = const VideoExportState();
+    if (outputVideoPath != null) {
+      await ref.read(videoExportServiceProvider).deleteExport(outputVideoPath);
+    }
+  }
+
+  Future<void> _deliver({
+    required Future<void> Function(String videoPath) deliver,
+    required VideoExportDeliveryNotice successNotice,
+    required VideoExportDeliveryNotice failureNotice,
+    required String actionName,
+  }) async {
+    final String? outputVideoPath = state.outputVideoPath;
+    if (outputVideoPath == null) return;
+    try {
+      await deliver(outputVideoPath);
+      state = state.withDeliveryNotice(successNotice);
+    } catch (error) {
+      AppLogger.error(
+        'video export $actionName',
+        FailureReasonClassifier.classify(error).name,
+        error: error,
+      );
+      state = state.withDeliveryNotice(failureNotice);
+    }
+  }
+
+  void _onStageChanged(VideoExportStage stage) {
+    if (state.isRunning) state = state.withStage(stage);
+  }
+
+  void _onProgress(double progress) {
+    if (state.isRunning) state = state.withProgress(progress);
+  }
+}
+
+/// 영상 저장 옵션 선택 상태 (시트를 다시 열어도 마지막 선택 유지)
+final videoExportOptionsProvider =
+    NotifierProvider<VideoExportOptionsNotifier, VideoExportOptions>(
+      VideoExportOptionsNotifier.new,
+    );
+
+class VideoExportOptionsNotifier extends Notifier<VideoExportOptions> {
+  @override
+  VideoExportOptions build() => const VideoExportOptions();
+
+  void select(VideoExportOptions options) => state = options;
+
+  /// 지금 값을 기준으로 바꿈 (한 프레임에 칩을 연달아 눌러도 앞 선택이 유지됨)
+  void change(VideoExportOptions Function(VideoExportOptions current) apply) =>
+      state = apply(state);
+}

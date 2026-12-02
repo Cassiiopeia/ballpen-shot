@@ -5,23 +5,21 @@ import 'ball_departure_finder.dart';
 import 'ball_presence_meter.dart';
 import 'camera_shift_estimator.dart';
 import 'gray_frame.dart';
-import 'impact_sound_finder.dart';
 import 'rest_ball.dart';
 import 'rest_ball_finder.dart';
+import 'rest_ball_prior_scorer.dart';
 
-/// 거친 탐색 입력: 묶음 처리로 얻은 보정 프레임·창별 공 모양과 소리 후보
+/// 거친 탐색 입력: 묶음 처리로 얻은 보정 프레임·창별 공 모양
 class CoarseAnalysisInput {
   const CoarseAnalysisInput({
     required this.alignedFrames,
     required this.shapesByWindow,
-    required this.soundTransients,
     required this.settings,
     required this.totalFrameCount,
   });
 
   final List<AlignedFrame> alignedFrames;
   final List<List<BallShape>> shapesByWindow;
-  final List<SoundTransient> soundTransients;
   final AnalysisSettings settings;
   // 영상 전체 프레임 수
   final int totalFrameCount;
@@ -58,7 +56,7 @@ class CoarseAnalysisResult {
 
 /// 거친 탐색 마무리: 창별 공 모양 연결 > 정지 구간 끝에서 사라짐 확인 > 전 프레임으로 다시 읽을 구간
 abstract final class CoarseAnalyzer {
-  // 다시 읽을 구간 수 상한 (타구음이 가까운 구간 우선)
+  // 다시 읽을 구간 수 상한 (정지 공 사전 점수가 높은 구간 우선)
   static const int maximumDenseRangeCount = 8;
   // 거친 탐색에서 정지 위치 주변을 옮겨 보는 범위 (픽셀, 거친 표본은 흔들림 보정이 끝난 상태)
   static const int coarseSearchRadiusPixels = 1;
@@ -99,11 +97,7 @@ abstract final class CoarseAnalyzer {
         ?_findDenseRange(restBall, input, stableFrames),
     ];
     return CoarseAnalysisResult(
-      denseRanges: _selectRanges(
-        _mergeOverlapping(ranges),
-        input.soundTransients,
-        input.settings,
-      ),
+      denseRanges: _selectRanges(_mergeOverlapping(ranges), input),
       restBallCount: restBalls.length,
     );
   }
@@ -231,31 +225,46 @@ abstract final class CoarseAnalyzer {
     return merged;
   }
 
-  /// 구간이 상한보다 많으면 타구음 점수가 높은 구간부터, 같으면 앞선 구간부터
+  /// 구간이 상한보다 많으면 정지 공 사전 점수가 높은 구간부터, 같으면 앞선 구간부터 (소리 무관)
   static List<DenseRange> _selectRanges(
     List<DenseRange> ranges,
-    List<SoundTransient> soundTransients,
-    AnalysisSettings settings,
+    CoarseAnalysisInput input,
   ) {
     if (ranges.length <= maximumDenseRangeCount) return ranges;
-    double bestClickScore(DenseRange range) {
+    final List<RestBall> departedBalls = <RestBall>[
+      for (final DenseRange range in ranges)
+        for (final CoarseDeparture departure in range.departures)
+          departure.restBall,
+    ];
+    final double medianDiameter = RestBallPriorScorer.medianDiameter(
+      departedBalls,
+    );
+    final GrayFrame firstFrame = input.alignedFrames.first.frame;
+    double bestPriorScore(DenseRange range) {
       double best = 0;
-      for (final SoundTransient transient in soundTransients) {
-        final double frameIndex =
-            transient.timeSeconds * settings.framesPerSecond;
-        if (frameIndex >= range.firstFrameIndex &&
-            frameIndex <= range.lastFrameIndex) {
-          best = math.max(best, transient.clickScore);
-        }
+      for (final CoarseDeparture departure in range.departures) {
+        final RestBall restBall = departure.restBall;
+        best = math.max(
+          best,
+          RestBallPriorScorer.score(
+            restBall: restBall,
+            medianDiameter: medianDiameter,
+            restSeconds:
+                (restBall.endCoarseIndex - restBall.firstCoarseIndex) *
+                input.settings.coarseIntervalSeconds,
+            frameWidth: firstFrame.width,
+            frameHeight: firstFrame.height,
+          ),
+        );
       }
       return best;
     }
 
     final List<DenseRange> ranked = List<DenseRange>.of(ranges)
       ..sort((DenseRange first, DenseRange second) {
-        final int byScore = bestClickScore(
+        final int byScore = bestPriorScore(
           second,
-        ).compareTo(bestClickScore(first));
+        ).compareTo(bestPriorScore(first));
         return byScore != 0
             ? byScore
             : first.firstFrameIndex.compareTo(second.firstFrameIndex);

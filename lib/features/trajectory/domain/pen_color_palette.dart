@@ -1,8 +1,11 @@
 import 'dart:ui';
 
-/// 궤적 프리셋 펜 색상 팔레트: 프리셋이 쓰는 색 14개의 단일 원본 (ARGB)
+/// 궤적 프리셋 펜 색상 팔레트: 프리셋이 쓰는 색 16개의 단일 원본 (ARGB)
 /// 색 리터럴 Color(0x 는 이 파일에서만 허용 (규칙 테스트)
 abstract final class PenColorPalette {
+  // 투어: 중계 영상 트레이서 주황빨강, 클린: 흰 선
+  static const Color tourOrangeRed = Color(0xFFF03C23);
+  static const Color cleanWhite = Color(0xFFFAFAFA);
   static const Color ballpenBlue = Color(0xFF2F6BFF);
   static const Color highlighterYellow = Color(0xFFFFE600);
   static const Color neonMint = Color(0xFF3DFFB4);

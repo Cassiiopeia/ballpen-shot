@@ -2,21 +2,27 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_ground_fade.dart';
 
 /// 보이는 궤적 구간: 화면 좌표 표본 캐시, 진행 구간 > 점 목록과 Path
 /// curve와 size가 같으면 화면 좌표 표본 재사용, 점 목록과 Path는 버퍼 재사용
 class TrajectoryVisiblePath {
   TrajectoryCurve? _cachedCurve;
   Size? _cachedSize;
-  // 출발 페이드 반지름: 경로 전체 길이 대비 배율, 최소(선 굵기 대비 배율)
-  static const double _launchFadeRadiusRatio = 0.07;
-  static const double _minimumLaunchFadeWidthRatio = 3.5;
 
   List<Offset> _screenSamples = const <Offset>[];
-  double _pathLengthPixels = 0;
 
-  // 출발 페이드 반지름 (논리 픽셀): 출발점에서 이 거리까지 투명 > 불투명
-  double launchFadeRadiusPixels = 0;
+  // 표본별 출발점부터의 경로 길이 (논리 픽셀, screenSamples와 같은 순서)
+  List<double> _cumulativeLengthsPixels = const <double>[];
+
+  // 지면 페이드 불투명 도달 길이 (논리 픽셀): 출발점에서 이 길이까지 투명 > 불투명
+  double groundFadeEndLengthPixels = 0;
+
+  // 지면 페이드 불투명 도달 지점의 진행률 (표본 인덱스 기준, 원근 굵기의 시작점)
+  double groundFadeEndProgress = 0;
+
+  // 화면 좌표 표본이 바뀔 때마다 1 증가 (표본 기반 캐시 무효화용)
+  int geometryRevision = 0;
 
   // 보이는 구간의 화면 좌표 점 (양 끝은 보간 위치, 항상 2개 이상)
   final List<Offset> points = <Offset>[];
@@ -36,52 +42,106 @@ class TrajectoryVisiblePath {
 
   Offset get head => points.last;
 
+  List<double> get cumulativeLengthsPixels => _cumulativeLengthsPixels;
+
   // 경로 출발점 (화면 좌표)
   Offset get launchPoint => _screenSamples.first;
 
-  /// 보이는 구간이 출발 페이드 범위(반지름 * radiusFactor)에 걸쳐 있는지 여부
-  bool isLaunchZoneVisible({double radiusFactor = 1}) =>
-      (points.first - launchPoint).distance <
-      launchFadeRadiusPixels * radiusFactor;
+  /// 보이는 구간의 꼬리 끝이 지면 페이드 구간 안에 있는지 여부
+  bool get isGroundFadeZoneVisible =>
+      lengthPixelsAt(sampleIndexes.first) < groundFadeEndLengthPixels;
+
+  /// 소수 표본 인덱스 > 출발점부터의 경로 길이 (논리 픽셀)
+  double lengthPixelsAt(double sampleIndex) {
+    final sampleIndexLimit = _cumulativeLengthsPixels.length - 1;
+    if (sampleIndexLimit <= 0) {
+      return 0;
+    }
+    final clampedSampleIndex = sampleIndex.clamp(0.0, sampleIndexLimit);
+    final lowerSampleIndex = clampedSampleIndex.floor();
+    final upperSampleIndex = math.min(lowerSampleIndex + 1, sampleIndexLimit);
+    final lowerLength = _cumulativeLengthsPixels[lowerSampleIndex];
+    return lowerLength +
+        (_cumulativeLengthsPixels[upperSampleIndex] - lowerLength) *
+            (clampedSampleIndex - lowerSampleIndex);
+  }
+
+  /// 출발점부터의 경로 길이 > 경로 위 점 (화면 좌표, 범위 밖은 양 끝)
+  Offset pointAtLength(double lengthPixels) {
+    final lengths = _cumulativeLengthsPixels;
+    var upperSampleIndex = 1;
+    while (upperSampleIndex < lengths.length - 1 &&
+        lengths[upperSampleIndex] < lengthPixels) {
+      upperSampleIndex++;
+    }
+    if (upperSampleIndex >= lengths.length) {
+      return _screenSamples.first;
+    }
+    final lowerLength = lengths[upperSampleIndex - 1];
+    final spanLength = lengths[upperSampleIndex] - lowerLength;
+    final spanRatio = spanLength == 0
+        ? 0.0
+        : ((lengthPixels - lowerLength) / spanLength).clamp(0.0, 1.0);
+    return Offset.lerp(
+      _screenSamples[upperSampleIndex - 1],
+      _screenSamples[upperSampleIndex],
+      spanRatio,
+    )!;
+  }
 
   /// 표본 인덱스 > 경로 전체 기준 진행률(0..1)
   double pathProgressAt(double sampleIndex) => sampleIndex / lastSampleIndex;
 
-  /// 진행 구간 갱신: 화면 좌표 표본 확인 > 출발 페이드 반지름 > 점 목록 > Path와 경계
+  /// 진행 구간 갱신: 화면 좌표 표본 확인 > 점 목록 > Path와 경계
   void update({
     required TrajectoryCurve curve,
     required Size size,
     required double startProgress,
     required double endProgress,
-    double strokeWidthPixels = 0,
   }) {
     _resolveScreenSamples(curve, size);
-    launchFadeRadiusPixels = _pathLengthPixels == 0
-        ? 0
-        : math.max(
-            _pathLengthPixels * _launchFadeRadiusRatio,
-            strokeWidthPixels * _minimumLaunchFadeWidthRatio,
-          );
     _collectPoints(startProgress, endProgress);
     _rebuildPathAndBounds();
   }
 
-  /// 정규화 표본 > 화면 좌표 표본 (curve, size 변경 시에만 다시 계산)
+  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 지면 페이드 길이 (curve, size 변경 시에만)
   void _resolveScreenSamples(TrajectoryCurve curve, Size size) {
     if (identical(curve, _cachedCurve) && size == _cachedSize) {
       return;
     }
     _cachedCurve = curve;
     _cachedSize = size;
+    geometryRevision++;
     _screenSamples = <Offset>[
       for (final sample in curve.samples)
         Offset(sample.dx * size.width, sample.dy * size.height),
     ];
-    _pathLengthPixels = 0;
-    for (var index = 1; index < _screenSamples.length; index++) {
-      _pathLengthPixels +=
-          (_screenSamples[index] - _screenSamples[index - 1]).distance;
+    var pathLengthPixels = 0.0;
+    _cumulativeLengthsPixels = <double>[
+      for (var index = 0; index < _screenSamples.length; index++)
+        pathLengthPixels += index == 0
+            ? 0
+            : (_screenSamples[index] - _screenSamples[index - 1]).distance,
+    ];
+    groundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
+      pathLengthPixels: pathLengthPixels,
+      canvasHeightPixels: size.height,
+    );
+    groundFadeEndProgress = _progressAtLength(groundFadeEndLengthPixels);
+  }
+
+  /// 출발점부터의 경로 길이 > 진행률 (표본 사이는 선형 보간)
+  double _progressAtLength(double lengthPixels) {
+    final lengths = _cumulativeLengthsPixels;
+    for (var index = 1; index < lengths.length; index++) {
+      if (lengths[index] < lengthPixels) continue;
+      final spanLength = lengths[index] - lengths[index - 1];
+      final spanRatio = spanLength == 0
+          ? 0.0
+          : (lengthPixels - lengths[index - 1]) / spanLength;
+      return pathProgressAt(index - 1 + spanRatio);
     }
+    return lengths.length > 1 ? 1 : 0;
   }
 
   /// 진행 구간 > 양 끝 보간 점과 그 사이 표본

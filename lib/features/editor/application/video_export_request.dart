@@ -1,0 +1,31 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+
+/// 내보내기 요청: 원본 영상과 그 위에 입힐 편집 내용 (시작 시점의 값 고정)
+@immutable
+class VideoExportRequest {
+  const VideoExportRequest({
+    required this.sourceVideoPath,
+    required this.videoDuration,
+    required this.videoAspectRatio,
+    required this.videoFramesPerSecond,
+    required this.flights,
+    required this.style,
+    required this.options,
+    required this.isMirrored,
+  });
+
+  final String sourceVideoPath;
+  final Duration videoDuration;
+  // 화면에 보이는 방향 기준 가로 / 세로
+  final double videoAspectRatio;
+  // 모르면 0 (겹침 그림 초당 장수 상한을 씀)
+  final double videoFramesPerSecond;
+  final List<BallFlight> flights;
+  final TrajectoryStyle style;
+  final VideoExportOptions options;
+  final bool isMirrored;
+}

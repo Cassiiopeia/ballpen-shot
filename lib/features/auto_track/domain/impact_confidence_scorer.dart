@@ -2,30 +2,39 @@ import 'dart:math' as math;
 
 import 'analysis_settings.dart';
 import 'impact_candidate.dart';
+import 'impact_sound_finder.dart';
 import 'launch_direction_prior.dart';
 
-/// 신뢰도 계산과 판정: 공 사라짐 0.4 + 발사 궤적 0.4 + 타구음 0.2 (무음이면 0.5 + 0.5)
+/// 신뢰도 계산과 판정: 영상 점수(공 사라짐 0.5 + 발사 궤적 0.5) + 타구음 가산 (최대 +0.15)
+/// 타구음은 시각이 맞을 때 가산만 하고 확정 조건·강등에는 쓰지 않음 (소리 없는 영상도 영상만으로 확정)
 abstract final class ImpactConfidenceScorer {
   // 이상이면 확인된 타구 (궤적을 바로 만듦)
   static const double autoAcceptConfidence = 0.7;
   // 이상이면 후보로 표시, 미만이면 버림
-  // (공이 사라지기만 하고 소리도 궤적도 없는 0.4는 클럽 헤드 반사광 같은 오검출이 많아 제외)
-  static const double reviewConfidence = 0.45;
-  // 소리가 있는 영상에서 확인된 타구의 타구음 점수 하한
-  // 연습장 실영상 진짜 타구 1.0, 클럽 흔들기 오검출 0.0 (폰 JPEG 조건)
-  static const double minimumConfirmedClickScore = 0.5;
-  // 가중치: 소리 있음 (사라짐, 궤적, 타구음), 무음 (사라짐, 궤적)
-  static const double departureWeight = 0.4;
-  static const double trackWeight = 0.4;
-  static const double soundWeight = 0.2;
-  static const double silentDepartureWeight = 0.5;
-  static const double silentTrackWeight = 0.5;
+  // (공이 사라지기만 하고 궤적이 없는 0.5는 클럽 헤드 반사광 같은 오검출이 많아 제외)
+  static const double reviewConfidence = 0.55;
+  // 이상이면 "의미 있는 타구음 후보" (무음 트랙·바람 소리만 있는 영상과 구분)
+  static const double meaningfulClickScore = 0.2;
+  // 궤적 없는 후보(ballMoved)를 확정으로 올리는 타구음 점수 하한
+  static const double soundSupportedClickScore = 0.5;
+  // 영상 점수 가중치: 사라짐, 궤적
+  static const double departureWeight = 0.5;
+  static const double trackWeight = 0.5;
+  // 타구음 가산 최대치 (시각이 맞는 타구음 점수 1.0일 때)
+  static const double soundBonusWeight = 0.15;
   // 천천히 사라진 경우의 사라짐 점수
   static const double gradualDepartureScore = 0.5;
   // 슬로모션 의심 후보의 신뢰도 상한 (자동 채택하지 않고 후보로 제시)
   static const double slowMotionConfidenceCap = 0.65;
   // 같은 순간으로 보는 후보 간격 (초)
   static const double sameMomentSeconds = 0.1;
+
+  /// 타구음 후보 중 의미 있는 것이 하나라도 있는가 (트랙 유무가 아니라 소리 내용 기준)
+  static bool hasMeaningfulSoundCandidate(
+    List<SoundTransient> soundTransients,
+  ) => soundTransients.any(
+    (SoundTransient transient) => transient.clickScore >= meaningfulClickScore,
+  );
 
   /// 발사 궤적 점수 0..1 (갑자기 사라지고, 충분히 빠르고, 최소 점 수 이상일 때만)
   static double scoreTrack({
@@ -42,20 +51,20 @@ abstract final class ImpactConfidenceScorer {
     return math.min(1, trackPointCount / settings.fullTrackPointCount);
   }
 
+  /// 영상 점수 + 시각이 맞는 타구음 가산 (타구음이 없거나 안 맞으면 가산 0, 감점 없음)
   static double scoreCandidate({
-    required bool hasAudio,
     required bool isAbrupt,
     required double trackScore,
     required double clickScore,
     bool isSlowMotionSuspected = false,
   }) {
     final double departureScore = isAbrupt ? 1 : gradualDepartureScore;
-    final double confidence = hasAudio
-        ? departureWeight * departureScore +
-              trackWeight * trackScore +
-              soundWeight * clickScore
-        : silentDepartureWeight * departureScore +
-              silentTrackWeight * trackScore;
+    final double videoScore =
+        departureWeight * departureScore + trackWeight * trackScore;
+    final double confidence = math.min(
+      1,
+      videoScore + soundBonusWeight * clickScore,
+    );
     return isSlowMotionSuspected
         ? math.min(confidence, slowMotionConfidenceCap)
         : confidence;
@@ -82,14 +91,22 @@ abstract final class ImpactConfidenceScorer {
     return distinct;
   }
 
-  /// 확인된 타구: 발사 궤적 + 신뢰도 자동 채택 기준 이상 + (소리가 있으면) 타구음 일치 + 궤적 건전성 통과
-  /// + 발사 방향 사전 조건 통과 (몸·클럽 쪽으로 가는 움직임은 후보로 내림)
-  /// 타구음이 안 맞으면 후보로 내림 (사람 걸음·클럽 흔들기 오검출은 소리 점수 0)
+  /// 확인된 타구: 영상만으로 확정하는 경로와 타구음이 받쳐 주는 경로 (타구음 없음·불일치는 강등 근거가 아님)
+  /// 경로 2개: 발사 궤적(방향 조건 포함) / 궤적 없이 갑자기 사라짐 + 시각이 맞는 타구음
   static bool isConfirmedShot(ImpactCandidate candidate) =>
+      isLaunchConfirmed(candidate) || isMovedConfirmedBySound(candidate);
+
+  /// 영상 경로: 발사 궤적 + 건전성 통과 + 발사 방향 사전 조건 통과
+  static bool isLaunchConfirmed(ImpactCandidate candidate) =>
       candidate.kind == ImpactCandidateKind.ballLaunch &&
       candidate.confidence >= autoAcceptConfidence &&
       !(candidate.trajectorySanity?.isDemoted ?? false) &&
-      LaunchDirectionPrior.isPlausible(candidate) &&
-      (!candidate.hasAudio ||
-          candidate.clickScore >= minimumConfirmedClickScore);
+      LaunchDirectionPrior.isPlausible(candidate);
+
+  /// 궤적은 못 잡았지만 공이 갑자기 사라지고 시각이 맞는 타구음이 받쳐 줌 (가산 근거가 확정을 올리는 경우만)
+  /// 실영상 일본 필드 17개: 타구음 0.5 이상 ballMoved 5건 모두 실제 타구
+  static bool isMovedConfirmedBySound(ImpactCandidate candidate) =>
+      candidate.kind == ImpactCandidateKind.ballMoved &&
+      candidate.confidence >= reviewConfidence &&
+      candidate.clickScore >= soundSupportedClickScore;
 }
