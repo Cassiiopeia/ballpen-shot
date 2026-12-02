@@ -1,0 +1,154 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+
+/// 앱 수준 분석 대기열 (화면을 나갔다 들어와도 유지하려 autoDispose 아님)
+final analysisQueueProvider =
+    NotifierProvider<AnalysisQueueNotifier, List<AnalysisJob>>(
+      AnalysisQueueNotifier.new,
+    );
+
+/// 분석 대기열: 영상을 순서대로 하나씩 자동 분석, 취소·지우기, 끝난 결과 보관
+/// 동시 분석은 폰 부담이 커서 하나가 끝나야(실패·취소 포함) 다음을 시작
+class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
+  int _nextJobId = 0;
+  bool _isRunningJob = false;
+  bool _isDisposed = false;
+  AutoTrackRun? _currentRun;
+
+  @override
+  List<AnalysisJob> build() {
+    ref.onDispose(() {
+      _isDisposed = true;
+      _currentRun?.cancel();
+    });
+    return const <AnalysisJob>[];
+  }
+
+  /// 영상들을 고른 순서대로 대기열 끝에 추가하고 분석 시작 (지원하지 않는 환경이면 무시)
+  void enqueue(List<String> videoPaths) {
+    if (!ref.read(isAutoTrackSupportedProvider) || videoPaths.isEmpty) return;
+    state = <AnalysisJob>[
+      ...state,
+      for (final String videoPath in videoPaths)
+        AnalysisJob(id: _nextJobId++, videoPath: videoPath),
+    ];
+    unawaited(_startNextJob());
+  }
+
+  /// 분석 중이면 취소, 대기 중이면 빼기 (취소하면 다음 영상으로 넘어감)
+  void cancel(int jobId) {
+    final AnalysisJob? job = _findJob(jobId);
+    if (job == null || !job.isActive) return;
+    if (job.status == AnalysisJobStatus.analyzing) _currentRun?.cancel();
+    _removeJob(jobId);
+  }
+
+  /// 끝난·실패한 영상 지우기
+  void dismiss(int jobId) {
+    final AnalysisJob? job = _findJob(jobId);
+    if (job == null || job.isActive) return;
+    _removeJob(jobId);
+  }
+
+  /// 끝난·실패한 영상 모두 지우기
+  void dismissAllFinished() {
+    state = <AnalysisJob>[
+      for (final AnalysisJob job in state)
+        if (job.isActive) job,
+    ];
+  }
+
+  AnalysisJob? _findJob(int jobId) {
+    for (final AnalysisJob job in state) {
+      if (job.id == jobId) return job;
+    }
+    return null;
+  }
+
+  void _removeJob(int jobId) {
+    state = <AnalysisJob>[
+      for (final AnalysisJob job in state)
+        if (job.id != jobId) job,
+    ];
+  }
+
+  /// 이미 빠진 건(취소)은 건너뜀
+  void _updateJob(int jobId, AnalysisJob Function(AnalysisJob job) update) {
+    state = <AnalysisJob>[
+      for (final AnalysisJob job in state) job.id == jobId ? update(job) : job,
+    ];
+  }
+
+  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남·실패 반영 > 다음 영상 (성공·실패·취소 공통)
+  Future<void> _startNextJob() async {
+    if (_isRunningJob || _isDisposed) return;
+    final int waitingPosition = state.indexWhere(
+      (AnalysisJob job) => job.status == AnalysisJobStatus.waiting,
+    );
+    if (waitingPosition < 0) return;
+    final AnalysisJob job = state[waitingPosition];
+    _isRunningJob = true;
+    late final AutoTrackRun run;
+    run = AutoTrackRun(
+      onProgress: (AutoTrackStage stage, double progress) {
+        if (identical(_currentRun, run)) {
+          _updateJob(
+            job.id,
+            (AnalysisJob current) =>
+                current.copyWith(stage: stage, progress: progress),
+          );
+        }
+      },
+    );
+    _currentRun = run;
+    _updateJob(
+      job.id,
+      (AnalysisJob current) =>
+          current.copyWith(status: AnalysisJobStatus.analyzing),
+    );
+    try {
+      final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
+        job.videoPath,
+      );
+      final AutoTrackResult result = await ref
+          .read(autoTrackServiceProvider)
+          .analyze(
+            frameSource: sources.frameSource,
+            audioSource: sources.audioSource,
+            run: run,
+          );
+      if (!run.isCancelled) {
+        _updateJob(
+          job.id,
+          (AnalysisJob current) => current.copyWith(
+            status: AnalysisJobStatus.finished,
+            progress: 1,
+            result: result,
+          ),
+        );
+      }
+    } on AutoTrackCancelledException {
+      // 취소는 이미 목록에서 빠짐
+    } catch (error) {
+      if (!run.isCancelled) {
+        debugPrint('[analysis queue] failed : ${job.fileName} $error');
+        _updateJob(
+          job.id,
+          (AnalysisJob current) =>
+              current.copyWith(status: AnalysisJobStatus.failed),
+        );
+      }
+    } finally {
+      _currentRun = null;
+      _isRunningJob = false;
+      unawaited(_startNextJob());
+    }
+  }
+}

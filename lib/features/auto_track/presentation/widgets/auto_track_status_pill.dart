@@ -31,7 +31,7 @@ class AutoTrackStatusPill extends StatelessWidget {
   static const String _failedLabel = '영상을 분석하지 못했어요';
   static const int _percentScale = 100;
 
-  static String _toStageLabel(AutoTrackStage stage) => switch (stage) {
+  static String toStageLabel(AutoTrackStage stage) => switch (stage) {
     AutoTrackStage.readingSound => '소리 분석 중',
     AutoTrackStage.findingImpact => '임팩트 찾는 중',
     AutoTrackStage.buildingTrajectory => '궤적 계산 중',
@@ -52,7 +52,7 @@ class AutoTrackStatusPill extends StatelessWidget {
     if (state.status == AutoTrackStatus.analyzing) {
       return BsStatusPill(
         key: const ValueKey<String>('analyzing'),
-        label: _toStageLabel(state.stage),
+        label: toStageLabel(state.stage),
         valueLabel: '${(state.progress * _percentScale).round()}%',
         progress: state.progress,
         onClosePressed: onCancelPressed,
