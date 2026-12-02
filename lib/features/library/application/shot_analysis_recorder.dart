@@ -1,0 +1,82 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_repository.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+
+final shotAnalysisRecorderProvider = Provider<ShotAnalysisRecorder>(
+  ShotAnalysisRecorder.new,
+);
+
+/// 샷 분석 기록 변경: 요청, 시작, 끝, 실패, 지우기, 적용 대기 타구 버리기
+/// 모두 편집 저장과 같은 저장 경로(최신 샷에 적용)를 거침, 삭제된 샷은 건너뜀
+class ShotAnalysisRecorder {
+  const ShotAnalysisRecorder(this._ref);
+
+  final Ref _ref;
+
+  Future<void> recordStarted(String shotId) => _changeShot(
+    'analysis started',
+    shotId,
+    (Shot latestShot, _) => latestShot.withAnalysisStarted(),
+  );
+
+  /// 확인된 타구는 저장된 궤적이 없을 때만 궤적이 되고, 있으면 적용 대기로 남음
+  Future<void> recordFinished(
+    String shotId, {
+    required List<BallFlight> confirmedFlights,
+    required int possibleShotCount,
+  }) => _changeShot(
+    'analysis finished',
+    shotId,
+    (Shot latestShot, DateTime now) => latestShot.withAnalysisFinished(
+      confirmedFlights: confirmedFlights,
+      possibleShotCount: possibleShotCount,
+      now: now,
+    ),
+  );
+
+  Future<void> recordFailed(String shotId, FailureReason reason) => _changeShot(
+    'analysis failed',
+    shotId,
+    (Shot latestShot, DateTime now) =>
+        latestShot.withAnalysisFailed(failureReasonName: reason.name, now: now),
+  );
+
+  /// 분석 취소: 기록을 지워 다시 예약되지 않게 함
+  Future<void> clearAnalysis(String shotId) => _changeShot(
+    'analysis cleared',
+    shotId,
+    (Shot latestShot, _) => latestShot.copyWith(analysis: () => null),
+  );
+
+  /// 적용 대기 타구를 쓰지 않기로 함 (없으면 기록하지 않음)
+  Future<void> discardPendingFlights(String shotId) async {
+    final ShotAnalysis? analysis = _findShot(shotId)?.analysis;
+    if (analysis == null || analysis.pendingFlights.isEmpty) return;
+    await _changeShot(
+      'pending flights discarded',
+      shotId,
+      (Shot latestShot, _) => latestShot.copyWith(
+        analysis: () => latestShot.analysis?.withoutPendingFlights(),
+      ),
+    );
+  }
+
+  Shot? _findShot(String shotId) =>
+      _ref.read(shotLibraryProvider).value?.findShot(shotId);
+
+  Future<void> _changeShot(
+    String changeName,
+    String shotId,
+    ShotChange change,
+  ) async {
+    if (_findShot(shotId) == null) return;
+    await _ref
+        .read(shotLibraryProvider.notifier)
+        .updateShot(changeName, shotId, change);
+  }
+}

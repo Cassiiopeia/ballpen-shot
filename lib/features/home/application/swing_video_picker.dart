@@ -65,6 +65,16 @@ class SwingVideoPicker {
     }
   }
 
+  /// 영상 가로 / 세로 비율 읽기: 잠깐 열어 크기만 확인 (열 수 없으면 null)
+  Future<double?> readVideoAspectRatio(String videoFilePath) async {
+    final SwingVideoPickResult pickResult = await openVideoFile(videoFilePath);
+    final VideoPlayerController? controller = pickResult.controller;
+    if (controller == null) return null;
+    final double aspectRatio = controller.value.aspectRatio;
+    await controller.dispose();
+    return aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : null;
+  }
+
   /// 영상 파일 경로로 열기: 저장된 샷의 사본, 분석이 끝난 대기열 영상 (파일이 없거나 열 수 없으면 failed)
   Future<SwingVideoPickResult> openVideoFile(String videoFilePath) async {
     VideoPlayerController? controller;

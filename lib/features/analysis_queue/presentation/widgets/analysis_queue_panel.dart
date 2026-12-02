@@ -11,7 +11,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 분석 현황 패널: 머리 줄(분석 중 n/전체, 끝나면 모두 지우기) + 영상 줄 목록, 대기열이 비면 사라짐
+/// 분석 현황 패널: 머리 줄(분석 중 n/전체, 끝나면 모두 지우기) + 영상 줄 목록, 보일 영상이 없으면 사라짐
+/// 샷으로 저장하지 못한 영상만 표시 (샷이 된 영상은 보관함 격자 칸이 상태를 보여 줌)
 /// 보관함·시작 화면 위쪽에 같은 여백으로 놓음
 class AnalysisQueuePanel extends ConsumerWidget {
   const AnalysisQueuePanel({super.key, required this.onFinishedJobPressed});
@@ -30,7 +31,10 @@ class AnalysisQueuePanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<AnalysisJob> jobs = ref.watch(analysisQueueProvider);
+    final List<AnalysisJob> jobs = <AnalysisJob>[
+      for (final AnalysisJob job in ref.watch(analysisQueueProvider))
+        if (job.shotId == null) job,
+    ];
     return AnimatedSize(
       duration: BsMotion.normal,
       curve: BsMotion.curve,

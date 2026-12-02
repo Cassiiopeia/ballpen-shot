@@ -2,6 +2,7 @@ import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
@@ -17,6 +18,7 @@ Future<void> pumpHomePage(
   SwingVideoPicker videoPicker = const SwingVideoPicker(),
   Size screenSize = const Size(375, 667),
   List<Shot> savedShots = const <Shot>[],
+  ShotRepository? repository,
   bool isShotLibrarySupported = true,
   List<Override> extraOverrides = const <Override>[],
 }) async {
@@ -27,9 +29,10 @@ Future<void> pumpHomePage(
     ProviderScope(
       overrides: [
         shotRepositoryProvider.overrideWithValue(
-          MemoryShotRepository(
-            initialIndex: ShotLibraryIndex(shots: savedShots),
-          ),
+          repository ??
+              MemoryShotRepository(
+                initialIndex: ShotLibraryIndex(shots: savedShots),
+              ),
         ),
         isShotLibrarySupportedProvider.overrideWithValue(
           isShotLibrarySupported,

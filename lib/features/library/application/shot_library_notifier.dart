@@ -9,6 +9,8 @@ import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -51,7 +53,13 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     required ShotContent content,
   }) async {
     if (shotId != null) {
-      _applyIndex(await _repository.updateShotContent(shotId, content));
+      _applyIndex(
+        await _repository.updateShot(
+          shotId,
+          (Shot latestShot, DateTime now) =>
+              latestShot.withUserEdit(content, now),
+        ),
+      );
       return;
     }
     if (sourceVideoPath == null) {
@@ -65,6 +73,33 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       ),
     );
   }
+
+  /// 분석할 새 샷 만들기(분석 기록 pending) > 만든 샷 (실패 시 사유를 기록하고 null)
+  Future<Shot?> createAnalyzingShot({
+    required String sourceVideoPath,
+    required double videoAspectRatio,
+    required ShotContent content,
+  }) async {
+    Shot? createdShot;
+    await _applyChange('create', () async {
+      final ShotLibraryIndex index = await _repository.createShot(
+        sourceVideoPath: sourceVideoPath,
+        videoAspectRatio: videoAspectRatio,
+        content: content,
+        analysis: ShotAnalysis.requested,
+      );
+      createdShot = index.shots.last;
+      return index;
+    });
+    return createdShot;
+  }
+
+  /// 샷 하나 갱신: 저장소가 최신 샷에 change 적용 (실패 시 사유만 기록)
+  Future<void> updateShot(
+    String changeName,
+    String shotId,
+    ShotChange change,
+  ) => _applyChange(changeName, () => _repository.updateShot(shotId, change));
 
   Future<void> toggleFavorite(String shotId) async {
     final bool isFavorite = state.value?.findShot(shotId)?.isFavorite ?? false;

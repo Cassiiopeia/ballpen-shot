@@ -43,6 +43,14 @@ class ShotContent {
       style == other.style &&
       isMirrored == other.isMirrored;
 
+  /// 타구만 바꾼 내용 (스타일·프리셋 선택·좌우 반전은 그대로)
+  ShotContent copyWith({required List<BallFlight> flights}) => ShotContent(
+    flights: flights,
+    style: style,
+    selectedPresetId: selectedPresetId,
+    isMirrored: isMirrored,
+  );
+
   /// flights와 함께 첫 타구의 점을 points에도 기록 (타구 하나만 읽는 이전 버전이 열 수 있게)
   Map<String, Object?> toJson() => <String, Object?>{
     _flightsKey: <Object?>[

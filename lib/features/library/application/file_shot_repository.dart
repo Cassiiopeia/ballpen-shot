@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -56,6 +57,7 @@ class FileShotRepository implements ShotRepository {
     required String sourceVideoPath,
     required double videoAspectRatio,
     required ShotContent content,
+    ShotAnalysis? analysis,
   }) {
     return _runInOrder(() async {
       final DateTime now = _readNow();
@@ -77,6 +79,7 @@ class FileShotRepository implements ShotRepository {
         thumbnailRelativePath: hasThumbnail ? thumbnailRelativePath : null,
         videoAspectRatio: videoAspectRatio,
         content: content,
+        analysis: analysis,
         createdAt: now,
         updatedAt: now,
       );
@@ -92,17 +95,10 @@ class FileShotRepository implements ShotRepository {
   }
 
   @override
-  Future<ShotLibraryIndex> updateShotContent(
-    String shotId,
-    ShotContent content,
-  ) {
+  Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change) {
     return _runInOrder(
       () => _replaceIndex(
-        _index.withShotReplaced(
-          _requireShot(
-            shotId,
-          ).copyWith(content: content, updatedAt: _readNow()),
-        ),
+        _index.withShotReplaced(change(_requireShot(shotId), _readNow())),
       ),
     );
   }

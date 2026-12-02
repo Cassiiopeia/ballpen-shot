@@ -1,0 +1,118 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+
+/// 샷 자동 분석 상태: pending 대기·분석 중, finished 끝남, failed 실패
+enum ShotAnalysisStatus { pending, finished, failed }
+
+/// 샷의 자동 분석 기록: 상태, 시도 횟수, 찾은 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구
+@immutable
+class ShotAnalysis {
+  const ShotAnalysis({
+    required this.status,
+    this.attemptCount = 0,
+    this.confirmedShotCount = 0,
+    this.possibleShotCount = 0,
+    this.completedAt,
+    this.failureReasonName,
+    this.pendingFlights = const <BallFlight>[],
+  });
+
+  /// 분석 요청 직후 (시도 0회)
+  static const ShotAnalysis requested = ShotAnalysis(
+    status: ShotAnalysisStatus.pending,
+  );
+
+  // 끝나지 않은 분석을 다시 시작하는 횟수 상한 (앱이 분석 도중 꺼진 경우)
+  static const int maximumAttemptCount = 2;
+
+  // JSON 키
+  static const String _statusKey = 'status';
+  static const String _attemptCountKey = 'attemptCount';
+  static const String _confirmedShotCountKey = 'confirmedShotCount';
+  static const String _possibleShotCountKey = 'possibleShotCount';
+  static const String _completedAtKey = 'completedAt';
+  static const String _failureReasonKey = 'failureReason';
+  static const String _pendingFlightsKey = 'pendingFlights';
+
+  final ShotAnalysisStatus status;
+
+  /// 분석을 시작한 횟수
+  final int attemptCount;
+  final int confirmedShotCount;
+  final int possibleShotCount;
+
+  /// 끝나거나 실패한 시각 (pending이면 null)
+  final DateTime? completedAt;
+
+  /// 실패 사유 분류 이름: FailureReason.name (failed일 때만)
+  final String? failureReasonName;
+
+  /// 사용자가 저장한 궤적이 있어 바로 넣지 않은 자동 결과 (편집기에서 적용 여부를 물음)
+  final List<BallFlight> pendingFlights;
+
+  bool get canRetry => attemptCount < maximumAttemptCount;
+
+  /// 분석 시작: 시도 횟수 +1
+  ShotAnalysis withAttemptStarted() => ShotAnalysis(
+    status: ShotAnalysisStatus.pending,
+    attemptCount: attemptCount + 1,
+    pendingFlights: pendingFlights,
+  );
+
+  ShotAnalysis withoutPendingFlights() => ShotAnalysis(
+    status: status,
+    attemptCount: attemptCount,
+    confirmedShotCount: confirmedShotCount,
+    possibleShotCount: possibleShotCount,
+    completedAt: completedAt,
+    failureReasonName: failureReasonName,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    _statusKey: status.name,
+    _attemptCountKey: attemptCount,
+    _confirmedShotCountKey: confirmedShotCount,
+    _possibleShotCountKey: possibleShotCount,
+    _completedAtKey: completedAt?.toIso8601String(),
+    _failureReasonKey: failureReasonName,
+    _pendingFlightsKey: <Object?>[
+      for (final BallFlight flight in pendingFlights) flight.toJson(),
+    ],
+  };
+
+  /// JSON > 분석 기록 (객체가 아니거나 상태를 읽을 수 없으면 null = 분석 기록 없음)
+  static ShotAnalysis? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final ShotAnalysisStatus? status = ShotAnalysisStatus.values
+        .where((ShotAnalysisStatus status) => status.name == json[_statusKey])
+        .firstOrNull;
+    if (status == null) return null;
+    final Object? completedAtValue = json[_completedAtKey];
+    final Object? failureReasonValue = json[_failureReasonKey];
+    final Object? pendingFlightValues = json[_pendingFlightsKey];
+    return ShotAnalysis(
+      status: status,
+      attemptCount: _readCount(json[_attemptCountKey]),
+      confirmedShotCount: _readCount(json[_confirmedShotCountKey]),
+      possibleShotCount: _readCount(json[_possibleShotCountKey]),
+      completedAt: completedAtValue is String
+          ? DateTime.tryParse(completedAtValue)
+          : null,
+      failureReasonName: failureReasonValue is String
+          ? failureReasonValue
+          : null,
+      pendingFlights: <BallFlight>[
+        if (pendingFlightValues is List)
+          for (final Object? flightValue in pendingFlightValues)
+            if (BallFlight.fromJson(flightValue) case final BallFlight flight
+                when flight.points.isNotEmpty)
+              flight,
+      ],
+    );
+  }
+
+  /// 0 이상 정수가 아니면 0
+  static int _readCount(Object? countValue) =>
+      countValue is int && countValue > 0 ? countValue : 0;
+}
