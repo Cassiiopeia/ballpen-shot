@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 앱 수준 분석 대기열 (화면을 나갔다 들어와도 유지하려 autoDispose 아님)
 final analysisQueueProvider =
@@ -59,6 +60,12 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     _removeJob(jobId);
   }
 
+  /// 분석 예외 > 실패 사유 (분석이 스스로 끝내지 못한 경우는 별도 사유)
+  FailureReason _classifyFailure(Object error) =>
+      error is AutoTrackFailedException
+      ? FailureReason.incompleteOperation
+      : FailureReasonClassifier.classify(error);
+
   /// 끝난·실패한 영상 지우기
   void dismiss(int jobId) {
     final AnalysisJob? job = _findJob(jobId);
@@ -95,15 +102,8 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     ];
   }
 
-  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남·실패 반영 > 다음 영상 (성공·실패·취소 공통)
-  Future<void> _startNextJob() async {
-    if (_isRunningJob || _isDisposed) return;
-    final int waitingPosition = state.indexWhere(
-      (AnalysisJob job) => job.status == AnalysisJobStatus.waiting,
-    );
-    if (waitingPosition < 0) return;
-    final AnalysisJob job = state[waitingPosition];
-    _isRunningJob = true;
+  /// 영상 하나의 분석 실행: 진행률을 그 영상 상태에 반영 (현재 실행일 때만)
+  AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
       onProgress: (AutoTrackStage stage, double progress) {
@@ -116,6 +116,53 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         }
       },
     );
+    return run;
+  }
+
+  void _markJobFinished(AnalysisJob job, AutoTrackResult autoTrackResult) {
+    AppLogger.info(
+      _logTag,
+      'job finished : job=${job.id}'
+      ' confirmed=${autoTrackResult.confirmedShots.length}'
+      ' possible=${autoTrackResult.possibleShots.length}',
+    );
+    _updateJob(
+      job.id,
+      (AnalysisJob current) => current.copyWith(
+        status: AnalysisJobStatus.finished,
+        progress: 1,
+        autoTrackResult: autoTrackResult,
+      ),
+    );
+  }
+
+  /// 실패 사유를 분류해 로그와 영상 상태에 함께 남김
+  void _markJobFailed(AnalysisJob job, Object error) {
+    final FailureReason reason = _classifyFailure(error);
+    AppLogger.error(
+      _logTag,
+      'job failed : job=${job.id} reason=${reason.name}',
+      error: error,
+    );
+    _updateJob(
+      job.id,
+      (AnalysisJob current) => current.copyWith(
+        status: AnalysisJobStatus.failed,
+        failureReason: reason,
+      ),
+    );
+  }
+
+  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남·실패 반영 > 다음 영상 (성공·실패·취소 공통)
+  Future<void> _startNextJob() async {
+    if (_isRunningJob || _isDisposed) return;
+    final int waitingPosition = state.indexWhere(
+      (AnalysisJob job) => job.status == AnalysisJobStatus.waiting,
+    );
+    if (waitingPosition < 0) return;
+    final AnalysisJob job = state[waitingPosition];
+    _isRunningJob = true;
+    final AutoTrackRun run = _createRunFor(job);
     _currentRun = run;
     AppLogger.info(
       _logTag,
@@ -130,7 +177,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         job.videoPath,
       );
-      final AutoTrackResult result = await ref
+      final AutoTrackResult autoTrackResult = await ref
           .read(autoTrackServiceProvider)
           .analyze(
             frameSource: sources.frameSource,
@@ -138,33 +185,11 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
             run: run,
             videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
           );
-      if (!run.isCancelled) {
-        AppLogger.info(
-          _logTag,
-          'job finished : job=${job.id}'
-          ' confirmed=${result.confirmedShots.length}'
-          ' possible=${result.possibleShots.length}',
-        );
-        _updateJob(
-          job.id,
-          (AnalysisJob current) => current.copyWith(
-            status: AnalysisJobStatus.finished,
-            progress: 1,
-            result: result,
-          ),
-        );
-      }
+      if (!run.isCancelled) _markJobFinished(job, autoTrackResult);
     } on AutoTrackCancelledException {
       // 취소는 이미 목록에서 빠짐
     } catch (error) {
-      if (!run.isCancelled) {
-        AppLogger.error(_logTag, 'job failed : job=${job.id}', error: error);
-        _updateJob(
-          job.id,
-          (AnalysisJob current) =>
-              current.copyWith(status: AnalysisJobStatus.failed),
-        );
-      }
+      if (!run.isCancelled) _markJobFailed(job, error);
     } finally {
       _currentRun = null;
       _isRunningJob = false;

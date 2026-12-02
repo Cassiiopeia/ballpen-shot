@@ -19,9 +19,8 @@ class ShotContent {
              <BallFlight>[if (points.isNotEmpty) BallFlight(points: points)],
        );
 
-  // JSON 키 (points는 타구 하나만 알던 형식과의 호환용)
+  // JSON 키 (points 키는 BallFlight.pointsKey 공용, 타구 하나만 알던 형식과의 호환용)
   static const String _flightsKey = 'flights';
-  static const String _pointsKey = 'points';
   static const String _styleKey = 'style';
   static const String _selectedPresetIdKey = 'selectedPresetId';
   static const String _isMirroredKey = 'isMirrored';
@@ -49,7 +48,7 @@ class ShotContent {
     _flightsKey: <Object?>[
       for (final BallFlight flight in flights) flight.toJson(),
     ],
-    _pointsKey: <Object?>[
+    BallFlight.pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
     _styleKey: style.toJson(),
@@ -61,7 +60,7 @@ class ShotContent {
   /// flights가 없는 이전 형식은 points를 타구 하나로 읽음
   factory ShotContent.fromJson(Map<Object?, Object?> json) {
     final Object? flightValues = json[_flightsKey];
-    final Object? pointValues = json[_pointsKey];
+    final Object? pointValues = json[BallFlight.pointsKey];
     final Object? selectedPresetIdValue = json[_selectedPresetIdKey];
     final List<BallFlight> flights = flightValues is List
         ? <BallFlight>[
@@ -69,7 +68,9 @@ class ShotContent {
               ?BallFlight.fromJson(flightValue),
           ]
         : <BallFlight>[
-            if (BallFlight.fromJson(<Object?, Object?>{_pointsKey: pointValues})
+            if (BallFlight.fromJson(<Object?, Object?>{
+                  BallFlight.pointsKey: pointValues,
+                })
                 case final BallFlight legacyFlight
                 when legacyFlight.points.isNotEmpty)
               legacyFlight,

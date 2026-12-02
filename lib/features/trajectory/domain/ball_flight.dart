@@ -16,8 +16,8 @@ class BallFlight {
          ),
        );
 
-  // JSON 키
-  static const String _pointsKey = 'points';
+  // JSON 키 (pointsKey는 ShotContent의 이전 형식 호환에서도 같이 씀)
+  static const String pointsKey = 'points';
   static const String _impactTimeKey = 'impactTimeMicroseconds';
 
   /// 시간순 정렬 유지
@@ -38,7 +38,7 @@ class BallFlight {
 
   Map<String, Object?> toJson() => <String, Object?>{
     _impactTimeKey: impactTime?.inMicroseconds,
-    _pointsKey: <Object?>[
+    pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
   };
@@ -46,7 +46,7 @@ class BallFlight {
   /// JSON > 타구 (객체가 아니면 null, 읽을 수 없는 점은 건너뜀)
   static BallFlight? fromJson(Object? json) {
     if (json is! Map) return null;
-    final Object? pointValues = json[_pointsKey];
+    final Object? pointValues = json[pointsKey];
     final Object? impactTimeValue = json[_impactTimeKey];
     return BallFlight(
       points: <TrajectoryPoint>[

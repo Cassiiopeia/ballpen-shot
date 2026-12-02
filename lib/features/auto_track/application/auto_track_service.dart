@@ -56,14 +56,14 @@ class AutoTrackService {
       videoFileName: videoFileName,
     );
     try {
-      final AutoTrackResult result = await _analyze(
+      final AutoTrackResult autoTrackResult = await _analyze(
         frameSource: frameSource,
         audioSource: audioSource,
         run: run,
         diagnostics: diagnostics,
       );
-      diagnostics.finishSuccess(result);
-      return result;
+      diagnostics.finishSuccess(autoTrackResult);
+      return autoTrackResult;
     } on AutoTrackCancelledException {
       diagnostics.finishWithoutResult('cancelled');
       rethrow;
@@ -244,7 +244,7 @@ class AutoTrackService {
       );
     }
     run.throwIfCancelled();
-    final AutoTrackResult result = _buildResult(
+    final AutoTrackResult autoTrackResult = _buildResult(
       candidates,
       videoInfo,
       run.stageMilliseconds,
@@ -253,12 +253,12 @@ class AutoTrackService {
     run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
     run.report(AutoTrackStage.buildingTrajectory, 1);
     AutoTrackResultLogger.log(
-      result,
+      autoTrackResult,
       restBallCount: coarseResult.restBallCount,
       denseRangeCount: coarseResult.denseRanges.length,
       coarseFrameCount: coarseFrameIndices.length,
     );
-    return result;
+    return autoTrackResult;
   }
 
   Future<AudioSamples?> _readAudioOrNull(

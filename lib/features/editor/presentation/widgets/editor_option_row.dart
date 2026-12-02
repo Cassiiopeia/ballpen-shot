@@ -18,6 +18,9 @@ class EditorOptionRow extends StatelessWidget {
   // 스크롤할 때 한 화면에 보이는 칸 수 (소수 부분만큼 다음 칸이 걸쳐 보임)
   final double? peekingChildCount;
 
+  // 칸이 넘칠 때 옵션 패널 공통 칸 수 (마지막 칸이 반쯤 걸쳐 보임)
+  static const double scrollablePeekingChildCount = 4.5;
+
   static const EdgeInsets _rowPadding = EdgeInsets.symmetric(
     horizontal: BsSpacing.md,
   );

@@ -47,24 +47,28 @@ abstract final class GrayImageOperations {
         padded[radius + position] = source[lineStart + position * stride];
       }
       for (int index = 0; index < paddedLength; index++) {
-        final int value = padded[index];
+        final int pixelBrightness = padded[index];
         if (index % windowSize == 0) {
-          forward[index] = value;
+          forward[index] = pixelBrightness;
         } else {
           final int previous = forward[index - 1];
-          forward[index] = (isMinimum ? value < previous : value > previous)
-              ? value
+          forward[index] =
+              (isMinimum
+                  ? pixelBrightness < previous
+                  : pixelBrightness > previous)
+              ? pixelBrightness
               : previous;
         }
       }
       for (int index = paddedLength - 1; index >= 0; index--) {
-        final int value = padded[index];
+        final int pixelBrightness = padded[index];
         if (index % windowSize == windowSize - 1 || index == paddedLength - 1) {
-          backward[index] = value;
+          backward[index] = pixelBrightness;
         } else {
           final int next = backward[index + 1];
-          backward[index] = (isMinimum ? value < next : value > next)
-              ? value
+          backward[index] =
+              (isMinimum ? pixelBrightness < next : pixelBrightness > next)
+              ? pixelBrightness
               : next;
         }
       }

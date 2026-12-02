@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 완료 시 샷 저장, 컨트롤러·시계 소유와 정리
 /// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
@@ -30,11 +31,9 @@ class EditorPage extends ConsumerStatefulWidget {
 class _EditorPageState extends ConsumerState<EditorPage>
     with SingleTickerProviderStateMixin {
   static const String _closeConfirmTitle = '편집을 닫을까요?';
-  static const String _closeConfirmLabel = '닫기';
   static const String _keepEditingLabel = '계속 편집';
   static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
   static const String _retrySaveLabel = '다시 시도';
-  static const String _cancelLabel = '취소';
 
   late final VideoEditorPlayback _playback;
   bool _isSavingShot = false;
@@ -88,7 +87,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
       context: context,
       title: _saveFailedTitle,
       confirmLabel: _retrySaveLabel,
-      cancelLabel: _cancelLabel,
+      cancelLabel: BsLabels.cancel,
     );
     if (shouldRetry && mounted) await _onDonePressed();
   }
@@ -124,7 +123,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
       final bool isCloseConfirmed = await showBsConfirmDialog(
         context: context,
         title: _closeConfirmTitle,
-        confirmLabel: _closeConfirmLabel,
+        confirmLabel: BsLabels.close,
         cancelLabel: _keepEditingLabel,
         isDestructive: true,
       );

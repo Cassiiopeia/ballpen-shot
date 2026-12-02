@@ -1,4 +1,6 @@
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_failure.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
@@ -146,6 +148,10 @@ void main() {
       'kept',
     });
     expect(readLibrary(container).shots.single.id, 'kept');
+    // 실패한 변경과 사유가 상태에 남음 (StateError > invalidState)
+    final ShotLibraryFailure? lastFailure = readLibrary(container).lastFailure;
+    expect(lastFailure?.changeName, 'delete');
+    expect(lastFailure?.reason, FailureReason.invalidState);
   });
 
   test('기본 스타일 저장', () async {

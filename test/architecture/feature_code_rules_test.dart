@@ -17,9 +17,9 @@ class _ForbiddenPattern {
   final Set<String> allowedPaths;
 }
 
-// 예외: 프리셋 고유 색 정의 (팔레트와 별개인 프리셋 원본)
+// 예외: 궤적 프리셋 펜 색상 팔레트 원본 (프리셋은 PenColorPalette만 참조)
 const Set<String> _colorLiteralAllowedPaths = <String>{
-  'lib/features/trajectory/domain/trajectory_preset.dart',
+  'lib/features/trajectory/domain/pen_color_palette.dart',
 };
 
 final List<_ForbiddenPattern> _featureForbiddenPatterns = <_ForbiddenPattern>[

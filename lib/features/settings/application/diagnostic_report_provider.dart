@@ -16,8 +16,10 @@ const int diagnosticLogLineCount = 30;
 /// 앱 버전 "0.7.1 (18)", 읽지 못하면 unknown
 final appVersionProvider = FutureProvider<String>((Ref ref) async {
   try {
-    final PackageInfo info = await PackageInfo.fromPlatform();
-    return LogValueSanitizer.sanitize('${info.version} (${info.buildNumber})');
+    final PackageInfo packageInfo = await PackageInfo.fromPlatform();
+    return LogValueSanitizer.sanitize(
+      '${packageInfo.version} (${packageInfo.buildNumber})',
+    );
   } catch (error) {
     AppLogger.warning('app version', 'read failed', error: error);
     return 'unknown';

@@ -1,0 +1,29 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// 실패 사유 분류: 파일 접근, 잘못된 데이터, 잘못된 상태, 플랫폼 호출, 시간 초과, 끝내지 못한 작업, 그 외
+enum FailureReason {
+  fileAccess,
+  invalidData,
+  invalidState,
+  platformCall,
+  timeout,
+  // 앱이 정한 사유로 작업을 끝낼 수 없음 (예: 프레임 읽기 실패)
+  incompleteOperation,
+  unknown,
+}
+
+/// 예외 > 실패 사유 (catch-all 대신 사유를 상태·로그에 남기기 위한 단일 분류 지점)
+abstract final class FailureReasonClassifier {
+  static FailureReason classify(Object error) => switch (error) {
+    FileSystemException() => FailureReason.fileAccess,
+    FormatException() => FailureReason.invalidData,
+    StateError() => FailureReason.invalidState,
+    PlatformException() ||
+    MissingPluginException() => FailureReason.platformCall,
+    TimeoutException() => FailureReason.timeout,
+    _ => FailureReason.unknown,
+  };
+}

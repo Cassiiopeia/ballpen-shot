@@ -87,26 +87,10 @@ class BsConfirmDialog extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: BsSpacing.xl),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: BsPillButton(
-                            label: cancelLabel,
-                            isExpanded: true,
-                            onPressed: () => Navigator.of(context).pop(false),
-                          ),
-                        ),
-                        const SizedBox(width: BsSpacing.sm),
-                        Expanded(
-                          child: BsPillButton(
-                            label: confirmLabel,
-                            isExpanded: true,
-                            isPrimary: !isDestructive,
-                            isDestructive: isDestructive,
-                            onPressed: () => Navigator.of(context).pop(true),
-                          ),
-                        ),
-                      ],
+                    _ConfirmDialogButtons(
+                      cancelLabel: cancelLabel,
+                      confirmLabel: confirmLabel,
+                      isDestructive: isDestructive,
                     ),
                   ],
                 ),
@@ -115,6 +99,44 @@ class BsConfirmDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 대화상자 버튼 줄: 취소(false 반환)와 확인(true 반환), 파괴적이면 확인을 위험 색으로
+class _ConfirmDialogButtons extends StatelessWidget {
+  const _ConfirmDialogButtons({
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.isDestructive,
+  });
+
+  final String cancelLabel;
+  final String confirmLabel;
+  final bool isDestructive;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: BsPillButton(
+            label: cancelLabel,
+            isExpanded: true,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ),
+        const SizedBox(width: BsSpacing.sm),
+        Expanded(
+          child: BsPillButton(
+            label: confirmLabel,
+            isExpanded: true,
+            isPrimary: !isDestructive,
+            isDestructive: isDestructive,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+        ),
+      ],
     );
   }
 }

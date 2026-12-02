@@ -6,6 +6,9 @@ import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
 /// 분석 대기열 한 줄: 앞 아이콘(진행 원·대기·결과) > 파일 이름 + 상태 글 > 닫기
 /// 끝난 영상은 줄 전체가 편집 열기 버튼 (타구를 찾은 건 아니어도 직접 편집 가능)
@@ -24,17 +27,15 @@ class AnalysisJobRow extends StatelessWidget {
   final VoidCallback onOpenPressed;
   final VoidCallback onClosePressed;
 
-  static const String _cancelAnalyzingLabel = '분석 취소';
   static const String _cancelWaitingLabel = '대기 취소';
   static const String _dismissLabel = '지우기';
-  static const int _percentScale = 100;
 
   static String formatWaitingLabel(int waitingPosition) =>
       '대기 $waitingPosition';
 
   static String _formatOutcomeLabel(AnalysisJob job) {
-    final int confirmedCount = job.result?.confirmedShots.length ?? 0;
-    final int possibleCount = job.result?.possibleShots.length ?? 0;
+    final int confirmedCount = job.autoTrackResult?.confirmedShots.length ?? 0;
+    final int possibleCount = job.autoTrackResult?.possibleShots.length ?? 0;
     return switch (job.outcome) {
       AnalysisJobOutcome.foundShots => '타구 $confirmedCount개 찾음',
       AnalysisJobOutcome.foundPossibles => '후보 $possibleCount개',
@@ -46,13 +47,13 @@ class AnalysisJobRow extends StatelessWidget {
     AnalysisJobStatus.waiting => formatWaitingLabel(waitingPosition),
     AnalysisJobStatus.analyzing =>
       '${AutoTrackStatusPill.toStageLabel(job.stage)} '
-          '${(job.progress * _percentScale).round()}%',
+          '${PercentLabelFormatter.format(job.progress)}',
     AnalysisJobStatus.finished => _formatOutcomeLabel(job),
     AnalysisJobStatus.failed => '실패',
   };
 
   String get _closeSemanticLabel => switch (job.status) {
-    AnalysisJobStatus.analyzing => _cancelAnalyzingLabel,
+    AnalysisJobStatus.analyzing => BsLabels.cancelAnalysis,
     AnalysisJobStatus.waiting => _cancelWaitingLabel,
     _ => _dismissLabel,
   };
@@ -100,11 +101,8 @@ class AnalysisJobRow extends StatelessWidget {
     return SizedBox.square(
       dimension: BsSizes.iconSmall,
       child: switch (job.status) {
-        AnalysisJobStatus.analyzing => CircularProgressIndicator(
-          value: job.progress,
-          strokeWidth: BsSizes.progressStrokeWidth,
-          color: BsColors.accent,
-          backgroundColor: BsColors.trackInactive,
+        AnalysisJobStatus.analyzing => BsProgressSpinner(
+          progress: job.progress,
         ),
         AnalysisJobStatus.waiting => const Icon(
           Icons.schedule_rounded,

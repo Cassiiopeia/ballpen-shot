@@ -1,0 +1,20 @@
+import 'dart:ui';
+
+/// 궤적 프리셋 펜 색상 팔레트: 프리셋이 쓰는 색 14개의 단일 원본 (ARGB)
+/// 색 리터럴 Color(0x 는 이 파일에서만 허용 (규칙 테스트)
+abstract final class PenColorPalette {
+  static const Color ballpenBlue = Color(0xFF2F6BFF);
+  static const Color highlighterYellow = Color(0xFFFFE600);
+  static const Color neonMint = Color(0xFF3DFFB4);
+  static const Color neonSky = Color(0xFF38C6FF);
+  static const Color chalkWhite = Color(0xFFF7F5EE);
+  static const Color cometYellow = Color(0xFFFFD84A);
+  static const Color broadcastRed = Color(0xFFFF2D2D);
+  static const Color sunsetOrange = Color(0xFFFF8A1F);
+  static const Color sunsetPink = Color(0xFFFF4F9A);
+  static const Color thinLineWhite = Color(0xFFFFFFFF);
+  static const Color tracerRed = Color(0xFFFF3B4E);
+  static const Color meteorViolet = Color(0xFF7B5CFF);
+  static const Color meteorCyan = Color(0xFF3FD0FF);
+  static const Color laserMagenta = Color(0xFFFF2BD6);
+}

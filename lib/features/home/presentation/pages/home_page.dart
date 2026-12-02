@@ -74,7 +74,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           EditorSession.newVideo(
             sourceVideoPath: job.videoPath,
             defaultStyle: _readLibrary()?.defaultStyle,
-            analysisResult: job.result,
+            analysisResult: job.autoTrackResult,
           ),
     );
   }

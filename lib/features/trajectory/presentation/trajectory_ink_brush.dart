@@ -71,7 +71,7 @@ class TrajectoryInkBrush {
       !_hasDepth;
 
   /// 구간별 불투명도나 출발 페이드 때문에 별도 층에 그려야 하는지 여부
-  bool needsLayerFor(TrajectoryVisiblePath visiblePath) =>
+  bool shouldDrawInSeparateLayer(TrajectoryVisiblePath visiblePath) =>
       !isUniform && (_hasDepth || _isLaunchFadeVisible(visiblePath));
 
   /// 경로 진행률(0..1) > 그 위치의 스타일 색 (불투명)
@@ -91,7 +91,7 @@ class TrajectoryInkBrush {
   }
 
   /// 보이는 구간 그리기 (opacity는 굵기와 색이 일정한 경우에만 1 미만 허용)
-  /// needsLayerFor가 true면 층 안에서 호출하고 끝에 finishLayer 호출
+  /// shouldDrawInSeparateLayer가 true면 층 안에서 호출하고 끝에 finishLayer 호출
   void draw(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath, {

@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
@@ -123,6 +124,11 @@ void main() {
       AnalysisJobStatus.failed,
       AnalysisJobStatus.analyzing,
     ]);
+    // 분석이 스스로 끝내지 못한 실패는 별도 사유로 남음
+    expect(
+      container.read(analysisQueueProvider).first.failureReason,
+      FailureReason.incompleteOperation,
+    );
 
     service.complete(1, createTestResult(confirmedTimes: const <double>[1]));
     await _settle();

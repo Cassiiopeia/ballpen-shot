@@ -10,6 +10,8 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 위 줄: 왼쪽 닫기·즐겨찾기, 오른쪽 (확대 상태에서만) 원래 크기·되돌리기·다시 실행·완료
 /// 즐겨찾기와 완료는 저장할 수 있을 때만 (onDonePressed가 있을 때)
@@ -30,7 +32,6 @@ class EditorTopBar extends ConsumerWidget {
   final VoidCallback? onDonePressed;
   final bool isSavingShot;
 
-  static const String _closeLabel = '닫기';
   static const String _undoLabel = '되돌리기';
   static const String _redoLabel = '다시 실행';
   static const String _resetZoomLabel = '원래 크기';
@@ -48,7 +49,7 @@ class EditorTopBar extends ConsumerWidget {
       children: <Widget>[
         BsIconButton(
           icon: Icons.close_rounded,
-          semanticLabel: _closeLabel,
+          semanticLabel: BsLabels.close,
           onPressed: onClosePressed,
         ),
         if (onDonePressed != null) const EditorFavoriteButton(),
@@ -80,14 +81,7 @@ class EditorTopBar extends ConsumerWidget {
       child: isSavingShot
           ? const SizedBox.square(
               dimension: BsSizes.iconButton,
-              child: Center(
-                child: SizedBox.square(
-                  dimension: BsSizes.icon,
-                  child: CircularProgressIndicator(
-                    strokeWidth: BsSizes.progressStrokeWidth,
-                  ),
-                ),
-              ),
+              child: Center(child: BsProgressSpinner()),
             )
           : BsPillButton(
               label: _doneLabel,

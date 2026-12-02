@@ -30,7 +30,26 @@ class BsGlassSurface extends StatelessWidget {
     final BorderRadius borderRadius = BorderRadius.circular(radius);
     final BoxShape shape = isCircle ? BoxShape.circle : BoxShape.rectangle;
     final BorderRadius? shapeRadius = isCircle ? null : borderRadius;
-    final Widget blurredFill = BackdropFilter(
+    final Widget blurredFill = _buildBlurredFill(shape, shapeRadius);
+    final Widget glass = isCircle
+        ? ClipOval(child: blurredFill)
+        : ClipRRect(borderRadius: borderRadius, child: blurredFill);
+    if (!hasShadow) return glass;
+    // 그림자는 유리 바깥에만 그림 (투명한 유리 아래로 비쳐 탁해지지 않게)
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(
+          child: IgnorePointer(child: _buildOutsideShadow(shape, shapeRadius)),
+        ),
+        glass,
+      ],
+    );
+  }
+
+  /// 배경 흐림 > 위아래 색 채움 > 내용 위 반사광·테두리
+  Widget _buildBlurredFill(BoxShape shape, BorderRadius? shapeRadius) {
+    return BackdropFilter(
       filter: ImageFilter.blur(
         sigmaX: style.blurSigma,
         sigmaY: style.blurSigma,
@@ -58,40 +77,29 @@ class BsGlassSurface extends StatelessWidget {
         ),
       ),
     );
-    final Widget glass = isCircle
-        ? ClipOval(child: blurredFill)
-        : ClipRRect(borderRadius: borderRadius, child: blurredFill);
-    if (!hasShadow) return glass;
-    // 그림자는 유리 바깥에만 그림 (투명한 유리 아래로 비쳐 탁해지지 않게)
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ClipPath(
-              clipper: _OutsideShapeClipper(
-                radius: radius,
-                isCircle: isCircle,
-                marginPixels: style.shadowBlurRadius * 3 + style.shadowOffsetY,
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: shape,
-                  borderRadius: shapeRadius,
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: style.shadowColor,
-                      blurRadius: style.shadowBlurRadius,
-                      offset: Offset(0, style.shadowOffsetY),
-                    ),
-                  ],
-                ),
-              ),
+  }
+
+  /// 면 모양을 뺀 바깥 영역에만 보이는 그림자
+  Widget _buildOutsideShadow(BoxShape shape, BorderRadius? shapeRadius) {
+    return ClipPath(
+      clipper: _OutsideShapeClipper(
+        radius: radius,
+        isCircle: isCircle,
+        marginPixels: style.shadowBlurRadius * 3 + style.shadowOffsetY,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: shape,
+          borderRadius: shapeRadius,
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: style.shadowColor,
+              blurRadius: style.shadowBlurRadius,
+              offset: Offset(0, style.shadowOffsetY),
             ),
-          ),
+          ],
         ),
-        glass,
-      ],
+      ),
     );
   }
 }

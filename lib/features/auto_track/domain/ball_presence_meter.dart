@@ -87,15 +87,16 @@ abstract final class BallPresenceMeter {
   }
 
   static double _median(Uint8List pixels, int centerIndex, Int32List offsets) {
-    final Uint8List values = Uint8List(offsets.length);
+    final Uint8List neighborBrightnesses = Uint8List(offsets.length);
     for (int valueIndex = 0; valueIndex < offsets.length; valueIndex++) {
-      values[valueIndex] = pixels[centerIndex + offsets[valueIndex]];
+      neighborBrightnesses[valueIndex] =
+          pixels[centerIndex + offsets[valueIndex]];
     }
-    values.sort();
-    final int middle = values.length ~/ 2;
-    return values.length.isOdd
-        ? values[middle].toDouble()
-        : (values[middle - 1] + values[middle]) / 2;
+    neighborBrightnesses.sort();
+    final int middle = neighborBrightnesses.length ~/ 2;
+    return neighborBrightnesses.length.isOdd
+        ? neighborBrightnesses[middle].toDouble()
+        : (neighborBrightnesses[middle - 1] + neighborBrightnesses[middle]) / 2;
   }
 }
 

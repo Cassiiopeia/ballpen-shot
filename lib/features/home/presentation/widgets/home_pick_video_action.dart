@@ -7,6 +7,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 
 /// 영상 고르기 주 버튼 자리: 열기 실패 한 줄 + 버튼 (여는 중에는 진행 표시)
 class HomePickVideoAction extends StatelessWidget {
@@ -67,12 +68,7 @@ class HomePickVideoAction extends StatelessWidget {
       child: AnimatedSwitcher(
         duration: BsMotion.fast,
         child: isOpeningVideo
-            ? const SizedBox.square(
-                dimension: BsSizes.icon,
-                child: CircularProgressIndicator(
-                  strokeWidth: BsSizes.progressStrokeWidth,
-                ),
-              )
+            ? const BsProgressSpinner()
             : BsPillButton(
                 label: _pickVideoLabel,
                 icon: Icons.video_library_rounded,

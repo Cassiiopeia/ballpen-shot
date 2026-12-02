@@ -12,6 +12,8 @@ import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_failure.dart';
 
 /// 저장·보관함 사용 가능 여부: 웹은 파일 저장 불가
 final isShotLibrarySupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
@@ -85,7 +87,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     );
   }
 
-  /// 저장소 변경 > 상태 반영 (실패 시 상태 유지, 기록만)
+  /// 저장소 변경 > 상태 반영 (실패 시 목록은 유지하고 사유만 상태에 기록)
   Future<void> _applyChange(
     String changeName,
     Future<ShotLibraryIndex> Function() change,
@@ -94,8 +96,24 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       _applyIndex(await change());
       AppLogger.info('shot library $changeName', 'done');
     } catch (error) {
-      AppLogger.error('shot library $changeName', 'failed', error: error);
+      final FailureReason reason = FailureReasonClassifier.classify(error);
+      AppLogger.error(
+        'shot library $changeName',
+        'failed : reason=${reason.name}',
+        error: error,
+      );
+      _recordFailure(changeName, reason);
     }
+  }
+
+  void _recordFailure(String changeName, FailureReason reason) {
+    final ShotLibraryState? current = state.value;
+    if (current == null || !ref.mounted) return;
+    state = AsyncData<ShotLibraryState>(
+      current.withFailure(
+        ShotLibraryFailure(changeName: changeName, reason: reason),
+      ),
+    );
   }
 
   void _applyIndex(ShotLibraryIndex index) {

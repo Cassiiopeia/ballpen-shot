@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import 'bs_scrubber_painter.dart';
+import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
 /// 재생 위치 스크러버: 탭·수평 드래그 > 0..1 값, 드래그 중 트랙 굵어짐
 /// 눈금 3종: 점 눈금(작은 점), 강조 눈금(세로 줄, 고를 수 있음), 암시 눈금(빈 고리, 고를 수 있음)
@@ -52,7 +53,6 @@ class _BsScrubberState extends State<BsScrubber>
     with SingleTickerProviderStateMixin {
   // 접근성 증가·감소 1회 이동량
   static const double _semanticStep = 0.05;
-  static const int _percentScale = 100;
   // 눈금을 누른 것으로 보는 가로 거리 (논리 픽셀)
   static const double _markerPressRadius = 14;
 
@@ -81,7 +81,7 @@ class _BsScrubberState extends State<BsScrubber>
   }
 
   /// 누른 위치에서 가장 가까운 눈금이 반경 안이면 그 눈금으로 이동하고 알림
-  bool _pressNearestMarker(double localX) {
+  bool _tryPressNearestMarker(double localX) {
     final double width = context.size?.width ?? 0;
     if (width <= 0) return false;
     double nearestDistance = _markerPressRadius;
@@ -111,7 +111,7 @@ class _BsScrubberState extends State<BsScrubber>
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (_pressNearestMarker(details.localPosition.dx)) return;
+    if (_tryPressNearestMarker(details.localPosition.dx)) return;
     final double tappedValue = _toValue(details.localPosition.dx);
     widget.onChangeStart?.call(tappedValue);
     widget.onChanged(tappedValue);
@@ -141,7 +141,7 @@ class _BsScrubberState extends State<BsScrubber>
 
   /// 0..1 값 > 접근성 백분율 문구 (범위 밖은 끝값)
   String _toPercentLabel(double value) {
-    return '${(clampDouble(value, 0, 1) * _percentScale).round()}%';
+    return PercentLabelFormatter.format(clampDouble(value, 0, 1));
   }
 
   void _stepBy(double delta) {

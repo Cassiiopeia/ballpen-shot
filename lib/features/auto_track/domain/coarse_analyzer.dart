@@ -85,91 +85,115 @@ abstract final class CoarseAnalyzer {
     return frameIndices;
   }
 
+  /// 거친 탐색: 정지 공 연결 > 공마다 다시 읽을 구간 > 겹침 병합 > 상한 선별
   static CoarseAnalysisResult analyze(CoarseAnalysisInput input) {
-    final AnalysisSettings settings = input.settings;
-    final List<AlignedFrame> alignedFrames = input.alignedFrames;
     final List<GrayFrame> stableFrames = <GrayFrame>[
-      for (final AlignedFrame aligned in alignedFrames) aligned.frame,
+      for (final AlignedFrame aligned in input.alignedFrames) aligned.frame,
     ];
-    final List<SoundTransient> soundTransients = input.soundTransients;
-    // 정지 공마다 사라진 표본 구간
     final List<RestBall> restBalls = RestBallFinder.link(
       input.shapesByWindow,
-      settings,
+      input.settings,
     );
-    final List<DenseRange> ranges = <DenseRange>[];
-    const int windowFrames = AnalysisSettings.restWindowFrames;
-    for (final RestBall restBall in restBalls) {
-      // 끝까지 정지해 있던 물체는 사라진 적이 없음
-      if (restBall.endCoarseIndex + 1 >= stableFrames.length) continue;
-      // 정지 구간 끝 주변만 측정 (물체가 수백 개여도 전체 프레임을 보지 않음)
-      final int seriesStart = math.max(
-        restBall.endCoarseIndex - 2 * windowFrames,
-        restBall.firstCoarseIndex,
-      );
-      final int seriesEnd = math.min(
-        restBall.endCoarseIndex +
-            windowFrames +
-            settings.coarseDepartureHoldFrames +
-            1,
-        stableFrames.length,
-      );
-      // 빠른 확인: 정지 구간이 끝난 뒤에도 그 자리에 그대로 있으면 건너뜀 (탐색이 잠깐 놓친 물체)
-      final BallPresenceSeries? glance = BallPresenceMeter.measure(
-        <GrayFrame>[stableFrames[seriesStart], stableFrames[seriesEnd - 1]],
-        restBall,
-        searchRadius: coarseSearchRadiusPixels,
-      );
-      if (glance == null ||
-          glance.presence[1] >=
-              BallDepartureFinder.missingPresenceRatio *
-                  math.max(glance.presence[0], 1)) {
-        continue;
-      }
-      final BallPresenceSeries? series = BallPresenceMeter.measure(
-        stableFrames.sublist(seriesStart, seriesEnd),
-        restBall,
-        searchRadius: coarseSearchRadiusPixels,
-      );
-      if (series == null) continue;
-      final CoarseDeparture? departure = BallDepartureFinder.findCoarse(
-        series: series,
-        restBall: restBall,
-        seriesStartCoarseIndex: seriesStart,
-        baselineFrameCount: windowFrames,
-        settings: settings,
-      );
-      if (departure == null) continue;
-      final int missingIndex = departure.firstMissingCoarseIndex;
-      final AlignedFrame lastPresentFrame = alignedFrames[missingIndex - 1];
-      ranges.add(
-        DenseRange(
-          firstFrameIndex: math.max(
-            (lastPresentFrame.frame.timeSeconds * settings.framesPerSecond)
-                    .floor() -
-                rangeMarginFrames,
-            0,
-          ),
-          lastFrameIndex: math.min(
-            (stableFrames[missingIndex].timeSeconds * settings.framesPerSecond)
-                    .ceil() +
-                settings.trackWindowFrames +
-                rangeMarginFrames,
-            input.totalFrameCount - 1,
-          ),
-          departures: <CoarseDeparture>[departure],
-          startShiftX: lastPresentFrame.shiftX,
-          startShiftY: lastPresentFrame.shiftY,
-        ),
-      );
-    }
+    final List<DenseRange> ranges = <DenseRange>[
+      for (final RestBall restBall in restBalls)
+        ?_findDenseRange(restBall, input, stableFrames),
+    ];
     return CoarseAnalysisResult(
       denseRanges: _selectRanges(
         _mergeOverlapping(ranges),
-        soundTransients,
-        settings,
+        input.soundTransients,
+        input.settings,
       ),
       restBallCount: restBalls.length,
+    );
+  }
+
+  /// 정지 공 하나 > 사라진 뒤 다시 읽을 구간 (끝까지 정지, 그 자리에 그대로, 사라짐 없음이면 null)
+  static DenseRange? _findDenseRange(
+    RestBall restBall,
+    CoarseAnalysisInput input,
+    List<GrayFrame> stableFrames,
+  ) {
+    final AnalysisSettings settings = input.settings;
+    const int windowFrames = AnalysisSettings.restWindowFrames;
+    // 끝까지 정지해 있던 물체는 사라진 적이 없음
+    if (restBall.endCoarseIndex + 1 >= stableFrames.length) return null;
+    // 정지 구간 끝 주변만 측정 (물체가 수백 개여도 전체 프레임을 보지 않음)
+    final int seriesStart = math.max(
+      restBall.endCoarseIndex - 2 * windowFrames,
+      restBall.firstCoarseIndex,
+    );
+    final int seriesEnd = math.min(
+      restBall.endCoarseIndex +
+          windowFrames +
+          settings.coarseDepartureHoldFrames +
+          1,
+      stableFrames.length,
+    );
+    if (_isStillInPlace(stableFrames, restBall, seriesStart, seriesEnd)) {
+      return null;
+    }
+    final BallPresenceSeries? series = BallPresenceMeter.measure(
+      stableFrames.sublist(seriesStart, seriesEnd),
+      restBall,
+      searchRadius: coarseSearchRadiusPixels,
+    );
+    if (series == null) return null;
+    final CoarseDeparture? departure = BallDepartureFinder.findCoarse(
+      series: series,
+      restBall: restBall,
+      seriesStartCoarseIndex: seriesStart,
+      baselineFrameCount: windowFrames,
+      settings: settings,
+    );
+    if (departure == null) return null;
+    return _toDenseRange(departure, input, stableFrames);
+  }
+
+  /// 빠른 확인: 정지 구간이 끝난 뒤에도 그 자리에 그대로 있는지 (탐색이 잠깐 놓친 물체 걸러냄)
+  static bool _isStillInPlace(
+    List<GrayFrame> stableFrames,
+    RestBall restBall,
+    int seriesStart,
+    int seriesEnd,
+  ) {
+    final BallPresenceSeries? glance = BallPresenceMeter.measure(
+      <GrayFrame>[stableFrames[seriesStart], stableFrames[seriesEnd - 1]],
+      restBall,
+      searchRadius: coarseSearchRadiusPixels,
+    );
+    return glance == null ||
+        glance.presence[1] >=
+            BallDepartureFinder.missingPresenceRatio *
+                math.max(glance.presence[0], 1);
+  }
+
+  /// 사라짐 > 전 프레임으로 읽을 구간 (앞뒤 여유 프레임 포함, 영상 범위로 제한)
+  static DenseRange _toDenseRange(
+    CoarseDeparture departure,
+    CoarseAnalysisInput input,
+    List<GrayFrame> stableFrames,
+  ) {
+    final AnalysisSettings settings = input.settings;
+    final int missingIndex = departure.firstMissingCoarseIndex;
+    final AlignedFrame lastPresentFrame = input.alignedFrames[missingIndex - 1];
+    return DenseRange(
+      firstFrameIndex: math.max(
+        (lastPresentFrame.frame.timeSeconds * settings.framesPerSecond)
+                .floor() -
+            rangeMarginFrames,
+        0,
+      ),
+      lastFrameIndex: math.min(
+        (stableFrames[missingIndex].timeSeconds * settings.framesPerSecond)
+                .ceil() +
+            settings.trackWindowFrames +
+            rangeMarginFrames,
+        input.totalFrameCount - 1,
+      ),
+      departures: <CoarseDeparture>[departure],
+      startShiftX: lastPresentFrame.shiftX,
+      startShiftY: lastPresentFrame.shiftY,
     );
   }
 

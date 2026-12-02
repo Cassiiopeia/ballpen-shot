@@ -6,12 +6,11 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 즐겨찾기 별 버튼: 저장된 샷에서만 보임, 누르면 켜고 끔
 class EditorFavoriteButton extends ConsumerWidget {
   const EditorFavoriteButton({super.key});
-
-  static const String _favoriteLabel = '즐겨찾기';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,7 +28,7 @@ class EditorFavoriteButton extends ConsumerWidget {
       padding: const EdgeInsets.only(left: BsSpacing.sm),
       child: BsIconButton(
         icon: isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-        semanticLabel: _favoriteLabel,
+        semanticLabel: BsLabels.favorites,
         isSelected: isFavorite,
         onPressed: () =>
             ref.read(shotLibraryProvider.notifier).toggleFavorite(shotId),
