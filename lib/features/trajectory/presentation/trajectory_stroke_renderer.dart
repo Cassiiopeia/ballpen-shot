@@ -210,7 +210,7 @@ class TrajectoryStrokeRenderer {
     final hasTranslucentLayer =
         (_isHighlighter || _isChalk) && !_inkBrush.isUniform;
     final hasLayer =
-        hasTranslucentLayer || _inkBrush.needsLayerFor(visiblePath);
+        hasTranslucentLayer || _inkBrush.shouldDrawInSeparateLayer(visiblePath);
     if (hasLayer) {
       // 블러가 없는 층은 선이 닿는 범위만 잡아 합성 비용 축소
       canvas.saveLayer(

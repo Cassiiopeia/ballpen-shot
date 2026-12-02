@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 대기열 영상 상태: waiting 대기, analyzing 분석 중, finished 분석 끝, failed 분석 실패
 enum AnalysisJobStatus { waiting, analyzing, finished, failed }
@@ -18,7 +19,8 @@ class AnalysisJob {
     this.status = AnalysisJobStatus.waiting,
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
-    this.result,
+    this.autoTrackResult,
+    this.failureReason,
   });
 
   final int id;
@@ -28,7 +30,9 @@ class AnalysisJob {
   final AutoTrackStage stage;
   final double progress;
   // finished일 때만 (편집기가 다시 분석하지 않고 그대로 씀)
-  final AutoTrackResult? result;
+  final AutoTrackResult? autoTrackResult;
+  // failed일 때만
+  final FailureReason? failureReason;
 
   bool get isActive =>
       status == AnalysisJobStatus.waiting ||
@@ -39,10 +43,14 @@ class AnalysisJob {
 
   /// 끝난 영상의 결과 요약 (끝나지 않았으면 null)
   AnalysisJobOutcome? get outcome {
-    final AutoTrackResult? result = this.result;
-    if (status != AnalysisJobStatus.finished || result == null) return null;
-    if (result.confirmedShots.isNotEmpty) return AnalysisJobOutcome.foundShots;
-    return result.possibleShots.isNotEmpty
+    final AutoTrackResult? autoTrackResult = this.autoTrackResult;
+    if (status != AnalysisJobStatus.finished || autoTrackResult == null) {
+      return null;
+    }
+    if (autoTrackResult.confirmedShots.isNotEmpty) {
+      return AnalysisJobOutcome.foundShots;
+    }
+    return autoTrackResult.possibleShots.isNotEmpty
         ? AnalysisJobOutcome.foundPossibles
         : AnalysisJobOutcome.notFound;
   }
@@ -51,7 +59,8 @@ class AnalysisJob {
     AnalysisJobStatus? status,
     AutoTrackStage? stage,
     double? progress,
-    AutoTrackResult? result,
+    AutoTrackResult? autoTrackResult,
+    FailureReason? failureReason,
   }) {
     return AnalysisJob(
       id: id,
@@ -59,7 +68,8 @@ class AnalysisJob {
       status: status ?? this.status,
       stage: stage ?? this.stage,
       progress: progress ?? this.progress,
-      result: result ?? this.result,
+      autoTrackResult: autoTrackResult ?? this.autoTrackResult,
+      failureReason: failureReason ?? this.failureReason,
     );
   }
 }

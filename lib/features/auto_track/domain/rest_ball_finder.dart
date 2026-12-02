@@ -97,22 +97,42 @@ abstract final class RestBallFinder {
     final int fullHeight = window.first.height;
     final int topRow = (fullHeight * searchTopRatio).floor();
     final int height = fullHeight - topRow;
-    final int pixelCount = width * height;
     final List<Uint8List> windowPixels = <Uint8List>[
       for (final GrayFrame frame in window)
         Uint8List.sublistView(frame.pixels, topRow * width),
     ];
+    final _WindowMasks masks = _buildMasks(windowPixels, width, height);
+    final PixelComponentMap restComponents = PixelComponentFinder.find(
+      GrayImageOperations.openMaskThreeByThree(masks.restMask, width, height),
+      width,
+      height,
+    );
+    return <BallShape>[
+      for (final PixelComponent component in restComponents.components)
+        if (_isBallLike(component))
+          _toBallShape(component, masks.momentMask, width, height, topRow),
+    ];
+  }
+
+  /// 창 프레임들 > 정지 마스크(창 평균 기준)와 가운데 프레임 마스크 (주변 배경보다 충분히 밝은 화소)
+  static _WindowMasks _buildMasks(
+    List<Uint8List> windowPixels,
+    int width,
+    int height,
+  ) {
+    final int pixelCount = width * height;
     final Uint8List meanImage = Uint8List(pixelCount);
     final Uint8List staticMask = Uint8List(pixelCount);
+    // 화소별 평균과 변화 폭 (변화 폭이 허용 폭 안이면 정지)
     for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++) {
       int sum = 0, lowest = 255, highest = 0;
       for (final Uint8List pixels in windowPixels) {
-        final int value = pixels[pixelIndex];
-        sum += value;
-        if (value < lowest) lowest = value;
-        if (value > highest) highest = value;
+        final int brightness = pixels[pixelIndex];
+        sum += brightness;
+        if (brightness < lowest) lowest = brightness;
+        if (brightness > highest) highest = brightness;
       }
-      meanImage[pixelIndex] = sum ~/ window.length;
+      meanImage[pixelIndex] = sum ~/ windowPixels.length;
       staticMask[pixelIndex] = highest - lowest < maximumStaticRange ? 1 : 0;
     }
     final Uint8List background = GrayImageOperations.openWithSquare(
@@ -121,9 +141,10 @@ abstract final class RestBallFinder {
       height,
       backgroundOpeningRadius,
     );
-    final Uint8List middlePixels = windowPixels[window.length ~/ 2];
+    final Uint8List middlePixels = windowPixels[windowPixels.length ~/ 2];
     final Uint8List restMask = Uint8List(pixelCount);
     final Uint8List momentMask = Uint8List(pixelCount);
+    // 주변 대비 밝기 차 검사 (정지 마스크는 평균 기준, 한 장 마스크는 가운데 프레임 기준)
     for (int pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++) {
       final int localBackground = background[pixelIndex];
       final double requiredGain = math.max(
@@ -138,55 +159,54 @@ abstract final class RestBallFinder {
         momentMask[pixelIndex] = 1;
       }
     }
-    final PixelComponentMap restComponents = PixelComponentFinder.find(
-      GrayImageOperations.openMaskThreeByThree(restMask, width, height),
-      width,
-      height,
+    return _WindowMasks(restMask, momentMask);
+  }
+
+  /// 덩어리가 공 조건(크기, 가로세로 비, 상자 채움)을 만족하는지
+  static bool _isBallLike(PixelComponent component) {
+    final double aspectRatio = component.boxWidth / component.boxHeight;
+    final double boxFillRatio =
+        component.area / (component.boxWidth * component.boxHeight);
+    final bool isBallSized =
+        component.area >= minimumBallArea && component.area <= maximumBallArea;
+    final bool isRound =
+        aspectRatio >= minimumAspectRatio &&
+        aspectRatio <= maximumAspectRatio &&
+        boxFillRatio >= minimumBoxFillRatio;
+    return isBallSized && isRound;
+  }
+
+  /// 덩어리 > 공 모양 (정지 마스크는 흔들림만큼 공을 깎아내므로 지름은 가운데 프레임 한 장의 밝은 화소 수로 측정)
+  static BallShape _toBallShape(
+    PixelComponent component,
+    Uint8List momentMask,
+    int width,
+    int height,
+    int topRow,
+  ) {
+    int momentArea = 0;
+    final int boxTop = math.max(component.top - momentBoxMargin, 0);
+    final int boxBottom = math.min(
+      component.bottom + momentBoxMargin,
+      height - 1,
     );
-    final List<BallShape> shapes = <BallShape>[];
-    for (final PixelComponent component in restComponents.components) {
-      final double aspectRatio = component.boxWidth / component.boxHeight;
-      final double boxFillRatio =
-          component.area / (component.boxWidth * component.boxHeight);
-      final bool isBallSized =
-          component.area >= minimumBallArea &&
-          component.area <= maximumBallArea;
-      final bool isRound =
-          aspectRatio >= minimumAspectRatio &&
-          aspectRatio <= maximumAspectRatio &&
-          boxFillRatio >= minimumBoxFillRatio;
-      if (!isBallSized || !isRound) continue;
-      // 정지 마스크는 흔들림만큼 공을 깎아내므로 지름은 가운데 프레임 한 장의 밝은 화소 수로 측정
-      int momentArea = 0;
-      final int boxTop = math.max(component.top - momentBoxMargin, 0);
-      final int boxBottom = math.min(
-        component.bottom + momentBoxMargin,
-        height - 1,
-      );
-      final int boxLeft = math.max(component.left - momentBoxMargin, 0);
-      final int boxRight = math.min(
-        component.right + momentBoxMargin,
-        width - 1,
-      );
-      for (int row = boxTop; row <= boxBottom; row++) {
-        for (int column = boxLeft; column <= boxRight; column++) {
-          momentArea += momentMask[row * width + column];
-        }
+    final int boxLeft = math.max(component.left - momentBoxMargin, 0);
+    final int boxRight = math.min(component.right + momentBoxMargin, width - 1);
+    for (int row = boxTop; row <= boxBottom; row++) {
+      for (int column = boxLeft; column <= boxRight; column++) {
+        momentArea += momentMask[row * width + column];
       }
-      // 한 장짜리 면적이 비정상적으로 크면(다른 물체와 붙음) 정지 면적 기준으로 제한
-      final int measuredArea = math.min(
-        math.max(momentArea, component.area),
-        2 * component.area + 8,
-      );
-      shapes.add(
-        BallShape(
-          component.centerX,
-          component.centerY + topRow,
-          2 * math.sqrt(measuredArea / math.pi),
-        ),
-      );
     }
-    return shapes;
+    // 한 장짜리 면적이 비정상적으로 크면(다른 물체와 붙음) 정지 면적 기준으로 제한
+    final int measuredArea = math.min(
+      math.max(momentArea, component.area),
+      2 * component.area + 8,
+    );
+    return BallShape(
+      component.centerX,
+      component.centerY + topRow,
+      2 * math.sqrt(measuredArea / math.pi),
+    );
   }
 
   /// 직전 창까지 이어진 같은 위치의 정지 후보
@@ -207,8 +227,8 @@ abstract final class RestBallFinder {
     return null;
   }
 
-  static double _median(List<double> values) {
-    final List<double> sorted = List<double>.of(values)..sort();
+  static double _median(List<double> diameterSamples) {
+    final List<double> sorted = List<double>.of(diameterSamples)..sort();
     final int middle = sorted.length ~/ 2;
     return sorted.length.isOdd
         ? sorted[middle]
@@ -223,6 +243,14 @@ class BallShape {
   final double centerX;
   final double centerY;
   final double diameter;
+}
+
+/// 창 하나의 마스크 2장: 정지 마스크(창 평균 기준)와 한 장 마스크(가운데 프레임 기준)
+class _WindowMasks {
+  const _WindowMasks(this.restMask, this.momentMask);
+
+  final Uint8List restMask;
+  final Uint8List momentMask;
 }
 
 /// 창 사이로 이어지는 정지 후보 (위치는 처음 찾은 값 유지)

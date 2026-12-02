@@ -43,30 +43,13 @@ class EditorPlaybackBar extends ConsumerWidget {
             (state.possibleShots, state.selectedPossibleIndex),
       ),
     );
-    // 표시 시각이 있는 타구만 눈금으로 (눈금 순서 > 타구 번호)
-    final List<int> markedFlightIndices = <int>[
-      for (final (int flightIndex, BallFlight flight) in flights.indexed)
-        if (flight.markerTime != null) flightIndex,
-    ];
-    final _ScrubberMarkers scrubberMarkers = (
-      points: <double>[
-        if (selectedFlightIndex != null && selectedFlightIndex < flights.length)
-          for (final TrajectoryPoint point
-              in flights[selectedFlightIndex].points)
-            playback.toProgress(point.time),
-      ],
-      flights: <double>[
-        for (final int flightIndex in markedFlightIndices)
-          playback.toProgress(flights[flightIndex].markerTime!),
-      ],
-      selectedFlight: selectedFlightIndex == null
-          ? null
-          : markedFlightIndices.indexOf(selectedFlightIndex),
-      possibles: <double>[
-        for (final AutoTrackCandidate possible in possibleShots)
-          playback.toProgress(possible.impactTime),
-      ],
-      selectedPossible: selectedPossibleIndex,
+    final List<int> markedFlightIndices = _listMarkedFlightIndices(flights);
+    final _ScrubberMarkers scrubberMarkers = _toScrubberMarkers(
+      flights: flights,
+      markedFlightIndices: markedFlightIndices,
+      selectedFlightIndex: selectedFlightIndex,
+      possibleShots: possibleShots,
+      selectedPossibleIndex: selectedPossibleIndex,
     );
     void onFlightMarkerPressed(int markerIndex) {
       ref
@@ -106,6 +89,42 @@ class EditorPlaybackBar extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// 표시 시각이 있는 타구만 눈금으로 (눈금 순서 > 타구 번호)
+  static List<int> _listMarkedFlightIndices(List<BallFlight> flights) => <int>[
+    for (final (int flightIndex, BallFlight flight) in flights.indexed)
+      if (flight.markerTime != null) flightIndex,
+  ];
+
+  /// 편집·분석 상태 > 스크러버 눈금 (선택 타구의 점, 타구 표시, 후보 표시와 각 선택)
+  _ScrubberMarkers _toScrubberMarkers({
+    required List<BallFlight> flights,
+    required List<int> markedFlightIndices,
+    required int? selectedFlightIndex,
+    required List<AutoTrackCandidate> possibleShots,
+    required int? selectedPossibleIndex,
+  }) {
+    return (
+      points: <double>[
+        if (selectedFlightIndex != null && selectedFlightIndex < flights.length)
+          for (final TrajectoryPoint point
+              in flights[selectedFlightIndex].points)
+            playback.toProgress(point.time),
+      ],
+      flights: <double>[
+        for (final int flightIndex in markedFlightIndices)
+          playback.toProgress(flights[flightIndex].markerTime!),
+      ],
+      selectedFlight: selectedFlightIndex == null
+          ? null
+          : markedFlightIndices.indexOf(selectedFlightIndex),
+      possibles: <double>[
+        for (final AutoTrackCandidate possible in possibleShots)
+          playback.toProgress(possible.impactTime),
+      ],
+      selectedPossible: selectedPossibleIndex,
     );
   }
 

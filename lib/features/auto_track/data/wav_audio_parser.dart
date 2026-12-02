@@ -21,7 +21,7 @@ abstract final class WavAudioParser {
 
   static AudioSamples? parse(Uint8List wavBytes) {
     if (wavBytes.length < riffHeaderBytes + chunkHeaderBytes) return null;
-    final ByteData data = ByteData.sublistView(wavBytes);
+    final ByteData wavByteData = ByteData.sublistView(wavBytes);
     int? channelCount;
     int? sampleRate;
     int chunkStart = riffHeaderBytes;
@@ -31,14 +31,17 @@ abstract final class WavAudioParser {
         chunkStart,
         chunkStart + 4,
       );
-      final int chunkLength = data.getUint32(chunkStart + 4, Endian.little);
+      final int chunkLength = wavByteData.getUint32(
+        chunkStart + 4,
+        Endian.little,
+      );
       final int bodyStart = chunkStart + chunkHeaderBytes;
       if (chunkName == 'fmt ') {
-        final int formatCode = data.getUint16(
+        final int formatCode = wavByteData.getUint16(
           bodyStart + formatCodeOffset,
           Endian.little,
         );
-        final int bitsPerSample = data.getUint16(
+        final int bitsPerSample = wavByteData.getUint16(
           bodyStart + bitsPerSampleOffset,
           Endian.little,
         );
@@ -47,11 +50,11 @@ abstract final class WavAudioParser {
                 formatCode == extensibleFormatCode) &&
             bitsPerSample == supportedBitsPerSample;
         if (!isSupported) return null;
-        channelCount = data.getUint16(
+        channelCount = wavByteData.getUint16(
           bodyStart + channelCountOffset,
           Endian.little,
         );
-        sampleRate = data.getUint32(
+        sampleRate = wavByteData.getUint32(
           bodyStart + sampleRateOffset,
           Endian.little,
         );
@@ -64,7 +67,7 @@ abstract final class WavAudioParser {
             ? wavBytes.length
             : bodyStart + chunkLength;
         return _toMonoSamples(
-          data,
+          wavByteData,
           bodyStart,
           bodyEnd,
           channelCount,
@@ -79,7 +82,7 @@ abstract final class WavAudioParser {
 
   /// 채널 평균 > 모노
   static AudioSamples _toMonoSamples(
-    ByteData data,
+    ByteData wavByteData,
     int bodyStart,
     int bodyEnd,
     int channelCount,
@@ -92,7 +95,7 @@ abstract final class WavAudioParser {
     for (int frameIndex = 0; frameIndex < frameCount; frameIndex++) {
       int channelSum = 0;
       for (int channel = 0; channel < channelCount; channel++) {
-        channelSum += data.getInt16(
+        channelSum += wavByteData.getInt16(
           bodyStart + frameIndex * frameBytes + channel * bytesPerSample,
           Endian.little,
         );

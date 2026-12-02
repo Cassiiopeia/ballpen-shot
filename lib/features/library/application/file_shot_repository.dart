@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 파일 저장소: 문서 폴더 아래 shots/ 에 영상 사본·미리보기·색인 보관
 /// 모든 작업은 한 줄로 세워 순서대로 실행
@@ -191,7 +192,7 @@ class FileShotRepository implements ShotRepository {
     } catch (error) {
       AppLogger.warning(
         'shot library thumbnail',
-        'extract failed',
+        'extract failed : reason=${FailureReasonClassifier.classify(error).name}',
         error: error,
       );
       return false;

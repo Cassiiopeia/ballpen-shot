@@ -7,29 +7,29 @@ abstract final class AutoTrackResultLogger {
   static const String _shotTag = 'auto track shot';
 
   static void log(
-    AutoTrackResult result, {
+    AutoTrackResult autoTrackResult, {
     required int restBallCount,
     required int denseRangeCount,
     required int coarseFrameCount,
   }) {
     AppLogger.info(
       _summaryTag,
-      'confirmed=${result.confirmedShots.length}'
-      ' possible=${result.possibleShots.length}'
-      ' fps=${result.framesPerSecond.toStringAsFixed(2)}'
+      'confirmed=${autoTrackResult.confirmedShots.length}'
+      ' possible=${autoTrackResult.possibleShots.length}'
+      ' fps=${autoTrackResult.framesPerSecond.toStringAsFixed(2)}'
       ' coarseFrames=$coarseFrameCount'
       ' restBalls=$restBallCount'
       ' ranges=$denseRangeCount',
     );
-    for (final AutoTrackCandidate shot in result.confirmedShots) {
+    for (final AutoTrackCandidate shot in autoTrackResult.confirmedShots) {
       AppLogger.info(_shotTag, 'confirmed ${_describe(shot)}');
     }
-    for (final AutoTrackCandidate shot in result.possibleShots) {
+    for (final AutoTrackCandidate shot in autoTrackResult.possibleShots) {
       AppLogger.info(_shotTag, 'possible ${_describe(shot)}');
     }
     AppLogger.info(
       _summaryTag,
-      'stage ms : ${result.stageMilliseconds.entries.map((MapEntry<String, int> stage) => '${stage.key}=${stage.value}').join(' ')}',
+      'stage ms : ${autoTrackResult.stageMilliseconds.entries.map((MapEntry<String, int> stage) => '${stage.key}=${stage.value}').join(' ')}',
     );
   }
 

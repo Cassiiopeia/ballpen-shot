@@ -87,62 +87,63 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
     return SafeArea(
       child: Column(
         children: <Widget>[
-          Expanded(
-            child: Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  child: EditorVideoCanvas(
-                    playback: widget.playback,
-                    video: widget.video,
-                    videoAspectRatio: widget.videoAspectRatio,
-                    canvasZoom: _canvasZoom,
-                  ),
-                ),
-                Positioned(
-                  top: BsSpacing.sm,
-                  left: BsSpacing.screenEdge,
-                  right: BsSpacing.screenEdge,
-                  child: EditorTopBar(
-                    onClosePressed: widget.onClosePressed,
-                    canvasZoom: _canvasZoom,
-                    onResetZoomPressed: _onResetZoomPressed,
-                    onDonePressed: widget.onDonePressed,
-                    isSavingShot: widget.isSavingShot,
-                  ),
-                ),
-                if (widget.onDonePressed != null)
-                  const Positioned(
-                    top: _toolRailTopInset,
-                    left: BsSpacing.screenEdge,
-                    right: BsSpacing.screenEdge,
-                    child: Center(child: EditorDefaultStyleButton()),
-                  ),
-                Positioned(
-                  left: BsSpacing.screenEdge,
-                  right: _toolRailReservedWidth,
-                  bottom: BsSpacing.md,
-                  child: Center(
-                    child: EditorAutoTrackLayer(playback: widget.playback),
-                  ),
-                ),
-                const Positioned(
-                  top: _toolRailTopInset,
-                  right: BsSpacing.screenEdge,
-                  bottom: BsSpacing.sm,
-                  // 낮은 화면에서는 도구 줄 전체를 줄여 한눈에 유지
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: EditorToolRail(),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Expanded(child: _buildVideoStage()),
           EditorPlaybackBar(playback: widget.playback),
           const EditorOptionBand(),
         ],
       ),
+    );
+  }
+
+  /// 영상 위 겹침: 영상 > 상단 바, 기본 스타일 버튼, 자동 분석 알림, 도구 줄
+  Widget _buildVideoStage() {
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: EditorVideoCanvas(
+            playback: widget.playback,
+            video: widget.video,
+            videoAspectRatio: widget.videoAspectRatio,
+            canvasZoom: _canvasZoom,
+          ),
+        ),
+        Positioned(
+          top: BsSpacing.sm,
+          left: BsSpacing.screenEdge,
+          right: BsSpacing.screenEdge,
+          child: EditorTopBar(
+            onClosePressed: widget.onClosePressed,
+            canvasZoom: _canvasZoom,
+            onResetZoomPressed: _onResetZoomPressed,
+            onDonePressed: widget.onDonePressed,
+            isSavingShot: widget.isSavingShot,
+          ),
+        ),
+        if (widget.onDonePressed != null)
+          const Positioned(
+            top: _toolRailTopInset,
+            left: BsSpacing.screenEdge,
+            right: BsSpacing.screenEdge,
+            child: Center(child: EditorDefaultStyleButton()),
+          ),
+        Positioned(
+          left: BsSpacing.screenEdge,
+          right: _toolRailReservedWidth,
+          bottom: BsSpacing.md,
+          child: Center(child: EditorAutoTrackLayer(playback: widget.playback)),
+        ),
+        const Positioned(
+          top: _toolRailTopInset,
+          right: BsSpacing.screenEdge,
+          bottom: BsSpacing.sm,
+          // 낮은 화면에서는 도구 줄 전체를 줄여 한눈에 유지
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: EditorToolRail(),
+          ),
+        ),
+      ],
     );
   }
 }

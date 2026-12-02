@@ -15,6 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 주 버튼
 /// 선택 모드에서는 칸 탭이 고르기, 아래 버튼이 "삭제"
@@ -48,7 +49,6 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   // 칸 가로 / 세로 (세로 영상 기준)
   static const double _tileAspectRatio = 3 / 4;
   static const String _deleteLabel = '삭제';
-  static const String _cancelLabel = '취소';
   static const String _noFavoritesMessage = '즐겨찾기한 샷이 없어요';
 
   ShotFilter _filter = ShotFilter.all;
@@ -89,7 +89,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       context: context,
       title: _formatDeleteConfirmTitle(shotIds.length),
       confirmLabel: _deleteLabel,
-      cancelLabel: _cancelLabel,
+      cancelLabel: BsLabels.cancel,
       isDestructive: true,
     );
     if (!isDeleteConfirmed || !mounted) return;

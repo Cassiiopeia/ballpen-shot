@@ -90,7 +90,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         videoPath,
       );
-      final AutoTrackResult result = await ref
+      final AutoTrackResult autoTrackResult = await ref
           .read(autoTrackServiceProvider)
           .analyze(
             frameSource: sources.frameSource,
@@ -99,7 +99,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
             videoFileName: LogValueSanitizer.fileNameOf(videoPath),
           );
       if (run.isCancelled || !identical(_run, run)) return;
-      _showResult(result);
+      _showResult(autoTrackResult);
     } on AutoTrackCancelledException {
       // 취소는 조용히 끝냄 (기록만)
       AppLogger.info(_logTag, 'cancelled');
@@ -111,13 +111,13 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   }
 
   /// 이미 끝난 결과를 그대로 반영 (분석 대기열 결과 > 다시 분석하지 않음)
-  void useFinishedResult(String videoPath, AutoTrackResult result) {
+  void useFinishedResult(String videoPath, AutoTrackResult autoTrackResult) {
     if (!ref.read(isAutoTrackSupportedProvider)) return;
     _videoPath = videoPath;
     _run?.cancel();
     _noticeTimer?.cancel();
     state = const AutoTrackState(canAnalyze: true);
-    _showResult(result);
+    _showResult(autoTrackResult);
   }
 
   /// 분석 대상만 지정 (자동 시작 없이 분석 버튼 노출)
@@ -176,22 +176,22 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   }
 
   /// 결과 > 상태: 확인된 타구가 있으면 적용 대기, 후보만 있으면 표시 알림, 없으면 못 찾음 알림
-  void _showResult(AutoTrackResult result) {
+  void _showResult(AutoTrackResult autoTrackResult) {
     AppLogger.info(
       _logTag,
-      'finished : confirmed=${result.confirmedShots.length}'
-      ' possible=${result.possibleShots.length}',
+      'finished : confirmed=${autoTrackResult.confirmedShots.length}'
+      ' possible=${autoTrackResult.possibleShots.length}',
     );
-    state = state.copyWith(possibleShots: result.possibleShots);
-    if (result.confirmedShots.isNotEmpty) {
+    state = state.copyWith(possibleShots: autoTrackResult.possibleShots);
+    if (autoTrackResult.confirmedShots.isNotEmpty) {
       state = state.copyWith(
         status: AutoTrackStatus.awaitingApply,
-        confirmedShots: result.confirmedShots,
+        confirmedShots: autoTrackResult.confirmedShots,
       );
-    } else if (result.possibleShots.isNotEmpty) {
+    } else if (autoTrackResult.possibleShots.isNotEmpty) {
       _finishWithNotice(
         AutoTrackNotice.possiblesMarked,
-        noticeCount: result.possibleShots.length,
+        noticeCount: autoTrackResult.possibleShots.length,
       );
     } else {
       _finishWithNotice(AutoTrackNotice.notFound);

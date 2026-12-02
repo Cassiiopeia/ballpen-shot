@@ -17,9 +17,9 @@ class SwingVideoPicker {
 
   /// 열린 영상 정보 한 줄: 해상도, 길이
   static String _describeControllerSize(VideoPlayerController controller) {
-    final VideoPlayerValue value = controller.value;
-    return 'size=${value.size.width.round()}x${value.size.height.round()}'
-        ' duration=${(value.duration.inMilliseconds / 1000).toStringAsFixed(1)}s';
+    final VideoPlayerValue playerValue = controller.value;
+    return 'size=${playerValue.size.width.round()}x${playerValue.size.height.round()}'
+        ' duration=${(playerValue.duration.inMilliseconds / 1000).toStringAsFixed(1)}s';
   }
 
   /// 실패 시 만든 컨트롤러 dispose 후 failed 반환 (웹은 분석 대기열이 없어 한 개만 고름)

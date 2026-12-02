@@ -85,11 +85,11 @@ class AnalysisDiagnosticsRecorder {
   }
 
   /// 성공 종료: 단계별 소요 시간 포함, 요약 기록
-  void finishSuccess(AutoTrackResult result) {
+  void finishSuccess(AutoTrackResult autoTrackResult) {
     _finish(
-      'result : success confirmed=${result.confirmedShots.length}'
-      ' possible=${result.possibleShots.length}',
-      stageMilliseconds: result.stageMilliseconds,
+      'result : success confirmed=${autoTrackResult.confirmedShots.length}'
+      ' possible=${autoTrackResult.possibleShots.length}',
+      stageMilliseconds: autoTrackResult.stageMilliseconds,
     );
   }
 

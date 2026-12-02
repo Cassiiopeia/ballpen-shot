@@ -6,6 +6,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 보관함 머리 줄: 제목 + "선택" (선택 모드에서는 고른 개수 + "취소"), 아래 거르기 칩
 class ShotLibraryHeader extends StatelessWidget {
@@ -31,9 +32,7 @@ class ShotLibraryHeader extends StatelessWidget {
 
   static const String _title = '보관함';
   static const String _selectLabel = '선택';
-  static const String _cancelSelectionLabel = '취소';
   static const String _allFilterLabel = '전체';
-  static const String _favoritesFilterLabel = '즐겨찾기';
 
   static String formatSelectedCount(int selectedShotCount) =>
       '$selectedShotCount개 선택';
@@ -57,7 +56,7 @@ class ShotLibraryHeader extends StatelessWidget {
                 ? _buildTitleRow(
                     key: const ValueKey<bool>(true),
                     title: formatSelectedCount(selectedShotCount),
-                    actionLabel: _cancelSelectionLabel,
+                    actionLabel: BsLabels.cancel,
                     onActionPressed: onCancelSelectionPressed,
                   )
                 : _buildTitleRow(
@@ -78,7 +77,7 @@ class ShotLibraryHeader extends StatelessWidget {
               ),
               const SizedBox(width: BsSpacing.sm),
               BsFilterChip(
-                label: _favoritesFilterLabel,
+                label: BsLabels.favorites,
                 icon: Icons.star_rounded,
                 isSelected: filter == ShotFilter.favorites,
                 onPressed: () => onFilterSelected(ShotFilter.favorites),

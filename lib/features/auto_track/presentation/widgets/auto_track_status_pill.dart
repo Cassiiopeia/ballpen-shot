@@ -4,6 +4,8 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_status_pill.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
 /// 자동 감지 상태 알약: 분석 중(단계·진행률·취소), 자동 궤적 적용, 후보로 궤적 만들기, 결과 알림
 class AutoTrackStatusPill extends StatelessWidget {
@@ -24,12 +26,10 @@ class AutoTrackStatusPill extends StatelessWidget {
   final VoidCallback onCreateFromPossiblePressed;
   final VoidCallback onPossibleDismissPressed;
 
-  static const String _cancelLabel = '분석 취소';
   static const String _applyLabel = '자동 궤적 적용';
   static const String _createLabel = '궤적 만들기';
   static const String _notFoundLabel = '임팩트를 찾지 못했어요';
   static const String _failedLabel = '영상을 분석하지 못했어요';
-  static const int _percentScale = 100;
 
   static String toStageLabel(AutoTrackStage stage) => switch (stage) {
     AutoTrackStage.readingSound => '소리 분석 중',
@@ -53,10 +53,10 @@ class AutoTrackStatusPill extends StatelessWidget {
       return BsStatusPill(
         key: const ValueKey<String>('analyzing'),
         label: toStageLabel(state.stage),
-        valueLabel: '${(state.progress * _percentScale).round()}%',
+        valueLabel: PercentLabelFormatter.format(state.progress),
         progress: state.progress,
         onClosePressed: onCancelPressed,
-        closeSemanticLabel: _cancelLabel,
+        closeSemanticLabel: BsLabels.cancelAnalysis,
       );
     }
     if (state.status == AutoTrackStatus.awaitingApply) {
