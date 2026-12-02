@@ -10,6 +10,9 @@ abstract final class ImpactConfidenceScorer {
   // 이상이면 후보로 표시, 미만이면 버림
   // (공이 사라지기만 하고 소리도 궤적도 없는 0.4는 클럽 헤드 반사광 같은 오검출이 많아 제외)
   static const double reviewConfidence = 0.45;
+  // 소리가 있는 영상에서 확인된 타구의 타구음 점수 하한
+  // 연습장 실영상 진짜 타구 1.0, 클럽 흔들기 오검출 0.0 (폰 JPEG 조건)
+  static const double minimumConfirmedClickScore = 0.5;
   // 가중치: 소리 있음 (사라짐, 궤적, 타구음), 무음 (사라짐, 궤적)
   static const double departureWeight = 0.4;
   static const double trackWeight = 0.4;
@@ -78,8 +81,11 @@ abstract final class ImpactConfidenceScorer {
     return distinct;
   }
 
-  /// 확인된 타구: 발사 궤적까지 확인됐고 신뢰도가 자동 채택 기준 이상
+  /// 확인된 타구: 발사 궤적 + 신뢰도 자동 채택 기준 이상 + (소리가 있으면) 타구음 일치
+  /// 타구음이 안 맞으면 후보로 내림 (사람 걸음·클럽 흔들기 오검출은 소리 점수 0)
   static bool isConfirmedShot(ImpactCandidate candidate) =>
       candidate.kind == ImpactCandidateKind.ballLaunch &&
-      candidate.confidence >= autoAcceptConfidence;
+      candidate.confidence >= autoAcceptConfidence &&
+      (!candidate.hasAudio ||
+          candidate.clickScore >= minimumConfirmedClickScore);
 }

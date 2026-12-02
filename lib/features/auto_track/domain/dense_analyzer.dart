@@ -209,6 +209,7 @@ abstract final class DenseAnalyzer {
       trackPoints: trackPoints,
       draftPoints: draftPoints,
       isSlowMotionSuspected: isLaunch && judgement.isSuspected,
+      hasAudio: input.hasAudio,
       clickScore: clickScore,
       screenSpeedDiametersPerSecond: screenSpeed,
       launchSpeedMetersPerSecond: motion?.speedMetersPerSecond,
