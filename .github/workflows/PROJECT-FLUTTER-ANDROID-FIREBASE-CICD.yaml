@@ -1,3 +1,4 @@
+# projectops#1341 임시 수정
 # ===================================================================
 # Flutter Android Firebase App Distribution deploy
 # ===================================================================
@@ -117,11 +118,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
 
       - name: Pull latest changes
-        run: git pull origin main
+        run: git pull origin ${{ github.ref_name }}
 
       - name: Create .env file
         env:
@@ -231,11 +232,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
 
       - name: Pull latest changes
-        run: git pull origin main
+        run: git pull origin ${{ github.ref_name }}
 
       # Download project files
       - name: Download project files
@@ -560,7 +561,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
 
       # Download the APK

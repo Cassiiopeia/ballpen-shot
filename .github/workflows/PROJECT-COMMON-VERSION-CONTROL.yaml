@@ -1,3 +1,4 @@
+# projectops#1341 임시 수정
 # ===================================================================
 # PROJECT-COMMON-VERSION-CONTROL.yaml
 # Automatic version management workflow v2.1
@@ -33,7 +34,7 @@ concurrency:
 
 on:
   push:
-    branches: ["main"]
+    branches: ["deploy"]  # 배포 단위로만 버전 상승 (main 병합마다 올리지 않음)
     paths-ignore:
       - 'CHANGELOG.md'
       - 'CHANGELOG.json'
@@ -58,7 +59,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
-          ref: ${{ github.event.repository.default_branch || 'main' }}
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치
 
       - name: Detect release merge (safety guard)
         id: release_guard
@@ -207,7 +208,7 @@ jobs:
                   echo "⚠️ Push failed, syncing remote changes..."
 
                   # Fetch the latest from remote and rebase
-                  if git pull --rebase origin ${{ github.event.repository.default_branch || 'main' }}; then
+                  if git pull --rebase origin ${{ github.ref_name }}; then
                     echo "✅ Rebase succeeded, retrying push..."
                   else
                     echo "❌ Rebase failed, resolve the conflict"
