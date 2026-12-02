@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -47,14 +48,17 @@ class _EditorPageState extends ConsumerState<EditorPage>
     WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoTrack());
   }
 
-  /// 새 영상은 자동 분석 시작, 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
+  /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
   void _startAutoTrack() {
     if (!mounted) return;
     final EditorSession session = ref.read(editorSessionProvider);
     final String? analysisVideoPath = session.analysisVideoPath;
     if (analysisVideoPath == null) return;
     final AutoTrackNotifier notifier = ref.read(autoTrackProvider.notifier);
-    if (session.shotId == null) {
+    final AutoTrackResult? analysisResult = session.analysisResult;
+    if (session.shotId == null && analysisResult != null) {
+      notifier.useFinishedResult(analysisVideoPath, analysisResult);
+    } else if (session.shotId == null) {
       notifier.start(analysisVideoPath);
     } else {
       notifier.prepare(analysisVideoPath);

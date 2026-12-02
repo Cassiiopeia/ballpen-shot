@@ -6,10 +6,16 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 시작 화면: 앱 소개 그림·이름·한 줄 소개 + 하단 주 버튼 (샷이 없을 때, 웹)
+/// 시작 화면: 위쪽 분석 현황 + 앱 소개 그림·이름·한 줄 소개 + 하단 주 버튼 (샷이 없을 때, 웹)
 class HomeStartView extends StatelessWidget {
-  const HomeStartView({super.key, required this.pickVideoAction});
+  const HomeStartView({
+    super.key,
+    required this.queuePanel,
+    required this.pickVideoAction,
+  });
 
+  // 분석 대기열이 비면 높이 0
+  final Widget queuePanel;
   final Widget pickVideoAction;
 
   static const String _introduction = '스윙 영상 위에 공 궤적을 그려요';
@@ -21,15 +27,22 @@ class HomeStartView extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _maximumContentWidth),
-          child: Padding(
-            padding: const EdgeInsets.all(BsSpacing.screenEdge),
-            child: Column(
-              children: <Widget>[
-                Expanded(child: Center(child: _buildIntroduction())),
-                const SizedBox(height: BsSpacing.lg),
-                pickVideoAction,
-              ],
-            ),
+          child: Column(
+            children: <Widget>[
+              queuePanel,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(BsSpacing.screenEdge),
+                  child: Column(
+                    children: <Widget>[
+                      Expanded(child: Center(child: _buildIntroduction())),
+                      const SizedBox(height: BsSpacing.lg),
+                      pickVideoAction,
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
