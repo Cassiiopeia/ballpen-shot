@@ -65,7 +65,7 @@ class AnalysisDiagnosticsRecorder {
       ' kind=${candidate.kind.name}'
       ' confidence=${candidate.confidence.toStringAsFixed(2)}'
       ' click=${candidate.clickScore.toStringAsFixed(2)}'
-      ' hasAudio=${candidate.hasAudio}'
+      ' hasMeaningfulSound=${candidate.hasMeaningfulSoundCandidate}'
       ' screenSpeed=${candidate.screenSpeedDiametersPerSecond.toStringAsFixed(1)}d/s'
       ' trackPoints=${candidate.trackPoints.length}'
       ' draftPoints=${candidate.draftPoints.length}'

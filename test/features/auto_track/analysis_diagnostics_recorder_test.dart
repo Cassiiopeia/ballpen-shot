@@ -34,10 +34,10 @@ void main() {
         timeSeconds: 3.5,
         confidence: 0.8,
         kind: ImpactCandidateKind.ballLaunch,
-        hasAudio: true,
+        hasMeaningfulSoundCandidate: true,
         clickScore: 0.2,
       ),
-      'demoted to possible (click below minimum)',
+      'possible',
     );
     recorder.finishWithoutResult('failed', error: 'timed out');
 
@@ -48,7 +48,7 @@ void main() {
     expect(summary, contains('sound : transients=4'));
     expect(summary, contains('requested=11 read=9'));
     expect(summary, contains('click=0.20'));
-    expect(summary, contains('demoted to possible'));
+    expect(summary, contains('possible'));
     expect(summary, contains('result : failed : timed out'));
   });
 

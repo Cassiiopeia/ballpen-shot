@@ -7,7 +7,10 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart
 import 'package:ballpen_shot/features/auto_track/domain/launch_condition_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
+import 'package:ballpen_shot/features/auto_track/domain/launch_track_linker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball.dart';
+import 'package:ballpen_shot/features/auto_track/domain/rest_object_evidence.dart';
+import 'package:ballpen_shot/features/auto_track/domain/rest_ball_prior_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/slow_motion_judge.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -124,10 +127,8 @@ void main() {
       required bool isAbrupt,
       required int trackPointCount,
       double clickScore = 0,
-      bool hasAudio = true,
       bool isFastEnough = true,
     }) => ImpactConfidenceScorer.scoreCandidate(
-      hasAudio: hasAudio,
       isAbrupt: isAbrupt,
       trackScore: ImpactConfidenceScorer.scoreTrack(
         trackPointCount: trackPointCount,
@@ -141,7 +142,7 @@ void main() {
     test('공 사라짐 + 발사 궤적 + 타구음이면 확인된 타구', () {
       expect(score(isAbrupt: true, trackPointCount: 6, clickScore: 1), 1);
       expect(
-        score(isAbrupt: true, trackPointCount: 5, hasAudio: false),
+        score(isAbrupt: true, trackPointCount: 5),
         greaterThanOrEqualTo(ImpactConfidenceScorer.autoAcceptConfidence),
       );
     });
@@ -192,23 +193,167 @@ void main() {
       expect(ImpactConfidenceScorer.isConfirmedShot(weak), isFalse);
     });
 
-    test('소리가 있는 영상은 타구음이 맞지 않으면 확정하지 않음', () {
-      const ImpactCandidate withoutClick = ImpactCandidate(
-        timeSeconds: 2.0,
-        confidence: 0.8,
-        kind: ImpactCandidateKind.ballLaunch,
-        hasAudio: true,
-        clickScore: 0,
+    test('타구음이 없거나 안 맞아도 영상 점수만으로 확정, 타구음은 가산만', () {
+      final double withoutClick = score(isAbrupt: true, trackPointCount: 5);
+      final double withClick = score(
+        isAbrupt: true,
+        trackPointCount: 5,
+        clickScore: 1,
       );
-      const ImpactCandidate withClick = ImpactCandidate(
+      expect(
+        withoutClick,
+        ImpactConfidenceScorer.departureWeight +
+            ImpactConfidenceScorer.trackWeight,
+      );
+      expect(withClick, 1);
+      const ImpactCandidate videoOnly = ImpactCandidate(
         timeSeconds: 2.0,
         confidence: 1.0,
         kind: ImpactCandidateKind.ballLaunch,
-        hasAudio: true,
-        clickScore: 1,
+        hasMeaningfulSoundCandidate: true,
+        clickScore: 0,
       );
-      expect(ImpactConfidenceScorer.isConfirmedShot(withoutClick), isFalse);
-      expect(ImpactConfidenceScorer.isConfirmedShot(withClick), isTrue);
+      expect(ImpactConfidenceScorer.isConfirmedShot(videoOnly), isTrue);
+    });
+
+    test('궤적 없는 후보는 타구음이 받쳐 줄 때만 확정 (소리 없으면 후보로 남음)', () {
+      const ImpactCandidate movedWithClick = ImpactCandidate(
+        timeSeconds: 2.0,
+        confidence: 0.6,
+        kind: ImpactCandidateKind.ballMoved,
+        clickScore: 0.7,
+      );
+      const ImpactCandidate movedWithoutClick = ImpactCandidate(
+        timeSeconds: 2.0,
+        confidence: 0.55,
+        kind: ImpactCandidateKind.ballMoved,
+        clickScore: 0.1,
+      );
+      expect(ImpactConfidenceScorer.isConfirmedShot(movedWithClick), isTrue);
+      expect(
+        ImpactConfidenceScorer.isConfirmedShot(movedWithoutClick),
+        isFalse,
+      );
+    });
+
+    test('의미 있는 타구음 후보는 소리 내용으로 판단 (빈 목록·약한 소리는 없음)', () {
+      const SoundTransient weak = (
+        timeSeconds: 1.0,
+        clickScore: 0.05,
+        peakRatio: 50.0,
+        highRatio: 0.3,
+        decayMilliseconds: 100.0,
+      );
+      const SoundTransient strong = (
+        timeSeconds: 2.0,
+        clickScore: 0.9,
+        peakRatio: 300.0,
+        highRatio: 0.7,
+        decayMilliseconds: 40.0,
+      );
+      expect(
+        ImpactConfidenceScorer.hasMeaningfulSoundCandidate(
+          const <SoundTransient>[],
+        ),
+        isFalse,
+      );
+      expect(
+        ImpactConfidenceScorer.hasMeaningfulSoundCandidate(
+          const <SoundTransient>[weak],
+        ),
+        isFalse,
+      );
+      expect(
+        ImpactConfidenceScorer.hasMeaningfulSoundCandidate(
+          const <SoundTransient>[weak, strong],
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('RestBallPriorScorer', () {
+    RestBall ball({
+      double x = 320,
+      double y = 300,
+      double diameter = 8,
+      int first = 0,
+      int end = 30,
+    }) => RestBall(
+      centerX: x,
+      centerY: y,
+      diameter: diameter,
+      firstCoarseIndex: first,
+      endCoarseIndex: end,
+    );
+    double score(RestBall restBall, {double restSeconds = 3}) =>
+        RestBallPriorScorer.score(
+          restBall: restBall,
+          medianDiameter: 8,
+          restSeconds: restSeconds,
+          frameWidth: 640,
+          frameHeight: 360,
+        );
+
+    test('화면 아래·가로 중앙·중앙값 크기·오래 정지한 공이 높은 점수', () {
+      final double teeBall = score(ball());
+      expect(teeBall, greaterThan(score(ball(y: 80))));
+      expect(teeBall, greaterThan(score(ball(x: 20))));
+      expect(teeBall, greaterThan(score(ball(diameter: 3))));
+      expect(teeBall, greaterThan(score(ball(), restSeconds: 0.6)));
+    });
+
+    test('지름 중앙값은 정렬 후 가운데 값', () {
+      expect(
+        RestBallPriorScorer.medianDiameter(<RestBall>[
+          ball(diameter: 4),
+          ball(diameter: 9),
+          ball(diameter: 6),
+        ]),
+        6,
+      );
+      expect(RestBallPriorScorer.medianDiameter(const <RestBall>[]), 0);
+    });
+  });
+
+  group('RestObjectEvidence', () {
+    const RestBall restBall = RestBall(
+      centerX: 100,
+      centerY: 100,
+      diameter: 6,
+      firstCoarseIndex: 0,
+      endCoarseIndex: 10,
+    );
+    LaunchTrackPoint point(int area) => LaunchTrackPoint(
+      frameIndex: 1,
+      centerX: 130,
+      centerY: 90,
+      alongDistance: 30,
+      sideDistance: 0,
+      area: area,
+    );
+
+    test('첫 덩어리가 공 면적 이상이면 공, 훨씬 작으면 공이 아닌 물체', () {
+      // 지름 6px 공 면적 약 28px
+      expect(
+        RestObjectEvidence.isFirstBlobBallSized(<LaunchTrackPoint>[
+          point(50),
+        ], restBall),
+        isTrue,
+      );
+      expect(
+        RestObjectEvidence.isFirstBlobBallSized(<LaunchTrackPoint>[
+          point(10),
+        ], restBall),
+        isFalse,
+      );
+      expect(
+        RestObjectEvidence.isFirstBlobBallSized(
+          const <LaunchTrackPoint>[],
+          restBall,
+        ),
+        isFalse,
+      );
     });
   });
 
