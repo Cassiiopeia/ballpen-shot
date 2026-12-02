@@ -1,0 +1,77 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+
+/// 자동 감지 진행 단계: idle 없음, analyzing 분석 중, awaitingApply 확인된 타구 적용 대기
+enum AutoTrackStatus { idle, analyzing, awaitingApply }
+
+/// 잠깐 보여 주는 알림: none 없음, shotsApplied 타구 궤적을 만듦, possiblesMarked 후보만 표시함,
+/// notFound 못 찾음, failed 분석하지 못함
+enum AutoTrackNotice { none, shotsApplied, possiblesMarked, notFound, failed }
+
+/// 자동 감지 화면 상태: 단계, 진행률, 확인된 타구, 후보, 알림
+@immutable
+class AutoTrackState {
+  const AutoTrackState({
+    this.status = AutoTrackStatus.idle,
+    this.stage = AutoTrackStage.readingSound,
+    this.progress = 0,
+    this.confirmedShots = const <AutoTrackCandidate>[],
+    this.possibleShots = const <AutoTrackCandidate>[],
+    this.selectedPossibleIndex,
+    this.notice = AutoTrackNotice.none,
+    this.noticeCount = 0,
+    this.canAnalyze = false,
+  });
+
+  final AutoTrackStatus status;
+  // 분석 중일 때의 세부 단계
+  final AutoTrackStage stage;
+  // 0..1
+  final double progress;
+  // 적용을 기다리는 확인된 타구 (awaitingApply일 때만)
+  final List<AutoTrackCandidate> confirmedShots;
+  // 스크러버에 표시해 두는 후보 (시간순)
+  final List<AutoTrackCandidate> possibleShots;
+  // 사용자가 눌러 보고 있는 후보 (없으면 null)
+  final int? selectedPossibleIndex;
+  final AutoTrackNotice notice;
+  // 알림에 넣을 개수 (타구 수 또는 후보 수)
+  final int noticeCount;
+  // 분석할 영상이 지정돼 다시 분석할 수 있는지
+  final bool canAnalyze;
+
+  AutoTrackCandidate? get selectedPossible {
+    final int? possibleIndex = selectedPossibleIndex;
+    return possibleIndex != null && possibleIndex < possibleShots.length
+        ? possibleShots[possibleIndex]
+        : null;
+  }
+
+  AutoTrackState copyWith({
+    AutoTrackStatus? status,
+    AutoTrackStage? stage,
+    double? progress,
+    List<AutoTrackCandidate>? confirmedShots,
+    List<AutoTrackCandidate>? possibleShots,
+    int? Function()? selectedPossibleIndex,
+    AutoTrackNotice? notice,
+    int? noticeCount,
+    bool? canAnalyze,
+  }) {
+    return AutoTrackState(
+      status: status ?? this.status,
+      stage: stage ?? this.stage,
+      progress: progress ?? this.progress,
+      confirmedShots: confirmedShots ?? this.confirmedShots,
+      possibleShots: possibleShots ?? this.possibleShots,
+      selectedPossibleIndex: selectedPossibleIndex != null
+          ? selectedPossibleIndex()
+          : this.selectedPossibleIndex,
+      notice: notice ?? this.notice,
+      noticeCount: noticeCount ?? this.noticeCount,
+      canAnalyze: canAnalyze ?? this.canAnalyze,
+    );
+  }
+}

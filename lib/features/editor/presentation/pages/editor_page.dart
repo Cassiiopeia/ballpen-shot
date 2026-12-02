@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -12,7 +13,7 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 
-/// 편집 화면: 영상 위 궤적 편집, 완료 시 샷 저장, 컨트롤러·시계 소유와 정리
+/// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 완료 시 샷 저장, 컨트롤러·시계 소유와 정리
 /// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
 class EditorPage extends ConsumerStatefulWidget {
   const EditorPage({super.key, required this.controller});
@@ -43,6 +44,16 @@ class _EditorPageState extends ConsumerState<EditorPage>
       controller: widget.controller,
       tickerProvider: this,
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoTrack());
+  }
+
+  /// 새로 고른 영상만 자동 감지 (저장된 샷과 웹은 원본 경로가 없어 제외)
+  void _startAutoTrack() {
+    if (!mounted) return;
+    final EditorSession session = ref.read(editorSessionProvider);
+    final String? sourceVideoPath = session.sourceVideoPath;
+    if (session.shotId != null || sourceVideoPath == null) return;
+    ref.read(autoTrackProvider.notifier).start(sourceVideoPath);
   }
 
   @override

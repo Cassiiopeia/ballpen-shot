@@ -1,0 +1,75 @@
+import 'dart:async';
+
+/// 분석 단계: readingSound 소리 분석, findingImpact 임팩트 찾기, buildingTrajectory 궤적 계산
+enum AutoTrackStage { readingSound, findingImpact, buildingTrajectory }
+
+/// 취소로 분석이 중단됨
+class AutoTrackCancelledException implements Exception {
+  const AutoTrackCancelledException();
+}
+
+/// 분석을 끝낼 수 없음 (영상 정보·프레임 읽기 실패나 시간 초과)
+class AutoTrackFailedException implements Exception {
+  const AutoTrackFailedException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'AutoTrackFailedException: $reason';
+}
+
+/// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고, 단계별 소요 시간, 시간 제한 걸린 대기
+class AutoTrackRun {
+  AutoTrackRun({this.onProgress});
+
+  // 단계와 전체 진행률(0..1) 보고
+  final void Function(AutoTrackStage stage, double progress)? onProgress;
+  final Map<String, int> stageMilliseconds = <String, int>{};
+  final Completer<void> _cancelSignal = Completer<void>();
+
+  bool get isCancelled => _cancelSignal.isCompleted;
+
+  /// 취소: 대기 중인 읽기도 바로 풀려 다음 단계로 가지 않음
+  void cancel() {
+    if (!_cancelSignal.isCompleted) _cancelSignal.complete();
+  }
+
+  void throwIfCancelled() {
+    if (isCancelled) throw const AutoTrackCancelledException();
+  }
+
+  void report(AutoTrackStage stage, double progress) {
+    if (!isCancelled) onProgress?.call(stage, progress.clamp(0.0, 1.0));
+  }
+
+  /// 읽기 하나를 기다림: 취소되면 즉시 중단, 시간 제한을 넘으면 실패
+  Future<T> guard<T>(Future<T> pending, Duration timeout) {
+    throwIfCancelled();
+    return Future.any<T>(<Future<T>>[
+      pending.timeout(
+        timeout,
+        onTimeout: () => throw AutoTrackFailedException(
+          'timed out after ${timeout.inSeconds}s',
+        ),
+      ),
+      _cancelSignal.future.then<T>(
+        (_) => throw const AutoTrackCancelledException(),
+      ),
+    ]);
+  }
+
+  /// 단계 실행 시간 누적 (취소됐으면 시작하지 않음)
+  Future<T> timeStage<T>(
+    String stageName,
+    Future<T> Function() runStage,
+  ) async {
+    throwIfCancelled();
+    final Stopwatch stageWatch = Stopwatch()..start();
+    try {
+      return await runStage();
+    } finally {
+      stageMilliseconds[stageName] =
+          (stageMilliseconds[stageName] ?? 0) + stageWatch.elapsedMilliseconds;
+    }
+  }
+}

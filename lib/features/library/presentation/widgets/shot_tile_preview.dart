@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
@@ -25,20 +25,6 @@ class ShotTilePreview extends StatefulWidget {
 }
 
 class _ShotTilePreviewState extends State<ShotTilePreview> {
-  late TrajectoryCurve _curve = _createCurve();
-
-  TrajectoryCurve _createCurve() =>
-      TrajectoryCurve.fromPoints(widget.shot.content.points);
-
-  @override
-  void didUpdateWidget(ShotTilePreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // 점이 바뀐 샷만 곡선 재계산 (같으면 그림 재사용)
-    if (!identical(oldWidget.shot.content.points, widget.shot.content.points)) {
-      _curve = _createCurve();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -57,12 +43,14 @@ class _ShotTilePreviewState extends State<ShotTilePreview> {
                   fit: StackFit.expand,
                   children: <Widget>[
                     _buildThumbnail(context, coverSize),
-                    CustomPaint(
-                      painter: TrajectoryPainter.thumbnail(
-                        curve: _curve,
-                        style: widget.shot.content.style,
+                    // 타구마다 궤적 전체를 그림 (곡선은 타구가 한 번 계산해 보관)
+                    for (final BallFlight flight in widget.shot.content.flights)
+                      CustomPaint(
+                        painter: TrajectoryPainter.thumbnail(
+                          curve: flight.curve,
+                          style: widget.shot.content.style,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

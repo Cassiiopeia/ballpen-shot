@@ -1,0 +1,49 @@
+import 'launch_condition_estimator.dart';
+
+/// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함
+enum ImpactCandidateKind { ballLaunch, ballMoved }
+
+/// 판정: auto 자동 채택, review 후보 제시, manual 수동
+enum ImpactDecision { auto, review, manual }
+
+/// 화면 위 한 점: 영상 시각(초)과 정규화 위치(0..1)
+typedef TimedScreenPoint = ({double timeSeconds, double x, double y});
+
+/// 임팩트 후보: 시각, 신뢰도, 공 위치, 발사 직후 점, 궤적 초안
+class ImpactCandidate {
+  const ImpactCandidate({
+    required this.timeSeconds,
+    required this.confidence,
+    required this.kind,
+    this.ballX,
+    this.ballY,
+    this.trackPoints = const <TimedScreenPoint>[],
+    this.draftPoints = const <TimedScreenPoint>[],
+    this.isSlowMotionSuspected = false,
+    this.clickScore = 0,
+    this.screenSpeedDiametersPerSecond = 0,
+    this.launchSpeedMetersPerSecond,
+    this.launchElevationDegrees,
+    this.backspinRpm,
+    this.clubCategory,
+  });
+
+  final double timeSeconds;
+  // 0..1
+  final double confidence;
+  final ImpactCandidateKind kind;
+  // 정지해 있던 공 위치 (정규화)
+  final double? ballX;
+  final double? ballY;
+  final List<TimedScreenPoint> trackPoints;
+  // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실)
+  final List<TimedScreenPoint> draftPoints;
+  final bool isSlowMotionSuspected;
+  final double clickScore;
+  final double screenSpeedDiametersPerSecond;
+  final double? launchSpeedMetersPerSecond;
+  // 궤적 초안에 쓴 발사 조건 (초안이 없으면 null)
+  final double? launchElevationDegrees;
+  final double? backspinRpm;
+  final ClubCategory? clubCategory;
+}
