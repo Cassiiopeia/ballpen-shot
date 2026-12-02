@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
+import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+
+/// 설정 화면: 의견 보내기, 앱 버전
+class SettingsPage extends ConsumerWidget {
+  const SettingsPage({super.key});
+
+  static const String _title = '설정';
+  static const String _feedbackLabel = '의견 보내기';
+  static const String _appVersionLabel = '앱 버전';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String appVersion = ref.watch(appVersionProvider).value ?? '';
+    return SettingsScreenScaffold(
+      title: _title,
+      body: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
+        children: <Widget>[
+          BsGlassPanel(
+            radius: BsRadius.lg,
+            child: Column(
+              children: <Widget>[
+                SettingsRow(
+                  icon: Icons.mail_outline_rounded,
+                  title: _feedbackLabel,
+                  onPressed: () => Navigator.of(context).push(
+                    BsFadeScaleRoute<void>(
+                      builder: (BuildContext context) => const FeedbackPage(),
+                    ),
+                  ),
+                ),
+                const Divider(
+                  height: BsSizes.borderWidth,
+                  thickness: BsSizes.borderWidth,
+                  color: BsColors.glassBorder,
+                ),
+                SettingsRow(
+                  icon: Icons.info_outline_rounded,
+                  title: _appVersionLabel,
+                  valueText: appVersion,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

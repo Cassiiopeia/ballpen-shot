@@ -17,6 +17,8 @@ dependencies:
   fc_native_video_thumbnail: ^2.2.0
   # Flutter 3.38에서 쓸 수 있는 마지막 버전 (2.3.0부터 3.44 이상 필요)
   pro_video_editor: 2.2.4
+  url_launcher: ^6.3.2
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

@@ -14,8 +14,11 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
+import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 홈 화면: 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
 /// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동, 여러 영상을 고르면 분석 대기열에 넣고 위쪽에 현황 표시
@@ -32,6 +35,8 @@ class HomePage extends ConsumerStatefulWidget {
 enum _HomeBody { loading, start, library }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  static const String _settingsLabel = '설정';
+
   bool _isOpeningVideo = false;
   bool _hasOpenFailed = false;
 
@@ -144,13 +149,31 @@ class _HomePageState extends ConsumerState<HomePage> {
             _HomeBody.start => HomeStartView(
               queuePanel: _buildQueuePanel(),
               pickVideoAction: _buildPickVideoAction(isFloating: false),
+              topTrailing: _buildSettingsButton(),
             ),
             _HomeBody.library => ShotLibraryView(
               onShotPressed: _onShotPressed,
               queuePanel: _buildQueuePanel(),
+              headerTrailing: Padding(
+                padding: const EdgeInsets.only(right: BsSpacing.sm),
+                child: _buildSettingsButton(),
+              ),
               bottomAction: _buildPickVideoAction(isFloating: true),
             ),
           },
+        ),
+      ),
+    );
+  }
+
+  /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄)
+  Widget _buildSettingsButton() {
+    return BsIconButton(
+      icon: Icons.settings_rounded,
+      semanticLabel: _settingsLabel,
+      onPressed: () => Navigator.of(context).push(
+        BsFadeScaleRoute<void>(
+          builder: (BuildContext context) => const SettingsPage(),
         ),
       ),
     );
