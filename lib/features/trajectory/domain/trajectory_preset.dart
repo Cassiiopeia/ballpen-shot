@@ -17,9 +17,30 @@ class TrajectoryPreset {
   final TrajectoryStyle style;
 }
 
-/// 프리셋 11종: 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저
-/// 원근은 모든 프리셋 기본 켬 (가까우면 굵고 멀어지면 가늘게), 펜 질감은 잔상 끔
+/// 프리셋 13종: 투어, 클린, 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저
+/// 첫 프리셋이 새 영상의 기본 스타일, 원근은 모든 프리셋 기본 켬, 펜 질감은 잔상 끔
+/// 투어·클린: 불투명 단색 + 강한 원근 + 가장자리 + 지면 페이드 (글로우·잔상·그림자 없음)
 const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
+  TrajectoryPreset(
+    id: 'tour',
+    name: '투어',
+    style: TrajectoryStyle(
+      color: PenColorPalette.tourOrangeRed,
+      thickness: 9,
+      depthLevel: TrajectoryEffectLevel.strong,
+      hasEdge: true,
+    ),
+  ),
+  TrajectoryPreset(
+    id: 'clean',
+    name: '클린',
+    style: TrajectoryStyle(
+      color: PenColorPalette.cleanWhite,
+      thickness: 4,
+      depthLevel: TrajectoryEffectLevel.strong,
+      hasEdge: true,
+    ),
+  ),
   TrajectoryPreset(
     id: 'ballpen',
     name: '볼펜',

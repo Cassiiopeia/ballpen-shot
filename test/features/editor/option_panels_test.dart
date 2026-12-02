@@ -44,14 +44,17 @@ EditorState _readEditorState(WidgetTester tester, Type panelType) {
 }
 
 void main() {
-  testWidgets('프리셋 패널: 11종 타일, 탭하면 스타일 적용', (WidgetTester tester) async {
+  testWidgets('프리셋 패널: 13종 타일, 기본 투어, 탭하면 스타일 적용', (WidgetTester tester) async {
     await _pumpPanel(tester, const PresetOptionPanel());
-    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(11));
+    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(13));
     expect(
       _readEditorState(tester, PresetOptionPanel).selectedPresetId,
-      'ballpen',
+      'tour',
     );
 
+    // 투어·클린이 앞에 붙어 네온은 스크롤 뒤쪽
+    await tester.ensureVisible(find.text('네온'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('네온'));
     await tester.pumpAndSettle();
 
@@ -89,7 +92,8 @@ void main() {
 
   testWidgets('선 패널: 두께·꼬리·선 끝이 다음 값으로 순환', (WidgetTester tester) async {
     await _pumpPanel(tester, const LineOptionPanel());
-    expect(find.text('가늘게'), findsOneWidget);
+    // 기본 투어 프리셋 두께 9 = 굵게
+    expect(find.text('굵게'), findsOneWidget);
 
     await tester.tap(find.text('두께'));
     await tester.tap(find.text('꼬리'));
@@ -100,20 +104,28 @@ void main() {
       tester,
       LineOptionPanel,
     ).style;
-    expect(style.thickness, 5);
+    expect(style.thickness, 3);
     expect(style.tail, TrajectoryTail.long);
     expect(style.lineEnd, TrajectoryLineEnd.tapered);
-    expect(find.text('보통'), findsOneWidget);
+    expect(find.text('가늘게'), findsOneWidget);
     expect(find.text('길게'), findsOneWidget);
     expect(find.text('뾰족하게'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('효과 패널: 글로우·그림자 순환, 페이드·공 표식 켜기', (WidgetTester tester) async {
+  testWidgets('효과 패널: 글로우·그림자 순환, 가장자리·지면 페이드 끄기, 페이드·공 표식 켜기', (
+    WidgetTester tester,
+  ) async {
     await _pumpPanel(tester, const EffectOptionPanel());
 
     await tester.tap(find.text('글로우'));
     await tester.tap(find.text('그림자'));
+    await tester.ensureVisible(find.text('가장자리'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('가장자리'));
+    await tester.ensureVisible(find.text('지면 페이드'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('지면 페이드'));
     await tester.ensureVisible(find.text('페이드'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('페이드'));
@@ -128,17 +140,21 @@ void main() {
     ).style;
     expect(style.glowLevel, TrajectoryEffectLevel.soft);
     expect(style.shadowLevel, TrajectoryEffectLevel.soft);
+    expect(style.hasEdge, isFalse);
+    expect(style.isGroundFadeEnabled, isFalse);
     expect(style.isFadeOutEnabled, isTrue);
     expect(style.hasBallMarker, isTrue);
+    // 페이드 켬은 값 문구로 뜻 전달
+    expect(find.text('착지 후'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('효과 패널: 타일 6개, 375 폭에서 넘침 없이 다섯째 타일이 걸쳐 보임', (
+  testWidgets('효과 패널: 타일 8개, 375 폭에서 넘침 없이 다섯째 타일이 걸쳐 보임', (
     WidgetTester tester,
   ) async {
     await _pumpPanel(tester, const EffectOptionPanel());
     expect(tester.takeException(), isNull);
-    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(6));
+    expect(find.byType(BsOptionTile, skipOffstage: false), findsNWidgets(8));
 
     final Rect bandRect = tester.getRect(find.byType(EffectOptionPanel));
     final List<Rect> tileRects = <Rect>[
@@ -157,15 +173,15 @@ void main() {
     await _pumpPanel(tester, const EffectOptionPanel());
     TrajectoryStyle readStyle() =>
         _readEditorState(tester, EffectOptionPanel).style;
-    // 원근은 기본 약하게(soft), 잔상은 끔에서 시작
-    expect(readStyle().depthLevel, TrajectoryEffectLevel.soft);
+    // 원근은 기본 투어 프리셋의 강하게(strong), 잔상은 끔에서 시작
+    expect(readStyle().depthLevel, TrajectoryEffectLevel.strong);
     expect(readStyle().streakLevel, TrajectoryEffectLevel.off);
 
     const List<TrajectoryEffectLevel> expectedDepthLevels =
         <TrajectoryEffectLevel>[
-          TrajectoryEffectLevel.strong,
           TrajectoryEffectLevel.off,
           TrajectoryEffectLevel.soft,
+          TrajectoryEffectLevel.strong,
         ];
     const List<TrajectoryEffectLevel> expectedStreakLevels =
         <TrajectoryEffectLevel>[

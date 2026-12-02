@@ -7,7 +7,8 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ink_bru
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_streak_brush.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
-/// 궤적 선 그리기: 그림자 > 글로우 > 본선(질감) > 밝은 심지 > 속도 잔상 > 공 표식
+/// 궤적 선 그리기: 그림자 > 글로우 > 가장자리 > 본선(질감) > 밝은 심지 > 속도 잔상 > 공 표식
+/// 지면 페이드는 층마다 닫기 전에 같은 출발 구간을 지움 (그림자·글로우도 같은 페이드)
 /// 효과는 층(saveLayer) 단위 블러 1회, Paint와 필터는 굵기가 바뀔 때만 갱신
 class TrajectoryStrokeRenderer {
   TrajectoryStrokeRenderer(this.style) : _inkBrush = TrajectoryInkBrush(style);
@@ -156,7 +157,11 @@ class TrajectoryStrokeRenderer {
       strokeWidthPixels: inkWidthPixels,
       tone: TrajectoryInkTone.shadow,
     );
-    _inkBrush.finishLayer(canvas, visiblePath, tone: TrajectoryInkTone.shadow);
+    _inkBrush.finishLayer(
+      canvas,
+      visiblePath,
+      drawnWidthPixels: inkWidthPixels,
+    );
     canvas.restore();
   }
 
@@ -181,7 +186,11 @@ class TrajectoryStrokeRenderer {
         visiblePath,
         strokeWidthPixels: inkWidthPixels * _wideGlowWidthFactor,
       );
-      _inkBrush.finishLayer(canvas, visiblePath);
+      _inkBrush.finishLayer(
+        canvas,
+        visiblePath,
+        drawnWidthPixels: inkWidthPixels * _wideGlowWidthFactor,
+      );
       canvas.restore();
     }
     canvas.saveLayer(
@@ -195,11 +204,15 @@ class TrajectoryStrokeRenderer {
       visiblePath,
       strokeWidthPixels: inkWidthPixels * _narrowGlowWidthFactor,
     );
-    _inkBrush.finishLayer(canvas, visiblePath);
+    _inkBrush.finishLayer(
+      canvas,
+      visiblePath,
+      drawnWidthPixels: inkWidthPixels * _narrowGlowWidthFactor,
+    );
     canvas.restore();
   }
 
-  /// 본선과 밝은 심지: 반투명 질감, 원근, 출발 페이드는 층 안에서 그림
+  /// 가장자리, 본선과 밝은 심지: 반투명 질감, 반투명 가장자리, 지면 페이드는 층 안에서 그림
   /// 분필은 층 안에서 구멍을 지움, 글로우가 있으면 밝은 심지를 위에 덮음
   void _drawCore(
     Canvas canvas,
@@ -207,17 +220,18 @@ class TrajectoryStrokeRenderer {
     double inkWidthPixels,
   ) {
     // 겹친 선분이 진해지지 않도록 불투명하게 그린 뒤 층 전체에 불투명도 적용
-    final hasTranslucentLayer =
-        (_isHighlighter || _isChalk) && !_inkBrush.isUniform;
+    final isTranslucentTexture = _isHighlighter || _isChalk;
     final hasLayer =
-        hasTranslucentLayer || _inkBrush.shouldDrawInSeparateLayer(visiblePath);
+        (isTranslucentTexture && !_inkBrush.isUniform) ||
+        _inkBrush.shouldDrawInSeparateLayer(visiblePath);
     if (hasLayer) {
       // 블러가 없는 층은 선이 닿는 범위만 잡아 합성 비용 축소
       canvas.saveLayer(
         visiblePath.bounds.inflate(inkWidthPixels),
-        hasTranslucentLayer ? _coreLayerPaint : _opaqueLayerPaint,
+        isTranslucentTexture ? _coreLayerPaint : _opaqueLayerPaint,
       );
     }
+    _inkBrush.drawEdge(canvas, visiblePath, strokeWidthPixels: inkWidthPixels);
     _inkBrush.draw(
       canvas,
       visiblePath,
@@ -250,7 +264,13 @@ class TrajectoryStrokeRenderer {
       );
     }
     if (hasLayer) {
-      _inkBrush.finishLayer(canvas, visiblePath);
+      _inkBrush.finishLayer(
+        canvas,
+        visiblePath,
+        drawnWidthPixels: _inkBrush.hasEdge
+            ? TrajectoryInkBrush.edgeOuterWidthOf(inkWidthPixels)
+            : inkWidthPixels,
+      );
       canvas.restore();
     }
   }
@@ -271,6 +291,7 @@ class TrajectoryStrokeRenderer {
     );
     final headColor = _inkBrush.colorAt(headProgress);
     final headWidthPixels = _inkBrush.depthWidthAt(
+      visiblePath,
       headProgress,
       inkWidthPixels,
     );

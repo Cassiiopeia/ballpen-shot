@@ -14,7 +14,7 @@ enum TrajectoryLineEnd { round, tapered }
 /// 효과 세기: off 끔, soft 약하게, strong 강하게
 enum TrajectoryEffectLevel { off, soft, strong }
 
-/// 궤적 스타일: 색, 굵기, 질감, 꼬리, 선 끝, 효과, 원근, 잔상
+/// 궤적 스타일: 색, 굵기, 질감, 꼬리, 선 끝, 효과, 원근, 잔상, 지면 페이드, 가장자리
 @immutable
 class TrajectoryStyle {
   const TrajectoryStyle({
@@ -30,6 +30,8 @@ class TrajectoryStyle {
     this.streakLevel = TrajectoryEffectLevel.off,
     this.isFadeOutEnabled = false,
     this.hasBallMarker = false,
+    this.isGroundFadeEnabled = true,
+    this.hasEdge = false,
   });
 
   // 굵기 범위와 기본값 (기준 폭 390에서의 논리 픽셀)
@@ -54,6 +56,8 @@ class TrajectoryStyle {
   static const String _streakLevelKey = 'streakLevel';
   static const String _isFadeOutEnabledKey = 'isFadeOutEnabled';
   static const String _hasBallMarkerKey = 'hasBallMarker';
+  static const String _isGroundFadeEnabledKey = 'isGroundFadeEnabled';
+  static const String _hasEdgeKey = 'hasEdge';
 
   final Color color;
 
@@ -66,13 +70,19 @@ class TrajectoryStyle {
   final TrajectoryEffectLevel glowLevel;
   final TrajectoryEffectLevel shadowLevel;
 
-  // 원근: 멀어질수록(진행할수록) 가늘고 옅어지는 정도
+  // 원근: 멀어질수록(진행할수록) 가늘어지는 정도
   final TrajectoryEffectLevel depthLevel;
 
   // 속도 잔상: 재생 중 머리 뒤 밝은 구간의 길이와 세기
   final TrajectoryEffectLevel streakLevel;
   final bool isFadeOutEnabled;
   final bool hasBallMarker;
+
+  // 지면 페이드: 출발 구간이 경로를 따라 투명 > 불투명 (볼펜·형광펜 질감)
+  final bool isGroundFadeEnabled;
+
+  // 가장자리: 본선 둘레의 얇은 어두운 테두리 (볼펜 질감)
+  final bool hasEdge;
 
   /// 일부 값만 바꾼 사본 (gradientEndColor는 `() => null`로 단색 복원)
   TrajectoryStyle copyWith({
@@ -88,6 +98,8 @@ class TrajectoryStyle {
     TrajectoryEffectLevel? streakLevel,
     bool? isFadeOutEnabled,
     bool? hasBallMarker,
+    bool? isGroundFadeEnabled,
+    bool? hasEdge,
   }) {
     return TrajectoryStyle(
       color: color ?? this.color,
@@ -104,6 +116,8 @@ class TrajectoryStyle {
       streakLevel: streakLevel ?? this.streakLevel,
       isFadeOutEnabled: isFadeOutEnabled ?? this.isFadeOutEnabled,
       hasBallMarker: hasBallMarker ?? this.hasBallMarker,
+      isGroundFadeEnabled: isGroundFadeEnabled ?? this.isGroundFadeEnabled,
+      hasEdge: hasEdge ?? this.hasEdge,
     );
   }
 
@@ -121,9 +135,12 @@ class TrajectoryStyle {
     _streakLevelKey: streakLevel.name,
     _isFadeOutEnabledKey: isFadeOutEnabled,
     _hasBallMarkerKey: hasBallMarker,
+    _isGroundFadeEnabledKey: isGroundFadeEnabled,
+    _hasEdgeKey: hasEdge,
   };
 
   /// JSON > 스타일 (모르는 enum 이름·빠진 값·형이 다른 값은 fallback 값)
+  /// 지면 페이드·가장자리가 없는 옛 저장본: 지면 페이드 켬, 가장자리 끔
   factory TrajectoryStyle.fromJson(Object? json) {
     if (json is! Map) return fallback;
     final Object? colorValue = json[_colorKey];
@@ -131,6 +148,8 @@ class TrajectoryStyle {
     final Object? thicknessValue = json[_thicknessKey];
     final Object? isFadeOutEnabledValue = json[_isFadeOutEnabledKey];
     final Object? hasBallMarkerValue = json[_hasBallMarkerKey];
+    final Object? isGroundFadeEnabledValue = json[_isGroundFadeEnabledKey];
+    final Object? hasEdgeValue = json[_hasEdgeKey];
     return TrajectoryStyle(
       color: colorValue is int ? Color(colorValue) : fallback.color,
       gradientEndColor: gradientEndColorValue is int
@@ -180,6 +199,10 @@ class TrajectoryStyle {
       hasBallMarker: hasBallMarkerValue is bool
           ? hasBallMarkerValue
           : fallback.hasBallMarker,
+      isGroundFadeEnabled: isGroundFadeEnabledValue is bool
+          ? isGroundFadeEnabledValue
+          : fallback.isGroundFadeEnabled,
+      hasEdge: hasEdgeValue is bool ? hasEdgeValue : fallback.hasEdge,
     );
   }
 
@@ -210,7 +233,9 @@ class TrajectoryStyle {
           other.depthLevel == depthLevel &&
           other.streakLevel == streakLevel &&
           other.isFadeOutEnabled == isFadeOutEnabled &&
-          other.hasBallMarker == hasBallMarker;
+          other.hasBallMarker == hasBallMarker &&
+          other.isGroundFadeEnabled == isGroundFadeEnabled &&
+          other.hasEdge == hasEdge;
 
   @override
   int get hashCode => Object.hash(
@@ -226,5 +251,7 @@ class TrajectoryStyle {
     streakLevel,
     isFadeOutEnabled,
     hasBallMarker,
+    isGroundFadeEnabled,
+    hasEdge,
   );
 }

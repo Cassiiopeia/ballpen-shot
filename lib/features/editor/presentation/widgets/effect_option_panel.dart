@@ -9,8 +9,8 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_toggle_
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_option_tile.dart';
 
-/// 효과 패널: 글로우·그림자·원근·잔상(끔 > 약하게 > 강하게 순환), 페이드·공 표식(켬·끔)
-/// 타일 6개는 가로 스크롤, 다음 타일이 걸쳐 보이게 배치
+/// 효과 패널: 글로우·그림자·원근·잔상(끔 > 약하게 > 강하게 순환), 가장자리·지면 페이드·페이드·공 표식(켬·끔)
+/// 타일 8개는 가로 스크롤, 다음 타일이 걸쳐 보이게 배치
 class EffectOptionPanel extends StatelessWidget {
   const EffectOptionPanel({super.key});
 
@@ -18,6 +18,8 @@ class EffectOptionPanel extends StatelessWidget {
   static const String _shadowLabel = '그림자';
   static const String _depthLabel = '원근';
   static const String _streakLabel = '잔상';
+  static const String _edgeLabel = '가장자리';
+  static const String _groundFadeLabel = '지면 페이드';
   static const String _fadeOutLabel = '페이드';
   static const String _ballMarkerLabel = '공 표식';
 
@@ -56,8 +58,23 @@ class EffectOptionPanel extends StatelessWidget {
               style.copyWith(streakLevel: level),
         ),
         _EffectToggleTile(
+          label: _edgeLabel,
+          icon: Icons.border_style_rounded,
+          isEnabledOf: (TrajectoryStyle style) => style.hasEdge,
+          withEnabled: (TrajectoryStyle style, bool isEnabled) =>
+              style.copyWith(hasEdge: isEnabled),
+        ),
+        _EffectToggleTile(
+          label: _groundFadeLabel,
+          icon: Icons.gradient_rounded,
+          isEnabledOf: (TrajectoryStyle style) => style.isGroundFadeEnabled,
+          withEnabled: (TrajectoryStyle style, bool isEnabled) =>
+              style.copyWith(isGroundFadeEnabled: isEnabled),
+        ),
+        _EffectToggleTile(
           label: _fadeOutLabel,
           icon: Icons.blur_linear_rounded,
+          enabledValueLabel: TrajectoryStyleOptions.fadeOutEnabledLabel,
           isEnabledOf: (TrajectoryStyle style) => style.isFadeOutEnabled,
           withEnabled: (TrajectoryStyle style, bool isEnabled) =>
               style.copyWith(isFadeOutEnabled: isEnabled),
@@ -123,10 +140,12 @@ class _EffectToggleTile extends ConsumerWidget {
     required this.icon,
     required this.isEnabledOf,
     required this.withEnabled,
+    this.enabledValueLabel = TrajectoryStyleOptions.onLabel,
   });
 
   final String label;
   final IconData icon;
+  final String enabledValueLabel;
   // 스타일 > 이 타일의 켬·끔
   final bool Function(TrajectoryStyle style) isEnabledOf;
   // (스타일, 새 켬·끔) > 켬·끔을 바꾼 스타일
@@ -142,6 +161,7 @@ class _EffectToggleTile extends ConsumerWidget {
       label: label,
       icon: icon,
       isEnabled: isEnabled,
+      enabledValueLabel: enabledValueLabel,
       onPressed: () => ref
           .read(editorProvider.notifier)
           .updateStyle(
