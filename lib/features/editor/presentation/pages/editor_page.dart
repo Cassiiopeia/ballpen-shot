@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:video_player/video_player.dart';
+
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/video_editor_playback.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_layout.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+
+/// 편집 화면: 영상 위 궤적 편집, 완료 시 샷 저장, 컨트롤러·시계 소유와 정리
+/// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
+class EditorPage extends ConsumerStatefulWidget {
+  const EditorPage({super.key, required this.controller});
+
+  // initialize가 끝난 컨트롤러 (이 화면이 dispose)
+  final VideoPlayerController controller;
+
+  @override
+  ConsumerState<EditorPage> createState() => _EditorPageState();
+}
+
+class _EditorPageState extends ConsumerState<EditorPage>
+    with SingleTickerProviderStateMixin {
+  static const String _closeConfirmTitle = '편집을 닫을까요?';
+  static const String _closeConfirmLabel = '닫기';
+  static const String _keepEditingLabel = '계속 편집';
+  static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
+  static const String _retrySaveLabel = '다시 시도';
+  static const String _cancelLabel = '취소';
+
+  late final VideoEditorPlayback _playback;
+  bool _isSavingShot = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _playback = VideoEditorPlayback(
+      controller: widget.controller,
+      tickerProvider: this,
+    );
+  }
+
+  @override
+  void dispose() {
+    _playback.dispose();
+    widget.controller.dispose();
+    super.dispose();
+  }
+
+  /// 완료: 샷 저장(새 샷 또는 갱신) > 보관함으로 복귀, 실패 시 다시 시도 확인
+  Future<void> _onDonePressed() async {
+    if (_isSavingShot) return;
+    setState(() => _isSavingShot = true);
+    final bool isSaved = await _saveShot();
+    if (!mounted) return;
+    setState(() => _isSavingShot = false);
+    if (isSaved) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final bool shouldRetry = await showBsConfirmDialog(
+      context: context,
+      title: _saveFailedTitle,
+      confirmLabel: _retrySaveLabel,
+      cancelLabel: _cancelLabel,
+    );
+    if (shouldRetry && mounted) await _onDonePressed();
+  }
+
+  Future<bool> _saveShot() async {
+    final EditorSession session = ref.read(editorSessionProvider);
+    final ShotContent content = ref.read(editorProvider).currentContent;
+    try {
+      await ref
+          .read(shotLibraryProvider.notifier)
+          .saveShot(
+            shotId: session.shotId,
+            sourceVideoPath: session.sourceVideoPath,
+            videoAspectRatio: widget.controller.value.aspectRatio,
+            content: content,
+          );
+      return true;
+    } catch (error) {
+      debugPrint('[shot library] save failed : $error');
+      return false;
+    }
+  }
+
+  /// 닫기: 저장 안 한 변경이 있으면 확인 후 닫음
+  Future<void> _onClosePressed() async {
+    if (_isSavingShot) return;
+    final bool hasUnsavedChanges = ref.read(editorProvider).hasUnsavedChanges;
+    if (hasUnsavedChanges) {
+      final bool isCloseConfirmed = await showBsConfirmDialog(
+        context: context,
+        title: _closeConfirmTitle,
+        confirmLabel: _closeConfirmLabel,
+        cancelLabel: _keepEditingLabel,
+      );
+      if (!isCloseConfirmed || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<double>(
+      editorProvider.select((EditorState state) => state.playbackSpeed),
+      (_, double playbackSpeed) => _playback.setPlaybackSpeed(playbackSpeed),
+    );
+    final bool hasUnsavedChanges = ref.watch(
+      editorProvider.select((EditorState state) => state.hasUnsavedChanges),
+    );
+    final bool isShotLibrarySupported = ref.watch(
+      isShotLibrarySupportedProvider,
+    );
+    return PopScope(
+      canPop: !hasUnsavedChanges && !_isSavingShot,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (!didPop) _onClosePressed();
+      },
+      child: Scaffold(
+        backgroundColor: BsColors.background,
+        body: EditorScreenLayout(
+          playback: _playback,
+          video: VideoPlayer(widget.controller),
+          videoAspectRatio: widget.controller.value.aspectRatio,
+          onClosePressed: _onClosePressed,
+          onDonePressed: isShotLibrarySupported ? _onDonePressed : null,
+          isSavingShot: _isSavingShot,
+        ),
+      ),
+    );
+  }
+}

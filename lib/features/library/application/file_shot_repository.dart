@@ -1,0 +1,238 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
+import 'package:ballpen_shot/features/library/application/shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+
+/// 파일 저장소: 문서 폴더 아래 shots/ 에 영상 사본·미리보기·색인 보관
+/// 모든 작업은 한 줄로 세워 순서대로 실행
+class FileShotRepository implements ShotRepository {
+  FileShotRepository({
+    required Future<Directory> Function() resolveDocumentsDirectory,
+    required ShotThumbnailExtractor thumbnailExtractor,
+    DateTime Function() readNow = DateTime.now,
+  }) : _resolveDocumentsDirectory = resolveDocumentsDirectory,
+       _thumbnailExtractor = thumbnailExtractor,
+       _readNow = readNow;
+
+  // 저장 폴더: {문서 폴더}/shots
+  static const String shotsDirectoryName = 'shots';
+  // 색인: {문서 폴더}/shots/index.json
+  static const String indexFileName = 'index.json';
+  // 미리보기: shots/{id}.jpg
+  static const String thumbnailFileExtension = 'jpg';
+  // 확장자를 알 수 없는 영상에 쓰는 확장자
+  static const String fallbackVideoFileExtension = 'mp4';
+  static const int _maximumVideoFileExtensionLength = 5;
+  static const String _shotIdPrefix = 'shot';
+  // id 끝 난수 범위 (16진수 4자리)
+  static const int _shotIdRandomRange = 0x10000;
+
+  final Future<Directory> Function() _resolveDocumentsDirectory;
+  final ShotThumbnailExtractor _thumbnailExtractor;
+  final DateTime Function() _readNow;
+  final Random _random = Random();
+
+  String? _storageRootPath;
+  ShotIndexFile? _indexFile;
+  ShotLibraryIndex _index = ShotLibraryIndex.empty;
+  Future<void> _lastOperation = Future<void>.value();
+
+  @override
+  String? get storageRootPath => _storageRootPath;
+
+  @override
+  Future<ShotLibraryIndex> loadIndex() => _runInOrder(() async => _index);
+
+  @override
+  Future<ShotLibraryIndex> createShot({
+    required String sourceVideoPath,
+    required double videoAspectRatio,
+    required ShotContent content,
+  }) {
+    return _runInOrder(() async {
+      final DateTime now = _readNow();
+      final String shotId = _createShotId(now);
+      final String videoRelativePath =
+          '$shotsDirectoryName/$shotId.${_readVideoFileExtension(sourceVideoPath)}';
+      final String thumbnailRelativePath =
+          '$shotsDirectoryName/$shotId.$thumbnailFileExtension';
+
+      // 영상 복사 > 미리보기 추출 (실패 허용)
+      await File(sourceVideoPath).copy(_toAbsolutePath(videoRelativePath));
+      final bool hasThumbnail = await _extractThumbnail(
+        _toAbsolutePath(videoRelativePath),
+        _toAbsolutePath(thumbnailRelativePath),
+      );
+      final Shot shot = Shot(
+        id: shotId,
+        videoRelativePath: videoRelativePath,
+        thumbnailRelativePath: hasThumbnail ? thumbnailRelativePath : null,
+        videoAspectRatio: videoAspectRatio,
+        content: content,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      // 색인 기록 실패 시 복사한 파일 정리
+      try {
+        return await _replaceIndex(_index.withShotAdded(shot));
+      } catch (_) {
+        await _deleteShotFiles(shot);
+        rethrow;
+      }
+    });
+  }
+
+  @override
+  Future<ShotLibraryIndex> updateShotContent(
+    String shotId,
+    ShotContent content,
+  ) {
+    return _runInOrder(
+      () => _replaceIndex(
+        _index.withShotReplaced(
+          _requireShot(
+            shotId,
+          ).copyWith(content: content, updatedAt: _readNow()),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<ShotLibraryIndex> setFavorite(
+    String shotId, {
+    required bool isFavorite,
+  }) {
+    return _runInOrder(
+      () => _replaceIndex(
+        _index.withShotReplaced(
+          _requireShot(shotId).copyWith(isFavorite: isFavorite),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) {
+    return _runInOrder(() async {
+      final List<Shot> deletedShots = <Shot>[
+        for (final Shot shot in _index.shots)
+          if (shotIds.contains(shot.id)) shot,
+      ];
+      // 색인 먼저 교체 (파일 삭제가 실패해도 보관함에는 남지 않음)
+      final ShotLibraryIndex nextIndex = await _replaceIndex(
+        _index.withoutShots(shotIds),
+      );
+      for (final Shot shot in deletedShots) {
+        await _deleteShotFiles(shot);
+      }
+      return nextIndex;
+    });
+  }
+
+  @override
+  Future<ShotLibraryIndex> saveDefaultStyle(TrajectoryStyle style) {
+    return _runInOrder(() => _replaceIndex(_index.withDefaultStyle(style)));
+  }
+
+  /// 앞선 작업이 끝난 뒤 실행 (앞선 작업의 실패는 이어받지 않음)
+  Future<T> _runInOrder<T>(Future<T> Function() operation) {
+    final Future<T> operationResult = _lastOperation.then((_) async {
+      await _ensureLoaded();
+      return operation();
+    });
+    _lastOperation = operationResult.then<void>((_) {}, onError: (_) {});
+    return operationResult;
+  }
+
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기
+  Future<void> _ensureLoaded() async {
+    if (_indexFile != null) return;
+    final Directory documentsDirectory = await _resolveDocumentsDirectory();
+    final Directory shotsDirectory = Directory(
+      '${documentsDirectory.path}/$shotsDirectoryName',
+    );
+    await shotsDirectory.create(recursive: true);
+    final ShotIndexFile indexFile = ShotIndexFile(
+      '${shotsDirectory.path}/$indexFileName',
+    );
+    _index = await indexFile.read();
+    _storageRootPath = documentsDirectory.path;
+    _indexFile = indexFile;
+  }
+
+  /// 색인 파일 교체 성공 후에만 메모리 색인 갱신
+  Future<ShotLibraryIndex> _replaceIndex(ShotLibraryIndex nextIndex) async {
+    await _indexFile!.write(nextIndex);
+    return _index = nextIndex;
+  }
+
+  Shot _requireShot(String shotId) {
+    final Shot? shot = _index.findShot(shotId);
+    if (shot == null) throw StateError('shot not found : $shotId');
+    return shot;
+  }
+
+  Future<bool> _extractThumbnail(String videoPath, String thumbnailPath) async {
+    try {
+      final bool isExtracted = await _thumbnailExtractor.extractThumbnail(
+        videoPath: videoPath,
+        thumbnailPath: thumbnailPath,
+      );
+      return isExtracted && await File(thumbnailPath).exists();
+    } catch (error) {
+      debugPrint('[shot library] thumbnail extract failed : $error');
+      return false;
+    }
+  }
+
+  /// 영상 사본·미리보기 삭제 (이미 없거나 지울 수 없어도 계속)
+  Future<void> _deleteShotFiles(Shot shot) async {
+    final List<String> relativePaths = <String>[
+      shot.videoRelativePath,
+      ?shot.thumbnailRelativePath,
+    ];
+    for (final String relativePath in relativePaths) {
+      try {
+        final File file = File(_toAbsolutePath(relativePath));
+        if (await file.exists()) await file.delete();
+      } on FileSystemException catch (error) {
+        debugPrint('[shot library] file delete failed : ${error.message}');
+      }
+    }
+  }
+
+  String _toAbsolutePath(String relativePath) =>
+      '$_storageRootPath/$relativePath';
+
+  /// 예: shot_1764650000000000_3fa9
+  String _createShotId(DateTime now) {
+    final String randomSuffix = _random
+        .nextInt(_shotIdRandomRange)
+        .toRadixString(16)
+        .padLeft(4, '0');
+    return '${_shotIdPrefix}_${now.microsecondsSinceEpoch}_$randomSuffix';
+  }
+
+  /// 원본 경로 > 소문자 확장자 (영숫자 5자 이내가 아니면 mp4)
+  String _readVideoFileExtension(String sourceVideoPath) {
+    final String fileName = sourceVideoPath.split(RegExp(r'[/\\]')).last;
+    final int dotPosition = fileName.lastIndexOf('.');
+    if (dotPosition <= 0) return fallbackVideoFileExtension;
+    final String extension = fileName.substring(dotPosition + 1).toLowerCase();
+    final bool isSafeExtension =
+        extension.isNotEmpty &&
+        extension.length <= _maximumVideoFileExtensionLength &&
+        RegExp(r'^[a-z0-9]+$').hasMatch(extension);
+    return isSafeExtension ? extension : fallbackVideoFileExtension;
+  }
+}
