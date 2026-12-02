@@ -16,6 +16,7 @@ import 'launch_motion_fitter.dart';
 import 'launch_track_linker.dart';
 import 'moving_blob_detector.dart';
 import 'rest_ball.dart';
+import 'rest_object_evidence.dart';
 import 'slow_motion_judge.dart';
 import 'trajectory_draft_builder.dart';
 import 'trajectory_sanity_checker.dart';
@@ -115,7 +116,8 @@ abstract final class DenseAnalyzer {
     );
     final _LaunchJudgement launch = _judgeLaunch(
       motion,
-      track.length,
+      track,
+      restBall,
       departure.isAbrupt,
       settings,
     );
@@ -156,6 +158,7 @@ abstract final class DenseAnalyzer {
       backspinRpm: launch.condition?.backspinRpm,
       clubCategory: launch.condition?.clubCategory,
       trajectorySanity: trajectory.sanity,
+      launchRejectionReason: launch.rejectionReason,
     );
   }
 
@@ -183,20 +186,33 @@ abstract final class DenseAnalyzer {
   /// 속도 검사: 실시간 샷 속도이거나 슬로모션 배율로 설명되는 속도여야 발사로 인정 > 발사면 조건 추정
   static _LaunchJudgement _judgeLaunch(
     LaunchMotion? motion,
-    int trackPointCount,
+    List<LaunchTrackPoint> track,
+    RestBall restBall,
     bool isAbrupt,
     AnalysisSettings settings,
   ) {
+    final int trackPointCount = track.length;
     final SlowMotionJudgement judgement = motion == null
         ? (timeScale: null, isSuspected: false)
         : SlowMotionJudge.judge(motion.speedMetersPerSecond);
     final double? timeScale = judgement.timeScale;
+    // 첫 덩어리가 공 크기가 아니면 정지 물체가 공이 아님 (신발·장갑·구름 가장자리)
+    final bool isBallSized = RestObjectEvidence.isFirstBlobBallSized(
+      track,
+      restBall,
+    );
     final double trackScore = ImpactConfidenceScorer.scoreTrack(
       trackPointCount: trackPointCount,
       isAbrupt: isAbrupt,
-      isFastEnough: timeScale != null,
+      isFastEnough: timeScale != null && isBallSized,
       settings: settings,
     );
+    final String? rejectionReason =
+        trackPointCount >= AnalysisSettings.minimumTrackPointCount &&
+            !isBallSized
+        ? 'first blob ${RestObjectEvidence.measureFirstBlobAreaRatio(track, restBall).toStringAsFixed(2)}x of rest object area'
+              ' (min ${RestObjectEvidence.minimumFirstBlobAreaRatio})'
+        : null;
     final bool isLaunch = trackScore > 0;
     final LaunchCondition? condition = isLaunch && motion != null
         ? LaunchConditionEstimator.estimate(
@@ -210,6 +226,7 @@ abstract final class DenseAnalyzer {
       trackScore: trackScore,
       isLaunch: isLaunch,
       condition: condition,
+      rejectionReason: rejectionReason,
     );
   }
 
@@ -404,12 +421,14 @@ class _LaunchJudgement {
     required this.trackScore,
     required this.isLaunch,
     required this.condition,
+    required this.rejectionReason,
   });
 
   final SlowMotionJudgement judgement;
   final double trackScore;
   final bool isLaunch;
   final LaunchCondition? condition;
+  final String? rejectionReason;
 }
 
 /// 화면 비율 좌표 궤적: 공 위치, 관측 점, 건전성 검사 결과 (발사 아니면 null)

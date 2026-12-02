@@ -96,6 +96,8 @@ void _printCandidates(AutoTrackResult result, List<double> truthSeconds) {
         ' kind=${candidate.kind.name}'
         ' launchPoints=${candidate.launchPoints.length}'
         ' click=${candidate.clickScore.toStringAsFixed(2)}'
+        ' rest=(${candidate.points.first.position.dx.toStringAsFixed(3)},${candidate.points.first.position.dy.toStringAsFixed(3)})'
+        ' screen=${candidate.screenSpeedDiametersPerSecond.round()}d/s'
         ' speed=${candidate.launchSpeedMetersPerSecond?.toStringAsFixed(1)}m/s',
       );
     }

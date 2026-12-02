@@ -7,7 +7,9 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart
 import 'package:ballpen_shot/features/auto_track/domain/launch_condition_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
+import 'package:ballpen_shot/features/auto_track/domain/launch_track_linker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball.dart';
+import 'package:ballpen_shot/features/auto_track/domain/rest_object_evidence.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_prior_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/slow_motion_judge.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -311,6 +313,47 @@ void main() {
         6,
       );
       expect(RestBallPriorScorer.medianDiameter(const <RestBall>[]), 0);
+    });
+  });
+
+  group('RestObjectEvidence', () {
+    const RestBall restBall = RestBall(
+      centerX: 100,
+      centerY: 100,
+      diameter: 6,
+      firstCoarseIndex: 0,
+      endCoarseIndex: 10,
+    );
+    LaunchTrackPoint point(int area) => LaunchTrackPoint(
+      frameIndex: 1,
+      centerX: 130,
+      centerY: 90,
+      alongDistance: 30,
+      sideDistance: 0,
+      area: area,
+    );
+
+    test('첫 덩어리가 공 면적 이상이면 공, 훨씬 작으면 공이 아닌 물체', () {
+      // 지름 6px 공 면적 약 28px
+      expect(
+        RestObjectEvidence.isFirstBlobBallSized(<LaunchTrackPoint>[
+          point(50),
+        ], restBall),
+        isTrue,
+      );
+      expect(
+        RestObjectEvidence.isFirstBlobBallSized(<LaunchTrackPoint>[
+          point(10),
+        ], restBall),
+        isFalse,
+      );
+      expect(
+        RestObjectEvidence.isFirstBlobBallSized(
+          const <LaunchTrackPoint>[],
+          restBall,
+        ),
+        isFalse,
+      );
     });
   });
 

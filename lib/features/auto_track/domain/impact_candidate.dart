@@ -29,6 +29,7 @@ class ImpactCandidate {
     this.backspinRpm,
     this.clubCategory,
     this.trajectorySanity,
+    this.launchRejectionReason,
   });
 
   final double timeSeconds;
@@ -53,4 +54,6 @@ class ImpactCandidate {
   final ClubCategory? clubCategory;
   // 궤적 초안 건전성 검사 결과 (초안을 만들지 않았으면 null)
   final TrajectorySanityReport? trajectorySanity;
+  // 궤적이 있어도 발사로 보지 않은 사유 (없으면 null)
+  final String? launchRejectionReason;
 }

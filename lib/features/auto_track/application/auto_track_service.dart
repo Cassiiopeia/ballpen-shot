@@ -529,6 +529,7 @@ class AutoTrackService {
       ' confidence=${candidate.confidence.toStringAsFixed(2)}'
       ' click=${candidate.clickScore.toStringAsFixed(2)}'
       ' meaningfulSound=${candidate.hasMeaningfulSoundCandidate}'
+      '${candidate.launchRejectionReason == null ? '' : ' rejectedLaunch=${candidate.launchRejectionReason}'}'
       ' > $decision',
     );
   }
