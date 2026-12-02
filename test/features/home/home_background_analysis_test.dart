@@ -105,7 +105,7 @@ void main() {
         expect(_readBadgeLabel(tester, 'shot_waiting'), '대기');
         expect(_readBadgeLabel(tester, 'shot_not_found'), '못 찾음');
         expect(_readBadgeLabel(tester, 'shot_failed'), '분석 실패');
-        expect(_readBadgeLabel(tester, 'shot_possibles'), '후보 2');
+        expect(_readBadgeLabel(tester, 'shot_possibles'), '후보 2개');
         expect(_readBadgeLabel(tester, 'shot_pending_flights'), '적용 대기');
         expect(
           find.descendant(

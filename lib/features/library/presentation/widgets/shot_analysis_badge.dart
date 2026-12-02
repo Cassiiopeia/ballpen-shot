@@ -21,7 +21,7 @@ class ShotAnalysisBadge extends ConsumerWidget {
   static const String _pendingFlightsLabel = '적용 대기';
 
   static String _formatPossibleLabel(int possibleShotCount) =>
-      '후보 $possibleShotCount';
+      '후보 $possibleShotCount개';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,7 +71,7 @@ class ShotAnalysisBadge extends ConsumerWidget {
       return const BsTileBadge(
         key: ValueKey<String>('pendingFlights'),
         label: _pendingFlightsLabel,
-        icon: Icons.auto_awesome_rounded,
+        icon: Icons.auto_fix_high_rounded,
       );
     }
     if (analysis.confirmedShotCount > 0) return null;

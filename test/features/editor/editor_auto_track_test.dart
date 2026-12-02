@@ -189,7 +189,7 @@ void main() {
     // 상황 ④: 안내 문구 + 궤적 만들기, 상단 알림은 후보 장면 수
     expect(find.text('이 장면에서 공이 출발한 것 같아요'), findsOneWidget);
     expect(find.text('궤적 만들기'), findsOneWidget);
-    expect(find.text('후보 장면 1곳'), findsOneWidget);
+    expect(find.text('후보 1개'), findsOneWidget);
 
     await tester.tap(find.text('궤적 만들기'));
     await tester.pumpAndSettle();

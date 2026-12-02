@@ -16,7 +16,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 타구 선택 동작 줄: 이름("타구 2 · 0:13") > 삭제, 자동으로 되돌리기(자동 감지 타구일 때만), 이 타구로 이동
+/// 타구 선택 동작 줄: 이름("타구 2 · 0:13") > 삭제, 자동 결과로 복원(자동 감지 타구일 때만), 이 타구로 이동
 /// 타구가 둘 이상이면 이름을 눌러 타구 목록에서 고름
 class EditorFlightActionRow extends ConsumerWidget {
   const EditorFlightActionRow({super.key, required this.playback});
@@ -24,7 +24,7 @@ class EditorFlightActionRow extends ConsumerWidget {
   final EditorPlayback playback;
 
   static const String removeLabel = '삭제';
-  static const String restoreAutoLabel = '자동으로 되돌리기';
+  static const String restoreAutoLabel = '자동 결과로 복원';
   static const String moveToFlightLabel = '이 타구로 이동';
 
   @override

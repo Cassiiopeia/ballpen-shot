@@ -9,13 +9,14 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 영상 아래쪽 알림 알약: "타구 2를 지웠어요 · 되돌리기", 처음 한 번 안내 문구
+/// 영상 아래쪽 알림 알약: "타구 2를 삭제했어요 · 되돌리기", 처음 한 번 안내 문구
 /// 알림이 바뀌면 페이드, 없으면 자리 차지 없음
 class EditorNoticeToast extends ConsumerWidget {
   const EditorNoticeToast({super.key});
 
-  static const String undoLabel = '되돌리기';
+  static const String undoLabel = BsLabels.undo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

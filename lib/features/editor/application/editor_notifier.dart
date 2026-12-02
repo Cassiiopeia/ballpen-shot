@@ -27,7 +27,7 @@ class EditorNotifier extends Notifier<EditorState> {
   final EditorUndoHistory<EditorEditSnapshot> _undoHistory =
       EditorUndoHistory<EditorEditSnapshot>(maximumDepth: maximumUndoDepth);
 
-  /// 자동 감지 타구의 원래 모습 ("자동으로 되돌리기" 기준)
+  /// 자동 감지 타구의 원래 모습 ("자동 결과로 복원" 기준)
   final AutoFlightBaseline autoBaseline = AutoFlightBaseline();
 
   @override

@@ -32,7 +32,7 @@ class EditorTopBar extends ConsumerWidget {
   final VoidCallback? onDonePressed;
   final bool isSavingShot;
 
-  static const String _undoLabel = '되돌리기';
+  static const String _undoLabel = BsLabels.undo;
   static const String _redoLabel = '다시 실행';
   static const String _resetZoomLabel = '원래 크기';
   static const String _doneLabel = '완료';
