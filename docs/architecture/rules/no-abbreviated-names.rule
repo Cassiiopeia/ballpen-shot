@@ -1,0 +1,4 @@
+description=약어 식별자 금지 (btn, idx, cnt, mgr, svc 는 풀어 쓴다)
+paths=lib/
+extensions=.dart
+pattern=\b(?:btn|idx|cnt|mgr|svc)[A-Z]|\b[a-z]+(?:Btn|Idx|Cnt|Mgr|Svc)\b|\b(?:final|var|int|double|String|bool)\s+(?:btn|idx|cnt|mgr|svc)\b
