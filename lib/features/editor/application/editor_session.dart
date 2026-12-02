@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auto_track/application/auto_track_result.dart';
 import '../../library/domain/shot.dart';
 import '../../library/domain/shot_content.dart';
+import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
+import 'editor_analysis_link.dart';
 
 /// 지금 편집하는 대상. 편집 화면을 열기 전에 open으로 지정
 final editorSessionProvider =
@@ -22,6 +24,8 @@ class EditorSession {
     required this.analysisVideoPath,
     required this.content,
     this.analysisResult,
+    this.analysisLink,
+    this.pendingFlights = const <BallFlight>[],
   });
 
   /// 새 영상: 기본 스타일로 시작 (지정한 적 없으면 첫 프리셋)
@@ -44,13 +48,19 @@ class EditorSession {
     );
   }
 
-  /// 저장된 샷 이어서 편집
-  factory EditorSession.savedShot(Shot shot, {String? savedVideoPath}) {
+  /// 저장된 샷 이어서 편집 (analysisLink가 있으면 화면 밖에서 도는 그 샷의 분석을 따라감)
+  factory EditorSession.savedShot(
+    Shot shot, {
+    String? savedVideoPath,
+    EditorAnalysisLink? analysisLink,
+  }) {
     return EditorSession._(
       shotId: shot.id,
       sourceVideoPath: null,
       analysisVideoPath: savedVideoPath,
       content: shot.content,
+      analysisLink: analysisLink,
+      pendingFlights: shot.analysis?.pendingFlights ?? const <BallFlight>[],
     );
   }
 
@@ -66,6 +76,12 @@ class EditorSession {
 
   /// 이미 끝난 자동 감지 결과 (없으면 편집기가 열릴 때 분석)
   final AutoTrackResult? analysisResult;
+
+  /// 화면 밖 분석 연결 (분석 대기열을 쓰지 않는 편집은 null)
+  final EditorAnalysisLink? analysisLink;
+
+  /// 저장된 샷의 적용 대기 타구 (편집기가 적용 여부를 물음)
+  final List<BallFlight> pendingFlights;
 
   /// 스타일이 그대로인 프리셋의 id (없으면 null)
   static String? _findPresetId(TrajectoryStyle style) {

@@ -16,6 +16,7 @@ class AnalysisJob {
   const AnalysisJob({
     required this.id,
     required this.videoPath,
+    this.shotId,
     this.status = AnalysisJobStatus.waiting,
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
@@ -25,6 +26,8 @@ class AnalysisJob {
 
   final int id;
   final String videoPath;
+  // 결과를 받을 샷의 id (샷으로 저장하지 못한 영상은 null > 분석 현황 패널에 표시)
+  final String? shotId;
   final AnalysisJobStatus status;
   // 분석 중일 때의 세부 단계와 진행률(0..1)
   final AutoTrackStage stage;
@@ -65,6 +68,7 @@ class AnalysisJob {
     return AnalysisJob(
       id: id,
       videoPath: videoPath,
+      shotId: shotId,
       status: status ?? this.status,
       stage: stage ?? this.stage,
       progress: progress ?? this.progress,

@@ -1,5 +1,6 @@
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -29,6 +30,7 @@ class MemoryShotRepository implements ShotRepository {
     required String sourceVideoPath,
     required double videoAspectRatio,
     required ShotContent content,
+    ShotAnalysis? analysis,
   }) async {
     final DateTime now = _readNow();
     _createdShotCount++;
@@ -37,6 +39,7 @@ class MemoryShotRepository implements ShotRepository {
       videoRelativePath: sourceVideoPath,
       videoAspectRatio: videoAspectRatio,
       content: content,
+      analysis: analysis,
       createdAt: now,
       updatedAt: now,
     );
@@ -44,12 +47,9 @@ class MemoryShotRepository implements ShotRepository {
   }
 
   @override
-  Future<ShotLibraryIndex> updateShotContent(
-    String shotId,
-    ShotContent content,
-  ) async {
+  Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change) async {
     return _index = _index.withShotReplaced(
-      _requireShot(shotId).copyWith(content: content, updatedAt: _readNow()),
+      change(_requireShot(shotId), _readNow()),
     );
   }
 

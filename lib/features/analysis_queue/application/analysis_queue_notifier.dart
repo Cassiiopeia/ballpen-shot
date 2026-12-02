@@ -51,6 +51,52 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     unawaited(_startNextJob());
   }
 
+  /// 자동 분석을 쓸 수 있는 환경인지
+  bool get isAnalysisSupported => ref.read(isAutoTrackSupportedProvider);
+
+  /// 샷의 영상 하나 추가 (그 샷의 이전 작업은 뺌), shouldRunNext면 대기 줄 맨 앞
+  void enqueueForShot({
+    required String shotId,
+    required String videoPath,
+    bool shouldRunNext = false,
+  }) {
+    if (!isAnalysisSupported) return;
+    removeShotJobs(<String>{shotId});
+    final AnalysisJob job = AnalysisJob(
+      id: _nextJobId++,
+      videoPath: videoPath,
+      shotId: shotId,
+    );
+    final int firstWaitingPosition = state.indexWhere(
+      (AnalysisJob queuedJob) => queuedJob.status == AnalysisJobStatus.waiting,
+    );
+    final int insertPosition = shouldRunNext && firstWaitingPosition >= 0
+        ? firstWaitingPosition
+        : state.length;
+    state = <AnalysisJob>[
+      ...state.sublist(0, insertPosition),
+      job,
+      ...state.sublist(insertPosition),
+    ];
+    AppLogger.info(
+      _logTag,
+      'enqueued for shot : job=${job.id} total=${state.length}',
+    );
+    unawaited(_startNextJob());
+  }
+
+  /// 샷들의 작업 빼기 (분석 중이면 취소하고 다음 영상으로 넘어감)
+  void removeShotJobs(Set<String> shotIds) {
+    for (final AnalysisJob job in List<AnalysisJob>.of(state)) {
+      if (!shotIds.contains(job.shotId)) continue;
+      if (job.isActive) {
+        cancel(job.id);
+      } else {
+        _removeJob(job.id);
+      }
+    }
+  }
+
   /// 분석 중이면 취소, 대기 중이면 빼기 (취소하면 다음 영상으로 넘어감)
   void cancel(int jobId) {
     final AnalysisJob? job = _findJob(jobId);
@@ -73,11 +119,11 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     _removeJob(jobId);
   }
 
-  /// 끝난·실패한 영상 모두 지우기
+  /// 끝난·실패한 영상 모두 지우기 (샷에 묶인 작업은 그대로)
   void dismissAllFinished() {
     state = <AnalysisJob>[
       for (final AnalysisJob job in state)
-        if (job.isActive) job,
+        if (job.isActive || job.shotId != null) job,
     ];
   }
 

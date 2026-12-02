@@ -2,6 +2,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -22,6 +23,9 @@ class _FakeMultiplePicker extends SwingVideoPicker {
   @override
   Future<SwingVideoPickResult> pickAndOpen() async =>
       SwingVideoPickResult.multiple(videoPaths);
+
+  @override
+  Future<double?> readVideoAspectRatio(String videoFilePath) async => 9 / 16;
 }
 
 const List<String> _threeVideoPaths = <String>[
@@ -30,6 +34,7 @@ const List<String> _threeVideoPaths = <String>[
   '/cache/three.mp4',
 ];
 
+/// 샷으로 저장하지 못하는 환경에서 영상 3개를 고름 (분석 현황 패널이 맡는 경우)
 Future<void> _pickThreeVideos(
   WidgetTester tester,
   QueueFakeAutoTrackService service, {
@@ -39,7 +44,9 @@ Future<void> _pickThreeVideos(
   await pumpHomePage(
     tester,
     screenSize: screenSize,
-    savedShots: savedShots,
+    repository: CreateFailingShotRepository(
+      initialIndex: ShotLibraryIndex(shots: savedShots),
+    ),
     videoPicker: const _FakeMultiplePicker(_threeVideoPaths),
     extraOverrides: createQueueOverrides(service),
   );
@@ -49,7 +56,7 @@ Future<void> _pickThreeVideos(
 }
 
 void main() {
-  testWidgets('여러 영상을 고르면 편집기로 가지 않고 분석 현황에 줄을 세움', (
+  testWidgets('샷으로 저장하지 못한 영상들은 편집기로 가지 않고 분석 현황에 줄을 세움', (
     WidgetTester tester,
   ) async {
     final QueueFakeAutoTrackService service = QueueFakeAutoTrackService();
