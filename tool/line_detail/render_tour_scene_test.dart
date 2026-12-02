@@ -85,6 +85,28 @@ const List<List<(int, Offset)>> _curvedShots = <List<(int, Offset)>>[
   ],
 ];
 
+// 포물선 장면 (#82): 수직에 가깝게 올라 정점에서 내려오는 궤적, 좌우로 휘며 내려오는 궤적
+const List<List<(int, Offset)>> _apexShots = <List<(int, Offset)>>[
+  <(int, Offset)>[
+    (0, Offset(0.40, 0.90)),
+    (400, Offset(0.43, 0.55)),
+    (900, Offset(0.46, 0.28)),
+    (1400, Offset(0.49, 0.18)),
+    (1900, Offset(0.52, 0.26)),
+    (2400, Offset(0.55, 0.52)),
+    (2800, Offset(0.57, 0.80)),
+  ],
+  <(int, Offset)>[
+    (0, Offset(0.62, 0.90)),
+    (400, Offset(0.55, 0.56)),
+    (900, Offset(0.44, 0.32)),
+    (1400, Offset(0.33, 0.22)),
+    (1900, Offset(0.22, 0.30)),
+    (2400, Offset(0.14, 0.52)),
+    (2800, Offset(0.08, 0.78)),
+  ],
+];
+
 TrajectoryCurve _toCurve(List<(int, Offset)> shotPoints) =>
     TrajectoryCurve.fromPoints(<TrajectoryPoint>[
       for (final (int milliseconds, Offset position) in shotPoints)
@@ -177,5 +199,13 @@ void main() {
       );
     }
     await _renderScene(tester, '${_presetId}_curved_stacked.png', _curvedShots);
+    // 포물선 장면 (#82): 궤적별 단독(측정용)
+    for (var index = 0; index < _apexShots.length; index++) {
+      await _renderScene(
+        tester,
+        '${_presetId}_apex_$index.png',
+        <List<(int, Offset)>>[_apexShots[index]],
+      );
+    }
   });
 }
