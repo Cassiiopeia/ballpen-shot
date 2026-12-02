@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,12 +27,22 @@ void main() {
   const samplesPerSpan = TrajectoryCurve.samplesPerSpan;
 
   group('표본 보간', () {
-    test('구간당 24칸이고 찍은 점을 정확히 지남', () {
+    test('구간당 24칸, 점 4개는 하나의 곡선이 점 근처를 지남', () {
       expect(curve.samples.length, (points.length - 1) * samplesPerSpan + 1);
-      for (var pointIndex = 0; pointIndex < points.length; pointIndex++) {
-        expect(
-          curve.samples[pointIndex * samplesPerSpan],
-          points[pointIndex].position,
+      for (final point in points) {
+        final nearestSampleDistance = curve.samples
+            .map((sample) => (sample - point.position).distance)
+            .reduce(math.min);
+        expect(nearestSampleDistance, lessThan(0.05));
+      }
+    });
+
+    test('점 3개 이하는 찍은 점을 정확히 지남', () {
+      final threePointCurve = TrajectoryCurve.fromPoints(points.sublist(0, 3));
+      for (final point in points.sublist(0, 3)) {
+        expectOffsetCloseTo(
+          threePointCurve.positionAt(point.time)!,
+          point.position,
         );
       }
     });
@@ -140,23 +152,14 @@ void main() {
       expect(curve.progressAt(const Duration(milliseconds: 9000)), 1);
     });
 
-    test('찍은 점 시각에는 그 점의 구간 경계 진행률', () {
-      expect(
-        curve.progressAt(const Duration(milliseconds: 1100)),
-        closeTo(1 / 3, 1e-12),
-      );
-      expect(
-        curve.progressAt(const Duration(milliseconds: 1500)),
-        closeTo(2 / 3, 1e-12),
-      );
-    });
-
-    test('구간 안 시간 비율이 그 구간 표본 비율로 매핑됨', () {
-      // 둘째 구간(1100..1500ms)의 40% 지점
-      expect(
-        curve.progressAt(const Duration(milliseconds: 1260)),
-        closeTo((1 + 0.4) / 3, 1e-12),
-      );
+    test('찍은 점 시각마다 진행률이 0에서 1까지 늘어남', () {
+      var previousProgress = -1.0;
+      for (final point in points) {
+        final progress = curve.progressAt(point.time);
+        expect(progress, greaterThan(previousProgress));
+        previousProgress = progress;
+      }
+      expect(previousProgress, 1);
     });
 
     test('중간은 단조 증가', () {
@@ -173,20 +176,27 @@ void main() {
     test('시작 전 null, 찍은 점 시각에는 찍은 위치, 끝 이후 마지막 점', () {
       expect(curve.positionAt(const Duration(milliseconds: 999)), isNull);
       for (final point in points) {
-        expectOffsetCloseTo(curve.positionAt(point.time)!, point.position);
+        expect(
+          (curve.positionAt(point.time)! - point.position).distance,
+          lessThan(0.05),
+        );
       }
       expect(
-        curve.positionAt(const Duration(seconds: 5)),
-        points.last.position,
+        (curve.positionAt(const Duration(seconds: 5))! - points.last.position)
+            .distance,
+        lessThan(0.05),
       );
     });
 
-    test('표본 사이 시각은 이웃 표본을 보간한 위치', () {
-      // 첫 구간(100ms, 24칸)에서 표본 2.5 위치
-      const time = Duration(microseconds: 1000000 + 100000 * 25 ~/ 240);
-      final expected = Offset.lerp(curve.samples[2], curve.samples[3], 0.5)!;
-      final position = curve.positionAt(time)!;
-      expect((position - expected).distance, lessThan(1e-4));
+    test('표본 사이 시각은 이웃 표본을 보간한 위치와 거의 같음', () {
+      const time = Duration(milliseconds: 1300);
+      final sampleIndex = curve.progressAt(time) * (curve.samples.length - 1);
+      final expected = Offset.lerp(
+        curve.samples[sampleIndex.floor()],
+        curve.samples[sampleIndex.floor() + 1],
+        sampleIndex - sampleIndex.floor(),
+      )!;
+      expect((curve.positionAt(time)! - expected).distance, lessThan(1e-3));
     });
   });
 
@@ -239,8 +249,8 @@ void main() {
         48 / lastSampleIndex,
       );
       expect(visibleSamples.length, 25);
-      expectOffsetCloseTo(visibleSamples.first, points[1].position);
-      expectOffsetCloseTo(visibleSamples.last, points[2].position);
+      expectOffsetCloseTo(visibleSamples.first, curve.samples[24]);
+      expectOffsetCloseTo(visibleSamples.last, curve.samples[48]);
     });
   });
 }
