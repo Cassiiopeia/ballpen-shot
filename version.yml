@@ -41,17 +41,15 @@
 # - 버전은 항상 높은 버전으로 자동 동기화됩니다
 # ===================================================================
 
-version: "0.1.1"
-version_code: 2 # app build number
+version: "0.1.6"
+version_code: 7 # app build number
 project_types: ["flutter"]   # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 project_paths:                # 타입별 프로젝트 폴더 (레포 루트 기준 상대경로)
   flutter: "."   # pubspec.yaml
 metadata:
-  last_updated: "2026-12-01 15:14:17"
+  last_updated: "2026-12-02 00:59:45"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
-  development_branch: "develop"
-  deploy_branch: "develop"   # development_branch 의 구 이름 — 구버전 스킬용으로 같은 값 유지
   integrated_from: "projectops"
   integration_date: "2026-12-01"
   template:

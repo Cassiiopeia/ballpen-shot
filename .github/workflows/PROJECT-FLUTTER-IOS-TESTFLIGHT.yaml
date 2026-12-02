@@ -64,6 +64,9 @@
 name: PROJECT-iOS-TestFlight-Deploy
 
 on:
+  # deploy 브랜치 푸시로 TestFlight 업로드 (범위는 IOS_DEPLOY_MODE 변수, 기본 store_only)
+  push:
+    branches: [deploy]
   workflow_dispatch:
     inputs:
       deploy_mode:
