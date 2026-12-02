@@ -58,8 +58,8 @@ class CoarseAnalysisResult {
 abstract final class CoarseAnalyzer {
   // 다시 읽을 구간 수 상한 (정지 공 사전 점수가 높은 구간 우선)
   static const int maximumDenseRangeCount = 8;
-  // 거친 탐색에서 정지 위치 주변을 옮겨 보는 범위 (픽셀, 거친 표본은 흔들림 보정이 끝난 상태)
-  static const int coarseSearchRadiusPixels = 1;
+  // 거친 탐색에서 기준 위치 주변을 옮겨 보는 범위 (픽셀): 표본 간격 0.1초 사이 보정 오차가 2px까지 튐 (#62)
+  static const int coarseSearchRadiusPixels = 2;
   // 구간 앞뒤 여유 프레임 수 (3프레임 차분과 갑자기 사라짐 확인용)
   static const int rangeMarginFrames = 2;
 
@@ -131,6 +131,7 @@ abstract final class CoarseAnalyzer {
       stableFrames.sublist(seriesStart, seriesEnd),
       restBall,
       searchRadius: coarseSearchRadiusPixels,
+      maximumDriftPixels: BallPresenceMeter.swingDriftPixels,
     );
     if (series == null) return null;
     final CoarseDeparture? departure = BallDepartureFinder.findCoarse(
@@ -155,6 +156,7 @@ abstract final class CoarseAnalyzer {
       <GrayFrame>[stableFrames[seriesStart], stableFrames[seriesEnd - 1]],
       restBall,
       searchRadius: coarseSearchRadiusPixels,
+      maximumDriftPixels: BallPresenceMeter.swingDriftPixels,
     );
     return glance == null ||
         glance.presence[1] >=
