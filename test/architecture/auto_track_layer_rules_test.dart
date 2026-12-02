@@ -15,11 +15,14 @@ const Set<String> _autoTrackDomainAllowedLibraries = <String>{
 };
 const String _autoTrackDomainPath = 'lib/features/auto_track/domain/';
 
-// 계층 규칙: 영상 읽기 플러그인은 자동 감지 data 안에서만 씀
+// 계층 규칙: 영상 플러그인은 자동 감지 data(읽기)와 편집 data(영상 저장 합성) 안에서만 씀
 final RegExp _proVideoEditorImport = RegExp(
   r"""import\s+['"]package:pro_video_editor""",
 );
-const String _autoTrackDataPath = 'lib/features/auto_track/data/';
+const List<String> _proVideoEditorAllowedPaths = <String>[
+  'lib/features/auto_track/data/',
+  'lib/features/editor/data/',
+];
 
 // 계층 규칙: 화면은 자동 감지 data(프레임·오디오 소스)를 직접 모름
 final RegExp _autoTrackDataImport = RegExp(
@@ -47,10 +50,10 @@ void main() {
     expect(violations, isEmpty, reason: violations.join('\n'));
   });
 
-  test('pro_video_editor는 auto_track/data 밖에서 import하지 않음', () {
+  test('pro_video_editor는 auto_track/data·editor/data 밖에서 import하지 않음', () {
     final List<String> violations = <String>[
       for (final File file in listDartFiles('lib'))
-        if (!toProjectPath(file).startsWith(_autoTrackDataPath) &&
+        if (!_proVideoEditorAllowedPaths.any(toProjectPath(file).startsWith) &&
             _proVideoEditorImport.hasMatch(readCodeWithoutComments(file)))
           toProjectPath(file),
     ];

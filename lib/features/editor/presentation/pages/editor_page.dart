@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
@@ -9,6 +13,12 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/video_editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/trajectory_overlay_rasterizer.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_layout.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
@@ -115,6 +125,67 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
   }
 
+  /// 영상 저장 버튼: 옵션 시트 열기 (시트의 저장 버튼이 _startExport 실행)
+  Future<void> _onExportPressed() async {
+    final String? sourceVideoPath = ref
+        .read(editorSessionProvider)
+        .analysisVideoPath;
+    if (sourceVideoPath == null) return;
+    // 편집 화면의 궤적 표시 방식을 옵션 기본값으로
+    final VideoExportOptionsNotifier optionsNotifier = ref.read(
+      videoExportOptionsProvider.notifier,
+    );
+    optionsNotifier.select(
+      ref
+          .read(videoExportOptionsProvider)
+          .copyWith(
+            trajectoryDisplay: ref.read(editorProvider).isFullPathVisible
+                ? ExportTrajectoryDisplay.showFullPath
+                : ExportTrajectoryDisplay.drawAlongPlayback,
+          ),
+    );
+    final Size videoSize = widget.controller.value.size;
+    final int sourceVideoBytes = await File(sourceVideoPath).length();
+    if (!mounted) return;
+    await showEditorExportSheet(
+      context,
+      ref,
+      sourceVideoBytes: sourceVideoBytes,
+      sourceShortSidePixels: videoSize.shortestSide.round(),
+      onSavePressed: () => _startExport(sourceVideoPath),
+    );
+  }
+
+  /// 시트의 저장: 지금 편집 내용·옵션 고정 > 내보내기 시작 (원본 영상은 수정하지 않음)
+  void _startExport(String sourceVideoPath) {
+    final EditorState editorState = ref.read(editorProvider);
+    final VideoPlayerValue videoValue = widget.controller.value;
+    final List<BallFlight> flights = editorState.currentContent.flights;
+    final VideoExportOptions options = ref.read(videoExportOptionsProvider);
+    unawaited(
+      ref
+          .read(videoExportProvider.notifier)
+          .start(
+            VideoExportRequest(
+              sourceVideoPath: sourceVideoPath,
+              videoDuration: videoValue.duration,
+              videoAspectRatio: videoValue.aspectRatio,
+              // 플레이어는 프레임률을 알려 주지 않음 (겹침 그림 초당 장수 상한을 씀)
+              videoFramesPerSecond: 0,
+              flights: flights,
+              style: editorState.style,
+              options: options,
+              isMirrored: editorState.isMirrored,
+            ),
+            TrajectoryOverlayRasterizer(
+              flights: flights,
+              style: editorState.style,
+              isFullPathVisible: options.isFullPathVisible,
+            ),
+          ),
+    );
+  }
+
   /// 닫기: 저장 안 한 변경이 있으면 확인 후 닫음
   Future<void> _onClosePressed() async {
     if (_isSavingShot) return;
@@ -144,6 +215,14 @@ class _EditorPageState extends ConsumerState<EditorPage>
     final bool isShotLibrarySupported = ref.watch(
       isShotLibrarySupportedProvider,
     );
+    // 영상 파일 경로가 있어야 합성 가능 (웹은 없음)
+    final bool canExportVideo =
+        ref.watch(
+          editorSessionProvider.select(
+            (EditorSession session) => session.analysisVideoPath != null,
+          ),
+        ) &&
+        !kIsWeb;
     return PopScope(
       canPop: !hasUnsavedChanges && !_isSavingShot,
       onPopInvokedWithResult: (bool didPop, _) {
@@ -157,6 +236,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
           videoAspectRatio: widget.controller.value.aspectRatio,
           onClosePressed: _onClosePressed,
           onDonePressed: isShotLibrarySupported ? _onDonePressed : null,
+          onExportPressed: canExportVideo ? _onExportPressed : null,
           isSavingShot: _isSavingShot,
         ),
       ),

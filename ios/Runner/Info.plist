@@ -45,6 +45,8 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>궤적을 입힌 영상을 사진 보관함에 저장하는 데 사용합니다.</string>
 <key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>

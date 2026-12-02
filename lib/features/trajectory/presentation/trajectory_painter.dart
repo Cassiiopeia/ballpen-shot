@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_streak.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -50,8 +51,7 @@ class TrajectoryPainter extends CustomPainter {
   static const double _longTailProgressLength = 0.45;
   static const double _shortTailProgressLength = 0.18;
 
-  // 마지막 점 이후 사라지는 시간
-  static const Duration _fadeOutDuration = Duration(milliseconds: 800);
+  // 마지막 점 이후 사라지는 시간: TrajectoryFadeOut.duration
 
   // 미리보기에서 꼬리 스타일의 머리 위치 (진행률)
   static const double _previewTailHeadProgress = 0.8;
@@ -168,7 +168,8 @@ class TrajectoryPainter extends CustomPainter {
       return 1;
     }
     final elapsedRatio =
-        (time - curve.endTime).inMicroseconds / _fadeOutDuration.inMicroseconds;
+        (time - curve.endTime).inMicroseconds /
+        TrajectoryFadeOut.duration.inMicroseconds;
     return (1 - elapsedRatio).clamp(0.0, 1.0);
   }
 

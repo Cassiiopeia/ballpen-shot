@@ -11,10 +11,14 @@ import 'bs_glass_panel.dart';
 Future<T?> showBsBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
+  // false: 바깥 탭·끌어내리기로 닫히지 않음 (진행 중 시트)
+  bool isDismissible = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    isDismissible: isDismissible,
+    enableDrag: isDismissible,
     backgroundColor: BsColors.transparent,
     barrierColor: BsColors.scrim,
     elevation: 0,
