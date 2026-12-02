@@ -992,6 +992,18 @@ jobs:
             echo "__PROJECTOPS_NOTES__"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Prepare ASCII-safe APK copy for Firebase
+        id: firebase_apk
+        if: needs.prepare-test-build.outputs.firebase_available == 'true'
+        run: |
+          # Firebase rejects some non-ASCII names (400) > upload a copy named repo-issue-build-sha (#25)
+          APK_DIR="./android/app/build/outputs/apk/release"
+          SAFE_NAME="${{ github.event.repository.name }}-${{ needs.prepare-test-build.outputs.issue_number }}-${{ needs.prepare-test-build.outputs.build_number }}-${{ needs.prepare-test-build.outputs.commit_hash }}.apk"
+          SAFE_NAME=$(echo "$SAFE_NAME" | tr -cd 'A-Za-z0-9._-')
+          mkdir -p "$APK_DIR/firebase"
+          cp "$APK_DIR/${{ steps.apk_filename.outputs.apk_name }}" "$APK_DIR/firebase/$SAFE_NAME"
+          echo "name=firebase/$SAFE_NAME" >> "$GITHUB_OUTPUT"
+
       - name: Upload to Firebase App Distribution
         id: firebase_upload
         if: needs.prepare-test-build.outputs.firebase_available == 'true'
@@ -1004,7 +1016,7 @@ jobs:
           #    Credentials and the APK are created in APP_ROOT, so the prefix is needed.
           serviceCredentialsFile: ${{ env.APP_ROOT }}/firebase-service-account.json
           groups: ${{ env.FIREBASE_TESTER_GROUP }}
-          file: ${{ env.APP_ROOT }}/android/app/build/outputs/apk/release/${{ steps.apk_filename.outputs.apk_name }}
+          file: ${{ env.APP_ROOT }}/android/app/build/outputs/apk/release/${{ steps.firebase_apk.outputs.name }}
           releaseNotes: ${{ steps.firebase_notes.outputs.notes }}
 
       - name: Cleanup Firebase credentials
