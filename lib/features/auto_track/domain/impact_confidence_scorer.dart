@@ -81,11 +81,12 @@ abstract final class ImpactConfidenceScorer {
     return distinct;
   }
 
-  /// 확인된 타구: 발사 궤적 + 신뢰도 자동 채택 기준 이상 + (소리가 있으면) 타구음 일치
+  /// 확인된 타구: 발사 궤적 + 신뢰도 자동 채택 기준 이상 + (소리가 있으면) 타구음 일치 + 궤적 건전성 통과
   /// 타구음이 안 맞으면 후보로 내림 (사람 걸음·클럽 흔들기 오검출은 소리 점수 0)
   static bool isConfirmedShot(ImpactCandidate candidate) =>
       candidate.kind == ImpactCandidateKind.ballLaunch &&
       candidate.confidence >= autoAcceptConfidence &&
+      !(candidate.trajectorySanity?.isDemoted ?? false) &&
       (!candidate.hasAudio ||
           candidate.clickScore >= minimumConfirmedClickScore);
 }

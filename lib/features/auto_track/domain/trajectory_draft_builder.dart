@@ -2,6 +2,7 @@ import 'ball_flight_simulator.dart';
 import 'impact_candidate.dart';
 import 'launch_condition_estimator.dart';
 import 'launch_motion_fitter.dart';
+import 'trajectory_sanity_checker.dart';
 
 /// 궤적 초안: 공 위치 > 영상에서 잡힌 발사 직후 점 > 물리 비행의 정점·하강·낙하
 /// 영상에서 끝까지 쫓지 않고 임팩트 직후 몇 프레임의 방향·속도에 비행 물리식을 적용
@@ -17,7 +18,46 @@ abstract final class TrajectoryDraftBuilder {
   // 점 사이 최소 시간 간격 (초)
   static const double minimumPointGapSeconds = 0.02;
 
-  /// trackPoints: 발사 직후 잡힌 공 위치 (정규화 좌표, 시간순)
+  /// 초안 조립 > 건전성 검사·보정 (이상이면 관측 점을 물리 모델 점으로, 안 되면 강등)
+  /// ballDiameterPixels: 정지한 공 지름 (분석 해상도 픽셀)
+  static TrajectorySanityReport buildWithSanity({
+    required LaunchMotion motion,
+    required LaunchCondition condition,
+    required TimedScreenPoint ballPoint,
+    required List<TimedScreenPoint> trackPoints,
+    required int frameWidth,
+    required int frameHeight,
+    required double videoDurationSeconds,
+    required double frameSeconds,
+    required double ballDiameterPixels,
+    double timeScale = 1,
+  }) {
+    final _DraftAssembly assembly = _assemble(
+      motion: motion,
+      condition: condition,
+      ballPoint: ballPoint,
+      trackPoints: trackPoints,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+      videoDurationSeconds: videoDurationSeconds,
+      frameSeconds: frameSeconds,
+      timeScale: timeScale,
+    );
+    if (assembly.draft.isEmpty) {
+      return const TrajectorySanityReport.unchanged(<TimedScreenPoint>[]);
+    }
+    return TrajectorySanityChecker.check(
+      draft: assembly.draft,
+      observedCount: assembly.observedCount,
+      ballDiameterPixels: ballDiameterPixels,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+      physicsPointAt: assembly.physicsPointAt,
+      physicsStartPoint: assembly.physicsStartPoint,
+    );
+  }
+
+  /// 검사 없이 조립만 (trackPoints: 발사 직후 잡힌 공 위치, 정규화 좌표, 시간순)
   /// timeScale: 재생 시간 / 실제 시간 (슬로모션 배율, 보통 1)
   static List<TimedScreenPoint> build({
     required LaunchMotion motion,
@@ -29,6 +69,28 @@ abstract final class TrajectoryDraftBuilder {
     required double videoDurationSeconds,
     required double frameSeconds,
     double timeScale = 1,
+  }) => _assemble(
+    motion: motion,
+    condition: condition,
+    ballPoint: ballPoint,
+    trackPoints: trackPoints,
+    frameWidth: frameWidth,
+    frameHeight: frameHeight,
+    videoDurationSeconds: videoDurationSeconds,
+    frameSeconds: frameSeconds,
+    timeScale: timeScale,
+  ).draft;
+
+  static _DraftAssembly _assemble({
+    required LaunchMotion motion,
+    required LaunchCondition condition,
+    required TimedScreenPoint ballPoint,
+    required List<TimedScreenPoint> trackPoints,
+    required int frameWidth,
+    required int frameHeight,
+    required double videoDurationSeconds,
+    required double frameSeconds,
+    required double timeScale,
   }) {
     final List<FlightSample> samples = BallFlightSimulator.simulate(
       startPosition: motion.startPosition,
@@ -71,6 +133,7 @@ abstract final class TrajectoryDraftBuilder {
         draft.add(observed);
       }
     }
+    final int observedCount = draft.length - 1;
     // 마지막 관측 시각 뒤는 물리 비행: 정점까지 2점, 낙하까지 3점
     int firstSimulatedIndex = 0;
     while (firstSimulatedIndex < samples.length - 1 &&
@@ -128,9 +191,28 @@ abstract final class TrajectoryDraftBuilder {
       }
       break;
     }
-    return draft.length < minimumDraftPointCount
-        ? const <TimedScreenPoint>[]
-        : draft;
+    // 해당 시각의 물리 모델 위치 (표본 간격 기준 가장 가까운 표본, 범위 밖·화면 밖이면 null)
+    TimedScreenPoint? physicsPointAt(double timeSeconds) {
+      final double elapsedSeconds =
+          (timeSeconds - motion.startTimeSeconds) / timeScale;
+      if (elapsedSeconds < 0) return null;
+      final int sampleIndex = (elapsedSeconds / BallFlightSimulator.stepSeconds)
+          .round();
+      if (sampleIndex >= samples.length) return null;
+      final TimedScreenPoint point = project(sampleIndex);
+      return isVisible(point)
+          ? (timeSeconds: timeSeconds, x: point.x, y: point.y)
+          : null;
+    }
+
+    return (
+      draft: draft.length < minimumDraftPointCount
+          ? const <TimedScreenPoint>[]
+          : draft,
+      observedCount: observedCount,
+      physicsPointAt: physicsPointAt,
+      physicsStartPoint: project(0),
+    );
   }
 
   static double _min(double first, double second) =>
@@ -146,3 +228,11 @@ abstract final class TrajectoryDraftBuilder {
     ];
   }
 }
+
+/// 조립 결과: 초안 점, 그 중 관측 점 수, 물리 모델 조회 함수, 물리 모델 시작 위치
+typedef _DraftAssembly = ({
+  List<TimedScreenPoint> draft,
+  int observedCount,
+  TimedScreenPoint? Function(double timeSeconds) physicsPointAt,
+  TimedScreenPoint physicsStartPoint,
+});

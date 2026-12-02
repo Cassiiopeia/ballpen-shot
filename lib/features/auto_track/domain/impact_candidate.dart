@@ -1,4 +1,5 @@
 import 'launch_condition_estimator.dart';
+import 'trajectory_sanity_checker.dart';
 
 /// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함
 enum ImpactCandidateKind { ballLaunch, ballMoved }
@@ -27,6 +28,7 @@ class ImpactCandidate {
     this.launchElevationDegrees,
     this.backspinRpm,
     this.clubCategory,
+    this.trajectorySanity,
   });
 
   final double timeSeconds;
@@ -49,4 +51,6 @@ class ImpactCandidate {
   final double? launchElevationDegrees;
   final double? backspinRpm;
   final ClubCategory? clubCategory;
+  // 궤적 초안 건전성 검사 결과 (초안을 만들지 않았으면 null)
+  final TrajectorySanityReport? trajectorySanity;
 }
