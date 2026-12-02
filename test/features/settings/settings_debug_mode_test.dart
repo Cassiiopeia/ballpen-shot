@@ -8,34 +8,23 @@ import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.
 import '../home/home_page_test_harness.dart';
 
 void main() {
-  testWidgets('홈 > 설정 > 디버그 모드: 누르면 켜지고 저장, 다시 누르면 꺼짐', (
+  testWidgets('홈 > 설정: 디버그 모드 줄 없음 (개발자 도구 분석 탭으로 이동, #89)', (
     WidgetTester tester,
   ) async {
-    final MemoryAppPreferenceStore store = MemoryAppPreferenceStore();
     await pumpHomePage(
       tester,
       extraOverrides: [
         appVersionProvider.overrideWith((Ref ref) => '0.7.1 (18)'),
-        appPreferenceStoreProvider.overrideWithValue(store),
+        appPreferenceStoreProvider.overrideWithValue(
+          MemoryAppPreferenceStore(),
+        ),
       ],
     );
     await tester.tap(find.bySemanticsLabel('설정'));
     await tester.pumpAndSettle();
-    final ProviderContainer container = ProviderScope.containerOf(
-      tester.element(find.byType(SettingsPage)),
-    );
-    expect(container.read(isDebugModeEnabledProvider), isFalse);
 
-    await tester.tap(find.text(SettingsPage.debugModeLabel));
-    await tester.pumpAndSettle();
-    expect(container.read(isDebugModeEnabledProvider), isTrue);
-    expect(
-      await store.readBool(DebugModeNotifier.debugModePreferenceKey),
-      isTrue,
-    );
-
-    await tester.tap(find.text(SettingsPage.debugModeLabel));
-    await tester.pumpAndSettle();
-    expect(container.read(isDebugModeEnabledProvider), isFalse);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.text('의견 보내기'), findsOneWidget);
+    expect(find.text('디버그 모드'), findsNothing);
   });
 }

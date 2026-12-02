@@ -32,7 +32,7 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 ## 영상·테스트 자료
 
 - 참고 영상과 사용자 영상은 레포 밖 `ballpen-shot-fixtures` 폴더에만 둔다. 커밋·업로드·이슈 첨부 금지
-- 테스트 빌드 전용 개발자 도구는 빌드 판정 상수 밖에서 참조하지 않는다 (#89에서 구현 예정, 구현되면 상수 위치를 여기에 기록)
+- 테스트 빌드 전용 개발자 도구(`lib/features/dev_tools/`)는 빌드 판정 상수 `AppBuildFlavor.canUseDevTools`(`lib/core/config/app_build_flavor.dart`) 밖에서 참조하지 않는다. 규칙 테스트 `test/architecture/dev_tools_build_flavor_rules_test.dart`, 사용 절차 `docs/e2e/dev-tools-e2e.md`
 
 ## 설계와 GitHub 작업
 

@@ -20,13 +20,18 @@ import 'package:ballpen_shot/features/library/application/shot_library_failure.d
 /// 저장·보관함 사용 가능 여부: 웹은 파일 저장 불가
 final isShotLibrarySupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
 
-final shotRepositoryProvider = Provider<ShotRepository>((Ref ref) {
+/// 기본 샷 저장소: 웹은 메모리, 앱은 파일 (개발자 도구 덮개가 같은 저장소를 감쌀 때도 씀)
+ShotRepository createDefaultShotRepository() {
   if (kIsWeb) return MemoryShotRepository();
   return FileShotRepository(
     resolveDocumentsDirectory: getApplicationDocumentsDirectory,
     thumbnailExtractor: const NativeShotThumbnailExtractor(),
   );
-});
+}
+
+final shotRepositoryProvider = Provider<ShotRepository>(
+  (Ref ref) => createDefaultShotRepository(),
+);
 
 final shotLibraryProvider =
     AsyncNotifierProvider<ShotLibraryNotifier, ShotLibraryState>(
