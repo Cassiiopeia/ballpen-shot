@@ -50,6 +50,9 @@
 name: PROJECT-FLUTTER-ANDROID-FIREBASE-APPDIST-CICD
 
 on:
+  # deploy 브랜치 푸시로 Firebase 테스트 배포 (Play는 심사 연결이라 수동 유지)
+  push:
+    branches: [deploy]
   workflow_dispatch:
 
 permissions:
