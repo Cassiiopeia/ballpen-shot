@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/file_app_preference_store.dart';
@@ -14,7 +15,7 @@ final appPreferenceStoreProvider = Provider<AppPreferenceStore>((Ref ref) {
   );
 });
 
-/// 디버그 모드: 켜면 편집 화면에 분석 판단값 표시 (#58)
+/// 디버그 모드: 켜면 편집 화면에 분석 판단값 표시, 개발자 도구 분석 탭에서 켬·끔 (#58, #89)
 enum DebugMode {
   disabled,
   enabled;
@@ -30,8 +31,10 @@ final debugModeProvider = NotifierProvider<DebugModeNotifier, DebugMode>(
 );
 
 /// 디버그 모드 켬 여부 (화면은 이것만 봄)
+/// 개발 도구를 쓸 수 없는 빌드(스토어)는 저장값이 켜져 있어도 항상 꺼짐
 final isDebugModeEnabledProvider = Provider<bool>(
-  (Ref ref) => ref.watch(debugModeProvider).isEnabled,
+  (Ref ref) =>
+      AppBuildFlavor.canUseDevTools && ref.watch(debugModeProvider).isEnabled,
 );
 
 /// 디버그 모드 상태: 기본 꺼짐 > 저장값 불러오기, 바꾸면 바로 저장
