@@ -230,6 +230,37 @@ void main() {
     expect(saved.analysis!.confirmedShotCount, 1);
   });
 
+  test('편집기의 다시 분석은 대기열에서 돌아 구독 없이도 끝나 저장되고, 앞에 남은 수를 알림', () async {
+    final ProviderContainer container = await createContainer();
+    final Shot shot = await importVideo(container);
+    service.complete(0, createTestResult());
+    await _settle();
+    await importVideo(container);
+    final EditorAnalysisLink link = readCoordinator(
+      container,
+    ).createEditorLink(shot.id)!;
+
+    link.restartAnalysis();
+    await _settle();
+
+    expect(
+      readShot(container, shot.id).analysis!.status,
+      ShotAnalysisStatus.pending,
+    );
+    expect(container.read(link.snapshot).phase, EditorAnalysisPhase.waiting);
+    expect(container.read(link.snapshot).waitingAheadCount, 1);
+
+    service.complete(1, createTestResult());
+    await _settle();
+    service.complete(2, createTestResult(confirmedTimes: const <double>[2]));
+    await _settle();
+
+    final Shot saved = readShot(container, shot.id);
+    expect(saved.content.flights, hasLength(1));
+    expect(saved.analysis!.status, ShotAnalysisStatus.finished);
+    expect(saved.analysis!.attemptCount, 1);
+  });
+
   test('분석을 취소하면 작업이 빠지고 분석 기록이 지워짐', () async {
     final ProviderContainer container = await createContainer();
     final Shot shot = await importVideo(container);

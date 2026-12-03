@@ -26,7 +26,7 @@ final backgroundAnalysisCoordinatorProvider =
     });
 
 /// 자동 분석과 보관함 연결: 고른 영상을 샷으로 만들어 대기열에 넣기, 작업 상태를 샷의 분석 기록·격자 칸 진행에 반영,
-/// 끝나지 않은 분석 재예약, 삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
+/// 다시 분석 예약, 끝나지 않은 분석 재예약, 삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
 /// 저장이나 자동 분석을 쓸 수 없는 환경(웹)에서는 아무것도 하지 않음
 class BackgroundAnalysisCoordinator {
   BackgroundAnalysisCoordinator(this._ref);
@@ -87,15 +87,27 @@ class BackgroundAnalysisCoordinator {
     }
   }
 
-  /// 편집기가 그 샷의 분석을 따라가고 취소할 연결 (쓸 수 없는 환경이면 null)
+  /// 편집기가 그 샷의 분석을 따라가고 다시 분석·취소할 연결 (쓸 수 없는 환경이면 null)
   EditorAnalysisLink? createEditorLink(String shotId) {
     if (!isAvailable) return null;
     return EditorAnalysisLink(
       snapshot: analysisQueueProvider.select(
-        (List<AnalysisJob> jobs) => _toSnapshot(_findShotJob(jobs, shotId)),
+        (List<AnalysisJob> jobs) => _toSnapshot(jobs, shotId),
       ),
+      restartAnalysis: () => unawaited(reanalyzeShot(shotId)),
       cancelAnalysis: () => cancelAnalysis(shotId),
     );
+  }
+
+  /// 다시 분석: 분석 기록을 pending으로 되돌림 > 대기 줄 맨 앞에 넣기 (그 샷의 이전 작업은 대기열이 뺌)
+  Future<void> reanalyzeShot(String shotId) async {
+    if (_readLibrary()?.findShot(shotId) == null) return;
+    AppLogger.info(_logTag, 'reanalysis requested');
+    // 대기열이 시작 시도를 기록하기 전에 기록을 되돌림
+    await _recorder.recordRequested(shotId);
+    if (!_ref.mounted) return;
+    final Shot? shot = _readLibrary()?.findShot(shotId);
+    if (shot != null) _enqueueShot(shot, shouldRunNext: true);
   }
 
   /// 대기·분석 중인 작업 취소 > 분석 기록 지움 (다시 예약되지 않게)
@@ -237,7 +249,12 @@ class BackgroundAnalysisCoordinator {
   static AnalysisJob? _findShotJob(List<AnalysisJob> jobs, String shotId) =>
       jobs.where((AnalysisJob job) => job.shotId == shotId).firstOrNull;
 
-  static EditorAnalysisSnapshot _toSnapshot(AnalysisJob? job) {
+  /// 대기열 > 그 샷 작업의 한 시점 (작업이 없으면 idle)
+  static EditorAnalysisSnapshot _toSnapshot(
+    List<AnalysisJob> jobs,
+    String shotId,
+  ) {
+    final AnalysisJob? job = _findShotJob(jobs, shotId);
     if (job == null) return const EditorAnalysisSnapshot();
     return EditorAnalysisSnapshot(
       phase: switch (job.status) {
@@ -248,6 +265,13 @@ class BackgroundAnalysisCoordinator {
       },
       stage: job.stage,
       progress: job.progress,
+      // 대기열 순서가 곧 실행 순서
+      waitingAheadCount: job.status == AnalysisJobStatus.waiting
+          ? jobs
+                .take(jobs.indexOf(job))
+                .where((AnalysisJob aheadJob) => aheadJob.isActive)
+                .length
+          : 0,
       autoTrackResult: job.autoTrackResult,
     );
   }

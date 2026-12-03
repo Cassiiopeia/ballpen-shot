@@ -18,6 +18,7 @@ class AutoTrackState {
     this.status = AutoTrackStatus.idle,
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
+    this.waitingAheadCount,
     this.confirmedShots = const <AutoTrackCandidate>[],
     this.possibleShots = const <AutoTrackCandidate>[],
     this.selectedPossibleIndex,
@@ -32,6 +33,8 @@ class AutoTrackState {
   final AutoTrackStage stage;
   // 0..1
   final double progress;
+  // 화면 밖 분석이 차례를 기다리면 앞에 남은 분석 수, 시작한 뒤에는 null
+  final int? waitingAheadCount;
   // 적용을 기다리는 확인된 타구 (awaitingApply일 때만)
   final List<AutoTrackCandidate> confirmedShots;
   // 스크러버에 표시해 두는 후보 (시간순)
@@ -61,6 +64,7 @@ class AutoTrackState {
     AutoTrackStatus? status,
     AutoTrackStage? stage,
     double? progress,
+    int? Function()? waitingAheadCount,
     List<AutoTrackCandidate>? confirmedShots,
     List<AutoTrackCandidate>? possibleShots,
     int? Function()? selectedPossibleIndex,
@@ -73,6 +77,9 @@ class AutoTrackState {
       status: status ?? this.status,
       stage: stage ?? this.stage,
       progress: progress ?? this.progress,
+      waitingAheadCount: waitingAheadCount != null
+          ? waitingAheadCount()
+          : this.waitingAheadCount,
       confirmedShots: confirmedShots ?? this.confirmedShots,
       possibleShots: possibleShots ?? this.possibleShots,
       selectedPossibleIndex: selectedPossibleIndex != null

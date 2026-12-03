@@ -57,6 +57,14 @@ class Shot {
     updatedAt: now,
   );
 
+  /// 다시 분석 요청: pending, 시도 0회 (적용 대기 타구는 유지)
+  Shot withAnalysisRequested() => copyWith(
+    analysis: () => ShotAnalysis(
+      status: ShotAnalysisStatus.pending,
+      pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],
+    ),
+  );
+
   /// 분석 시작: 시도 횟수 +1
   Shot withAnalysisStarted() => copyWith(
     analysis: () => (analysis ?? ShotAnalysis.requested).withAttemptStarted(),

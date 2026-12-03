@@ -121,8 +121,13 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     _showResult(autoTrackResult);
   }
 
-  /// 화면 밖(분석 대기열)에서 도는 분석의 진행 표시 (화면 안에서 돌던 분석은 취소)
-  void showExternalProgress(AutoTrackStage stage, double progress) {
+  /// 화면 밖(분석 대기열) 분석의 대기·진행 표시 (화면 안에서 돌던 분석은 취소)
+  /// waitingAheadCount가 있으면 아직 시작 전
+  void showExternalProgress(
+    AutoTrackStage stage,
+    double progress, {
+    int? waitingAheadCount,
+  }) {
     if (!ref.read(isAutoTrackSupportedProvider)) return;
     _run?.cancel();
     _noticeTimer?.cancel();
@@ -130,6 +135,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       status: AutoTrackStatus.analyzing,
       stage: stage,
       progress: progress,
+      waitingAheadCount: () => waitingAheadCount,
       confirmedShots: const <AutoTrackCandidate>[],
       notice: AutoTrackNotice.none,
     );
