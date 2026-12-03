@@ -31,10 +31,12 @@ class TrajectoryCurve {
   /// 찍은 점(시간순) > 곡선. 0개 empty, 1개 표본 1개, 2개 직선
   /// isOutlierRejectionEnabled: 곡선에서 크게 벗어난 점을 모양 계산에서 제외 (자동 감지 점용)
   /// isPathFollowing: 곡선 피팅 없이 점을 그대로 지남 (땅볼)
+  /// isSmoothFollowing: 곡선 피팅 없이 점을 매끄럽게 지남 (관측 경로에서 고른 점, 땅볼이 아닐 때)
   factory TrajectoryCurve.fromPoints(
     List<TrajectoryPoint> points, {
     bool isOutlierRejectionEnabled = false,
     bool isPathFollowing = false,
+    bool isSmoothFollowing = false,
   }) {
     final List<TrajectoryPoint> distinctTimePoints =
         TrajectoryCurveFitting.keepOnePerTime(points);
@@ -48,7 +50,12 @@ class TrajectoryCurve {
         droppedPointCount: 0,
       );
     }
-    if (isPathFollowing) return TrajectoryCurve._following(distinctTimePoints);
+    if (isPathFollowing || isSmoothFollowing) {
+      return TrajectoryCurve._following(
+        distinctTimePoints,
+        isGroundPath: isPathFollowing,
+      );
+    }
     final TrajectoryShapeFit fit = TrajectoryCurveFitting.fitShape(
       distinctTimePoints,
       isOutlierRejectionEnabled,
@@ -87,11 +94,17 @@ class TrajectoryCurve {
     );
   }
 
-  /// 점(시각이 다른 2개 이상) > 점을 그대로 지나는 경로
-  factory TrajectoryCurve._following(List<TrajectoryPoint> points) {
-    final FollowedPath path = FollowedPath.through(<Offset>[
+  /// 점(시각이 다른 2개 이상) > 점을 그대로 지나는 경로 (땅볼은 Catmull-Rom, 그 외 자연 3차 스플라인)
+  factory TrajectoryCurve._following(
+    List<TrajectoryPoint> points, {
+    required bool isGroundPath,
+  }) {
+    final List<Offset> positions = <Offset>[
       for (final TrajectoryPoint point in points) point.position,
-    ]);
+    ];
+    final FollowedPath path = isGroundPath
+        ? FollowedPath.through(positions)
+        : FollowedPath.smoothThrough(positions);
     return TrajectoryCurve._(
       keptPoints: List<TrajectoryPoint>.unmodifiable(points),
       samples: List<Offset>.unmodifiable(<Offset>[
@@ -105,7 +118,7 @@ class TrajectoryCurve {
         for (final TrajectoryPoint point in points)
           TrajectoryCurveFitting.toSeconds(point.time),
       ], path.knotParameters),
-      isPathFollowing: true,
+      isPathFollowing: isGroundPath,
     );
   }
 

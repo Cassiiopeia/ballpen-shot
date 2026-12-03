@@ -39,6 +39,22 @@ void main() {
   );
 
   testRows('저장 왕복 표: 점·스타일·샷·타구 여러 개·색인·분석 기록', <String, void Function()>{
+    '관측 경로 타구는 왕복해도 점을 매끄럽게 지나는 선 유지, 이전 형식은 꺼짐': () {
+      final BallFlight observedFlight = BallFlight(
+        points: testTrajectoryPoints,
+        impactTime: const Duration(seconds: 2),
+        isObservedTrack: true,
+      );
+      final BallFlight? restored = BallFlight.fromJson(
+        _roundTripJson(observedFlight.toJson()),
+      );
+      expect(restored, observedFlight);
+      expect(restored!.isObservedTrack, isTrue);
+      expect(
+        BallFlight.fromJson(_roundTripJson(flight.toJson()))!.isObservedTrack,
+        isFalse,
+      );
+    },
     '왕복하면 같은 점': () {
       const TrajectoryPoint point = TrajectoryPoint(
         time: Duration(microseconds: 1234567),

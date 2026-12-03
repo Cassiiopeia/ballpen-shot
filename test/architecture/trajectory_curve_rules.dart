@@ -23,6 +23,8 @@ const Set<String> _curveBuilderPaths = <String>{
   // 보관된 타구의 곡선 (자동 감지 점만 이상 점 제외)
   'lib/features/trajectory/domain/ball_flight.dart',
   'lib/features/trajectory/domain/trajectory_curve.dart',
+  // 자동 감지 편집 점 고르기: 그려질 곡선과 같은 곡선으로 평활 경로 이탈을 잼
+  'lib/features/auto_track/application/observed_track_point_picker.dart',
   // 정적 미리보기용 고정 포물선
   'lib/features/trajectory/presentation/trajectory_painter.dart',
   // 시작 화면 장식용 고정 곡선

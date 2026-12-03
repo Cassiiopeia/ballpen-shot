@@ -14,6 +14,7 @@ class BallFlight {
     List<TrajectoryPoint> points = const <TrajectoryPoint>[],
     this.impactTime,
     this.isPathFollowing = false,
+    this.isObservedTrack = false,
     this.cameraMotion,
   }) : points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
@@ -26,6 +27,7 @@ class BallFlight {
   static const String pointsKey = 'points';
   static const String _impactTimeKey = 'impactTimeMicroseconds';
   static const String _isPathFollowingKey = 'isPathFollowing';
+  static const String _isObservedTrackKey = 'isObservedTrack';
   static const String _cameraMotionKey = 'cameraMotion';
 
   /// 시간순 정렬 유지
@@ -37,6 +39,9 @@ class BallFlight {
   /// 점을 그대로 지나는 선 (자동 감지가 땅볼로 본 타구)
   final bool isPathFollowing;
 
+  /// 점이 영상에서 잡힌 공 경로에서 고른 점 (곡선이 점을 매끄럽게 지남, 땅볼이면 땅볼 선이 우선)
+  final bool isObservedTrack;
+
   /// 카메라 움직임 (null: 고정 카메라·분석 전·정합 실패 = 화면 고정)
   final CameraMotionTrack? cameraMotion;
 
@@ -46,6 +51,7 @@ class BallFlight {
     points,
     isOutlierRejectionEnabled: impactTime != null,
     isPathFollowing: isPathFollowing,
+    isSmoothFollowing: isObservedTrack,
   );
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
@@ -56,6 +62,7 @@ class BallFlight {
     points: replacedPoints,
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
+    isObservedTrack: isObservedTrack,
     cameraMotion: cameraMotion,
   );
 
@@ -93,6 +100,7 @@ class BallFlight {
   Map<String, Object?> toJson() => <String, Object?>{
     _impactTimeKey: impactTime?.inMicroseconds,
     if (isPathFollowing) _isPathFollowingKey: true,
+    if (isObservedTrack) _isObservedTrackKey: true,
     if (cameraMotion case final CameraMotionTrack motion)
       _cameraMotionKey: motion.toJson(),
     pointsKey: <Object?>[
@@ -115,6 +123,7 @@ class BallFlight {
           ? Duration(microseconds: impactTimeValue.round())
           : null,
       isPathFollowing: json[_isPathFollowingKey] == true,
+      isObservedTrack: json[_isObservedTrackKey] == true,
       cameraMotion: CameraMotionTrack.fromJson(json[_cameraMotionKey]),
     );
   }
@@ -125,6 +134,7 @@ class BallFlight {
       other is BallFlight &&
           other.impactTime == impactTime &&
           other.isPathFollowing == isPathFollowing &&
+          other.isObservedTrack == isObservedTrack &&
           other.cameraMotion == cameraMotion &&
           listEquals(other.points, points);
 
@@ -132,6 +142,7 @@ class BallFlight {
   int get hashCode => Object.hash(
     impactTime,
     isPathFollowing,
+    isObservedTrack,
     cameraMotion,
     Object.hashAll(points),
   );

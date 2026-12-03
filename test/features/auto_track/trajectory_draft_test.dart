@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:ballpen_shot/features/auto_track/application/observed_track_point_picker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/launch_condition_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/launch_motion_fitter.dart';
@@ -38,7 +41,7 @@ void main() {
         frameSeconds: 1 / 60,
       );
 
-  testRows('궤적 초안 표: 점 순서, 영상 끝 뒤 착지, 화면 밖 정점 뒤 하강 (#84)', <
+  testRows('궤적 초안 표: 점 순서, 영상 끝 뒤 착지, 화면 밖 정점 뒤 하강 (#84), 관측 경로 편집 점', <
     String,
     void Function()
   >{
@@ -173,6 +176,43 @@ void main() {
       if (!report.isDemoted) {
         // 영상 끝(5초) 뒤 착지 점까지 이어짐
         expect(report.points.last.timeSeconds, greaterThan(5.0));
+      }
+    },
+    '관측 경로 편집 점: 잡음·튄 점이 섞여도 6개 이하로 실제 경로 위, 공 위치에서 출발': () {
+      // 실제 경로: 1.5초 동안 위로 오르며 오른쪽으로 휨 (정규화 좌표), 30fps 관측
+      ({double x, double y}) truthAt(double seconds) => (
+        x: 0.5 + 0.08 * seconds * seconds,
+        y: 0.85 - 0.5 * seconds + 0.12 * seconds * seconds,
+      );
+      const double pixelX = 1 / 1080;
+      const double pixelY = 1 / 1920;
+      final List<TimedScreenPoint> observed = <TimedScreenPoint>[
+        for (int frame = 0; frame <= 45; frame++)
+          (
+            timeSeconds: 2 + frame / 30,
+            // 고정 잡음 ±1px, 23번째 점은 40px 튐
+            x:
+                truthAt(frame / 30).x +
+                (frame == 23 ? 40 * pixelX : math.sin(frame * 1.7) * pixelX),
+            y: truthAt(frame / 30).y + math.cos(frame * 2.3) * pixelY,
+          ),
+      ];
+      final List<TimedScreenPoint> picked = ObservedTrackPointPicker.pick(
+        observed,
+        maximumPointCount: 6,
+        frameWidth: 360,
+        frameHeight: 640,
+      )!;
+      expect(picked.length, inInclusiveRange(2, 6));
+      expect(picked.first.timeSeconds, 2);
+      expect(picked.last.timeSeconds, observed.last.timeSeconds);
+      for (final TimedScreenPoint point in picked) {
+        final ({double x, double y}) truth = truthAt(point.timeSeconds - 2);
+        final double errorPixels = math.sqrt(
+          math.pow((point.x - truth.x) / pixelX, 2) +
+              math.pow((point.y - truth.y) / pixelY, 2),
+        );
+        expect(errorPixels, lessThan(3), reason: '${point.timeSeconds}');
       }
     },
   });

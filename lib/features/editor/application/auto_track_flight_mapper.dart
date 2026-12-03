@@ -25,6 +25,7 @@ abstract final class AutoTrackFlightMapper {
             ],
       impactTime: candidate.impactTime,
       isPathFollowing: candidate.shotShape == ShotShape.ground,
+      isObservedTrack: candidate.isObservedTrack,
       cameraMotion: motion,
     );
   }
@@ -51,6 +52,7 @@ abstract final class AutoTrackFlightMapper {
       points: framePoints,
       launchPoints: framePoints,
       hasTrajectoryDraft: true,
+      isObservedTrack: flight.isObservedTrack,
       clickScore: 0,
       screenSpeedDiametersPerSecond: 0,
       launchSpeedMetersPerSecond: null,

@@ -2,22 +2,56 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 
-/// 점을 그대로 지나는 경로(땅볼): Catmull-Rom 곡선, 매개변수 0..1은 경로 길이 비율
+/// 점을 그대로 지나는 경로: 땅볼은 Catmull-Rom, 관측 경로는 자연 3차 스플라인, 매개변수 0..1은 경로 길이 비율
 class FollowedPath implements TrajectoryPath {
   FollowedPath._(this.samples, this._lengths, this.knotParameters);
 
-  /// positions: 2개 이상
-  factory FollowedPath.through(List<Offset> positions) {
+  /// positions: 2개 이상 (땅볼: 점 사이를 Catmull-Rom으로)
+  factory FollowedPath.through(List<Offset> positions) =>
+      FollowedPath._fromSpans(
+        positions,
+        _samplesPerSpan,
+        (int span, double ratio) => _interpolate(positions, span, ratio),
+      );
+
+  /// positions: 2개 이상 (관측 경로에서 고른 점: 곡률까지 이어지는 자연 3차 스플라인, 점 사이 거리 매개변수)
+  /// 곡률이 점에서 끊기지 않아 점 몇 개로도 꺾임 없이 휘어짐
+  factory FollowedPath.smoothThrough(List<Offset> positions) {
+    final List<double> spanLengths = <double>[
+      for (int span = 0; span < positions.length - 1; span++)
+        _nonZeroLength(positions[span + 1] - positions[span]),
+    ];
+    final List<Offset> secondDerivatives = _solveNaturalSecondDerivatives(
+      positions,
+      spanLengths,
+    );
+    return FollowedPath._fromSpans(positions, _smoothSamplesPerSpan, (
+      int span,
+      double ratio,
+    ) {
+      final double before = 1 - ratio;
+      final double spanLength = spanLengths[span];
+      return positions[span] * before +
+          positions[span + 1] * ratio +
+          (secondDerivatives[span] * (before * before * before - before) +
+                  secondDerivatives[span + 1] *
+                      (ratio * ratio * ratio - ratio)) *
+              (spanLength * spanLength / 6);
+    });
+  }
+
+  /// 구간마다 samplesPerSpan칸 표본 > 누적 길이·점별 매개변수
+  factory FollowedPath._fromSpans(
+    List<Offset> positions,
+    int samplesPerSpan,
+    Offset Function(int span, double ratio) interpolate,
+  ) {
     final List<Offset> samples = <Offset>[positions.first];
     final List<double> lengths = <double>[0];
     final List<double> knotLengths = <double>[0];
     for (int span = 0; span < positions.length - 1; span++) {
-      for (int step = 1; step <= _samplesPerSpan; step++) {
-        final Offset sample = _interpolate(
-          positions,
-          span,
-          step / _samplesPerSpan,
-        );
+      for (int step = 1; step <= samplesPerSpan; step++) {
+        final Offset sample = interpolate(span, step / samplesPerSpan);
         lengths.add(lengths.last + (sample - samples.last).distance);
         samples.add(sample);
       }
@@ -35,6 +69,10 @@ class FollowedPath implements TrajectoryPath {
   }
 
   static const int _samplesPerSpan = 12;
+  // 관측 경로는 점이 적고 구간이 길어 정점 접힘이 각져 보이지 않게 더 잘게
+  static const int _smoothSamplesPerSpan = 48;
+  // 같은 위치 점 사이 거리 하한 (0 나눗셈 방지, 정규화 좌표)
+  static const double _minimumSpanLength = 1e-9;
 
   // 점 구간을 나눈 표본
   final List<Offset> samples;
@@ -77,5 +115,41 @@ class FollowedPath implements TrajectoryPath {
             (before * 2 - start * 5 + end * 4 - after) * squared +
             (start * 3 - before - end * 3 + after) * (squared * ratio)) *
         0.5;
+  }
+
+  static double _nonZeroLength(Offset delta) =>
+      delta.distance < _minimumSpanLength ? _minimumSpanLength : delta.distance;
+
+  /// 자연 3차 스플라인 점별 2차 도함수 (양 끝 0, 삼중 대각 연립을 Thomas 소거로)
+  static List<Offset> _solveNaturalSecondDerivatives(
+    List<Offset> positions,
+    List<double> spanLengths,
+  ) {
+    final int count = positions.length;
+    final List<Offset> secondDerivatives = List<Offset>.filled(
+      count,
+      Offset.zero,
+    );
+    if (count < 3) return secondDerivatives;
+    // 안쪽 점 i(1..count-2): h(i-1)·M(i-1) + 2(h(i-1)+h(i))·M(i) + h(i)·M(i+1) = 6·(기울기 차)
+    final List<double> upper = List<double>.filled(count, 0);
+    final List<Offset> right = List<Offset>.filled(count, Offset.zero);
+    for (int index = 1; index < count - 1; index++) {
+      final double lowerLength = spanLengths[index - 1];
+      final double upperLength = spanLengths[index];
+      final Offset slopeChange =
+          (positions[index + 1] - positions[index]) / upperLength -
+          (positions[index] - positions[index - 1]) / lowerLength;
+      final double diagonal =
+          2 * (lowerLength + upperLength) - lowerLength * upper[index - 1];
+      upper[index] = upperLength / diagonal;
+      right[index] =
+          (slopeChange * 6 - right[index - 1] * lowerLength) / diagonal;
+    }
+    for (int index = count - 2; index >= 1; index--) {
+      secondDerivatives[index] =
+          right[index] - secondDerivatives[index + 1] * upper[index];
+    }
+    return secondDerivatives;
   }
 }
