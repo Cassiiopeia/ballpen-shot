@@ -5,7 +5,7 @@ import 'rest_spot_finder.dart';
 import 'vanished_ball.dart';
 import 'vanished_ball_input.dart';
 
-/// 정렬한 관심 영역에서: 정지 공 후보 > 임팩트 전 존재 > 뒤 사라짐 > 이탈 프레임 > 지면 상관·남은 대비
+/// 정렬한 관심 영역에서: 정지 공 후보 > 임팩트 전 존재 > 뒤 사라짐 > 이탈 프레임 > 남은 대비·비켜난 칸·지면 상관
 abstract final class VanishedBallFinder {
   /// 점수가 가장 높은 사라진 공 (없으면 null)
   static VanishedBall? findBest(VanishedBallInput input) {

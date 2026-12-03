@@ -83,6 +83,9 @@ abstract final class FootRoiSettings {
   static const int groundSectorsKept = 3;
   // 사라진 자리에 남은 (중심-둘레) 대비 / 사라지기 전 대비의 상한
   static const double maximumResidualContrast = 0.25;
+  // 비켜난 칸: 둘레 부채꼴이 뒤 밝기의 이 비율보다 어두웠다가 밝아짐. 하나라도 있으면 공이 아님 (신발·바지·나뭇잎)
+  static const double clearedBrightnessRatio = 0.6;
+  static const int maximumClearedSectors = 0;
 
   // 한 영상에서 타구 간 최소 간격 (그 안에서는 가장 큰 타구음의 후보만)
   static const double minimumSwingIntervalSeconds = 5.0;

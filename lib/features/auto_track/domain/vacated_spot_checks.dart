@@ -5,7 +5,7 @@ import 'foot_roi_settings.dart';
 import 'sample_statistics.dart';
 
 /// 사라진 자리 검사: 임팩트 전·후 중앙값 조각(같은 중심의 정사각형)을 비교
-/// 검사 2개: 둘레 지면이 그대로인지, 자리 중심이 둘레 지면 밝기로 수렴했는지
+/// 검사 3개: 둘레 지면이 그대로인지, 자리 중심이 둘레 지면 밝기로 수렴했는지, 둘레에서 어두운 것이 비켜나지 않았는지
 abstract final class VacatedSpotChecks {
   /// 둘레 지면 상관 조각의 반폭 (px)
   static int groundHalf(int diameter) => (2.5 * diameter).toInt() + 6;
@@ -86,6 +86,45 @@ abstract final class VacatedSpotChecks {
       }
     }
     return best;
+  }
+
+  /// 비켜난 칸 수: 둘레 고리(지름 1~2배) 부채꼴 중 전에는 어두웠다가 뒤에 크게 밝아진 칸
+  /// 두 조각 크기는 residualContrast 와 같음. 흙 튐은 어두워지는 쪽이라 세지 않음
+  static int clearedSectorCount(
+    Uint8List before,
+    Uint8List after,
+    int diameter,
+  ) {
+    final int outer = 2 * diameter, side = 2 * outer + 1;
+    const int sectorCount = FootRoiSettings.groundSectorCount;
+    final List<List<int>> sectors = <List<int>>[
+      for (int sector = 0; sector < sectorCount; sector++) <int>[],
+    ];
+    for (int y = -outer; y <= outer; y++) {
+      for (int x = -outer; x <= outer; x++) {
+        final double distance = math.sqrt(x * x + y * y);
+        if (distance < diameter || distance > outer) continue;
+        final double turn = (math.atan2(y, x) + math.pi) / (2 * math.pi);
+        sectors[(turn * sectorCount).toInt() % sectorCount].add(
+          (y + outer) * side + x + outer,
+        );
+      }
+    }
+    double medianOf(Uint8List patch, List<int> indices) {
+      final Float64List values = Float64List(indices.length);
+      for (int position = 0; position < indices.length; position++) {
+        values[position] = patch[indices[position]].toDouble();
+      }
+      return SampleStatistics.percentileInPlace(values, values.length, 0.5);
+    }
+
+    return sectors
+        .where(
+          (List<int> sector) =>
+              medianOf(before, sector) <
+              FootRoiSettings.clearedBrightnessRatio * medianOf(after, sector),
+        )
+        .length;
   }
 
   /// 남은 대비 비율: 0 수렴, 1 그대로. 그림자 경계처럼 둘레만 변하면 대비가 남음

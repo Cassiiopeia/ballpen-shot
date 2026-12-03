@@ -25,8 +25,12 @@ const ImpactWindow _window = ImpactWindow(
   lastFrame: 90,
 );
 
-/// 무늬 있는 지면 위의 밝은 공 한 장 (leftover: 공이 간 뒤 같은 자리에 남는 밝기)
-RegionFrame _frame({required bool hasBall, int leftover = 0}) {
+/// 무늬 있는 지면 위의 밝은 공 한 장 (leftover: 공이 간 뒤 같은 자리에 남는 밝기, hasDarkSide: 공 왼쪽의 어두운 물체)
+RegionFrame _frame({
+  required bool hasBall,
+  int leftover = 0,
+  bool hasDarkSide = false,
+}) {
   final math.Random random = math.Random(7);
   final Uint8List pixels = Uint8List(_side * _side);
   for (int y = 0; y < _side; y++) {
@@ -36,9 +40,10 @@ RegionFrame _frame({required bool hasBall, int leftover = 0}) {
       );
       final int ground = 70 + random.nextInt(30);
       final bool isCenter = distance <= _ballDiameter / 2;
+      final bool isDarkObject = hasDarkSide && !isCenter && x < 100;
       pixels[y * _side + x] = isCenter
           ? (hasBall ? 220 : ground + leftover)
-          : ground;
+          : (isDarkObject ? ground ~/ 4 : ground);
     }
   }
   final GrayFrame plane = GrayFrame(
@@ -50,14 +55,18 @@ RegionFrame _frame({required bool hasBall, int leftover = 0}) {
   return RegionFrame(brightness: plane, blue: plane);
 }
 
-VanishedBall? _judge({required int? departureFrame, int leftover = 0}) {
+VanishedBall? _judge({
+  required int? departureFrame,
+  int leftover = 0,
+  bool hasDarkSide = false,
+}) {
   const PixelRegion area = PixelRegion(
     left: 0,
     top: 0,
     width: _side,
     height: _side,
   );
-  final RegionFrame before = _frame(hasBall: true);
+  final RegionFrame before = _frame(hasBall: true, hasDarkSide: hasDarkSide);
   final RegionFrame after = _frame(hasBall: false, leftover: leftover);
   return VanishedBallFinder.findBest(
     VanishedBallInput(
@@ -103,6 +112,9 @@ void main() {
       },
       '사라진 자리가 지면 밝기로 돌아오지 않으면 타구 아님': () {
         expect(_judge(departureFrame: 60, leftover: 60), isNull);
+      },
+      '밝은 점 옆의 어두운 것이 함께 비켜나면 타구 아님 (신발·바지)': () {
+        expect(_judge(departureFrame: 60, hasDarkSide: true), isNull);
       },
       '타구 간격 안에서는 가장 큰 타구음의 구간만': () {
         final List<ImpactWindow> windows = ImpactWindow.fromSounds(

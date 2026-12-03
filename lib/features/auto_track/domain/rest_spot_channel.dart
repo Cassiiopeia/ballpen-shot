@@ -222,7 +222,7 @@ class RestSpotChannel {
     return null;
   }
 
-  /// 사라진 자리 검사: 남은 대비 > 둘레 지면 상관. 통과하면 상관값, 아니면 null
+  /// 사라진 자리 검사: 남은 대비 > 비켜난 칸 > 둘레 지면 상관. 통과하면 상관값, 아니면 null
   double? _checkVacated(int x, int y, int diameter) {
     final List<AlignedRegionPlane> later = _everyOther(
       _laterStart,
@@ -253,14 +253,21 @@ class RestSpotChannel {
       return patch;
     }
 
-    final Uint8List? residualPatch = laterPatch(2 * diameter);
-    if (residualPatch == null ||
-        VacatedSpotChecks.residualContrast(
-              previousPatch(2 * diameter),
-              residualPatch,
+    final Uint8List? centerLater = laterPatch(2 * diameter);
+    if (centerLater == null) return null;
+    final Uint8List centerPrevious = previousPatch(2 * diameter);
+    if (VacatedSpotChecks.residualContrast(
+              centerPrevious,
+              centerLater,
               diameter,
             ) >
-            FootRoiSettings.maximumResidualContrast) {
+            FootRoiSettings.maximumResidualContrast ||
+        VacatedSpotChecks.clearedSectorCount(
+              centerPrevious,
+              centerLater,
+              diameter,
+            ) >
+            FootRoiSettings.maximumClearedSectors) {
       return null;
     }
     final int half = VacatedSpotChecks.groundHalf(diameter);
