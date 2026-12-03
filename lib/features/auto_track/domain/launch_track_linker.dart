@@ -40,22 +40,22 @@ abstract final class LaunchTrackLinker {
   // 걸음 증가 허용: 직전 걸음 대비 배수 + 여유 (픽셀)
   static const double maximumStepGrowthRatio = 1.25;
   static const double stepGrowthAllowance = 1.0;
-  // 면적 증가 허용: 직전 면적 대비 배수 + 여유 (픽셀)
+  // 면적 증가 허용: 최근 점들의 최대 면적(밝은 배경 앞에서 작게 찍힌 점 감안) 대비 배수 + 여유
+  static const int areaReferencePointCount = 3;
   static const double maximumAreaGrowthRatio = 1.5;
   static const double areaGrowthAllowance = 6;
   // 걸음 감소 하한 (직전 걸음 대비 비율): 원근으로 줄어드는 공은 프레임마다 0.35배 이상 유지
   // 첫 걸음은 임팩트 시각 오차로 직전 걸음이 3배쯤 부풀 수 있어 느슨하게
   static const double minimumStepRatio = 0.25;
   static const double minimumFirstStepRatio = 0.1;
-  // 다음 걸음 예상: 직전 걸음 대비 비율, 예상과의 차이 가중치
-  static const double expectedStepRatio = 0.8;
-  static const double stepMismatchWeight = 0.3;
+  // 다음 걸음 예상 (직전 걸음 대비 비율), 예상과의 차이 가중치
+  static const double expectedStepRatio = 0.8, stepMismatchWeight = 0.3;
   // 궤적 비교 대상 최소 점 수 (2점은 아무 물체 둘로도 만들어짐)
   static const int minimumComparablePointCount = 3;
-  // 임팩트 시각 오차 감안: 첫 걸음 상한 계산에 쓰는 경과 프레임 보정과 하한
+  // 첫 걸음 상한의 경과 프레임: 임팩트 시각 오차 보정, 하한
   static const double impactTimingSlackFrames = 0.2;
   static const double minimumElapsedFrames = 0.3;
-  // 오래 이어진 궤적: 발사 궤적 창 프레임 수 대비 점 수 하한
+  // 오래 이어진 궤적의 점 수 하한 (발사 궤적 창 프레임 수 대비)
   static const double longTrackWindowRatio = 0.75;
 
   /// blobsByFrame: 임팩트 프레임부터의 프레임별 물체 (프레임 위치 오름차순 키)
@@ -221,6 +221,10 @@ abstract final class LaunchTrackLinker {
   }) {
     final LaunchTrackPoint lastPoint = track.last;
     final int frameGap = frameIndex - lastPoint.frameIndex;
+    final Iterable<LaunchTrackPoint> recent = track.reversed.take(
+      areaReferencePointCount,
+    );
+    final int recentArea = recent.map((point) => point.area).reduce(math.max);
     LaunchTrackPoint? bestPoint;
     double bestCost = double.infinity;
     for (final MovingBlob blob in blobs) {
@@ -243,7 +247,7 @@ abstract final class LaunchTrackLinker {
               lastStep;
       final bool isNotGrowing =
           blob.area <=
-          maximumAreaGrowthRatio * lastPoint.area + areaGrowthAllowance;
+          maximumAreaGrowthRatio * recentArea + areaGrowthAllowance;
       if (!blob.isBrighter ||
           !isOnRay ||
           !isNotAccelerating ||

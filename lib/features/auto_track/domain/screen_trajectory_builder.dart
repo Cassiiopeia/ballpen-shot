@@ -1,5 +1,6 @@
 import 'analysis_settings.dart';
 import 'camera_shift_estimator.dart';
+import 'draft_consistency_check.dart';
 import 'flight_tracker.dart';
 import 'gray_frame.dart';
 import 'ground_path_builder.dart';
@@ -115,12 +116,9 @@ abstract final class ScreenTrajectoryBuilder {
       ballPoint: ballPoint,
       trackPoints: trackPoints,
       sanity: sanity,
-      draftPoints: _selectDraft(
-        shotShape,
-        trackedFlight,
-        sanity,
-        ballPoint,
-        settings,
+      draftPoints: _keepConsistentDraft(
+        _selectDraft(shotShape, trackedFlight, sanity, ballPoint, settings),
+        trackPoints,
       ),
       trackedFlight: trackedFlight,
       shotShape: shotShape,
@@ -181,6 +179,18 @@ abstract final class ScreenTrajectoryBuilder {
           frameWidth: frameWidth,
           frameHeight: frameHeight,
         );
+
+  /// 관측한 상승을 거스르는 초안은 버림 (관측 점만 그림)
+  static List<TimedScreenPoint> _keepConsistentDraft(
+    List<TimedScreenPoint> draftPoints,
+    List<TimedScreenPoint> observedPoints,
+  ) =>
+      DraftConsistencyCheck.isConsistentWithObserved(
+        draftPoints,
+        observedPoints,
+      )
+      ? draftPoints
+      : const <TimedScreenPoint>[];
 
   /// 땅볼은 추적 경로, 그 외는 다시 맞춘 비행 초안 (없으면 처음 초안)
   static List<TimedScreenPoint> _selectDraft(

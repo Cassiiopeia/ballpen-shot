@@ -38,6 +38,17 @@ class DenseAnalysisInput {
   final bool hasMeaningfulSoundCandidate;
   final AnalysisSettings settings;
   final double videoDurationSeconds;
+
+  /// frameIndex(장면 컷) 앞까지만 남긴 입력: 영상이 거기서 끝난 것으로 봄
+  DenseAnalysisInput endingBefore(int frameIndex) => DenseAnalysisInput(
+    denseFrames: denseFrames.sublist(0, frameIndex),
+    range: range,
+    referencePixels: referencePixels,
+    soundTransients: soundTransients,
+    hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
+    settings: settings,
+    videoDurationSeconds: denseFrames[frameIndex].timeSeconds,
+  );
 }
 
 /// 촘촘한 탐색: 흔들림 보정 > 임팩트 프레임 > 발사 궤적 > 속도 검사 > 타구음 대조 > 정지 물체 판정 > 신뢰도 > 궤적 초안 > 끝까지 추적
