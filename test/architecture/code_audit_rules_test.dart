@@ -66,6 +66,9 @@ const Set<String> _algorithmFilePaths = <String>{
 // 예외: 줄이는 방향으로만 바꿈, 새 항목 추가 금지 (현재 없음)
 const Set<String> _knownLongMethodKeys = <String>{};
 
+// 파일 길이 상한: 넘으면 실패
+const int _maximumFileLineCount = 500;
+
 final RegExp _memberStartPattern = RegExp(r'^  [^\s/@})]');
 
 /// 클래스 멤버 중 블록 본문(`  }`로 끝나는)의 "경로 선언줄"과 줄 수
@@ -207,9 +210,15 @@ void main() {
     );
   });
 
-  test('함수와 build는 길지 않음 (알고리즘 두 파일은 더 엄격)', () {
+  test('파일·함수·build는 길지 않음 (알고리즘 두 파일은 함수가 더 엄격)', () {
     final List<String> violations = <String>[];
     for (final File file in libraryFiles) {
+      final int fileLineCount = file.readAsLinesSync().length;
+      if (fileLineCount > _maximumFileLineCount) {
+        violations.add(
+          '${toProjectPath(file)} (파일 $fileLineCount줄, 상한 $_maximumFileLineCount줄)',
+        );
+      }
       final int maximumLineCount =
           _algorithmFilePaths.contains(toProjectPath(file))
           ? _maximumAlgorithmMethodLineCount

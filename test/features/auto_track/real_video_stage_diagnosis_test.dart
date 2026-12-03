@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_departure_finder.dart';
@@ -160,7 +160,7 @@ CoarseAnalysisInput _scanInChunks(
     totalFrameCount: videoInfo.totalFrameCount,
   );
   final List<CoarseChunkResult> chunkResults = <CoarseChunkResult>[];
-  const int chunkFrames = AutoTrackService.coarseChunkFrames;
+  const int chunkFrames = CoarseScanStage.coarseChunkFrames;
   for (
     int chunkStart = 0;
     chunkStart < coarseFrames.length;
