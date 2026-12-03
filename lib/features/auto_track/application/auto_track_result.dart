@@ -13,6 +13,7 @@ class AutoTrackCandidate {
     required this.points,
     required this.launchPoints,
     required this.hasTrajectoryDraft,
+    this.isObservedTrack = false,
     required this.clickScore,
     required this.screenSpeedDiametersPerSecond,
     required this.launchSpeedMetersPerSecond,
@@ -28,11 +29,13 @@ class AutoTrackCandidate {
   final Duration impactTime;
   final double confidence;
   final ImpactCandidateKind kind;
-  // 편집기에 올릴 점: 궤적 초안, 없으면 발사 직후 점 또는 공 위치 한 점
+  // 편집기에 올릴 점: 궤적 초안, 없으면 잡힌 경로에서 고른 점·발사 직후 점 또는 공 위치 한 점
   final List<TrajectoryPoint> points;
   // 발사 직후 영상에서 실제로 잡힌 공 위치
   final List<TrajectoryPoint> launchPoints;
   final bool hasTrajectoryDraft;
+  // points가 잡힌 공 경로를 평활해 고른 점 (곡선이 점을 매끄럽게 지남)
+  final bool isObservedTrack;
   // 진단값: 타구음 점수(0..1), 초반 화면 속도(공 지름/초), 추정 발사 속도(m/s)
   final double clickScore;
   final double screenSpeedDiametersPerSecond;
@@ -58,6 +61,7 @@ class AutoTrackCandidate {
         points: points,
         launchPoints: launchPoints,
         hasTrajectoryDraft: hasTrajectoryDraft,
+        isObservedTrack: isObservedTrack,
         clickScore: clickScore,
         screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
         launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,

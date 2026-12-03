@@ -169,6 +169,40 @@ void main() {
       expect(curve.samplesBetween(0.6, 0.4), isEmpty);
       expect(curve.samplesBetween(-1, 2), curve.samples);
     },
+    '관측 경로 곡선은 모든 점을 지나고 점 사이는 휘어짐 (땅볼 선 아님)': () {
+      // 거의 수직으로 오르다 정점에서 휘어 내려오는 관측 편집 점 (시각 간격 불균등)
+      final observedPoints = <TrajectoryPoint>[
+        pointAt(0, 0.5, 0.9),
+        pointAt(100, 0.505, 0.6),
+        pointAt(300, 0.515, 0.35),
+        pointAt(600, 0.53, 0.22),
+        pointAt(900, 0.56, 0.2),
+        pointAt(1100, 0.58, 0.26),
+      ];
+      final smoothCurve = TrajectoryCurve.fromPoints(
+        observedPoints,
+        isOutlierRejectionEnabled: true,
+        isSmoothFollowing: true,
+      );
+      expect(smoothCurve.isPathFollowing, isFalse);
+      for (final point in observedPoints) {
+        expect(
+          (smoothCurve.positionAt(point.time)! - point.position).distance,
+          lessThan(1e-6),
+        );
+      }
+      // 점 사이는 직선이 아니라 휘어짐 (두 번째 구간 가운데가 현에서 벗어남)
+      final chordMiddle = Offset.lerp(
+        observedPoints[3].position,
+        observedPoints[4].position,
+        0.5,
+      )!;
+      final curveMiddle = smoothCurve.positionAt(
+        const Duration(milliseconds: 750),
+      )!;
+      expect((curveMiddle - chordMiddle).distance, greaterThan(1e-3));
+      expect(smoothCurve.samples.every((sample) => sample.isFinite), isTrue);
+    },
     '표본 위에 정확히 걸친 끝점이 중복되지 않음': () {
       final lastSampleIndex = curve.samples.length - 1;
       final visibleSamples = curve.samplesBetween(

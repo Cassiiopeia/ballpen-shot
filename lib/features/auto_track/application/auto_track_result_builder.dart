@@ -32,6 +32,8 @@ abstract final class AutoTrackResultBuilder {
       final AutoTrackCandidate mapped = AutoTrackCandidateMapper.toCandidate(
         candidate,
         videoDuration,
+        frameWidth: videoInfo.analysisWidth,
+        frameHeight: videoInfo.analysisHeight,
       );
       if (ImpactConfidenceScorer.isConfirmedShot(candidate)) {
         confirmedShots.add(mapped);
