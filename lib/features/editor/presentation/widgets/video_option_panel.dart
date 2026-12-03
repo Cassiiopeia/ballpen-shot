@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
@@ -76,8 +78,13 @@ class VideoOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 자동 분석 (분석 중에는 누를 수 없음)
+  /// 자동 분석: 화면 밖 분석 연결이 있으면 대기열에서, 없으면 편집기 안에서 (대기·분석 중에는 누를 수 없음)
   Widget _buildAnalyzeButton(WidgetRef ref) {
+    final EditorAnalysisLink? analysisLink = ref.watch(
+      editorSessionProvider.select(
+        (EditorSession session) => session.analysisLink,
+      ),
+    );
     final bool isAnalyzing = ref.watch(
       autoTrackProvider.select(
         (AutoTrackState state) => state.status == AutoTrackStatus.analyzing,
@@ -90,7 +97,8 @@ class VideoOptionPanel extends ConsumerWidget {
         isCompact: true,
         onPressed: isAnalyzing
             ? null
-            : ref.read(autoTrackProvider.notifier).restart,
+            : analysisLink?.restartAnalysis ??
+                  ref.read(autoTrackProvider.notifier).restart,
       ),
     );
   }

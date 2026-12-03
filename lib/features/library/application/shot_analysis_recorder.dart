@@ -18,6 +18,13 @@ class ShotAnalysisRecorder {
 
   final Ref _ref;
 
+  /// 다시 분석 요청: 분석 기록을 pending(시도 0회)으로
+  Future<void> recordRequested(String shotId) => _changeShot(
+    'analysis requested',
+    shotId,
+    (Shot latestShot, _) => latestShot.withAnalysisRequested(),
+  );
+
   Future<void> recordStarted(String shotId) => _changeShot(
     'analysis started',
     shotId,

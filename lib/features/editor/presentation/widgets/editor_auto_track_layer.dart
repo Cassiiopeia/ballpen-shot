@@ -16,7 +16,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_recorder
 /// 자동 감지 결과를 편집기에 연결: 상태 알약 표시, 확인된 타구를 타구별 궤적으로 추가
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 재생 탭 아래 한 줄에서 궤적을 만듦
-/// 편집 대상에 화면 밖 분석 연결이 있으면 그 진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
+/// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
 class EditorAutoTrackLayer extends ConsumerStatefulWidget {
   const EditorAutoTrackLayer({super.key, required this.playback});
 
@@ -48,13 +48,10 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     });
   }
 
-  /// 편집기를 열 때: 분석 중이면 진행 표시, 아니면 적용 대기 타구와 이번 실행에서 찾은 후보 표시
+  /// 편집기를 열 때: 대기·분석 중이면 그 표시, 아니면 적용 대기 타구와 이번 실행에서 찾은 후보 표시
   void _showAnalysisAtOpen(EditorAnalysisSnapshot snapshot) {
     if (snapshot.isActive) {
-      _autoTrackNotifier.showExternalProgress(
-        snapshot.stage,
-        snapshot.progress,
-      );
+      _showActiveAnalysis(snapshot);
       return;
     }
     final String? analysisVideoPath = _session.analysisVideoPath;
@@ -69,13 +66,13 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     _autoTrackNotifier.useFinishedResult(analysisVideoPath, storedResult);
   }
 
-  /// 화면 밖 분석 변화 반영: 진행 > 진행 표시, 열려 있는 동안 끝남 > 결과, 실패 > 알림, 취소됨 > 표시 내림
+  /// 화면 밖 분석 변화 반영: 대기·진행 > 그 표시, 열려 있는 동안 끝남 > 결과, 실패 > 알림, 취소됨 > 표시 내림
   void _onAnalysisSnapshotChanged(
     EditorAnalysisSnapshot? previous,
     EditorAnalysisSnapshot next,
   ) {
     if (next.isActive) {
-      _autoTrackNotifier.showExternalProgress(next.stage, next.progress);
+      _showActiveAnalysis(next);
       return;
     }
     if (!(previous?.isActive ?? false)) return;
@@ -93,6 +90,17 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
       default:
         _autoTrackNotifier.cancel();
     }
+  }
+
+  /// 화면 밖 분석의 대기 또는 진행 표시
+  void _showActiveAnalysis(EditorAnalysisSnapshot snapshot) {
+    _autoTrackNotifier.showExternalProgress(
+      snapshot.stage,
+      snapshot.progress,
+      waitingAheadCount: snapshot.phase == EditorAnalysisPhase.waiting
+          ? snapshot.waitingAheadCount
+          : null,
+    );
   }
 
   /// 분석 취소: 화면 안 분석과 화면 밖 분석 모두

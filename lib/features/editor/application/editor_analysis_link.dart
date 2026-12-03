@@ -14,6 +14,7 @@ class EditorAnalysisSnapshot {
     this.phase = EditorAnalysisPhase.idle,
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
+    this.waitingAheadCount = 0,
     this.autoTrackResult,
   });
 
@@ -21,6 +22,8 @@ class EditorAnalysisSnapshot {
   // analyzing일 때의 세부 단계와 진행률(0..1)
   final AutoTrackStage stage;
   final double progress;
+  // waiting일 때 앞에 남은 분석 수 (분석 중인 것 포함)
+  final int waitingAheadCount;
   // finished일 때만
   final AutoTrackResult? autoTrackResult;
 
@@ -34,21 +37,25 @@ class EditorAnalysisSnapshot {
       other.phase == phase &&
       other.stage == stage &&
       other.progress == progress &&
+      other.waitingAheadCount == waitingAheadCount &&
       identical(other.autoTrackResult, autoTrackResult);
 
   @override
-  int get hashCode => Object.hash(phase, stage, progress, autoTrackResult);
+  int get hashCode =>
+      Object.hash(phase, stage, progress, waitingAheadCount, autoTrackResult);
 }
 
-/// 편집기와 화면 밖 분석(분석 대기열)의 연결: 진행 상황 구독, 분석 취소
+/// 편집기와 화면 밖 분석(분석 대기열)의 연결: 진행 상황 구독, 다시 분석, 분석 취소
 /// 대기열을 아는 쪽이 만들어 편집 대상에 넣음 (편집기를 닫아도 분석은 계속됨)
 @immutable
 class EditorAnalysisLink {
   const EditorAnalysisLink({
     required this.snapshot,
+    required this.restartAnalysis,
     required this.cancelAnalysis,
   });
 
   final ProviderListenable<EditorAnalysisSnapshot> snapshot;
+  final void Function() restartAnalysis;
   final void Function() cancelAnalysis;
 }

@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -41,6 +42,7 @@ const Duration _noticeDuration = Duration(seconds: 3);
 
 void main() {
   late int cancelCallCount;
+  late int restartCallCount;
 
   /// 화면 밖 분석에 연결된 저장된 샷으로 편집 화면을 띄움
   Future<void> pumpLinkedEditor(
@@ -50,6 +52,7 @@ void main() {
     Size screenSize = const Size(375, 667),
   }) async {
     cancelCallCount = 0;
+    restartCallCount = 0;
     await pumpEditorLayout(
       tester,
       screenSize: screenSize,
@@ -68,6 +71,7 @@ void main() {
               savedVideoPath: 'video.mp4',
               analysisLink: EditorAnalysisLink(
                 snapshot: _snapshotProvider,
+                restartAnalysis: () => restartCallCount++,
                 cancelAnalysis: () => cancelCallCount++,
               ),
             ),
@@ -101,10 +105,12 @@ void main() {
           screenSize: screenSize,
           initialSnapshot: const EditorAnalysisSnapshot(
             phase: EditorAnalysisPhase.waiting,
+            waitingAheadCount: 2,
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('소리 분석 중'), findsOneWidget);
+        expect(find.text('분석 대기 중 · 앞에 2개'), findsOneWidget);
+        expect(find.text('0%'), findsNothing);
 
         setSnapshot(
           tester,
@@ -121,6 +127,22 @@ void main() {
       },
     );
   }
+
+  testWidgets('저장된 샷의 자동 분석 버튼은 화면 밖 다시 분석으로 전달', (WidgetTester tester) async {
+    await pumpLinkedEditor(tester, shot: createEmptyShot());
+    // 실제 편집 화면이 하는 분석 대상 지정
+    readEditorContainer(
+      tester,
+    ).read(autoTrackProvider.notifier).prepare('video.mp4');
+    readEditorContainer(
+      tester,
+    ).read(editorProvider.notifier).selectTab(EditorTab.video);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('자동 분석'));
+    await tester.tap(find.text('자동 분석'));
+    await tester.pump();
+    expect(restartCallCount, 1);
+  });
 
   testWidgets('편집기가 열려 있는 동안 끝나면 찍은 점이 없을 때 바로 적용', (
     WidgetTester tester,
