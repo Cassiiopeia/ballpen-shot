@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-03T04:08:52Z",
-    "currentVersion": "0.19.0",
+    "lastUpdated": "2026-12-03T08:41:02Z",
+    "currentVersion": "0.20.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 9
+    "totalReleases": 10
   },
   "releases": [
+    {
+      "version": "0.20.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-03",
+      "pr_number": 139,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 발밑을 원본 화질로 살펴 작은 공의 타격 순간을 더 잘 찾음\n\n* **버그 수정**\n  * 신발·바지·나뭇잎을 공으로 잘못 잡는 경우 감소\n  * 타구 직후 궤적 초안이 비는 경우 감소",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "발밑을 원본 화질로 살펴 작은 공의 타격 순간을 더 잘 찾음"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "신발·바지·나뭇잎을 공으로 잘못 잡는 경우 감소",
+            "타구 직후 궤적 초안이 비는 경우 감소"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.19.0",
       "project_type": "flutter",
