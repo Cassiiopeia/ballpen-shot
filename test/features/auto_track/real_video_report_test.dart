@@ -94,6 +94,7 @@ void _printCandidates(AutoTrackResult result, List<double> truthSeconds) {
         ' match=${_isNearAny(seconds, truthSeconds)}'
         ' confidence=${candidate.confidence.toStringAsFixed(2)}'
         ' kind=${candidate.kind.name}'
+        ' shape=${candidate.shotShape?.name}'
         ' launchPoints=${candidate.launchPoints.length}'
         ' tracked=${candidate.flightTrace?.linkedFrameCount}+${candidate.flightTrace?.foundFrameCount}'
         ' missed=${candidate.flightTrace?.missedFrameCount}'

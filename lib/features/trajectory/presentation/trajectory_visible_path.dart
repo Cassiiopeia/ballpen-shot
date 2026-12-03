@@ -142,6 +142,7 @@ class TrajectoryVisiblePath {
     groundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
       pathLengthPixels: pathLengthPixels,
       canvasHeightPixels: size.height,
+      isGroundPath: curve.isPathFollowing,
     );
     groundFadeEndProgress = _progressAtLength(groundFadeEndLengthPixels);
     peakColorSplitSampleIndex = _findPeakColorSplitSampleIndex();

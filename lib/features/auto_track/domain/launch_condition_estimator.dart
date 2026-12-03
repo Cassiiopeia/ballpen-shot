@@ -24,6 +24,7 @@ class LaunchCondition {
 
 /// 발사 조건 추정: 관측한 발사 속도 > 발사각·속도를 현실 범위로 정리 > 클럽 구간 > 백스핀
 /// 관측 점이 적으면 발사각을 일반적인 값 쪽으로 당김 (점 몇 개로는 깊이 방향 속도가 불확실)
+/// 일반적인 값보다 낮게 관측되면 아주 약하게만 당김 (낮은 라이너는 관측이 지배)
 abstract final class LaunchConditionEstimator {
   // 물리 계산에 쓰는 발사 속도 범위 (m/s)
   static const double minimumSpeed = 12;
@@ -32,9 +33,11 @@ abstract final class LaunchConditionEstimator {
   static const double minimumElevationDegrees = 6;
   static const double maximumElevationDegrees = 40;
   static const double typicalElevationDegrees = 14;
-  // 관측만 믿는 궤적 점 수 (그 미만이면 일반적인 값과 섞음, 최대 절반까지)
+  // 관측만 믿는 궤적 점 수 (그 미만이면 일반적인 값과 섞음)
+  // 섞는 비중 상한: 일반적인 값 이상은 절반, 낮게 관측되면 1할
   static const int trustedPointCount = 6;
   static const double maximumPriorWeight = 0.5;
+  static const double maximumLowLaunchPriorWeight = 0.1;
   // 클럽 구간 경계: 드라이버(빠르고 낮음), 웨지(높거나 느림)
   static const double driverMinimumSpeed = 60;
   static const double driverMaximumElevationDegrees = 15;
@@ -69,7 +72,9 @@ abstract final class LaunchConditionEstimator {
         180 /
         math.pi;
     final double priorWeight =
-        maximumPriorWeight *
+        (observedElevation < typicalElevationDegrees
+            ? maximumLowLaunchPriorWeight
+            : maximumPriorWeight) *
         ((trustedPointCount - trackPointCount) / trustedPointCount).clamp(
           0.0,
           1.0,

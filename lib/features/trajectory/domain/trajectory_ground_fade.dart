@@ -10,13 +10,20 @@ abstract final class TrajectoryGroundFade {
   // 페이드 구간 길이 상한 (캔버스 높이 대비): 긴 궤적에서 선 절반이 옅어지지 않게
   static const double _maximumFadeCanvasHeightRatio = 0.35;
 
+  // 땅에 붙은 선(땅볼)의 페이드 구간 길이 상한: 출발점 바로 앞만
+  static const double _maximumGroundPathFadeCanvasHeightRatio = 0.03;
+
   /// (경로 전체 길이, 캔버스 높이) > 불투명 도달 지점까지의 길이 (픽셀)
   static double fadeEndLengthPixels({
     required double pathLengthPixels,
     required double canvasHeightPixels,
+    bool isGroundPath = false,
   }) => math.min(
     pathLengthPixels * _opaquePathRatio,
-    canvasHeightPixels * _maximumFadeCanvasHeightRatio,
+    canvasHeightPixels *
+        (isGroundPath
+            ? _maximumGroundPathFadeCanvasHeightRatio
+            : _maximumFadeCanvasHeightRatio),
   );
 
   /// 투명 구간 끝 길이 (불투명 도달 길이와 같은 비율로 줄어듦)

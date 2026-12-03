@@ -16,8 +16,11 @@ abstract final class FlightMotionPredictor {
   static const double minimumStepRatio = 0.25;
   static const double maximumStepRatio = 1.35;
   static const double stepAllowanceDiameters = 1;
+  // 정점 머무름: 직전 걸음이 공 지름의 이 배수보다 짧으면 화면에서 거의 멈춘 것
+  static const double apexStallStepDiameters = 0.5;
 
   /// 걸음이 직전 진행 방향과 비슷하고 길이도 직전과 크게 다르지 않은지 (제자리·되돌아가는 물체 제외)
+  /// 정점에 머문 공은 아래로 꺾이는 걸음 허용
   static bool isMovingAlongHeading({
     required ({double x, double y}) step,
     required ({double x, double y}) lastVelocity,
@@ -26,6 +29,12 @@ abstract final class FlightMotionPredictor {
     final double stepLength = _length(step);
     final double lastLength = _length(lastVelocity);
     if (stepLength < 1e-9 || lastLength < 1e-9) return false;
+    // 정점에서는 좌우 방향만 유지하고 아래로 꺾이는 것을 허용
+    if (isStalledAtApex(lastVelocity, diameter)) {
+      return step.x * lastVelocity.x >= 0 &&
+          step.y > lastVelocity.y &&
+          stepLength <= stepAllowanceDiameters * diameter + lastLength;
+    }
     final double cosine =
         (step.x * lastVelocity.x + step.y * lastVelocity.y) /
         (stepLength * lastLength);
@@ -34,6 +43,14 @@ abstract final class FlightMotionPredictor {
         stepLength <=
             maximumStepRatio * lastLength + stepAllowanceDiameters * diameter;
   }
+
+  /// 올라가던(또는 수평) 공이 화면에서 거의 멈춤 (화면 y는 아래가 +)
+  static bool isStalledAtApex(
+    ({double x, double y}) lastVelocity,
+    double diameter,
+  ) =>
+      lastVelocity.y <= 0 &&
+      _length(lastVelocity) < apexStallStepDiameters * diameter;
 
   /// 다음 위치 예측: 최근 걸음의 감쇠비·회전율로 마지막 점에서 프레임 수만큼 이어 감
   static FlightPrediction predict(
