@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
@@ -21,7 +22,11 @@ final appVersionProvider = FutureProvider<String>((Ref ref) async {
       '${packageInfo.version} (${packageInfo.buildNumber})',
     );
   } catch (error) {
-    AppLogger.warning('app version', 'read failed', error: error);
+    AppLogger.warning(
+      'app version',
+      'read failed : reason=${FailureReasonClassifier.classify(error).name}',
+      error: error,
+    );
     return 'unknown';
   }
 });

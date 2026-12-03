@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -117,7 +118,11 @@ class _EditorPageState extends ConsumerState<EditorPage>
       );
       return true;
     } catch (error) {
-      AppLogger.error('shot library save', 'failed', error: error);
+      AppLogger.error(
+        'shot library save',
+        'failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
       return false;
     }
   }

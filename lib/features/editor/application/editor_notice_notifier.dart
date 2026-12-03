@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
@@ -93,7 +94,11 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
       if (!ref.mounted) return;
       _show(message: flightTapHintMessage, isUndoable: false);
     } catch (error) {
-      AppLogger.warning(_logTag, 'hint preference failed', error: error);
+      AppLogger.warning(
+        _logTag,
+        'hint preference failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
     }
   }
 

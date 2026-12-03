@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/file_app_preference_store.dart';
@@ -62,7 +63,11 @@ class DebugModeNotifier extends Notifier<DebugMode> {
       if (isSavedEnabled == null || _hasUserChanged || !ref.mounted) return;
       state = DebugMode.fromEnabled(isEnabled: isSavedEnabled);
     } catch (error) {
-      AppLogger.warning(_logTag, 'load failed', error: error);
+      AppLogger.warning(
+        _logTag,
+        'load failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
     }
   }
 
@@ -76,7 +81,11 @@ class DebugModeNotifier extends Notifier<DebugMode> {
           .read(appPreferenceStoreProvider)
           .writeBool(debugModePreferenceKey, isEnabled: isEnabled);
     } catch (error) {
-      AppLogger.warning(_logTag, 'save failed', error: error);
+      AppLogger.warning(
+        _logTag,
+        'save failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
     }
   }
 }

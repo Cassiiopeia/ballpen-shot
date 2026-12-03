@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:ballpen_shot/core/app_config.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 
 /// 보내기 결과: mailOpened 메일 작성 화면 열림, copiedNoRecipient 수신 주소가 없어 복사, copiedMailUnavailable 메일 앱이 없어 복사
@@ -51,7 +52,11 @@ class FeedbackSubmitter {
     try {
       isMailOpened = await launchMailCompose(mailUri);
     } catch (error) {
-      AppLogger.warning(logTag, 'mail launch threw', error: error);
+      AppLogger.warning(
+        logTag,
+        'mail launch threw : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
     }
     if (isMailOpened) {
       AppLogger.info(logTag, 'mail compose opened : bodyLength=${body.length}');
