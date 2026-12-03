@@ -50,12 +50,12 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 현재 시각에 점 추가, 같은 시각 점이 있으면 위치 교체 (타구가 없으면 새 타구를 만들어 넣음)
-  void addOrReplacePoint(Duration time, Offset normalizedPosition) {
+  /// 현재 시각 화면 좌표에 점 추가(저장 좌표로 변환), 같은 시각 점이 있으면 위치 교체 (타구가 없으면 새 타구)
+  void addOrReplacePoint(Duration time, Offset framePosition) {
     _recordUndoSnapshot();
     final newPoint = TrajectoryPoint(
       time: time,
-      position: TrajectoryPointEditing.clampToFrame(normalizedPosition),
+      position: state.toStoredPosition(framePosition, time),
     );
     final nextPoints = TrajectoryPointEditing.withPointAtTime(
       state.points,
@@ -171,13 +171,14 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 드래그 중 위치 갱신 (되돌리기 기록 없음)
-  void movePoint(int index, Offset normalizedPosition) {
+  /// 드래그 중 위치 갱신: displayTime(없으면 점 시각) 화면 좌표 > 저장 좌표 (되돌리기 기록 없음)
+  void movePoint(int index, Offset framePosition, {Duration? displayTime}) {
     if (!_isValidPointIndex(index)) return;
     final nextPoints = List.of(state.points);
+    final Duration pointTime = nextPoints[index].time;
     nextPoints[index] = TrajectoryPoint(
-      time: nextPoints[index].time,
-      position: TrajectoryPointEditing.clampToFrame(normalizedPosition),
+      time: pointTime,
+      position: state.toStoredPosition(framePosition, displayTime ?? pointTime),
     );
     state = state.copyWith(flights: _flightsWithSelectedPoints(nextPoints));
   }

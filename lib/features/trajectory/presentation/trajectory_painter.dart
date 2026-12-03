@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -10,8 +11,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_stroke_renderer.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
-/// 궤적 그리기: 현재 영상 시각 > 보이는 구간과 불투명도 > 선 그리기
-/// 시각 변화는 repaint로 다시 그림, curve와 size가 같으면 화면 좌표 재사용
+/// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간과 불투명도 > 선 그리기
+/// 시각 변화는 repaint로 다시 그림, 표본(카메라 움직임 없으면 곡선 표본 그대로)과 size가 같으면 화면 좌표 재사용
 class TrajectoryPainter extends CustomPainter {
   TrajectoryPainter({
     required this.curve,
@@ -20,6 +21,7 @@ class TrajectoryPainter extends CustomPainter {
     required this.isFullPathVisible,
     required Listenable repaint,
     this.readIsPlaying,
+    this.cameraMotion,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
@@ -29,19 +31,23 @@ class TrajectoryPainter extends CustomPainter {
     : curve = _previewCurve,
       readPosition = _readPreviewPosition,
       readIsPlaying = null,
+      cameraMotion = null,
       isFullPathVisible =
           style.tail == TrajectoryTail.full &&
           style.streakLevel == TrajectoryEffectLevel.off,
       _referenceWidthPixels = _previewReferenceWidthPixels,
       _strokeRenderer = TrajectoryStrokeRenderer(style);
 
-  /// 보관함 칸 그림: 찍은 궤적 전체를 정적으로 한 번 그림
-  TrajectoryPainter.thumbnail({required this.curve, required this.style})
-    : readPosition = _readThumbnailPosition,
-      readIsPlaying = null,
-      isFullPathVisible = true,
-      _referenceWidthPixels = _previewReferenceWidthPixels,
-      _strokeRenderer = TrajectoryStrokeRenderer(style);
+  /// 보관함 칸 그림: 찍은 궤적 전체를 정적으로 한 번 그림 (카메라 움직임은 미리보기 장면인 0초 기준)
+  TrajectoryPainter.thumbnail({
+    required this.curve,
+    required this.style,
+    this.cameraMotion,
+  }) : readPosition = _readThumbnailPosition,
+       readIsPlaying = null,
+       isFullPathVisible = true,
+       _referenceWidthPixels = _previewReferenceWidthPixels,
+       _strokeRenderer = TrajectoryStrokeRenderer(style);
 
   // thickness 기준 폭 (논리 픽셀): 영상 위, 작은 미리보기
   static const double _videoReferenceWidthPixels = 390;
@@ -85,9 +91,16 @@ class TrajectoryPainter extends CustomPainter {
   // 매 프레임 재생 여부 (정지 중이면 속도 잔상 없음), null이면 항상 재생 중
   final bool Function()? readIsPlaying;
 
+  // 곡선 표본 좌표의 카메라 움직임 (null: 화면 좌표 그대로)
+  final CameraMotionTrack? cameraMotion;
+
   final double _referenceWidthPixels;
   final TrajectoryStrokeRenderer _strokeRenderer;
   final TrajectoryVisiblePath _visiblePath = TrajectoryVisiblePath();
+
+  // 마지막으로 옮긴 시각과 그 프레임 좌표 표본 (같은 시각 다시 그리기는 재사용)
+  Duration? _frameSamplesTime;
+  List<Offset> _frameSamples = const <Offset>[];
 
   static Duration _readThumbnailPosition() => Duration.zero;
 
@@ -103,8 +116,8 @@ class TrajectoryPainter extends CustomPainter {
     var endProgress = 1.0;
     var opacity = 1.0;
     var streakLengthPixels = 0.0;
+    final time = readPosition();
     if (!isFullPathVisible) {
-      final time = readPosition();
       if (time < curve.startTime) {
         return;
       }
@@ -124,7 +137,8 @@ class TrajectoryPainter extends CustomPainter {
       ..save()
       ..clipRect(Offset.zero & size);
     _visiblePath.update(
-      curve: curve,
+      samples: _samplesInFrameAt(time),
+      isGroundPath: curve.isPathFollowing,
       size: size,
       startProgress: startProgress,
       endProgress: endProgress,
@@ -137,6 +151,20 @@ class TrajectoryPainter extends CustomPainter {
       streakLengthPixels: streakLengthPixels,
     );
     canvas.restore();
+  }
+
+  /// 영상 시각 > 그 시각 프레임 좌표의 곡선 표본 (카메라 움직임 없으면 곡선 표본 그대로)
+  List<Offset> _samplesInFrameAt(Duration time) {
+    final CameraMotionTrack? motion = cameraMotion;
+    if (motion == null) return curve.samples;
+    if (time != _frameSamplesTime) {
+      _frameSamplesTime = time;
+      _frameSamples = <Offset>[
+        for (final Offset sample in curve.samples)
+          motion.toFramePosition(sample, time),
+      ];
+    }
+    return _frameSamples;
   }
 
   /// 영상 시각 > 속도 잔상 길이: 머리의 화면상 속도에 비례, 정지 중이면 0
@@ -182,5 +210,6 @@ class TrajectoryPainter extends CustomPainter {
   bool shouldRepaint(TrajectoryPainter oldDelegate) =>
       !identical(oldDelegate.curve, curve) ||
       oldDelegate.style != style ||
+      oldDelegate.cameraMotion != cameraMotion ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }

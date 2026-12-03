@@ -100,6 +100,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                   child: CustomPaint(
                     painter: TrajectoryPainter(
                       curve: flight.curve,
+                      cameraMotion: flight.cameraMotion,
                       style: style,
                       readPosition: () => _drawClock.value,
                       isFullPathVisible: isFullPathVisible,

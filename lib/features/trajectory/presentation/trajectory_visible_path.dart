@@ -1,14 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_ground_fade.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 /// 보이는 궤적 구간: 화면 좌표 표본 캐시, 진행 구간 > 점 목록과 Path
-/// curve와 size가 같으면 화면 좌표 표본 재사용, 점 목록과 Path는 버퍼 재사용
+/// 정규화 표본 목록(같은 객체)과 size가 같으면 화면 좌표 표본 재사용, 점 목록과 Path는 버퍼 재사용
 class TrajectoryVisiblePath {
-  TrajectoryCurve? _cachedCurve;
+  List<Offset>? _cachedSamples;
   Size? _cachedSize;
 
   List<Offset> _screenSamples = const <Offset>[];
@@ -109,27 +108,33 @@ class TrajectoryVisiblePath {
   double pathProgressAt(double sampleIndex) => sampleIndex / lastSampleIndex;
 
   /// 진행 구간 갱신: 화면 좌표 표본 확인 > 점 목록 > Path와 경계
+  /// samples: 그릴 프레임의 정규화 표본 (진행률 균등 간격), isGroundPath: 땅볼 선
   void update({
-    required TrajectoryCurve curve,
+    required List<Offset> samples,
+    required bool isGroundPath,
     required Size size,
     required double startProgress,
     required double endProgress,
   }) {
-    _resolveScreenSamples(curve, size);
+    _resolveScreenSamples(samples, isGroundPath, size);
     _collectPoints(startProgress, endProgress);
     _rebuildPathAndBounds();
   }
 
-  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 지면 페이드 길이 (curve, size 변경 시에만)
-  void _resolveScreenSamples(TrajectoryCurve curve, Size size) {
-    if (identical(curve, _cachedCurve) && size == _cachedSize) {
+  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 지면 페이드 길이 (표본 목록, size 변경 시에만)
+  void _resolveScreenSamples(
+    List<Offset> samples,
+    bool isGroundPath,
+    Size size,
+  ) {
+    if (identical(samples, _cachedSamples) && size == _cachedSize) {
       return;
     }
-    _cachedCurve = curve;
+    _cachedSamples = samples;
     _cachedSize = size;
     geometryRevision++;
     _screenSamples = <Offset>[
-      for (final sample in curve.samples)
+      for (final sample in samples)
         Offset(sample.dx * size.width, sample.dy * size.height),
     ];
     var pathLengthPixels = 0.0;
@@ -142,7 +147,7 @@ class TrajectoryVisiblePath {
     groundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
       pathLengthPixels: pathLengthPixels,
       canvasHeightPixels: size.height,
-      isGroundPath: curve.isPathFollowing,
+      isGroundPath: isGroundPath,
     );
     groundFadeEndProgress = _progressAtLength(groundFadeEndLengthPixels);
     peakColorSplitSampleIndex = _findPeakColorSplitSampleIndex();

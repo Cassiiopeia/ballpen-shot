@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 
 import '../../library/domain/shot_content.dart';
@@ -5,6 +7,7 @@ import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_curve.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_style.dart';
+import 'trajectory_point_editing.dart';
 
 /// 편집 탭: 영상 아래 탭 줄 순서와 동일
 /// playback 재생·점 편집·속도, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, video 반전·전체 궤적·자동 분석·저장
@@ -77,6 +80,14 @@ class EditorState {
 
   /// 선택한 타구의 곡선
   TrajectoryCurve get curve => (selectedFlight ?? _noFlight).curve;
+
+  /// displayTime 프레임의 화면 좌표(화면 안으로 제한) > 선택한 타구의 저장 좌표
+  Offset toStoredPosition(Offset framePosition, Duration displayTime) =>
+      TrajectoryPointEditing.toStoredPosition(
+        selectedFlight,
+        framePosition,
+        displayTime,
+      );
 
   /// 어느 타구에든 점이 있는지
   bool get hasAnyPoint =>

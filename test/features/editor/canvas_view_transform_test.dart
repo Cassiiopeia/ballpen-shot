@@ -125,6 +125,7 @@ void main() {
               flights: flights,
               viewportPosition: lineCenter + offsetFromLine,
               hitRadius: radius,
+              displayTime: Duration.zero,
             );
           }
 
@@ -148,6 +149,7 @@ void main() {
           flights: flights,
           viewportPosition: const Offset(100, 215),
           hitRadius: 24,
+          displayTime: Duration.zero,
         ),
         2,
       );
@@ -156,6 +158,7 @@ void main() {
           flights: flights,
           viewportPosition: const Offset(100, 205),
           hitRadius: 24,
+          displayTime: Duration.zero,
         ),
         1,
       );
