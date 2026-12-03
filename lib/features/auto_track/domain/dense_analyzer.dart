@@ -17,10 +17,8 @@ import 'launch_track_linker.dart';
 import 'moving_blob_detector.dart';
 import 'rest_ball.dart';
 import 'rest_object_evidence.dart';
+import 'screen_trajectory_builder.dart';
 import 'slow_motion_judge.dart';
-import 'tracked_flight_extender.dart';
-import 'trajectory_draft_builder.dart';
-import 'trajectory_sanity_checker.dart';
 
 /// 촘촘한 탐색 입력: 한 구간의 전 프레임과 거친 탐색에서 넘어온 값
 class DenseAnalysisInput {
@@ -93,7 +91,17 @@ abstract final class DenseAnalyzer {
         settings: settings,
       );
       if (departure == null) continue;
-      candidates.add(_buildCandidate(input, frameSet, restBall, departure));
+      final ImpactCandidate candidate = _buildCandidate(
+        input,
+        frameSet,
+        restBall,
+        departure,
+      );
+      // 약한 근거의 정지 공은 발사 궤적까지 있어야 후보
+      if (!restBall.isWeaklySupported ||
+          candidate.kind == ImpactCandidateKind.ballLaunch) {
+        candidates.add(candidate);
+      }
     }
     return candidates;
   }
@@ -134,7 +142,7 @@ abstract final class DenseAnalyzer {
       departure.isAbrupt,
       settings,
     );
-    final _ScreenTrajectory trajectory = _buildScreenTrajectory(
+    final ScreenTrajectory trajectory = _buildTrajectory(
       input,
       frameSet,
       restBall,
@@ -173,8 +181,35 @@ abstract final class DenseAnalyzer {
       trajectorySanity: trajectory.sanity,
       launchRejectionReason: launch.rejectionReason,
       flightTrace: trajectory.trackedFlight?.trace,
+      isWeakRestBall: restBall.isWeaklySupported,
+      shotShape: trajectory.shotShape,
     );
   }
+
+  /// 화면 비율 좌표 궤적 조립 (차분 문턱은 판정 구간 기준 그대로)
+  static ScreenTrajectory _buildTrajectory(
+    DenseAnalysisInput input,
+    _FrameSet frameSet,
+    RestBall restBall,
+    int impactIndex,
+    List<LaunchTrackPoint> track,
+    LaunchMotion? motion,
+    _LaunchJudgement launch,
+  ) => ScreenTrajectoryBuilder.build(
+    judgedFrames: frameSet.judged,
+    trackingFrames: frameSet.tracking,
+    noiseThreshold: frameSet.blobCache.estimateThreshold(
+      math.max(impactIndex, 1) - 1,
+    ),
+    settings: input.settings,
+    videoDurationSeconds: input.videoDurationSeconds,
+    restBall: restBall,
+    impactIndex: impactIndex,
+    track: track,
+    motion: motion,
+    condition: launch.condition,
+    timeScale: launch.judgement.timeScale ?? 1,
+  );
 
   /// 발사 운동 맞춤 (점 2개 미만이거나 맞출 수 없으면 null)
   static LaunchMotion? _fitMotion(
@@ -244,121 +279,6 @@ abstract final class DenseAnalyzer {
     );
   }
 
-  /// 공·궤적 점을 화면 비율 좌표로 > 발사 조건이 있으면 궤적 초안 + 건전성 검사 > 끝까지 추적해 초안 다시 맞춤
-  static _ScreenTrajectory _buildScreenTrajectory(
-    DenseAnalysisInput input,
-    _FrameSet frameSet,
-    RestBall restBall,
-    int impactIndex,
-    List<LaunchTrackPoint> track,
-    LaunchMotion? motion,
-    _LaunchJudgement launch,
-  ) {
-    final List<AlignedFrame> alignedFrames = frameSet.judged;
-    final GrayFrame impactFrame = alignedFrames[impactIndex].frame;
-    final int frameWidth = impactFrame.width;
-    final int frameHeight = impactFrame.height;
-    TimedScreenPoint toScreenPoint(
-      double centerX,
-      double centerY,
-      int frameIndex,
-    ) => _toScreenPoint(
-      alignedFrames,
-      frameWidth,
-      frameHeight,
-      centerX,
-      centerY,
-      frameIndex,
-    );
-    final TimedScreenPoint ballPoint = toScreenPoint(
-      restBall.centerX,
-      restBall.centerY,
-      impactIndex,
-    );
-    final List<TimedScreenPoint> trackPoints = <TimedScreenPoint>[
-      for (final LaunchTrackPoint point in track)
-        toScreenPoint(point.centerX, point.centerY, point.frameIndex),
-    ];
-    final LaunchCondition? condition = launch.condition;
-    final TrajectorySanityReport? sanity = condition != null
-        ? TrajectoryDraftBuilder.buildWithSanity(
-            motion: motion!,
-            condition: condition,
-            ballPoint: ballPoint,
-            trackPoints: trackPoints,
-            frameWidth: frameWidth,
-            frameHeight: frameHeight,
-            videoDurationSeconds: input.videoDurationSeconds,
-            frameSeconds: input.settings.frameSeconds,
-            ballDiameterPixels: restBall.diameter,
-            timeScale: launch.judgement.timeScale!,
-          )
-        : null;
-    // 초안이 검사를 통과한 발사만 초안을 다시 맞춤 (판정·점수는 처음 연결 점 기준 그대로)
-    final bool canExtendDraft = sanity != null && !sanity.isDemoted;
-    final TrackedFlight? trackedFlight = _followFlight(
-      input: input,
-      frameSet: frameSet,
-      restBall: restBall,
-      impactIndex: impactIndex,
-      track: track,
-      motion: canExtendDraft ? motion : null,
-      condition: canExtendDraft ? condition : null,
-      ballPoint: ballPoint,
-      timeScale: launch.judgement.timeScale ?? 1,
-    );
-    return (
-      ballPoint: ballPoint,
-      trackPoints: trackPoints,
-      sanity: sanity,
-      draftPoints:
-          trackedFlight?.extendedDraftPoints ??
-          sanity?.points ??
-          const <TimedScreenPoint>[],
-      trackedFlight: trackedFlight,
-    );
-  }
-
-  /// 발사 뒤 끝까지 추적: 추적용 전체 프레임에서 예측 창 탐색 > 추적 점에 초안 재맞춤
-  static TrackedFlight? _followFlight({
-    required DenseAnalysisInput input,
-    required _FrameSet frameSet,
-    required RestBall restBall,
-    required int impactIndex,
-    required List<LaunchTrackPoint> track,
-    required LaunchMotion? motion,
-    required LaunchCondition? condition,
-    required TimedScreenPoint ballPoint,
-    required double timeScale,
-  }) {
-    final List<AlignedFrame> trackingFrames = frameSet.tracking;
-    return TrackedFlightExtender.follow(
-      stableFrames: <GrayFrame>[
-        for (final AlignedFrame aligned in trackingFrames) aligned.frame,
-      ],
-      linkedTrack: track,
-      noiseThreshold: frameSet.blobCache.estimateThreshold(
-        math.max(impactIndex, 1) - 1,
-      ),
-      settings: input.settings,
-      toScreenPoint: (double centerX, double centerY, int frameIndex) =>
-          _toScreenPoint(
-            trackingFrames,
-            trackingFrames.first.frame.width,
-            trackingFrames.first.frame.height,
-            centerX,
-            centerY,
-            frameIndex,
-          ),
-      motion: motion,
-      condition: condition,
-      ballPoint: ballPoint,
-      ballDiameterPixels: restBall.diameter,
-      videoDurationSeconds: input.videoDurationSeconds,
-      timeScale: timeScale,
-    );
-  }
-
   /// 발사 궤적 연결: 임팩트 프레임부터 탐색 창만큼 움직이는 물체 검출 > 궤적 연결
   static List<LaunchTrackPoint> _linkLaunchTrack(
     AnalysisSettings settings,
@@ -388,6 +308,7 @@ abstract final class DenseAnalyzer {
       diameter: restBall.diameter,
       impactFrameIndex: impactIndex,
       settings: settings,
+      shouldPreferLongBallSizedTrack: restBall.isWeaklySupported,
     );
   }
 
@@ -408,20 +329,6 @@ abstract final class DenseAnalyzer {
     }
     return clickScore;
   }
-
-  /// 프레임 중심 좌표(픽셀) > 흔들림 보정을 되돌린 화면 비율 좌표와 시각
-  static TimedScreenPoint _toScreenPoint(
-    List<AlignedFrame> alignedFrames,
-    int frameWidth,
-    int frameHeight,
-    double centerX,
-    double centerY,
-    int frameIndex,
-  ) => (
-    timeSeconds: alignedFrames[frameIndex].frame.timeSeconds,
-    x: (centerX + alignedFrames[frameIndex].shiftX) / frameWidth,
-    y: (centerY + alignedFrames[frameIndex].shiftY) / frameHeight,
-  );
 
   /// 궤적 초반 화면 속도를 공 지름 단위로 (지름/초)
   static double _measureScreenSpeedDiameters(
@@ -473,13 +380,4 @@ typedef _FrameSet = ({
   List<AlignedFrame> judged,
   List<AlignedFrame> tracking,
   FrameBlobCache blobCache,
-});
-
-/// 화면 비율 좌표 궤적: 공 위치, 관측 점, 건전성 검사 결과 (발사 아니면 null), 끝까지 추적한 결과 (연결 점 부족이면 null)
-typedef _ScreenTrajectory = ({
-  TimedScreenPoint ballPoint,
-  List<TimedScreenPoint> trackPoints,
-  TrajectorySanityReport? sanity,
-  List<TimedScreenPoint> draftPoints,
-  TrackedFlight? trackedFlight,
 });

@@ -3,10 +3,12 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
+
 /// 2차 곡선 경로: 매개변수 u > 위치 = base + slope * u + bend * u^2
 /// 2차식이라 곡률 부호가 바뀌지 않음 (S자·꺾임 없음)
 @immutable
-class QuadraticPath {
+class QuadraticPath implements TrajectoryPath {
   const QuadraticPath({
     required this.base,
     required this.slope,
@@ -20,6 +22,7 @@ class QuadraticPath {
   final Offset slope;
   final Offset bend;
 
+  @override
   Offset positionAt(double parameter) =>
       base + slope * parameter + bend * (parameter * parameter);
 

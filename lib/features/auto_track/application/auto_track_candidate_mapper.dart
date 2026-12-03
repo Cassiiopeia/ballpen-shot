@@ -47,6 +47,7 @@ abstract final class AutoTrackCandidateMapper {
       backspinRpm: candidate.backspinRpm,
       clubCategoryName: candidate.clubCategory?.name,
       flightTrace: candidate.flightTrace,
+      shotShape: candidate.shotShape,
     );
   }
 

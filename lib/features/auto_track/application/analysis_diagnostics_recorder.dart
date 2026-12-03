@@ -59,11 +59,13 @@ class AnalysisDiagnosticsRecorder {
     );
   }
 
-  /// 후보 한 건: 시각, 종류, 신뢰도와 구성 점수, 궤적 점 수, 추적 요약, 판정 사유
+  /// 후보 한 건: 시각, 종류, 타구 모양, 정지 공 근거, 신뢰도와 구성 점수, 궤적 점 수, 추적 요약, 판정 사유
   void recordCandidate(ImpactCandidate candidate, String decision) {
     _candidateLines.add(
       'candidate : t=${candidate.timeSeconds.toStringAsFixed(2)}s'
       ' kind=${candidate.kind.name}'
+      ' shape=${candidate.shotShape?.name ?? 'none'}'
+      ' isWeakRestBall=${candidate.isWeakRestBall}'
       ' confidence=${candidate.confidence.toStringAsFixed(2)}'
       ' click=${candidate.clickScore.toStringAsFixed(2)}'
       ' hasMeaningfulSound=${candidate.hasMeaningfulSoundCandidate}'

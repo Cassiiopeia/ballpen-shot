@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'analysis_settings.dart';
 import 'moving_blob_detector.dart';
+import 'rest_object_evidence.dart';
 
 /// 발사 궤적의 한 점: 프레임 위치, 화면 좌표, 정지 위치에서 반직선 방향 거리·옆 거리
 class LaunchTrackPoint {
@@ -52,6 +53,8 @@ abstract final class LaunchTrackLinker {
   // 임팩트 시각 오차 감안: 첫 걸음 상한 계산에 쓰는 경과 프레임 보정과 하한
   static const double impactTimingSlackFrames = 0.2;
   static const double minimumElapsedFrames = 0.3;
+  // 오래 이어진 궤적: 발사 궤적 창 프레임 수 대비 점 수 하한
+  static const double longTrackWindowRatio = 0.75;
 
   /// blobsByFrame: 임팩트 프레임부터의 프레임별 물체 (프레임 위치 오름차순 키)
   static List<LaunchTrackPoint> link({
@@ -61,6 +64,7 @@ abstract final class LaunchTrackLinker {
     required double diameter,
     required int impactFrameIndex,
     required AnalysisSettings settings,
+    bool shouldPreferLongBallSizedTrack = false,
   }) {
     final List<int> frameIndices = blobsByFrame.keys.toList()..sort();
     final double restArea = math.pi * math.pow(diameter / 2, 2);
@@ -103,7 +107,24 @@ abstract final class LaunchTrackLinker {
         );
       }
     }
-    return _selectStrongestTrack(tracks, impactFrameIndex);
+    final List<LaunchTrackPoint> strongestTrack = _selectStrongestTrack(
+      tracks,
+      impactFrameIndex,
+    );
+    if (!shouldPreferLongBallSizedTrack) return strongestTrack;
+    // 가장 센 것이 공보다 작은 파편이어도, 오래 이어진 공 크기 궤적이 있으면 그것
+    final List<List<LaunchTrackPoint>> longBallTracks =
+        <List<LaunchTrackPoint>>[
+          for (final List<LaunchTrackPoint> track in tracks)
+            if (track.length >=
+                    longTrackWindowRatio * settings.trackWindowFrames &&
+                track.first.area >=
+                    RestObjectEvidence.minimumFirstBlobAreaRatio * restArea)
+              track,
+        ];
+    return longBallTracks.isEmpty
+        ? strongestTrack
+        : _selectStrongestTrack(longBallTracks, impactFrameIndex);
   }
 
   /// 시작점에서 뒤 프레임으로 조건에 맞는 물체를 하나씩 이어 붙임

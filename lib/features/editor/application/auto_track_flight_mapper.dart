@@ -1,11 +1,15 @@
 import '../../auto_track/application/auto_track_result.dart';
 import '../../auto_track/domain/impact_candidate.dart';
+import '../../auto_track/domain/shot_shape.dart';
 import '../../trajectory/domain/ball_flight.dart';
 
 /// 자동 감지 타구 <-> 저장하는 타구 (단일 변환 지점)
 abstract final class AutoTrackFlightMapper {
-  static BallFlight toFlight(AutoTrackCandidate candidate) =>
-      BallFlight(points: candidate.points, impactTime: candidate.impactTime);
+  static BallFlight toFlight(AutoTrackCandidate candidate) => BallFlight(
+    points: candidate.points,
+    impactTime: candidate.impactTime,
+    isPathFollowing: candidate.shotShape == ShotShape.ground,
+  );
 
   static List<BallFlight> toFlights(
     List<AutoTrackCandidate> candidates,
@@ -26,6 +30,7 @@ abstract final class AutoTrackFlightMapper {
         screenSpeedDiametersPerSecond: 0,
         launchSpeedMetersPerSecond: null,
         isSlowMotionSuspected: false,
+        shotShape: flight.isPathFollowing ? ShotShape.ground : null,
       );
 
   /// 편집기를 열 때 보여 줄 결과: 적용 대기 타구(확인된 타구로) + 이번 실행에서 찾은 후보

@@ -37,6 +37,7 @@ abstract final class AutoTrackResultLogger {
     return 'impact=${(shot.impactTime.inMilliseconds / 1000).toStringAsFixed(3)}s'
         ' confidence=${shot.confidence.toStringAsFixed(2)}'
         ' kind=${shot.kind.name}'
+        ' shape=${shot.shotShape?.name ?? 'none'}'
         ' launchPoints=${shot.launchPoints.length}'
         ' points=${shot.points.length}'
         ' draft=${shot.hasTrajectoryDraft}'

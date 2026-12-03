@@ -1,5 +1,6 @@
 import 'flight_trace.dart';
 import 'launch_condition_estimator.dart';
+import 'shot_shape.dart';
 import 'trajectory_sanity_checker.dart';
 
 /// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함
@@ -32,6 +33,8 @@ class ImpactCandidate {
     this.trajectorySanity,
     this.launchRejectionReason,
     this.flightTrace,
+    this.isWeakRestBall = false,
+    this.shotShape,
   });
 
   final double timeSeconds;
@@ -60,4 +63,8 @@ class ImpactCandidate {
   final String? launchRejectionReason;
   // 끝까지 추적한 기록 (연결 점이 모자라 추적하지 않았으면 null)
   final FlightTrace? flightTrace;
+  // 약한 근거의 정지 공에서 나온 후보 (확정하지 않음)
+  final bool isWeakRestBall;
+  // 타구 모양 분류 (발사가 아니면 null)
+  final ShotShape? shotShape;
 }

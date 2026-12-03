@@ -11,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 디버그 모드 분석 판단값 패널: 후보별 시각·종류·신뢰도·타구음 점수, 건전성(방향 포함)·판정(강등 사유)
+/// 디버그 모드 분석 판단값 패널: 후보별 시각·종류·타구 모양·신뢰도·타구음 점수, 건전성(방향 포함)·판정(강등 사유)
 /// 값은 의견 보내기 진단과 같은 원본(DiagnosticSummaryLog)에서 읽음, 터치는 아래 캔버스로 통과
 class EditorDebugAnalysisOverlay extends ConsumerWidget {
   const EditorDebugAnalysisOverlay({super.key});
@@ -79,7 +79,7 @@ class EditorDebugAnalysisOverlay extends ConsumerWidget {
     );
   }
 
-  /// 후보 두 줄: 시각·종류·신뢰도·타구음 / 건전성 > 판정
+  /// 후보 두 줄: 시각·종류·모양·신뢰도·타구음 / 건전성 > 판정
   Widget _buildCandidate(AnalysisCandidateDiagnostics candidate) {
     return Padding(
       padding: const EdgeInsets.only(top: BsSpacing.xs),
@@ -89,6 +89,7 @@ class EditorDebugAnalysisOverlay extends ConsumerWidget {
           Text(
             '${candidate.timeLabel ?? _missingLabel}'
             ' · ${candidate.kindName ?? _missingLabel}'
+            '${candidate.shapeName == null ? '' : ' · ${candidate.shapeName}'}'
             ' · 신뢰도 ${candidate.confidenceLabel ?? _missingLabel}'
             ' · 타구음 ${candidate.clickScoreLabel ?? _missingLabel}',
             style: BsTypography.caption,

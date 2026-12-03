@@ -15,6 +15,7 @@ class TrackedFrame {
     required this.predictedX,
     required this.predictedY,
     required this.windowRadiusWidthFraction,
+    this.areaPixels = 0,
   });
 
   final TrackedFrameKind kind;
@@ -26,6 +27,8 @@ class TrackedFrame {
   final double predictedY;
   // 예측 창 반지름 (프레임 너비 대비 비율, linked는 0)
   final double windowRadiusWidthFraction;
+  // 잡은 물체 면적 (분석 해상도 픽셀, 놓친 프레임은 0)
+  final int areaPixels;
 
   bool get isFound => kind != TrackedFrameKind.missed;
 }

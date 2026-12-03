@@ -1,17 +1,84 @@
 import 'dart:typed_data';
 
 import 'package:ballpen_shot/features/auto_track/data/wav_audio_parser.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
+import 'package:ballpen_shot/features/auto_track/domain/ground_path_builder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/launch_condition_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/launch_motion_fitter.dart';
+import 'package:ballpen_shot/features/auto_track/domain/shot_shape.dart';
+import 'package:ballpen_shot/features/auto_track/domain/shot_shape_classifier.dart';
 import 'package:ballpen_shot/features/auto_track/domain/trajectory_draft_builder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// 정규화 좌표 목록 (30fps, 면적 목록) > 추적 기록
+FlightTrace _traceOf(List<(double, double, int)> positions) => FlightTrace(
+  endReason: FlightTrackEndReason.lost,
+  frames: <TrackedFrame>[
+    for (final (int index, (double x, double y, int area)) in positions.indexed)
+      TrackedFrame(
+        kind: TrackedFrameKind.found,
+        frameIndex: index,
+        position: (timeSeconds: 2 + (index + 1) / 30, x: x, y: y),
+        predictedX: x,
+        predictedY: y,
+        windowRadiusWidthFraction: 0,
+        areaPixels: area,
+      ),
+  ],
+);
+
 void main() {
+  test('땅볼: 크기 그대로 내려온 경로는 ground, 작아지며 오른 공은 아님. 선은 경로를 그대로 지남', () {
+    const TimedScreenPoint ballPoint = (timeSeconds: 2.0, x: 0.65, y: 0.75);
+    ShotShape classify(FlightTrace trace) => ShotShapeClassifier.classify(
+      trace: trace,
+      ballPoint: ballPoint,
+      elevationDegrees: 20,
+      frameWidth: 360,
+      frameHeight: 640,
+    );
+    final FlightTrace landing = _traceOf(<(double, double, int)>[
+      for (final (int index, double y) in <double>[
+        0.68, 0.62, 0.57, 0.53, 0.50, 0.49, 0.50, 0.54, 0.60, 0.66, 0.72, //
+      ].indexed)
+        (0.64 - 0.012 * index, y, 24),
+    ]);
+    final FlightTrace flyingAway = _traceOf(<(double, double, int)>[
+      for (int index = 0; index < 11; index++)
+        (0.64 - 0.005 * index, 0.68 - 0.04 * index, 24 - 2 * index),
+    ]);
+    expect(classify(landing), ShotShape.ground);
+    expect(classify(flyingAway), ShotShape.highFlight);
+
+    final BallFlight flight = BallFlight(
+      points: <TrajectoryPoint>[
+        for (final TimedScreenPoint point in GroundPathBuilder.build(
+          trace: landing,
+          ballPoint: ballPoint,
+          frameSeconds: 1 / 30,
+        ))
+          TrajectoryPoint(
+            time: Duration(microseconds: (point.timeSeconds * 1e6).round()),
+            position: Offset(point.x, point.y),
+          ),
+      ],
+      isPathFollowing: true,
+    );
+    expect(BallFlight.fromJson(flight.toJson()), flight);
+    for (final TrajectoryPoint point in flight.points) {
+      expect(
+        (flight.curve.positionAt(point.time)! - point.position).distance,
+        lessThan(0.002),
+      );
+    }
+  });
+
   group('TrajectoryDraftBuilder', () {
     final LaunchMotion motion = LaunchMotion(
       startTimeSeconds: 2.0,

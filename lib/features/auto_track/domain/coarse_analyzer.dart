@@ -6,7 +6,7 @@ import 'ball_presence_meter.dart';
 import 'camera_shift_estimator.dart';
 import 'gray_frame.dart';
 import 'rest_ball.dart';
-import 'rest_ball_finder.dart';
+import 'rest_ball_linker.dart';
 import 'rest_ball_prior_scorer.dart';
 
 /// 거친 탐색 입력: 묶음 처리로 얻은 보정 프레임·창별 공 모양
@@ -86,21 +86,33 @@ abstract final class CoarseAnalyzer {
     return frameIndices;
   }
 
-  /// 거친 탐색: 정지 공 연결 > 공마다 다시 읽을 구간 > 겹침 병합 > 상한 선별
+  /// 거친 탐색: 정지 공 연결 > 공마다 다시 읽을 구간 > 겹침 병합 > 상한 선별 (약한 근거 공은 남는 자리)
   static CoarseAnalysisResult analyze(CoarseAnalysisInput input) {
     final List<GrayFrame> stableFrames = <GrayFrame>[
       for (final AlignedFrame aligned in input.alignedFrames) aligned.frame,
     ];
-    final List<RestBall> restBalls = RestBallFinder.link(
+    final List<RestBall> restBalls = RestBallLinker.link(
       input.shapesByWindow,
       input.settings,
     );
-    final List<DenseRange> ranges = <DenseRange>[
-      for (final RestBall restBall in restBalls)
-        ?_findDenseRange(restBall, input, stableFrames),
-    ];
+    List<DenseRange> findRanges({required bool isWeaklySupported}) =>
+        _mergeOverlapping(<DenseRange>[
+          for (final RestBall restBall in restBalls)
+            if (restBall.isWeaklySupported == isWeaklySupported)
+              ?_findDenseRange(restBall, input, stableFrames),
+        ]);
+    final List<DenseRange> ranges = _selectRanges(
+      findRanges(isWeaklySupported: false),
+      input,
+    );
+    // 약한 근거 구간은 남는 자리만, 따로 읽음 (기준 공의 구간·판정은 그대로)
     return CoarseAnalysisResult(
-      denseRanges: _selectRanges(_mergeOverlapping(ranges), input),
+      denseRanges: <DenseRange>[
+        ...ranges,
+        ...findRanges(
+          isWeaklySupported: true,
+        ).take(maximumDenseRangeCount - ranges.length),
+      ],
       restBallCount: restBalls.length,
     );
   }
