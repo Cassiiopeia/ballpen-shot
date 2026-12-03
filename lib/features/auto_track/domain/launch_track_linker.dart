@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'analysis_settings.dart';
+import 'launch_direction_prior.dart';
 import 'moving_blob_detector.dart';
 import 'rest_object_evidence.dart';
 
@@ -26,6 +27,7 @@ class LaunchTrackPoint {
 /// 발사 궤적 연결: 정지 위치에서 뻗는 반직선 위로 프레임마다 더 멀어지는 밝은 물체 잇기
 /// 연결 조건 5개: 반직선 근처, 앞으로 전진, 화면 속도가 빨라지지 않음, 갑자기 멈추지 않음, 크기가 커지지 않음
 /// 선택: 3점 이상 궤적 중 점 수 x 초반 속도가 가장 큰 것 (공은 임팩트 지점을 떠나는 가장 빠른 물체)
+/// 확인된 공은 믿을 만한 위쪽 궤적이 있으면 그 안에서 선택
 abstract final class LaunchTrackLinker {
   // 첫 점 면적 상한: 정지 공 면적 대비 배수 + 여유 (노출 번짐 감안)
   static const double maximumSeedAreaRatio = 4;
@@ -65,6 +67,7 @@ abstract final class LaunchTrackLinker {
     required int impactFrameIndex,
     required AnalysisSettings settings,
     bool shouldPreferLongBallSizedTrack = false,
+    bool Function(List<LaunchTrackPoint> track)? isCredibleVerifiedLaunch,
   }) {
     final List<int> frameIndices = blobsByFrame.keys.toList()..sort();
     final double restArea = math.pi * math.pow(diameter / 2, 2);
@@ -107,8 +110,17 @@ abstract final class LaunchTrackLinker {
         );
       }
     }
+    // 확인된 공: 믿을 만하고 위쪽으로 뻗는 궤적 우선 (3점짜리 먼 잡음·클럽이 점수로 이기지 않게)
+    final List<List<LaunchTrackPoint>> upwardTracks = <List<LaunchTrackPoint>>[
+      if (isCredibleVerifiedLaunch != null)
+        for (final List<LaunchTrackPoint> track in tracks)
+          if (isCredibleVerifiedLaunch(track) &&
+              _isUpward(track.first, anchorX, anchorY) &&
+              _isUpward(track.last, anchorX, anchorY))
+            track,
+    ];
     final List<LaunchTrackPoint> strongestTrack = _selectStrongestTrack(
-      tracks,
+      upwardTracks.isEmpty ? tracks : upwardTracks,
       impactFrameIndex,
     );
     if (!shouldPreferLongBallSizedTrack) return strongestTrack;
@@ -125,6 +137,25 @@ abstract final class LaunchTrackLinker {
     return longBallTracks.isEmpty
         ? strongestTrack
         : _selectStrongestTrack(longBallTracks, impactFrameIndex);
+  }
+
+  /// 발사 직후 최소 점 수만큼 프레임이 안 끊김 (파편·잎 흔들림을 이은 궤적은 중간이 빔)
+  static bool hasUnbrokenStart(List<LaunchTrackPoint> track) {
+    const int count = AnalysisSettings.minimumTrackPointCount;
+    return track.length >= count &&
+        track[count - 1].frameIndex - track.first.frameIndex == count - 1;
+  }
+
+  /// 정지 위치에서 본 방향이 발사 원뿔 안인지
+  static bool _isUpward(
+    LaunchTrackPoint point,
+    double anchorX,
+    double anchorY,
+  ) {
+    final double rise = anchorY - point.centerY;
+    return rise > 0 &&
+        math.atan2((point.centerX - anchorX).abs(), rise) <=
+            LaunchDirectionPrior.maximumAngleFromUpDegrees * math.pi / 180;
   }
 
   /// 시작점에서 뒤 프레임으로 조건에 맞는 물체를 하나씩 이어 붙임

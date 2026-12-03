@@ -4,6 +4,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
+import 'package:ballpen_shot/features/auto_track/domain/foot_roi_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_confidence_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
 
@@ -25,12 +26,18 @@ abstract final class SoundAnalysisStage {
       'audio',
       () => _readAudioOrNull(audioSource, run),
     );
-    final List<SoundTransient> soundTransients = audio == null
+    // 낮은 문턱으로 한 번 찾고, 타구음 대조에는 기준 문턱 이상만 씀
+    final List<SoundTransient> impactSounds = audio == null
         ? const <SoundTransient>[]
         : await run.timeStage(
             'soundAnalysis',
-            () => compute(ImpactSoundFinder.find, audio),
+            () => compute(_findImpactSounds, audio),
           );
+    final List<SoundTransient> soundTransients = <SoundTransient>[
+      for (final SoundTransient transient in impactSounds)
+        if (transient.peakRatio >= ImpactSoundFinder.minimumPeakRatio)
+          transient,
+    ];
     diagnostics.recordSound(
       hasAudio: audio != null,
       transientCount: soundTransients.length,
@@ -47,8 +54,12 @@ abstract final class SoundAnalysisStage {
     return SoundAnalysis(
       hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
       soundTransients: soundTransients,
+      impactSounds: impactSounds,
     );
   }
+
+  static List<SoundTransient> _findImpactSounds(AudioSamples audio) =>
+      ImpactSoundFinder.findAbove(audio, FootRoiSettings.minimumSoundPeakRatio);
 
   static Future<AudioSamples?> _readAudioOrNull(
     SwingAudioSource audioSource,
@@ -65,13 +76,15 @@ abstract final class SoundAnalysisStage {
   }
 }
 
-/// 소리 분석 결과: 의미 있는 타구음 후보 유무, 타구음 후보
+/// 소리 분석 결과: 의미 있는 타구음 후보 유무, 타구음 후보, 임팩트 시각 후보(더 낮은 문턱)
 class SoundAnalysis {
   const SoundAnalysis({
     required this.hasMeaningfulSoundCandidate,
     required this.soundTransients,
+    required this.impactSounds,
   });
 
   final bool hasMeaningfulSoundCandidate;
   final List<SoundTransient> soundTransients;
+  final List<SoundTransient> impactSounds;
 }

@@ -46,28 +46,23 @@ abstract final class ImpactSoundFinder {
   // 점수 환산: 배경 대비 에너지 배수의 시작값, 그 10배에서 만점
   static const double loudnessFloorRatio = 40;
 
-  static List<SoundTransient> find(AudioSamples audio) {
+  static List<SoundTransient> find(AudioSamples audio) =>
+      findAbove(audio, minimumPeakRatio);
+
+  /// 배경 대비 에너지 배수 하한을 지정한 타구음 후보
+  static List<SoundTransient> findAbove(
+    AudioSamples audio,
+    double lowestPeakRatio,
+  ) {
     final AudioSamples analysisAudio = _reduceSampleRate(audio);
     final Float32List samples = analysisAudio.samples;
     final int hopSamples = (analysisAudio.sampleRate * hopSeconds).round();
     final int hopCount = samples.length ~/ hopSamples;
-    final Float64List totalEnergy = Float64List(hopCount);
-    final Float64List highEnergy = Float64List(hopCount);
-    double previousSample = 0;
-    for (int hop = 0; hop < hopCount; hop++) {
-      double total = 0;
-      double high = 0;
-      for (int offset = 0; offset < hopSamples; offset++) {
-        final double sample = samples[hop * hopSamples + offset];
-        // 1차 차분: 고주파 강조
-        final double difference = sample - previousSample;
-        previousSample = sample;
-        total += sample * sample;
-        high += difference * difference;
-      }
-      totalEnergy[hop] = total;
-      highEnergy[hop] = high;
-    }
+    final (:totalEnergy, :highEnergy) = _measureEnergy(
+      samples,
+      hopSamples,
+      hopCount,
+    );
     final List<SoundTransient> transients = <SoundTransient>[];
     for (
       int hop = backgroundHopCount;
@@ -82,7 +77,7 @@ abstract final class ImpactSoundFinder {
             hop - backgroundGapHopCount,
           ) +
           1e-9;
-      if (highEnergy[hop] < minimumPeakRatio * background) continue;
+      if (highEnergy[hop] < lowestPeakRatio * background) continue;
       int onsetHop = hop;
       while (onsetHop > hop - onsetSearchHopCount &&
           highEnergy[onsetHop - 1] > onsetEnergyRatio * highEnergy[hop]) {
@@ -123,6 +118,32 @@ abstract final class ImpactSoundFinder {
       ));
     }
     return transients;
+  }
+
+  /// 묶음별 전체 에너지와 고주파 에너지
+  static ({Float64List totalEnergy, Float64List highEnergy}) _measureEnergy(
+    Float32List samples,
+    int hopSamples,
+    int hopCount,
+  ) {
+    final Float64List totalEnergy = Float64List(hopCount);
+    final Float64List highEnergy = Float64List(hopCount);
+    double previousSample = 0;
+    for (int hop = 0; hop < hopCount; hop++) {
+      double total = 0;
+      double high = 0;
+      for (int offset = 0; offset < hopSamples; offset++) {
+        final double sample = samples[hop * hopSamples + offset];
+        // 1차 차분: 고주파 강조
+        final double difference = sample - previousSample;
+        previousSample = sample;
+        total += sample * sample;
+        high += difference * difference;
+      }
+      totalEnergy[hop] = total;
+      highEnergy[hop] = high;
+    }
+    return (totalEnergy: totalEnergy, highEnergy: highEnergy);
   }
 
   static AudioSamples _reduceSampleRate(AudioSamples audio) {

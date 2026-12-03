@@ -2,16 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ballpen_shot/features/auto_track/data/region_plane_converter.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
+import 'package:ballpen_shot/features/auto_track/domain/foot_roi_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 
 /// 개발 컴퓨터의 ffmpeg로 영상 파일을 읽는 시험용 소스
-/// 처음 읽을 때 전 프레임을 분석 해상도 회색으로 한 번 디코드해 두고 번호로 꺼냄
+/// 처음 읽을 때 전 프레임을 분석 해상도 회색으로 한 번 디코드해 두고 번호로 꺼냄 (원본 해상도 영역은 구간만 디코드)
 /// 폰 재현 옵션: JPEG 왕복(isJpegRoundTrip), 프레임 번호 밀림(frameOffset)
 /// 오디오 조건 실험(audioCondition): original 원본, none 트랙 없음, silent 무음 트랙, weak 약화(-30dB, 100Hz 고역 통과)
-class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
+class FfmpegSwingSource
+    implements SwingFrameSource, SwingAudioSource, SwingRegionSource {
   FfmpegSwingSource(
     this.videoPath, {
     required this.framesPerSecond,
@@ -37,7 +42,8 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
   final String audioCondition;
   int readFrameCount = 0;
   int decodeMilliseconds = 0;
-  Uint8List? _decodedFrames;
+  // 분석 크기(너비)별 전 프레임 회색
+  final Map<int, Uint8List> _decodedFramesByWidth = <int, Uint8List>{};
 
   /// 파일의 평균 fps를 읽어 소스 생성 (실제 영상용)
   static Future<FfmpegSwingSource> open(
@@ -56,7 +62,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
     );
   }
 
-  /// ffprobe JSON > 크기(회전 반영), fps, 프레임 수
+  /// ffprobe JSON > 크기(회전 반영), fps, 프레임 수, 영상 시작 시각
   static Future<_ProbeResult> _probe(String videoPath) async {
     final ProcessResult probe = await Process.run(ffprobePath, <String>[
       '-v',
@@ -64,7 +70,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
       '-select_streams',
       'v:0',
       '-show_entries',
-      'stream=width,height,nb_frames,avg_frame_rate:stream_side_data=rotation',
+      'stream=width,height,nb_frames,avg_frame_rate,start_time:stream_side_data=rotation',
       '-of',
       'json',
       videoPath,
@@ -89,6 +95,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
       width: isQuarterTurn ? height : width,
       height: isQuarterTurn ? width : height,
       frameCount: int.parse(stream['nb_frames'] as String),
+      startSeconds: double.tryParse('${stream['start_time']}') ?? 0,
     );
   }
 
@@ -101,6 +108,7 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
     return SwingVideoInfo(
       framesPerSecond: framesPerSecond,
       durationSeconds: probe.frameCount / framesPerSecond,
+      videoStartSeconds: probe.startSeconds,
       analysisWidth: (probe.width * scale / 2).round() * 2,
       analysisHeight: (probe.height * scale / 2).round() * 2,
     );
@@ -111,9 +119,8 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
   ) async {
-    final Uint8List bytes = _decodedFrames ??= await _decodeAllFrames(
-      videoInfo,
-    );
+    final Uint8List bytes = _decodedFramesByWidth[videoInfo.analysisWidth] ??=
+        await _decodeAllFrames(videoInfo);
     final int frameBytes = videoInfo.analysisWidth * videoInfo.analysisHeight;
     final int decodedFrameCount = bytes.length ~/ frameBytes;
     int clampIndex(int frameIndex) =>
@@ -182,6 +189,83 @@ class FfmpegSwingSource implements SwingFrameSource, SwingAudioSource {
   }
 
   @override
+  Future<SourceSize> readSourceSize() async {
+    final _ProbeResult probe = await _probe(videoPath);
+    final int longSide = probe.width > probe.height
+        ? probe.width
+        : probe.height;
+    final double scale = longSide > FootRoiSettings.maximumSourceLongSidePixels
+        ? FootRoiSettings.maximumSourceLongSidePixels / longSide
+        : 1;
+    return (
+      width: (probe.width * scale / 2).round() * 2,
+      height: (probe.height * scale / 2).round() * 2,
+    );
+  }
+
+  /// 구간 시작 시각으로 건너뛴 뒤 영역만 잘라 디코드 (번호는 일정 간격이어야 함)
+  @override
+  Future<List<RegionFrame>> readRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) async {
+    final _ProbeResult probe = await _probe(videoPath);
+    final SourceSize size = await readSourceSize();
+    double toSeconds(num frame) =>
+        probe.startSeconds + frame / videoInfo.framesPerSecond;
+    final double first = toSeconds(frameIndices.first + frameOffset - 0.5);
+    final double last = toSeconds(frameIndices.last + frameOffset + 0.5);
+    final int stride = frameIndices.length > 1
+        ? frameIndices[1] - frameIndices[0]
+        : 1;
+    final ProcessResult decoded = await Process.run(ffmpegPath, <String>[
+      '-loglevel',
+      'error',
+      '-ss',
+      '${first > 1 ? first - 1 : 0}',
+      '-copyts',
+      '-i',
+      videoPath,
+      '-an',
+      '-vf',
+      "select='between(t,$first,$last)*not(mod(round((t-$first)*"
+          "${videoInfo.framesPerSecond}-0.5),$stride))',"
+          'scale=${size.width}:${size.height},'
+          'format=rgb24,crop=${region.width}:${region.height}:'
+          '${region.left}:${region.top}:exact=1',
+      '-fps_mode',
+      'passthrough',
+      '-frames:v',
+      '${frameIndices.length}',
+      '-f',
+      'rawvideo',
+      '-',
+    ], stdoutEncoding: null);
+    final Uint8List bytes = Uint8List.fromList(decoded.stdout as List<int>);
+    final int frameBytes = region.width * region.height * 3;
+    return <RegionFrame>[
+      for (int position = 0; position < bytes.length ~/ frameBytes; position++)
+        RegionPlaneConverter.cut(
+          pixels: Uint8List.sublistView(
+            bytes,
+            position * frameBytes,
+            (position + 1) * frameBytes,
+          ),
+          imageWidth: region.width,
+          bytesPerPixel: 3,
+          region: PixelRegion(
+            left: 0,
+            top: 0,
+            width: region.width,
+            height: region.height,
+          ),
+          timeSeconds: frameIndices[position] / videoInfo.framesPerSecond,
+        ),
+    ];
+  }
+
+  @override
   Future<AudioSamples?> readAudioSamples() async {
     // 트랙 없음 조건: 앱의 오디오 트랙 없음 경로와 같음
     if (audioCondition == 'none') return null;
@@ -226,10 +310,13 @@ class _ProbeResult {
     required this.width,
     required this.height,
     required this.frameCount,
+    required this.startSeconds,
   });
 
   final double framesPerSecond;
   final int width;
   final int height;
   final int frameCount;
+  // 첫 영상 프레임의 시각 (초)
+  final double startSeconds;
 }

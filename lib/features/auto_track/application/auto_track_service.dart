@@ -8,16 +8,18 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result_l
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
+import 'package:ballpen_shot/features/auto_track/application/foot_region_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/coarse_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
-/// 자동 감지 실행: 소리 분석 > 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류
+/// 자동 감지 실행: 소리 분석 > 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
 class AutoTrackService {
   const AutoTrackService();
@@ -56,7 +58,7 @@ class AutoTrackService {
     }
   }
 
-  /// 전체 분석: 영상 정보 > 소리 > 솎아 읽기 탐색 > 거친 탐색 마무리 > 구간 분석 > 결과 조립
+  /// 전체 분석: 영상 정보 > 소리 > 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 결과 조립
   Future<AutoTrackResult> _analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
@@ -78,30 +80,26 @@ class AutoTrackService {
       run,
       diagnostics,
     );
-    final CoarseScan coarseScan = await CoarseScanStage.scanFrames(
-      frameSource,
-      videoInfo,
-      settings,
-      run,
-      chunkTimeout,
-    );
-    final CoarseAnalysisResult coarseResult = await CoarseScanStage.finish(
-      coarseScan,
-      settings,
-      videoInfo,
-      run,
-      diagnostics,
-    );
-    final List<ImpactCandidate> candidates = await _analyzeDenseRanges(
+    final List<ImpactCandidate> footCandidates = await FootRegionStage.analyze(
       frameSource: frameSource,
       videoInfo: videoInfo,
       settings: settings,
       sound: sound,
-      coarseScan: coarseScan,
-      denseRanges: coarseResult.denseRanges,
       run: run,
       diagnostics: diagnostics,
+      chunkTimeout: chunkTimeout,
     );
+    // 발밑 영역에서 타구가 없을 때만 저해상도 전체 탐색으로 대체
+    final List<ImpactCandidate> candidates = footCandidates.isNotEmpty
+        ? footCandidates
+        : await _analyzeWholeFrames(
+            frameSource: frameSource,
+            videoInfo: videoInfo,
+            settings: settings,
+            sound: sound,
+            run: run,
+            diagnostics: diagnostics,
+          );
     run.throwIfCancelled();
     final AutoTrackResult autoTrackResult = AutoTrackResultBuilder.build(
       candidates,
@@ -111,12 +109,7 @@ class AutoTrackService {
     );
     run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
     run.report(AutoTrackStage.buildingTrajectory, 1);
-    AutoTrackResultLogger.log(
-      autoTrackResult,
-      restBallCount: coarseResult.restBallCount,
-      denseRangeCount: coarseResult.denseRanges.length,
-      coarseFrameCount: coarseScan.frameIndices.length,
-    );
+    AutoTrackResultLogger.log(autoTrackResult);
     return autoTrackResult;
   }
 
@@ -141,6 +134,50 @@ class AutoTrackService {
     );
     diagnostics.recordVideoInfo(videoInfo);
     return videoInfo;
+  }
+
+  /// 저해상도 전체 탐색: 솎아 읽기 > 거친 탐색 마무리 > 구간 분석
+  Future<List<ImpactCandidate>> _analyzeWholeFrames({
+    required SwingFrameSource frameSource,
+    required SwingVideoInfo videoInfo,
+    required AnalysisSettings settings,
+    required SoundAnalysis sound,
+    required AutoTrackRun run,
+    required AnalysisDiagnosticsRecorder diagnostics,
+  }) async {
+    final CoarseScan coarseScan = await CoarseScanStage.scanFrames(
+      frameSource,
+      videoInfo,
+      settings,
+      run,
+      chunkTimeout,
+      progressStart: frameSource is SwingRegionSource
+          ? FootRegionStage.progressEnd
+          : SoundAnalysisStage.soundProgressEnd,
+    );
+    final CoarseAnalysisResult coarseResult = await CoarseScanStage.finish(
+      coarseScan,
+      settings,
+      videoInfo,
+      run,
+      diagnostics,
+    );
+    final List<ImpactCandidate> candidates = await _analyzeDenseRanges(
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      settings: settings,
+      sound: sound,
+      coarseScan: coarseScan,
+      denseRanges: coarseResult.denseRanges,
+      run: run,
+      diagnostics: diagnostics,
+    );
+    AutoTrackResultLogger.logWholeFrameScan(
+      restBallCount: coarseResult.restBallCount,
+      denseRangeCount: coarseResult.denseRanges.length,
+      coarseFrameCount: coarseScan.frameIndices.length,
+    );
+    return candidates;
   }
 
   /// 공이 사라진 구간만 전 프레임으로 다시 읽어 분석
