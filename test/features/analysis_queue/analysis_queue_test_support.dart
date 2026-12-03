@@ -8,7 +8,6 @@ import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:flutter_riverpod/misc.dart';
 
-import '../auto_track/auto_track_test_factory.dart';
 import '../auto_track/synthetic_swing_source.dart';
 
 /// 분석 요청을 받은 순서대로 쌓아 두고, 시험이 영상별로 끝내거나 실패시키는 가짜 서비스
@@ -53,37 +52,21 @@ class QueueFakeAutoTrackService extends AutoTrackService {
   void complete(int analyzeIndex, AutoTrackResult result) =>
       _pendingResults[analyzeIndex].complete(result);
 
-  /// 남은 분석을 모두 끝내 대기 타이머를 정리 (위젯 시험이 끝날 때)
-  Future<void> drain(Future<void> Function() pumpFrame) async {
-    int drainedCount = 0;
-    while (drainedCount < _pendingResults.length) {
-      final Completer<AutoTrackResult> pendingResult =
-          _pendingResults[drainedCount++];
-      if (!pendingResult.isCompleted) {
-        pendingResult.complete(createTestResult());
-      }
-      await pumpFrame();
-      await pumpFrame();
-    }
-  }
-
   void fail(int analyzeIndex, Object error) =>
       _pendingResults[analyzeIndex].completeError(error);
 }
 
-List<Override> createQueueOverrides(
-  QueueFakeAutoTrackService service, {
-  bool isSupported = true,
-}) => <Override>[
-  isAutoTrackSupportedProvider.overrideWithValue(isSupported),
-  autoTrackServiceProvider.overrideWithValue(service),
-  swingSourcesFactoryProvider.overrideWithValue((String videoPath) {
-    final SyntheticSwingSource source = SyntheticSwingSource(
-      const SyntheticSwingScene(),
-    );
-    return (
-      frameSource: source as SwingFrameSource,
-      audioSource: source as SwingAudioSource,
-    );
-  }),
-];
+List<Override> createQueueOverrides(QueueFakeAutoTrackService service) =>
+    <Override>[
+      isAutoTrackSupportedProvider.overrideWithValue(true),
+      autoTrackServiceProvider.overrideWithValue(service),
+      swingSourcesFactoryProvider.overrideWithValue((String videoPath) {
+        final SyntheticSwingSource source = SyntheticSwingSource(
+          const SyntheticSwingScene(),
+        );
+        return (
+          frameSource: source as SwingFrameSource,
+          audioSource: source as SwingAudioSource,
+        );
+      }),
+    ];

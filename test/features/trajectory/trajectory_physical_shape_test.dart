@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_flight_simulator.da
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../support/table_test_runner.dart';
 
 // 공 궤적 모양 불변식(#53): 상승 > 정점 1개 > 하강, 좌우 반전·루프·자기 교차 없음, 물리 비행과 일관
 
@@ -73,14 +74,58 @@ List<TrajectoryPoint> fieldShapePoints({double noise = 0}) {
 }
 
 void main() {
-  group('무작위 입력에서 공다운 모양', () {
-    final random = math.Random(randomSeed);
-    final cases = <List<TrajectoryPoint>>[
-      for (int index = 0; index < randomCaseCount; index++)
-        randomPoints(random),
-    ];
+  final random = math.Random(randomSeed);
+  final cases = <List<TrajectoryPoint>>[
+    for (int index = 0; index < randomCaseCount; index++) randomPoints(random),
+  ];
 
-    test('좌우 방향 반전 없음, 정점은 최대 1개이고 오른 뒤 내려옴', () {
+  // 카메라 뒤에서 본 비행: 시뮬레이션 > 화면 투영(세로 영상 1080x1920) 점
+  List<TrajectoryPoint> projectedFlight({
+    required double sideVelocity,
+    required double upVelocity,
+    required double forwardVelocity,
+    required double backspinRpm,
+    required Duration gap,
+  }) {
+    const frameWidth = 1080.0;
+    const frameHeight = 1920.0;
+    const focalLength = 1400.0;
+    final samples = BallFlightSimulator.simulate(
+      startPosition: (right: 0.5, up: -1.2, forward: 10),
+      startVelocity: (
+        right: sideVelocity,
+        up: upVelocity,
+        forward: forwardVelocity,
+      ),
+      backspinRpm: backspinRpm,
+    );
+    final points = <TrajectoryPoint>[];
+    for (
+      double seconds = 0;
+      seconds <= samples.last.elapsedSeconds;
+      seconds += gap.inMicroseconds / 1e6
+    ) {
+      final sample =
+          samples[(seconds / BallFlightSimulator.stepSeconds).round().clamp(
+            0,
+            samples.length - 1,
+          )];
+      final scale = focalLength / sample.position.forward;
+      final x = (frameWidth / 2 + sample.position.right * scale) / frameWidth;
+      final y = (frameHeight / 2 - sample.position.up * scale) / frameHeight;
+      if (x < 0 || x > 1 || y < 0 || y > 1) break;
+      points.add(
+        TrajectoryPoint(
+          time: Duration(microseconds: (seconds * 1e6).round()),
+          position: Offset(x, y),
+        ),
+      );
+    }
+    return points;
+  }
+
+  testRows('공다운 모양 표: 정점 1개, 루프 없음, 필드 모양, 물리 비행 일관', <String, void Function()>{
+    '좌우 방향 반전 없음, 정점은 최대 1개이고 오른 뒤 내려옴': () {
       for (final points in cases) {
         final sweep = sweepCurve(TrajectoryCurve.fromPoints(points));
         var horizontalSign = 0;
@@ -107,9 +152,8 @@ void main() {
         }
         expect(verticalChangeCount, lessThanOrEqualTo(1));
       }
-    });
-
-    test('루프·자기 교차가 없음', () {
+    },
+    '루프·자기 교차가 없음': () {
       for (final points in cases) {
         final sweep = sweepCurve(TrajectoryCurve.fromPoints(points));
         var crossingCount = 0;
@@ -127,9 +171,8 @@ void main() {
         }
         expect(crossingCount, 0);
       }
-    });
-
-    test('시각 t까지 그린 길이는 정점을 지나는 중에도 앞부분이 그대로', () {
+    },
+    '시각 t까지 그린 길이는 정점을 지나는 중에도 앞부분이 그대로': () {
       for (final points in cases) {
         final curve = TrajectoryCurve.fromPoints(points);
         final fullSweep = sweepCurve(curve);
@@ -152,11 +195,8 @@ void main() {
         }
         expect(fullSweep.first, curve.samples.first);
       }
-    });
-  });
-
-  group('필드 영상 사례 모양', () {
-    test('깨끗한 점: 정점 1개의 단일 포물선, 점에 가깝게 지남', () {
+    },
+    '깨끗한 점: 정점 1개의 단일 포물선, 점에 가깝게 지남': () {
       final points = fieldShapePoints();
       final curve = TrajectoryCurve.fromPoints(points);
       final sweep = sweepCurve(curve);
@@ -171,9 +211,8 @@ void main() {
             .reduce(math.min);
         expect(nearest, lessThan(0.02));
       }
-    });
-
-    test('점에 잡음이 있어도 같은 모양 (곡선이 깨끗한 곡선 근처)', () {
+    },
+    '점에 잡음이 있어도 같은 모양 (곡선이 깨끗한 곡선 근처)': () {
       final clean = TrajectoryCurve.fromPoints(fieldShapePoints());
       final noisy = TrajectoryCurve.fromPoints(
         fieldShapePoints(noise: 0.03),
@@ -189,9 +228,8 @@ void main() {
         );
       }
       expect(deviation, lessThan(0.05));
-    });
-
-    test('정점이 두 번 생기는 관측(올랐다 내렸다 다시 오름)도 정점 1개 포물선으로', () {
+    },
+    '정점이 두 번 생기는 관측(올랐다 내렸다 다시 오름)도 정점 1개 포물선으로': () {
       final curve = TrajectoryCurve.fromPoints(<TrajectoryPoint>[
         pointAt(0, 0.7, 0.8),
         pointAt(100, 0.68, 0.5),
@@ -208,56 +246,8 @@ void main() {
         if (before * after < 0) directionChangeCount++;
       }
       expect(directionChangeCount, lessThanOrEqualTo(1));
-    });
-  });
-
-  group('물리 비행(BallFlightSimulator)과 일관', () {
-    // 카메라 뒤에서 본 비행: 시뮬레이션 > 화면 투영(세로 영상 1080x1920) 점
-    List<TrajectoryPoint> projectedFlight({
-      required double sideVelocity,
-      required double upVelocity,
-      required double forwardVelocity,
-      required double backspinRpm,
-      required Duration gap,
-    }) {
-      const frameWidth = 1080.0;
-      const frameHeight = 1920.0;
-      const focalLength = 1400.0;
-      final samples = BallFlightSimulator.simulate(
-        startPosition: (right: 0.5, up: -1.2, forward: 10),
-        startVelocity: (
-          right: sideVelocity,
-          up: upVelocity,
-          forward: forwardVelocity,
-        ),
-        backspinRpm: backspinRpm,
-      );
-      final points = <TrajectoryPoint>[];
-      for (
-        double seconds = 0;
-        seconds <= samples.last.elapsedSeconds;
-        seconds += gap.inMicroseconds / 1e6
-      ) {
-        final sample =
-            samples[(seconds / BallFlightSimulator.stepSeconds).round().clamp(
-              0,
-              samples.length - 1,
-            )];
-        final scale = focalLength / sample.position.forward;
-        final x = (frameWidth / 2 + sample.position.right * scale) / frameWidth;
-        final y = (frameHeight / 2 - sample.position.up * scale) / frameHeight;
-        if (x < 0 || x > 1 || y < 0 || y > 1) break;
-        points.add(
-          TrajectoryPoint(
-            time: Duration(microseconds: (seconds * 1e6).round()),
-            position: Offset(x, y),
-          ),
-        );
-      }
-      return points;
-    }
-
-    test('시뮬레이션 비행의 앞쪽 점으로 피팅해도 그 점 근처를 지나고 정점 1개', () {
+    },
+    '시뮬레이션 비행의 앞쪽 점으로 피팅해도 그 점 근처를 지나고 정점 1개': () {
       for (final spec in <(double, double, double, double)>[
         (2, 22, 45, 2800),
         (-4, 28, 55, 2500),
@@ -293,6 +283,6 @@ void main() {
         }
         expect(directionChangeCount, lessThanOrEqualTo(1), reason: '$spec');
       }
-    });
+    },
   });
 }

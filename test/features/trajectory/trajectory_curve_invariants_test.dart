@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../support/table_test_runner.dart';
 
 // 곡선 불변식: 임의(무작위) 입력 점에서도 급변·되돌림·꺾임이 없고, 잘라 그려도 앞부분이 같음
 
@@ -67,14 +68,16 @@ double maximumSampleDeviation(TrajectoryCurve first, TrajectoryCurve second) {
 }
 
 void main() {
-  group('무작위 입력 불변식', () {
-    final random = math.Random(randomSeed);
-    final cases = <List<TrajectoryPoint>>[
-      for (int index = 0; index < randomCaseCount; index++)
-        randomPoints(random),
-    ];
+  final random = math.Random(randomSeed);
+  final cases = <List<TrajectoryPoint>>[
+    for (int index = 0; index < randomCaseCount; index++) randomPoints(random),
+  ];
 
-    test('모든 표본·진행률이 유한하고 진행률은 0..1에서 줄지 않음', () {
+  testRows('곡선 불변식 표: 유한·단조, 곡률, 되돌림 없음, 이상 점, 거친 관측', <
+    String,
+    void Function()
+  >{
+    '모든 표본·진행률이 유한하고 진행률은 0..1에서 줄지 않음': () {
       for (final points in cases) {
         for (final isRejectionEnabled in <bool>[false, true]) {
           final curve = TrajectoryCurve.fromPoints(
@@ -97,9 +100,8 @@ void main() {
           expect(previousProgress, 1);
         }
       }
-    });
-
-    test('곡률 상한을 넘지 않음', () {
+    },
+    '곡률 상한을 넘지 않음': () {
       for (final points in cases) {
         final curve = TrajectoryCurve.fromPoints(points);
         final sweep = sweepCurve(curve);
@@ -119,9 +121,8 @@ void main() {
           );
         }
       }
-    });
-
-    test('한쪽으로만 휘고(S자 없음) 총 꺾임이 180도 미만(되돌림 없음)', () {
+    },
+    '한쪽으로만 휘고(S자 없음) 총 꺾임이 180도 미만(되돌림 없음)': () {
       for (final points in cases) {
         final curve = TrajectoryCurve.fromPoints(points);
         final sweep = sweepCurve(curve);
@@ -142,9 +143,8 @@ void main() {
         expect(math.min(positiveTurning, negativeTurning), lessThan(0.02));
         expect(math.max(positiveTurning, negativeTurning), lessThan(math.pi));
       }
-    });
-
-    test('시각이 늘 때 머리가 지나온 길을 되돌아가지 않음', () {
+    },
+    '시각이 늘 때 머리가 지나온 길을 되돌아가지 않음': () {
       for (final points in cases) {
         final curve = TrajectoryCurve.fromPoints(points);
         var previousProgress = 0.0;
@@ -159,9 +159,8 @@ void main() {
           previousProgress = progress;
         }
       }
-    });
-
-    test('잘라 그려도 앞부분이 같음 (짧은 구간 표본 = 긴 구간 표본의 앞부분)', () {
+    },
+    '잘라 그려도 앞부분이 같음 (짧은 구간 표본 = 긴 구간 표본의 앞부분)': () {
       for (final points in cases) {
         final curve = TrajectoryCurve.fromPoints(points);
         final longer = curve.samplesBetween(0, 0.9);
@@ -173,11 +172,8 @@ void main() {
           }
         }
       }
-    });
-  });
-
-  group('편집·추가에 따른 변화', () {
-    test('곡선 위에 점을 더해도 곡선이 거의 그대로', () {
+    },
+    '곡선 위에 점을 더해도 곡선이 거의 그대로': () {
       final basePoints = parabolaPoints(6);
       final baseCurve = TrajectoryCurve.fromPoints(basePoints);
       final middleTime = (basePoints[2].time + basePoints[3].time) ~/ 2;
@@ -190,9 +186,8 @@ void main() {
         extraPoint,
       ]);
       expect(maximumSampleDeviation(baseCurve, extendedCurve), lessThan(0.01));
-    });
-
-    test('점을 조금 옮기면 곡선도 조금만 따라옴 (연속)', () {
+    },
+    '점을 조금 옮기면 곡선도 조금만 따라옴 (연속)': () {
       const moveDistance = 0.01;
       final basePoints = parabolaPoints(7);
       final baseCurve = TrajectoryCurve.fromPoints(basePoints);
@@ -215,33 +210,8 @@ void main() {
           reason: 'moved point $movedIndex',
         );
       }
-    });
-
-    test('멀리 옮긴 점도 곡선은 꺾이지 않고 한쪽으로 휜 채 따라감', () {
-      final basePoints = parabolaPoints(7);
-      final movedPoints = <TrajectoryPoint>[
-        ...basePoints.sublist(0, 3),
-        pointAt(1000 + 120 * 3, 0.5, 0.05),
-        ...basePoints.sublist(4),
-      ];
-      final sweep = sweepCurve(TrajectoryCurve.fromPoints(movedPoints));
-      var signChangeCount = 0;
-      var previousSign = 0;
-      for (int index = 1; index < sweep.length - 1; index++) {
-        final before = sweep[index] - sweep[index - 1];
-        final after = sweep[index + 1] - sweep[index];
-        final cross = before.dx * after.dy - before.dy * after.dx;
-        if (cross.abs() < 1e-9) continue;
-        final sign = cross > 0 ? 1 : -1;
-        if (previousSign != 0 && sign != previousSign) signChangeCount++;
-        previousSign = sign;
-      }
-      expect(signChangeCount, 0);
-    });
-  });
-
-  group('이상 점 제외', () {
-    test('곡선에서 크게 벗어난 점은 제외하고 나머지로 곡선을 만듦', () {
+    },
+    '곡선에서 크게 벗어난 점은 제외하고 나머지로 곡선을 만듦': () {
       final cleanPoints = parabolaPoints(9);
       final cleanCurve = TrajectoryCurve.fromPoints(cleanPoints);
       final noisyPoints = <TrajectoryPoint>[
@@ -266,9 +236,8 @@ void main() {
         maximumSampleDeviation(cleanCurve, followingCurve),
         greaterThan(maximumSampleDeviation(cleanCurve, rejectedCurve)),
       );
-    });
-
-    test('시작점은 이상 점으로 보아도 제외하지 않음', () {
+    },
+    '시작점은 이상 점으로 보아도 제외하지 않음': () {
       final points = parabolaPoints(9);
       final shiftedStart = <TrajectoryPoint>[
         TrajectoryPoint(
@@ -282,25 +251,8 @@ void main() {
         isOutlierRejectionEnabled: true,
       );
       expect(curve.startTime, points.first.time);
-    });
-  });
-
-  group('모양 사례', () {
-    test('속도가 크게 줄어드는 직선 점도 되돌아가지 않고 직선으로 이어짐', () {
-      final curve = TrajectoryCurve.fromPoints(<TrajectoryPoint>[
-        pointAt(0, 0.5, 0.9),
-        pointAt(200, 0.5, 0.5),
-        pointAt(1200, 0.5, 0.3),
-      ]);
-      var previousY = 2.0;
-      for (int milliseconds = 0; milliseconds <= 1200; milliseconds += 10) {
-        final position = curve.positionAt(Duration(milliseconds: milliseconds));
-        expect(position!.dy, lessThanOrEqualTo(previousY + 1e-9));
-        previousY = position.dy;
-      }
-    });
-
-    test('들쭉날쭉한 관측 점도 매끈한 하나의 호가 됨 (꺾임 각 작음)', () {
+    },
+    '들쭉날쭉한 관측 점도 매끈한 하나의 호가 됨 (꺾임 각 작음)': () {
       final curve = TrajectoryCurve.fromPoints(<TrajectoryPoint>[
         pointAt(0, 0.78, 0.61),
         pointAt(40, 0.70, 0.52),
@@ -321,6 +273,6 @@ void main() {
         );
         expect(turning.abs(), lessThan(0.1));
       }
-    });
+    },
   });
 }

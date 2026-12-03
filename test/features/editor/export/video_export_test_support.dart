@@ -32,7 +32,6 @@ VideoExportRequest createTestExportRequest({
   List<BallFlight>? flights,
   bool isMirrored = false,
   String sourceVideoPath = '/videos/swing.mp4',
-  VideoExportOptions options = const VideoExportOptions(),
   TrajectoryStyle style = TrajectoryStyle.fallback,
 }) {
   return VideoExportRequest(
@@ -42,7 +41,7 @@ VideoExportRequest createTestExportRequest({
     videoFramesPerSecond: 30,
     flights: flights ?? <BallFlight>[createTestFlight()],
     style: style,
-    options: options,
+    options: const VideoExportOptions(),
     isMirrored: isMirrored,
   );
 }
@@ -77,9 +76,6 @@ class FakeVideoExportEngine implements VideoExportEngine {
   int cancelCallCount = 0;
   List<OverlayFrameFile>? renderedFrames;
   bool? renderedIsMirrored;
-  int? renderedTargetShortSide;
-  double? renderedSpeedFactor;
-  Duration? renderedLastFrameHold;
   VoidCallback? onRenderStarted;
 
   final Completer<void> _cancelSignal = Completer<void>();
@@ -96,9 +92,6 @@ class FakeVideoExportEngine implements VideoExportEngine {
     required Duration sourceDuration,
     required ValueChanged<double> onProgress,
   }) async {
-    renderedLastFrameHold = lastFrameHoldDuration;
-    renderedTargetShortSide = targetShortSidePixels;
-    renderedSpeedFactor = playbackSpeedFactor;
     renderedFrames = overlayFrames;
     renderedIsMirrored = isMirrored;
     onRenderStarted?.call();
@@ -123,7 +116,6 @@ class FakeVideoExportEngine implements VideoExportEngine {
 class FakeExportedVideoDelivery implements ExportedVideoDelivery {
   Object? errorToThrow;
   final List<String> galleryPaths = <String>[];
-  final List<String> sharedPaths = <String>[];
 
   @override
   Future<void> saveToGallery(String videoPath) async {
@@ -136,6 +128,5 @@ class FakeExportedVideoDelivery implements ExportedVideoDelivery {
   Future<void> share(String videoPath) async {
     final Object? error = errorToThrow;
     if (error != null) throw error;
-    sharedPaths.add(videoPath);
   }
 }

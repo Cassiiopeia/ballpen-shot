@@ -25,9 +25,10 @@ lib/
 
 | 테스트 | 막는 것 |
 |---|---|
-| feature_code_rules | features의 `Color(0x`, `Colors.`, 숫자 EdgeInsets·SizedBox·BorderRadius, `fontSize`, `Image.asset`, `ListTile`, `BackdropFilter`, `BoxShadow`, `showModalBottomSheet`, `showDialog`/`AlertDialog` 직접 사용 |
-| layer_dependency_rules | 안쪽 계층의 presentation import, 허용 목록 밖 기능 간 import, core·presentation의 features import, 토큰 파일 밖 색 리터럴 |
-| auto_track_layer_rules | 자동 감지 domain 순수성, 영상 플러그인 위치 |
+| screen_code_rules | features의 `Color(0x`, `Colors.`, 숫자 EdgeInsets·SizedBox·BorderRadius, `fontSize`, `Image.asset`, `ListTile`, `BackdropFilter`, `BoxShadow`, `showModalBottomSheet`, `showDialog`/`AlertDialog`, `CircularProgressIndicator` 직접 사용, 토큰 파일 밖 색 리터럴, 곡선 밖 점 보간 |
+| layer_dependency_rules | 안쪽 계층의 presentation import, 허용 목록 밖 기능 간 import, core·presentation의 features import, domain의 화면·플러그인 import, 자동 감지 domain 순수성, 영상 플러그인 위치 |
+| code_audit_rules | 저장 키 사본, 의미 없는 이름, boolean 이름, 백분율 환산 위치, 사유 없는 catch, 긴 함수, 500줄 넘는 파일, 직접 로그 출력 |
+| dev_tools_build_flavor_rules | 개발자 도구 import·빌드 판정 위치, 운영 빌드 노출 |
 
 예외는 각 테스트 파일 상단의 명시 목록에 이유 주석과 함께 둠.
 - `trajectory_preset.dart`: 프리셋 고유 색 원본.

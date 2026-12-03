@@ -42,5 +42,5 @@
 
 ## 점검 테스트
 
-- 화면 크기 375x667·390x844·430x932 + 글자 1.3배 넘침 없음: `test/features/ui_audit/screen_overflow_audit_test.dart`
-- 같은 파일의 `터치 영역 44pt` 그룹이 시작·보관함·편집(탭 5개, 타구 선택)·설정·의견 화면의 44pt 미만 터치 대상을 막는다
+- 화면 크기 375x667 + 글자 1.3배에서 시작·보관함·설정·의견·타구 고르기·영상 저장·편집 화면의 넘침 없음: `test/features/ui_audit/screen_overflow_audit_test.dart`
+- 같은 파일이 시작·보관함·편집(탭 5개)·설정·의견 화면의 44pt 미만 터치 대상을 막는다

@@ -19,9 +19,16 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 
 ## 아키텍처 규칙 테스트
 
-- 위치: `test/architecture/` (직접 짠 규칙 테스트 6개 + `architecture_rules_test.dart`가 읽는 `docs/architecture/rules/*.rule`)
+- 위치: `test/architecture/` (직접 짠 규칙 테스트 4건 + `docs/architecture/rules/*.rule`을 읽는 `architecture_rules_test.dart` 1건. 새 규칙 행은 `*_rules.dart`에 추가)
 - 실행: `flutter test test/architecture` (전체는 `flutter test`, 정적 분석은 `flutter analyze`)
 - 새 규칙은 먼저 `.rule` 파일로 추가하고, 위반이 있으면 코드를 고친다. 규칙 형식은 `docs/architecture/rules/README.md`
+
+## 테스트 예산 (#109)
+
+- `flutter test` 실행 수(건너뜀 포함) 50 이하. 반복 생성 케이스도 실행 수로 센다
+- 새 기능은 핵심 동작 1~3건. 새 건을 만들기 전에 기존 표에 행 추가 (`test/support/table_test_runner.dart`, 행 이름이 실패 보고에 나옴)
+- 만들지 않는 것: 화면 렌더 확인, 문구·아이콘 존재 확인, 상수 값 고정, 전 조합(프리셋 x 크기 x 시각) 반복
+- 우선 지키는 것: 오검출 방지 회귀, 평가 도구, 저장 형식 하위 호환, 궤적 물리·좌표 변환, 아키텍처 규칙
 
 ## 브랜치와 배포
 

@@ -1,7 +1,7 @@
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
-import 'package:ballpen_shot/features/auto_track/domain/impact_confidence_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../support/table_test_runner.dart';
 
 // 합성 물리 경로: 오른쪽으로 천천히 흐르며 위로 올라갔다 내려옴 (정점 1회)
 TimedScreenPoint physicsPoint(double timeSeconds) => (
@@ -33,17 +33,16 @@ TrajectorySanityReport check(
 );
 
 void main() {
-  group('TrajectorySanityChecker', () {
-    test('정상 궤적은 점과 순서가 그대로이고 이상·강등 없음', () {
+  testRows('궤적 검사 보정 표: 정상은 그대로, 튄 점·들쭉날쭉·시간 역행은 보정', <String, void Function()>{
+    '정상 궤적은 점과 순서가 그대로이고 이상·강등 없음': () {
       final List<TimedScreenPoint> draft = normalDraft();
       final TrajectorySanityReport report = check(draft);
       expect(report.hasIssue, isFalse);
       expect(report.isDemoted, isFalse);
       expect(report.correctedPointCount, 0);
       expect(report.points, draft);
-    });
-
-    test('관측 점 하나가 옆으로 튀면 물리 모델 점으로 보정', () {
+    },
+    '관측 점 하나가 옆으로 튀면 물리 모델 점으로 보정': () {
       final List<TimedScreenPoint> draft = normalDraft();
       final TimedScreenPoint original = draft[2];
       draft[2] = (timeSeconds: original.timeSeconds, x: 0.9, y: original.y);
@@ -59,9 +58,8 @@ void main() {
         ),
         isTrue,
       );
-    });
-
-    test('점이 들쭉날쭉(위아래 여러 번 전환)이면 보정', () {
+    },
+    '점이 들쭉날쭉(위아래 여러 번 전환)이면 보정': () {
       final List<TimedScreenPoint> draft = normalDraft();
       // 올라가던 중간 점을 아래로 크게 떨어뜨림: 위 > 아래 > 위 전환
       draft[2] = (
@@ -73,9 +71,8 @@ void main() {
       expect(report.hasIssue, isTrue);
       expect(report.isDemoted, isFalse);
       expect(report.points[2].y, closeTo(physicsPoint(0.06).y, 1e-9));
-    });
-
-    test('시간이 거꾸로 가는 점은 제외', () {
+    },
+    '시간이 거꾸로 가는 점은 제외': () {
       final List<TimedScreenPoint> draft = normalDraft();
       draft[2] = (
         timeSeconds: draft[1].timeSeconds - 0.01,
@@ -92,9 +89,11 @@ void main() {
           greaterThan(report.points[index - 1].timeSeconds),
         );
       }
-    });
+    },
+  });
 
-    test('시작점이 공에서 멀면(물리 모델 시작 위치 불일치) 보정 불가라 강등', () {
+  testRows('궤적 검사 강등 표: 시작 위치·옆으로 휨·점 부족은 확정 불가', <String, void Function()>{
+    '시작점이 공에서 멀면(물리 모델 시작 위치 불일치) 보정 불가라 강등': () {
       final TrajectorySanityReport report = check(
         normalDraft(),
         physicsStartPoint: (timeSeconds: 0, x: 0.8, y: 0.8),
@@ -102,9 +101,8 @@ void main() {
       expect(report.isDemoted, isTrue);
       expect(report.demotionReason, contains('start far from ball'));
       expect(report.points, isEmpty);
-    });
-
-    test('물리 모델 점 자체가 옆으로 크게 휘면 보정 후에도 이상이라 강등', () {
+    },
+    '물리 모델 점 자체가 옆으로 크게 휘면 보정 후에도 이상이라 강등': () {
       TimedScreenPoint? bentPhysicsAt(double timeSeconds) => timeSeconds < 0
           ? null
           : (
@@ -127,9 +125,8 @@ void main() {
       );
       expect(report.isDemoted, isTrue);
       expect(report.demotionReason, contains('lateral deviation'));
-    });
-
-    test('보정할 수 있는 물리 점이 없으면 점이 모자라 강등', () {
+    },
+    '보정할 수 있는 물리 점이 없으면 점이 모자라 강등': () {
       final List<TimedScreenPoint> draft = <TimedScreenPoint>[
         physicsPoint(0),
         (timeSeconds: 0.05, x: 0.98, y: 0.2),
@@ -145,35 +142,6 @@ void main() {
       );
       expect(report.isDemoted, isTrue);
       expect(report.demotionReason, contains('too few points'));
-    });
-  });
-
-  group('강등 연결', () {
-    const TrajectorySanityReport demoted = TrajectorySanityReport(
-      points: <TimedScreenPoint>[],
-      correctedPointCount: 2,
-      issueDescriptions: <String>['start far from ball : 9.0 diameters'],
-      correctionNotes: <String>[],
-      demotionReason: 'start far from ball : 9.0 diameters',
-    );
-
-    test('강등된 후보는 신뢰도가 높아도 확정이 아님', () {
-      const ImpactCandidate sane = ImpactCandidate(
-        timeSeconds: 1,
-        confidence: 1,
-        kind: ImpactCandidateKind.ballLaunch,
-        trajectorySanity: TrajectorySanityReport.unchanged(
-          <TimedScreenPoint>[],
-        ),
-      );
-      const ImpactCandidate demotedCandidate = ImpactCandidate(
-        timeSeconds: 1,
-        confidence: 1,
-        kind: ImpactCandidateKind.ballLaunch,
-        trajectorySanity: demoted,
-      );
-      expect(ImpactConfidenceScorer.isConfirmedShot(sane), isTrue);
-      expect(ImpactConfidenceScorer.isConfirmedShot(demotedCandidate), isFalse);
-    });
+    },
   });
 }

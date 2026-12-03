@@ -1,0 +1,191 @@
+import 'dart:convert';
+
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/table_test_runner.dart';
+import 'shot_test_factory.dart';
+
+/// 파일에 쓰고 읽은 것과 같은 형태로 변환 (JSON 문자열 왕복)
+Object? _roundTripJson(Object? json) => jsonDecode(jsonEncode(json));
+
+void main() {
+  final DateTime createdAt = DateTime(2026, 12, 2, 10);
+  final DateTime completedAt = DateTime(2026, 12, 2, 10, 5);
+  final BallFlight flight = BallFlight(
+    points: testTrajectoryPoints,
+    impactTime: const Duration(seconds: 2),
+  );
+
+  BallFlight createFlight(int impactSeconds) => BallFlight(
+    impactTime: Duration(seconds: impactSeconds),
+    points: <TrajectoryPoint>[
+      TrajectoryPoint(
+        time: Duration(seconds: impactSeconds),
+        position: const Offset(0.5, 0.8),
+      ),
+      TrajectoryPoint(
+        time: Duration(seconds: impactSeconds + 1),
+        position: const Offset(0.5, 0.4),
+      ),
+    ],
+  );
+
+  testRows('저장 왕복 표: 점·스타일·샷·타구 여러 개·색인·분석 기록', <String, void Function()>{
+    '왕복하면 같은 점': () {
+      const TrajectoryPoint point = TrajectoryPoint(
+        time: Duration(microseconds: 1234567),
+        position: Offset(0.25, 0.75),
+      );
+      expect(TrajectoryPoint.fromJson(_roundTripJson(point.toJson())), point);
+    },
+    '프리셋 모두 왕복하면 같은 스타일': () {
+      for (final TrajectoryPreset preset in trajectoryPresets) {
+        expect(
+          TrajectoryStyle.fromJson(_roundTripJson(preset.style.toJson())),
+          preset.style,
+          reason: preset.id,
+        );
+      }
+    },
+    '단색 스타일은 왕복해도 그라데이션 끝 색이 null': () {
+      final TrajectoryStyle style = TrajectoryStyle.fromJson(
+        _roundTripJson(TrajectoryStyle.fallback.toJson()),
+      );
+      expect(style.gradientEndColor, isNull);
+      expect(style, TrajectoryStyle.fallback);
+    },
+    '왕복하면 모든 값이 같음': () {
+      final Shot shot = Shot(
+        id: 'shot_1',
+        videoRelativePath: 'shots/shot_1.mov',
+        thumbnailRelativePath: 'shots/shot_1.jpg',
+        videoAspectRatio: 16 / 9,
+        content: createTestShotContent(
+          style: trajectoryPresets[2].style,
+          isMirrored: true,
+        ),
+        isFavorite: true,
+        createdAt: DateTime(2026, 12, 2, 10, 30),
+        updatedAt: DateTime(2026, 12, 3, 8),
+      );
+      final Shot restored = Shot.fromJson(_roundTripJson(shot.toJson()))!;
+
+      expect(restored.id, shot.id);
+      expect(restored.videoRelativePath, shot.videoRelativePath);
+      expect(restored.thumbnailRelativePath, shot.thumbnailRelativePath);
+      expect(restored.videoAspectRatio, shot.videoAspectRatio);
+      expect(restored.content.points, shot.content.points);
+      expect(restored.content.style, shot.content.style);
+      expect(restored.content.selectedPresetId, isNull);
+      expect(restored.content.isMirrored, isTrue);
+      expect(restored.isFavorite, isTrue);
+      expect(restored.createdAt, shot.createdAt);
+      expect(restored.updatedAt, shot.updatedAt);
+    },
+    '점 0개 샷도 왕복': () {
+      final Shot shot = createTestShot(
+        id: 'empty',
+        createdAt: DateTime(2026, 12, 2),
+        content: createTestShotContent(points: const <TrajectoryPoint>[]),
+      );
+      expect(
+        Shot.fromJson(_roundTripJson(shot.toJson()))!.content.points,
+        isEmpty,
+      );
+    },
+    '타구 여러 개를 왕복하면 같은 내용': () {
+      final ShotContent content = ShotContent(
+        flights: <BallFlight>[createFlight(2), createFlight(7)],
+        style: trajectoryPresets.first.style,
+      );
+      final ShotContent restored = ShotContent.fromJson(
+        _roundTripJson(content.toJson())! as Map<Object?, Object?>,
+      );
+      expect(restored.flights, hasLength(2));
+      expect(restored.hasSameEditAs(content), isTrue);
+      expect(restored.flights[1].impactTime, const Duration(seconds: 7));
+    },
+    '새 형식은 첫 타구의 점을 points에도 남김': () {
+      final ShotContent content = ShotContent(
+        flights: <BallFlight>[createFlight(2), createFlight(7)],
+        style: trajectoryPresets.first.style,
+      );
+      final Map<String, Object?> json = content.toJson();
+      expect((json['points']! as List<Object?>), hasLength(2));
+      expect((json['flights']! as List<Object?>), hasLength(2));
+    },
+    '스키마 버전을 기록하고 샷·기본 스타일이 왕복': () {
+      final ShotLibraryIndex index = ShotLibraryIndex(
+        shots: <Shot>[
+          createTestShot(id: 'first', createdAt: DateTime(2026, 12, 1)),
+          createTestShot(id: 'second', createdAt: DateTime(2026, 12, 2)),
+        ],
+        defaultStyle: trajectoryPresets[4].style,
+      );
+      final Object? json = _roundTripJson(index.toJson());
+      expect(
+        (json! as Map<String, Object?>)[ShotLibraryIndex.schemaVersionKey],
+        ShotLibraryIndex.currentSchemaVersion,
+      );
+
+      final ShotLibraryIndex restored = ShotLibraryIndex.fromJson(json);
+      expect(restored.shots.map((Shot shot) => shot.id), <String>[
+        'first',
+        'second',
+      ]);
+      expect(restored.defaultStyle, trajectoryPresets[4].style);
+    },
+    '분석 기록 왕복: 상태, 시도 횟수, 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구': () {
+      final Shot shot = createTestShot(
+        id: 'analyzed',
+        createdAt: createdAt,
+        analysis: ShotAnalysis(
+          status: ShotAnalysisStatus.failed,
+          attemptCount: 2,
+          confirmedShotCount: 1,
+          possibleShotCount: 3,
+          completedAt: completedAt,
+          failureReasonName: 'timeout',
+          pendingFlights: <BallFlight>[flight],
+        ),
+      );
+      final ShotAnalysis analysis = Shot.fromJson(
+        _roundTripJson(shot.toJson()),
+      )!.analysis!;
+      expect(analysis.status, ShotAnalysisStatus.failed);
+      expect(analysis.attemptCount, 2);
+      expect(analysis.confirmedShotCount, 1);
+      expect(analysis.possibleShotCount, 3);
+      expect(analysis.completedAt, completedAt);
+      expect(analysis.failureReasonName, 'timeout');
+      expect(analysis.pendingFlights, <BallFlight>[flight]);
+    },
+    'ShotContent.hasSameEditAs: 점·스타일·좌우 반전만 비교': () {
+      final ShotContent content = createTestShotContent();
+      expect(
+        content.hasSameEditAs(
+          ShotContent(points: List.of(content.points), style: content.style),
+        ),
+        isTrue,
+      );
+      expect(
+        content.hasSameEditAs(createTestShotContent(isMirrored: true)),
+        isFalse,
+      );
+      expect(
+        content.hasSameEditAs(
+          createTestShotContent(points: const <TrajectoryPoint>[]),
+        ),
+        isFalse,
+      );
+    },
+  });
+}

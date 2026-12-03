@@ -41,7 +41,7 @@
 
 ## 성능
 
-400x700 캔버스, 프레임당 평균 (기록 300프레임 / 소프트웨어 래스터 60프레임, `tool/line_detail/trajectory_paint_benchmark_test.dart`)
+400x700 캔버스, 프레임당 평균 (기록 300프레임 / 소프트웨어 래스터 60프레임, `tool/line_detail/trajectory_paint_benchmark_test.dart`, #109에서 삭제되어 git 이력에만 있음)
 
 | 프리셋 | 기록 전 > 후 (us) | 래스터 전 > 후 (us) | 비고 |
 |---|---|---|---|
