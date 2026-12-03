@@ -81,13 +81,50 @@ void main() {
     expect(result.trackPoints, isEmpty);
   });
 
-  test('발사 속도 검사: 칩샷 속도는 실시간, 슬로모션은 메타데이터 배율로만', () {
-    expect(SlowMotionJudge.judge(10), (timeScale: 1.0, isSuspected: false));
-    expect(SlowMotionJudge.judge(3).timeScale, isNull);
+  test('발사 속도 검사: 메타데이터 배율이 있으면 그 배율, 없으면 속도로 추정', () {
+    expect(SlowMotionJudge.judge(10, metadataTimeScale: 1), (
+      timeScale: 1.0,
+      isSuspected: false,
+    ));
     expect(SlowMotionJudge.judge(10, metadataTimeScale: 4), (
       timeScale: 4.0,
       isSuspected: true,
     ));
+    // 배율을 모르는 4배 슬로모션 풀스윙 (관측 15 m/s): 1배로 계산하지 않고 슬로모션 의심
+    expect(SlowMotionJudge.judge(15), (timeScale: 4.0, isSuspected: true));
+    expect(SlowMotionJudge.judge(45), (timeScale: 1.0, isSuspected: false));
+    expect(SlowMotionJudge.judge(3).timeScale, isNull);
+    expect(SlowMotionJudge.judge(130).timeScale, isNull);
+  });
+
+  test('점이 모자라 발사가 아닌 후보: 속도 범위 안이면 관측 점 선, 파편·흔들림 속도나 속도 없음은 공 위치만', () {
+    ImpactCandidate movedWithThreePoints(double? speed) => ImpactCandidate(
+      timeSeconds: 1,
+      confidence: 0.5,
+      kind: ImpactCandidateKind.ballMoved,
+      ballX: 0.5,
+      ballY: 0.8,
+      trackPoints: <TimedScreenPoint>[
+        for (int step = 1; step <= 3; step++)
+          (timeSeconds: 1 + step / 30, x: 0.5, y: 0.8 - 0.05 * step),
+      ],
+      launchSpeedMetersPerSecond: speed,
+      clickScore: 1,
+    );
+    final ImpactCandidate chip = VanishedBallAnalyzer.confirm(
+      movedWithThreePoints(12),
+      isCutByScene: false,
+    );
+    expect(chip.kind, ImpactCandidateKind.ballLaunch);
+    expect(chip.trackPoints.length, 3);
+    for (final double? speed in <double?>[3, 150, null]) {
+      final ImpactCandidate result = VanishedBallAnalyzer.confirm(
+        movedWithThreePoints(speed),
+        isCutByScene: false,
+      );
+      expect(result.kind, ImpactCandidateKind.ballMoved, reason: '$speed');
+      expect(result.trackPoints, isEmpty, reason: '$speed');
+    }
   });
 
   test('관측보다 낮게 꺾이는 초안은 관측을 거스름', () {
