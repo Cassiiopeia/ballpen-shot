@@ -180,6 +180,7 @@ void main() {
     expect(style.shadowLevel, TrajectoryEffectLevel.strong);
     expect(style.depthLevel, TrajectoryEffectLevel.off);
     expect(style.streakLevel, TrajectoryEffectLevel.soft);
+    expect(style.hasEdge, isFalse);
     expect(style.isGroundFadeEnabled, isFalse);
     expect(style.isFadeOutEnabled, isTrue);
     expect(style.hasBallMarker, isTrue);

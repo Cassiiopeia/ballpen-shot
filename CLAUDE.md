@@ -29,6 +29,11 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 - 배포는 main > deploy PR (`/pro-changelog-deploy`). `deploy` 브랜치에는 직접 커밋하지 않는다
 - 배포는 사용자가 요청할 때만 한다. 앱 배포는 개별 확인을 받는다
 
+## git 안전 규칙
+
+- 에이전트는 `git reset`으로 다른 기준 상태를 덮어쓰지 않는다. 기준을 옮길 때는 rebase를 쓴다 (#62, #88)
+- 병합 전 `git diff origin/main...HEAD --stat`에 이슈와 무관한 파일 변경이 있으면 멈추고 확인한다
+
 ## 영상·테스트 자료
 
 - 참고 영상과 사용자 영상은 레포 밖 `ballpen-shot-fixtures` 폴더에만 둔다. 커밋·업로드·이슈 첨부 금지
