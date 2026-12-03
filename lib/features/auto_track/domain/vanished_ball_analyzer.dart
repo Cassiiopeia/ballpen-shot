@@ -5,7 +5,9 @@ import 'dense_analyzer.dart';
 import 'impact_candidate.dart';
 import 'impact_confidence_scorer.dart';
 import 'launch_direction_prior.dart';
+import 'observed_track_check.dart';
 import 'rest_ball.dart';
+import 'scene_cut_detector.dart';
 import 'vanished_ball.dart';
 
 /// 사라진 공의 구간 분석 입력: 구간 전 프레임 분석 입력, 원본 해상도에서 확인한 공, 원본 폭
@@ -22,10 +24,20 @@ class VanishedBallAnalysisInput {
   final int sourceWidth;
 }
 
-/// 확인한 공에서 출발하는 발사 추적·물리 흐름 > 타구 확정 (발사가 믿을 만하지 않으면 공 위치만)
+/// 확인한 공에서 출발하는 발사 추적·물리 흐름 > 타구 확정
+/// 남기는 선 3종: 물리 초안 / 관측 점만(초안을 못 믿음: 슬로모션·건전성 강등·장면 컷) / 없음(공 위치만)
 abstract final class VanishedBallAnalyzer {
   static ImpactCandidate analyze(VanishedBallAnalysisInput input) {
-    final DenseAnalysisInput dense = input.dense;
+    final int departureIndex =
+        input.ball.departureFrame - input.dense.range.firstFrameIndex;
+    // 타격 뒤 장면 컷 앞까지만 분석 (컷 너머의 다른 장면을 공으로 잇지 않게)
+    final int? cutIndex = SceneCutDetector.findFirstCut(
+      input.dense.denseFrames,
+      fromIndex: departureIndex,
+    );
+    final DenseAnalysisInput dense = cutIndex == null
+        ? input.dense
+        : input.dense.endingBefore(cutIndex);
     final DenseFrameSet frameSet = DenseAnalyzer.prepareFrames(dense);
     final double scale = frameSet.judged.first.frame.width / input.sourceWidth;
     // 원본 px > 분석 px (화소 중심 기준)
@@ -36,45 +48,62 @@ abstract final class VanishedBallAnalyzer {
       firstCoarseIndex: 0,
       endCoarseIndex: 0,
     );
-    final int impactIndex =
-        (input.ball.departureFrame - dense.range.firstFrameIndex).clamp(
-          1,
-          frameSet.judged.length - 1,
-        );
-    return _confirm(
+    return confirm(
       DenseAnalyzer.buildCandidate(
         dense,
         frameSet,
         restBall,
-        DenseDeparture(impactIndex: impactIndex, isAbrupt: true),
+        DenseDeparture(
+          impactIndex: departureIndex.clamp(1, frameSet.judged.length - 1),
+          isAbrupt: true,
+        ),
         isVerifiedBall: true,
       ),
+      isCutByScene: cutIndex != null,
     );
   }
 
-  /// 사라짐이 확인된 타구: 발사 궤적은 건전성·방향·속도를 통과할 때만 남김
-  static ImpactCandidate _confirm(ImpactCandidate traced) {
-    final bool isLaunchUsable =
+  /// 사라짐이 확인된 타구: 건전성·방향을 통과한 초안 > 방향을 믿을 수 있는 관측 점 > 공 위치만
+  static ImpactCandidate confirm(
+    ImpactCandidate traced, {
+    required bool isCutByScene,
+  }) {
+    final bool isDirectionPlausible = LaunchDirectionPrior.isPlausible(traced);
+    final bool isDraftUsable =
         traced.kind == ImpactCandidateKind.ballLaunch &&
+        isDirectionPlausible &&
+        !isCutByScene &&
+        traced.draftPoints.isNotEmpty &&
         !traced.isSlowMotionSuspected &&
-        !(traced.trajectorySanity?.isDemoted ?? false) &&
-        LaunchDirectionPrior.isPlausible(traced);
+        !(traced.trajectorySanity?.isDemoted ?? false);
     final double confidence = math.min(
       1,
       ImpactConfidenceScorer.autoAcceptConfidence +
           ImpactConfidenceScorer.soundBonusWeight * traced.clickScore,
     );
-    if (isLaunchUsable) {
+    if (isDraftUsable) {
       return traced.verifiedByFootRegion(
         math.max(confidence, traced.confidence),
       );
     }
+    // 초안을 못 믿어도 화면에서 따라간 점은 그대로 맞음 (공 크기·방향 기각 사유가 없을 때)
+    final bool isObservedTrackKept =
+        isDirectionPlausible &&
+        traced.launchRejectionReason == null &&
+        ObservedTrackCheck.isDrawable(traced);
     return ImpactCandidate(
       timeSeconds: traced.timeSeconds,
       confidence: confidence,
-      kind: ImpactCandidateKind.ballMoved,
+      kind: isObservedTrackKept
+          ? ImpactCandidateKind.ballLaunch
+          : ImpactCandidateKind.ballMoved,
       ballX: traced.ballX,
       ballY: traced.ballY,
+      trackPoints: isObservedTrackKept
+          ? traced.trackPoints
+          : const <TimedScreenPoint>[],
+      isSlowMotionSuspected:
+          isObservedTrackKept && traced.isSlowMotionSuspected,
       hasMeaningfulSoundCandidate: traced.hasMeaningfulSoundCandidate,
       clickScore: traced.clickScore,
       launchRejectionReason: traced.launchRejectionReason,
