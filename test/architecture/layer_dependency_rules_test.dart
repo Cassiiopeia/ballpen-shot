@@ -2,7 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/table_test_runner.dart';
 import 'architecture_test_support.dart';
+import 'auto_track_layer_rules.dart';
+import 'feature_import_rules.dart';
 
 // 계층 규칙: 안쪽 계층(application, data, domain)은 화면(presentation)을 모름
 const List<String> _innerLayerFolders = <String>[
@@ -41,88 +44,75 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
     };
 final RegExp _featureImportPath = RegExp(r'features/([a-z_]+)/');
 
-// 색 원본: 색 토큰과 glow 토큰 두 파일만 Color(0x 리터럴을 가짐
-const Set<String> _colorLiteralOwnerPaths = <String>{
-  'lib/presentation/design/tokens/bs_colors.dart',
-  'lib/presentation/design/tokens/bs_glow.dart',
-};
-final RegExp _colorLiteral = RegExp(r'(?<![A-Za-z_])Color\(0x');
-
 List<String> _readImports(File file) => importPathPattern
     .allMatches(readCodeWithoutComments(file))
     .map((RegExpMatch match) => match.group(1)!)
     .toList();
 
 void main() {
-  test('application·data·domain은 presentation을 import하지 않음', () {
-    final List<String> violations = <String>[
-      for (final File file in listDartFiles('lib/features'))
-        if (_innerLayerFolders.any(toProjectPath(file).contains))
-          for (final String importPath in _readImports(file))
-            if (_presentationImport.hasMatch(importPath))
-              '${toProjectPath(file)}: $importPath',
-    ];
-    expect(violations, isEmpty, reason: violations.join('\n'));
-  });
-
-  test('기능 간 import는 허용된 방향만 사용', () {
-    final List<String> violations = <String>[];
-    for (final File file in listDartFiles('lib/features')) {
-      final String ownFeature = toProjectPath(file).split('/')[2];
-      final Set<String>? allowed = _allowedFeatureDependencies[ownFeature];
-      if (allowed == null) {
-        violations.add('${toProjectPath(file)}: 목록에 없는 기능 $ownFeature');
-        continue;
-      }
-      for (final String importPath in _readImports(file)) {
-        final String? importedFeature = _featureImportPath
-            .firstMatch(importPath)
-            ?.group(1);
-        if (importedFeature != null &&
-            importedFeature != ownFeature &&
-            !allowed.contains(importedFeature)) {
-          violations.add('${toProjectPath(file)}: $importPath');
+  testRows(
+    '계층 의존: 안쪽 계층·기능 간·domain 순수성·저장소·플러그인 import 방향',
+    <String, void Function()>{
+      'application·data·domain은 presentation을 import하지 않음': () {
+        final List<String> violations = <String>[
+          for (final File file in listDartFiles('lib/features'))
+            if (_innerLayerFolders.any(toProjectPath(file).contains))
+              for (final String importPath in _readImports(file))
+                if (_presentationImport.hasMatch(importPath))
+                  '${toProjectPath(file)}: $importPath',
+        ];
+        expect(violations, isEmpty, reason: violations.join('\n'));
+      },
+      '기능 간 import는 허용된 방향만 사용': () {
+        final List<String> violations = <String>[];
+        for (final File file in listDartFiles('lib/features')) {
+          final String ownFeature = toProjectPath(file).split('/')[2];
+          final Set<String>? allowed = _allowedFeatureDependencies[ownFeature];
+          if (allowed == null) {
+            violations.add('${toProjectPath(file)}: 목록에 없는 기능 $ownFeature');
+            continue;
+          }
+          for (final String importPath in _readImports(file)) {
+            final String? importedFeature = _featureImportPath
+                .firstMatch(importPath)
+                ?.group(1);
+            if (importedFeature != null &&
+                importedFeature != ownFeature &&
+                !allowed.contains(importedFeature)) {
+              violations.add('${toProjectPath(file)}: $importPath');
+            }
+          }
         }
-      }
-    }
-    expect(violations, isEmpty, reason: violations.join('\n'));
-  });
-
-  test('core·presentation은 features를 import하지 않음', () {
-    final List<String> violations = <String>[
-      for (final File file in <File>[
-        ...listDartFiles('lib/core'),
-        ...listDartFiles('lib/presentation'),
-      ])
-        for (final String importPath in _readImports(file))
-          if (_featureImportPath.hasMatch(importPath))
-            '${toProjectPath(file)}: $importPath',
-    ];
-    expect(violations, isEmpty, reason: violations.join('\n'));
-  });
-
-  test('색 리터럴은 토큰 파일에만 존재 (디자인 시스템 컴포넌트 포함)', () {
-    final List<String> violations = <String>[
-      for (final File file in listDartFiles('lib/presentation'))
-        if (!_colorLiteralOwnerPaths.contains(toProjectPath(file)) &&
-            _colorLiteral.hasMatch(readCodeWithoutComments(file)))
-          toProjectPath(file),
-    ];
-    expect(violations, isEmpty, reason: violations.join('\n'));
-  });
-
-  test('규칙 패턴이 위반 예시를 잡음', () {
-    expect(_colorLiteral.hasMatch('Color(0xff000000)'), isTrue);
-    expect(_colorLiteral.hasMatch('BsColors.accent'), isFalse);
-    expect(
-      _featureImportPath
-          .firstMatch("import 'package:ballpen_shot/features/editor/x.dart';")!
-          .group(1),
-      'editor',
-    );
-    expect(
-      _presentationImport.hasMatch('features/home/presentation/a.dart'),
-      isTrue,
-    );
-  });
+        expect(violations, isEmpty, reason: violations.join('\n'));
+      },
+      'core·presentation은 features를 import하지 않음': () {
+        final List<String> violations = <String>[
+          for (final File file in <File>[
+            ...listDartFiles('lib/core'),
+            ...listDartFiles('lib/presentation'),
+          ])
+            for (final String importPath in _readImports(file))
+              if (_featureImportPath.hasMatch(importPath))
+                '${toProjectPath(file)}: $importPath',
+        ];
+        expect(violations, isEmpty, reason: violations.join('\n'));
+      },
+      '기능 의존 규칙 패턴이 위반 예시를 잡음': () {
+        expect(
+          _featureImportPath
+              .firstMatch(
+                "import 'package:ballpen_shot/features/editor/x.dart';",
+              )!
+              .group(1),
+          'editor',
+        );
+        expect(
+          _presentationImport.hasMatch('features/home/presentation/a.dart'),
+          isTrue,
+        );
+      },
+      ...readFeatureImportRules(),
+      ...readAutoTrackLayerRules(),
+    },
+  );
 }

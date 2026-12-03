@@ -195,11 +195,10 @@ Flutter 3.38.9에서 쓸 수 있는 것만 비교했다(2026-12-02 pub.dev·GitH
 ## 11. 테스트와 실행
 
 - `test/features/auto_track/auto_track_scenario_test.dart`: Dart로 만든 합성 장면으로 실제 타구, 연습 스윙+디봇, 공이 남는 연습 스윙, 연습 2번 뒤 타구, 무음, 공 밀어내기, 30·60·120·240fps, 한 영상 3타.
-- `auto_track_domain_test.dart`, `trajectory_draft_test.dart`, `ball_flight_simulator_test.dart`: 기준값 표, 정지 공, 타구음, 신뢰도, 슬로모션, 발사 조건, 초안, WAV, 물리식.
-- `auto_track_notifier_test.dart`: 시간 제한, 취소, 실패 처리, 진행률, 상태 전환.
-- `test/features/editor/editor_auto_track_test.dart`, `editor_flights_test.dart`: 알약(375x667, 390x844), 한 번에 적용과 되돌리기, 덮어쓰지 않음, 후보로 궤적 만들기, 눈금으로 타구 선택.
-- `test/architecture/auto_track_layer_rules_test.dart`: domain은 순수 Dart, 플러그인은 data에서만, 화면은 data를 모름.
+- `impact_judgement_test.dart`, `rest_ball_judgement_test.dart`, `trajectory_sanity_test.dart`, `trajectory_draft_test.dart`, `ball_flight_simulator_test.dart`: 발사 방향, 신뢰도, 타구음, 정지 공, 궤적 검사, 초안, 물리식.
+- `auto_track_service_failure_test.dart`: 시간 제한, 취소, 실패 처리.
+- `test/features/editor/editor_auto_track_test.dart`, `editor_flights_test.dart`: 한 번에 적용과 되돌리기, 덮어쓰지 않음, 후보로 궤적 만들기, 타구 추가·삭제.
+- `test/architecture/auto_track_layer_rules.dart`(`layer_dependency_rules_test.dart`가 실행): domain은 순수 Dart, 플러그인은 data에서만, 화면은 data를 모름.
 - 영상 파일로 직접 돌리기(개발 컴퓨터, ffmpeg 필요, 평소에는 건너뜀):
-  - 합성 72개와 Python 결과 비교: `AUTO_TRACK_SYNTHETIC_VIDEO_DIRECTORY=<폴더> flutter test test/features/auto_track/python_prototype_comparison_test.dart`
   - 실제 영상: `AUTO_TRACK_REAL_VIDEO_DIRECTORY=<폴더> flutter test test/features/auto_track/real_video_report_test.dart -r expanded` (폴더에 `labels.csv`: `file,impact_frames`, 프레임 번호는 공백으로 구분)
 - 디버그 빌드는 `[auto track] ...` 로그로 타구 수, 타구별 임팩트 시각·신뢰도·발사 조건, 단계별 소요 시간을 남긴다.

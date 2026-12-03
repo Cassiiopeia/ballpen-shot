@@ -14,10 +14,6 @@ import 'fake_editor_playback.dart';
 Future<FakeEditorPlayback> pumpEditorLayout(
   WidgetTester tester, {
   Size screenSize = const Size(375, 667),
-  double videoAspectRatio = 9 / 16,
-  VoidCallback? onClosePressed,
-  VoidCallback? onDonePressed,
-  VoidCallback? onExportPressed,
   List<Override> overrides = const <Override>[],
   double textScaleFactor = 1,
 }) async {
@@ -42,10 +38,8 @@ Future<FakeEditorPlayback> pumpEditorLayout(
           body: EditorScreenLayout(
             playback: playback,
             video: const ColoredBox(color: Colors.blueGrey),
-            videoAspectRatio: videoAspectRatio,
-            onClosePressed: onClosePressed ?? () {},
-            onDonePressed: onDonePressed,
-            onExportPressed: onExportPressed,
+            videoAspectRatio: 9 / 16,
+            onClosePressed: () {},
           ),
         ),
       ),

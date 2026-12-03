@@ -1,0 +1,103 @@
+import 'dart:async';
+
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/table_test_runner.dart';
+import 'auto_track_test_factory.dart';
+import 'synthetic_swing_source.dart';
+
+void main() {
+  const SyntheticSwingScene scene = SyntheticSwingScene(
+    impactTimes: <double>[2.0],
+  );
+
+  testRows(
+    '분석 실패·취소 표: 시간 제한, 소리·프레임 읽기 실패, 취소',
+    <String, FutureOr<void> Function()>{
+      '시간 제한을 넘으면 실패, 취소하면 기다리던 읽기가 즉시 풀림': () {
+        fakeAsync((FakeAsync async) {
+          final AutoTrackRun run = AutoTrackRun();
+          Object? timeoutError;
+          run
+              .guard(Completer<int>().future, const Duration(seconds: 30))
+              .catchError((Object error) {
+                timeoutError = error;
+                return 0;
+              });
+          async.elapse(const Duration(seconds: 31));
+          expect(timeoutError, isA<AutoTrackFailedException>());
+
+          Object? cancelError;
+          run
+              .guard(Completer<int>().future, const Duration(seconds: 30))
+              .catchError((Object error) {
+                cancelError = error;
+                return 0;
+              });
+          run.cancel();
+          async.flushMicrotasks();
+          expect(cancelError, isA<AutoTrackCancelledException>());
+          expect(
+            run.throwIfCancelled,
+            throwsA(isA<AutoTrackCancelledException>()),
+          );
+        });
+      },
+      '소리를 읽지 못하면 무음으로 계속해 타구를 찾음': () async {
+        final SyntheticSwingSource source = SyntheticSwingSource(scene);
+        final AutoTrackResult result = await const AutoTrackService().analyze(
+          frameSource: source,
+          audioSource: ThrowingAudioSource(),
+          run: AutoTrackRun(),
+        );
+        expect(result.confirmedShots, hasLength(1));
+        expect(result.confirmedShots.single.clickScore, 0);
+      },
+      '솎아 읽기가 실패하면 분석 실패로 끝남': () async {
+        final SyntheticSwingSource source = SyntheticSwingSource(scene)
+          ..failingReadCall = 2;
+        await expectLater(
+          const AutoTrackService().analyze(
+            frameSource: source,
+            audioSource: source,
+            run: AutoTrackRun(),
+          ),
+          throwsA(isA<StateError>()),
+        );
+      },
+      '사라진 구간 읽기가 실패하면 그 구간만 건너뜀': () async {
+        // 거친 표본 35장 = 묶음 3번, 그다음 읽기가 구간 읽기
+        final SyntheticSwingSource source = SyntheticSwingSource(scene)
+          ..failingReadCall = 4;
+        final AutoTrackResult result = await const AutoTrackService().analyze(
+          frameSource: source,
+          audioSource: source,
+          run: AutoTrackRun(),
+        );
+        expect(result.confirmedShots, isEmpty);
+      },
+      '취소하면 다음 읽기에서 중단': () async {
+        final SyntheticSwingSource source = SyntheticSwingSource(scene);
+        late final AutoTrackRun run;
+        run = AutoTrackRun(
+          onProgress: (AutoTrackStage stage, _) {
+            if (stage == AutoTrackStage.findingImpact) run.cancel();
+          },
+        );
+        await expectLater(
+          const AutoTrackService().analyze(
+            frameSource: source,
+            audioSource: source,
+            run: run,
+          ),
+          throwsA(isA<AutoTrackCancelledException>()),
+        );
+        expect(source.readFrameCount, lessThanOrEqualTo(15));
+      },
+    },
+  );
+}

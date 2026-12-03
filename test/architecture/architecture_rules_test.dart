@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/table_test_runner.dart';
+
 // Excluded folders (same list as the other stack templates)
 const skippedDirectoryNames = {
   '.git', 'build', 'dist', 'node_modules', '.dart_tool', 'Pods', '.gradle',
@@ -93,19 +95,22 @@ void main() {
       .where((file) => file.path.endsWith('.rule')).toList()
     ..sort((a, b) => a.path.compareTo(b.path));
 
-  for (final ruleFile in ruleFiles) {
-    final rule = parseRule(ruleFile);
-    test('architecture rule: ${rule['id']}', () {
-      expect(rule['pattern'], isNotEmpty, reason: '${rule['id']}.rule: missing pattern key');
-      final violating = findViolatingFiles(repositoryRoot, rule).toSet();
-      final allowed = readAllowEntries(File('${rulesDirectory.path}/${rule['id']}.allow')).toSet();
+  // 규칙 파일 전부를 시험 1건으로 실행 (행 이름 = 규칙 파일, 시험 수 예산 #109)
+  testRows('architecture rules: .rule 위반은 .allow 얼린 목록과 일치', <String, void Function()>{
+    'rule files exist': () => expect(ruleFiles, isNotEmpty),
+    for (final ruleFile in ruleFiles)
+      ruleFile.uri.pathSegments.last: () {
+        final rule = parseRule(ruleFile);
+        expect(rule['pattern'], isNotEmpty, reason: '${rule['id']}.rule: missing pattern key');
+        final violating = findViolatingFiles(repositoryRoot, rule).toSet();
+        final allowed = readAllowEntries(File('${rulesDirectory.path}/${rule['id']}.allow')).toSet();
 
-      // New violations (files not in the freeze list) > fix the code
-      final newViolations = violating.difference(allowed).toList()..sort();
-      expect(newViolations, isEmpty, reason: '[${rule['id']}] new violations: $newViolations');
-      // Fixed entries > remove them from the freeze list (keeps the list from loosening)
-      final fixedEntries = allowed.difference(violating).toList()..sort();
-      expect(fixedEntries, isEmpty, reason: '[${rule['id']}] fixed, so remove from ${rule['id']}.allow: $fixedEntries');
-    });
-  }
+        // New violations (files not in the freeze list) > fix the code
+        final newViolations = violating.difference(allowed).toList()..sort();
+        expect(newViolations, isEmpty, reason: '[${rule['id']}] new violations: $newViolations');
+        // Fixed entries > remove them from the freeze list (keeps the list from loosening)
+        final fixedEntries = allowed.difference(violating).toList()..sort();
+        expect(fixedEntries, isEmpty, reason: '[${rule['id']}] fixed, so remove from ${rule['id']}.allow: $fixedEntries');
+      },
+  });
 }

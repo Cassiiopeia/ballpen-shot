@@ -68,7 +68,6 @@ class FakeAutoTrackService extends AutoTrackService {
 
   Completer<AutoTrackResult>? _pending;
   AutoTrackRun? lastRun;
-  int analyzeCallCount = 0;
 
   @override
   Future<AutoTrackResult> analyze({
@@ -77,7 +76,6 @@ class FakeAutoTrackService extends AutoTrackService {
     required AutoTrackRun run,
     String videoFileName = 'unknown',
   }) {
-    analyzeCallCount++;
     lastRun = run;
     _pending = Completer<AutoTrackResult>();
     return _pending!.future;
@@ -87,8 +85,6 @@ class FakeAutoTrackService extends AutoTrackService {
       lastRun!.report(stage, progress);
 
   void complete(AutoTrackResult result) => _pending!.complete(result);
-
-  void fail(Object error) => _pending!.completeError(error);
 }
 
 /// 항상 읽기에 실패하는 오디오 소스

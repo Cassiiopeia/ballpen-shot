@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -8,6 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../support/table_test_runner.dart';
 
 // 곡선 궤적 이음매 검증 (#78), 선 바깥 어두운 띠 없음 검증 (#88): 하늘색 단색 배경 1080x1920 래스터를 행 단위로 스캔
 const Size _canvasSize = Size(390, 390 * 1920 / 1080);
@@ -135,133 +137,138 @@ bool _isCorePixel(List<int> bytes, int offset) =>
     bytes[offset] - bytes[offset + 1] > 90 && bytes[offset] > 150;
 
 void main() {
-  for (final entry in _curvedShots.entries) {
-    testWidgets('곡선 ${entry.key}: 선 바깥에 어두운 띠가 없음 (모든 픽셀이 배경과 본선 사이 색)', (
-      tester,
-    ) async {
-      final bytes = await _rasterize(tester, entry.value);
-      final inkColor = trajectoryPresets
-          .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
-          .style
-          .color;
-      final skyChannels = <double>[
-        _skyRed.toDouble(),
-        _skyGreen.toDouble(),
-        _skyBlue.toDouble(),
-      ];
-      final inkChannels = <double>[
-        inkColor.r * 255,
-        inkColor.g * 255,
-        inkColor.b * 255,
-      ];
-      var maximumResidual = 0.0;
-      var inkPixelCount = 0;
-      for (var offset = 0; offset < bytes.length; offset += 4) {
-        final residual = _residualFromSkyInkLine(
-          bytes,
-          offset,
-          skyChannels,
-          inkChannels,
-        );
-        maximumResidual = math.max(maximumResidual, residual);
-        if (_isCorePixel(bytes, offset)) {
-          inkPixelCount++;
-        }
-      }
-      expect(inkPixelCount, greaterThan(1000));
-      expect(maximumResidual, lessThanOrEqualTo(_maximumColorResidual));
-    });
-
-    testWidgets('곡선 ${entry.key}: 본선이 한 색이고 행마다 굵기가 튀지 않음', (tester) async {
-      final bytes = await _rasterize(tester, entry.value);
-      final rowRuns = <int, (int, double)>{};
-      var scannedRowCount = 0;
-      for (var row = 0; row < _imageHeight; row++) {
-        final runPixelOffsets = <int>[];
-        for (var column = 0; column < _imageWidth; column++) {
-          final offset = (row * _imageWidth + column) * 4;
-          if (_isCorePixel(bytes, offset)) {
-            runPixelOffsets.add(offset);
-          }
-        }
-        // 정점 가로 구간·교차 구간은 한 덩어리 run이 아니거나 넓으므로 건너뜀
-        final isSingleRun =
-            runPixelOffsets.isNotEmpty &&
-            (runPixelOffsets.last - runPixelOffsets.first) ~/ 4 + 1 ==
-                runPixelOffsets.length;
-        if (!isSingleRun ||
-            runPixelOffsets.length > 60 ||
-            runPixelOffsets.length < _minimumRunPixels ||
-            row > _lastScannedRow) {
-          continue;
-        }
-        scannedRowCount++;
-        // 본선 안쪽 픽셀 색 일정 (구슬 이음매 없음): 양 끝 3px 제외
-        final interiorOffsets = runPixelOffsets.sublist(
-          3,
-          math.max(3, runPixelOffsets.length - 3),
-        );
-        for (final offset in interiorOffsets) {
-          expect(
-            (bytes[offset] - bytes[interiorOffsets.first]).abs(),
-            lessThanOrEqualTo(6),
-            reason: '${entry.key} row $row seam',
-          );
-        }
-        rowRuns[row] = (
-          runPixelOffsets.length,
-          ((runPixelOffsets.first + runPixelOffsets.last) / 2) /
-              4 %
-              _imageWidth,
-        );
-      }
-      // 수직 단면 폭 = 행 폭 x cos(기울기, 4행 구간), 가파른 구간만 이웃 행과 비교
-      double? previousPerpendicularWidth;
-      final scannedRows = rowRuns.keys.toList()..sort();
-      for (final row in scannedRows) {
-        if (row < scannedRows.first + _apexExcludedRows) {
-          previousPerpendicularWidth = null;
-          continue;
-        }
-        final before = rowRuns[row - _slopeWindowRows];
-        final after = rowRuns[row + _slopeWindowRows];
-        if (before == null || after == null) {
-          previousPerpendicularWidth = null;
-          continue;
-        }
-        final centerShift = (after.$2 - before.$2) / (2 * _slopeWindowRows);
-        if (centerShift.abs() > _maximumCenterShiftPixels) {
-          previousPerpendicularWidth = null;
-          continue;
-        }
-        final perpendicularWidth =
-            rowRuns[row]!.$1 / math.sqrt(1 + centerShift * centerShift);
-        if (previousPerpendicularWidth != null) {
-          expect(
-            (perpendicularWidth - previousPerpendicularWidth).abs(),
-            lessThanOrEqualTo(_maximumRowWidthStepPixels),
-            reason: '${entry.key} row $row width jump',
-          );
-        }
-        previousPerpendicularWidth = perpendicularWidth;
-      }
-      expect(scannedRowCount, greaterThan(300));
-    });
-  }
-
-  testWidgets('옛 저장본(hasEdge true): 읽어도 테두리 없이 hasEdge false와 같은 그림', (
-    tester,
+  testWidgets('선 굵기·색 픽셀 측정: 곡선별 행 폭, 어두운 띠 없음, 옛 hasEdge 저장본', (
+    WidgetTester tester,
   ) async {
-    final tourStyle = trajectoryPresets
-        .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
-        .style;
-    final legacyStyle = TrajectoryStyle.fromJson(
-      tourStyle.copyWith(hasEdge: true).toJson(),
-    );
-    expect(legacyStyle.hasEdge, isTrue);
-    final positions = _curvedShots['dome']!;
-    final legacyBytes = await _rasterize(tester, positions, style: legacyStyle);
-    final plainBytes = await _rasterize(tester, positions);
-    expect(legacyBytes, plainBytes);
+    await runRows(<String, FutureOr<void> Function()>{
+      for (final MapEntry<String, List<Offset>> entry
+          in _curvedShots.entries) ...<String, FutureOr<void> Function()>{
+        '곡선 ${entry.key}: 선 바깥에 어두운 띠가 없음 (모든 픽셀이 배경과 본선 사이 색)': () async {
+          final bytes = await _rasterize(tester, entry.value);
+          final inkColor = trajectoryPresets
+              .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
+              .style
+              .color;
+          final skyChannels = <double>[
+            _skyRed.toDouble(),
+            _skyGreen.toDouble(),
+            _skyBlue.toDouble(),
+          ];
+          final inkChannels = <double>[
+            inkColor.r * 255,
+            inkColor.g * 255,
+            inkColor.b * 255,
+          ];
+          var maximumResidual = 0.0;
+          var inkPixelCount = 0;
+          for (var offset = 0; offset < bytes.length; offset += 4) {
+            final residual = _residualFromSkyInkLine(
+              bytes,
+              offset,
+              skyChannels,
+              inkChannels,
+            );
+            maximumResidual = math.max(maximumResidual, residual);
+            if (_isCorePixel(bytes, offset)) {
+              inkPixelCount++;
+            }
+          }
+          expect(inkPixelCount, greaterThan(1000));
+          expect(maximumResidual, lessThanOrEqualTo(_maximumColorResidual));
+        },
+        '곡선 ${entry.key}: 본선이 한 색이고 행마다 굵기가 튀지 않음': () async {
+          final bytes = await _rasterize(tester, entry.value);
+          final rowRuns = <int, (int, double)>{};
+          var scannedRowCount = 0;
+          for (var row = 0; row < _imageHeight; row++) {
+            final runPixelOffsets = <int>[];
+            for (var column = 0; column < _imageWidth; column++) {
+              final offset = (row * _imageWidth + column) * 4;
+              if (_isCorePixel(bytes, offset)) {
+                runPixelOffsets.add(offset);
+              }
+            }
+            // 정점 가로 구간·교차 구간은 한 덩어리 run이 아니거나 넓으므로 건너뜀
+            final isSingleRun =
+                runPixelOffsets.isNotEmpty &&
+                (runPixelOffsets.last - runPixelOffsets.first) ~/ 4 + 1 ==
+                    runPixelOffsets.length;
+            if (!isSingleRun ||
+                runPixelOffsets.length > 60 ||
+                runPixelOffsets.length < _minimumRunPixels ||
+                row > _lastScannedRow) {
+              continue;
+            }
+            scannedRowCount++;
+            // 본선 안쪽 픽셀 색 일정 (구슬 이음매 없음): 양 끝 3px 제외
+            final interiorOffsets = runPixelOffsets.sublist(
+              3,
+              math.max(3, runPixelOffsets.length - 3),
+            );
+            for (final offset in interiorOffsets) {
+              expect(
+                (bytes[offset] - bytes[interiorOffsets.first]).abs(),
+                lessThanOrEqualTo(6),
+                reason: '${entry.key} row $row seam',
+              );
+            }
+            rowRuns[row] = (
+              runPixelOffsets.length,
+              ((runPixelOffsets.first + runPixelOffsets.last) / 2) /
+                  4 %
+                  _imageWidth,
+            );
+          }
+          // 수직 단면 폭 = 행 폭 x cos(기울기, 4행 구간), 가파른 구간만 이웃 행과 비교
+          double? previousPerpendicularWidth;
+          final scannedRows = rowRuns.keys.toList()..sort();
+          for (final row in scannedRows) {
+            if (row < scannedRows.first + _apexExcludedRows) {
+              previousPerpendicularWidth = null;
+              continue;
+            }
+            final before = rowRuns[row - _slopeWindowRows];
+            final after = rowRuns[row + _slopeWindowRows];
+            if (before == null || after == null) {
+              previousPerpendicularWidth = null;
+              continue;
+            }
+            final centerShift = (after.$2 - before.$2) / (2 * _slopeWindowRows);
+            if (centerShift.abs() > _maximumCenterShiftPixels) {
+              previousPerpendicularWidth = null;
+              continue;
+            }
+            final perpendicularWidth =
+                rowRuns[row]!.$1 / math.sqrt(1 + centerShift * centerShift);
+            if (previousPerpendicularWidth != null) {
+              expect(
+                (perpendicularWidth - previousPerpendicularWidth).abs(),
+                lessThanOrEqualTo(_maximumRowWidthStepPixels),
+                reason: '${entry.key} row $row width jump',
+              );
+            }
+            previousPerpendicularWidth = perpendicularWidth;
+          }
+          expect(scannedRowCount, greaterThan(300));
+        },
+      },
+      '옛 저장본(hasEdge true): 읽어도 테두리 없이 hasEdge false와 같은 그림': () async {
+        final tourStyle = trajectoryPresets
+            .firstWhere((TrajectoryPreset preset) => preset.id == 'tour')
+            .style;
+        final legacyStyle = TrajectoryStyle.fromJson(
+          tourStyle.copyWith(hasEdge: true).toJson(),
+        );
+        expect(legacyStyle.hasEdge, isTrue);
+        final positions = _curvedShots['dome']!;
+        final legacyBytes = await _rasterize(
+          tester,
+          positions,
+          style: legacyStyle,
+        );
+        final plainBytes = await _rasterize(tester, positions);
+        expect(legacyBytes, plainBytes);
+      },
+    });
   });
 }
