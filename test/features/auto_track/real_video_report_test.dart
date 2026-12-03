@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -5,18 +6,12 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../tool/eval/eval_report.dart';
+import '../../../tool/eval/report_environment.dart';
 import 'ffmpeg_swing_source.dart';
 
-// 실제 영상 폴더(labels.csv 포함)를 가리키는 환경 변수. 없으면 건너뜀
 // labels.csv 형식: file,impact_frames[,impact_seconds,...] (프레임은 공백 구분, 타구 없으면 비움)
 // impact_seconds 가 있으면 그 시각을 정답으로, 없으면 프레임 번호 / fps
-const String _videoDirectoryVariable = 'AUTO_TRACK_REAL_VIDEO_DIRECTORY';
-// 1이면 폰처럼 프레임을 JPEG로 한 번 거침 / 프레임 번호 오프셋 / 파일명 부분 일치 필터
-const String _jpegVariable = 'AUTO_TRACK_JPEG';
-const String _offsetVariable = 'AUTO_TRACK_FRAME_OFFSET';
-const String _filterVariable = 'AUTO_TRACK_FILE_FILTER';
-// 오디오 조건 쉼표 목록: original 원본, none 트랙 없음, silent 무음 트랙, weak 약화 (기본 original)
-const String _audioConditionsVariable = 'AUTO_TRACK_AUDIO_CONDITIONS';
 // 정답과 같은 타구로 보는 시각 차 (초)
 const double _matchToleranceSeconds = 0.25;
 
@@ -80,6 +75,58 @@ _VideoScore _score(List<double> truthSeconds, AutoTrackResult result) {
   return score;
 }
 
+/// 점수와 감지 결과 > 영상별 지표 (임팩트 프레임 오차는 맞는 확정이 있는 정답만)
+VideoMetric _toMetric({
+  required String key,
+  required double framesPerSecond,
+  required List<double> truthSeconds,
+  required _VideoScore score,
+  required AutoTrackResult result,
+  required int processingMilliseconds,
+}) {
+  final List<CandidateMetric> candidates = <CandidateMetric>[
+    for (final (String tier, List<AutoTrackCandidate> shots)
+        in <(String, List<AutoTrackCandidate>)>[
+          ('confirmed', result.confirmedShots),
+          ('possible', result.possibleShots),
+        ])
+      for (final AutoTrackCandidate shot in shots)
+        CandidateMetric(
+          tier: tier,
+          seconds: shot.impactTime.inMicroseconds / 1e6,
+          isMatched: _isNearAny(
+            shot.impactTime.inMicroseconds / 1e6,
+            truthSeconds,
+          ),
+        ),
+  ];
+  final Map<String, int> frameErrorByTruthFrame = <String, int>{};
+  for (final double truth in truthSeconds) {
+    final List<int> errors = <int>[
+      for (final CandidateMetric candidate in candidates)
+        if (candidate.tier == 'confirmed' &&
+            _isNearAny(candidate.seconds, <double>[truth]))
+          ((candidate.seconds - truth) * framesPerSecond).round().abs(),
+    ]..sort();
+    if (errors.isNotEmpty) {
+      frameErrorByTruthFrame['${(truth * framesPerSecond).round()}'] =
+          errors.first;
+    }
+  }
+  return VideoMetric(
+    key: key,
+    framesPerSecond: framesPerSecond,
+    truthSeconds: truthSeconds,
+    confirmedCount: score.confirmedCount,
+    matchedConfirmedCount: score.matchedConfirmed,
+    falseConfirmedCount: score.falseConfirmed,
+    possibleCount: score.possibleCount,
+    frameErrorByTruthFrame: frameErrorByTruthFrame,
+    processingMilliseconds: processingMilliseconds,
+    candidates: candidates,
+  );
+}
+
 void _printCandidates(AutoTrackResult result, List<double> truthSeconds) {
   for (final (String tier, List<AutoTrackCandidate> shots)
       in <(String, List<AutoTrackCandidate>)>[
@@ -109,7 +156,7 @@ void _printCandidates(AutoTrackResult result, List<double> truthSeconds) {
 }
 
 void main() {
-  final String? videoDirectory = Platform.environment[_videoDirectoryVariable];
+  final String? videoDirectory = Platform.environment[videoDirectoryVariable];
 
   test(
     '실제 영상 감지 결과를 정답과 나란히 출력 (±0.25초 일치, 오디오 조건별)',
@@ -120,37 +167,48 @@ void main() {
           .where((String line) => line.isNotEmpty)
           .toList();
       final List<String> audioConditions =
-          (Platform.environment[_audioConditionsVariable] ?? 'original').split(
+          (Platform.environment[audioConditionsVariable] ?? 'original').split(
             ',',
           );
+      final List<VideoMetric> metrics = <VideoMetric>[];
       for (final String audioCondition in audioConditions) {
         final List<_VideoScore> scores = <_VideoScore>[];
         for (final String labelLine in labelLines) {
           final List<String> fields = labelLine.split(',');
-          if (!fields[0].contains(
-            Platform.environment[_filterVariable] ?? '',
-          )) {
+          if (!fields[0].contains(Platform.environment[filterVariable] ?? '')) {
             continue;
           }
           final FfmpegSwingSource source = await FfmpegSwingSource.open(
             '$videoDirectory/${fields[0]}',
-            isJpegRoundTrip: Platform.environment[_jpegVariable] == '1',
-            frameOffset: int.parse(
-              Platform.environment[_offsetVariable] ?? '0',
-            ),
+            isJpegRoundTrip: Platform.environment[jpegVariable] == '1',
+            frameOffset: int.parse(Platform.environment[offsetVariable] ?? '0'),
             audioCondition: audioCondition,
           );
           final List<double> truthSeconds = _readTruthSeconds(
             fields,
             source.framesPerSecond,
           );
+          final Stopwatch watch = Stopwatch()..start();
           final AutoTrackResult result = await const AutoTrackService().analyze(
             frameSource: source,
             audioSource: source,
             run: AutoTrackRun(),
           );
+          watch.stop();
           final _VideoScore score = _score(truthSeconds, result);
           scores.add(score);
+          metrics.add(
+            _toMetric(
+              key: audioCondition == 'original'
+                  ? fields[0]
+                  : '${fields[0]} [$audioCondition]',
+              framesPerSecond: source.framesPerSecond,
+              truthSeconds: truthSeconds,
+              score: score,
+              result: result,
+              processingMilliseconds: watch.elapsedMilliseconds,
+            ),
+          );
           // ignore: avoid_print
           print(
             '[$audioCondition] ${fields[0]} truth=${truthSeconds.map((double t) => t.toStringAsFixed(2)).toList()}'
@@ -173,8 +231,16 @@ void main() {
           ' possible=${sum((s) => s.possibleCount)}',
         );
       }
+      final String? reportPath = Platform.environment[reportPathVariable];
+      if (reportPath != null) {
+        File(reportPath).writeAsStringSync(
+          jsonEncode(<Map<String, dynamic>>[
+            for (final VideoMetric metric in metrics) metric.toJson(),
+          ]),
+        );
+      }
     },
-    skip: videoDirectory == null ? '$_videoDirectoryVariable 미지정' : false,
+    skip: videoDirectory == null ? '$videoDirectoryVariable 미지정' : false,
     timeout: const Timeout(Duration(minutes: 60)),
   );
 }
