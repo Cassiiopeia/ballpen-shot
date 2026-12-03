@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
@@ -32,6 +33,7 @@ class OverlayFrameSlot {
 
 /// 내보내기 계획: 궤적이 움직이는 구간만 일정 간격으로 나눈 겹침 그림 구간 목록
 /// 구간 3종류: 움직임 구간(간격마다 한 장), 마지막 점 이후 유지 구간(페이드 아웃 꺼짐), 전체 경로 고정 구간
+/// 카메라 움직임이 있는 타구는 그 표본 구간 동안 선이 장면을 따라 움직이므로 움직임 구간에 포함 (#135)
 /// 영상 끝을 넘는 궤적은 마지막 프레임을 lastFrameHoldDuration만큼 늘려 붙인 구간까지 계획에 포함 (#84)
 @immutable
 class VideoExportPlan {
@@ -110,15 +112,20 @@ class VideoExportPlan {
       videoDuration: videoDuration,
     );
     final Duration totalDuration = videoDuration + overrun.holdDuration;
-    // 전체 경로 고정: 시각과 무관하게 같은 그림 한 장
+    final ({Duration start, Duration end})? cameraSpan = _cameraMotionSpan(
+      drawnFlights,
+      totalDuration,
+    );
     if (isFullPathVisible) {
-      return VideoExportPlan._(<OverlayFrameSlot>[
-        OverlayFrameSlot(
-          startTime: Duration.zero,
-          endTime: totalDuration,
-          sampleTime: Duration.zero,
+      return VideoExportPlan._(
+        _buildFullPathSlots(
+          cameraSpan: cameraSpan,
+          totalDuration: totalDuration,
+          videoFramesPerSecond: videoFramesPerSecond,
+          overrun: overrun,
         ),
-      ], lastFrameHoldDuration: overrun.holdDuration);
+        lastFrameHoldDuration: overrun.holdDuration,
+      );
     }
     final Duration firstStartTime = _earliest(
       drawnFlights.map((BallFlight flight) => flight.curve.startTime),
@@ -133,12 +140,16 @@ class VideoExportPlan {
     final Duration playbackEndTime = lastEndTime > videoDuration
         ? totalDuration
         : lastEndTime;
-    final Duration movingEndTime = _min(
+    final Duration lineEndTime = _min(
       style.isFadeOutEnabled
           ? playbackEndTime + fadeOutDuration
           : playbackEndTime,
       totalDuration,
     );
+    // 페이드 아웃이 없으면 선이 남아 있는 동안 카메라 움직임 끝까지 움직임 구간
+    final Duration movingEndTime = !style.isFadeOutEnabled && cameraSpan != null
+        ? _max(lineEndTime, cameraSpan.end)
+        : lineEndTime;
     return VideoExportPlan._(<OverlayFrameSlot>[
       ..._buildMovingSlots(
         firstStartTime: firstStartTime,
@@ -151,9 +162,67 @@ class VideoExportPlan {
         OverlayFrameSlot(
           startTime: movingEndTime,
           endTime: totalDuration,
-          sampleTime: lastEndTime,
+          sampleTime: _max(lastEndTime, movingEndTime),
         ),
     ], lastFrameHoldDuration: overrun.holdDuration);
+  }
+
+  /// 전체 경로 고정: 카메라 움직임이 없으면 같은 그림 한 장
+  /// 있으면 움직임 앞(0초 모습) > 움직임 구간(간격마다 한 장) > 움직임 뒤(끝 모습)
+  static List<OverlayFrameSlot> _buildFullPathSlots({
+    required ({Duration start, Duration end})? cameraSpan,
+    required Duration totalDuration,
+    required double videoFramesPerSecond,
+    required TrajectoryOverrun overrun,
+  }) {
+    if (cameraSpan == null) {
+      return <OverlayFrameSlot>[
+        OverlayFrameSlot(
+          startTime: Duration.zero,
+          endTime: totalDuration,
+          sampleTime: Duration.zero,
+        ),
+      ];
+    }
+    return <OverlayFrameSlot>[
+      if (cameraSpan.start > Duration.zero)
+        OverlayFrameSlot(
+          startTime: Duration.zero,
+          endTime: cameraSpan.start,
+          sampleTime: Duration.zero,
+        ),
+      ..._buildMovingSlots(
+        firstStartTime: cameraSpan.start,
+        movingEndTime: cameraSpan.end,
+        videoFramesPerSecond: videoFramesPerSecond,
+        overrun: overrun,
+      ),
+      if (cameraSpan.end < totalDuration)
+        OverlayFrameSlot(
+          startTime: cameraSpan.end,
+          endTime: totalDuration,
+          sampleTime: cameraSpan.end,
+        ),
+    ];
+  }
+
+  /// 타구들의 카메라 움직임 표본 구간 합 (영상 길이 안으로 자름, 없으면 null)
+  static ({Duration start, Duration end})? _cameraMotionSpan(
+    List<BallFlight> flights,
+    Duration totalDuration,
+  ) {
+    final List<CameraMotionTrack> tracks = <CameraMotionTrack>[
+      for (final BallFlight flight in flights) ?flight.cameraMotion,
+    ];
+    if (tracks.isEmpty) return null;
+    final Duration start = _earliest(
+      tracks.map((CameraMotionTrack track) => track.samples.first.time),
+    );
+    final Duration end = _min(
+      _latest(tracks.map((CameraMotionTrack track) => track.samples.last.time)),
+      totalDuration,
+    );
+    return start < end ? (start: start, end: end) : null;
   }
 
   /// 움직임 구간 > 같은 간격 구간들 (간격 = 프레임 간격, 최대 장수를 넘으면 넓힘)

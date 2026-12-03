@@ -15,13 +15,14 @@ typedef _Tile = ({int left, int top, ShiftPyramid pyramid});
 
 /// 카메라 움직임 추정 (#132): 프레임마다 기준 프레임에 직접 맞춤 (프레임 간 누적 없음)
 /// 시작값(직전 결과, 확대 변형) > 축소 화면 평행 이동 > 층별 타일 평행 이동 > 닮음·원근 맞춤
-/// 직전 결과를 이어 쓰므로 시간 순서대로 호출
+/// 직전 결과를 이어 쓰므로 시간 순서대로 호출 (나눠 실행하면 start에 직전 결과)
 class CameraMotionEstimator {
-  CameraMotionEstimator(this.reference)
+  CameraMotionEstimator(this.reference, {CameraPose start = identityPose})
     : _coarseReference = ShiftPyramid.build(
         FrameWarper.shrink(reference, CameraMotionSettings.coarseFactor),
         null,
-      ) {
+      ),
+      _previous = start {
     final int split = (reference.height * CameraMotionSettings.layerSplitRatio)
         .floor();
     _farTiles = _texturedTiles(0, split);
@@ -32,7 +33,10 @@ class CameraMotionEstimator {
   final ShiftPyramid _coarseReference;
   late final List<_Tile> _farTiles;
   late final List<_Tile> _groundTiles;
-  CameraPose _previous = (
+  CameraPose _previous;
+
+  // 기준 프레임 자신의 포즈 (움직임 없음)
+  static const CameraPose identityPose = (
     far: PlaneTransform.identity,
     ground: PlaneTransform.identity,
   );

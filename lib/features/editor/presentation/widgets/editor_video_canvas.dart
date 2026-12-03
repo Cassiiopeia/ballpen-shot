@@ -117,7 +117,10 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
       children: <Widget>[
         widget.video,
         _buildPausedOnlyLayer(
-          EditorTrajectoryGuideLayer(canvasZoom: widget.canvasZoom),
+          EditorTrajectoryGuideLayer(
+            canvasZoom: widget.canvasZoom,
+            position: widget.playback.position,
+          ),
         ),
         EditorTrajectoryLayer(
           position: widget.playback.position,
@@ -129,6 +132,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
           EditorPointHandleLayer(
             canvasZoom: widget.canvasZoom,
             isPointDragging: _isPointDragging,
+            position: widget.playback.position,
           ),
         ),
       ],

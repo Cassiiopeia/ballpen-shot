@@ -1,6 +1,7 @@
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/shot_shape.dart';
+import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
 /// 화면에 내놓는 타구 후보: 임팩트 시각, 신뢰도, 적용할 점, 진단값
@@ -21,6 +22,7 @@ class AutoTrackCandidate {
     this.clubCategoryName,
     this.flightTrace,
     this.shotShape,
+    this.cameraMotion,
   });
 
   final Duration impactTime;
@@ -44,6 +46,29 @@ class AutoTrackCandidate {
   final FlightTrace? flightTrace;
   // 타구 모양 (발사가 아니면 null, ground는 점을 그대로 지나는 선)
   final ShotShape? shotShape;
+  // 임팩트 프레임 기준 카메라 움직임 (#135, 고정 카메라·정합 실패면 null). points는 각 시각 프레임 좌표 그대로
+  final CameraMotionTrack? cameraMotion;
+
+  /// 카메라 움직임만 붙인 후보 (나머지 값은 그대로)
+  AutoTrackCandidate withCameraMotion(CameraMotionTrack? motion) =>
+      AutoTrackCandidate(
+        impactTime: impactTime,
+        confidence: confidence,
+        kind: kind,
+        points: points,
+        launchPoints: launchPoints,
+        hasTrajectoryDraft: hasTrajectoryDraft,
+        clickScore: clickScore,
+        screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
+        launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,
+        isSlowMotionSuspected: isSlowMotionSuspected,
+        launchElevationDegrees: launchElevationDegrees,
+        backspinRpm: backspinRpm,
+        clubCategoryName: clubCategoryName,
+        flightTrace: flightTrace,
+        shotShape: shotShape,
+        cameraMotion: motion,
+      );
 }
 
 /// 자동 감지 결과: 확인된 타구와 후보(둘 다 시간순), 단계별 소요 시간(ms)

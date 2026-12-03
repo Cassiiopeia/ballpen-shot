@@ -56,16 +56,20 @@ class CanvasViewTransform {
   }
 
   /// 터치 위치에서 화면 기준 hitRadius 안의 가장 가까운 타구 번호, 없으면 null (점 없는 타구는 건너뜀)
+  /// 곡선은 displayTime 프레임의 화면 좌표로 옮겨 비교 (카메라 움직임)
   int? findNearestFlightIndex({
     required List<BallFlight> flights,
     required Offset viewportPosition,
     required double hitRadius,
+    required Duration displayTime,
   }) {
     return FlightHitTest.findNearestPolylineIndex(
       polylines: <List<Offset>>[
         for (final BallFlight flight in flights)
           <Offset>[
-            for (final Offset sample in flight.curve.samples)
+            for (final Offset sample in flight.curveSamplesInFrameAt(
+              displayTime,
+            ))
               toViewportPosition(sample),
           ],
       ],

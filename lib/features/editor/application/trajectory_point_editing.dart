@@ -1,8 +1,9 @@
 import 'dart:ui';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
-/// 점 목록 편집 계산: 같은 시각 점 교체, 화면 안으로 제한
+/// 점 목록 편집 계산: 같은 시각 점 교체, 화면 안으로 제한, 화면 좌표 > 저장 좌표
 abstract final class TrajectoryPointEditing {
   // 같은 시각으로 보는 허용 오차 (ms)
   static const int sameTimeToleranceMilliseconds = 8;
@@ -24,6 +25,17 @@ abstract final class TrajectoryPointEditing {
     normalizedPosition.dx.clamp(0.0, 1.0),
     normalizedPosition.dy.clamp(0.0, 1.0),
   );
+
+  /// displayTime 프레임의 화면 좌표(화면 안으로 제한) > 타구의 저장 좌표 (타구 없음·카메라 움직임 없으면 그대로)
+  static Offset toStoredPosition(
+    BallFlight? flight,
+    Offset framePosition,
+    Duration displayTime,
+  ) {
+    final Offset clampedPosition = clampToFrame(framePosition);
+    return flight?.toStoredPosition(clampedPosition, displayTime) ??
+        clampedPosition;
+  }
 
   static bool _isSameTime(Duration first, Duration second) =>
       (first - second).inMilliseconds.abs() <= sameTimeToleranceMilliseconds;
