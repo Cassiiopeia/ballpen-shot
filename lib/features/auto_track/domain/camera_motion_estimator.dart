@@ -38,14 +38,7 @@ class CameraMotionEstimator {
   );
 
   CameraPose estimate(GrayFrame frame) {
-    // 전체 움직임 시작값
-    final PlaneTransform coarse = _coarse(frame);
-    // 먼 배경 (급격한 배율 변화는 오정합: 시작값 유지)
-    PlaneTransform far = _fit(frame, coarse, _farTiles, isPlane: false);
-    final double step = far.after(_previous.far.inverted).scale;
-    if ((step - 1).abs() > CameraMotionSettings.maximumStepScaleChange) {
-      far = coarse;
-    }
+    final PlaneTransform far = _estimateFarLayer(frame);
     // 지면: 시작값 2개(직전 층 차이 이어 붙이기, 먼 배경) 맞춤과 먼 배경 그대로 중 가장 잘 맞는 것
     PlaneTransform? ground;
     double groundDifference = double.infinity;
@@ -66,6 +59,23 @@ class CameraMotionEstimator {
       }
     }
     return _previous = (far: far, ground: ground!);
+  }
+
+  /// 먼 배경만 (지면 맞춤 생략: 하늘 위 비행 공 추적처럼 먼 배경 변환만 쓸 때)
+  PlaneTransform estimateFar(GrayFrame frame) {
+    final PlaneTransform far = _estimateFarLayer(frame);
+    _previous = (far: far, ground: _previous.ground);
+    return far;
+  }
+
+  /// 전체 움직임 시작값 > 먼 배경 타일 맞춤 (급격한 배율 변화는 오정합: 시작값 유지)
+  PlaneTransform _estimateFarLayer(GrayFrame frame) {
+    final PlaneTransform coarse = _coarse(frame);
+    final PlaneTransform far = _fit(frame, coarse, _farTiles, isPlane: false);
+    final double step = far.after(_previous.far.inverted).scale;
+    return (step - 1).abs() > CameraMotionSettings.maximumStepScaleChange
+        ? coarse
+        : far;
   }
 
   PlaneTransform _coarse(GrayFrame frame) {

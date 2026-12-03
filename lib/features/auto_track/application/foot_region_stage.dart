@@ -76,7 +76,7 @@ abstract final class FootRegionStage {
       );
       return await VanishedBallStage.analyze(
         balls: balls,
-        sourceWidth: size.width,
+        sourceSize: size,
         frameSource: frameSource,
         videoInfo: videoInfo,
         settings: settings,

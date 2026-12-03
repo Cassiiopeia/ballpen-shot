@@ -8,6 +8,7 @@ import 'launch_direction_prior.dart';
 import 'observed_track_check.dart';
 import 'rest_ball.dart';
 import 'scene_cut_detector.dart';
+import 'slow_motion_judge.dart';
 import 'vanished_ball.dart';
 
 /// 사라진 공의 구간 분석 입력: 구간 전 프레임 분석 입력, 원본 해상도에서 확인한 공, 원본 폭
@@ -63,6 +64,13 @@ abstract final class VanishedBallAnalyzer {
     );
   }
 
+  /// 발사 속도 근거: 발사 판정 통과, 또는 점이 모자라 발사가 아니어도 관측 속도가 파편·흔들림보다 빠르고 상한 이하
+  static bool _hasLaunchSpeed(ImpactCandidate traced) {
+    final double? speed = traced.launchSpeedMetersPerSecond;
+    return traced.kind == ImpactCandidateKind.ballLaunch ||
+        (speed != null && SlowMotionJudge.isLaunchSpeedInRange(speed));
+  }
+
   /// 사라짐이 확인된 타구: 건전성·방향을 통과한 초안 > 방향을 믿을 수 있는 관측 점 > 공 위치만
   static ImpactCandidate confirm(
     ImpactCandidate traced, {
@@ -86,10 +94,11 @@ abstract final class VanishedBallAnalyzer {
         math.max(confidence, traced.confidence),
       );
     }
-    // 초안을 못 믿어도 화면에서 따라간 점은 그대로 맞음 (공 크기·방향 기각 사유가 없을 때)
+    // 초안을 못 믿어도 화면에서 따라간 점은 그대로 맞음 (공 크기·방향 기각 사유가 없고 발사 속도 범위 안일 때)
     final bool isObservedTrackKept =
         isDirectionPlausible &&
         traced.launchRejectionReason == null &&
+        _hasLaunchSpeed(traced) &&
         ObservedTrackCheck.isDrawable(traced);
     return ImpactCandidate(
       timeSeconds: traced.timeSeconds,

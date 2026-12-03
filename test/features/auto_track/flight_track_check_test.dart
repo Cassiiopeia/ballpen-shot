@@ -1,0 +1,79 @@
+import 'package:ballpen_shot/features/auto_track/domain/flight_dot_types.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_track_check.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_track_selector.dart';
+import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// 순번·위치(px) 목록 > 선택 경로와 정규화 화면 점 (화면 1080x1920)
+(SelectedFlightTrack, List<TimedScreenPoint>) _track(
+  List<(int, double, double)> samples,
+) {
+  final List<LinkedFlightDot> points = <LinkedFlightDot>[
+    for (final (int sample, double x, double y) in samples)
+      (frameIndex: sample, dot: (x: x, y: y, response: -8, brownness: 0)),
+  ];
+  return (
+    (points: points, score: 20, isDebris: false, isTerminated: true),
+    <TimedScreenPoint>[
+      for (final (int sample, double x, double y) in samples)
+        (timeSeconds: sample / 30, x: x / 1080, y: y / 1920),
+    ],
+  );
+}
+
+String? _reject(List<(int, double, double)> samples) {
+  final (SelectedFlightTrack track, List<TimedScreenPoint> points) = _track(
+    samples,
+  );
+  return FlightTrackCheck.findRejection(
+    track,
+    points,
+    ballX: 540 / 1080,
+    ballY: 1600 / 1920,
+  );
+}
+
+void main() {
+  test('고르게 솟는 경로는 느려도 채택 (칩샷: 한 걸음 8px)', () {
+    expect(
+      _reject(<(int, double, double)>[
+        for (int step = 1; step <= 8; step++) (step, 540, 1500 - 8.0 * step),
+      ]),
+      isNull,
+    );
+  });
+
+  test('검출이 듬성한 경로는 기각 (나무·구름 잡음 연결)', () {
+    expect(
+      _reject(<(int, double, double)>[
+        (1, 540, 1400),
+        (8, 540, 1100),
+        (16, 540, 900),
+        (24, 540, 800),
+      ]),
+      'sparse detections',
+    );
+  });
+
+  test('초반에 걸음 속도가 급감하면 기각 (팔·몸에 붙은 경로)', () {
+    expect(
+      _reject(<(int, double, double)>[
+        (1, 540, 1400),
+        (2, 540, 1380),
+        (3, 540, 1378),
+        (4, 540, 1376),
+        (5, 540, 1374),
+      ]),
+      'early stall',
+    );
+  });
+
+  test('아래로 가는 경로는 발사 방향 위반', () {
+    expect(
+      _reject(<(int, double, double)>[
+        for (int step = 1; step <= 6; step++) (step, 540, 1600 + 30.0 * step),
+      ]),
+      contains('downward'),
+    );
+  });
+}
