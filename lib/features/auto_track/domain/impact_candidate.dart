@@ -98,4 +98,24 @@ class ImpactCandidate {
         shotShape: shotShape,
         isFootRegionVerified: true,
       );
+
+  /// 비행 점 관측 선으로 바꾼 사본: 발사 + 관측 점만 (초안·초안 기반 추적·모양·건전성은 버림, 발사 조건은 유지)
+  ImpactCandidate withObservedFlightPoints(List<TimedScreenPoint> points) =>
+      ImpactCandidate(
+        timeSeconds: timeSeconds,
+        confidence: confidence,
+        kind: ImpactCandidateKind.ballLaunch,
+        ballX: ballX,
+        ballY: ballY,
+        trackPoints: points,
+        isSlowMotionSuspected: isSlowMotionSuspected,
+        hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
+        clickScore: clickScore,
+        screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
+        launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,
+        launchElevationDegrees: launchElevationDegrees,
+        backspinRpm: backspinRpm,
+        clubCategory: clubCategory,
+        isFootRegionVerified: isFootRegionVerified,
+      );
 }

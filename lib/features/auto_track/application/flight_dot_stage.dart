@@ -9,13 +9,14 @@ import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_dot_scanner.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_dot_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_dot_types.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_progress_trimmer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_track_check.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_track_selector.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/vanished_ball.dart';
 
-/// 비행 공 점 추적 단계 (원본: F/flight_gt/tools/draft_track.py): 기존 발사 추적이 선을 못 그린 타구만
+/// 비행 공 점 추적 단계 (원본: F/flight_gt/tools/draft_track.py): 사라진 공이 확인된 타구마다
 /// 정지 공 아래 여백까지의 위쪽 영역을 원본 해상도·30fps 간격으로 묶음마다 읽음 > 묶음마다 별도 isolate에서 추적(상태를 넘김)
 /// 끝: 장면 컷, 임팩트 뒤 4초, 모든 가설 종료. 검사 탈락은 빈 목록
 abstract final class FlightDotStage {
@@ -107,29 +108,33 @@ abstract final class FlightDotStage {
     return scanner;
   }
 
-  /// 선택 경로 > 정규화 화면 점, 검사 탈락이면 빈 목록 (결과 한 줄 기록)
+  /// 선택 경로 검사 > 단조 진행·연속 앞부분 > 다시 검사 > 정규화 화면 점, 탈락이면 빈 목록 (결과 한 줄 기록)
   static List<TimedScreenPoint> _toDrawablePoints(
     FlightDotScanner scanner,
     VanishedBall ball,
     _SampleClock clock,
     SourceSize sourceSize,
   ) {
-    final SelectedFlightTrack selected = scanner.selectTrack();
-    final List<TimedScreenPoint> points = <TimedScreenPoint>[
-      for (final LinkedFlightDot point in selected.points)
-        _toScreenPoint(
-          point.frameIndex,
-          scanner.toFramePoint(point.frameIndex, point.dot.x, point.dot.y),
-          clock,
-          sourceSize,
-        ),
-    ];
-    final String? rejection = FlightTrackCheck.findRejection(
-      selected,
-      points,
-      ballX: ball.x / sourceSize.width,
-      ballY: ball.y / sourceSize.height,
+    // 전체 경로 먼저 검사 (잘라낸 앞부분만 보면 끝 방향 기각 근거가 사라짐)
+    final SelectedFlightTrack found = scanner.selectTrack();
+    final String? foundRejection = _findRejection(
+      scanner,
+      found,
+      ball,
+      clock,
+      sourceSize,
     );
+    // 단조 진행이 깨지거나 빈 칸이 긴 뒤쪽(공 소실 뒤 잡음·흙 조각 고리·끝 꺾임)은 버리고 남은 점 수·밀도 다시 검사
+    final SelectedFlightTrack selected = FlightProgressTrimmer.trim(found);
+    final List<TimedScreenPoint> points = _toScreenPoints(
+      scanner,
+      selected,
+      clock,
+      sourceSize,
+    );
+    final String? rejection =
+        foundRejection ??
+        _findRejection(scanner, selected, ball, clock, sourceSize);
     // 경로 첫·끝 순번 (임팩트 기준 +순번)
     final String span = selected.points.isEmpty
         ? '-'
@@ -139,7 +144,8 @@ abstract final class FlightDotStage {
         scanner.computedPixelCount / (sourceSize.width * sourceSize.height);
     AppLogger.info(
       autoTrackAnalyzeLogTag,
-      'flight dots : departure=${ball.departureFrame} points=${points.length}'
+      'flight dots : departure=${ball.departureFrame}'
+      ' points=${points.length}/${found.points.length}'
       ' samples=$span read=${scanner.lastSample + 1}'
       ' areaFrames=${areaFrames.toStringAsFixed(1)}'
       ' score=${selected.score.toStringAsFixed(1)} debris=${selected.isDebris}'
@@ -147,6 +153,38 @@ abstract final class FlightDotStage {
     );
     return rejection == null ? points : const <TimedScreenPoint>[];
   }
+
+  /// 경로 하나 검사 > 기각 사유 (채택이면 null)
+  static String? _findRejection(
+    FlightDotScanner scanner,
+    SelectedFlightTrack track,
+    VanishedBall ball,
+    _SampleClock clock,
+    SourceSize sourceSize,
+  ) => FlightTrackCheck.findRejection(
+    track,
+    _toScreenPoints(scanner, track, clock, sourceSize),
+    ballX: ball.x / sourceSize.width,
+    ballY: ball.y / sourceSize.height,
+    ballReferenceX: ball.x,
+    ballReferenceY: ball.y,
+  );
+
+  /// 경로 점(기준 좌표) > 정규화 화면 점
+  static List<TimedScreenPoint> _toScreenPoints(
+    FlightDotScanner scanner,
+    SelectedFlightTrack track,
+    _SampleClock clock,
+    SourceSize sourceSize,
+  ) => <TimedScreenPoint>[
+    for (final LinkedFlightDot point in track.points)
+      _toScreenPoint(
+        point.frameIndex,
+        scanner.toFramePoint(point.frameIndex, point.dot.x, point.dot.y),
+        clock,
+        sourceSize,
+      ),
+  ];
 
   /// 순번·프레임 좌표(px) > 시각·정규화 화면 점
   static TimedScreenPoint _toScreenPoint(

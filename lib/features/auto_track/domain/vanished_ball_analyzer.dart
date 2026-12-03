@@ -94,9 +94,23 @@ abstract final class VanishedBallAnalyzer {
         math.max(confidence, traced.confidence),
       );
     }
+    return _keepObservedOnly(traced, confidence);
+  }
+
+  /// 비행 점 근거가 없는 초안 버림 (초안이 없으면 그대로): 관측 점 선 조건을 지키면 관측 점만, 아니면 공 위치만
+  static ImpactCandidate withoutDraft(ImpactCandidate candidate) =>
+      candidate.draftPoints.isEmpty
+      ? candidate
+      : _keepObservedOnly(candidate, candidate.confidence);
+
+  /// 초안 없이 남길 후보: 화면에서 따라간 점이 믿을 만하면 관측 점 발사, 아니면 공 위치만
+  static ImpactCandidate _keepObservedOnly(
+    ImpactCandidate traced,
+    double confidence,
+  ) {
     // 초안을 못 믿어도 화면에서 따라간 점은 그대로 맞음 (공 크기·방향 기각 사유가 없고 발사 속도 범위 안일 때)
     final bool isObservedTrackKept =
-        isDirectionPlausible &&
+        LaunchDirectionPrior.isPlausible(traced) &&
         traced.launchRejectionReason == null &&
         _hasLaunchSpeed(traced) &&
         ObservedTrackCheck.isDrawable(traced);
