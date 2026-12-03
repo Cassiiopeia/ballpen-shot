@@ -47,6 +47,7 @@ abstract final class VanishedBallAnalyzer {
         frameSet,
         restBall,
         DenseDeparture(impactIndex: impactIndex, isAbrupt: true),
+        isVerifiedBall: true,
       ),
     );
   }

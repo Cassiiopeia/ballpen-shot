@@ -8,6 +8,7 @@ import 'launch_motion_fitter.dart';
 import 'launch_track_linker.dart';
 import 'moving_blob_detector.dart';
 import 'rest_ball.dart';
+import 'rest_object_evidence.dart';
 import 'screen_trajectory_builder.dart';
 
 /// 발사 궤적: 연결 점, 운동 맞춤(맞출 수 없으면 null), 화면 비율 좌표
@@ -25,14 +26,16 @@ abstract final class LaunchTracer {
     List<AlignedFrame> alignedFrames,
     FrameBlobCache blobCache,
     RestBall restBall,
-    int impactIndex,
-  ) {
+    int impactIndex, {
+    bool isVerifiedBall = false,
+  }) {
     final List<LaunchTrackPoint> track = _linkLaunchTrack(
       settings,
       alignedFrames,
       blobCache,
       restBall,
       impactIndex,
+      isVerifiedBall,
     );
     return (
       track: track,
@@ -74,6 +77,7 @@ abstract final class LaunchTracer {
     FrameBlobCache blobCache,
     RestBall restBall,
     int impactIndex,
+    bool isVerifiedBall,
   ) {
     final int firstBlobIndex = math.max(impactIndex, 1);
     final int lastBlobIndex = math.min(
@@ -97,6 +101,10 @@ abstract final class LaunchTracer {
       impactFrameIndex: impactIndex,
       settings: settings,
       shouldPreferLongBallSizedTrack: restBall.isWeaklySupported,
+      isCredibleVerifiedLaunch: isVerifiedBall
+          ? (List<LaunchTrackPoint> track) =>
+                RestObjectEvidence.isCredibleVerifiedLaunch(track, restBall)
+          : null,
     );
   }
 

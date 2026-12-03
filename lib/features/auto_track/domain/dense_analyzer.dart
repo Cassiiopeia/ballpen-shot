@@ -122,8 +122,9 @@ abstract final class DenseAnalyzer {
     DenseAnalysisInput input,
     DenseFrameSet frameSet,
     RestBall restBall,
-    DenseDeparture departure,
-  ) {
+    DenseDeparture departure, {
+    bool isVerifiedBall = false,
+  }) {
     final List<AlignedFrame> alignedFrames = frameSet.judged;
     final AnalysisSettings settings = input.settings;
     final int impactIndex = departure.impactIndex;
@@ -133,6 +134,7 @@ abstract final class DenseAnalyzer {
       frameSet.blobCache,
       restBall,
       impactIndex,
+      isVerifiedBall: isVerifiedBall,
     );
     final double impactTime = alignedFrames[impactIndex].frame.timeSeconds;
     final double clickScore = _findClickScore(input, impactTime);
@@ -143,6 +145,7 @@ abstract final class DenseAnalyzer {
       departure.isAbrupt,
       settings,
       screenPoints,
+      isVerifiedBall: isVerifiedBall,
     );
     final ScreenTrajectory trajectory = _buildTrajectory(
       input,
