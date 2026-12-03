@@ -18,7 +18,7 @@ import 'package:ballpen_shot/features/auto_track/domain/vanished_ball.dart';
 import 'package:ballpen_shot/features/auto_track/domain/vanished_ball_analyzer.dart';
 
 /// 사라진 공마다 임팩트 주변을 분석 해상도로 다시 읽어 발사 추적·물리 흐름 실행
-/// 선을 못 그린 타구만 원본 해상도 비행 점 추적으로 보강 (기존 선은 그대로)
+/// 모든 타구를 원본 해상도 비행 점 추적으로 확인: 채택 경로가 있으면 그 관측 점, 없으면 근거 없는 초안을 버림
 abstract final class VanishedBallStage {
   // 임팩트 앞에 읽는 시간 (초): 정지 구간과 흔들림 기준
   static const double leadSeconds = 0.7;
@@ -78,11 +78,11 @@ abstract final class VanishedBallStage {
         ),
       );
       candidates.add(
-        _isLineDrawn(analyzed) || frameSource is! SwingRegionSource
+        frameSource is! SwingRegionSource
             ? analyzed
             : await run.timeStage(
                 'flightDots',
-                () => _addFlightDots(
+                () => _applyFlightDots(
                   analyzed,
                   ball,
                   frameSource as SwingRegionSource,
@@ -97,14 +97,9 @@ abstract final class VanishedBallStage {
     return candidates;
   }
 
-  /// 화면 후보에서 선이 그려지는지 (초안, 또는 발사 + 공 위치 포함 3점 이상)
-  static bool _isLineDrawn(ImpactCandidate candidate) =>
-      candidate.draftPoints.isNotEmpty ||
-      (candidate.kind == ImpactCandidateKind.ballLaunch &&
-          candidate.trackPoints.length >= 2);
-
-  /// 비행 점 추적이 선을 찾으면 관측 점만 있는 발사로 바꿈, 아니면 그대로
-  static Future<ImpactCandidate> _addFlightDots(
+  /// 비행 점 경로 채택이면 관측 점 발사로 교체 (원본 해상도 관측이 초안·저해상도 점보다 정확)
+  /// 채택 경로가 없으면 물리 초안은 공 관측 근거가 없어 버림 (틀린 선은 선 없음보다 나쁨, 관측 점 선은 유지)
+  static Future<ImpactCandidate> _applyFlightDots(
     ImpactCandidate analyzed,
     VanishedBall ball,
     SwingRegionSource regionSource,
@@ -121,18 +116,9 @@ abstract final class VanishedBallStage {
       run: run,
       chunkTimeout: chunkTimeout,
     );
-    if (points.isEmpty) return analyzed;
-    return ImpactCandidate(
-      timeSeconds: analyzed.timeSeconds,
-      confidence: analyzed.confidence,
-      kind: ImpactCandidateKind.ballLaunch,
-      ballX: analyzed.ballX,
-      ballY: analyzed.ballY,
-      trackPoints: points,
-      hasMeaningfulSoundCandidate: analyzed.hasMeaningfulSoundCandidate,
-      clickScore: analyzed.clickScore,
-      isFootRegionVerified: analyzed.isFootRegionVerified,
-    );
+    return points.isEmpty
+        ? VanishedBallAnalyzer.withoutDraft(analyzed)
+        : analyzed.withObservedFlightPoints(points);
   }
 
   /// 기준 프레임을 포함한 임팩트 앞부터 발사 궤적 창 뒤까지, 추적용 뒤쪽 프레임

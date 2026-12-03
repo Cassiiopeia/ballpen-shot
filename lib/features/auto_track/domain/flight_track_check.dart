@@ -6,7 +6,7 @@ import 'impact_candidate.dart';
 import 'launch_direction_prior.dart';
 
 /// 비행 점 경로를 선으로 그려도 되는지: 틀린 선은 선 없음보다 나빠 확실한 경로만 채택
-/// 조건 6개: 점 수, 검출 밀도, 초반 급정지 없음, 디봇 아님, 경로 점수, 발사 방향(위쪽 원뿔, 화면 후보 확정 판정과 같은 정규화 좌표)
+/// 조건 7개: 점 수, 검출 밀도, 초반 급정지 없음, 디봇 아님, 경로 점수, 출발 방향 일치, 발사 방향(위쪽 원뿔, 화면 후보 확정 판정과 같은 정규화 좌표)
 abstract final class FlightTrackCheck {
   // 최소 점 수 (관측 점 3개 이상이면 선)
   static const int minimumPointCount = 3;
@@ -18,13 +18,18 @@ abstract final class FlightTrackCheck {
   static const double minimumEarlyStepSpeedRatio = 0.2;
   // 최소 경로 점수 (FlightTrackSelector.evaluate: 매끄러운 검출 수 + 상승 가산)
   static const double minimumScore = 0;
+  // 출발 방향: 공 > 첫 점 <-> 첫 3점 평균 속도 각도 상한 (도, 원본 F/flight_gt_auto/tools/confirm_rule.py 규칙 2)
+  // 늦게 잡힌 공은 원근으로 40~50도까지 꺾임. 공에서 이어지지 않고 높은 하늘을 옆으로 흐르는 점은 90도 전후
+  static const double maximumStartDirectionDegrees = 60;
 
-  /// 기각 사유 (채택이면 null). 공 위치·점은 정규화 좌표, 점은 경로 순서 그대로
+  /// 기각 사유 (채택이면 null). 공 위치·점은 정규화 좌표, 기준 공 위치는 경로 점과 같은 기준 좌표(px), 점은 경로 순서 그대로
   static String? findRejection(
     SelectedFlightTrack track,
     List<TimedScreenPoint> points, {
     required double ballX,
     required double ballY,
+    required double ballReferenceX,
+    required double ballReferenceY,
   }) {
     if (points.length < minimumPointCount) return 'too few points';
     final int spanSamples =
@@ -35,6 +40,13 @@ abstract final class FlightTrackCheck {
     if (hasEarlyStall(track.points)) return 'early stall';
     if (track.isDebris) return 'debris';
     if (track.score < minimumScore) return 'low score';
+    if (hasStartDirectionMismatch(
+      track.points,
+      ballX: ballReferenceX,
+      ballY: ballReferenceY,
+    )) {
+      return 'start direction';
+    }
     return LaunchDirectionPrior.findViolationOfPoints(
       ballX: ballX,
       ballY: ballY,
@@ -65,5 +77,27 @@ abstract final class FlightTrackCheck {
       previousSpeed = speed;
     }
     return false;
+  }
+
+  /// 공 > 첫 점 방향과 첫 3점 평균 속도 방향이 상한보다 어긋나는지 (기준 좌표 px, 3점 미만이면 false)
+  static bool hasStartDirectionMismatch(
+    List<LinkedFlightDot> points, {
+    required double ballX,
+    required double ballY,
+  }) {
+    if (points.length < 3) return false;
+    final FlightDot first = points.first.dot, third = points[2].dot;
+    final int frameCount = points[2].frameIndex - points.first.frameIndex;
+    final double launchX = first.x - ballX, launchY = first.y - ballY;
+    final double velocityX = (third.x - first.x) / frameCount;
+    final double velocityY = (third.y - first.y) / frameCount;
+    final double angleDegrees =
+        math.atan2(
+          (launchX * velocityY - launchY * velocityX).abs(),
+          launchX * velocityX + launchY * velocityY,
+        ) *
+        180 /
+        math.pi;
+    return angleDegrees > maximumStartDirectionDegrees;
   }
 }

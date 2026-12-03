@@ -30,6 +30,8 @@ String? _reject(List<(int, double, double)> samples) {
     points,
     ballX: 540 / 1080,
     ballY: 1600 / 1920,
+    ballReferenceX: 540,
+    ballReferenceY: 1600,
   );
 }
 
@@ -74,6 +76,26 @@ void main() {
         for (int step = 1; step <= 6; step++) (step, 540, 1600 + 30.0 * step),
       ]),
       contains('downward'),
+    );
+  });
+
+  test('공에서 이어지지 않고 높은 하늘을 옆으로 흐르는 경로는 출발 방향 기각', () {
+    expect(
+      _reject(<(int, double, double)>[
+        for (int step = 1; step <= 6; step++)
+          (step, 600 - 26.0 * step, 500 + 2.0 * step),
+      ]),
+      'start direction',
+    );
+  });
+
+  test('늦게 잡혀 원근으로 40도쯤 꺾인 출발은 채택', () {
+    expect(
+      _reject(<(int, double, double)>[
+        for (int step = 0; step < 6; step++)
+          (10 + step, 500 - 20.0 * step, 1000 - 20.0 * step),
+      ]),
+      isNull,
     );
   });
 }
