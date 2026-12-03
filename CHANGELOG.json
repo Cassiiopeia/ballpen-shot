@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-03T12:40:01Z",
-    "currentVersion": "0.21.0",
+    "lastUpdated": "2026-12-03T12:54:37Z",
+    "currentVersion": "0.22.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 11
+    "totalReleases": 12
   },
   "releases": [
+    {
+      "version": "0.22.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-03",
+      "pr_number": 143,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 선이 그려지지 않던 타구도 공을 따라 궤적 생성\n\n* **버그 수정**\n  * 속도가 맞지 않는 움직임에 선이 그려지던 문제 완화",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "선이 그려지지 않던 타구도 공을 따라 궤적 생성"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "속도가 맞지 않는 움직임에 선이 그려지던 문제 완화"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.21.0",
       "project_type": "flutter",
