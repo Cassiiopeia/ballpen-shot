@@ -17,6 +17,7 @@ import 'launch_track_linker.dart';
 import 'moving_blob_detector.dart';
 import 'rest_ball.dart';
 import 'rest_object_evidence.dart';
+import 'rest_object_judge.dart';
 import 'screen_trajectory_builder.dart';
 import 'slow_motion_judge.dart';
 
@@ -41,8 +42,11 @@ class DenseAnalysisInput {
   final double videoDurationSeconds;
 }
 
-/// 촘촘한 탐색: 흔들림 보정 > 임팩트 프레임 > 발사 궤적 > 속도 검사 > 타구음 대조 > 신뢰도 > 궤적 초안 > 끝까지 추적
+/// 촘촘한 탐색: 흔들림 보정 > 임팩트 프레임 > 발사 궤적 > 속도 검사 > 타구음 대조 > 정지 물체 판정 > 신뢰도 > 궤적 초안 > 끝까지 추적
 abstract final class DenseAnalyzer {
+  // 정지 물체를 판정하는 시점: 임팩트보다 앞선 시간 (초, 클럽 헤드가 공에 닿기 전)
+  static const double restObjectLeadSeconds = 0.5;
+
   static List<ImpactCandidate> analyze(DenseAnalysisInput input) {
     final AnalysisSettings settings = input.settings;
     final List<AlignedFrame> alignedFrames = <AlignedFrame>[];
@@ -130,11 +134,7 @@ abstract final class DenseAnalyzer {
       track,
     );
     final double impactTime = alignedFrames[impactIndex].frame.timeSeconds;
-    final double clickScore = _findClickScore(
-      input.soundTransients,
-      impactTime,
-      settings.frameSeconds,
-    );
+    final double clickScore = _findClickScore(input, impactTime);
     final _LaunchJudgement launch = _judgeLaunch(
       motion,
       track,
@@ -151,14 +151,16 @@ abstract final class DenseAnalyzer {
       motion,
       launch,
     );
+    final RestObjectJudgement restObject = _judgeRestObject(
+      alignedFrames,
+      restBall,
+      impactIndex,
+      settings,
+    );
     return ImpactCandidate(
       timeSeconds: impactTime,
-      confidence: ImpactConfidenceScorer.scoreCandidate(
-        isAbrupt: departure.isAbrupt,
-        trackScore: launch.trackScore,
-        clickScore: clickScore,
-        isSlowMotionSuspected: launch.isLaunch && launch.judgement.isSuspected,
-      ),
+      confidence: _scoreConfidence(departure, launch, clickScore, restObject),
+      restObject: restObject,
       kind: launch.isLaunch
           ? ImpactCandidateKind.ballLaunch
           : ImpactCandidateKind.ballMoved,
@@ -185,6 +187,39 @@ abstract final class DenseAnalyzer {
       shotShape: trajectory.shotShape,
     );
   }
+
+  /// 임팩트 전 공이 놓여 있던 프레임에서 정지 물체 판정 (구간이 짧으면 첫 프레임)
+  static RestObjectJudgement _judgeRestObject(
+    List<AlignedFrame> alignedFrames,
+    RestBall restBall,
+    int impactIndex,
+    AnalysisSettings settings,
+  ) {
+    final int leadFrames = (restObjectLeadSeconds * settings.framesPerSecond)
+        .round();
+    return RestObjectJudge.judge(
+      alignedFrames[math.max(impactIndex - leadFrames, 0)].frame,
+      restBall,
+    );
+  }
+
+  /// 영상·타구음 점수 > 공이 아닌 정지 물체는 상한 적용
+  static double _scoreConfidence(
+    DenseDeparture departure,
+    _LaunchJudgement launch,
+    double clickScore,
+    RestObjectJudgement restObject,
+  ) => ImpactConfidenceScorer.capForRestObject(
+    confidence: ImpactConfidenceScorer.scoreCandidate(
+      isAbrupt: departure.isAbrupt,
+      trackScore: launch.trackScore,
+      clickScore: clickScore,
+      isSlowMotionSuspected: launch.isLaunch && launch.judgement.isSuspected,
+    ),
+    isLaunch: launch.isLaunch,
+    clickScore: clickScore,
+    restObject: restObject,
+  );
 
   /// 화면 비율 좌표 궤적 조립 (차분 문턱은 판정 구간 기준 그대로)
   static ScreenTrajectory _buildTrajectory(
@@ -313,16 +348,13 @@ abstract final class DenseAnalyzer {
   }
 
   /// 타구음 대조: 허용 오차 안에서 가장 타구음다운 소리의 점수 (없으면 0)
-  static double _findClickScore(
-    List<SoundTransient> soundTransients,
-    double impactTime,
-    double frameSeconds,
-  ) {
+  static double _findClickScore(DenseAnalysisInput input, double impactTime) {
     double clickScore = 0;
-    for (final SoundTransient transient in soundTransients) {
+    for (final SoundTransient transient in input.soundTransients) {
       final double soundDelay = transient.timeSeconds - impactTime;
       if (soundDelay >=
-              -AnalysisSettings.soundLeadToleranceSeconds - frameSeconds &&
+              -AnalysisSettings.soundLeadToleranceSeconds -
+                  input.settings.frameSeconds &&
           soundDelay <= AnalysisSettings.soundLagToleranceSeconds) {
         clickScore = math.max(clickScore, transient.clickScore);
       }

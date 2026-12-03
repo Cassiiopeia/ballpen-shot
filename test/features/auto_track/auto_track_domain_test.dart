@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
@@ -10,6 +11,7 @@ import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/launch_track_linker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_object_evidence.dart';
+import 'package:ballpen_shot/features/auto_track/domain/rest_object_judge.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_prior_scorer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/slow_motion_judge.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -353,6 +355,39 @@ void main() {
           restBall,
         ),
         isFalse,
+      );
+    });
+  });
+
+  group('RestObjectJudge', () {
+    test('홀로 놓인 공은 ball, 옷 옆의 밝은 덩어리(신발)는 공이 아님', () async {
+      final SyntheticSwingSource source = SyntheticSwingSource(
+        const SyntheticSwingScene(),
+      );
+      final GrayFrame frame = (await source.readGrayFrames(<int>[
+        0,
+      ], await source.readVideoInfo())).single;
+      const RestBall ball = RestBall(
+        centerX: SyntheticSwingSource.ballX,
+        centerY: SyntheticSwingSource.ballY,
+        diameter: 2 * SyntheticSwingSource.ballRadius,
+        firstCoarseIndex: 0,
+        endCoarseIndex: 1,
+      );
+      expect(RestObjectJudge.judge(frame, ball).kind, RestObjectKind.ball);
+      // 공 위쪽에 어두운 바지, 오른쪽에 이어지는 밝은 신발 몸통
+      final Uint8List shoePixels = Uint8List.fromList(frame.pixels);
+      for (int row = 232; row < 262; row++) {
+        for (int column = 78; column < 116; column++) {
+          if (row < 246) shoePixels[row * frame.width + column] = 25;
+          if (row >= 247 && row < 254 && column > 98) {
+            shoePixels[row * frame.width + column] = 235;
+          }
+        }
+      }
+      expect(
+        RestObjectJudge.judge(frame.withPixels(shoePixels), ball).kind,
+        RestObjectKind.otherObject,
       );
     });
   });

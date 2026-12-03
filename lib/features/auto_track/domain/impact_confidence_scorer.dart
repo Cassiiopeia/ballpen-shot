@@ -4,8 +4,9 @@ import 'analysis_settings.dart';
 import 'impact_candidate.dart';
 import 'impact_sound_finder.dart';
 import 'launch_direction_prior.dart';
+import 'rest_object_judge.dart';
 
-/// 신뢰도 계산과 판정: 영상 점수(공 사라짐 0.5 + 발사 궤적 0.5) + 타구음 가산 (최대 +0.15)
+/// 신뢰도 계산과 판정: 영상 점수(공 사라짐 0.5 + 발사 궤적 0.5) + 타구음 가산 (최대 +0.15) > 공이 아닌 정지 물체는 상한
 /// 타구음은 시각이 맞을 때 가산만 하고 확정 조건·강등에는 쓰지 않음 (소리 없는 영상도 영상만으로 확정)
 abstract final class ImpactConfidenceScorer {
   // 이상이면 확인된 타구 (궤적을 바로 만듦)
@@ -26,6 +27,8 @@ abstract final class ImpactConfidenceScorer {
   static const double gradualDepartureScore = 0.5;
   // 슬로모션 의심 후보의 신뢰도 상한 (자동 채택하지 않고 후보로 제시)
   static const double slowMotionConfidenceCap = 0.65;
+  // 공이 아닌 정지 물체의 신뢰도 상한 (후보 기준 미만이라 버림)
+  static const double rejectedRestObjectConfidenceCap = 0.5;
   // 같은 순간으로 보는 후보 간격 (초)
   static const double sameMomentSeconds = 0.1;
 
@@ -68,6 +71,29 @@ abstract final class ImpactConfidenceScorer {
     return isSlowMotionSuspected
         ? math.min(confidence, slowMotionConfidenceCap)
         : confidence;
+  }
+
+  /// 공이 아닌 정지 물체의 후보 > 신뢰도 상한
+  /// 발사 궤적: 몸·클럽·배경을 공으로 본 것이라 버림, 시각이 맞는 타구음이 있으면 후보까지만
+  /// 사라지기만 함: 하늘·구름만 버림 (발 움직임은 타구음과 함께면 타구 시각의 근거)
+  static double capForRestObject({
+    required double confidence,
+    required bool isLaunch,
+    required double clickScore,
+    required RestObjectJudgement restObject,
+  }) {
+    if (!isLaunch) {
+      return restObject.kind == RestObjectKind.background
+          ? math.min(confidence, rejectedRestObjectConfidenceCap)
+          : confidence;
+    }
+    if (!restObject.isRejectedAsBall) return confidence;
+    return math.min(
+      confidence,
+      clickScore >= soundSupportedClickScore
+          ? slowMotionConfidenceCap
+          : rejectedRestObjectConfidenceCap,
+    );
   }
 
   /// 기준 정지 공 우선, 그 안에서 신뢰도 높은 순 정렬 > 같은 순간의 후보는 하나만

@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/auto_track/domain/rest_object_judge.dart';
 import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_checker.dart';
 
 /// 분석 한 번의 내부 판단값 수집: 영상 메타, 소리, 거친 탐색, 구간 읽기 이상, 후보별 점수·판정, 단계 시간
@@ -59,7 +60,7 @@ class AnalysisDiagnosticsRecorder {
     );
   }
 
-  /// 후보 한 건: 시각, 종류, 타구 모양, 정지 공 근거, 신뢰도와 구성 점수, 궤적 점 수, 추적 요약, 판정 사유
+  /// 후보 한 건: 시각, 종류, 타구 모양, 정지 공 근거, 신뢰도와 구성 점수, 궤적 점 수, 추적 요약, 판정 사유, 정지 물체 판정(다음 줄)
   void recordCandidate(ImpactCandidate candidate, String decision) {
     _candidateLines.add(
       'candidate : t=${candidate.timeSeconds.toStringAsFixed(2)}s'
@@ -77,6 +78,10 @@ class AnalysisDiagnosticsRecorder {
       ' ${_describeSanity(candidate.trajectorySanity)}'
       ' > $decision',
     );
+    // 요약 한 줄 길이 제한 때문에 정지 물체 판정은 다음 줄
+    if (candidate.restObject case final RestObjectJudgement restObject) {
+      _candidateLines.add('rest object : ${restObject.describe()}');
+    }
   }
 
   /// 끝까지 추적: 안 함 none, 했으면 연결+창에서 찾은 프레임, 놓친 프레임, 종료 사유

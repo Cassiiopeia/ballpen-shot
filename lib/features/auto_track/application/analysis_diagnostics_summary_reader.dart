@@ -14,6 +14,7 @@ class AnalysisCandidateDiagnostics {
     this.clickScoreLabel,
     this.sanityLabel,
     this.decision,
+    this.restObjectLabel,
   });
 
   // "3.50s"
@@ -31,6 +32,20 @@ class AnalysisCandidateDiagnostics {
   // 판정: confirmed, possible, demoted to possible (사유), dropped (...)
   // 요약 한 줄 길이 제한(300자)에 잘리면 null
   final String? decision;
+  // 정지 물체 판정과 단서 값: "ball contrast=95 ..."
+  final String? restObjectLabel;
+
+  AnalysisCandidateDiagnostics withRestObject(String label) =>
+      AnalysisCandidateDiagnostics(
+        timeLabel: timeLabel,
+        kindName: kindName,
+        shapeName: shapeName,
+        confidenceLabel: confidenceLabel,
+        clickScoreLabel: clickScoreLabel,
+        sanityLabel: sanityLabel,
+        decision: decision,
+        restObjectLabel: label,
+      );
 }
 
 /// 분석 한 건의 판단값: 소리 줄, 결과 줄, 후보 목록
@@ -52,9 +67,10 @@ class AnalysisDiagnosticsSnapshot {
 /// 진단 요약(DiagnosticSummaryLog) > 판단값 읽기
 /// 형식 원본은 AnalysisDiagnosticsRecorder (의견 보내기 진단과 같은 원본)
 abstract final class AnalysisDiagnosticsSummaryReader {
-  // 요약 줄 머리글: 첫 줄 "analysis {파일 이름}", 후보·소리·결과 줄
+  // 요약 줄 머리글: 첫 줄 "analysis {파일 이름}", 후보·정지 물체(후보 다음 줄)·소리·결과 줄
   static const String _analysisHeaderPrefix = 'analysis ';
   static const String _candidateLinePrefix = 'candidate : ';
+  static const String _restObjectLinePrefix = 'rest object : ';
   static const String _soundLinePrefix = 'sound : ';
   static const String _resultLinePrefix = 'result : ';
   // 후보 줄 구분: "... sanity=값 > 판정"
@@ -84,6 +100,11 @@ abstract final class AnalysisDiagnosticsSummaryReader {
     for (final String line in summaryLines) {
       if (line.startsWith(_soundLinePrefix)) soundLine = line;
       if (line.startsWith(_resultLinePrefix)) resultLine = line;
+      if (line.startsWith(_restObjectLinePrefix) && candidates.isNotEmpty) {
+        candidates.last = candidates.last.withRestObject(
+          line.substring(_restObjectLinePrefix.length),
+        );
+      }
       if (line.startsWith(_candidateLinePrefix)) {
         candidates.add(
           parseCandidateLine(line.substring(_candidateLinePrefix.length)),
