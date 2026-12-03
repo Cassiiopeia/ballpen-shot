@@ -75,7 +75,7 @@ abstract final class ImpactConfidenceScorer {
 
   /// 공이 아닌 정지 물체의 후보 > 신뢰도 상한
   /// 발사 궤적: 몸·클럽·배경을 공으로 본 것이라 버림, 시각이 맞는 타구음이 있으면 후보까지만
-  /// 사라지기만 함: 하늘·구름만 버림 (발 움직임은 타구음과 함께면 타구 시각의 근거)
+  /// 사라지기만 함: 하늘·구름과 옷 위 무늬만 버림 (발 움직임은 타구음과 함께면 타구 시각의 근거)
   static double capForRestObject({
     required double confidence,
     required bool isLaunch,
@@ -83,7 +83,8 @@ abstract final class ImpactConfidenceScorer {
     required RestObjectJudgement restObject,
   }) {
     if (!isLaunch) {
-      return restObject.kind == RestObjectKind.background
+      return restObject.kind == RestObjectKind.background ||
+              restObject.isMarkOnDarkClothing
           ? math.min(confidence, rejectedRestObjectConfidenceCap)
           : confidence;
     }

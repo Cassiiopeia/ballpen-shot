@@ -17,4 +17,14 @@ class RestBall {
   final int endCoarseIndex;
   // 약한 밝기 기준 창을 이어야 정지 시간이 채워짐 (타구 확정에는 쓰지 않음)
   final bool isWeaklySupported;
+
+  /// 위치만 픽셀 단위로 옮긴 사본
+  RestBall movedBy(int offsetX, int offsetY) => RestBall(
+    centerX: centerX + offsetX,
+    centerY: centerY + offsetY,
+    diameter: diameter,
+    firstCoarseIndex: firstCoarseIndex,
+    endCoarseIndex: endCoarseIndex,
+    isWeaklySupported: isWeaklySupported,
+  );
 }

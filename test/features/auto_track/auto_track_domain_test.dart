@@ -389,6 +389,29 @@ void main() {
         RestObjectJudge.judge(frame.withPixels(shoePixels), ball).kind,
         RestObjectKind.otherObject,
       );
+      // 정지 위치가 4~5px 어긋나도 가까운 공을 찾아 판정 (#62)
+      expect(
+        RestObjectJudge.judge(frame, ball.movedBy(4, -4)).kind,
+        RestObjectKind.ball,
+      );
+      // 옷 위 무늬(둘레 대부분 어두움)는 사라지기만 해도 후보 기준 미만
+      const RestObjectJudgement clothingMark = RestObjectJudgement(
+        contrast: 120,
+        brightRingShare: 0.1,
+        sectorSpread: 0.03,
+        darkRingShare: 0.89,
+        backgroundBrightness: 2,
+        backgroundTexture: 1,
+      );
+      expect(
+        ImpactConfidenceScorer.capForRestObject(
+          confidence: 0.6,
+          isLaunch: false,
+          clickScore: 0.52,
+          restObject: clothingMark,
+        ),
+        lessThan(ImpactConfidenceScorer.reviewConfidence),
+      );
     });
   });
 

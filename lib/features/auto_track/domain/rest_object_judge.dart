@@ -61,6 +61,11 @@ class RestObjectJudgement {
   bool get isRejectedAsBall =>
       kind == RestObjectKind.otherObject || kind == RestObjectKind.background;
 
+  /// 옷 위의 밝은 무늬: 공이 아니고 둘레 대부분이 어두움
+  bool get isMarkOnDarkClothing =>
+      isRejectedAsBall &&
+      darkRingShare > RestObjectJudge.minimumClothingDarkRingShare;
+
   /// 진단 표시: 판정과 단서 값
   String describe() =>
       '${kind.name}'
@@ -71,7 +76,7 @@ class RestObjectJudgement {
       ' back=${backgroundBrightness.round()}/${backgroundTexture.round()}';
 }
 
-/// 정지 물체가 홀로 놓인 공인지 판정: 중심 밝기 > 둘레 고리 표본 > 단서 값
+/// 정지 물체가 홀로 놓인 공인지 판정: 제자리가 비었으면 가까운 공 위치 보정 > 중심 밝기 > 둘레 고리 표본 > 단서 값
 /// 단서 5개: 대비, 둘레의 밝은 화소, 방향별 차이, 어두운 화소, 하늘 같은 배경
 abstract final class RestObjectJudge {
   // 문턱 근거: 라벨 조각의 공은 대비 88 이상, 밝은 둘레 0.01 이하, 방향 차 0.39 이하, 어두운 둘레 0.09 이하 (#111)
@@ -82,6 +87,9 @@ abstract final class RestObjectJudge {
   static const double minimumSkyBrightness = 135;
   static const double maximumSkyTexture = 2.5;
   static const int rejectingCueCount = 2;
+  // 옷 위 무늬로 보는 어두운 둘레 비율 하한
+  // 실측: 몸 조각 0.80 이상, 타구음이 맞는 신발·공 위치 0.24 이하 (#62)
+  static const double minimumClothingDarkRingShare = 0.5;
   // 어두운 화소 밝기 상한, 둘레에서 밝다고 보는 높이 (대비 대비 비율)
   static const int darkBrightness = 60;
   static const double brightLevelRatio = 0.6;
@@ -95,9 +103,46 @@ abstract final class RestObjectJudge {
   static const double innerRingMarginPixels = 3;
   static const double outerRingMarginPixels = 9;
   static const int sectorCount = 8;
+  // 제자리 대비가 낮을 때 공을 다시 찾는 반경 (픽셀)
+  // 흔들림 보정 오차로 먼 공(지름 4px)이 4~5px 어긋남, 필드 실측 (#62)
+  static const int maximumRecenterPixels = 5;
 
   /// frame: 공이 정지해 있던 프레임 (restBall과 같은 좌표계)
+  /// 제자리 대비가 낮고 가까이에 단서가 모두 맞는 공이 있으면 그 위치의 판정
   static RestObjectJudgement judge(GrayFrame frame, RestBall restBall) {
+    final RestObjectJudgement atRest = _judgeAt(frame, restBall);
+    if (!atRest.isLowContrast) return atRest;
+    final RestObjectJudgement nearby = _findHighestContrastNearby(
+      frame,
+      restBall,
+    );
+    return nearby.kind == RestObjectKind.ball ? nearby : atRest;
+  }
+
+  /// 반경 안 1픽셀 간격 위치 중 대비가 가장 큰 곳의 판정
+  static RestObjectJudgement _findHighestContrastNearby(
+    GrayFrame frame,
+    RestBall restBall,
+  ) =>
+      <RestObjectJudgement>[
+        for (
+          int offsetY = -maximumRecenterPixels;
+          offsetY <= maximumRecenterPixels;
+          offsetY++
+        )
+          for (
+            int offsetX = -maximumRecenterPixels;
+            offsetX <= maximumRecenterPixels;
+            offsetX++
+          )
+            _judgeAt(frame, restBall.movedBy(offsetX, offsetY)),
+      ].reduce(
+        (RestObjectJudgement best, RestObjectJudgement next) =>
+            next.contrast > best.contrast ? next : best,
+      );
+
+  /// 주어진 위치의 단서 값
+  static RestObjectJudgement _judgeAt(GrayFrame frame, RestBall restBall) {
     final _RingSample sample = _sample(frame, restBall);
     final double background = _quantile(sample.ring, 0.5);
     final double contrast = math.max(

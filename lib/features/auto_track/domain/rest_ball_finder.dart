@@ -35,6 +35,10 @@ abstract final class RestBallFinder {
   static const double searchTopRatio = 0.35;
   // 한 장짜리 면적을 셀 때 정지 덩어리 상자에 더하는 여유 (픽셀)
   static const int momentBoxMargin = 2;
+  // 먼 공 경로: 3x3 열림이 지우는 작은 덩어리 중 공으로 볼 크기 (면적 픽셀, 상자 한 변 픽셀)
+  // 짧은 변 360px 분석에서 7m 이상 먼 공은 지름 3~4px라 3x3 핵이 남지 않음 (#62)
+  static const int minimumSmallBallArea = 4;
+  static const int maximumSmallBallBoxSide = 4;
 
   /// 프레임 목록 > 정지 공 (창 단위 탐색 + 연결)
   static List<RestBall> find(
@@ -66,39 +70,64 @@ abstract final class RestBallFinder {
         Uint8List.sublistView(frame.pixels, topRow * width),
     ];
     final _WindowMasks masks = _buildMasks(windowPixels, width, height);
-    List<BallShape> findShapes(Uint8List restMask, {required bool isWeak}) =>
-        <BallShape>[
-          for (final PixelComponent component in PixelComponentFinder.find(
-            GrayImageOperations.openMaskThreeByThree(restMask, width, height),
-            width,
-            height,
-          ).components)
-            if (_isBallLike(component))
-              _toBallShape(
-                component,
-                masks.momentMask,
-                width,
-                height,
-                topRow,
-                isWeak: isWeak,
-              ),
-        ];
-    final List<BallShape> strongShapes = findShapes(
-      masks.restMask,
-      isWeak: false,
-    );
+    // 기준 2개의 열림 마스크 덩어리 (strong: 기본 기준, weak: 흐린 작은 공)
+    Uint8List openMask(Uint8List restMask) =>
+        GrayImageOperations.openMaskThreeByThree(restMask, width, height);
+    BallShape toShape(PixelComponent component, {required bool isWeak}) =>
+        _toBallShape(
+          component,
+          masks.momentMask,
+          width,
+          height,
+          topRow,
+          isWeak: isWeak,
+        );
+    Iterable<PixelComponent> findBallLike(Uint8List openedMask) =>
+        PixelComponentFinder.find(
+          openedMask,
+          width,
+          height,
+        ).components.where(_isBallLike);
+    final Uint8List openedMask = openMask(masks.restMask);
+    // 먼 공 경로는 기본 기준 마스크에만 적용
+    final List<BallShape> strongShapes = <BallShape>[
+      for (final PixelComponent component in <PixelComponent>[
+        ...findBallLike(openedMask),
+        ..._findSmallBallComponents(masks.restMask, openedMask, width, height),
+      ])
+        toShape(component, isWeak: false),
+    ];
     return <BallShape>[
       ...strongShapes,
-      for (final BallShape shape in findShapes(
-        masks.weakRestMask,
-        isWeak: true,
-      ))
+      for (final BallShape shape in findBallLike(
+        openMask(masks.weakRestMask),
+      ).map((PixelComponent component) => toShape(component, isWeak: true)))
         if (!strongShapes.any(
           (BallShape strong) => _isSamePlace(strong, shape),
         ))
           shape,
     ];
   }
+
+  /// 먼 공: 열림 전 마스크의 작은 덩어리 중 열림에서 통째로 지워진 것 (상자 한 변 4px 이하, 둥긂)
+  /// 가는 선은 가로세로 비·채움 검사에서 걸러짐
+  static List<PixelComponent> _findSmallBallComponents(
+    Uint8List restMask,
+    Uint8List openedMask,
+    int width,
+    int height,
+  ) => <PixelComponent>[
+    for (final PixelComponent component in PixelComponentFinder.find(
+      restMask,
+      width,
+      height,
+    ).components)
+      if (_isSmallBallLike(component) &&
+          !component.pixelIndices.any(
+            (int pixelIndex) => openedMask[pixelIndex] == 1,
+          ))
+        component,
+  ];
 
   /// 창 프레임들 > 정지 마스크(창 평균 기준)와 가운데 프레임 마스크 (주변 배경보다 충분히 밝은 화소)
   static _WindowMasks _buildMasks(
@@ -156,17 +185,26 @@ abstract final class RestBallFinder {
       math.max(minimumBrightnessGain, ratio * (255 - localBackground));
 
   /// 덩어리가 공 조건(크기, 가로세로 비, 상자 채움)을 만족하는지
-  static bool _isBallLike(PixelComponent component) {
+  static bool _isBallLike(PixelComponent component) =>
+      component.area >= minimumBallArea &&
+      component.area <= maximumBallArea &&
+      _isRound(component);
+
+  /// 먼 공 크기(면적 4px 이상, 상자 한 변 4px 이하)이면서 둥근 덩어리인지
+  static bool _isSmallBallLike(PixelComponent component) =>
+      component.area >= minimumSmallBallArea &&
+      component.boxWidth <= maximumSmallBallBoxSide &&
+      component.boxHeight <= maximumSmallBallBoxSide &&
+      _isRound(component);
+
+  /// 가로세로 비와 상자 채움 비율이 공 범위인지
+  static bool _isRound(PixelComponent component) {
     final double aspectRatio = component.boxWidth / component.boxHeight;
     final double boxFillRatio =
         component.area / (component.boxWidth * component.boxHeight);
-    final bool isBallSized =
-        component.area >= minimumBallArea && component.area <= maximumBallArea;
-    final bool isRound =
-        aspectRatio >= minimumAspectRatio &&
+    return aspectRatio >= minimumAspectRatio &&
         aspectRatio <= maximumAspectRatio &&
         boxFillRatio >= minimumBoxFillRatio;
-    return isBallSized && isRound;
   }
 
   /// 덩어리 > 공 모양 (정지 마스크는 흔들림만큼 공을 깎아내므로 지름은 가운데 프레임 한 장의 밝은 화소 수로 측정)

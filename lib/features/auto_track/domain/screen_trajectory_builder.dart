@@ -24,8 +24,35 @@ typedef ScreenTrajectory = ({
   ShotShape? shotShape,
 });
 
+/// 화면 비율 좌표 관측: 정지 공 위치(임팩트 시각)와 발사 궤적 점
+typedef ScreenObservedPoints = ({
+  TimedScreenPoint ballPoint,
+  List<TimedScreenPoint> trackPoints,
+});
+
 /// 궤적 조립: 화면 비율 좌표 > 비행 초안·건전성 검사 > 끝까지 추적 > 타구 모양 분류(땅볼은 추적 경로 초안)
 abstract final class ScreenTrajectoryBuilder {
+  /// 공·발사 궤적 점 > 흔들림 보정을 되돌린 화면 비율 좌표 (발사 방향 판정과 궤적 조립이 같이 씀)
+  static ScreenObservedPoints listObservedPoints({
+    required List<AlignedFrame> frames,
+    required RestBall restBall,
+    required int impactIndex,
+    required List<LaunchTrackPoint> track,
+  }) {
+    final ScreenPointConverter toScreenPoint = _screenPointMapper(
+      frames,
+      frames.first.frame.width,
+      frames.first.frame.height,
+    );
+    return (
+      ballPoint: toScreenPoint(restBall.centerX, restBall.centerY, impactIndex),
+      trackPoints: <TimedScreenPoint>[
+        for (final LaunchTrackPoint point in track)
+          toScreenPoint(point.centerX, point.centerY, point.frameIndex),
+      ],
+    );
+  }
+
   /// judgedFrames: 판정 구간, trackingFrames: 추적용 뒤쪽 포함. condition: 발사가 아니면 null
   static ScreenTrajectory build({
     required List<AlignedFrame> judgedFrames,
@@ -35,6 +62,7 @@ abstract final class ScreenTrajectoryBuilder {
     required double videoDurationSeconds,
     required RestBall restBall,
     required int impactIndex,
+    required ScreenObservedPoints observedPoints,
     required List<LaunchTrackPoint> track,
     required LaunchMotion? motion,
     required LaunchCondition? condition,
@@ -47,15 +75,7 @@ abstract final class ScreenTrajectoryBuilder {
       frameWidth,
       frameHeight,
     );
-    final TimedScreenPoint ballPoint = toScreenPoint(
-      restBall.centerX,
-      restBall.centerY,
-      impactIndex,
-    );
-    final List<TimedScreenPoint> trackPoints = <TimedScreenPoint>[
-      for (final LaunchTrackPoint point in track)
-        toScreenPoint(point.centerX, point.centerY, point.frameIndex),
-    ];
+    final (:ballPoint, :trackPoints) = observedPoints;
     final TrajectorySanityReport? sanity = _buildSanity(
       motion,
       condition,
