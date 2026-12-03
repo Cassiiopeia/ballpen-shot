@@ -57,8 +57,13 @@ class _EditorCanvasGestureLayerState
   double _previousGestureScale = 1;
 
   EditorNotifier get _editorNotifier => ref.read(editorProvider.notifier);
-  List<TrajectoryPoint> get _points => ref.read(editorProvider).points;
+  Duration get _displayTime => widget.playback.position.value;
   bool get _canEditPoints => !widget.playback.isPlaying.value;
+
+  // 선택한 타구의 점 (지금 프레임의 화면 좌표: 손잡이가 그려진 자리)
+  List<TrajectoryPoint> get _points =>
+      ref.read(editorProvider).selectedFlight?.pointsInFrameAt(_displayTime) ??
+      const <TrajectoryPoint>[];
 
   CanvasViewTransform get _viewTransform => CanvasViewTransform(
     viewportSize: _viewportSize,
@@ -100,6 +105,7 @@ class _EditorCanvasGestureLayerState
       flights: ref.read(editorProvider).flights,
       viewportPosition: viewportPosition,
       hitRadius: _flightHitRadius,
+      displayTime: _displayTime,
     );
   }
 
@@ -157,7 +163,7 @@ class _EditorCanvasGestureLayerState
   /// 현재 시각에 터치 위치로 점 추가
   void _addPointAt(Offset viewportPosition) {
     _editorNotifier.addOrReplacePoint(
-      widget.playback.position.value,
+      _displayTime,
       _viewTransform.toNormalizedPosition(viewportPosition),
     );
   }
@@ -187,6 +193,7 @@ class _EditorCanvasGestureLayerState
           _viewTransform.toNormalizedPosition(
             details.localFocalPoint + _grabOffset,
           ),
+          displayTime: _displayTime,
         );
       case CanvasGestureMode.transformCanvas:
         widget.canvasZoom.value = widget.canvasZoom.value.transformedBy(

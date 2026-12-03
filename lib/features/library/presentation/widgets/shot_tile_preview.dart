@@ -72,6 +72,7 @@ class _ShotTilePreviewState extends State<ShotTilePreview> {
             CustomPaint(
               painter: TrajectoryPainter.thumbnail(
                 curve: flight.curve,
+                cameraMotion: flight.cameraMotion,
                 style: widget.shot.content.style,
               ),
             ),

@@ -12,11 +12,16 @@ import 'region_plane_converter.dart';
 import 'swing_audio_source.dart';
 import 'swing_frame_source.dart';
 import 'swing_region_source.dart';
+import 'swing_scene_source.dart';
 import 'wav_audio_parser.dart';
 
-/// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역, 오디오(WAV > 모노)
+/// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역·전체 화면, 오디오(WAV > 모노)
 class ProVideoEditorSwingSource
-    implements SwingFrameSource, SwingAudioSource, SwingRegionSource {
+    implements
+        SwingFrameSource,
+        SwingAudioSource,
+        SwingRegionSource,
+        SwingSceneSource {
   ProVideoEditorSwingSource(String videoPath)
     : _video = EditorVideo.file(videoPath);
 
@@ -128,6 +133,40 @@ class ProVideoEditorSwingSource
             bytesPerPixel: rgbaBytesPerPixel,
             region: region,
             timeSeconds: chunk[position] / videoInfo.framesPerSecond,
+          ),
+        );
+      }
+    }
+    return frames;
+  }
+
+  @override
+  Future<List<GrayFrame>> readSceneFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+  ) async {
+    final SourceSize size = await readSourceSize();
+    final List<GrayFrame> frames = <GrayFrame>[];
+    for (
+      int start = 0;
+      start < frameIndices.length;
+      start += sourceChunkFrames
+    ) {
+      final List<int> chunk = frameIndices.sublist(
+        start,
+        math.min(start + sourceChunkFrames, frameIndices.length),
+      );
+      final List<Uint8List> encodedFrames = await _readEncodedFrames(
+        _toTimestamps(chunk, videoInfo),
+        ui.Size(size.width.toDouble(), size.height.toDouble()),
+        sourceJpegQuality,
+      );
+      for (final (int position, Uint8List encodedFrame)
+          in encodedFrames.indexed) {
+        frames.add(
+          await _decodeGrayFrame(
+            encodedFrame,
+            chunk[position] / videoInfo.framesPerSecond,
           ),
         );
       }

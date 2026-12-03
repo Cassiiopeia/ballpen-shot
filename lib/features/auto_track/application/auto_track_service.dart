@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_builder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/foot_region_stage.dart';
@@ -19,7 +20,7 @@ import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
-/// 자동 감지 실행: 소리 분석 > 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류
+/// 자동 감지 실행: 소리 분석 > 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate)
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
 class AutoTrackService {
   const AutoTrackService();
@@ -101,11 +102,18 @@ class AutoTrackService {
             diagnostics: diagnostics,
           );
     run.throwIfCancelled();
-    final AutoTrackResult autoTrackResult = AutoTrackResultBuilder.build(
-      candidates,
-      videoInfo,
-      run.stageMilliseconds,
-      diagnostics,
+    // 궤적 있는 후보에 임팩트 프레임 기준 카메라 움직임 붙이기 (#135)
+    final AutoTrackResult autoTrackResult = await CameraMotionStage.attach(
+      trackedResult: AutoTrackResultBuilder.build(
+        candidates,
+        videoInfo,
+        run.stageMilliseconds,
+        diagnostics,
+      ),
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      run: run,
+      chunkTimeout: chunkTimeout,
     );
     run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
     run.report(AutoTrackStage.buildingTrajectory, 1);
