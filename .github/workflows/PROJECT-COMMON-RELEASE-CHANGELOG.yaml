@@ -51,7 +51,8 @@
 name: RELEASE CHANGELOG
 
 on:
-  pull_request_target:
+  # public 레포의 pull_request_target은 GitHub 기본 정책이 차단(startup_failure) > 같은 레포 PR만 쓰므로 pull_request (#92)
+  pull_request:
     types: [opened]
     # main: 기존 develop > main 구조 / deploy: 배포 브랜치 구조 (head 무관, 예: main > deploy) (#92)
     branches: ["main", "deploy"]
@@ -73,7 +74,7 @@ jobs:
     name: CodeRabbit Summary 감지 및 파싱
     # head guard: main is the default, so a feature PR can be opened against main by mistake.
     # Only release PRs from this repo's develop take the automerge pipeline. (Later jobs skip in a chain via needs)
-    # pull_request_target also runs for fork PRs, and the fork decides the branch name. Check the source repo too.
+    # pull_request also runs for fork PRs, and the fork decides the branch name. Check the source repo too.
     # (#92) base가 deploy면 head 무관(main > deploy 등), base가 main이면 기존대로 develop만
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
