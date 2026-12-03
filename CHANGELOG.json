@@ -1,14 +1,46 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-03T00:48:39Z",
-    "currentVersion": "0.17.3",
+    "lastUpdated": "2026-12-03T02:24:11Z",
+    "currentVersion": "0.18.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 7
+    "totalReleases": 8
   },
   "releases": [
+    {
+      "version": "0.18.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-03",
+      "pr_number": 120,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 다시 분석이 편집기를 닫아도 계속되고, 대기 순서 표시\n\n* **버그 수정**\n  * 궤적 테두리 제거 (이전 버전에서 빠졌던 변경 반영)\n  * 멀리 있는 공 찾기 개선 (이전 버전에서 빠졌던 변경 반영)\n\n* **개선**\n  * 신발·연습 스윙 등 공이 아닌 것을 타구로 잡는 오인 감소",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "다시 분석이 편집기를 닫아도 계속되고, 대기 순서 표시"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "궤적 테두리 제거 (이전 버전에서 빠졌던 변경 반영)",
+            "멀리 있는 공 찾기 개선 (이전 버전에서 빠졌던 변경 반영)"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "신발·연습 스윙 등 공이 아닌 것을 타구로 잡는 오인 감소"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.17.3",
       "project_type": "flutter",
