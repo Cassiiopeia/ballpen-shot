@@ -219,5 +219,40 @@ void main() {
         isFalse,
       );
     },
+    '확인된 공의 발사: 첫 4점이 연속 프레임이고 첫 덩어리가 공 절반 이상일 때만 믿음': () {
+      const RestBall restBall = RestBall(
+        centerX: 0,
+        centerY: 0,
+        diameter: 6,
+        firstCoarseIndex: 0,
+        endCoarseIndex: 0,
+      );
+      // 위로 뻗는 4점 (첫 점 면적, 점별 프레임 위치)
+      List<LaunchTrackPoint> track(int firstArea, List<int> frameIndices) =>
+          <LaunchTrackPoint>[
+            for (int index = 0; index < frameIndices.length; index++)
+              LaunchTrackPoint(
+                frameIndex: frameIndices[index],
+                centerX: 0,
+                centerY: -10.0 * (index + 1),
+                alongDistance: 10.0 * (index + 1),
+                sideDistance: 0,
+                area: index == 0 ? firstArea : 4,
+              ),
+          ];
+      bool isCredible(int firstArea, List<int> frameIndices) =>
+          RestObjectEvidence.isCredibleVerifiedLaunch(
+            track(firstArea, frameIndices),
+            restBall,
+          );
+
+      // 지름 6px 공 면적 약 28px
+      expect(isCredible(20, <int>[1, 2, 3, 4]), isTrue);
+      expect(isCredible(20, <int>[1, 2, 3, 4, 7]), isTrue);
+      // 발사 직후 끊김, 점 부족, 파편 크기
+      expect(isCredible(20, <int>[1, 2, 4, 5]), isFalse);
+      expect(isCredible(20, <int>[1, 2, 3]), isFalse);
+      expect(isCredible(5, <int>[1, 2, 3, 4]), isFalse);
+    },
   });
 }

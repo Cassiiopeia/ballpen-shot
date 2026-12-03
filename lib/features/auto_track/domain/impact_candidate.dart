@@ -37,6 +37,7 @@ class ImpactCandidate {
     this.isWeakRestBall = false,
     this.shotShape,
     this.restObject,
+    this.isFootRegionVerified = false,
   });
 
   final double timeSeconds;
@@ -71,4 +72,30 @@ class ImpactCandidate {
   final ShotShape? shotShape;
   // 정지 물체가 공인지의 판정과 단서 값
   final RestObjectJudgement? restObject;
+  // 원본 해상도 발밑 영역에서 정지 공과 사라짐을 확인한 타구
+  final bool isFootRegionVerified;
+
+  /// 발밑 영역 확인을 표시한 사본 (정지 물체 판정은 저해상도 기준이라 버림)
+  ImpactCandidate verifiedByFootRegion(double verifiedConfidence) =>
+      ImpactCandidate(
+        timeSeconds: timeSeconds,
+        confidence: verifiedConfidence,
+        kind: kind,
+        ballX: ballX,
+        ballY: ballY,
+        trackPoints: trackPoints,
+        draftPoints: draftPoints,
+        isSlowMotionSuspected: isSlowMotionSuspected,
+        hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
+        clickScore: clickScore,
+        screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
+        launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,
+        launchElevationDegrees: launchElevationDegrees,
+        backspinRpm: backspinRpm,
+        clubCategory: clubCategory,
+        trajectorySanity: trajectorySanity,
+        flightTrace: flightTrace,
+        shotShape: shotShape,
+        isFootRegionVerified: true,
+      );
 }

@@ -36,8 +36,9 @@ abstract final class LaunchJudge {
     RestBall restBall,
     bool isAbrupt,
     AnalysisSettings settings,
-    ScreenObservedPoints screenPoints,
-  ) {
+    ScreenObservedPoints screenPoints, {
+    bool isVerifiedBall = false,
+  }) {
     final String? directionViolation =
         LaunchDirectionPrior.findViolationOfPoints(
           ballX: screenPoints.ballPoint.x,
@@ -50,10 +51,11 @@ abstract final class LaunchJudge {
         : SlowMotionJudge.judge(motion.speedMetersPerSecond);
     final double? timeScale = judgement.timeScale;
     // 첫 덩어리가 공 크기가 아니면 정지 물체가 공이 아님 (신발·장갑·구름 가장자리)
-    final bool isBallSized = RestObjectEvidence.isFirstBlobBallSized(
-      track,
-      restBall,
-    );
+    // 원본 해상도에서 확인한 공은 하한 완화: 첫 프레임에 이미 멀어져 정지 공보다 작게 찍힘
+    final bool isBallSized =
+        (isVerifiedBall &&
+            RestObjectEvidence.isCredibleVerifiedLaunch(track, restBall)) ||
+        RestObjectEvidence.isFirstBlobBallSized(track, restBall);
     final double trackScore = ImpactConfidenceScorer.scoreTrack(
       trackPointCount: trackPointCount,
       isAbrupt: isAbrupt,

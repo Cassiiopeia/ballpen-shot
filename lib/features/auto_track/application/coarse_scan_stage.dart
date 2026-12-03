@@ -27,8 +27,9 @@ abstract final class CoarseScanStage {
     SwingVideoInfo videoInfo,
     AnalysisSettings settings,
     AutoTrackRun run,
-    Duration chunkTimeout,
-  ) async {
+    Duration chunkTimeout, {
+    double progressStart = SoundAnalysisStage.soundProgressEnd,
+  }) async {
     final List<AlignedFrame> alignedFrames = <AlignedFrame>[];
     final List<List<BallShape>> shapesByWindow = <List<BallShape>>[];
     final List<int> frameIndices = CoarseAnalyzer.listCoarseFrameIndices(
@@ -47,8 +48,8 @@ abstract final class CoarseScanStage {
       );
       run.report(
         AutoTrackStage.findingImpact,
-        SoundAnalysisStage.soundProgressEnd +
-            (coarseProgressEnd - SoundAnalysisStage.soundProgressEnd) *
+        progressStart +
+            (coarseProgressEnd - progressStart) *
                 chunkStart /
                 frameIndices.length,
       );
