@@ -1,4 +1,6 @@
+import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/auto_track/domain/shot_shape.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
 /// 화면에 내놓는 타구 후보: 임팩트 시각, 신뢰도, 적용할 점, 진단값
@@ -17,6 +19,8 @@ class AutoTrackCandidate {
     this.launchElevationDegrees,
     this.backspinRpm,
     this.clubCategoryName,
+    this.flightTrace,
+    this.shotShape,
   });
 
   final Duration impactTime;
@@ -36,6 +40,10 @@ class AutoTrackCandidate {
   final double? launchElevationDegrees;
   final double? backspinRpm;
   final String? clubCategoryName;
+  // 끝까지 추적한 기록 (디버그 표시용, 추적하지 않았으면 null)
+  final FlightTrace? flightTrace;
+  // 타구 모양 (발사가 아니면 null, ground는 점을 그대로 지나는 선)
+  final ShotShape? shotShape;
 }
 
 /// 자동 감지 결과: 확인된 타구와 후보(둘 다 시간순), 단계별 소요 시간(ms)

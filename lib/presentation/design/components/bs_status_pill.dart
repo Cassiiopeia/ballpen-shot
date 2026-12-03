@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
+import '../tokens/bs_surface_style.dart';
 import '../tokens/bs_typography.dart';
-import 'bs_glass_panel.dart';
+import 'bs_panel.dart';
 import 'bs_pressable.dart';
 import 'bs_progress_spinner.dart';
 import '../tokens/bs_labels.dart';
 
-/// 상태 알약: 영상 위 유리 알약 한 줄. 진행 원·아이콘 > 라벨 > 값 > 닫기
+/// 상태 알약: 영상 위 검정 반투명 알약 한 줄. 진행 원·아이콘 > 라벨 > 값 > 닫기
 /// onPressed가 있으면 라벨 영역이 버튼, onClosePressed가 있으면 닫기 버튼 표시
 class BsStatusPill extends StatelessWidget {
   const BsStatusPill({
@@ -37,7 +38,8 @@ class BsStatusPill extends StatelessWidget {
     final VoidCallback? onPressed = this.onPressed;
     final VoidCallback? onClosePressed = this.onClosePressed;
     final Widget content = _buildContent();
-    return BsGlassPanel(
+    return BsPanel(
+      style: BsSurfaceStyle.videoOverlay,
       radius: BsRadius.pill,
       child: SizedBox(
         height: BsSizes.touchTarget,

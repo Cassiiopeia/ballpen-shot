@@ -7,7 +7,7 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 거르기 칩: 선택 시 밝은 바탕 + 어두운 글자, 아니면 옅은 바탕 + 테두리
+/// 거르기 칩: 선택 시 흰 글자 + 가는 흰 고리, 아니면 회색 글자 + 구분선 테두리 (채움 없음)
 class BsFilterChip extends StatelessWidget {
   const BsFilterChip({
     super.key,
@@ -26,8 +26,8 @@ class BsFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final IconData? icon = this.icon;
     final Color foreground = isSelected
-        ? BsColors.onSelected
-        : BsColors.textPrimary;
+        ? BsColors.textPrimary
+        : BsColors.textSecondary;
     return BsPressable(
       semanticLabel: label,
       isSelected: isSelected,
@@ -38,10 +38,11 @@ class BsFilterChip extends StatelessWidget {
         height: BsSizes.compactPillHeight,
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.lg),
         decoration: BoxDecoration(
-          color: isSelected ? BsColors.selectedFill : BsColors.tileFill,
           borderRadius: BorderRadius.circular(BsRadius.pill),
           border: Border.all(
-            color: isSelected ? BsColors.transparent : BsColors.glassBorder,
+            color: isSelected
+                ? BsColors.selectionRingSoft
+                : BsColors.separatorLine,
             width: BsSizes.borderWidth,
           ),
         ),

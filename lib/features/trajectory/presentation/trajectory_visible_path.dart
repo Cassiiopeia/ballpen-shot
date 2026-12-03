@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_ground_fade.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 /// 보이는 궤적 구간: 화면 좌표 표본 캐시, 진행 구간 > 점 목록과 Path
 /// curve와 size가 같으면 화면 좌표 표본 재사용, 점 목록과 Path는 버퍼 재사용
@@ -20,6 +21,9 @@ class TrajectoryVisiblePath {
 
   // 지면 페이드 불투명 도달 지점의 진행률 (표본 인덱스 기준, 원근 굵기의 시작점)
   double groundFadeEndProgress = 0;
+
+  // 높이 기준 2색 전환 지점 (소수 표본 인덱스): 상승 구간에서 정점 높이 75%에 처음 도달하는 위치
+  double peakColorSplitSampleIndex = 0;
 
   // 화면 좌표 표본이 바뀔 때마다 1 증가 (표본 기반 캐시 무효화용)
   int geometryRevision = 0;
@@ -89,6 +93,18 @@ class TrajectoryVisiblePath {
     )!;
   }
 
+  /// 소수 표본 인덱스 > 경로 위 점 (화면 좌표)
+  Offset pointAtSampleIndex(double sampleIndex) {
+    final limit = _screenSamples.length - 1;
+    final lower = sampleIndex.floor().clamp(0, limit);
+    final upper = math.min(lower + 1, limit);
+    return Offset.lerp(
+      _screenSamples[lower],
+      _screenSamples[upper],
+      sampleIndex - lower,
+    )!;
+  }
+
   /// 표본 인덱스 > 경로 전체 기준 진행률(0..1)
   double pathProgressAt(double sampleIndex) => sampleIndex / lastSampleIndex;
 
@@ -126,8 +142,31 @@ class TrajectoryVisiblePath {
     groundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
       pathLengthPixels: pathLengthPixels,
       canvasHeightPixels: size.height,
+      isGroundPath: curve.isPathFollowing,
     );
     groundFadeEndProgress = _progressAtLength(groundFadeEndLengthPixels);
+    peakColorSplitSampleIndex = _findPeakColorSplitSampleIndex();
+  }
+
+  /// 출발점 높이 > 정점 높이 중 75%에 처음 도달하는 위치 (화면 y는 위로 갈수록 작음, 표본 사이 선형 보간)
+  double _findPeakColorSplitSampleIndex() {
+    final launchY = _screenSamples.first.dy;
+    final apexY = _screenSamples.fold<double>(
+      launchY,
+      (highestY, sample) => math.min(highestY, sample.dy),
+    );
+    final splitY =
+        launchY - (launchY - apexY) * TrajectoryStyle.peakColorStartHeightRatio;
+    for (var index = 1; index < _screenSamples.length; index++) {
+      final previousY = _screenSamples[index - 1].dy;
+      final currentY = _screenSamples[index].dy;
+      if (currentY > splitY) continue;
+      final spanHeight = previousY - currentY;
+      return index -
+          1 +
+          (spanHeight <= 0 ? 0.0 : ((previousY - splitY) / spanHeight));
+    }
+    return _screenSamples.length - 1;
   }
 
   /// 출발점부터의 경로 길이 > 진행률 (표본 사이는 선형 보간)

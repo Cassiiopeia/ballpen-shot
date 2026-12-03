@@ -21,7 +21,14 @@ abstract final class PointHandleGeometry {
     );
   }
 
-  /// 터치 위치에서 hitRadius 안의 가장 가까운 점 번호, 없으면 null
+  /// 정규화 좌표가 영상 화면 안인지 (자동 초안의 화면 밖 점은 손잡이 없음)
+  static bool isInsideFrame(Offset normalizedPosition) =>
+      normalizedPosition.dx >= 0 &&
+      normalizedPosition.dx <= 1 &&
+      normalizedPosition.dy >= 0 &&
+      normalizedPosition.dy <= 1;
+
+  /// 터치 위치에서 hitRadius 안의 가장 가까운 화면 안 점 번호, 없으면 null
   static int? findNearestPointIndex({
     required List<TrajectoryPoint> points,
     required Offset canvasPosition,
@@ -31,6 +38,7 @@ abstract final class PointHandleGeometry {
     int? nearestPointIndex;
     double nearestDistance = hitRadius;
     for (int pointIndex = 0; pointIndex < points.length; pointIndex++) {
+      if (!isInsideFrame(points[pointIndex].position)) continue;
       final double distance =
           (toCanvasPosition(points[pointIndex].position, canvasSize) -
                   canvasPosition)

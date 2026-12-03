@@ -36,8 +36,8 @@ abstract final class AutoTrackCandidateMapper {
       impactTime: _toDuration(candidate.timeSeconds, videoDuration),
       confidence: candidate.confidence,
       kind: candidate.kind,
-      points: _toTrajectoryPoints(sourcePoints, videoDuration),
-      launchPoints: _toTrajectoryPoints(candidate.trackPoints, videoDuration),
+      points: _toTrajectoryPoints(sourcePoints),
+      launchPoints: _toTrajectoryPoints(candidate.trackPoints),
       hasTrajectoryDraft: hasTrajectoryDraft,
       clickScore: candidate.clickScore,
       screenSpeedDiametersPerSecond: candidate.screenSpeedDiametersPerSecond,
@@ -46,6 +46,8 @@ abstract final class AutoTrackCandidateMapper {
       launchElevationDegrees: candidate.launchElevationDegrees,
       backspinRpm: candidate.backspinRpm,
       clubCategoryName: candidate.clubCategory?.name,
+      flightTrace: candidate.flightTrace,
+      shotShape: candidate.shotShape,
     );
   }
 
@@ -73,10 +75,9 @@ abstract final class AutoTrackCandidateMapper {
     return launchPoints;
   }
 
-  /// 시간순 정렬 > 영상 길이를 넘는 점 제외 > 너무 붙은 점 제외 > 위치를 화면 안으로
+  /// 시간순 정렬 > 너무 붙은 점 제외 > 위치 한계 안으로 (화면 밖·영상 끝 뒤 점은 하강 구간이라 유지)
   static List<TrajectoryPoint> _toTrajectoryPoints(
     List<TimedScreenPoint> screenPoints,
-    Duration videoDuration,
   ) {
     final List<TimedScreenPoint> sorted =
         List<TimedScreenPoint>.of(screenPoints)..sort(
@@ -85,7 +86,7 @@ abstract final class AutoTrackCandidateMapper {
         );
     final List<TrajectoryPoint> points = <TrajectoryPoint>[];
     for (final TimedScreenPoint screenPoint in sorted) {
-      final Duration time = _toDuration(screenPoint.timeSeconds, videoDuration);
+      final Duration time = _toPointTime(screenPoint.timeSeconds);
       final bool isTooClose =
           points.isNotEmpty &&
           (time - points.last.time).inMilliseconds <
@@ -95,13 +96,27 @@ abstract final class AutoTrackCandidateMapper {
         TrajectoryPoint(
           time: time,
           position: Offset(
-            screenPoint.x.clamp(0.0, 1.0),
-            screenPoint.y.clamp(0.0, 1.0),
+            screenPoint.x.clamp(
+              -TrajectoryPoint.maximumNormalizedExtent,
+              TrajectoryPoint.maximumNormalizedExtent,
+            ),
+            screenPoint.y.clamp(
+              -TrajectoryPoint.maximumNormalizedExtent,
+              TrajectoryPoint.maximumNormalizedExtent,
+            ),
           ),
         ),
       );
     }
     return points;
+  }
+
+  /// 점 시각: 음수만 0으로 (영상 끝 뒤 시각은 남은 궤적으로 유지)
+  static Duration _toPointTime(double timeSeconds) {
+    final Duration time = Duration(
+      microseconds: (timeSeconds * Duration.microsecondsPerSecond).round(),
+    );
+    return time < Duration.zero ? Duration.zero : time;
   }
 
   static Duration _toDuration(double timeSeconds, Duration videoDuration) {

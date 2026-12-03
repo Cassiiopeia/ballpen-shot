@@ -62,12 +62,12 @@ class EditorExportSheet extends ConsumerWidget {
   static const String completedTitle = '영상이 준비됐어요';
   static const String failedTitle = '영상을 만들지 못했어요';
   static const String cancelledTitle = '영상 저장을 취소했어요';
-  static const String saveToGalleryLabel = '갤러리에 저장';
-  static const String shareLabel = '공유하기';
-  static const String retryLabel = '다시 시도';
+  static const String saveToGalleryLabel = BsLabels.saveToGallery;
+  static const String shareLabel = BsLabels.share;
+  static const String retryLabel = BsLabels.retry;
   static const String cancelConfirmTitle = '영상 저장을 취소할까요?';
-  static const String keepMakingLabel = '계속';
-  static const String cancelExportLabel = '중단';
+  static const String keepMakingLabel = '계속 저장';
+  static const String cancelExportLabel = '저장 취소';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

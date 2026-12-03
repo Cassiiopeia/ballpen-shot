@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/trajectory/domain/followed_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
-import 'package:ballpen_shot/features/trajectory/domain/quadratic_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fold_fitter.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 
 /// 궤적 곡선: 찍은 점 > 하나의 2차 곡선 피팅(모양) + 단조 시각 보간(진행률), 진행률 0..1
@@ -17,7 +19,8 @@ class TrajectoryCurve {
     required List<TrajectoryPoint> keptPoints,
     required this.samples,
     required this.droppedPointCount,
-    QuadraticPath? path,
+    TrajectoryPath? path,
+    this.isPathFollowing = false,
     double startParameter = 0,
     double endParameter = 0,
     MonotoneProgressMap? progressMap,
@@ -29,9 +32,11 @@ class TrajectoryCurve {
 
   /// 찍은 점(시간순) > 곡선. 0개 empty, 1개 표본 1개, 2개 직선
   /// isOutlierRejectionEnabled: 곡선에서 크게 벗어난 점을 모양 계산에서 제외 (자동 감지 점용)
+  /// isPathFollowing: 곡선 피팅 없이 점을 그대로 지남 (땅볼)
   factory TrajectoryCurve.fromPoints(
     List<TrajectoryPoint> points, {
     bool isOutlierRejectionEnabled = false,
+    bool isPathFollowing = false,
   }) {
     final List<TrajectoryPoint> distinctTimePoints = _keepOnePerTime(points);
     if (distinctTimePoints.isEmpty) return empty;
@@ -44,9 +49,11 @@ class TrajectoryCurve {
         droppedPointCount: 0,
       );
     }
-    final TrajectoryShapeFit fit = TrajectoryShapeFitter.fit(<Offset>[
-      for (final TrajectoryPoint point in distinctTimePoints) point.position,
-    ], isOutlierRejectionEnabled: isOutlierRejectionEnabled);
+    if (isPathFollowing) return TrajectoryCurve._following(distinctTimePoints);
+    final TrajectoryShapeFit fit = _fitShape(
+      distinctTimePoints,
+      isOutlierRejectionEnabled,
+    );
     final List<TrajectoryPoint> keptPoints = <TrajectoryPoint>[
       for (final int index in fit.keptIndexes) distinctTimePoints[index],
     ];
@@ -72,6 +79,27 @@ class TrajectoryCurve {
     );
   }
 
+  /// 점(시각이 다른 2개 이상) > 점을 그대로 지나는 경로
+  factory TrajectoryCurve._following(List<TrajectoryPoint> points) {
+    final FollowedPath path = FollowedPath.through(<Offset>[
+      for (final TrajectoryPoint point in points) point.position,
+    ]);
+    return TrajectoryCurve._(
+      keptPoints: List<TrajectoryPoint>.unmodifiable(points),
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < path.samples.length; index++)
+          path.positionAt(index / (path.samples.length - 1)),
+      ]),
+      droppedPointCount: 0,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(<double>[
+        for (final TrajectoryPoint point in points) _toSeconds(point.time),
+      ], path.knotParameters),
+      isPathFollowing: true,
+    );
+  }
+
   static const TrajectoryCurve empty = TrajectoryCurve._(
     keptPoints: <TrajectoryPoint>[],
     samples: <Offset>[],
@@ -93,7 +121,7 @@ class TrajectoryCurve {
 
   // 곡선 모양에 쓴 점 (시각 중복 제거, 이상 점 제외, 시간순)
   final List<TrajectoryPoint> _keptPoints;
-  final QuadraticPath? _path;
+  final TrajectoryPath? _path;
   final double _startParameter;
   final double _endParameter;
   final MonotoneProgressMap? _progressMap;
@@ -103,6 +131,9 @@ class TrajectoryCurve {
 
   // 이상 점으로 제외한 점 수
   final int droppedPointCount;
+
+  // 점을 그대로 지나는 경로 (땅볼)
+  final bool isPathFollowing;
 
   bool get isEmpty => _keptPoints.isEmpty;
 
@@ -168,7 +199,7 @@ class TrajectoryCurve {
 
   /// 진행률 > 곡선 위 정확한 위치 (점 1개면 그 점)
   Offset positionAtProgress(double progress) {
-    final QuadraticPath? path = _path;
+    final TrajectoryPath? path = _path;
     if (path == null) return samples.first;
     return path.positionAt(
       _startParameter + (_endParameter - _startParameter) * progress,
@@ -218,6 +249,25 @@ class TrajectoryCurve {
     );
     final int neededCount = (pathLength / maximumStepLength).ceil() + 1;
     return math.min(math.max(baseCount, neededCount), _maximumSampleCount);
+  }
+
+  /// 점 > 모양 피팅: 자동 감지 점이 정점 뒤 내려오면 접힘 피팅을 먼저 시도, 안 되면 기존 피팅 (#84)
+  static TrajectoryShapeFit _fitShape(
+    List<TrajectoryPoint> points,
+    bool isOutlierRejectionEnabled,
+  ) {
+    final List<Offset> positions = <Offset>[
+      for (final TrajectoryPoint point in points) point.position,
+    ];
+    if (isOutlierRejectionEnabled &&
+        TrajectoryFoldFitter.hasDescentAfterApex(positions)) {
+      final TrajectoryShapeFit? foldFit = TrajectoryFoldFitter.fit(positions);
+      if (foldFit != null) return foldFit;
+    }
+    return TrajectoryShapeFitter.fit(
+      positions,
+      isOutlierRejectionEnabled: isOutlierRejectionEnabled,
+    );
   }
 
   /// 시각 정렬 > 같은 시각 점은 마지막 하나만 (구간 길이 0 방지)

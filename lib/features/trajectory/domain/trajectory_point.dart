@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
-/// 찍은 점: 영상 시각과 정규화 위치(0..1, 영상 기준)
+/// 찍은 점: 영상 시각과 정규화 위치 (영상 기준 0..1, 자동 초안은 화면 밖 값도 허용)
 @immutable
 class TrajectoryPoint {
   const TrajectoryPoint({required this.time, required this.position});
@@ -11,6 +11,9 @@ class TrajectoryPoint {
   static const String _timeMicrosecondsKey = 'timeMicroseconds';
   static const String _horizontalKey = 'x';
   static const String _verticalKey = 'y';
+
+  // 저장·표시를 허용하는 정규화 좌표 한계 (화면 밖으로 이어지는 하강 구간용, 넘으면 깨진 값으로 봄)
+  static const double maximumNormalizedExtent = 10;
 
   final Duration time;
   final Offset position;
@@ -21,7 +24,7 @@ class TrajectoryPoint {
     _verticalKey: position.dy,
   };
 
-  /// JSON > 점 (시각·좌표가 유한한 숫자가 아니면 null, 좌표는 0..1로 제한)
+  /// JSON > 점 (시각·좌표가 유한한 숫자가 아니거나 한계 밖이면 null, 화면 밖 값은 그대로)
   static TrajectoryPoint? fromJson(Object? json) {
     if (json is! Map) return null;
     final Object? timeMicroseconds = json[_timeMicrosecondsKey];
@@ -32,15 +35,14 @@ class TrajectoryPoint {
         vertical is! num ||
         !timeMicroseconds.isFinite ||
         !horizontal.isFinite ||
-        !vertical.isFinite) {
+        !vertical.isFinite ||
+        horizontal.abs() > maximumNormalizedExtent ||
+        vertical.abs() > maximumNormalizedExtent) {
       return null;
     }
     return TrajectoryPoint(
       time: Duration(microseconds: timeMicroseconds.round()),
-      position: Offset(
-        clampDouble(horizontal.toDouble(), 0, 1),
-        clampDouble(vertical.toDouble(), 0, 1),
-      ),
+      position: Offset(horizontal.toDouble(), vertical.toDouble()),
     );
   }
 

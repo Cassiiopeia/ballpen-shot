@@ -56,6 +56,57 @@ const List<List<(int, Offset)>> _shots = <List<(int, Offset)>>[
   ],
 ];
 
+// 곡선 장면 (#78): 정점에서 둥글게 꺾여 내려오는 궤적, 좌우로 휜 궤적
+const List<List<(int, Offset)>> _curvedShots = <List<(int, Offset)>>[
+  // 돔형: 오른쪽 위로 올라 정점에서 둥글게 꺾여 내려옴
+  <(int, Offset)>[
+    (0, Offset(0.30, 0.92)),
+    (400, Offset(0.36, 0.55)),
+    (900, Offset(0.45, 0.30)),
+    (1400, Offset(0.55, 0.22)),
+    (1900, Offset(0.65, 0.30)),
+    (2400, Offset(0.72, 0.50)),
+  ],
+  // 왼쪽으로 크게 휜 궤적 (S자 없이 한 방향)
+  <(int, Offset)>[
+    (0, Offset(0.55, 0.92)),
+    (300, Offset(0.50, 0.62)),
+    (800, Offset(0.38, 0.42)),
+    (1500, Offset(0.24, 0.32)),
+    (2200, Offset(0.12, 0.30)),
+  ],
+  // 오른쪽으로 휘었다가 정점에서 되돌아오는 궤적
+  <(int, Offset)>[
+    (0, Offset(0.40, 0.92)),
+    (300, Offset(0.46, 0.64)),
+    (800, Offset(0.60, 0.44)),
+    (1500, Offset(0.76, 0.33)),
+    (2200, Offset(0.86, 0.34)),
+  ],
+];
+
+// 포물선 장면 (#82): 수직에 가깝게 올라 정점에서 내려오는 궤적, 좌우로 휘며 내려오는 궤적
+const List<List<(int, Offset)>> _apexShots = <List<(int, Offset)>>[
+  <(int, Offset)>[
+    (0, Offset(0.40, 0.90)),
+    (400, Offset(0.43, 0.55)),
+    (900, Offset(0.46, 0.28)),
+    (1400, Offset(0.49, 0.18)),
+    (1900, Offset(0.52, 0.26)),
+    (2400, Offset(0.55, 0.52)),
+    (2800, Offset(0.57, 0.80)),
+  ],
+  <(int, Offset)>[
+    (0, Offset(0.62, 0.90)),
+    (400, Offset(0.55, 0.56)),
+    (900, Offset(0.44, 0.32)),
+    (1400, Offset(0.33, 0.22)),
+    (1900, Offset(0.22, 0.30)),
+    (2400, Offset(0.14, 0.52)),
+    (2800, Offset(0.08, 0.78)),
+  ],
+];
+
 TrajectoryCurve _toCurve(List<(int, Offset)> shotPoints) =>
     TrajectoryCurve.fromPoints(<TrajectoryPoint>[
       for (final (int milliseconds, Offset position) in shotPoints)
@@ -95,11 +146,11 @@ void _paintBackground(Canvas canvas) {
     );
 }
 
-/// 장면 1장 저장: 배경 > 샷 shotCount개 (모두 착지 후 시각)
+/// 장면 1장 저장: 배경 > 샷들 (모두 착지 후 시각)
 Future<void> _renderScene(
   WidgetTester tester,
   String fileName,
-  int shotCount,
+  List<List<(int, Offset)>> shots,
 ) async {
   final style = trajectoryPresets
       .firstWhere((TrajectoryPreset preset) => preset.id == _presetId)
@@ -108,7 +159,7 @@ Future<void> _renderScene(
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder)..scale(_pixelRatio);
   _paintBackground(canvas);
-  for (final shotPoints in _shots.take(shotCount)) {
+  for (final shotPoints in shots) {
     final curve = _toCurve(shotPoints);
     TrajectoryPainter(
       curve: curve,
@@ -133,7 +184,28 @@ Future<void> _renderScene(
 void main() {
   testWidgets('합성 장면: 샷 1개(측정용), 샷 3개 누적을 PNG로 저장', (tester) async {
     Directory(_outputDirectoryPath).createSync(recursive: true);
-    await _renderScene(tester, '${_presetId}_single.png', 1);
-    await _renderScene(tester, '${_presetId}_stacked.png', _shots.length);
+    await _renderScene(
+      tester,
+      '${_presetId}_single.png',
+      _shots.take(1).toList(),
+    );
+    await _renderScene(tester, '${_presetId}_stacked.png', _shots);
+    // 곡선 장면: 궤적별 단독(측정용) + 3개 누적
+    for (var index = 0; index < _curvedShots.length; index++) {
+      await _renderScene(
+        tester,
+        '${_presetId}_curved_$index.png',
+        <List<(int, Offset)>>[_curvedShots[index]],
+      );
+    }
+    await _renderScene(tester, '${_presetId}_curved_stacked.png', _curvedShots);
+    // 포물선 장면 (#82): 궤적별 단독(측정용)
+    for (var index = 0; index < _apexShots.length; index++) {
+      await _renderScene(
+        tester,
+        '${_presetId}_apex_$index.png',
+        <List<(int, Offset)>>[_apexShots[index]],
+      );
+    }
   });
 }

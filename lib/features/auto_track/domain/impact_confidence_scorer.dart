@@ -70,15 +70,17 @@ abstract final class ImpactConfidenceScorer {
         : confidence;
   }
 
-  /// 신뢰도 높은 순 정렬 > 같은 순간의 후보는 하나만
+  /// 기준 정지 공 우선, 그 안에서 신뢰도 높은 순 정렬 > 같은 순간의 후보는 하나만
   static List<ImpactCandidate> rankCandidates(
     List<ImpactCandidate> candidates,
   ) {
     final List<ImpactCandidate> sorted = List<ImpactCandidate>.of(candidates)
-      ..sort(
-        (ImpactCandidate first, ImpactCandidate second) =>
-            second.confidence.compareTo(first.confidence),
-      );
+      ..sort((ImpactCandidate first, ImpactCandidate second) {
+        if (first.isWeakRestBall != second.isWeakRestBall) {
+          return first.isWeakRestBall ? 1 : -1;
+        }
+        return second.confidence.compareTo(first.confidence);
+      });
     final List<ImpactCandidate> distinct = <ImpactCandidate>[];
     for (final ImpactCandidate candidate in sorted) {
       final bool isSameMomentKept = distinct.any(
@@ -93,8 +95,10 @@ abstract final class ImpactConfidenceScorer {
 
   /// 확인된 타구: 영상만으로 확정하는 경로와 타구음이 받쳐 주는 경로 (타구음 없음·불일치는 강등 근거가 아님)
   /// 경로 2개: 발사 궤적(방향 조건 포함) / 궤적 없이 갑자기 사라짐 + 시각이 맞는 타구음
+  /// 약한 근거의 정지 공은 두 경로 모두 제외
   static bool isConfirmedShot(ImpactCandidate candidate) =>
-      isLaunchConfirmed(candidate) || isMovedConfirmedBySound(candidate);
+      !candidate.isWeakRestBall &&
+      (isLaunchConfirmed(candidate) || isMovedConfirmedBySound(candidate));
 
   /// 영상 경로: 발사 궤적 + 건전성 통과 + 발사 방향 사전 조건 통과
   static bool isLaunchConfirmed(ImpactCandidate candidate) =>

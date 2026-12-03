@@ -1,13 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
-import '../tokens/bs_glass.dart';
+import '../tokens/bs_glow.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 알약 버튼: 주 버튼은 강조색 채움, 삭제 버튼은 경고색 채움, 보조 버튼은 유리색 + 테두리
+/// 버튼: 주=흰 바탕 검은 글자 + glow, 보조=1px 선 투명, 위험=붉은 글자
+/// 글자만 보이는 버튼(isTextOnly)은 대화상자의 되돌리기·위험 동작용
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
@@ -17,7 +18,9 @@ class BsPillButton extends StatelessWidget {
     this.isPrimary = false,
     this.isDestructive = false,
     this.isCompact = false,
+    this.isDense = false,
     this.isExpanded = false,
+    this.isTextOnly = false,
   });
 
   final String label;
@@ -25,24 +28,23 @@ class BsPillButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isPrimary;
   final bool isDestructive;
-  // 낮은 높이 + 작은 글자 (위 줄, 머리 줄용)
+  // 낮은 높이 + 작은 글자 + 알약 모양 (위 줄, 머리 줄용)
   final bool isCompact;
-  // 부모 폭을 가득 채움 (대화상자 하단 버튼 쌍)
+  // 가로 여백을 줄임 (한 줄에 버튼이 여럿일 때, isCompact와 함께 씀)
+  final bool isDense;
+  // 부모 폭을 가득 채움 (대화상자 하단 버튼)
   final bool isExpanded;
+  // 채움·선 없이 글자만 (isPrimary와 함께 쓰지 않음)
+  final bool isTextOnly;
 
   @override
   Widget build(BuildContext context) {
     final IconData? icon = this.icon;
-    final bool isFilled = isPrimary || isDestructive;
-    final Color foreground = isDestructive
-        ? BsColors.onDanger
-        : (isPrimary ? BsColors.onAccent : BsColors.textPrimary);
-    final Color fill = isDestructive
-        ? BsColors.danger
-        : (isPrimary ? BsColors.accent : BsGlassStyle.dark.fillBottomColor);
+    final Color foreground = _foregroundColor();
     final TextStyle labelStyle = isCompact
         ? BsTypography.label
         : BsTypography.body;
+    final bool isOutlined = !isPrimary && !isTextOnly;
     return BsPressable(
       semanticLabel: label,
       onPressed: onPressed,
@@ -50,16 +52,17 @@ class BsPillButton extends StatelessWidget {
         height: isCompact
             ? BsSizes.compactPillHeight
             : BsSizes.pillButtonHeight,
-        padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? BsSpacing.lg : BsSpacing.xl,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: _horizontalPadding()),
         decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(BsRadius.pill),
+          color: isPrimary ? BsColors.accent : BsColors.transparent,
+          borderRadius: BorderRadius.circular(
+            isCompact ? BsRadius.pill : BsRadius.md,
+          ),
           border: Border.all(
-            color: isFilled ? BsColors.transparent : BsColors.glassBorder,
+            color: isOutlined ? BsColors.separatorLine : BsColors.transparent,
             width: BsSizes.borderWidth,
           ),
+          boxShadow: isPrimary ? BsGlow.primaryButton : const <BoxShadow>[],
         ),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
@@ -69,17 +72,32 @@ class BsPillButton extends StatelessWidget {
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
               SizedBox(width: isCompact ? BsSpacing.xs : BsSpacing.sm),
             ],
-            Text(
-              label,
-              maxLines: 1,
-              style: labelStyle.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w600,
+            // 폭이 모자라면 글자를 줄임표로 줄임
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  double _horizontalPadding() {
+    if (!isCompact) return BsSpacing.xl;
+    return isDense ? BsSpacing.md : BsSpacing.lg;
+  }
+
+  Color _foregroundColor() {
+    if (isDestructive) return BsColors.danger;
+    if (isPrimary) return BsColors.onAccent;
+    return isTextOnly ? BsColors.textSecondary : BsColors.textPrimary;
   }
 }

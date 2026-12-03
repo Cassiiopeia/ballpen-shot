@@ -1,3 +1,4 @@
+# projectops#1341 임시 수정
 # ===================================================================
 # Flutter Android Play Store internal testing deploy workflow
 # ===================================================================
@@ -193,11 +194,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
 
       - name: Pull latest changes
-        run: git pull origin main
+        run: git pull origin ${{ github.ref_name }}
 
       # Preflight (#666) — check in advance that the Fastfile the deploy job copies exists in the repo
       - name: Preflight check of Fastfile.playstore
@@ -274,35 +275,19 @@ jobs:
       - name: Generate release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
-
-          if [ -f "CHANGELOG.json" ]; then
-            echo "📄 Extracting v$VERSION release notes from CHANGELOG.json..."
-            # Generate CHANGELOG.md
-            python3 ./.github/scripts/changelog_manager.py generate-md
-
-            # Extract release notes with changelog_manager.py export
-            python3 ./.github/scripts/changelog_manager.py export --version $VERSION --output final_release_notes.txt
-
-            if [ -s final_release_notes.txt ]; then
-              echo "✅ Release notes extracted"
-              echo "📋 Extracted release notes:"
-              echo "----------------------------------------"
-              cat final_release_notes.txt
-              echo "----------------------------------------"
-              echo "RELEASE_NOTES_FOUND=true" >> $GITHUB_ENV
-            else
-              echo "❌ Could not extract release notes"
-              echo "RELEASE_NOTES_FOUND=false" >> $GITHUB_ENV
-              # This text goes into the ko-KR store release notes, so it follows the store language, not the repo language (#769)
-              echo "v$VERSION 업데이트" > final_release_notes.txt
-            fi
-          else
-            echo "⚠️ No CHANGELOG.json file. Using the default release notes."
-            echo "RELEASE_NOTES_FOUND=false" >> $GITHUB_ENV
-            echo "v$VERSION 업데이트" > final_release_notes.txt
-          fi
+          # 스토어(ko-KR) 노출 문구라 저장소 언어가 아닌 스토어 언어 고정 (#769)
+          DEFAULT_NOTES="v$VERSION 업데이트"
+          # CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구 순, 대체되면 ::warning:: (#92)
+          python3 ./.github/scripts/deploy_release_notes.py resolve --version "$VERSION" \
+            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES"
+          echo "📋 Release notes:"
+          echo "----------------------------------------"
+          cat final_release_notes.txt
+          echo "----------------------------------------"
 
       # Upload release notes as an artifact
       - name: Upload release notes
@@ -337,11 +322,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
 
       - name: Pull latest changes
-        run: git pull origin main
+        run: git pull origin ${{ github.ref_name }}
 
       # Download project files
       - name: Download project files
@@ -683,7 +668,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
 
       # Set up the Service Account JSON

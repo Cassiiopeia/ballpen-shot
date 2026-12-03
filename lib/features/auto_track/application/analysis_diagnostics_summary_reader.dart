@@ -9,6 +9,7 @@ class AnalysisCandidateDiagnostics {
   const AnalysisCandidateDiagnostics({
     this.timeLabel,
     this.kindName,
+    this.shapeName,
     this.confidenceLabel,
     this.clickScoreLabel,
     this.sanityLabel,
@@ -19,6 +20,8 @@ class AnalysisCandidateDiagnostics {
   final String? timeLabel;
   // ImpactCandidateKind 이름: ballLaunch, ballMoved
   final String? kindName;
+  // ShotShape 이름: highFlight, lowLiner, ground, none
+  final String? shapeName;
   // "0.82"
   final String? confidenceLabel;
   // 타구음 점수 "0.71"
@@ -121,6 +124,7 @@ abstract final class AnalysisDiagnosticsSummaryReader {
     return AnalysisCandidateDiagnostics(
       timeLabel: scoreByKey['t'],
       kindName: scoreByKey['kind'],
+      shapeName: scoreByKey['shape'],
       confidenceLabel: scoreByKey['confidence'],
       clickScoreLabel: scoreByKey['click'],
       sanityLabel: sanityLabel,

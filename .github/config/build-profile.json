@@ -1,0 +1,24 @@
+{
+  "_description": "Build profiles (#89). Only test builds (Android test APK, iOS test TestFlight) turn the developer tools on. release is checked at deploy so store builds never ship with them.",
+  "_keys": {
+    "dev_keys": "Dev-only runtime keys. This app has no .env runtime keys, so none.",
+    "secret_keys": "Keys that stop a release build just by having a value (none).",
+    "profiles": "test = APP_FLAVOR=dev + APP_SHOW_DEV_TOOLS=true (AppBuildFlavor reads both as compile-time constants), release = nothing on."
+  },
+
+  "dev_keys": [],
+  "secret_keys": [],
+  "profiles": {
+    "test": {
+      "env": {},
+      "dart_define": {
+        "APP_FLAVOR": "dev",
+        "APP_SHOW_DEV_TOOLS": "true"
+      }
+    },
+    "release": {
+      "env": {},
+      "dart_define": {}
+    }
+  }
+}

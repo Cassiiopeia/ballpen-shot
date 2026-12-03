@@ -119,6 +119,10 @@ class TrajectoryPainter extends CustomPainter {
 
     final strokeWidthPixels =
         style.thickness * size.width / _referenceWidthPixels;
+    // 화면 밖 구간은 잘라 냄 (선 굵기·지면 페이드 그림이 영역 밖으로 번지지 않게)
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
     _visiblePath.update(
       curve: curve,
       size: size,
@@ -132,6 +136,7 @@ class TrajectoryPainter extends CustomPainter {
       opacity: opacity,
       streakLengthPixels: streakLengthPixels,
     );
+    canvas.restore();
   }
 
   /// 영상 시각 > 속도 잔상 길이: 머리의 화면상 속도에 비례, 정지 중이면 0

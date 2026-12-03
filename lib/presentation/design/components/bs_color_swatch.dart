@@ -1,11 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
+import '../tokens/bs_glow.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import 'bs_pressable.dart';
 
-/// 색 견본: 원형, 선택 시 흰 테두리 링이 벌어지는 애니메이션
+/// 색 견본: 원형, 선택 시 흰 링이 벌어지고 약한 glow
 class BsColorSwatch extends StatelessWidget {
   const BsColorSwatch({
     super.key,
@@ -41,13 +42,14 @@ class BsColorSwatch extends StatelessWidget {
             color: isSelected ? BsColors.selectionRing : BsColors.transparent,
             width: _ringWidth,
           ),
+          boxShadow: isSelected ? BsGlow.selectionRing : const <BoxShadow>[],
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
             border: Border.all(
-              color: BsColors.glassBorder,
+              color: BsColors.separatorLine,
               width: BsSizes.borderWidth,
             ),
           ),

@@ -7,7 +7,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
-/// 자동 감지 상태 알약: 분석 중(단계·진행률·취소), 자동 궤적 적용, 후보로 궤적 만들기, 결과 알림
+/// 자동 감지 상태 알약: 분석 중(단계·진행률·취소), 자동 궤적 적용, 결과 알림 (후보로 궤적 만들기는 재생 탭 아래 한 줄)
 class AutoTrackStatusPill extends StatelessWidget {
   const AutoTrackStatusPill({
     super.key,
@@ -15,19 +15,14 @@ class AutoTrackStatusPill extends StatelessWidget {
     required this.onCancelPressed,
     required this.onApplyPressed,
     required this.onDismissPressed,
-    required this.onCreateFromPossiblePressed,
-    required this.onPossibleDismissPressed,
   });
 
   final AutoTrackState state;
   final VoidCallback onCancelPressed;
   final VoidCallback onApplyPressed;
   final VoidCallback onDismissPressed;
-  final VoidCallback onCreateFromPossiblePressed;
-  final VoidCallback onPossibleDismissPressed;
 
   static const String _applyLabel = '자동 궤적 적용';
-  static const String _createLabel = '궤적 만들기';
   static const String _notFoundLabel = '임팩트를 찾지 못했어요';
   static const String _failedLabel = '영상을 분석하지 못했어요';
 
@@ -47,7 +42,7 @@ class AutoTrackStatusPill extends StatelessWidget {
     );
   }
 
-  /// 표시할 알약 (없으면 null). 우선순위: 분석 중 > 적용 대기 > 선택한 후보 > 알림
+  /// 표시할 알약 (없으면 null). 우선순위: 분석 중 > 적용 대기 > 알림
   Widget? _buildPill() {
     if (state.status == AutoTrackStatus.analyzing) {
       return BsStatusPill(
@@ -67,15 +62,6 @@ class AutoTrackStatusPill extends StatelessWidget {
         icon: Icons.auto_awesome_rounded,
         onPressed: onApplyPressed,
         onClosePressed: onDismissPressed,
-      );
-    }
-    if (state.selectedPossible != null) {
-      return BsStatusPill(
-        key: const ValueKey<String>('create'),
-        label: _createLabel,
-        icon: Icons.add_rounded,
-        onPressed: onCreateFromPossiblePressed,
-        onClosePressed: onPossibleDismissPressed,
       );
     }
     return switch (state.notice) {

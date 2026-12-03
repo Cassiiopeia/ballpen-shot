@@ -14,7 +14,7 @@ enum TrajectoryLineEnd { round, tapered }
 /// 효과 세기: off 끔, soft 약하게, strong 강하게
 enum TrajectoryEffectLevel { off, soft, strong }
 
-/// 궤적 스타일: 색, 굵기, 질감, 꼬리, 선 끝, 효과, 원근, 잔상, 지면 페이드, 가장자리
+/// 궤적 스타일: 색, 굵기, 질감, 꼬리, 선 끝, 효과, 원근, 잔상, 지면 페이드, 가장자리, 정점 색
 @immutable
 class TrajectoryStyle {
   const TrajectoryStyle({
@@ -32,12 +32,16 @@ class TrajectoryStyle {
     this.hasBallMarker = false,
     this.isGroundFadeEnabled = true,
     this.hasEdge = false,
+    this.peakColor,
   });
 
   // 굵기 범위와 기본값 (기준 폭 390에서의 논리 픽셀)
   static const double minimumThickness = 2;
   static const double maximumThickness = 14;
   static const double defaultThickness = 5;
+
+  // 정점 색 전환 높이: 출발점 > 정점 높이 중 이 비율에 처음 도달하는 지점
+  static const double peakColorStartHeightRatio = 0.75;
 
   static const TrajectoryStyle fallback = TrajectoryStyle(
     color: Color.from(alpha: 1, red: 1, green: 1, blue: 1),
@@ -58,6 +62,7 @@ class TrajectoryStyle {
   static const String _hasBallMarkerKey = 'hasBallMarker';
   static const String _isGroundFadeEnabledKey = 'isGroundFadeEnabled';
   static const String _hasEdgeKey = 'hasEdge';
+  static const String _peakColorKey = 'peakColor';
 
   final Color color;
 
@@ -84,6 +89,9 @@ class TrajectoryStyle {
   // 가장자리: 본선 둘레의 얇은 어두운 테두리 (볼펜 질감)
   final bool hasEdge;
 
+  // 높이 기준 2색: null 꺼짐, 값이 있으면 정점 높이 75% 도달 전 color > 이후 peakColor (굵기 일정)
+  final Color? peakColor;
+
   /// 일부 값만 바꾼 사본 (gradientEndColor는 `() => null`로 단색 복원)
   TrajectoryStyle copyWith({
     Color? color,
@@ -100,6 +108,7 @@ class TrajectoryStyle {
     bool? hasBallMarker,
     bool? isGroundFadeEnabled,
     bool? hasEdge,
+    Color? Function()? peakColor,
   }) {
     return TrajectoryStyle(
       color: color ?? this.color,
@@ -118,6 +127,7 @@ class TrajectoryStyle {
       hasBallMarker: hasBallMarker ?? this.hasBallMarker,
       isGroundFadeEnabled: isGroundFadeEnabled ?? this.isGroundFadeEnabled,
       hasEdge: hasEdge ?? this.hasEdge,
+      peakColor: peakColor == null ? this.peakColor : peakColor(),
     );
   }
 
@@ -137,10 +147,12 @@ class TrajectoryStyle {
     _hasBallMarkerKey: hasBallMarker,
     _isGroundFadeEnabledKey: isGroundFadeEnabled,
     _hasEdgeKey: hasEdge,
+    _peakColorKey: peakColor?.toARGB32(),
   };
 
   /// JSON > 스타일 (모르는 enum 이름·빠진 값·형이 다른 값은 fallback 값)
   /// 지면 페이드·가장자리가 없는 옛 저장본: 지면 페이드 켬, 가장자리 끔
+  /// 정점 색이 없는 옛 저장본: 2색 꺼짐
   factory TrajectoryStyle.fromJson(Object? json) {
     if (json is! Map) return fallback;
     final Object? colorValue = json[_colorKey];
@@ -150,6 +162,7 @@ class TrajectoryStyle {
     final Object? hasBallMarkerValue = json[_hasBallMarkerKey];
     final Object? isGroundFadeEnabledValue = json[_isGroundFadeEnabledKey];
     final Object? hasEdgeValue = json[_hasEdgeKey];
+    final Object? peakColorValue = json[_peakColorKey];
     return TrajectoryStyle(
       color: colorValue is int ? Color(colorValue) : fallback.color,
       gradientEndColor: gradientEndColorValue is int
@@ -203,6 +216,7 @@ class TrajectoryStyle {
           ? isGroundFadeEnabledValue
           : fallback.isGroundFadeEnabled,
       hasEdge: hasEdgeValue is bool ? hasEdgeValue : fallback.hasEdge,
+      peakColor: peakColorValue is int ? Color(peakColorValue) : null,
     );
   }
 
@@ -235,7 +249,8 @@ class TrajectoryStyle {
           other.isFadeOutEnabled == isFadeOutEnabled &&
           other.hasBallMarker == hasBallMarker &&
           other.isGroundFadeEnabled == isGroundFadeEnabled &&
-          other.hasEdge == hasEdge;
+          other.hasEdge == hasEdge &&
+          other.peakColor == peakColor;
 
   @override
   int get hashCode => Object.hash(
@@ -253,5 +268,6 @@ class TrajectoryStyle {
     hasBallMarker,
     isGroundFadeEnabled,
     hasEdge,
+    peakColor,
   );
 }

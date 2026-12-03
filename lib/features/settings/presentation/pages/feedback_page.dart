@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 의견 보내기 화면: 의견 입력 + "진단 정보와 함께 보내기"(기본 켜짐) + 보낼 내용 미리보기 + 메일 보내기·복사
 /// 메일 앱이 없거나 수신 주소가 없으면 같은 본문을 복사
@@ -25,7 +26,7 @@ class FeedbackPage extends ConsumerStatefulWidget {
 }
 
 class _FeedbackPageState extends ConsumerState<FeedbackPage> {
-  static const String _title = '의견 보내기';
+  static const String _title = BsLabels.sendFeedback;
   static const String _sendLabel = '메일 보내기';
   static const String _copyLabel = '내용 복사';
   static const String _copiedMessage = '내용을 복사했어요.';

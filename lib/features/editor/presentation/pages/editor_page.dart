@@ -40,7 +40,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
   static const String _closeConfirmTitle = '편집을 닫을까요?';
   static const String _keepEditingLabel = '계속 편집';
   static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
-  static const String _retrySaveLabel = '다시 시도';
+  static const String _retrySaveLabel = BsLabels.retry;
 
   late final VideoEditorPlayback _playback;
   bool _isSavingShot = false;

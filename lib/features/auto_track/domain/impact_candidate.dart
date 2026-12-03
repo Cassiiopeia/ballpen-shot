@@ -1,4 +1,6 @@
+import 'flight_trace.dart';
 import 'launch_condition_estimator.dart';
+import 'shot_shape.dart';
 import 'trajectory_sanity_checker.dart';
 
 /// 후보 종류: ballLaunch 공 발사 확인, ballMoved 공이 사라지기만 함
@@ -30,6 +32,9 @@ class ImpactCandidate {
     this.clubCategory,
     this.trajectorySanity,
     this.launchRejectionReason,
+    this.flightTrace,
+    this.isWeakRestBall = false,
+    this.shotShape,
   });
 
   final double timeSeconds;
@@ -40,7 +45,7 @@ class ImpactCandidate {
   final double? ballX;
   final double? ballY;
   final List<TimedScreenPoint> trackPoints;
-  // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실)
+  // 비어 있으면 초안 없음 (궤적 4점 미만 또는 슬로모션 판별 불확실), 추적 점에 다시 맞췄으면 그 결과
   final List<TimedScreenPoint> draftPoints;
   final bool isSlowMotionSuspected;
   // 영상에 의미 있는 타구음 후보가 있었는지 (기록용, 판정 조건 아님)
@@ -56,4 +61,10 @@ class ImpactCandidate {
   final TrajectorySanityReport? trajectorySanity;
   // 궤적이 있어도 발사로 보지 않은 사유 (없으면 null)
   final String? launchRejectionReason;
+  // 끝까지 추적한 기록 (연결 점이 모자라 추적하지 않았으면 null)
+  final FlightTrace? flightTrace;
+  // 약한 근거의 정지 공에서 나온 후보 (확정하지 않음)
+  final bool isWeakRestBall;
+  // 타구 모양 분류 (발사가 아니면 null)
+  final ShotShape? shotShape;
 }

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
@@ -122,7 +123,7 @@ void main() {
 
     await tester.tap(find.text('720p'));
     await tester.tap(find.text('0.5배'));
-    await tester.tap(find.text('공유'));
+    await tester.tap(find.text(BsLabels.share));
     await tester.pump();
 
     expect(find.textContaining('720p · 궤적 입힌 영상'), findsOneWidget);

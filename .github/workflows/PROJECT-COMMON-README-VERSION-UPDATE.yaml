@@ -1,3 +1,4 @@
+# projectops#1341 임시 수정
 # ===================================================================
 # PROJECT-COMMON-README-VERSION-UPDATE.yaml
 # README version auto-update workflow
@@ -48,7 +49,7 @@ env:
 
 on:
   push:
-    branches: ["main"]
+    branches: ["deploy"]  # 배포 단위로만 README 버전 갱신
   # A release without a PAT fires no push trigger (#551), so the release workflow wakes this directly.
   workflow_dispatch:
 
@@ -66,7 +67,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
-          ref: ${{ github.event.repository.default_branch || 'main' }}
+          ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치
 
       - name: Configure Git
         run: |
@@ -261,7 +262,7 @@ jobs:
 
       - name: Commit and push changes
         run: |
-          DEFAULT_BRANCH="${{ github.event.repository.default_branch || 'main' }}"
+          DEFAULT_BRANCH="${{ github.ref_name }}"  # 변수명은 원본 유지, 값은 트리거된 deploy 브랜치
           # Without README.md, git add dies with a pathspec error (128) (#726)
           if [ -f README.md ]; then git add README.md; fi
 

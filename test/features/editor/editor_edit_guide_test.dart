@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_traject
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +32,10 @@ void main() {
     final FakeEditorPlayback playback = await pumpEditorLayout(tester);
     await tester.tapAt(findViewportPosition(tester, const Offset(0.2, 0.7)));
     playback.positionNotifier.value = const Duration(seconds: 1);
-    await tester.tapAt(findViewportPosition(tester, const Offset(0.5, 0.4)));
+    // 타구가 선택된 뒤에는 빈 곳 오래 누르기로 점 추가
+    await tester.longPressAt(
+      findViewportPosition(tester, const Offset(0.5, 0.4)),
+    );
     await tester.pumpAndSettle();
     expect(readEditorState(tester).points, hasLength(2));
 
@@ -50,22 +54,38 @@ void main() {
         ),
     );
     // 손잡이: 어두운 외곽선 고리·점 > 밝은 고리(채움 없음) > 작은 가운데 점
-    final bool isFirstPointSelected =
-        readEditorState(tester).selectedPointIndex == 0;
-    final Color firstRingColor = isFirstPointSelected
-        ? BsColors.accent
-        : BsColors.selectionRing;
+    // 선택하지 않은 점(처음 점)은 흐린 고리, 선택한 점(마지막으로 찍은 점)은 더 큰 고리 + 진한 흰색
+    expect(readEditorState(tester).selectedPointIndex, 1);
     expect(
       handles,
       paints
         ..circle(color: BsColors.handleOutline, style: PaintingStyle.stroke)
         ..circle(color: BsColors.handleOutline, style: PaintingStyle.fill)
         ..circle(
-          color: firstRingColor,
+          color: BsColors.handleRingDim,
           style: PaintingStyle.stroke,
           radius: BsSizes.handleRadius,
         )
-        ..circle(color: firstRingColor, radius: BsSizes.handleCenterDotRadius),
+        ..circle(
+          color: BsColors.handleRingDim,
+          radius: BsSizes.handleCenterDotRadius,
+        )
+        ..circle(
+          color: BsGlow.handleColor,
+          style: PaintingStyle.stroke,
+          radius: BsSizes.selectedHandleRadius,
+        )
+        ..circle(color: BsColors.handleOutline, style: PaintingStyle.stroke)
+        ..circle(color: BsColors.handleOutline, style: PaintingStyle.fill)
+        ..circle(
+          color: BsColors.accent,
+          style: PaintingStyle.stroke,
+          radius: BsSizes.selectedHandleRadius,
+        )
+        ..circle(
+          color: BsColors.accent,
+          radius: BsSizes.selectedHandleCenterDotRadius,
+        ),
     );
 
     playback.isPlayingNotifier.value = true;

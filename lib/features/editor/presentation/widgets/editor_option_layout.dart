@@ -1,0 +1,81 @@
+import 'package:flutter/widgets.dart';
+
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+
+/// 옵션 패널 공통 틀: 좌우 가장자리 여백, 내용이 패널 높이를 넘으면 세로 스크롤
+class EditorOptionPanelScroll extends StatelessWidget {
+  const EditorOptionPanelScroll({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BsSpacing.screenEdge,
+        vertical: BsSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final (int childIndex, Widget child) in children.indexed) ...[
+            if (childIndex > 0) const SizedBox(height: BsSpacing.sm),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 옵션 한 칸: 작은 회색 이름 > 고르는 조작
+class EditorOptionField extends StatelessWidget {
+  const EditorOptionField({
+    super.key,
+    required this.label,
+    required this.child,
+  });
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          label,
+          maxLines: 1,
+          style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+        ),
+        const SizedBox(height: BsSpacing.xs),
+        child,
+      ],
+    );
+  }
+}
+
+/// 두 칸 한 줄: 같은 폭으로 나눔 (오른쪽이 없으면 왼쪽만 절반 폭)
+class EditorOptionPair extends StatelessWidget {
+  const EditorOptionPair({super.key, required this.first, this.second});
+
+  final Widget first;
+  final Widget? second;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget? second = this.second;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        Expanded(child: first),
+        const SizedBox(width: BsSpacing.md),
+        Expanded(child: second ?? const SizedBox.shrink()),
+      ],
+    );
+  }
+}

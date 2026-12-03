@@ -6,10 +6,11 @@ import '../../trajectory/domain/trajectory_curve.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 
-/// 편집 도구: 오른쪽 도구 줄 순서와 동일
-enum EditorTool { preset, color, line, effect, video }
+/// 편집 탭: 영상 아래 탭 줄 순서와 동일
+/// playback 재생·점 편집·속도, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, video 반전·전체 궤적·자동 분석·저장
+enum EditorTab { playback, preset, color, effect, video }
 
-/// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 선택 도구, 재생 옵션
+/// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 선택 탭, 재생 옵션
 /// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일은 모든 타구가 공유
 @immutable
 class EditorState {
@@ -18,7 +19,7 @@ class EditorState {
     this.selectedFlightIndex,
     this.style = TrajectoryStyle.fallback,
     this.selectedPresetId,
-    this.selectedTool = EditorTool.preset,
+    this.selectedTab = EditorTab.playback,
     this.selectedPointIndex,
     this.isMirrored = false,
     this.isFullPathVisible = false,
@@ -48,8 +49,7 @@ class EditorState {
   /// 스타일을 직접 바꾸면 null
   final String? selectedPresetId;
 
-  /// null이면 옵션 띠 닫힘
-  final EditorTool? selectedTool;
+  final EditorTab selectedTab;
 
   /// 선택한 타구 안의 점 위치
   final int? selectedPointIndex;
@@ -104,7 +104,7 @@ class EditorState {
     int? Function()? selectedFlightIndex,
     TrajectoryStyle? style,
     String? Function()? selectedPresetId,
-    EditorTool? Function()? selectedTool,
+    EditorTab? selectedTab,
     int? Function()? selectedPointIndex,
     bool? isMirrored,
     bool? isFullPathVisible,
@@ -121,7 +121,7 @@ class EditorState {
       selectedPresetId: selectedPresetId != null
           ? selectedPresetId()
           : this.selectedPresetId,
-      selectedTool: selectedTool != null ? selectedTool() : this.selectedTool,
+      selectedTab: selectedTab ?? this.selectedTab,
       selectedPointIndex: selectedPointIndex != null
           ? selectedPointIndex()
           : this.selectedPointIndex,

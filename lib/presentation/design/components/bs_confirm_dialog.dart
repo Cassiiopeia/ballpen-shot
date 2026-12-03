@@ -2,10 +2,11 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_motion.dart';
+import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_fade_scale_route.dart';
-import 'bs_glass_panel.dart';
+import 'bs_panel.dart';
 import 'bs_pill_button.dart';
 
 /// 확인 대화상자 표시: 확인 true, 취소·바깥 탭 false
@@ -35,8 +36,8 @@ Future<bool> showBsConfirmDialog({
   return isConfirmed ?? false;
 }
 
-/// 확인 대화상자: 유리 패널 안 제목 + 선택 본문 한 줄 + 취소·확인 버튼 쌍
-/// 강조는 한 버튼만: 위험 동작(닫기·삭제)은 확인이 경고색, 아니면 확인이 강조색
+/// 확인 대화상자: 단색 패널 안 제목 + 선택 본문 + 위아래 버튼 둘
+/// 눈에 띄는 버튼은 하나: 위험 동작은 취소가 주 버튼, 확인은 붉은 글자만 / 아니면 확인이 주 버튼, 취소는 회색 글자
 class BsConfirmDialog extends StatelessWidget {
   const BsConfirmDialog({
     super.key,
@@ -66,7 +67,8 @@ class BsConfirmDialog extends StatelessWidget {
               namesRoute: true,
               explicitChildNodes: true,
               label: title,
-              child: BsGlassPanel(
+              child: BsPanel(
+                radius: BsRadius.dialog,
                 padding: const EdgeInsets.all(BsSpacing.xl),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -103,7 +105,8 @@ class BsConfirmDialog extends StatelessWidget {
   }
 }
 
-/// 대화상자 버튼 줄: 취소(false 반환)와 확인(true 반환), 파괴적이면 확인을 위험 색으로
+/// 대화상자 버튼 줄(위아래): 취소(false 반환)와 확인(true 반환), 주 버튼은 하나
+/// 위험 동작이면 취소가 위 주 버튼, 확인은 아래 붉은 글자
 class _ConfirmDialogButtons extends StatelessWidget {
   const _ConfirmDialogButtons({
     required this.cancelLabel,
@@ -117,25 +120,27 @@ class _ConfirmDialogButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final Widget cancelButton = BsPillButton(
+      label: cancelLabel,
+      isExpanded: true,
+      isPrimary: isDestructive,
+      isTextOnly: !isDestructive,
+      onPressed: () => Navigator.of(context).pop(false),
+    );
+    final Widget confirmButton = BsPillButton(
+      label: confirmLabel,
+      isExpanded: true,
+      isPrimary: !isDestructive,
+      isDestructive: isDestructive,
+      isTextOnly: isDestructive,
+      onPressed: () => Navigator.of(context).pop(true),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Expanded(
-          child: BsPillButton(
-            label: cancelLabel,
-            isExpanded: true,
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ),
-        const SizedBox(width: BsSpacing.sm),
-        Expanded(
-          child: BsPillButton(
-            label: confirmLabel,
-            isExpanded: true,
-            isPrimary: !isDestructive,
-            isDestructive: isDestructive,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ),
+        isDestructive ? cancelButton : confirmButton,
+        const SizedBox(height: BsSpacing.sm),
+        isDestructive ? confirmButton : cancelButton,
       ],
     );
   }

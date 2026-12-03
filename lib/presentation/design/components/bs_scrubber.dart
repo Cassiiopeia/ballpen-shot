@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
+import 'bs_glow_pulse.dart';
 import 'bs_scrubber_painter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
@@ -20,12 +22,14 @@ class BsScrubber extends StatefulWidget {
     this.onChangeEnd,
     this.markers = const <double>[],
     this.emphasisMarkers = const <double>[],
+    this.emphasisLabels = const <String>[],
     this.selectedEmphasisIndex,
     this.onEmphasisMarkerPressed,
     this.hintMarkers = const <double>[],
     this.selectedHintIndex,
     this.onHintMarkerPressed,
     this.semanticLabel = '재생 위치',
+    this.height = BsSizes.touchTarget,
   });
 
   // 현재 위치 (0..1)
@@ -37,6 +41,8 @@ class BsScrubber extends StatefulWidget {
   final List<double> markers;
   // 강조할 지점들 (0..1, 세로 줄. 예: 타구별 임팩트 시각)과 그중 선택된 것
   final List<double> emphasisMarkers;
+  // 강조 눈금 옆에 붙일 번호 (emphasisMarkers와 같은 순서)
+  final List<String> emphasisLabels;
   final int? selectedEmphasisIndex;
   final ValueChanged<int>? onEmphasisMarkerPressed;
   // 덜 확실한 지점들 (0..1, 빈 고리. 예: 임팩트 후보)과 그중 선택된 것
@@ -44,6 +50,8 @@ class BsScrubber extends StatefulWidget {
   final int? selectedHintIndex;
   final ValueChanged<int>? onHintMarkerPressed;
   final String semanticLabel;
+  // 터치 영역 높이 (눈금자 아래처럼 좁게 쓸 때 줄임)
+  final double height;
 
   @override
   State<BsScrubber> createState() => _BsScrubberState();
@@ -170,19 +178,35 @@ class _BsScrubberState extends State<BsScrubber>
         onHorizontalDragUpdate: _onDragUpdate,
         onHorizontalDragEnd: (_) => _onDragFinished(),
         onHorizontalDragCancel: _onDragFinished,
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: const Size(double.infinity, BsSizes.touchTarget),
-            painter: BsScrubberPainter(
-              value: clampedValue,
-              markers: widget.markers,
-              emphasisMarkers: widget.emphasisMarkers,
-              selectedEmphasisIndex: widget.selectedEmphasisIndex,
-              hintMarkers: widget.hintMarkers,
-              selectedHintIndex: widget.selectedHintIndex,
-              dragEmphasis: _dragEmphasis,
-            ),
-          ),
+        child: BsGlowPulse(
+          period: BsMotion.markerPulsePeriod,
+          isActive:
+              widget.selectedEmphasisIndex != null ||
+              widget.selectedHintIndex != null,
+          builder: (BuildContext context, Animation<double> pulse) {
+            // 그림은 height 그대로, 누르는 영역은 최소 터치 크기까지 확보
+            return SizedBox(
+              height: math.max(widget.height, BsSizes.touchTarget),
+              child: Center(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    size: Size(double.infinity, widget.height),
+                    painter: BsScrubberPainter(
+                      value: clampedValue,
+                      markers: widget.markers,
+                      emphasisMarkers: widget.emphasisMarkers,
+                      emphasisLabels: widget.emphasisLabels,
+                      selectedEmphasisIndex: widget.selectedEmphasisIndex,
+                      hintMarkers: widget.hintMarkers,
+                      selectedHintIndex: widget.selectedHintIndex,
+                      dragEmphasis: _dragEmphasis,
+                      pulse: pulse,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

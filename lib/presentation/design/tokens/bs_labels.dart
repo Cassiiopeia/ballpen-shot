@@ -7,4 +7,13 @@ abstract final class BsLabels {
   static const String saveVideo = '영상 저장';
   // 분석 중인 영상을 멈추는 버튼
   static const String cancelAnalysis = '분석 취소';
+  // 같은 동작을 다시 하는 버튼 (편집 저장 실패 확인, 영상 저장 실패·취소 화면)
+  static const String retry = '다시 시도';
+  // 설정 행 이름과 의견 화면 제목
+  static const String sendFeedback = '의견 보내기';
+  // 직전 편집 취소 (편집 화면 위 줄, 삭제 알림)
+  static const String undo = '되돌리기';
+  // 저장한 영상 전달 방법 (저장 후 동작 선택지, 완료 화면 버튼)
+  static const String saveToGallery = '갤러리에 저장';
+  static const String share = '공유하기';
 }

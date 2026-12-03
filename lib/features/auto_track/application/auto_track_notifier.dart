@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/data/pro_video_editor_swing_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
@@ -192,14 +193,23 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     );
   }
 
-  /// 결과 > 상태: 확인된 타구가 있으면 적용 대기, 후보만 있으면 표시 알림, 없으면 못 찾음 알림
+  /// 결과 > 상태: 추적 기록 보관, 확인된 타구가 있으면 적용 대기, 후보만 있으면 표시 알림, 없으면 못 찾음 알림
   void _showResult(AutoTrackResult autoTrackResult) {
     AppLogger.info(
       _logTag,
       'finished : confirmed=${autoTrackResult.confirmedShots.length}'
       ' possible=${autoTrackResult.possibleShots.length}',
     );
-    state = state.copyWith(possibleShots: autoTrackResult.possibleShots);
+    state = state.copyWith(
+      possibleShots: autoTrackResult.possibleShots,
+      flightTraces: <FlightTrace>[
+        for (final AutoTrackCandidate candidate in <AutoTrackCandidate>[
+          ...autoTrackResult.confirmedShots,
+          ...autoTrackResult.possibleShots,
+        ])
+          ?candidate.flightTrace,
+      ],
+    );
     if (autoTrackResult.confirmedShots.isNotEmpty) {
       state = state.copyWith(
         status: AutoTrackStatus.awaitingApply,

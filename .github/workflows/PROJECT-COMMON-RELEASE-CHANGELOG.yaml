@@ -35,7 +35,8 @@
 #
 # How it works:
 # 1. Triggered when a release PR (develop->main) is opened against main
-# 1-1. If the PR head is not develop, the whole pipeline is skipped (protects against a mistaken feature PR)
+# 1-1. A PR against main with a head other than develop skips the whole pipeline (protects against a mistaken feature PR)
+# 1-2. A PR against deploy (deploy branch structure, e.g. main->deploy) runs with any head from this repo (#92)
 # 2. Renames the PR title to the 🚀 Deploy format right away
 # 3. Uses release notes in the PR body if present, else generates them with the provider ladder (no waiting — #566)
 # 4. Parses the release notes and updates the CHANGELOG files
@@ -52,7 +53,8 @@ name: RELEASE CHANGELOG
 on:
   pull_request_target:
     types: [opened]
-    branches: ["main"]
+    # main: 기존 develop > main 구조 / deploy: 배포 브랜치 구조 (head 무관, 예: main > deploy) (#92)
+    branches: ["main", "deploy"]
 
 permissions:
   contents: write
@@ -72,7 +74,10 @@ jobs:
     # head guard: main is the default, so a feature PR can be opened against main by mistake.
     # Only release PRs from this repo's develop take the automerge pipeline. (Later jobs skip in a chain via needs)
     # pull_request_target also runs for fork PRs, and the fork decides the branch name. Check the source repo too.
-    if: github.event.pull_request.head.ref == 'develop' && github.event.pull_request.head.repo.full_name == github.repository
+    # (#92) base가 deploy면 head 무관(main > deploy 등), base가 main이면 기존대로 develop만
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.base.ref == 'deploy' || github.event.pull_request.head.ref == 'develop')
     runs-on: ubuntu-latest
     outputs:
       summary_found: ${{ steps.detect_summary.outputs.summary_found }}

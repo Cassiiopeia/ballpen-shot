@@ -6,46 +6,43 @@ import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
+import 'auto_flight_baseline.dart';
 import 'editor_session.dart';
 import 'editor_state.dart';
+import 'editor_undo_history.dart';
+import 'trajectory_point_editing.dart';
 
 final editorProvider =
     NotifierProvider.autoDispose<EditorNotifier, EditorState>(
       EditorNotifier.new,
     );
 
-/// 되돌리기 한 단계: 타구 목록, 선택한 타구, 스타일, 프리셋 선택
-typedef _EditSnapshot = ({
-  List<BallFlight> flights,
-  int? selectedFlightIndex,
-  TrajectoryStyle style,
-  String? selectedPresetId,
-});
-
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제, 스타일, 도구 선택, 되돌리기
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제, 스타일, 탭 선택, 되돌리기
 class EditorNotifier extends Notifier<EditorState> {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
-  // 같은 시각으로 보는 허용 오차 (ms)
-  static const int sameTimeToleranceMilliseconds = 8;
 
   static const List<double> playbackSpeeds = [0.25, 0.5, 1.0];
 
-  final List<_EditSnapshot> _undoStack = [];
-  final List<_EditSnapshot> _redoStack = [];
+  final EditorUndoHistory<EditorEditSnapshot> _undoHistory =
+      EditorUndoHistory<EditorEditSnapshot>(maximumDepth: maximumUndoDepth);
+
+  /// 자동 감지 타구의 원래 모습 ("자동 결과로 복원" 기준)
+  final AutoFlightBaseline autoBaseline = AutoFlightBaseline();
 
   @override
   EditorState build() {
-    _undoStack.clear();
-    _redoStack.clear();
+    _undoHistory.clear();
     return _createInitialState(ref.watch(editorSessionProvider));
   }
 
-  /// 세션의 편집 내용으로 시작 (그 내용이 변경 여부 비교 기준)
+  /// 세션의 편집 내용으로 시작 (그 내용이 변경 여부 비교 기준, 타구는 아무것도 선택하지 않음)
   EditorState _createInitialState(EditorSession session) {
+    autoBaseline
+      ..clear()
+      ..remember(session.content.flights);
     return EditorState(
       flights: session.content.flights,
-      selectedFlightIndex: session.content.flights.isEmpty ? null : 0,
       style: session.content.style,
       selectedPresetId: session.content.selectedPresetId,
       isMirrored: session.content.isMirrored,
@@ -58,13 +55,12 @@ class EditorNotifier extends Notifier<EditorState> {
     _recordUndoSnapshot();
     final newPoint = TrajectoryPoint(
       time: time,
-      position: _clampToFrame(normalizedPosition),
+      position: TrajectoryPointEditing.clampToFrame(normalizedPosition),
     );
-    final nextPoints = [
-      for (final point in state.points)
-        if (!_isSameTime(point.time, time)) point,
+    final nextPoints = TrajectoryPointEditing.withPointAtTime(
+      state.points,
       newPoint,
-    ]..sort((first, second) => first.time.compareTo(second.time));
+    );
     _replaceSelectedFlightPoints(
       nextPoints,
       selectedPointIndex: nextPoints.indexOf(newPoint),
@@ -78,16 +74,20 @@ class EditorNotifier extends Notifier<EditorState> {
       for (final point in points)
         TrajectoryPoint(
           time: point.time,
-          position: _clampToFrame(point.position),
+          position: TrajectoryPointEditing.clampToFrame(point.position),
         ),
     ], selectedPointIndex: null);
   }
 
   /// 타구 여러 개를 한 번에 추가 (자동 감지 결과 적용): 되돌리기 기록 1회
-  /// 점이 없는 기존 타구는 버리고, 전체를 임팩트 시각순으로 정렬한 뒤 추가한 첫 타구를 선택
-  void addFlights(List<BallFlight> addedFlights) {
+  /// 점이 없는 기존 타구는 버리고, 전체를 임팩트 시각순으로 정렬 (shouldSelectAdded면 추가한 첫 타구를 선택)
+  void addFlights(
+    List<BallFlight> addedFlights, {
+    bool shouldSelectAdded = true,
+  }) {
     if (addedFlights.isEmpty) return;
     _recordUndoSnapshot();
+    autoBaseline.remember(addedFlights);
     final nextFlights =
         [
           for (final flight in state.flights)
@@ -100,7 +100,8 @@ class EditorNotifier extends Notifier<EditorState> {
         );
     state = state.copyWith(
       flights: nextFlights,
-      selectedFlightIndex: () => nextFlights.indexOf(addedFlights.first),
+      selectedFlightIndex: () =>
+          shouldSelectAdded ? nextFlights.indexOf(addedFlights.first) : null,
       selectedPointIndex: () => null,
       canUndo: true,
       canRedo: false,
@@ -121,8 +122,12 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  void selectFlight(int flightIndex) {
-    if (flightIndex < 0 || flightIndex >= state.flights.length) return;
+  /// 타구 선택 (null이면 선택 해제)
+  void selectFlight(int? flightIndex) {
+    if (flightIndex != null &&
+        (flightIndex < 0 || flightIndex >= state.flights.length)) {
+      return;
+    }
     if (flightIndex == state.selectedFlightIndex) return;
     state = state.copyWith(
       selectedFlightIndex: () => flightIndex,
@@ -130,7 +135,7 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 선택한 타구 삭제 > 앞 타구 선택 (남은 타구가 없으면 선택 없음)
+  /// 선택한 타구 삭제 > 선택 없음
   void removeSelectedFlight() {
     final int? flightIndex = state.selectedFlightIndex;
     if (flightIndex == null || flightIndex >= state.flights.length) return;
@@ -138,12 +143,21 @@ class EditorNotifier extends Notifier<EditorState> {
     final nextFlights = List.of(state.flights)..removeAt(flightIndex);
     state = state.copyWith(
       flights: nextFlights,
-      selectedFlightIndex: () =>
-          nextFlights.isEmpty ? null : (flightIndex > 0 ? flightIndex - 1 : 0),
+      selectedFlightIndex: () => null,
       selectedPointIndex: () => null,
       canUndo: true,
       canRedo: false,
     );
+  }
+
+  /// 선택한 타구의 점을 자동 감지 때 모습으로 되돌림 (바뀐 곳이 없으면 그대로)
+  void restoreSelectedFlightToAuto() {
+    final BallFlight? selectedFlight = state.selectedFlight;
+    if (selectedFlight == null) return;
+    final BallFlight? original = autoBaseline.originalIfEdited(selectedFlight);
+    if (original == null) return;
+    _recordUndoSnapshot();
+    _replaceSelectedFlightPoints(original.points, selectedPointIndex: null);
   }
 
   /// 드래그 시작: 되돌리기 기록 1회 + 선택
@@ -163,7 +177,7 @@ class EditorNotifier extends Notifier<EditorState> {
     final nextPoints = List.of(state.points);
     nextPoints[index] = TrajectoryPoint(
       time: nextPoints[index].time,
-      position: _clampToFrame(normalizedPosition),
+      position: TrajectoryPointEditing.clampToFrame(normalizedPosition),
     );
     state = state.copyWith(flights: _flightsWithSelectedPoints(nextPoints));
   }
@@ -206,10 +220,7 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 같은 도구를 다시 누르면 옵션 띠 닫힘
-  void selectTool(EditorTool tool) => state = state.copyWith(
-    selectedTool: () => state.selectedTool == tool ? null : tool,
-  );
+  void selectTab(EditorTab tab) => state = state.copyWith(selectedTab: tab);
 
   void toggleMirror() => state = state.copyWith(isMirrored: !state.isMirrored);
 
@@ -222,27 +233,26 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   void undo() {
-    if (_undoStack.isEmpty) return;
-    _redoStack.add(_takeSnapshot());
-    _restoreSnapshot(_undoStack.removeLast());
+    final EditorEditSnapshot? snapshot = _undoHistory.takeUndo(_takeSnapshot());
+    if (snapshot != null) _restoreSnapshot(snapshot);
   }
 
   void redo() {
-    if (_redoStack.isEmpty) return;
-    _undoStack.add(_takeSnapshot());
-    _restoreSnapshot(_redoStack.removeLast());
+    final EditorEditSnapshot? snapshot = _undoHistory.takeRedo(_takeSnapshot());
+    if (snapshot != null) _restoreSnapshot(snapshot);
   }
 
   void reset() {
-    _undoStack.clear();
-    _redoStack.clear();
+    _undoHistory.clear();
     state = _createInitialState(ref.read(editorSessionProvider));
   }
 
-  /// 선택한 타구의 점만 바꾼 타구 목록 (타구가 없으면 새 타구 하나)
+  /// 선택한 타구의 점만 바꾼 타구 목록 (선택한 타구가 없으면 새 타구를 맨 뒤에 추가)
   List<BallFlight> _flightsWithSelectedPoints(List<TrajectoryPoint> points) {
     final BallFlight? selectedFlight = state.selectedFlight;
-    if (selectedFlight == null) return [BallFlight(points: points)];
+    if (selectedFlight == null) {
+      return [...state.flights, BallFlight(points: points)];
+    }
     return [
       for (final flight in state.flights)
         identical(flight, selectedFlight) ? flight.withPoints(points) : flight,
@@ -255,46 +265,35 @@ class EditorNotifier extends Notifier<EditorState> {
   }) {
     state = state.copyWith(
       flights: _flightsWithSelectedPoints(points),
-      selectedFlightIndex: () => state.selectedFlightIndex ?? 0,
+      selectedFlightIndex: () =>
+          state.selectedFlightIndex ?? state.flights.length,
       selectedPointIndex: () => selectedPointIndex,
       canUndo: true,
       canRedo: false,
     );
   }
 
-  _EditSnapshot _takeSnapshot() => (
+  EditorEditSnapshot _takeSnapshot() => (
     flights: state.flights,
     selectedFlightIndex: state.selectedFlightIndex,
     style: state.style,
     selectedPresetId: state.selectedPresetId,
   );
 
-  void _recordUndoSnapshot() {
-    _undoStack.add(_takeSnapshot());
-    if (_undoStack.length > maximumUndoDepth) _undoStack.removeAt(0);
-    _redoStack.clear();
-  }
+  void _recordUndoSnapshot() => _undoHistory.record(_takeSnapshot());
 
-  void _restoreSnapshot(_EditSnapshot snapshot) {
+  void _restoreSnapshot(EditorEditSnapshot snapshot) {
     state = state.copyWith(
       flights: snapshot.flights,
       selectedFlightIndex: () => snapshot.selectedFlightIndex,
       style: snapshot.style,
       selectedPresetId: () => snapshot.selectedPresetId,
       selectedPointIndex: () => null,
-      canUndo: _undoStack.isNotEmpty,
-      canRedo: _redoStack.isNotEmpty,
+      canUndo: _undoHistory.canUndo,
+      canRedo: _undoHistory.canRedo,
     );
   }
 
   bool _isValidPointIndex(int index) =>
       index >= 0 && index < state.points.length;
-
-  bool _isSameTime(Duration first, Duration second) =>
-      (first - second).inMilliseconds.abs() <= sameTimeToleranceMilliseconds;
-
-  Offset _clampToFrame(Offset normalizedPosition) => Offset(
-    normalizedPosition.dx.clamp(0.0, 1.0),
-    normalizedPosition.dy.clamp(0.0, 1.0),
-  );
 }

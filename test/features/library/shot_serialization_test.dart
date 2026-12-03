@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -23,7 +24,7 @@ void main() {
       expect(TrajectoryPoint.fromJson(_roundTripJson(point.toJson())), point);
     });
 
-    test('숫자가 아닌 값·빠진 값은 null, 범위 밖 좌표는 0..1', () {
+    test('숫자가 아닌 값·빠진 값은 null, 화면 밖 좌표는 그대로, 한계 밖은 null (#84)', () {
       expect(TrajectoryPoint.fromJson('point'), isNull);
       expect(TrajectoryPoint.fromJson(<String, Object?>{'x': 0.1}), isNull);
       expect(
@@ -40,7 +41,47 @@ void main() {
           'x': -3,
           'y': 7.5,
         })!.position,
-        const Offset(0, 1),
+        const Offset(-3, 7.5),
+      );
+      expect(
+        TrajectoryPoint.fromJson(<String, Object?>{
+          'timeMicroseconds': 10,
+          'x': 0.5,
+          'y': 1e9,
+        }),
+        isNull,
+      );
+    });
+
+    test('옛 저장본(0..1 값)과 화면 밖 값 저장본을 같은 방식으로 읽음', () {
+      final Object? oldSaved = _roundTripJson(<String, Object?>{
+        'impactTimeMicroseconds': 1000000,
+        'points': <Object?>[
+          <String, Object?>{'timeMicroseconds': 1000000, 'x': 0.4, 'y': 0.8},
+          <String, Object?>{'timeMicroseconds': 1500000, 'x': 0.5, 'y': 0.2},
+        ],
+      });
+      final Object? offscreenSaved = _roundTripJson(<String, Object?>{
+        'impactTimeMicroseconds': 1000000,
+        'points': <Object?>[
+          <String, Object?>{'timeMicroseconds': 1000000, 'x': 0.4, 'y': 0.8},
+          <String, Object?>{'timeMicroseconds': 1500000, 'x': 0.5, 'y': -0.6},
+          <String, Object?>{'timeMicroseconds': 2500000, 'x': 0.55, 'y': 1.3},
+        ],
+      });
+
+      final BallFlight oldFlight = BallFlight.fromJson(oldSaved)!;
+      final BallFlight offscreenFlight = BallFlight.fromJson(offscreenSaved)!;
+      expect(
+        oldFlight.points.map((TrajectoryPoint point) => point.position),
+        <Offset>[const Offset(0.4, 0.8), const Offset(0.5, 0.2)],
+      );
+      expect(offscreenFlight.points.length, 3);
+      expect(offscreenFlight.points[1].position.dy, -0.6);
+      // 저장 > 읽기 왕복에서도 화면 밖 값 유지
+      expect(
+        BallFlight.fromJson(_roundTripJson(offscreenFlight.toJson())),
+        offscreenFlight,
       );
     });
   });

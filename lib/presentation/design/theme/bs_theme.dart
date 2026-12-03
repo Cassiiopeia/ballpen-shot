@@ -16,7 +16,7 @@ ThemeData buildBsTheme() {
     onSurfaceVariant: BsColors.textSecondary,
     surfaceContainerHighest: BsColors.surfaceRaised,
     error: BsColors.danger,
-    outline: BsColors.glassBorder,
+    outline: BsColors.separatorLine,
     scrim: BsColors.scrim,
   );
   return ThemeData(

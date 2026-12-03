@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -23,7 +23,7 @@ class HomePickVideoAction extends StatelessWidget {
   final bool hasOpenFailed;
   final VoidCallback onPressed;
 
-  // 격자 위에 떠 있는 자리: 오류 글이 묻히지 않게 유리 패널에 담음
+  // 격자 위에 떠 있는 자리: 오류 글이 묻히지 않게 단색 패널에 담음
   final bool isFloating;
 
   static const String _pickVideoLabel = '영상 고르기';
@@ -50,7 +50,7 @@ class HomePickVideoAction extends StatelessWidget {
           ? Padding(
               padding: const EdgeInsets.only(bottom: BsSpacing.md),
               child: isFloating
-                  ? BsGlassPanel(
+                  ? BsPanel(
                       radius: BsRadius.md,
                       padding: const EdgeInsets.all(BsSpacing.md),
                       child: message,
@@ -73,6 +73,7 @@ class HomePickVideoAction extends StatelessWidget {
                 label: _pickVideoLabel,
                 icon: Icons.video_library_rounded,
                 isPrimary: true,
+                isExpanded: true,
                 onPressed: onPressed,
               ),
       ),

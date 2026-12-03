@@ -30,6 +30,24 @@ class TrajectorySanityReport {
   // 보정으로도 안 풀려 확정 대신 후보로 내리는 사유 (정상이면 null)
   final String? demotionReason;
 
+  /// 검사 범위 뒤의 점(화면 밖 하강 구간)을 그대로 이어 붙인 보고서 (보정으로 끝난 시각보다 뒤인 점만)
+  TrajectorySanityReport withTailPoints(List<TimedScreenPoint> tailPoints) {
+    final double lastSeconds = points.isEmpty
+        ? double.negativeInfinity
+        : points.last.timeSeconds;
+    return TrajectorySanityReport(
+      points: <TimedScreenPoint>[
+        ...points,
+        for (final TimedScreenPoint tailPoint in tailPoints)
+          if (tailPoint.timeSeconds > lastSeconds) tailPoint,
+      ],
+      correctedPointCount: correctedPointCount,
+      issueDescriptions: issueDescriptions,
+      correctionNotes: correctionNotes,
+      demotionReason: demotionReason,
+    );
+  }
+
   bool get isDemoted => demotionReason != null;
   bool get hasIssue => issueDescriptions.isNotEmpty;
 }

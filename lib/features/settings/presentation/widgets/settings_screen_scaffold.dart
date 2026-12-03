@@ -34,6 +34,7 @@ class SettingsScreenScaffold extends StatelessWidget {
                   BsIconButton(
                     icon: Icons.arrow_back_ios_new_rounded,
                     semanticLabel: _backLabel,
+                    hasBackground: false,
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: BsSpacing.md),
@@ -42,7 +43,7 @@ class SettingsScreenScaffold extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BsTypography.headline,
+                      style: BsTypography.largeTitle,
                     ),
                   ),
                 ],

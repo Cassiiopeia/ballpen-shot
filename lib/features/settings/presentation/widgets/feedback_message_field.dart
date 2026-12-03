@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -18,7 +18,7 @@ class FeedbackMessageField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BsGlassPanel(
+    return BsPanel(
       radius: BsRadius.lg,
       padding: const EdgeInsets.all(BsSpacing.lg),
       child: TextField(

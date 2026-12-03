@@ -6,7 +6,7 @@ import 'ball_presence_meter.dart';
 import 'camera_shift_estimator.dart';
 import 'gray_frame.dart';
 import 'rest_ball.dart';
-import 'rest_ball_finder.dart';
+import 'rest_ball_linker.dart';
 import 'rest_ball_prior_scorer.dart';
 
 /// 거친 탐색 입력: 묶음 처리로 얻은 보정 프레임·창별 공 모양
@@ -30,6 +30,7 @@ class DenseRange {
   const DenseRange({
     required this.firstFrameIndex,
     required this.lastFrameIndex,
+    required this.trackingLastFrameIndex,
     required this.departures,
     required this.startShiftX,
     required this.startShiftY,
@@ -37,6 +38,8 @@ class DenseRange {
 
   final int firstFrameIndex;
   final int lastFrameIndex;
+  // 끝까지 추적용으로 더 읽는 마지막 프레임 번호 (포함, 판정은 lastFrameIndex까지만 봄)
+  final int trackingLastFrameIndex;
   final List<CoarseDeparture> departures;
   // 구간 시작 무렵의 흔들림 이동량 (보정 탐색 시작점)
   final int startShiftX;
@@ -83,21 +86,33 @@ abstract final class CoarseAnalyzer {
     return frameIndices;
   }
 
-  /// 거친 탐색: 정지 공 연결 > 공마다 다시 읽을 구간 > 겹침 병합 > 상한 선별
+  /// 거친 탐색: 정지 공 연결 > 공마다 다시 읽을 구간 > 겹침 병합 > 상한 선별 (약한 근거 공은 남는 자리)
   static CoarseAnalysisResult analyze(CoarseAnalysisInput input) {
     final List<GrayFrame> stableFrames = <GrayFrame>[
       for (final AlignedFrame aligned in input.alignedFrames) aligned.frame,
     ];
-    final List<RestBall> restBalls = RestBallFinder.link(
+    final List<RestBall> restBalls = RestBallLinker.link(
       input.shapesByWindow,
       input.settings,
     );
-    final List<DenseRange> ranges = <DenseRange>[
-      for (final RestBall restBall in restBalls)
-        ?_findDenseRange(restBall, input, stableFrames),
-    ];
+    List<DenseRange> findRanges({required bool isWeaklySupported}) =>
+        _mergeOverlapping(<DenseRange>[
+          for (final RestBall restBall in restBalls)
+            if (restBall.isWeaklySupported == isWeaklySupported)
+              ?_findDenseRange(restBall, input, stableFrames),
+        ]);
+    final List<DenseRange> ranges = _selectRanges(
+      findRanges(isWeaklySupported: false),
+      input,
+    );
+    // 약한 근거 구간은 남는 자리만, 따로 읽음 (기준 공의 구간·판정은 그대로)
     return CoarseAnalysisResult(
-      denseRanges: _selectRanges(_mergeOverlapping(ranges), input),
+      denseRanges: <DenseRange>[
+        ...ranges,
+        ...findRanges(
+          isWeaklySupported: true,
+        ).take(maximumDenseRangeCount - ranges.length),
+      ],
       restBallCount: restBalls.length,
     );
   }
@@ -162,7 +177,7 @@ abstract final class CoarseAnalyzer {
                 math.max(glance.presence[0], 1);
   }
 
-  /// 사라짐 > 전 프레임으로 읽을 구간 (앞뒤 여유 프레임 포함, 영상 범위로 제한)
+  /// 사라짐 > 전 프레임으로 읽을 구간 (앞뒤 여유 프레임, 추적용 뒤쪽 끝 포함, 영상 범위로 제한)
   static DenseRange _toDenseRange(
     CoarseDeparture departure,
     CoarseAnalysisInput input,
@@ -171,6 +186,13 @@ abstract final class CoarseAnalyzer {
     final AnalysisSettings settings = input.settings;
     final int missingIndex = departure.firstMissingCoarseIndex;
     final AlignedFrame lastPresentFrame = input.alignedFrames[missingIndex - 1];
+    final int lastFrameIndex = math.min(
+      (stableFrames[missingIndex].timeSeconds * settings.framesPerSecond)
+              .ceil() +
+          settings.trackWindowFrames +
+          rangeMarginFrames,
+      input.totalFrameCount - 1,
+    );
     return DenseRange(
       firstFrameIndex: math.max(
         (lastPresentFrame.frame.timeSeconds * settings.framesPerSecond)
@@ -178,11 +200,9 @@ abstract final class CoarseAnalyzer {
             rangeMarginFrames,
         0,
       ),
-      lastFrameIndex: math.min(
-        (stableFrames[missingIndex].timeSeconds * settings.framesPerSecond)
-                .ceil() +
-            settings.trackWindowFrames +
-            rangeMarginFrames,
+      lastFrameIndex: lastFrameIndex,
+      trackingLastFrameIndex: math.min(
+        lastFrameIndex + settings.trackingTailFrames,
         input.totalFrameCount - 1,
       ),
       departures: <CoarseDeparture>[departure],
@@ -209,6 +229,10 @@ abstract final class CoarseAnalyzer {
             lastFrameIndex: math.max(
               previous.lastFrameIndex,
               range.lastFrameIndex,
+            ),
+            trackingLastFrameIndex: math.max(
+              previous.trackingLastFrameIndex,
+              range.trackingLastFrameIndex,
             ),
             departures: <CoarseDeparture>[
               ...previous.departures,
