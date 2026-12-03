@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
-import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
@@ -106,7 +106,7 @@ void main() {
     );
     expect(
       await File(
-        '${readIndexFile().path}${ShotIndexFile.temporaryFileSuffix}',
+        '${readIndexFile().path}${AtomicFileWriter.temporaryFileSuffix}',
       ).exists(),
       isFalse,
     );

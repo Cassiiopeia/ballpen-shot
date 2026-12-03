@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
@@ -72,7 +73,7 @@ void main() {
       content: createTestShotContent(),
     );
     final File temporaryFile = File(
-      '${readIndexFile().path}${ShotIndexFile.temporaryFileSuffix}',
+      '${readIndexFile().path}${AtomicFileWriter.temporaryFileSuffix}',
     );
     await temporaryFile.writeAsString('{"schemaVersion":1,"shots":[{"id"');
 
@@ -92,7 +93,7 @@ void main() {
 
     // 임시 파일 자리에 폴더를 두어 쓰기 실패 유도
     final Directory blockingDirectory = Directory(
-      '${readIndexFile().path}${ShotIndexFile.temporaryFileSuffix}',
+      '${readIndexFile().path}${AtomicFileWriter.temporaryFileSuffix}',
     );
     await blockingDirectory.create();
     await expectLater(

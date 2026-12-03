@@ -48,12 +48,37 @@ final RegExp _allowedBooleanNamePattern = RegExp(
   r'^_?(is|has|can|should|try|did)[A-Z]',
 );
 
-// catch-all: 분석 큐·보관함의 광범위 catch는 사유 분류(FailureReasonClassifier)나 rethrow가 있어야 함
+// catch-all: 광범위 catch 블록마다 사유 분류(FailureReasonClassifier)나 rethrow가 있어야 함
 const List<String> _failureTrackedFolders = <String>[
-  'lib/features/analysis_queue/application',
-  'lib/features/library/application',
+  'lib/core',
+  'lib/features/analysis_queue',
+  'lib/features/editor',
+  'lib/features/library',
+  'lib/features/settings',
 ];
 final RegExp _catchAllPattern = RegExp(r'(?<!on \w{1,40} )catch\s*\(');
+// _markJobFailed: 분석 큐의 실패 기록 지점 (안에서 사유 분류)
+final RegExp _failureHandlingPattern = RegExp(
+  r'FailureReasonClassifier|\brethrow\b|_markJobFailed\(',
+);
+
+/// catch-all 블록 본문 목록 (여는 중괄호부터 짝이 맞는 닫는 중괄호까지)
+List<String> _findCatchAllBlocks(String code) {
+  final List<String> blocks = <String>[];
+  for (final RegExpMatch match in _catchAllPattern.allMatches(code)) {
+    final int start = code.indexOf('{', match.end);
+    int depth = 0;
+    for (int position = start; position < code.length; position++) {
+      if (code[position] == '{') depth++;
+      if (code[position] == '}') depth--;
+      if (depth == 0) {
+        blocks.add(code.substring(start, position + 1));
+        break;
+      }
+    }
+  }
+  return blocks;
+}
 
 // 긴 함수: 한 함수·build는 이 줄 수 미만 (알고리즘 두 파일은 더 엄격)
 const int _maximumMethodLineCount = 80;
@@ -65,6 +90,10 @@ const Set<String> _algorithmFilePaths = <String>{
 
 // 예외: 줄이는 방향으로만 바꿈, 새 항목 추가 금지 (현재 없음)
 const Set<String> _knownLongMethodKeys = <String>{};
+
+// 파일 길이: 상한을 넘으면 실패, 경고선을 넘으면 출력만
+const int _maximumFileLineCount = 500;
+const int _warningFileLineCount = 300;
 
 final RegExp _memberStartPattern = RegExp(r'^  [^\s/@})]');
 
@@ -186,30 +215,39 @@ void main() {
     expect(_allowedBooleanNamePattern.hasMatch('needsLayerFor'), isFalse);
   });
 
-  test('분석 큐·보관함의 catch는 실패 사유를 분류하거나 다시 던짐', () {
-    final List<String> violations = <String>[];
-    for (final String folder in _failureTrackedFolders) {
-      for (final File file in listDartFiles(folder)) {
-        final String code = readCodeWithoutComments(file);
-        if (!_catchAllPattern.hasMatch(code)) continue;
-        if (code.contains('FailureReasonClassifier') ||
-            code.contains('rethrow')) {
-          continue;
-        }
-        violations.add(toProjectPath(file));
-      }
-    }
+  test('core·분석 큐·보관함·편집기·설정의 catch는 실패 사유를 분류하거나 다시 던짐', () {
+    final List<String> violations = <String>[
+      for (final String folder in _failureTrackedFolders)
+        for (final File file in listDartFiles(folder))
+          if (_findCatchAllBlocks(
+            readCodeWithoutComments(file),
+          ).any((String block) => !_failureHandlingPattern.hasMatch(block)))
+            toProjectPath(file),
+    ];
     expect(violations, isEmpty, reason: violations.join('\n'));
-    expect(_catchAllPattern.hasMatch('} catch (error) {'), isTrue);
+    expect(_findCatchAllBlocks('} catch (error) { a({}); }'), <String>[
+      '{ a({}); }',
+    ]);
     expect(
-      _catchAllPattern.hasMatch('} on FormatException catch (error) {'),
-      isFalse,
+      _findCatchAllBlocks('} on FormatException catch (error) {}'),
+      isEmpty,
     );
   });
 
-  test('함수와 build는 길지 않음 (알고리즘 두 파일은 더 엄격)', () {
+  test('파일·함수·build는 길지 않음 (알고리즘 두 파일은 함수가 더 엄격)', () {
     final List<String> violations = <String>[];
     for (final File file in libraryFiles) {
+      final int fileLineCount = file.readAsLinesSync().length;
+      if (fileLineCount > _maximumFileLineCount) {
+        violations.add(
+          '${toProjectPath(file)} (파일 $fileLineCount줄, 상한 $_maximumFileLineCount줄)',
+        );
+      } else if (fileLineCount > _warningFileLineCount) {
+        stdout.writeln(
+          '[file length warning] ${toProjectPath(file)} : $fileLineCount lines'
+          ' (split over $_warningFileLineCount)',
+        );
+      }
       final int maximumLineCount =
           _algorithmFilePaths.contains(toProjectPath(file))
           ? _maximumAlgorithmMethodLineCount

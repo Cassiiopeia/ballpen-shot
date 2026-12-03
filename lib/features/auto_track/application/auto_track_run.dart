@@ -1,5 +1,8 @@
 import 'dart:async';
 
+// 자동 감지 분석 단계 공통 로그 접두사
+const String autoTrackAnalyzeLogTag = 'auto track analyze';
+
 /// 분석 단계: readingSound 소리 분석, findingImpact 임팩트 찾기, buildingTrajectory 궤적 계산
 enum AutoTrackStage { readingSound, findingImpact, buildingTrajectory }
 

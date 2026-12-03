@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -74,7 +75,7 @@ void main() {
   });
 
   test('옵션 요약 줄은 선택을 그대로 나열', () {
-    final String summary = EditorExportSheet.describeOptions(
+    final String summary = EditorExportTexts.describeOptions(
       const VideoExportOptions(
         resolution: ExportResolution.p720,
         isTrajectoryIncluded: false,
