@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -118,7 +118,9 @@ class EditorExportSheet extends ConsumerWidget {
       ],
       VideoExportStatus.completed => <Widget>[
         if (state.deliveryNotice != VideoExportDeliveryNotice.none) ...<Widget>[
-          _buildMessage(_deliveryNoticeOf(state.deliveryNotice)),
+          _buildMessage(
+            EditorExportTexts.deliveryNoticeOf(state.deliveryNotice),
+          ),
           const SizedBox(height: BsSpacing.lg),
         ],
         _buildButton(
@@ -135,7 +137,7 @@ class EditorExportSheet extends ConsumerWidget {
         ),
       ],
       VideoExportStatus.failed => <Widget>[
-        _buildMessage(_failureMessageOf(state.failureReason)),
+        _buildMessage(EditorExportTexts.failureMessageOf(state.failureReason)),
         const SizedBox(height: BsSpacing.xl),
         ..._buildRetryButtons(context, notifier),
       ],
@@ -152,7 +154,11 @@ class EditorExportSheet extends ConsumerWidget {
       ),
       const SizedBox(height: BsSpacing.lg),
       Text(
-        describeOptions(options, sourceVideoBytes, sourceShortSidePixels),
+        EditorExportTexts.describeOptions(
+          options,
+          sourceVideoBytes,
+          sourceShortSidePixels,
+        ),
         textAlign: TextAlign.center,
         style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
       ),
@@ -188,38 +194,6 @@ class EditorExportSheet extends ConsumerWidget {
     return stage == VideoExportStage.preparingOverlay
         ? overlayStageLabel
         : encodeStageLabel;
-  }
-
-  /// 옵션 > 요약 한 줄: "1080p · 궤적 입힌 영상 · 재생에 맞춰 그려짐 · 0.5배 · 갤러리 저장 · 약 12.3MB"
-  static String describeOptions(
-    VideoExportOptions options,
-    int sourceVideoBytes,
-    int sourceShortSidePixels,
-  ) {
-    final int estimatedBytes = VideoExportSizeEstimator.estimateBytes(
-      sourceBytes: sourceVideoBytes,
-      sourceShortSidePixels: sourceShortSidePixels,
-      options: options,
-    );
-    return <String>[
-      EditorExportOptionsPanel.resolutionLabels[options.resolution]!,
-      if (options.isTrajectoryIncluded) ...<String>[
-        EditorExportOptionsPanel.trajectoryIncludedLabel,
-        EditorExportOptionsPanel.displayLabels[options.trajectoryDisplay]!,
-      ] else
-        EditorExportOptionsPanel.trajectoryExcludedLabel,
-      EditorExportOptionsPanel.speedLabels[options.playbackSpeed]!,
-      EditorExportOptionsPanel.afterActionLabels[options.afterAction]!,
-      '약 ${_formatBytes(estimatedBytes)}',
-    ].join(' · ');
-  }
-
-  static String _formatBytes(int bytes) {
-    const int bytesPerKilobyte = 1024;
-    const int bytesPerMegabyte = bytesPerKilobyte * 1024;
-    return bytes >= bytesPerMegabyte
-        ? '${(bytes / bytesPerMegabyte).toStringAsFixed(1)}MB'
-        : '${(bytes / bytesPerKilobyte).round()}KB';
   }
 
   /// 다시 시도(강조) + 닫기
@@ -290,22 +264,4 @@ class EditorExportSheet extends ConsumerWidget {
     );
     if (isCancelConfirmed) await notifier.cancel();
   }
-
-  static String _deliveryNoticeOf(VideoExportDeliveryNotice notice) =>
-      switch (notice) {
-        VideoExportDeliveryNotice.savedToGallery => '갤러리에 저장했어요',
-        VideoExportDeliveryNotice.galleryFailed =>
-          '갤러리에 저장하지 못했어요. 사진 접근 권한을 확인해 주세요',
-        VideoExportDeliveryNotice.shareFailed => '공유하지 못했어요',
-        VideoExportDeliveryNotice.none => '',
-      };
-
-  /// 실패 사유 > 사용자에게 보이는 안내 (사유별로 해야 할 일을 알림)
-  static String _failureMessageOf(FailureReason? reason) => switch (reason) {
-    FailureReason.fileAccess => '저장 공간이 부족하거나 영상 파일을 읽을 수 없어요',
-    FailureReason.platformCall => '영상 변환 중 오류가 났어요. 잠시 뒤 다시 시도해 주세요',
-    FailureReason.timeout => '시간이 너무 오래 걸렸어요. 다시 시도해 주세요',
-    FailureReason.invalidState => '이 영상 구간에는 입힐 궤적이 없어요',
-    _ => '알 수 없는 오류가 났어요. 다시 시도해 주세요',
-  };
 }

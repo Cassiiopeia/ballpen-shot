@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/physical_parabola_fitter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/quadratic_path.dart';
+import 'package:ballpen_shot/features/trajectory/domain/quadratic_path_projector.dart';
 import 'package:ballpen_shot/features/trajectory/domain/weighted_polynomial_fit.dart';
 
 /// 피팅 결과: 곡선, 곡선 구간 [startParameter, endParameter], 남긴 점의 매개변수와 오차
@@ -53,10 +54,6 @@ abstract final class TrajectoryShapeFitter {
   static const int constraintRounds = 3;
   // 곡선 위 재투영으로 매개변수를 다듬는 횟수
   static const int refinementCount = 3;
-  // 투영 탐색: 매개변수 범위(정규화 구간 양옆 여유), 거친 칸 수, 세밀화 반복
-  static const double projectionMargin = 0.2;
-  static const int projectionCoarseCount = 140;
-  static const int projectionRefineCount = 70;
   // 같은 위치·같은 매개변수로 보는 값
   static const double _epsilon = 1e-9;
 
@@ -131,12 +128,16 @@ abstract final class TrajectoryShapeFitter {
     List<double> parameters = _chordParameters(points);
     QuadraticPath path = _solveLeastSquares(points, parameters);
     for (int round = 0; round < refinementCount; round++) {
-      final List<double>? projected = _projectAllNormalized(path, points);
+      final List<double>? projected =
+          QuadraticPathProjector.projectAllNormalized(path, points);
       if (projected == null) break;
       parameters = projected;
       path = _solveLeastSquares(points, parameters);
     }
-    List<double> finalParameters = _projectAll(path, points);
+    List<double> finalParameters = QuadraticPathProjector.projectAll(
+      path,
+      points,
+    );
     if (!path.hasPhysicalShape(finalParameters.first, finalParameters.last)) {
       // 정점 2개·좌우 반전 등 공답지 않은 모양 > 관측은 입력으로만 쓰고 물리 포물선으로 대체
       path = PhysicalParabolaFitter.fit(
@@ -145,12 +146,12 @@ abstract final class TrajectoryShapeFitter {
         firstPointWeight: firstPointWeight,
         maximumAngleFromUpDegrees: maximumLaunchAngleFromUpDegrees,
       );
-      finalParameters = _projectAll(path, points);
+      finalParameters = QuadraticPathProjector.projectAll(path, points);
     }
     // 제약 적용 > 재투영 (구간이 바뀌므로 제약을 안정될 때까지 반복)
     for (int round = 0; round < constraintRounds; round++) {
       path = _constrain(path, finalParameters.first, finalParameters.last);
-      finalParameters = _projectAll(path, points);
+      finalParameters = QuadraticPathProjector.projectAll(path, points);
     }
     if (finalParameters.last - finalParameters.first < _epsilon) {
       // 한 점으로 접힘: 첫 점과 마지막 점을 잇는 직선
@@ -255,61 +256,6 @@ abstract final class TrajectoryShapeFitter {
       slope: slope,
       bend: Offset.zero,
     );
-  }
-
-  /// 점들을 곡선에 투영 > 매개변수 (비감소로 보정). 0..1로 맞춘 값, 구간이 접히면 null
-  static List<double>? _projectAllNormalized(
-    QuadraticPath path,
-    List<Offset> points,
-  ) {
-    final List<double> projected = _projectAll(path, points);
-    final double span = projected.last - projected.first;
-    if (span < _epsilon) return null;
-    return <double>[
-      for (final double value in projected) (value - projected.first) / span,
-    ];
-  }
-
-  static List<double> _projectAll(QuadraticPath path, List<Offset> points) {
-    final List<double> projected = <double>[];
-    for (final Offset point in points) {
-      final double parameter = _projectOne(path, point);
-      projected.add(
-        projected.isEmpty ? parameter : math.max(parameter, projected.last),
-      );
-    }
-    return projected;
-  }
-
-  /// 점에서 곡선 위 가장 가까운 매개변수: 거친 탐색 > 이웃 구간 삼분 탐색
-  static double _projectOne(QuadraticPath path, Offset point) {
-    const double rangeStart = -projectionMargin;
-    const double rangeLength = 1 + 2 * projectionMargin;
-    const double step = rangeLength / projectionCoarseCount;
-    double bestParameter = rangeStart;
-    double bestDistance = double.infinity;
-    for (int index = 0; index <= projectionCoarseCount; index++) {
-      final double parameter = rangeStart + step * index;
-      final double distance =
-          (path.positionAt(parameter) - point).distanceSquared;
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestParameter = parameter;
-      }
-    }
-    double low = bestParameter - step;
-    double high = bestParameter + step;
-    for (int round = 0; round < projectionRefineCount; round++) {
-      final double firstThird = low + (high - low) / 3;
-      final double secondThird = high - (high - low) / 3;
-      if ((path.positionAt(firstThird) - point).distanceSquared <
-          (path.positionAt(secondThird) - point).distanceSquared) {
-        high = secondThird;
-      } else {
-        low = firstThird;
-      }
-    }
-    return (low + high) / 2;
   }
 
   /// 곡률 상한·접힘 방지를 지키는 가장 큰 휨 (이분 탐색), 직선도 안 되면 양 끝 직선

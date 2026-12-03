@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'analysis_settings.dart';
 import 'flight_motion_predictor.dart';
 import 'flight_trace.dart';
+import 'flight_tracking_state.dart';
 import 'gray_frame.dart';
 import 'impact_candidate.dart';
 import 'launch_track_linker.dart';
@@ -27,8 +28,6 @@ abstract final class FlightTracker {
   static const double windowMissedStepRatio = 0.35;
   // 예측 창 상한 (짧은 변 대비 비율)
   static const double maximumWindowShortSideRatio = 0.15;
-  // 예측 오차 평균 갱신 비중 (새 오차)
-  static const double residualUpdateWeight = 0.5;
   // 화면 밖 판정 여유: 공 지름 배수
   static const double offscreenMarginDiameters = 2;
   // 연속 실패 종료 한계 (초)와 최소 프레임 수
@@ -48,10 +47,11 @@ abstract final class FlightTracker {
     required ScreenPointConverter toScreenPoint,
   }) {
     if (linkedTrack.length < minimumLinkedPointCount) return null;
-    final _TrackingState state = _TrackingState(linkedTrack, <TrackedFrame>[
-      for (final LaunchTrackPoint point in linkedTrack)
-        _toLinkedFrame(point, toScreenPoint),
-    ]);
+    final FlightTrackingState state =
+        FlightTrackingState(linkedTrack, <TrackedFrame>[
+          for (final LaunchTrackPoint point in linkedTrack)
+            _toLinkedFrame(point, toScreenPoint),
+        ]);
     final int maximumLostFrames = math.max(
       minimumLostFrames,
       (maximumLostSeconds * settings.framesPerSecond).round(),
@@ -91,7 +91,7 @@ abstract final class FlightTracker {
 
   /// 한 프레임 진행: 예측 > 창 탐색 > 찾으면 갱신, 못 찾으면 놓침 기록. 예측이 화면 밖이면 false
   static bool _tryAdvance({
-    required _TrackingState state,
+    required FlightTrackingState state,
     required List<GrayFrame> stableFrames,
     required int frameIndex,
     required double noiseThreshold,
@@ -181,7 +181,7 @@ abstract final class FlightTracker {
       radius: windowRadius,
       threshold: noiseThreshold,
     )) {
-      final double distance = _distance(
+      final double distance = FlightTrackingState.measureDistance(
         blob.centerX,
         blob.centerY,
         prediction.x,
@@ -255,52 +255,6 @@ abstract final class FlightTracker {
       predictedY: position.y,
       windowRadiusWidthFraction: 0,
       areaPixels: point.area,
-    );
-  }
-
-  static double _distance(double fromX, double fromY, double toX, double toY) =>
-      math.sqrt(math.pow(toX - fromX, 2) + math.pow(toY - fromY, 2));
-}
-
-/// 추적 중 상태: 받아들인 점, 프레임별 기록, 연속 놓친 수, 예측 오차 평균(픽셀)
-class _TrackingState {
-  _TrackingState(List<LaunchTrackPoint> linkedTrack, this.frames)
-    : acceptedPoints = List<LaunchTrackPoint>.of(linkedTrack);
-
-  final List<LaunchTrackPoint> acceptedPoints;
-  final List<TrackedFrame> frames;
-  int missedFrameCount = 0;
-  double residualAverage = 0;
-
-  /// 찾은 물체를 다음 예측의 근거로 받아들이고 예측 오차·놓친 수 갱신
-  void accept(MovingBlob blob, int frameIndex, FlightPrediction prediction) {
-    final LaunchTrackPoint lastPoint = acceptedPoints.last;
-    final double residual = FlightTracker._distance(
-      blob.centerX,
-      blob.centerY,
-      prediction.x,
-      prediction.y,
-    );
-    residualAverage =
-        FlightTracker.residualUpdateWeight * residual +
-        (1 - FlightTracker.residualUpdateWeight) * residualAverage;
-    missedFrameCount = 0;
-    acceptedPoints.add(
-      LaunchTrackPoint(
-        frameIndex: frameIndex,
-        centerX: blob.centerX,
-        centerY: blob.centerY,
-        alongDistance:
-            lastPoint.alongDistance +
-            FlightTracker._distance(
-              blob.centerX,
-              blob.centerY,
-              lastPoint.centerX,
-              lastPoint.centerY,
-            ),
-        sideDistance: 0,
-        area: blob.area,
-      ),
     );
   }
 }

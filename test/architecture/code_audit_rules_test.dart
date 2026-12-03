@@ -66,8 +66,9 @@ const Set<String> _algorithmFilePaths = <String>{
 // 예외: 줄이는 방향으로만 바꿈, 새 항목 추가 금지 (현재 없음)
 const Set<String> _knownLongMethodKeys = <String>{};
 
-// 파일 길이 상한: 넘으면 실패
+// 파일 길이: 상한을 넘으면 실패, 경고선을 넘으면 출력만
 const int _maximumFileLineCount = 500;
+const int _warningFileLineCount = 300;
 
 final RegExp _memberStartPattern = RegExp(r'^  [^\s/@})]');
 
@@ -217,6 +218,11 @@ void main() {
       if (fileLineCount > _maximumFileLineCount) {
         violations.add(
           '${toProjectPath(file)} (파일 $fileLineCount줄, 상한 $_maximumFileLineCount줄)',
+        );
+      } else if (fileLineCount > _warningFileLineCount) {
+        stdout.writeln(
+          '[file length warning] ${toProjectPath(file)} : $fileLineCount lines'
+          ' (split over $_warningFileLineCount)',
         );
       }
       final int maximumLineCount =
