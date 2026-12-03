@@ -1,5 +1,6 @@
 import 'flight_trace.dart';
 import 'launch_condition_estimator.dart';
+import 'rest_object_judge.dart';
 import 'shot_shape.dart';
 import 'trajectory_sanity_checker.dart';
 
@@ -35,6 +36,7 @@ class ImpactCandidate {
     this.flightTrace,
     this.isWeakRestBall = false,
     this.shotShape,
+    this.restObject,
   });
 
   final double timeSeconds;
@@ -67,4 +69,6 @@ class ImpactCandidate {
   final bool isWeakRestBall;
   // 타구 모양 분류 (발사가 아니면 null)
   final ShotShape? shotShape;
+  // 정지 물체가 공인지의 판정과 단서 값
+  final RestObjectJudgement? restObject;
 }
