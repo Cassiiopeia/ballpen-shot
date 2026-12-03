@@ -35,6 +35,10 @@ class AnalysisDiagnosticsRecorder {
     );
   }
 
+  void recordFootRegion({required int windowCount, required int ballCount}) {
+    _metaLines.add('foot region : windows=$windowCount vanished=$ballCount');
+  }
+
   void recordCoarse({
     required int frameCount,
     required int restBallCount,

@@ -121,11 +121,13 @@ abstract final class ImpactConfidenceScorer {
   }
 
   /// 확인된 타구: 영상만으로 확정하는 경로와 타구음이 받쳐 주는 경로 (타구음 없음·불일치는 강등 근거가 아님)
-  /// 경로 2개: 발사 궤적(방향 조건 포함) / 궤적 없이 갑자기 사라짐 + 시각이 맞는 타구음
-  /// 약한 근거의 정지 공은 두 경로 모두 제외
+  /// 경로 3개: 원본 해상도 발밑 영역의 사라짐 확인 / 발사 궤적(방향 조건 포함) / 궤적 없이 갑자기 사라짐 + 시각이 맞는 타구음
+  /// 약한 근거의 정지 공은 모든 경로에서 제외
   static bool isConfirmedShot(ImpactCandidate candidate) =>
       !candidate.isWeakRestBall &&
-      (isLaunchConfirmed(candidate) || isMovedConfirmedBySound(candidate));
+      (candidate.isFootRegionVerified ||
+          isLaunchConfirmed(candidate) ||
+          isMovedConfirmedBySound(candidate));
 
   /// 영상 경로: 발사 궤적 + 건전성 통과 + 발사 방향 사전 조건 통과
   static bool isLaunchConfirmed(ImpactCandidate candidate) =>

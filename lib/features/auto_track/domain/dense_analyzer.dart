@@ -45,8 +45,8 @@ abstract final class DenseAnalyzer {
   // 정지 물체를 판정하는 시점: 임팩트보다 앞선 시간 (초, 클럽 헤드가 공에 닿기 전)
   static const double restObjectLeadSeconds = 0.5;
 
-  static List<ImpactCandidate> analyze(DenseAnalysisInput input) {
-    final AnalysisSettings settings = input.settings;
+  /// 구간 프레임 흔들림 보정 > 판정용(구간 본래 끝까지)·추적용(전체) 묶음
+  static DenseFrameSet prepareFrames(DenseAnalysisInput input) {
     final List<AlignedFrame> alignedFrames = <AlignedFrame>[];
     int shiftX = input.range.startShiftX, shiftY = input.range.startShiftY;
     for (final GrayFrame frame in input.denseFrames) {
@@ -74,11 +74,19 @@ abstract final class DenseAnalyzer {
       for (final AlignedFrame aligned in judgedFrames) aligned.frame,
     ];
     final FrameBlobCache blobCache = FrameBlobCache(stableFrames);
-    final _FrameSet frameSet = (
+    return (
       judged: judgedFrames,
       tracking: trackingAlignedFrames,
       blobCache: blobCache,
     );
+  }
+
+  static List<ImpactCandidate> analyze(DenseAnalysisInput input) {
+    final AnalysisSettings settings = input.settings;
+    final DenseFrameSet frameSet = prepareFrames(input);
+    final List<GrayFrame> stableFrames = <GrayFrame>[
+      for (final AlignedFrame aligned in frameSet.judged) aligned.frame,
+    ];
     final List<ImpactCandidate> candidates = <ImpactCandidate>[];
     for (final CoarseDeparture coarseDeparture in input.range.departures) {
       final RestBall restBall = coarseDeparture.restBall;
@@ -94,7 +102,7 @@ abstract final class DenseAnalyzer {
         settings: settings,
       );
       if (departure == null) continue;
-      final ImpactCandidate candidate = _buildCandidate(
+      final ImpactCandidate candidate = buildCandidate(
         input,
         frameSet,
         restBall,
@@ -110,9 +118,9 @@ abstract final class DenseAnalyzer {
   }
 
   /// 후보 1건: 발사 궤적·화면 좌표 > 타구음 > 속도·방향 검사 > 궤적 초안·끝까지 추적 > 정지 물체 판정
-  static ImpactCandidate _buildCandidate(
+  static ImpactCandidate buildCandidate(
     DenseAnalysisInput input,
-    _FrameSet frameSet,
+    DenseFrameSet frameSet,
     RestBall restBall,
     DenseDeparture departure,
   ) {
@@ -219,7 +227,7 @@ abstract final class DenseAnalyzer {
   /// 화면 비율 좌표 궤적 조립 (차분 문턱은 판정 구간 기준 그대로)
   static ScreenTrajectory _buildTrajectory(
     DenseAnalysisInput input,
-    _FrameSet frameSet,
+    DenseFrameSet frameSet,
     RestBall restBall,
     int impactIndex,
     List<LaunchTrackPoint> track,
@@ -260,7 +268,7 @@ abstract final class DenseAnalyzer {
 }
 
 /// 구간 프레임 묶음: 판정용(구간 본래 끝까지), 추적용(뒤쪽 포함 전체), 판정용 프레임의 움직임 계산 보관
-typedef _FrameSet = ({
+typedef DenseFrameSet = ({
   List<AlignedFrame> judged,
   List<AlignedFrame> tracking,
   FrameBlobCache blobCache,

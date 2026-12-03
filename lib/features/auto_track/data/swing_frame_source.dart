@@ -7,10 +7,13 @@ class SwingVideoInfo {
     required this.durationSeconds,
     required this.analysisWidth,
     required this.analysisHeight,
+    this.videoStartSeconds = 0,
   });
 
   final double framesPerSecond;
   final double durationSeconds;
+  // 소리 시간축에서 0번 프레임의 시각 (초, 시각으로 읽는 소스는 0)
+  final double videoStartSeconds;
   // 긴 변을 분석 크기에 맞춘 프레임 크기 (픽셀)
   final int analysisWidth;
   final int analysisHeight;

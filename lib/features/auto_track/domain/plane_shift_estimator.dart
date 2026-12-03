@@ -1,0 +1,166 @@
+import 'dart:typed_data';
+
+import 'gray_frame.dart';
+import 'subpixel_shift_refiner.dart';
+
+/// 두 장 사이 이동량(px): 앞 장 좌표 + 이동 = 뒤 장 좌표
+typedef PlaneShift = ({double x, double y});
+
+/// 정렬용 단계별 축소 평면 (0: 원본, 단계마다 절반)과 같은 크기의 제외 표시(1: 제외)
+class ShiftPyramid {
+  ShiftPyramid._(this.planes, this.masks);
+
+  factory ShiftPyramid.build(GrayFrame frame, Uint8List? excludedMask) {
+    final List<GrayFrame> planes = <GrayFrame>[frame];
+    final List<Uint8List> masks = <Uint8List>[
+      excludedMask ?? Uint8List(frame.pixels.length),
+    ];
+    for (int level = 1; level < levelCount; level++) {
+      final GrayFrame finer = planes.last;
+      final Uint8List finerMask = masks.last;
+      final int width = finer.width ~/ 2, height = finer.height ~/ 2;
+      final Uint8List pixels = Uint8List(width * height);
+      final Uint8List mask = Uint8List(width * height);
+      for (int row = 0; row < height; row++) {
+        for (int column = 0; column < width; column++) {
+          final int source = row * 2 * finer.width + column * 2;
+          final int below = source + finer.width;
+          pixels[row * width + column] =
+              (finer.pixels[source] +
+                  finer.pixels[source + 1] +
+                  finer.pixels[below] +
+                  finer.pixels[below + 1] +
+                  2) >>
+              2;
+          mask[row * width + column] =
+              finerMask[source] |
+              finerMask[source + 1] |
+              finerMask[below] |
+              finerMask[below + 1];
+        }
+      }
+      planes.add(
+        GrayFrame(
+          width: width,
+          height: height,
+          pixels: pixels,
+          timeSeconds: frame.timeSeconds,
+        ),
+      );
+      masks.add(mask);
+    }
+    return ShiftPyramid._(planes, masks);
+  }
+
+  static const int levelCount = 3;
+
+  final List<GrayFrame> planes;
+  final List<Uint8List> masks;
+}
+
+/// 평행 이동 추정: 시작 이동량에서 거친 단계부터 내리막 탐색 > 마지막 단계 소수점 보정
+/// 위상 상관 대신 상한을 둔 절대차: 움직이는 물체의 큰 차이는 상한까지만 셈
+abstract final class PlaneShiftEstimator {
+  // 화소 하나의 차이 상한 (회색 단계)
+  static const int maximumPixelDifference = 40;
+  // 단계마다 내리막을 따라 옮기는 최대 횟수
+  static const int maximumDescentSteps = 6;
+  // 가장 세밀한 단계의 비교 화소 간격 (px)
+  static const int finestSampleStride = 2;
+
+  /// start는 이웃 프레임에서 구한 이동량 (기준 장 좌표 + 이동 = 대상 장 좌표)
+  static PlaneShift estimate(
+    ShiftPyramid reference,
+    ShiftPyramid target, {
+    PlaneShift start = (x: 0, y: 0),
+  }) {
+    final int coarsest = ShiftPyramid.levelCount - 1;
+    int shiftX = (start.x / (1 << coarsest)).round();
+    int shiftY = (start.y / (1 << coarsest)).round();
+    for (int level = coarsest; level >= 0; level--) {
+      final int scale = level == coarsest ? 1 : 2;
+      (shiftX, shiftY) = _descend(
+        reference,
+        target,
+        level,
+        shiftX * scale,
+        shiftY * scale,
+      );
+    }
+    return SubpixelShiftRefiner.refine(
+      previous: reference.planes.first,
+      current: target.planes.first,
+      previousMask: reference.masks.first,
+      currentMask: target.masks.first,
+      shiftX: shiftX,
+      shiftY: shiftY,
+      sampleStride: finestSampleStride,
+    );
+  }
+
+  static (int, int) _descend(
+    ShiftPyramid previous,
+    ShiftPyramid current,
+    int level,
+    int startX,
+    int startY,
+  ) {
+    int shiftX = startX, shiftY = startY;
+    double best = _cost(previous, current, level, shiftX, shiftY);
+    for (int step = 0; step < maximumDescentSteps; step++) {
+      final int fromX = shiftX, fromY = shiftY;
+      for (int y = fromY - 1; y <= fromY + 1; y++) {
+        for (int x = fromX - 1; x <= fromX + 1; x++) {
+          if (x == fromX && y == fromY) continue;
+          final double cost = _cost(previous, current, level, x, y);
+          if (cost < best) {
+            best = cost;
+            shiftX = x;
+            shiftY = y;
+          }
+        }
+      }
+      if (shiftX == fromX && shiftY == fromY) break;
+    }
+    return (shiftX, shiftY);
+  }
+
+  /// 겹치는 영역의 화소당 평균 차이 (제외 화소는 빼고, 남는 것이 없으면 무한대)
+  static double _cost(
+    ShiftPyramid previous,
+    ShiftPyramid current,
+    int level,
+    int shiftX,
+    int shiftY,
+  ) {
+    final GrayFrame from = previous.planes[level], to = current.planes[level];
+    final Uint8List fromPixels = from.pixels, toPixels = to.pixels;
+    final Uint8List fromMask = previous.masks[level];
+    final Uint8List toMask = current.masks[level];
+    final int width = from.width, height = from.height;
+    final int left = shiftX < 0 ? -shiftX : 0;
+    final int right = shiftX > 0 ? width - shiftX : width;
+    final int top = shiftY < 0 ? -shiftY : 0;
+    final int bottom = shiftY > 0 ? height - shiftY : height;
+    final int stride = level == 0 ? finestSampleStride : 1;
+    int sum = 0, count = 0;
+    for (int row = top; row < bottom; row += stride) {
+      int index = row * width + left;
+      int target = (row + shiftY) * width + left + shiftX;
+      for (
+        int column = left;
+        column < right;
+        column += stride, index += stride, target += stride
+      ) {
+        if (fromMask[index] != 0 || toMask[target] != 0) continue;
+        int difference = fromPixels[index] - toPixels[target];
+        if (difference < 0) difference = -difference;
+        sum += difference > maximumPixelDifference
+            ? maximumPixelDifference
+            : difference;
+        count++;
+      }
+    }
+    return count == 0 ? double.infinity : sum / count;
+  }
+}
