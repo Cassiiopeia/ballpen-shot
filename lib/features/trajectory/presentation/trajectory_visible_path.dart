@@ -18,9 +18,6 @@ class TrajectoryVisiblePath {
   // 지면 페이드 불투명 도달 길이 (논리 픽셀): 출발점에서 이 길이까지 투명 > 불투명
   double groundFadeEndLengthPixels = 0;
 
-  // 지면 페이드 불투명 도달 지점의 진행률 (표본 인덱스 기준, 원근 굵기의 시작점)
-  double groundFadeEndProgress = 0;
-
   // 높이 기준 2색 전환 지점 (소수 표본 인덱스): 상승 구간에서 정점 높이 75%에 처음 도달하는 위치
   double peakColorSplitSampleIndex = 0;
 
@@ -149,7 +146,6 @@ class TrajectoryVisiblePath {
       canvasHeightPixels: size.height,
       isGroundPath: isGroundPath,
     );
-    groundFadeEndProgress = _progressAtLength(groundFadeEndLengthPixels);
     peakColorSplitSampleIndex = _findPeakColorSplitSampleIndex();
   }
 
@@ -172,20 +168,6 @@ class TrajectoryVisiblePath {
           (spanHeight <= 0 ? 0.0 : ((previousY - splitY) / spanHeight));
     }
     return _screenSamples.length - 1;
-  }
-
-  /// 출발점부터의 경로 길이 > 진행률 (표본 사이는 선형 보간)
-  double _progressAtLength(double lengthPixels) {
-    final lengths = _cumulativeLengthsPixels;
-    for (var index = 1; index < lengths.length; index++) {
-      if (lengths[index] < lengthPixels) continue;
-      final spanLength = lengths[index] - lengths[index - 1];
-      final spanRatio = spanLength == 0
-          ? 0.0
-          : (lengthPixels - lengths[index - 1]) / spanLength;
-      return pathProgressAt(index - 1 + spanRatio);
-    }
-    return lengths.length > 1 ? 1 : 0;
   }
 
   /// 진행 구간 > 양 끝 보간 점과 그 사이 표본

@@ -36,8 +36,10 @@ class TrajectoryInkBrush {
   // 원근으로 가늘어진 선의 최소 굵기 (논리 픽셀)
   static const double _minimumDepthWidthPixels = 1.2;
 
-  // 한 번에 그리는 선분 수 상한 (넘으면 표본을 건너뛰어 이음)
-  static const int _maximumSegmentCount = 160;
+  // 굵기·색이 바뀌는 선 조각 길이 (논리 픽셀): 짧을수록 굵기 변화가 매끄러움
+  static const double _pieceLengthPixels = 4;
+  // 한 번에 그리는 선 조각 수 상한 (긴 선은 조각을 길게)
+  static const int _maximumPieceCount = 480;
 
   final TrajectoryStyle style;
 
@@ -74,10 +76,10 @@ class TrajectoryInkBrush {
       TrajectoryInkColors.pick(_baseColors, pathProgress.clamp(0.0, 1.0));
 
   /// 원근을 반영한 굵기 (최소 굵기 보장, 원래 굵기보다 굵어지지 않음)
-  /// 지면 페이드가 있으면 선이 불투명해지는 지점부터 가늘어짐 (페이드 구간은 출발 굵기)
+  /// 출발점이 가장 굵고 경로 길이를 따라 끊김 없이 가늘어짐 (길이 비율 제곱: 출발 쪽 기울기 0 > 지면 페이드 구간에서 갑자기 얇아지지 않음)
   double depthWidthAt(
     TrajectoryVisiblePath visiblePath,
-    double pathProgress,
+    double sampleIndex,
     double strokeWidthPixels,
   ) {
     if (!_hasDepth) {
@@ -87,25 +89,23 @@ class TrajectoryInkBrush {
       strokeWidthPixels *
           TrajectoryDepth.widthFactorAt(
             style.depthLevel,
-            _depthProgressOf(visiblePath, pathProgress),
+            math.pow(_lengthProgressOf(visiblePath, sampleIndex), 2).toDouble(),
           ),
       math.min(strokeWidthPixels, _minimumDepthWidthPixels),
     );
   }
 
-  /// 경로 진행률 > 원근 진행률 (지면 페이드 불투명 도달 지점 0 > 경로 끝 1)
-  double _depthProgressOf(
+  /// 표본 인덱스 > 출발점부터 잰 길이 비율 (0..1, 화면에서 균일하게 가늘어지게)
+  double _lengthProgressOf(
     TrajectoryVisiblePath visiblePath,
-    double pathProgress,
+    double sampleIndex,
   ) {
-    final depthStartProgress = _hasGroundFade
-        ? visiblePath.groundFadeEndProgress
-        : 0.0;
-    if (depthStartProgress >= 1) {
+    final lengths = visiblePath.cumulativeLengthsPixels;
+    final totalLengthPixels = lengths.isEmpty ? 0.0 : lengths.last;
+    if (totalLengthPixels <= 0) {
       return 0;
     }
-    return ((pathProgress - depthStartProgress) / (1 - depthStartProgress))
-        .clamp(0.0, 1.0);
+    return visiblePath.lengthPixelsAt(sampleIndex) / totalLengthPixels;
   }
 
   /// 보이는 구간 그리기 (opacity는 굵기와 색이 일정한 경우에만 1 미만 허용)
@@ -205,7 +205,7 @@ class TrajectoryInkBrush {
     canvas.drawPath(visiblePath.path, _inkPaint);
   }
 
-  /// 선분마다 굵기와 색을 정해 그림 (끝 모양이 겹쳐 이음매가 보이지 않음)
+  /// 짧은 조각마다 굵기와 색을 정해 그림 (둥근 끝이 겹쳐 이음매 없음, 긴 선분도 나눠 굵기가 계단 없이 변함)
   void _drawVaryingSegments(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath,
@@ -214,56 +214,83 @@ class TrajectoryInkBrush {
   ) {
     final points = visiblePath.points;
     final sampleIndexes = visiblePath.sampleIndexes;
-    final lastPointIndex = points.length - 1;
-    final pointStride = math.max(
-      1,
-      (lastPointIndex / _maximumSegmentCount).ceil(),
+    final visibleLengthPixels =
+        visiblePath.lengthPixelsAt(sampleIndexes.last) -
+        visiblePath.lengthPixelsAt(sampleIndexes.first);
+    final pieceLengthPixels = math.max(
+      _pieceLengthPixels,
+      visibleLengthPixels / _maximumPieceCount,
     );
     _inkPaint.blendMode = BlendMode.srcOver;
+    for (var pointIndex = 0; pointIndex < points.length - 1; pointIndex++) {
+      final segmentStart = points[pointIndex];
+      final segmentEnd = points[pointIndex + 1];
+      final pieceCount = math.max(
+        1,
+        ((segmentEnd - segmentStart).distance / pieceLengthPixels).ceil(),
+      );
+      for (var pieceIndex = 0; pieceIndex < pieceCount; pieceIndex++) {
+        _drawPiece(
+          canvas,
+          visiblePath,
+          strokeWidthPixels,
+          colors,
+          pointIndex,
+          pieceIndex / pieceCount,
+          (pieceIndex + 1) / pieceCount,
+        );
+      }
+    }
+  }
 
-    for (
-      var pointIndex = 0;
-      pointIndex < lastPointIndex;
-      pointIndex += pointStride
-    ) {
-      final segmentEndPointIndex = math.min(
-        pointIndex + pointStride,
-        lastPointIndex,
-      );
-      final segmentStartSampleIndex = sampleIndexes[pointIndex];
-      final segmentEndSampleIndex = sampleIndexes[segmentEndPointIndex];
-      final segmentMiddleProgress = visiblePath.pathProgressAt(
-        (segmentStartSampleIndex + segmentEndSampleIndex) / 2,
-      );
-      final widthPixels = _segmentWidthAt(
+  /// 선분(pointIndex > 다음 점)의 비율 구간 하나를 그 가운데 굵기·색으로 그림
+  void _drawPiece(
+    Canvas canvas,
+    TrajectoryVisiblePath visiblePath,
+    double strokeWidthPixels,
+    List<Color> colors,
+    int pointIndex,
+    double startRatio,
+    double endRatio,
+  ) {
+    final points = visiblePath.points;
+    final sampleIndexes = visiblePath.sampleIndexes;
+    final startSampleIndex = sampleIndexes[pointIndex];
+    final sampleSpan = sampleIndexes[pointIndex + 1] - startSampleIndex;
+    final pieceStartSampleIndex = startSampleIndex + sampleSpan * startRatio;
+    final pieceEndSampleIndex = startSampleIndex + sampleSpan * endRatio;
+    final pieceMiddleSampleIndex =
+        (pieceStartSampleIndex + pieceEndSampleIndex) / 2;
+    _inkPaint
+      ..color = TrajectoryInkColors.pick(
+        colors,
+        visiblePath.pathProgressAt(pieceMiddleSampleIndex),
+      )
+      ..strokeWidth = _segmentWidthAt(
         visiblePath,
         strokeWidthPixels,
-        segmentMiddleProgress,
-        segmentStartSampleIndex,
-        segmentEndSampleIndex,
+        pieceMiddleSampleIndex,
+        pieceStartSampleIndex,
+        pieceEndSampleIndex,
       );
-      _inkPaint
-        ..color = TrajectoryInkColors.pick(colors, segmentMiddleProgress)
-        ..strokeWidth = widthPixels;
-      canvas.drawLine(
-        points[pointIndex],
-        points[segmentEndPointIndex],
-        _inkPaint,
-      );
-    }
+    canvas.drawLine(
+      Offset.lerp(points[pointIndex], points[pointIndex + 1], startRatio)!,
+      Offset.lerp(points[pointIndex], points[pointIndex + 1], endRatio)!,
+      _inkPaint,
+    );
   }
 
   /// 선분 굵기: 원근 > tapered 꼬리 > 분필 굵기 흔들림 순서로 적용
   double _segmentWidthAt(
     TrajectoryVisiblePath visiblePath,
     double strokeWidthPixels,
-    double segmentMiddleProgress,
+    double segmentMiddleSampleIndex,
     double segmentStartSampleIndex,
     double segmentEndSampleIndex,
   ) {
     var widthPixels = depthWidthAt(
       visiblePath,
-      segmentMiddleProgress,
+      segmentMiddleSampleIndex,
       strokeWidthPixels,
     );
     final tailSampleIndex = visiblePath.sampleIndexes.first;

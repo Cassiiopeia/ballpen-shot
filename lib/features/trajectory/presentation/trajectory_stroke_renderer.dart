@@ -178,7 +178,7 @@ class TrajectoryStrokeRenderer {
     final headColor = _inkBrush.colorAt(headProgress);
     final headWidthPixels = _inkBrush.depthWidthAt(
       visiblePath,
-      headProgress,
+      visiblePath.sampleIndexes.last,
       inkWidthPixels,
     );
     if (hasStreak) {
