@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 
-/// 자동 감지 진행 단계: idle 없음, analyzing 분석 중, awaitingApply 확인된 타구 적용 대기
-enum AutoTrackStatus { idle, analyzing, awaitingApply }
+/// 자동 감지 진행 단계: idle 없음, analyzing 분석 중, awaitingApply 확인된 타구 적용 대기, failed 실패(다시 분석 전까지 유지)
+enum AutoTrackStatus { idle, analyzing, awaitingApply, failed }
 
-/// 잠깐 보여 주는 알림: none 없음, shotsApplied 타구 궤적을 만듦, possiblesMarked 후보만 표시함,
-/// notFound 못 찾음, failed 분석하지 못함
-enum AutoTrackNotice { none, shotsApplied, possiblesMarked, notFound, failed }
+/// 잠깐 보여 주는 알림: none 없음, shotsApplied 타구 궤적을 만듦, possiblesMarked 후보만 표시함, notFound 못 찾음
+enum AutoTrackNotice { none, shotsApplied, possiblesMarked, notFound }
 
 /// 자동 감지 화면 상태: 단계, 진행률, 확인된 타구, 후보, 알림
 @immutable
@@ -19,6 +19,8 @@ class AutoTrackState {
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
     this.waitingAheadCount,
+    this.remainingJobCount = 0,
+    this.failureReason,
     this.confirmedShots = const <AutoTrackCandidate>[],
     this.possibleShots = const <AutoTrackCandidate>[],
     this.selectedPossibleIndex,
@@ -35,6 +37,10 @@ class AutoTrackState {
   final double progress;
   // 화면 밖 분석이 차례를 기다리면 앞에 남은 분석 수, 시작한 뒤에는 null
   final int? waitingAheadCount;
+  // 화면 밖 분석 중일 때 이 영상 뒤에 남은 분석 수
+  final int remainingJobCount;
+  // failed일 때만
+  final FailureReason? failureReason;
   // 적용을 기다리는 확인된 타구 (awaitingApply일 때만)
   final List<AutoTrackCandidate> confirmedShots;
   // 스크러버에 표시해 두는 후보 (시간순)
@@ -51,7 +57,9 @@ class AutoTrackState {
 
   /// 자동 감지가 분석 중이거나 결과(확정·후보)를 쥐고 있어 수동 안내가 필요 없는 상태
   bool get hasAutomaticGuidance =>
-      status != AutoTrackStatus.idle || possibleShots.isNotEmpty;
+      status == AutoTrackStatus.analyzing ||
+      status == AutoTrackStatus.awaitingApply ||
+      possibleShots.isNotEmpty;
 
   AutoTrackCandidate? get selectedPossible {
     final int? possibleIndex = selectedPossibleIndex;
@@ -65,6 +73,8 @@ class AutoTrackState {
     AutoTrackStage? stage,
     double? progress,
     int? Function()? waitingAheadCount,
+    int? remainingJobCount,
+    FailureReason? Function()? failureReason,
     List<AutoTrackCandidate>? confirmedShots,
     List<AutoTrackCandidate>? possibleShots,
     int? Function()? selectedPossibleIndex,
@@ -80,6 +90,10 @@ class AutoTrackState {
       waitingAheadCount: waitingAheadCount != null
           ? waitingAheadCount()
           : this.waitingAheadCount,
+      remainingJobCount: remainingJobCount ?? this.remainingJobCount,
+      failureReason: failureReason != null
+          ? failureReason()
+          : this.failureReason,
       confirmedShots: confirmedShots ?? this.confirmedShots,
       possibleShots: possibleShots ?? this.possibleShots,
       selectedPossibleIndex: selectedPossibleIndex != null

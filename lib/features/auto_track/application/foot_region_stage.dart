@@ -104,10 +104,7 @@ abstract final class FootRegionStage {
     SourceSize size,
   ) async {
     final AutoTrackRun run = reader.run;
-    run.report(
-      AutoTrackStage.findingImpact,
-      SoundAnalysisStage.soundProgressEnd,
-    );
+    run.report(AutoTrackStage.findingBall, SoundAnalysisStage.soundProgressEnd);
     final Map<int, GrayFrame> motionFrames = await run.timeStage(
       'footMotionRead',
       () => reader.readMotionFrames(windows, size),
@@ -135,7 +132,7 @@ abstract final class FootRegionStage {
     final List<VanishedBall> balls = <VanishedBall>[];
     for (int start = 0; start < regions.length; start += concurrentRegions) {
       run.report(
-        AutoTrackStage.findingImpact,
+        AutoTrackStage.confirmingImpact,
         SoundAnalysisStage.soundProgressEnd +
             (progressEnd - SoundAnalysisStage.soundProgressEnd) *
                 start /

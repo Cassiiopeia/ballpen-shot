@@ -7,7 +7,6 @@ import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_date_group_header.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_drag_select_region.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_grid_tile.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/shot_selection_action_bar.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 보관함 격자: 날짜 묶음마다 머리글 + 3열 격자 (보이는 칸만 만듦), 오래 눌러 끌기 선택 영역
@@ -32,9 +31,12 @@ class ShotLibraryGrid extends StatelessWidget {
   static const int _columnCount = 3;
   // 칸 가로 / 세로 (세로 영상 기준)
   static const double _tileAspectRatio = 3 / 4;
-  // 아래 떠 있는 주 버튼·작업 줄이 덮는 높이 (작업 줄이 더 높음)
+  // 아래 떠 있는 분석 줄 + 주 버튼(또는 작업 줄)이 덮는 높이
   static const double _bottomOverlayHeight =
-      ShotSelectionActionBar.barHeight + BsSpacing.screenEdge;
+      BsSizes.floatingStatusBarHeight +
+      BsSpacing.floatingStackGap +
+      BsSizes.floatingBarHeight +
+      BsSpacing.screenEdge;
 
   final ShotLibraryState library;
   final List<ShotDateGroup> dateGroups;

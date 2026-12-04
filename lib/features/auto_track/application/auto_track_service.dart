@@ -262,7 +262,7 @@ class AutoTrackService {
     for (final (int rangeIndex, DenseRange range) in denseRanges.indexed) {
       double toProgress(double rangeShare) =>
           coarseFinishProgressEnd +
-          (1 - coarseFinishProgressEnd) *
+          (CameraMotionStage.progressStart - coarseFinishProgressEnd) *
               (rangeIndex + rangeShare) /
               denseRanges.length;
       run.report(AutoTrackStage.buildingTrajectory, toProgress(0));

@@ -6,12 +6,18 @@ import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 샷 삭제 알림 층: 본문 위 아래 주 버튼 바로 위 가운데에 "샷 3개를 삭제했어요 · 되돌리기"
+/// 샷 삭제 알림 층: 본문 위 아래 주 버튼(분석 줄이 보이면 그 위) 가운데에 "샷 3개를 삭제했어요 · 되돌리기"
 /// 본문이 시작 화면으로 바뀌어도 유지, 앱이 가려지면(백그라운드) 예약된 삭제를 바로 실행
 class ShotDeletionToastLayer extends ConsumerStatefulWidget {
-  const ShotDeletionToastLayer({super.key, required this.child});
+  const ShotDeletionToastLayer({
+    super.key,
+    required this.child,
+    this.isAnalysisBarVisible = false,
+  });
 
   final Widget child;
+  // 주 버튼 위 분석 줄이 보이는지 (보이면 알림을 그 위로)
+  final bool isAnalysisBarVisible;
 
   static String formatDeletedMessage(int shotCount) => '샷 $shotCount개를 삭제했어요';
 
@@ -52,12 +58,21 @@ class _ShotDeletionToastLayerState
         Positioned(
           left: BsSpacing.screenEdge,
           right: BsSpacing.screenEdge,
-          bottom:
-              BsSpacing.screenEdge + BsSizes.pillButtonHeight + BsSpacing.md,
+          bottom: _calculateToastBottom(),
           child: SafeArea(top: false, child: Center(child: _buildToast())),
         ),
       ],
     );
+  }
+
+  /// 알림 아래 끝: 주 버튼 위, 분석 줄이 보이면 그 위 (쌓기 간격 같음)
+  double _calculateToastBottom() {
+    return BsSpacing.screenEdge +
+        BsSizes.floatingBarHeight +
+        BsSpacing.floatingStackGap +
+        (widget.isAnalysisBarVisible
+            ? BsSizes.floatingStatusBarHeight + BsSpacing.floatingStackGap
+            : 0);
   }
 
   /// 되돌릴 수 있는 동안만, 새 삭제면 바꿔 페이드

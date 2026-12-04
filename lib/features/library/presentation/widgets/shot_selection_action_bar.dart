@@ -32,8 +32,8 @@ class ShotSelectionActionBar extends ConsumerWidget {
   static const String removeFavoriteSemanticLabel = '즐겨찾기 해제';
   static const String overwriteEditedFlightsMessage = '직접 고친 선이 새 분석 결과로 바뀌어요';
 
-  // 패널 높이: 탭 한 칸 + 위아래 여백
-  static const double barHeight = BsSizes.tabBarHeight + BsSpacing.sm;
+  // 패널 높이: 아래 떠 있는 주 요소 공통 (영상 고르기와 같음)
+  static const double barHeight = BsSizes.floatingBarHeight;
   // 왼쪽 패널의 주 동작 칸 수 (삭제 칸과 같은 폭이 되게 flex로 씀)
   static const int _mainActionCount = 3;
 
@@ -124,7 +124,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   Widget _buildBarPanel(List<Widget> actions) {
     return BsPanel(
       style: BsSurfaceStyle.floatingBar,
-      radius: BsRadius.xl,
+      radius: BsRadius.floating,
       child: Row(children: actions),
     );
   }

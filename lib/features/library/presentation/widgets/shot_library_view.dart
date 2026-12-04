@@ -18,8 +18,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 주 버튼
-/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·영상 저장·삭제
+/// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 분석 줄·주 버튼
+/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·영상 저장·삭제 (분석 줄 숨김)
 class ShotLibraryView extends ConsumerStatefulWidget {
   const ShotLibraryView({
     super.key,
@@ -27,7 +27,7 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     required this.bottomAction,
     this.onExportShotPressed,
     this.onReanalyzeShotsPressed,
-    this.queuePanel = const SizedBox.shrink(),
+    this.analysisBar = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
   });
 
@@ -39,8 +39,8 @@ class ShotLibraryView extends ConsumerStatefulWidget {
   // 선택 모드에서 고른 샷 다시 분석 (격자 순서, null이면 비활성)
   final ValueChanged<List<String>>? onReanalyzeShotsPressed;
 
-  // 머리 줄 아래 분석 현황 (비면 높이 0)
-  final Widget queuePanel;
+  // 주 버튼 위 분석 줄 (볼 것이 없으면 높이 0)
+  final Widget analysisBar;
 
   // 머리 줄 오른쪽 끝, "선택" 앞 (설정 진입 버튼 등)
   final Widget headerTrailing;
@@ -226,7 +226,6 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                   onSelectPressed: () => _setSelecting(true),
                   onFinishSelectionPressed: () => _setSelecting(false),
                 ),
-                widget.queuePanel,
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: BsMotion.normal,
@@ -293,11 +292,24 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     );
   }
 
-  /// 아래 주 버튼: 평소에는 받은 버튼, 선택 모드에서는 작업 줄
+  /// 아래 떠 있는 요소: 평소에는 분석 줄 + 받은 버튼, 선택 모드에서는 작업 줄만
   Widget _buildBottomAction() {
-    return BsFloatingActionSwitcher(
-      childKey: ValueKey<bool>(_isSelecting),
-      child: _isSelecting ? _buildSelectionActions() : widget.bottomAction,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        AnimatedSize(
+          duration: BsMotion.resolve(context, BsMotion.normal),
+          curve: BsMotion.curve,
+          alignment: Alignment.bottomCenter,
+          child: _isSelecting
+              ? const SizedBox(width: double.infinity)
+              : widget.analysisBar,
+        ),
+        BsFloatingActionSwitcher(
+          childKey: ValueKey<bool>(_isSelecting),
+          child: _isSelecting ? _buildSelectionActions() : widget.bottomAction,
+        ),
+      ],
     );
   }
 }

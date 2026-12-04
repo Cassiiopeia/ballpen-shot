@@ -85,6 +85,8 @@ class FakeAutoTrackService extends AutoTrackService {
       lastRun!.report(stage, progress);
 
   void complete(AutoTrackResult result) => _pending!.complete(result);
+
+  void fail(Object error) => _pending!.completeError(error);
 }
 
 /// 항상 읽기에 실패하는 오디오 소스

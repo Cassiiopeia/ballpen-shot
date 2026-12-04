@@ -48,11 +48,16 @@ class HomePickVideoAction extends StatelessWidget {
       curve: BsMotion.curve,
       child: hasOpenFailed
           ? Padding(
-              padding: const EdgeInsets.only(bottom: BsSpacing.md),
+              padding: const EdgeInsets.only(
+                bottom: BsSpacing.floatingStackGap,
+              ),
               child: isFloating
                   ? BsPanel(
-                      radius: BsRadius.md,
-                      padding: const EdgeInsets.all(BsSpacing.md),
+                      radius: BsRadius.floating,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: BsSpacing.lg,
+                        vertical: BsSpacing.md,
+                      ),
                       child: message,
                     )
                   : message,
@@ -64,7 +69,7 @@ class HomePickVideoAction extends StatelessWidget {
   /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
   Widget _buildPickVideoButton() {
     return SizedBox(
-      height: BsSizes.pillButtonHeight,
+      height: BsSizes.floatingBarHeight,
       child: AnimatedSwitcher(
         duration: BsMotion.fast,
         child: isOpeningVideo
@@ -74,6 +79,7 @@ class HomePickVideoAction extends StatelessWidget {
                 icon: Icons.video_library_rounded,
                 isPrimary: true,
                 isExpanded: true,
+                isFloating: true,
                 onPressed: onPressed,
               ),
       ),

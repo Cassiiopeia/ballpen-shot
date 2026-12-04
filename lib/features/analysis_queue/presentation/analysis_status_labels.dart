@@ -1,0 +1,57 @@
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
+
+/// 분석 목록 문구: 작업 상태 한 줄, 결과, 분석 줄 제목·보조 글, 끝난 수 (단계·실패 문구는 AutoTrackStatusLabels)
+abstract final class AnalysisStatusLabels {
+  static String formatWaitingPosition(int waitingPosition) =>
+      '대기 · $waitingPosition번째';
+
+  /// 끝난 작업 결과 한 줄
+  static String formatOutcome(AnalysisJob job) {
+    final int confirmedCount = job.autoTrackResult?.confirmedShots.length ?? 0;
+    final int possibleCount = job.autoTrackResult?.possibleShots.length ?? 0;
+    return switch (job.outcome) {
+      AnalysisJobOutcome.foundShots => '타구 $confirmedCount개 찾음',
+      AnalysisJobOutcome.foundPossibles => '후보 $possibleCount개',
+      _ => '못 찾음',
+    };
+  }
+
+  /// 작업 상태 한 줄 (목록 시트)
+  static String formatJobStatus(AnalysisJob job, int waitingPosition) =>
+      switch (job.status) {
+        AnalysisJobStatus.waiting => formatWaitingPosition(waitingPosition),
+        AnalysisJobStatus.analyzing => AutoTrackStatusLabels.formatAnalyzing(
+          job.stage,
+          job.progress,
+        ),
+        AnalysisJobStatus.finished => formatOutcome(job),
+        AnalysisJobStatus.failed => AutoTrackStatusLabels.toFailureLine(
+          job.failureReason,
+        ),
+      };
+
+  /// 분석 줄 제목: 진행 중이면 "분석 중 2/5", 끝났으면 "분석 끝 5개"
+  static String formatBarTitle(AnalysisQueueSummary summary) =>
+      summary.hasActiveJob
+      ? '분석 중 ${summary.endedCount + 1}/${summary.totalCount}'
+      : '분석 끝 ${summary.totalCount}개';
+
+  /// 분석 줄 보조 글: 진행 중이면 단계 · 진행률, 끝났으면 실패 수 (없으면 빈 글)
+  static String formatBarDetail(AnalysisQueueSummary summary) {
+    final AnalysisJob? analyzingJob = summary.analyzingJob;
+    if (analyzingJob != null) {
+      return AutoTrackStatusLabels.formatAnalyzing(
+        analyzingJob.stage,
+        analyzingJob.progress,
+      );
+    }
+    if (summary.hasActiveJob) return AutoTrackStatusLabels.waitingTitle;
+    return summary.failedCount > 0 ? '실패 ${summary.failedCount}개' : '';
+  }
+
+  /// 목록 시트 머리 오른쪽: "3/5 끝"
+  static String formatEndedCount(AnalysisQueueSummary summary) =>
+      '${summary.endedCount}/${summary.totalCount} 끝';
+}

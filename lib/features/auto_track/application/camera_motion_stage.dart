@@ -23,6 +23,8 @@ abstract final class CameraMotionStage {
   static const int frameStride = 3;
   // 한 번에 읽어 isolate로 넘기는 프레임 수 (원본 해상도 메모리 상한)
   static const int chunkFrameCount = 4;
+  // 진행률 중 이 단계의 시작 (앞 단계는 여기까지만 보고, 끝은 1)
+  static const double progressStart = 0.95;
   static const String _stageName = 'cameraMotion';
 
   /// 결과의 궤적 있는 후보에 카메라 움직임 붙이기 (소스가 장면을 못 읽으면 그대로)
@@ -35,24 +37,41 @@ abstract final class CameraMotionStage {
   }) async {
     if (frameSource is! SwingSceneSource) return trackedResult;
     final SwingSceneSource sceneSource = frameSource as SwingSceneSource;
+    final int trackedCount = <AutoTrackCandidate>[
+      ...trackedResult.confirmedShots,
+      ...trackedResult.possibleShots,
+    ].where(_hasTrack).length;
+    int doneCount = 0;
+    // 후보 순번 + 후보 안 묶음 비율 > 전체 진행률 (progressStart..1)
+    void reportShare(double candidateShare) => run.report(
+      AutoTrackStage.buildingTrajectory,
+      progressStart +
+          (1 - progressStart) *
+              (doneCount + candidateShare) /
+              math.max(1, trackedCount),
+    );
     Future<List<AutoTrackCandidate>> attachAll(
       List<AutoTrackCandidate> candidates,
     ) async => <AutoTrackCandidate>[
       for (final AutoTrackCandidate candidate in candidates)
-        candidate.points.length < 2
-            ? candidate
-            : candidate.withCameraMotion(
-                await run.timeStage(
-                  _stageName,
-                  () => _estimateOrNull(
-                    sceneSource,
-                    candidate,
-                    videoInfo,
-                    run,
-                    chunkTimeout,
-                  ),
-                ),
-              ),
+        if (!_hasTrack(candidate))
+          candidate
+        else
+          candidate.withCameraMotion(
+            await run.timeStage(_stageName, () async {
+              reportShare(0);
+              final CameraMotionTrack? track = await _estimateOrNull(
+                sceneSource,
+                candidate,
+                videoInfo,
+                run,
+                chunkTimeout,
+                reportShare,
+              );
+              doneCount++;
+              return track;
+            }),
+          ),
     ];
     return AutoTrackResult(
       confirmedShots: await attachAll(trackedResult.confirmedShots),
@@ -62,6 +81,10 @@ abstract final class CameraMotionStage {
     );
   }
 
+  /// 궤적 점이 2개 이상이라 카메라 움직임을 붙일 후보인지
+  static bool _hasTrack(AutoTrackCandidate candidate) =>
+      candidate.points.length >= 2;
+
   /// 후보 하나 추정 (취소는 그대로 전달, 그 밖의 실패는 null = 화면 고정)
   static Future<CameraMotionTrack?> _estimateOrNull(
     SwingSceneSource source,
@@ -69,9 +92,17 @@ abstract final class CameraMotionStage {
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
     Duration chunkTimeout,
+    ValueChanged<double> onCandidateProgress,
   ) async {
     try {
-      return await _estimate(source, candidate, videoInfo, run, chunkTimeout);
+      return await _estimate(
+        source,
+        candidate,
+        videoInfo,
+        run,
+        chunkTimeout,
+        onCandidateProgress,
+      );
     } on AutoTrackCancelledException {
       rethrow;
     } catch (error) {
@@ -84,13 +115,14 @@ abstract final class CameraMotionStage {
     }
   }
 
-  /// 기준 프레임 읽기 > 구간 프레임을 묶음으로 읽어 이어서 추정 > 멈추면 거기까지
+  /// 기준 프레임 읽기 > 구간 프레임을 묶음으로 읽어 이어서 추정(묶음마다 진행 보고) > 멈추면 거기까지
   static Future<CameraMotionTrack?> _estimate(
     SwingSceneSource source,
     AutoTrackCandidate candidate,
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
     Duration chunkTimeout,
+    ValueChanged<double> onCandidateProgress,
   ) async {
     final double fps = videoInfo.framesPerSecond;
     final int referenceIndex = _toFrameIndex(candidate.impactTime, fps);
@@ -115,15 +147,10 @@ abstract final class CameraMotionStage {
       chunkStart <= lastIndex && !isStopped;
       chunkStart += frameStride * chunkFrameCount
     ) {
-      final List<int> chunkIndices = <int>[
-        for (
-          int frameIndex = chunkStart;
-          frameIndex <= lastIndex &&
-              frameIndex < chunkStart + frameStride * chunkFrameCount;
-          frameIndex += frameStride
-        )
-          frameIndex,
-      ];
+      final List<int> chunkIndices = _toChunkIndices(chunkStart, lastIndex);
+      onCandidateProgress(
+        (chunkStart - referenceIndex) / math.max(1, lastIndex - referenceIndex),
+      );
       final List<GrayFrame> frames = await run.guard(
         source.readSceneFrames(chunkIndices, videoInfo),
         chunkTimeout,
@@ -162,6 +189,17 @@ abstract final class CameraMotionStage {
       frameHeight: reference.height,
     );
   }
+
+  /// 묶음 시작 프레임 > 간격마다 읽을 프레임 (마지막 프레임까지, 묶음 크기 상한)
+  static List<int> _toChunkIndices(int chunkStart, int lastIndex) => <int>[
+    for (
+      int frameIndex = chunkStart;
+      frameIndex <= lastIndex &&
+          frameIndex < chunkStart + frameStride * chunkFrameCount;
+      frameIndex += frameStride
+    )
+      frameIndex,
+  ];
 
   static int _toFrameIndex(Duration time, double fps) =>
       (time.inMicroseconds * fps / Duration.microsecondsPerSecond).round();

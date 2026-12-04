@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/address_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_flight_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_persist_stage.dart';
@@ -31,9 +32,9 @@ typedef _ModelShot = ({
 /// > 같은 사건 합치기 > 잔존 확인 > 비행 추적(비행 모델) > 판정(R + 소리 확정, R + 비행 후보, R만 버림) > 감지 후보
 /// 적용할 수 없으면 null (컬러 영역을 못 읽는 소스, 무음, 타구음 후보 없음) > 호출자가 규칙 방식으로 분석
 abstract final class BallModelStage {
-  // 진행률: 창 분석 끝, 이 단계 끝 (나머지는 결과 조립·카메라 움직임)
+  // 진행률: 창 분석 끝, 이 단계 끝 (나머지는 카메라 움직임)
   static const double windowProgressEnd = 0.6;
-  static const double progressEnd = 0.95;
+  static const double progressEnd = CameraMotionStage.progressStart;
 
   static Future<List<ImpactCandidate>?> analyze({
     required SwingFrameSource frameSource,
@@ -117,7 +118,7 @@ abstract final class BallModelStage {
     final List<AddressWindowEvent> events = <AddressWindowEvent>[];
     for (final (int done, int index) in order.indexed) {
       reader.run.report(
-        AutoTrackStage.findingImpact,
+        AutoTrackStage.findingBall,
         _progressBetween(
           SoundAnalysisStage.soundProgressEnd,
           windowProgressEnd,
@@ -193,7 +194,7 @@ abstract final class BallModelStage {
     final List<_ModelShot> shots = <_ModelShot>[];
     for (final (int done, AddressWindowEvent windowEvent) in events.indexed) {
       reader.run.report(
-        AutoTrackStage.findingImpact,
+        AutoTrackStage.confirmingImpact,
         _progressBetween(windowProgressEnd, progressEnd, done / events.length),
       );
       final int departure = windowEvent.event.departureFrame;

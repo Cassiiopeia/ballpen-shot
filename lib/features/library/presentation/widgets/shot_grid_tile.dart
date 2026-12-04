@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_drag_select_region.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/shot_analysis_badge.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_analysis_status_overlay.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_selection_mark.dart';
@@ -10,7 +10,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 격자 칸(모서리 없이 가장자리까지): 샷 그림 + 분석 상태 딱지 + 즐겨찾기 별 + (선택 모드) 선택 표시
+/// 격자 칸(모서리 없이 가장자리까지): 샷 그림 + 분석 상태(아래 막대·왼쪽 아래 표시) + 왼쪽 위 즐겨찾기 별 + 오른쪽 위 (선택 모드) 선택 표시
 /// 등장 시 페이드, 고르면 살짝 축소, 삭제 중이면 줄어들며 사라짐, 끌기 선택용 표식(ShotHitTag)
 class ShotGridTile extends StatelessWidget {
   const ShotGridTile({
@@ -81,7 +81,7 @@ class ShotGridTile extends StatelessWidget {
                   thumbnailFilePath: thumbnailFilePath,
                 ),
               ),
-              _buildAnalysisBadge(),
+              ShotAnalysisStatusOverlay(shot: shot),
               if (shot.isFavorite) _buildFavoriteStar(),
               _buildSelectionMark(),
             ],
@@ -91,23 +91,11 @@ class ShotGridTile extends StatelessWidget {
     );
   }
 
-  /// 분석 상태 딱지: 왼쪽 위 (오른쪽 위 선택 표시 자리는 비움)
-  Widget _buildAnalysisBadge() {
-    return Positioned(
-      left: BsSpacing.xs,
-      top: BsSpacing.xs,
-      right: BsSpacing.xs + BsSizes.selectionMark + BsSpacing.xs,
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: ShotAnalysisBadge(shot: shot),
-      ),
-    );
-  }
-
+  /// 즐겨찾기 별: 왼쪽 위 (왼쪽 아래는 분석 표시 자리)
   Widget _buildFavoriteStar() {
     return const Positioned(
       left: BsSpacing.xs,
-      bottom: BsSpacing.xs,
+      top: BsSpacing.xs,
       child: Icon(
         Icons.star_rounded,
         size: BsSizes.iconSmall,

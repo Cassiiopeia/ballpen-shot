@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -117,8 +118,9 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       AppLogger.info(_logTag, 'cancelled');
     } catch (error) {
       if (run.isCancelled || !identical(_run, run)) return;
-      AppLogger.error(_logTag, 'failed', error: error);
-      _finishWithNotice(AutoTrackNotice.failed);
+      final FailureReason reason = AutoTrackFailureClassifier.classify(error);
+      AppLogger.error(_logTag, 'failed : reason=${reason.name}', error: error);
+      _showFailure(reason);
     }
   }
 
@@ -138,6 +140,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     AutoTrackStage stage,
     double progress, {
     int? waitingAheadCount,
+    int remainingJobCount = 0,
   }) {
     if (!ref.read(isAutoTrackSupportedProvider)) return;
     _run?.cancel();
@@ -147,13 +150,21 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       stage: stage,
       progress: progress,
       waitingAheadCount: () => waitingAheadCount,
+      remainingJobCount: remainingJobCount,
       confirmedShots: const <AutoTrackCandidate>[],
       notice: AutoTrackNotice.none,
     );
   }
 
-  /// 화면 밖 분석이 실패함: 진행 표시를 내리고 실패 알림
-  void showExternalFailure() => _finishWithNotice(AutoTrackNotice.failed);
+  /// 화면 밖 분석이 실패함: 진행 표시를 내리고 실패 사유 표시 (사유를 모르면 unknown)
+  void showExternalFailure(FailureReason? reason) =>
+      _showFailure(reason ?? FailureReason.unknown);
+
+  /// 실패 표시 닫기
+  void dismissFailure() {
+    if (state.status != AutoTrackStatus.failed) return;
+    state = state.copyWith(status: AutoTrackStatus.idle);
+  }
 
   /// 분석 대상만 지정 (자동 시작 없이 분석 버튼 노출)
   void prepare(String videoPath) {
@@ -240,6 +251,17 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     } else {
       _finishWithNotice(AutoTrackNotice.notFound);
     }
+  }
+
+  /// 실패: 다시 분석하거나 닫을 때까지 사유 표시 유지
+  void _showFailure(FailureReason reason) {
+    _noticeTimer?.cancel();
+    state = state.copyWith(
+      status: AutoTrackStatus.failed,
+      failureReason: () => reason,
+      confirmedShots: const <AutoTrackCandidate>[],
+      notice: AutoTrackNotice.none,
+    );
   }
 
   void _finishWithNotice(AutoTrackNotice notice, {int noticeCount = 0}) {

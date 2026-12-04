@@ -154,7 +154,7 @@ void main() {
       );
       for (final String badgeLabel in <String>[
         '못 찾음',
-        '분석 실패',
+        '실패',
         '적용 대기',
         '후보 12개',
       ]) {

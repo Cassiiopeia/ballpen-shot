@@ -7,8 +7,10 @@ abstract final class BsSpacing {
   static const double lg = 16;
   static const double xl = 24;
   static const double xxl = 32;
-  // 화면 좌우 가장자리 여백
+  // 화면 좌우 가장자리 여백 (아래 떠 있는 요소의 좌우·아래 여백도 같음)
   static const double screenEdge = 16;
+  // 아래 떠 있는 요소끼리 쌓을 때 사이 (분석 줄 > 영상 고르기, 삭제 알림)
+  static const double floatingStackGap = 8;
 }
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
@@ -49,6 +51,16 @@ abstract final class BsSizes {
   static const double dragAutoScrollMaximumStep = 16;
 
   static const double pillButtonHeight = 48;
+  // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
+  static const double floatingBarHeight = 56;
+  // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
+  static const double floatingStatusBarHeight = 48;
+  // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
+  static const double progressBarThickness = 3;
+  // 편집 화면 분석 상태 카드 최대 폭
+  static const double analysisCardMaxWidth = 280;
+  // 분석 목록 시트 한 줄의 샷 그림 한 변
+  static const double analysisRowThumbnail = 44;
   // 작은 알약 버튼·거르기 칩 높이
   static const double compactPillHeight = 36;
   // 격자 칸 선택 표시 지름
@@ -70,9 +82,9 @@ abstract final class BsSizes {
   static const double guideLineWidth = 1.5;
   // 확인 대화상자 최대 폭
   static const double dialogMaxWidth = 320;
-  // 분석 대기열 목록 한 줄 높이, 목록이 이보다 길면 스크롤 (4줄)
-  static const double queueRowHeight = 48;
-  static const double queueListMaxHeight = 192;
+  // 분석 목록 한 줄 높이, 목록이 이보다 길면 스크롤 (5줄)
+  static const double queueRowHeight = 60;
+  static const double queueListMaxHeight = 300;
   // 진행 표시 원 선 굵기
   static const double progressStrokeWidth = 2.5;
   // 권한 시트 그림 한 변

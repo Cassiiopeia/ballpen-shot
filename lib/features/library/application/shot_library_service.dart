@@ -1,7 +1,7 @@
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
 
-/// 보관함 목록 규칙: 정렬, 거르기, 숨기기, 날짜 묶음, 날짜 머리글 문구
+/// 보관함 목록 규칙: 정렬, 거르기, 숨기기, 날짜 묶음, 날짜 머리글·샷 이름 문구
 class ShotLibraryService {
   const ShotLibraryService();
 
@@ -15,6 +15,8 @@ class ShotLibraryService {
     '토',
     '일',
   ];
+  // 12시간제 기준 시각 (12시부터 오후)
+  static const int _noonHour = 12;
 
   /// 만든 시각이 늦은 샷부터
   List<Shot> sortNewestFirst(List<Shot> shots) {
@@ -63,5 +65,15 @@ class ShotLibraryService {
   /// 날짜 > "12월 2일 (수)"
   String formatDateHeader(DateTime date) {
     return '${date.month}월 ${date.day}일 (${_weekdayNames[date.weekday - 1]})';
+  }
+
+  /// 만든 시각 > 샷 이름 "오후 3:21 샷" (분석 목록)
+  String formatShotTitle(DateTime createdAt) {
+    final bool isAfternoon = createdAt.hour >= _noonHour;
+    final int twelveHour = createdAt.hour % _noonHour == 0
+        ? _noonHour
+        : createdAt.hour % _noonHour;
+    final String minute = createdAt.minute.toString().padLeft(2, '0');
+    return '${isAfternoon ? '오후' : '오전'} $twelveHour:$minute 샷';
   }
 }

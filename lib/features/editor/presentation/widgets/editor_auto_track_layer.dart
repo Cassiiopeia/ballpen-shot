@@ -13,7 +13,7 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 
-/// 자동 감지 결과를 편집기에 연결: 상태 알약 표시, 확인된 타구를 타구별 궤적으로 추가
+/// 자동 감지 결과를 편집기에 연결: 결과 알약 표시, 확인된 타구를 타구별 궤적으로 추가 (분석 중·실패 표시는 EditorAnalysisStatusCard)
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 재생 탭 아래 한 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
@@ -66,7 +66,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     _autoTrackNotifier.useFinishedResult(analysisVideoPath, storedResult);
   }
 
-  /// 화면 밖 분석 변화 반영: 대기·진행 > 그 표시, 열려 있는 동안 끝남 > 결과, 실패 > 알림, 취소됨 > 표시 내림
+  /// 화면 밖 분석 변화 반영: 대기·진행 > 그 표시, 열려 있는 동안 끝남 > 결과, 실패 > 사유 카드, 취소됨 > 표시 내림
   void _onAnalysisSnapshotChanged(
     EditorAnalysisSnapshot? previous,
     EditorAnalysisSnapshot next,
@@ -86,7 +86,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           autoTrackResult,
         );
       case EditorAnalysisPhase.failed:
-        _autoTrackNotifier.showExternalFailure();
+        _autoTrackNotifier.showExternalFailure(next.failureReason);
       default:
         _autoTrackNotifier.cancel();
     }
@@ -100,13 +100,8 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
       waitingAheadCount: snapshot.phase == EditorAnalysisPhase.waiting
           ? snapshot.waitingAheadCount
           : null,
+      remainingJobCount: snapshot.remainingJobCount,
     );
-  }
-
-  /// 분석 취소: 화면 안 분석과 화면 밖 분석 모두
-  void _onCancelPressed() {
-    _autoTrackNotifier.cancel();
-    _session.analysisLink?.cancelAnalysis();
   }
 
   /// 확인된 타구를 적용하지 않고 닫음: 저장된 적용 대기 타구도 버림
@@ -146,7 +141,6 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     );
     return AutoTrackStatusPill(
       state: ref.watch(autoTrackProvider),
-      onCancelPressed: _onCancelPressed,
       onApplyPressed: _applyConfirmedShots,
       onDismissPressed: _onDismissPressed,
     );

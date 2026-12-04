@@ -77,9 +77,9 @@ void main() {
       resetFixture();
       readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
       await _settle();
-      service.report(0, AutoTrackStage.findingImpact, 0.4);
+      service.report(0, AutoTrackStage.findingBall, 0.4);
       final List<AnalysisJob> jobs = container.read(analysisQueueProvider);
-      expect(jobs[0].stage, AutoTrackStage.findingImpact);
+      expect(jobs[0].stage, AutoTrackStage.findingBall);
       expect(jobs[0].progress, 0.4);
       expect(jobs[1].progress, 0);
     },
