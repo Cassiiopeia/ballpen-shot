@@ -5,6 +5,9 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 
 /// 영상 저장 시트의 문구: 옵션 요약, 저장·공유 안내, 실패 안내
 abstract final class EditorExportTexts {
+  // 사진 저장 권한 없음 (완료 화면 안내, 권한 시트 한 줄)
+  static const String photoAccessOffMessage = '사진 권한이 꺼져 있어요';
+
   /// 옵션 > 요약 한 줄: "1080p · 궤적 입힌 영상 · 재생에 맞춰 그려짐 · 0.5배 · 갤러리 저장 · 약 12.3MB"
   static String describeOptions(
     VideoExportOptions options,
@@ -41,8 +44,8 @@ abstract final class EditorExportTexts {
   static String deliveryNoticeOf(VideoExportDeliveryNotice notice) =>
       switch (notice) {
         VideoExportDeliveryNotice.savedToGallery => '갤러리에 저장했어요',
-        VideoExportDeliveryNotice.galleryFailed =>
-          '갤러리에 저장하지 못했어요. 사진 접근 권한을 확인해 주세요',
+        VideoExportDeliveryNotice.galleryFailed => '갤러리에 저장하지 못했어요',
+        VideoExportDeliveryNotice.galleryAccessDenied => photoAccessOffMessage,
         VideoExportDeliveryNotice.shareFailed => '공유하지 못했어요',
         VideoExportDeliveryNotice.none => '',
       };

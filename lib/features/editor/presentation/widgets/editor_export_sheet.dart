@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
@@ -72,6 +73,17 @@ class EditorExportSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final VideoExportState state = ref.watch(videoExportProvider);
+    // 갤러리 저장 권한 거절·제한 > 권한 시트 (편집 화면·보관함 어디서 저장해도 이 시트를 거침)
+    ref.listen<VideoExportDeliveryNotice>(
+      videoExportProvider.select(
+        (VideoExportState exportState) => exportState.deliveryNotice,
+      ),
+      (_, VideoExportDeliveryNotice notice) {
+        if (notice == VideoExportDeliveryNotice.galleryAccessDenied) {
+          PhotoSaveDeniedSheet.show(context, ref);
+        }
+      },
+    );
     return PopScope(
       // 만드는 중에는 뒤로 가기로 닫히지 않음 (취소 버튼으로만 멈춤)
       canPop: !state.isRunning,

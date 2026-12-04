@@ -16,4 +16,6 @@ abstract final class BsLabels {
   // 저장한 영상 전달 방법 (저장 후 동작 선택지, 완료 화면 버튼)
   static const String saveToGallery = '갤러리에 저장';
   static const String share = '공유하기';
+  // 이 앱의 시스템 설정 화면으로 이동 (권한 시트, 설정 권한 묶음)
+  static const String openSettings = '설정 열기';
 }

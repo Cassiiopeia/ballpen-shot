@@ -1,3 +1,5 @@
+import 'package:ballpen_shot/core/permission/app_permission_status.dart';
+import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -8,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_permission.dart';
 
 /// 홈 화면을 메모리 저장소로 띄우고 보관함 읽기·본문 전환이 끝날 때까지 진행
 /// (시작 화면 그림이 계속 움직이므로 pumpAndSettle 대신 정해진 시간만 진행)
@@ -30,6 +34,10 @@ Future<void> pumpHomePage(
           ),
         ),
         isShotLibrarySupportedProvider.overrideWithValue(true),
+        // 설정 권한 줄이 가장 넓은 상태(꺼짐 + 설정 열기)로 넘침 점검
+        photoSaveAccessProvider.overrideWithValue(
+          FakePhotoSaveAccess(status: AppPermissionStatus.denied),
+        ),
         ...overrides,
       ],
       child: MaterialApp(

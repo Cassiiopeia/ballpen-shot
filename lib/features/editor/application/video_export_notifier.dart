@@ -3,6 +3,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/permission/app_permission_status.dart';
+import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
@@ -110,9 +112,10 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     await start(request, rasterizer);
   }
 
-  /// 완료한 영상을 사진 보관함에 저장
+  /// 완료한 영상을 사진 보관함에 저장: 권한 요청(처음이면 OS 창) > 허용이면 저장
+  /// 거절·제한이면 galleryAccessDenied 알림 (영상 저장 시트가 권한 시트를 띄움)
   Future<void> saveToGallery() => _deliver(
-    deliver: ref.read(exportedVideoDeliveryProvider).saveToGallery,
+    deliver: _saveToGalleryWithAccess,
     successNotice: VideoExportDeliveryNotice.savedToGallery,
     failureNotice: VideoExportDeliveryNotice.galleryFailed,
     actionName: 'gallery save',
@@ -144,9 +147,16 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   }) async {
     final String? outputVideoPath = state.outputVideoPath;
     if (outputVideoPath == null) return;
+    // 같은 알림이 다시 와도 화면이 변화를 알아채도록 먼저 비움
+    state = state.withDeliveryNotice(VideoExportDeliveryNotice.none);
     try {
       await deliver(outputVideoPath);
       state = state.withDeliveryNotice(successNotice);
+    } on PhotoSaveAccessDeniedException {
+      AppLogger.warning('video export $actionName', 'photo access denied');
+      state = state.withDeliveryNotice(
+        VideoExportDeliveryNotice.galleryAccessDenied,
+      );
     } catch (error) {
       AppLogger.error(
         'video export $actionName',
@@ -155,6 +165,14 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       );
       state = state.withDeliveryNotice(failureNotice);
     }
+  }
+
+  Future<void> _saveToGalleryWithAccess(String videoPath) async {
+    final AppPermissionStatus accessStatus = await ref
+        .read(photoSaveAccessProvider)
+        .request();
+    if (!accessStatus.isGranted) throw const PhotoSaveAccessDeniedException();
+    await ref.read(exportedVideoDeliveryProvider).saveToGallery(videoPath);
   }
 
   void _onStageChanged(VideoExportStage stage) {

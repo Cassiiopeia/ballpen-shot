@@ -116,6 +116,7 @@ class FakeVideoExportEngine implements VideoExportEngine {
 class FakeExportedVideoDelivery implements ExportedVideoDelivery {
   Object? errorToThrow;
   final List<String> galleryPaths = <String>[];
+  final List<String> sharedPaths = <String>[];
 
   @override
   Future<void> saveToGallery(String videoPath) async {
@@ -128,5 +129,6 @@ class FakeExportedVideoDelivery implements ExportedVideoDelivery {
   Future<void> share(String videoPath) async {
     final Object? error = errorToThrow;
     if (error != null) throw error;
+    sharedPaths.add(videoPath);
   }
 }
