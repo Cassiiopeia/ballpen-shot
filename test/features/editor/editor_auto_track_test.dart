@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
@@ -95,7 +96,8 @@ void main() {
         await tester.tapAt(
           findViewportPosition(tester, const Offset(0.4, 0.3)),
         );
-        await tester.pumpAndSettle();
+        // 분석 표시 고리가 계속 돌아 settle 대신 시간만 넘김
+        await tester.pump(const Duration(milliseconds: 500));
         service.complete(
           createTestResult(confirmedTimes: const <double>[1, 3]),
         );
@@ -150,35 +152,64 @@ void main() {
         expect(autoTrackState.possibleShots, isEmpty);
         expect(find.text('궤적 만들기'), findsNothing);
       },
-      '분석 중 카드는 단계 이름을 따라가고, 실패하면 사유 한 줄과 다시 분석 (#154)': () async {
-        // 이전 행의 화면·상태를 버림
-        await tester.pumpWidget(const SizedBox());
-        final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
-          tester,
-        );
-        expect(find.text('공 찾는 중'), findsOneWidget);
-        expect(find.text('분석 취소'), findsOneWidget);
-        service.report(AutoTrackStage.confirmingImpact, 0.7);
-        await tester.pumpAndSettle();
-        expect(find.text('타격 순간 확인'), findsOneWidget);
+      '분석 표시: 영상 가운데 대신 작은 알약(진행률), 눌러 펼치면 단계·취소, 진행률은 앞으로만, 실패는 펼친 채 다시 분석 (#167)':
+          () async {
+            // 이전 행의 화면·상태를 버림
+            await tester.pumpWidget(const SizedBox());
+            final (FakeAutoTrackService service, _) =
+                await _pumpAnalyzingEditor(tester);
+            Future<void> pumpFrames() =>
+                tester.pump(const Duration(milliseconds: 400));
+            await pumpFrames();
+            // 접힌 알약: 단계 카드·취소 버튼은 숨김
+            expect(find.text('분석 0%'), findsOneWidget);
+            expect(find.text('분석 취소'), findsNothing);
+            await tester.tap(find.text('분석 0%'));
+            await pumpFrames();
+            expect(
+              find.text(
+                AutoTrackStatusLabels.toActivityLine(
+                  AutoTrackStage.readingSound,
+                ),
+              ),
+              findsOneWidget,
+            );
+            expect(find.text('분석 취소'), findsOneWidget);
 
-        service.fail(TimeoutException('read'));
-        await tester.pumpAndSettle();
-        expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
-        // 실패는 저절로 사라지지 않음
-        await tester.pump(AutoTrackNotifier.noticeDuration);
-        await tester.pumpAndSettle();
-        expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+            service.report(AutoTrackStage.confirmingImpact, 0.7);
+            await pumpFrames();
+            // 분석 경로가 물러나 낮은 값이 와도 표시는 그대로
+            service.report(AutoTrackStage.findingBall, 0.3);
+            await pumpFrames();
+            expect(find.text('분석 70%'), findsOneWidget);
+            expect(
+              find.text(
+                AutoTrackStatusLabels.toActivityLine(
+                  AutoTrackStage.confirmingImpact,
+                ),
+              ),
+              findsOneWidget,
+            );
 
-        final AutoTrackRun failedRun = service.lastRun!;
-        await tester.tap(find.text('다시 분석'));
-        await tester.pump();
-        expect(service.lastRun, isNot(same(failedRun)));
-        expect(find.text('공 찾는 중'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        readEditorContainer(tester).read(autoTrackProvider.notifier).cancel();
-        await tester.pumpAndSettle();
-      },
+            service.fail(TimeoutException('read'));
+            await pumpFrames();
+            expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+            // 실패는 저절로 사라지지 않음
+            await tester.pump(AutoTrackNotifier.noticeDuration);
+            expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+
+            final AutoTrackRun failedRun = service.lastRun!;
+            await tester.tap(find.text('다시 분석'));
+            await tester.pump();
+            expect(service.lastRun, isNot(same(failedRun)));
+            await pumpFrames();
+            expect(find.text('분석 0%'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            readEditorContainer(
+              tester,
+            ).read(autoTrackProvider.notifier).cancel();
+            await tester.pumpAndSettle();
+          },
     });
   });
 }

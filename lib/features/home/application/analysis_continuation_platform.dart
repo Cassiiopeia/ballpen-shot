@@ -37,13 +37,10 @@ class AnalysisContinuationProgress {
     final AnalysisQueueSummary summary = AnalysisQueueSummary.fromJobs(jobs);
     final int totalCount = summary.totalCount;
     final int endedCount = summary.endedCount;
-    final double analyzingProgress = summary.analyzingJob?.progress ?? 0;
     return AnalysisContinuationProgress(
       currentNumber: endedCount < totalCount ? endedCount + 1 : totalCount,
       totalCount: totalCount,
-      percent: totalCount == 0
-          ? 0
-          : ((endedCount + analyzingProgress) / totalCount * 100).floor(),
+      percent: (summary.overallFraction * 100).floor(),
       finishedCount: summary.batchJobs
           .where((AnalysisJob job) => job.status == AnalysisJobStatus.finished)
           .length,

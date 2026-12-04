@@ -11,7 +11,7 @@ abstract final class ShotAnalysisJobReader {
     for (final AnalysisJob job in jobs)
       if (job.shotId case final String shotId when job.isActive)
         shotId: job.status == AnalysisJobStatus.analyzing
-            ? ShotAnalysisProgress.analyzing(job.progress)
+            ? ShotAnalysisProgress.analyzing(job.progress.fraction)
             : const ShotAnalysisProgress.waiting(),
   };
 
@@ -34,7 +34,6 @@ abstract final class ShotAnalysisJobReader {
         AnalysisJobStatus.finished => EditorAnalysisPhase.finished,
         AnalysisJobStatus.failed => EditorAnalysisPhase.failed,
       },
-      stage: job.stage,
       progress: job.progress,
       // 대기열 순서가 곧 실행 순서
       waitingAheadCount: job.status == AnalysisJobStatus.waiting

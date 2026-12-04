@@ -45,12 +45,13 @@ abstract final class AnalysisDurationPolicy {
         .where((AnalysisJob job) => job.status == AnalysisJobStatus.analyzing)
         .firstOrNull;
     if (analyzingJob == null ||
-        analyzingJob.progress < minimumProgressForEstimate) {
+        analyzingJob.progress.fraction < minimumProgressForEstimate) {
       return false;
     }
+    final double fraction = analyzingJob.progress.fraction;
     final double secondsPerJob =
-        analyzingElapsed.inMilliseconds / 1000 / analyzingJob.progress;
-    return secondsPerJob * (1 - analyzingJob.progress) >= longAnalysisSeconds;
+        analyzingElapsed.inMilliseconds / 1000 / fraction;
+    return secondsPerJob * (1 - fraction) >= longAnalysisSeconds;
   }
 }
 

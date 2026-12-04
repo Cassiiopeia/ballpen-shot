@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
@@ -46,7 +45,6 @@ class AnalysisQueueBar extends ConsumerWidget {
   Widget _buildBar(AnalysisQueueSummary summary) {
     final String title = AnalysisStatusLabels.formatBarTitle(summary);
     final String detail = AnalysisStatusLabels.formatBarDetail(summary);
-    final AnalysisJob? analyzingJob = summary.analyzingJob;
     return BsPressable(
       semanticLabel: '$title $detail',
       onPressed: () {
@@ -69,10 +67,10 @@ class AnalysisQueueBar extends ConsumerWidget {
                     children: <Widget>[
                       _buildTexts(title, detail),
                       const SizedBox(height: BsSpacing.xs),
-                      // 진행 중: 분석 중인 영상 진행률, 끝남: 가득(실패가 있으면 위험 색)
+                      // 진행 중: 묶음 전체 진행률(영상이 바뀌어도 앞으로만), 끝남: 가득(실패가 있으면 위험 색)
                       BsLinearProgress(
                         progress: summary.hasActiveJob
-                            ? analyzingJob?.progress
+                            ? summary.overallFraction
                             : 1,
                         isDanger:
                             !summary.hasActiveJob && summary.failedCount > 0,

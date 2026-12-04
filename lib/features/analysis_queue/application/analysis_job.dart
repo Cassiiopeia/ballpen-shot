@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
-import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 대기열 영상 상태: waiting 대기, analyzing 분석 중, finished 분석 끝, failed 분석 실패
@@ -19,8 +19,7 @@ class AnalysisJob {
     this.shotId,
     this.batchNumber = 0,
     this.status = AnalysisJobStatus.waiting,
-    this.stage = AutoTrackStage.readingSound,
-    this.progress = 0,
+    this.progress = AnalysisProgress.notStarted,
     this.autoTrackResult,
     this.failureReason,
     this.isResumedAfterPause = false,
@@ -33,9 +32,8 @@ class AnalysisJob {
   // 함께 진행 중인 묶음 번호: 대기열이 비었을 때 넣으면 새 묶음 (분석 줄 n/전체 계산)
   final int batchNumber;
   final AnalysisJobStatus status;
-  // 분석 중일 때의 세부 단계와 진행률(0..1)
-  final AutoTrackStage stage;
-  final double progress;
+  // 분석 중일 때의 단계·진행률(앞으로만)·시작 시각
+  final AnalysisProgress progress;
   // finished일 때만 (편집기가 다시 분석하지 않고 그대로 씀)
   final AutoTrackResult? autoTrackResult;
   // failed일 때만
@@ -66,8 +64,7 @@ class AnalysisJob {
 
   AnalysisJob copyWith({
     AnalysisJobStatus? status,
-    AutoTrackStage? stage,
-    double? progress,
+    AnalysisProgress? progress,
     AutoTrackResult? autoTrackResult,
     FailureReason? failureReason,
     bool? isResumedAfterPause,
@@ -78,7 +75,6 @@ class AnalysisJob {
       shotId: shotId,
       batchNumber: batchNumber,
       status: status ?? this.status,
-      stage: stage ?? this.stage,
       progress: progress ?? this.progress,
       autoTrackResult: autoTrackResult ?? this.autoTrackResult,
       failureReason: failureReason ?? this.failureReason,
