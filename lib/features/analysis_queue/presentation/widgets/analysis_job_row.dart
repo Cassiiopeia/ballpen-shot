@@ -24,8 +24,6 @@ class AnalysisJobRow extends StatelessWidget {
     required this.onCancelPressed,
   });
 
-  static const String reanalyzeLabel = '다시 분석';
-
   final AnalysisJob job;
   final String title;
   // 샷 그림 (없으면 영상 아이콘), BsSizes.analysisRowThumbnail 한 변
@@ -101,7 +99,7 @@ class AnalysisJobRow extends StatelessWidget {
   Widget _buildAction() {
     return switch (job.status) {
       AnalysisJobStatus.failed => BsPillButton(
-        label: reanalyzeLabel,
+        label: BsLabels.reanalyze,
         icon: Icons.refresh_rounded,
         isCompact: true,
         isDense: true,

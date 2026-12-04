@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
-import 'package:ballpen_shot/features/auto_track/domain/flight_camera_registration.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_feature_registration.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/heatmap_plane.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
@@ -17,14 +17,14 @@ import 'package:ballpen_shot/features/auto_track/domain/tiled_heatmap_canvas.dar
 
 /// 비행 묶음 입력·출력 (isolate 왕복): 정합 상태, 묶음 프레임 번호·원본 영역, 비행 상자·읽기 영역
 typedef _FlightChunkInput = ({
-  FlightCameraRegistration registration,
+  FlightFeatureRegistration registration,
   List<int> frames,
   List<RgbPlane> sources,
   PixelRegion box,
   PixelRegion readArea,
 });
 typedef _FlightChunkOutput = ({
-  FlightCameraRegistration registration,
+  FlightFeatureRegistration registration,
   List<int> frames,
   Map<int, PlaneTransform> transforms,
   List<RgbPlane> warped,
@@ -38,7 +38,7 @@ class BallFlightFrameSource implements FlightPeakSource {
     required this.frames,
     required this.box,
     required int referenceFrame,
-  }) : _registration = FlightCameraRegistration(referenceFrame),
+  }) : _registration = FlightFeatureRegistration(referenceFrame),
        _readArea = _expand(box, reader) {
     _canvas = TiledHeatmapCanvas(
       regionWidth: box.width,
@@ -59,7 +59,7 @@ class BallFlightFrameSource implements FlightPeakSource {
   final PixelRegion box;
   final PixelRegion _readArea;
   late final TiledHeatmapCanvas _canvas;
-  FlightCameraRegistration _registration;
+  FlightFeatureRegistration _registration;
   final Map<int, RgbPlane> _warpedByFrame = <int, RgbPlane>{};
   final Map<int, PlaneTransform> _transformByFrame = <int, PlaneTransform>{};
   int _nextReadPosition = 0;
@@ -188,12 +188,12 @@ class BallFlightFrameSource implements FlightPeakSource {
     );
   }
 
-  /// 별도 isolate: 묶음 밝기 정합 > 프레임 변환(기준 화면 > 그 화면) > 정렬 상자 RGB
+  /// 별도 isolate: 묶음 휘도 정합 > 프레임 변환(기준 화면 > 그 화면) > 정렬 상자 RGB
   static _FlightChunkOutput _registerAndWarp(_FlightChunkInput input) {
     for (int index = 0; index < input.frames.length; index++) {
       input.registration.add(
         input.frames[index],
-        _brightnessOf(input.sources[index]),
+        _luminanceOf(input.sources[index]),
       );
     }
     final PixelRegion read = input.readArea;
@@ -229,19 +229,18 @@ class BallFlightFrameSource implements FlightPeakSource {
     );
   }
 
-  /// RGB > 밝기(RGB 최댓값, 정합 입력)
-  static GrayFrame _brightnessOf(RgbPlane plane) {
-    final Uint8List brightness = Uint8List(plane.width * plane.height);
-    for (int index = 0; index < brightness.length; index++) {
+  /// RGB > 회색 휘도 (정합 입력, OpenCV RGB2GRAY 고정소수점 가중치 0.299·0.587·0.114)
+  static GrayFrame _luminanceOf(RgbPlane plane) {
+    final Uint8List luminance = Uint8List(plane.width * plane.height);
+    for (int index = 0; index < luminance.length; index++) {
       final int red = plane.rgb[index * 3], green = plane.rgb[index * 3 + 1];
       final int blue = plane.rgb[index * 3 + 2];
-      final int warmer = red > green ? red : green;
-      brightness[index] = warmer > blue ? warmer : blue;
+      luminance[index] = (red * 4899 + green * 9617 + blue * 1868 + 8192) >> 14;
     }
     return GrayFrame(
       width: plane.width,
       height: plane.height,
-      pixels: brightness,
+      pixels: luminance,
       timeSeconds: 0,
     );
   }

@@ -1,17 +1,15 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_streak.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_stroke_renderer.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
-/// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간과 불투명도 > 선 그리기
+/// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간(꼬리·페이드 아웃, TrajectoryVisibleRange) > 선 그리기
 /// 시각 변화는 repaint로 다시 그림, 표본(카메라 움직임 없으면 곡선 표본 그대로)과 size가 같으면 화면 좌표 재사용
 class TrajectoryPainter extends CustomPainter {
   TrajectoryPainter({
@@ -52,12 +50,6 @@ class TrajectoryPainter extends CustomPainter {
   // thickness 기준 폭 (논리 픽셀): 영상 위, 작은 미리보기
   static const double _videoReferenceWidthPixels = 390;
   static const double _previewReferenceWidthPixels = 130;
-
-  // 꼬리 길이 (진행률 기준)
-  static const double _longTailProgressLength = 0.45;
-  static const double _shortTailProgressLength = 0.18;
-
-  // 페이드 아웃 시간: TrajectoryFadeOut (착지 후 유지 > 사라짐)
 
   // 미리보기에서 꼬리 스타일의 머리 위치 (진행률)
   static const double _previewTailHeadProgress = 0.8;
@@ -114,19 +106,19 @@ class TrajectoryPainter extends CustomPainter {
     }
     var startProgress = 0.0;
     var endProgress = 1.0;
-    var opacity = 1.0;
     var streakLengthPixels = 0.0;
     final time = readPosition();
     if (!isFullPathVisible) {
-      if (time < curve.startTime) {
+      final visibleRange = TrajectoryVisibleRange.at(
+        curve: curve,
+        style: style,
+        time: time,
+      );
+      if (visibleRange == null) {
         return;
       }
-      opacity = _fadeOpacityAt(time);
-      if (opacity <= 0) {
-        return;
-      }
-      endProgress = curve.progressAt(time);
-      startProgress = _tailStartProgress(endProgress);
+      startProgress = visibleRange.start;
+      endProgress = visibleRange.end;
       streakLengthPixels = _streakLengthPixelsAt(time, size);
     }
 
@@ -147,7 +139,7 @@ class TrajectoryPainter extends CustomPainter {
       canvas,
       _visiblePath,
       strokeWidthPixels: strokeWidthPixels,
-      opacity: opacity,
+      opacity: 1,
       streakLengthPixels: streakLengthPixels,
     );
     canvas.restore();
@@ -182,28 +174,6 @@ class TrajectoryPainter extends CustomPainter {
       ).distance,
       canvasWidthPixels: size.width,
     );
-  }
-
-  /// 머리 진행률 > 꼬리 끝 진행률
-  double _tailStartProgress(double headProgress) {
-    final tailProgressLength = switch (style.tail) {
-      TrajectoryTail.full => 1.0,
-      TrajectoryTail.long => _longTailProgressLength,
-      TrajectoryTail.short => _shortTailProgressLength,
-    };
-    return math.max(0.0, headProgress - tailProgressLength);
-  }
-
-  /// 페이드 아웃: endTime 이후 1초 유지 > 0.5초 동안 1 > 0, 꺼져 있으면 항상 1
-  double _fadeOpacityAt(Duration time) {
-    final fadeStartTime = curve.endTime + TrajectoryFadeOut.holdDuration;
-    if (!style.isFadeOutEnabled || time <= fadeStartTime) {
-      return 1;
-    }
-    final elapsedRatio =
-        (time - fadeStartTime).inMicroseconds /
-        TrajectoryFadeOut.fadeDuration.inMicroseconds;
-    return (1 - elapsedRatio).clamp(0.0, 1.0);
   }
 
   @override

@@ -73,15 +73,17 @@ void main() {
       expect(service.analyzeCallCount, 3);
       expect(service.maximumConcurrentCount, 1);
     },
-    '분석 중 단계와 진행률이 해당 영상에만 반영됨': () async {
+    '분석 중 단계와 진행률이 해당 영상에만 반영되고 앞으로만 감 (경로가 물러나도)': () async {
       resetFixture();
       readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
       await _settle();
-      service.report(0, AutoTrackStage.findingBall, 0.4);
+      service.report(0, AutoTrackStage.confirmingImpact, 0.4);
+      service.report(0, AutoTrackStage.findingBall, 0.2);
       final List<AnalysisJob> jobs = container.read(analysisQueueProvider);
-      expect(jobs[0].stage, AutoTrackStage.findingBall);
-      expect(jobs[0].progress, 0.4);
-      expect(jobs[1].progress, 0);
+      expect(jobs[0].progress.stage, AutoTrackStage.confirmingImpact);
+      expect(jobs[0].progress.fraction, 0.4);
+      expect(jobs[0].progress.startedAt, isNotNull);
+      expect(jobs[1].progress.fraction, 0);
     },
     '분석 중인 영상을 취소하면 목록에서 빠지고 다음 영상이 시작됨': () async {
       resetFixture();

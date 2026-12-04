@@ -57,8 +57,8 @@ abstract final class BsSizes {
   static const double floatingStatusBarHeight = 48;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
   static const double progressBarThickness = 3;
-  // 편집 화면 분석 상태 카드 최대 폭
-  static const double analysisCardMaxWidth = 280;
+  // 편집 화면 분석 표시를 펼쳤을 때 최대 폭
+  static const double analysisPanelMaxWidth = 300;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
   // 작은 알약 버튼·거르기 칩 높이

@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
-import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 
 /// 자동 감지 진행 단계: idle 없음, analyzing 분석 중, awaitingApply 확인된 타구 적용 대기, failed 실패(다시 분석 전까지 유지)
@@ -16,8 +16,7 @@ enum AutoTrackNotice { none, shotsApplied, possiblesMarked, notFound }
 class AutoTrackState {
   const AutoTrackState({
     this.status = AutoTrackStatus.idle,
-    this.stage = AutoTrackStage.readingSound,
-    this.progress = 0,
+    this.progress = AnalysisProgress.notStarted,
     this.waitingAheadCount,
     this.remainingJobCount = 0,
     this.failureReason,
@@ -31,10 +30,8 @@ class AutoTrackState {
   });
 
   final AutoTrackStatus status;
-  // 분석 중일 때의 세부 단계
-  final AutoTrackStage stage;
-  // 0..1
-  final double progress;
+  // 분석 중일 때의 단계·진행률(앞으로만)·시작 시각
+  final AnalysisProgress progress;
   // 화면 밖 분석이 차례를 기다리면 앞에 남은 분석 수, 시작한 뒤에는 null
   final int? waitingAheadCount;
   // 화면 밖 분석 중일 때 이 영상 뒤에 남은 분석 수
@@ -70,8 +67,7 @@ class AutoTrackState {
 
   AutoTrackState copyWith({
     AutoTrackStatus? status,
-    AutoTrackStage? stage,
-    double? progress,
+    AnalysisProgress? progress,
     int? Function()? waitingAheadCount,
     int? remainingJobCount,
     FailureReason? Function()? failureReason,
@@ -85,7 +81,6 @@ class AutoTrackState {
   }) {
     return AutoTrackState(
       status: status ?? this.status,
-      stage: stage ?? this.stage,
       progress: progress ?? this.progress,
       waitingAheadCount: waitingAheadCount != null
           ? waitingAheadCount()

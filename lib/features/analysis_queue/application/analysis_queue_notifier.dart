@@ -6,6 +6,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
@@ -134,9 +135,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       analyzingJob.id,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
-        stage: AutoTrackStage.readingSound,
-        progress: 0,
-        remainingEstimate: () => null,
+        progress: AnalysisProgress.notStarted,
         isResumedAfterPause: true,
       ),
     );
@@ -210,7 +209,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     ];
   }
 
-  /// 영상 하나의 분석 실행: 진행률을 그 영상 상태에 반영 (현재 실행일 때만)
+  /// 영상 하나의 분석 실행: 진행률을 그 영상 상태에 반영 (현재 실행일 때만, 앞으로만)
   AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
@@ -219,9 +218,11 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
           _updateJob(
             job.id,
             (AnalysisJob current) => current.copyWith(
-              stage: estimate.stage,
-              progress: estimate.fraction,
-              remainingEstimate: () => estimate.remaining,
+              progress: current.progress.advancedTo(
+                estimate.stage,
+                estimate.fraction,
+                estimatedRemaining: estimate.remaining,
+              ),
             ),
           );
         }
@@ -241,8 +242,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       job.id,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.finished,
-        progress: 1,
-        remainingEstimate: () => null,
+        progress: current.progress.advancedTo(
+          AutoTrackStage.buildingTrajectory,
+          1,
+        ),
         autoTrackResult: autoTrackResult,
       ),
     );
@@ -260,7 +263,6 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       job.id,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.failed,
-        remainingEstimate: () => null,
         failureReason: reason,
       ),
     );
@@ -283,8 +285,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
     _updateJob(
       job.id,
-      (AnalysisJob current) =>
-          current.copyWith(status: AnalysisJobStatus.analyzing),
+      (AnalysisJob current) => current.copyWith(
+        status: AnalysisJobStatus.analyzing,
+        progress: AnalysisProgress.startedNow(),
+      ),
     );
     try {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_status_card.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
@@ -12,7 +12,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_c
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 편집 화면 배치: 영상 영역(위 줄·상태 알림·분석 상태 카드·자동 감지 알약 겹침) > 아래 도크(옵션 패널 + 탭 줄)
+/// 편집 화면 배치: 영상 영역(위 줄·왼쪽 위 분석 표시·상태 알림·자동 감지 알약 겹침) > 아래 도크(옵션 패널 + 탭 줄)
 /// 영상 확대 상태 소유 (화면 표시용, 위 줄의 원래 크기 버튼과 공유)
 class EditorScreenLayout extends StatefulWidget {
   const EditorScreenLayout({
@@ -42,12 +42,9 @@ class EditorScreenLayout extends StatefulWidget {
 
 class _EditorScreenLayoutState extends State<EditorScreenLayout>
     with SingleTickerProviderStateMixin {
-  // 위 줄 아래에서 상태 알림이 시작하는 높이
+  // 위 줄 아래에서 분석 표시·상태 알림이 시작하는 높이
   static const double _statusBadgeTopInset =
       BsSizes.iconButton + BsSpacing.sm + BsSpacing.sm;
-  // 분석 상태 카드 위 끝: 상태 알림 한 줄 아래 (공·골퍼가 있는 가운데·아래쪽을 가리지 않게)
-  static const double _analysisCardTopInset =
-      _statusBadgeTopInset + BsSizes.touchTarget + BsSpacing.sm;
 
   final ValueNotifier<CanvasZoom> _canvasZoom = ValueNotifier<CanvasZoom>(
     CanvasZoom.identity,
@@ -101,7 +98,7 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
     );
   }
 
-  /// 영상 위 겹침: 영상 > 상단 바, 상태 알림, 분석 상태 카드, 아래쪽 알림(지움 되돌리기·안내) + 자동 분석 결과 알림
+  /// 영상 위 겹침: 영상 > 상단 바, 상태 알림(가운데)·분석 표시(왼쪽 위, 펼치면 아래로), 아래쪽 알림(지움 되돌리기·안내) + 자동 분석 결과 알림
   Widget _buildVideoStage() {
     return Stack(
       children: <Widget>[
@@ -129,13 +126,18 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
           top: _statusBadgeTopInset,
           left: BsSpacing.screenEdge,
           right: BsSpacing.screenEdge,
-          child: Center(child: EditorStatusBadge(playback: widget.playback)),
-        ),
-        const Positioned(
-          top: _analysisCardTopInset,
-          left: BsSpacing.screenEdge,
-          right: BsSpacing.screenEdge,
-          child: Center(child: EditorAnalysisStatusCard()),
+          child: Stack(
+            children: <Widget>[
+              Align(
+                alignment: Alignment.topCenter,
+                child: EditorStatusBadge(playback: widget.playback),
+              ),
+              const Align(
+                alignment: Alignment.topLeft,
+                child: EditorAnalysisIndicator(),
+              ),
+            ],
+          ),
         ),
         Positioned(
           left: BsSpacing.screenEdge,
