@@ -17,7 +17,7 @@ typedef BallFlightTrack = ({
 });
 
 /// 비행 모델 추적 (원본: m5_flight_e2e.extract_event + track_event, 가중치 fv3, 동결 설정 m12 τ0.15·놓침 8, 타일 256)
-/// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 먼 배경 정합 > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 화면 점
+/// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 화면 점
 abstract final class BallFlightModelStage {
   static const BallFlightTrackerSettings trackerSettings =
       BallFlightTrackerSettings.m5Frozen;

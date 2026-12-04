@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ballpen_shot/features/auto_track/domain/camera_motion_estimator.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_feature_registration.dart';
 import 'package:ballpen_shot/features/auto_track/domain/plane_transform.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,39 @@ void main() {
 
       expect(_maximumError(pose.far, camera), lessThan(1));
       expect(_maximumError(pose.ground, camera), lessThan(1));
+    }
+  });
+
+  test('비행 정합: 손떨림·확대·회전이 섞인 영상 > 기준 앞뒤 모든 순번 1px 안', () {
+    const int referenceSample = 2;
+    final FlightFeatureRegistration registration = FlightFeatureRegistration(
+      referenceSample,
+    );
+    // 순번마다 카메라: 흐르는 이동 + 홀짝 손떨림 ±5px + 확대 + 작은 회전 (기준 순번은 그대로)
+    PlaneTransform cameraAt(int sample) {
+      final int step = sample - referenceSample;
+      final double shake = step == 0 ? 0 : (sample.isOdd ? 5 : -5);
+      final double angle = 0.004 * step, zoom = 1 + 0.012 * step;
+      final double cosine = zoom * math.cos(angle),
+          sine = zoom * math.sin(angle);
+      return PlaneTransform.translation(
+        6.0 * step + shake,
+        -3.0 * step - shake,
+      ).after(
+        PlaneTransform(<double>[cosine, -sine, 0, sine, cosine, 0, 0, 0, 1]),
+      );
+    }
+
+    for (int sample = 0; sample < 9; sample++) {
+      registration.add(sample, _render(cameraAt(sample)));
+    }
+
+    for (int sample = 0; sample < 9; sample++) {
+      expect(
+        _maximumError(registration.transforms[sample]!, cameraAt(sample)),
+        lessThan(1),
+        reason: 'sample $sample',
+      );
     }
   });
 
