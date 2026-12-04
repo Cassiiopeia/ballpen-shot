@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_draw_clock.dart';
+import 'package:ballpen_shot/features/editor/application/trajectory_style_preview.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -16,6 +17,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 /// 타구를 선택하면 선택하지 않은 타구는 흐리게 (선택 없으면 모두 그대로)
 /// 재생 시각과 재생 여부 변화는 위젯 재빌드 없이 다시 그리기만
 /// 영상 끝을 넘는 궤적은 끝 프레임에 멈춘 채 마저 그림 (TrajectoryDrawClock)
+/// 정지 중 꼬리·페이드 등 움직임 스타일을 바꾸면 한 번 다시 그려 보여 줌 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
 class EditorTrajectoryLayer extends ConsumerStatefulWidget {
   const EditorTrajectoryLayer({
     super.key,
@@ -34,8 +36,30 @@ class EditorTrajectoryLayer extends ConsumerStatefulWidget {
 }
 
 class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TrajectoryDrawClock _drawClock = _createDrawClock();
+  late final TrajectoryStylePreview _stylePreview = TrajectoryStylePreview(
+    tickerProvider: this,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.position.addListener(_stopStylePreview);
+    widget.isPlaying.addListener(_stopStylePreview);
+  }
+
+  void _stopStylePreview() => _stylePreview.stop();
+
+  /// 움직임 스타일이 바뀜: 정지 중이면 미리보기
+  void _onStyleChanged(TrajectoryStyle? previous, TrajectoryStyle next) {
+    if (previous == null ||
+        widget.isPlaying.value ||
+        !TrajectoryStylePreview.hasMotionStyleChanged(previous, next)) {
+      return;
+    }
+    _stylePreview.start(ref.read(editorProvider).flights, next);
+  }
 
   TrajectoryDrawClock _createDrawClock() => TrajectoryDrawClock(
     position: widget.position,
@@ -50,18 +74,29 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         identical(oldWidget.isPlaying, widget.isPlaying)) {
       return;
     }
+    oldWidget.position.removeListener(_stopStylePreview);
+    oldWidget.isPlaying.removeListener(_stopStylePreview);
+    widget.position.addListener(_stopStylePreview);
+    widget.isPlaying.addListener(_stopStylePreview);
     _drawClock.dispose();
     _drawClock = _createDrawClock();
   }
 
   @override
   void dispose() {
+    widget.position.removeListener(_stopStylePreview);
+    widget.isPlaying.removeListener(_stopStylePreview);
+    _stylePreview.dispose();
     _drawClock.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<TrajectoryStyle>(
+      editorProvider.select((EditorState state) => state.style),
+      _onStyleChanged,
+    );
     final (
       List<BallFlight> flights,
       TrajectoryStyle style,
@@ -102,13 +137,17 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                       curve: flight.curve,
                       cameraMotion: flight.cameraMotion,
                       style: style,
-                      readPosition: () => _drawClock.value,
+                      readPosition: () =>
+                          _stylePreview.drawTimeOf(flight, _drawClock.value),
                       isFullPathVisible: isFullPathVisible,
                       readIsPlaying: () =>
-                          widget.isPlaying.value || _drawClock.isTailRunning,
+                          widget.isPlaying.value ||
+                          _drawClock.isTailRunning ||
+                          _stylePreview.isRunning,
                       repaint: Listenable.merge(<Listenable>[
                         _drawClock,
                         widget.isPlaying,
+                        _stylePreview,
                       ]),
                     ),
                   ),

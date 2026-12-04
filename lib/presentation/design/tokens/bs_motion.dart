@@ -15,8 +15,8 @@ abstract final class BsMotion {
   static const Duration staggerStep = Duration(milliseconds: 40);
   // 분석이 끝난 칸에 궤적이 그려지며 나타나는 시간
   static const Duration flightReveal = Duration(milliseconds: 700);
-  // 분석 단계 막대에서 지금 단계 칸이 차오르는 시간 (단계가 바뀌면 다시 시작, 끝까지 차지 않음)
-  static const Duration stepCreep = Duration(seconds: 12);
+  // 분석 진행 표시 고리 한 바퀴 회전 시간 (분석이 돌고 있음을 보여 주는 움직임)
+  static const Duration activityRotation = Duration(milliseconds: 1600);
   // 끌기 선택 자동 스크롤 박자 (약 60fps)
   static const Duration dragAutoScrollTick = Duration(milliseconds: 16);
 
@@ -33,8 +33,6 @@ abstract final class BsMotion {
   static const double selectedTileScale = 0.92;
   // 삭제로 사라지는 칸의 끝 배율
   static const double exitScale = 0.8;
-  // 단계 막대의 지금 단계 칸이 차오르는 상한 (다음 단계 신호 전까지 다 찬 것처럼 보이지 않게)
-  static const double stepCreepLimit = 0.85;
 
   /// 시스템 '동작 줄이기'가 켜져 있는지 (켜져 있으면 맥동·이동 효과를 끔)
   static bool isReduced(BuildContext context) =>

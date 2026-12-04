@@ -42,13 +42,13 @@ void main() {
         expect(_buildPlan(flights: <BallFlight>[]).isEmpty, isTrue);
         expect(_buildPlan(flights: <BallFlight>[BallFlight()]).isEmpty, isTrue);
       },
-      '페이드 아웃 켬: 첫 점부터 마지막 점 + 1500ms(유지 1s + 사라짐 0.5s)까지 같은 간격으로 나눔': () {
+      '페이드 아웃 켬: 첫 점부터 마지막 점 + 1800ms(유지 1s + 지우기 최대 0.8s)까지 같은 간격으로 나눔': () {
         final VideoExportPlan plan = _buildPlan(style: fadingStyle);
 
         expect(plan.slots.first.startTime, const Duration(seconds: 1));
-        // 1.0s ~ 3.0s (점 구간 0.5s + 페이드 1.5s) / 30fps
-        expect(plan.slots.last.endTime, const Duration(milliseconds: 3000));
-        expect(plan.slots.length, closeTo(60, 1));
+        // 1.0s ~ 3.3s (점 구간 0.5s + 페이드 1.8s) / 30fps
+        expect(plan.slots.last.endTime, const Duration(milliseconds: 3300));
+        expect(plan.slots.length, closeTo(69, 1));
         for (var index = 1; index < plan.slots.length; index++) {
           // 구간이 빈틈·겹침 없이 이어짐
           expect(plan.slots[index].startTime, plan.slots[index - 1].endTime);
@@ -77,6 +77,16 @@ void main() {
         expect(plan.slots.single.startTime, Duration.zero);
         expect(plan.slots.single.endTime, _videoDuration);
       },
+      '짧은 꼬리는 착지 뒤 꼬리가 따라와 사라질 때까지만 (끝 모습 유지 구간 없음)': () {
+        final VideoExportPlan plan = _buildPlan(
+          style: holdingStyle.copyWith(tail: TrajectoryTail.short),
+        );
+
+        expect(
+          plan.slots.last.endTime.inMilliseconds,
+          inExclusiveRange(1500, 1700),
+        );
+      },
       '타구가 여럿이면 가장 이른 시작부터 가장 늦은 끝까지': () {
         final VideoExportPlan plan = _buildPlan(
           style: fadingStyle,
@@ -87,7 +97,8 @@ void main() {
         );
 
         expect(plan.slots.first.startTime, const Duration(milliseconds: 500));
-        expect(plan.slots.last.endTime, const Duration(milliseconds: 3800));
+        // 늦은 타구 끝 2.3s + 페이드 1.8s > 영상 끝 4s에서 멈춤
+        expect(plan.slots.last.endTime, const Duration(seconds: 4));
       },
       '영상 프레임률이 낮으면 그 값으로 나눔': () {
         final VideoExportPlan plan = _buildPlan(
@@ -95,7 +106,7 @@ void main() {
           videoFramesPerSecond: 10,
         );
 
-        expect(plan.slots.length, closeTo(20, 1));
+        expect(plan.slots.length, closeTo(23, 1));
       },
       '긴 구간은 최대 장수를 넘지 않게 간격을 넓힘': () {
         final VideoExportPlan plan = VideoExportPlan.build(

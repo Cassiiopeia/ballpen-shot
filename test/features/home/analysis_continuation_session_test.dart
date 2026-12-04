@@ -5,6 +5,7 @@ import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
@@ -186,7 +187,7 @@ void main() {
             id: 0,
             videoPath: '/a.mp4',
             status: AnalysisJobStatus.analyzing,
-            progress: 0.2,
+            progress: AnalysisProgress(fraction: 0.2),
           ),
         ];
         expect(
