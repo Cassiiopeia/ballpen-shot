@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/analysis_outside_app_host.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -302,10 +303,12 @@ class _HomePageState extends ConsumerState<HomePage> {
             AnalysisQueueSummary.fromJobs(jobs).isVisible,
       ),
     );
-    return Scaffold(
-      body: ShotDeletionToastLayer(
-        isAnalysisBarVisible: isAnalysisBarVisible,
-        child: _buildBody(homeBody),
+    return AnalysisOutsideAppHost(
+      child: Scaffold(
+        body: ShotDeletionToastLayer(
+          isAnalysisBarVisible: isAnalysisBarVisible,
+          child: _buildBody(homeBody),
+        ),
       ),
     );
   }

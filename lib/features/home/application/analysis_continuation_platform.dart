@@ -1,0 +1,125 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+
+/// 앱 밖 이어 가기 방식 3개 (#152)
+/// continued: 앱 밖에서도 끝까지 (Android 포그라운드 서비스, iOS 26 이상 BGContinuedProcessingTask)
+/// limited: 시스템이 허락한 시간까지 (iOS 16~25 beginBackgroundTask)
+/// unavailable: 앱 안에서만 (알림 권한 없음, 저전력 모드, 시작 실패)
+enum AnalysisContinuationMode {
+  continued,
+  limited,
+  unavailable;
+
+  bool get isRunning => this != AnalysisContinuationMode.unavailable;
+}
+
+/// 네이티브가 보내는 사건 2개
+/// cancelRequested: 진행 알림의 취소 버튼, continuationEnded: 시스템이 이어 가기를 끝냄(시간 만료, 시스템 진행 화면에서 중단)
+enum AnalysisContinuationEvent { cancelRequested, continuationEnded }
+
+/// 지금 묶음의 앱 밖 진행: 몇 번째/전체, 전체 진행률(%), 끝난·실패 수
+/// 같은 %면 같은 값이라 알림 갱신이 % 단위로만 일어남
+@immutable
+class AnalysisContinuationProgress {
+  const AnalysisContinuationProgress({
+    required this.currentNumber,
+    required this.totalCount,
+    required this.percent,
+    required this.finishedCount,
+    required this.failedCount,
+    required this.hasActiveJob,
+  });
+
+  /// 대기열 > 지금 묶음 진행 (분석 중인 영상의 진행률을 전체에 반영)
+  factory AnalysisContinuationProgress.fromJobs(List<AnalysisJob> jobs) {
+    final AnalysisQueueSummary summary = AnalysisQueueSummary.fromJobs(jobs);
+    final int totalCount = summary.totalCount;
+    final int endedCount = summary.endedCount;
+    final double analyzingProgress = summary.analyzingJob?.progress ?? 0;
+    return AnalysisContinuationProgress(
+      currentNumber: endedCount < totalCount ? endedCount + 1 : totalCount,
+      totalCount: totalCount,
+      percent: totalCount == 0
+          ? 0
+          : ((endedCount + analyzingProgress) / totalCount * 100).floor(),
+      finishedCount: summary.batchJobs
+          .where((AnalysisJob job) => job.status == AnalysisJobStatus.finished)
+          .length,
+      failedCount: summary.failedCount,
+      hasActiveJob: summary.hasActiveJob,
+    );
+  }
+
+  final int currentNumber;
+  final int totalCount;
+  // 0..100
+  final int percent;
+  final int finishedCount;
+  final int failedCount;
+  final bool hasActiveJob;
+
+  bool get hasEndedJob => finishedCount + failedCount > 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AnalysisContinuationProgress &&
+      other.currentNumber == currentNumber &&
+      other.totalCount == totalCount &&
+      other.percent == percent &&
+      other.finishedCount == finishedCount &&
+      other.failedCount == failedCount &&
+      other.hasActiveJob == hasActiveJob;
+
+  @override
+  int get hashCode => Object.hash(
+    currentNumber,
+    totalCount,
+    percent,
+    finishedCount,
+    failedCount,
+    hasActiveJob,
+  );
+}
+
+/// 앱 밖 진행 알림·완료 알림 문구 (네이티브 알림·시스템 진행 화면에 그대로 표시)
+abstract final class AnalysisContinuationTexts {
+  // 진행 알림의 취소 버튼 (Android)
+  static const String cancelAction = '취소';
+
+  /// 진행 제목: "분석 중 2/5"
+  static String toProgressTitle(AnalysisContinuationProgress progress) =>
+      '분석 중 ${progress.currentNumber}/${progress.totalCount}';
+
+  /// 진행 한 줄: "57%"
+  static String toProgressDetail(AnalysisContinuationProgress progress) =>
+      '${progress.percent}%';
+
+  /// 완료 제목: 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"
+  static String toCompletionTitle(AnalysisContinuationProgress progress) =>
+      progress.finishedCount > 0
+      ? '분석 완료 ${progress.finishedCount}개'
+      : '분석 실패 ${progress.failedCount}개';
+
+  /// 완료 한 줄: 끝난 샷과 실패가 섞이면 "실패 1개", 아니면 없음
+  static String? toCompletionDetail(AnalysisContinuationProgress progress) =>
+      progress.finishedCount > 0 && progress.failedCount > 0
+      ? '실패 ${progress.failedCount}개'
+      : null;
+}
+
+/// 앱 밖 이어 가기 네이티브 연결: 시작·진행 갱신·끝내기, 완료 알림, 네이티브 사건
+abstract interface class AnalysisContinuationPlatform {
+  Stream<AnalysisContinuationEvent> get events;
+
+  /// 앱 밖 이어 가기 시작 (앱이 앞에 있을 때만 호출), 실제로 쓸 수 있는 방식을 돌려줌
+  Future<AnalysisContinuationMode> start(AnalysisContinuationProgress progress);
+
+  Future<void> update(AnalysisContinuationProgress progress);
+
+  Future<void> stop();
+
+  /// 로컬 알림 한 건 (권한 확인은 호출하는 쪽)
+  Future<void> showCompletion({required String title, String? detail});
+}

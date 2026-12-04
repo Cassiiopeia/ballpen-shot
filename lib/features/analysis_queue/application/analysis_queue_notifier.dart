@@ -17,7 +17,7 @@ final analysisQueueProvider =
       AnalysisQueueNotifier.new,
     );
 
-/// 분석 대기열: 영상을 순서대로 하나씩 자동 분석, 취소·지우기, 끝난 결과 보관
+/// 분석 대기열: 영상을 순서대로 하나씩 자동 분석, 취소·지우기, 멈춤·재개(앱 밖 #152), 끝난 결과 보관
 /// 동시 분석은 폰 부담이 커서 하나가 끝나야(실패·취소 포함) 다음을 시작
 class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   // 로그 접두사
@@ -27,6 +27,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   int _batchNumber = 0;
   bool _isRunningJob = false;
   bool _isDisposed = false;
+  bool _isPaused = false;
   AutoTrackRun? _currentRun;
 
   @override
@@ -112,6 +113,39 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     AppLogger.info(_logTag, 'cancelled : job=$jobId status=${job.status.name}');
     if (job.status == AnalysisJobStatus.analyzing) _currentRun?.cancel();
     _removeJob(jobId);
+  }
+
+  /// 앱 밖에서 이어 갈 수 없어 멈췄는지 (다음 영상을 시작하지 않음)
+  bool get isPaused => _isPaused;
+
+  /// 멈춤: 분석 중인 영상은 취소해 대기 줄 맨 앞으로 되돌림 (다시 시작하면 그 영상부터 처음부터)
+  /// 끝난 영상의 결과는 이미 샷에 저장돼 다시 분석하지 않음
+  void pause() {
+    if (_isPaused) return;
+    _isPaused = true;
+    final AnalysisJob? analyzingJob = state
+        .where((AnalysisJob job) => job.status == AnalysisJobStatus.analyzing)
+        .firstOrNull;
+    AppLogger.info(_logTag, 'paused : job=${analyzingJob?.id}');
+    if (analyzingJob == null) return;
+    _currentRun?.cancel();
+    _updateJob(
+      analyzingJob.id,
+      (AnalysisJob current) => current.copyWith(
+        status: AnalysisJobStatus.waiting,
+        stage: AutoTrackStage.readingSound,
+        progress: 0,
+        isResumedAfterPause: true,
+      ),
+    );
+  }
+
+  /// 멈춤 풀기: 대기 중 첫 영상부터 이어서 분석
+  void resume() {
+    if (!_isPaused) return;
+    _isPaused = false;
+    AppLogger.info(_logTag, 'resumed');
+    unawaited(_startNextJob());
   }
 
   /// 끝난·실패한 영상 지우기
@@ -225,9 +259,9 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
-  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남·실패 반영 > 다음 영상 (성공·실패·취소 공통)
+  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남·실패 반영 > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
   Future<void> _startNextJob() async {
-    if (_isRunningJob || _isDisposed) return;
+    if (_isRunningJob || _isDisposed || _isPaused) return;
     final int waitingPosition = state.indexWhere(
       (AnalysisJob job) => job.status == AnalysisJobStatus.waiting,
     );

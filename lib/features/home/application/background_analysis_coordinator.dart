@@ -180,6 +180,23 @@ class BackgroundAnalysisCoordinator {
     unawaited(_runRequest(() => _recorder.clearAnalysis(shotId)));
   }
 
+  /// 진행 중인 분석 모두 취소 (앱 밖 진행 알림의 취소 버튼, #152)
+  void cancelAllAnalyses() {
+    final List<AnalysisJob> activeJobs = <AnalysisJob>[
+      for (final AnalysisJob job in _ref.read(analysisQueueProvider))
+        if (job.isActive) job,
+    ];
+    AppLogger.info(_logTag, 'all cancelled : count=${activeJobs.length}');
+    for (final AnalysisJob job in activeJobs) {
+      final String? shotId = job.shotId;
+      if (shotId != null) {
+        cancelAnalysis(shotId);
+      } else {
+        _queue.cancel(job.id);
+      }
+    }
+  }
+
   void _startListening() {
     if (!isAvailable) return;
     _ref.listen<List<AnalysisJob>>(analysisQueueProvider, _onQueueChanged);
@@ -231,13 +248,14 @@ class BackgroundAnalysisCoordinator {
     }
   }
 
-  /// 작업 상태 > 분석 기록: 시작(시도 +1), 끝(타구·요약), 실패(사유)
+  /// 작업 상태 > 분석 기록: 시작(시도 +1, 멈췄다 다시 시작은 제외), 끝(타구·요약), 실패(사유)
   Future<void> _recordJobStatus(String shotId, AnalysisJob job) async {
     final autoTrackResult = job.autoTrackResult;
     switch (job.status) {
       case AnalysisJobStatus.waiting:
         return;
       case AnalysisJobStatus.analyzing:
+        if (job.isResumedAfterPause) return;
         await _recorder.recordStarted(shotId);
       case AnalysisJobStatus.finished:
         if (autoTrackResult == null) return;

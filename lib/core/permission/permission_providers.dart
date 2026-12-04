@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/app_settings_opener.dart';
+import 'package:ballpen_shot/core/permission/notification_access.dart';
 import 'package:ballpen_shot/core/permission/photo_save_access.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 
@@ -26,3 +27,15 @@ final photoSaveAccessStatusProvider =
 final appSettingsOpenerProvider = Provider<AppSettingsOpener>(
   (Ref ref) => const PlatformAppSettingsOpener(),
 );
+
+final notificationAccessProvider = Provider<NotificationAccess>(
+  (Ref ref) => PlatformNotificationAccess(
+    preferenceStore: ref.watch(appPreferenceStoreProvider),
+  ),
+);
+
+/// 알림 권한 현재 상태 (설정 앱에서 돌아오거나 요청한 뒤 invalidate로 다시 읽음, #152)
+final notificationAccessStatusProvider =
+    FutureProvider.autoDispose<AppPermissionStatus>(
+      (Ref ref) => ref.watch(notificationAccessProvider).readStatus(),
+    );

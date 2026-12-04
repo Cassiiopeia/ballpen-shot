@@ -1,0 +1,197 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/permission/app_permission_status.dart';
+import 'package:ballpen_shot/core/permission/permission_providers.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
+import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
+import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
+import 'package:ballpen_shot/features/home/data/method_channel_analysis_continuation_platform.dart';
+
+/// 앱 밖 이어 가기를 쓸 수 있는 플랫폼인지 (Android, iOS)
+final isAnalysisContinuationSupportedProvider = Provider<bool>(
+  (Ref ref) =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS),
+);
+
+final analysisContinuationPlatformProvider =
+    Provider<AnalysisContinuationPlatform>(
+      (Ref ref) => MethodChannelAnalysisContinuationPlatform(),
+    );
+
+/// 앱이 켜져 있는 동안 유지 (홈 화면의 앱 밖 분석 연결이 구독)
+final analysisContinuationSessionProvider =
+    Provider<AnalysisContinuationSession>((Ref ref) {
+      final AnalysisContinuationSession session = AnalysisContinuationSession(
+        ref,
+      );
+      session._startListening();
+      return session;
+    });
+
+/// 앱 밖 분석 (#152): 분석 묶음 동안 네이티브 이어 가기 시작·갱신·끝내기, 이어 갈 수 없으면 앱을 나갈 때 대기열 멈춤
+/// 앱에 돌아오면 멈춘 샷부터 다시, 묶음이 앱 밖에서 끝나면 완료 알림(알림 권한 있을 때만), 알림의 취소 버튼은 모두 취소
+/// 끝난 샷 결과는 대기열 > 보관함 저장 경로가 샷마다 저장(체크포인트)
+class AnalysisContinuationSession {
+  AnalysisContinuationSession(this._ref);
+
+  static const String _logTag = 'analysis continuation';
+
+  final Ref _ref;
+  AnalysisContinuationMode _mode = AnalysisContinuationMode.unavailable;
+  AnalysisContinuationProgress _progress =
+      AnalysisContinuationProgress.fromJobs(const <AnalysisJob>[]);
+  bool _isStarting = false;
+  // 이번 묶음·이번 앞 화면 동안 시작을 시도했는지 (못 이어 가는 경우 진행마다 다시 시도하지 않음)
+  bool _hasAttemptedStart = false;
+  bool _isAppInForeground = true;
+
+  AnalysisContinuationPlatform get _platform =>
+      _ref.read(analysisContinuationPlatformProvider);
+
+  AnalysisQueueNotifier get _queue => _ref.read(analysisQueueProvider.notifier);
+
+  /// 지금 이어 가기 방식 (시험·진단용)
+  AnalysisContinuationMode get mode => _mode;
+
+  /// 앱 상태 변화: 다시 앞으로 오면 멈춘 대기열 재개 > 이어 가기 다시 시작, 뒤로 가면 이어 갈 수 없을 때 멈춤
+  /// inactive·hidden(제어 센터, 앱 전환 중)은 무시
+  void handleAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _isAppInForeground = true;
+        _hasAttemptedStart = false;
+        if (_queue.isPaused) _queue.resume();
+        _startIfNeeded();
+      case AppLifecycleState.paused:
+        _isAppInForeground = false;
+        if (_progress.hasActiveJob && !_mode.isRunning) _pauseQueue();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        return;
+    }
+  }
+
+  /// 알림 권한을 새로 받은 뒤 다시 시도 (Android 포그라운드 서비스는 알림 권한이 있어야 시작)
+  void retryStart() {
+    _hasAttemptedStart = false;
+    _startIfNeeded();
+  }
+
+  void _startListening() {
+    if (!_ref.read(isAnalysisContinuationSupportedProvider)) return;
+    _progress = AnalysisContinuationProgress.fromJobs(
+      _ref.read(analysisQueueProvider),
+    );
+    _ref.listen<AnalysisContinuationProgress>(
+      analysisQueueProvider.select(AnalysisContinuationProgress.fromJobs),
+      (_, AnalysisContinuationProgress progress) =>
+          _onProgressChanged(progress),
+    );
+    final AnalysisContinuationPlatform platform = _platform;
+    final StreamSubscription<AnalysisContinuationEvent> eventSubscription =
+        platform.events.listen(_onPlatformEvent);
+    _ref.onDispose(() {
+      unawaited(eventSubscription.cancel());
+      if (_mode.isRunning) unawaited(platform.stop());
+    });
+    _startIfNeeded();
+  }
+
+  /// 진행 변화: 진행 중이면 갱신 또는 시작, 묶음이 끝나면 끝내기
+  void _onProgressChanged(AnalysisContinuationProgress progress) {
+    final bool didHaveActiveJob = _progress.hasActiveJob;
+    _progress = progress;
+    if (progress.hasActiveJob) {
+      if (_mode.isRunning) {
+        unawaited(_platform.update(progress));
+      } else {
+        _startIfNeeded();
+      }
+      return;
+    }
+    if (didHaveActiveJob) {
+      _hasAttemptedStart = false;
+      unawaited(_finishBatch(progress));
+    }
+  }
+
+  /// 시작 조건: 진행 중인 작업, 앱이 앞, 아직 이어 가지 않음, 시작 중·시도함 아님
+  void _startIfNeeded() {
+    if (!_progress.hasActiveJob ||
+        !_isAppInForeground ||
+        _mode.isRunning ||
+        _isStarting ||
+        _hasAttemptedStart) {
+      return;
+    }
+    _hasAttemptedStart = true;
+    unawaited(_startContinuation());
+  }
+
+  /// 네이티브 시작 > 기다리는 사이 바뀐 상태 반영 (묶음이 끝났으면 바로 끝냄, 앱이 뒤로 갔는데 못 이어 가면 멈춤)
+  Future<void> _startContinuation() async {
+    _isStarting = true;
+    try {
+      final AnalysisContinuationMode mode = await _platform.start(_progress);
+      AppLogger.info(_logTag, 'started : mode=${mode.name}');
+      if (!_progress.hasActiveJob) {
+        if (mode.isRunning) await _platform.stop();
+        return;
+      }
+      _mode = mode;
+      if (mode.isRunning) {
+        await _platform.update(_progress);
+      } else if (!_isAppInForeground) {
+        _pauseQueue();
+      }
+    } finally {
+      _isStarting = false;
+    }
+  }
+
+  /// 묶음 끝: 이어 가기 끝내기 > 앱이 뒤에 있고 알림 권한이 있으면 완료 알림 (앞이면 분석 줄이 보여 줌)
+  Future<void> _finishBatch(AnalysisContinuationProgress progress) async {
+    final bool didRun = _mode.isRunning;
+    _mode = AnalysisContinuationMode.unavailable;
+    if (didRun) await _platform.stop();
+    if (_isAppInForeground || !progress.hasEndedJob) return;
+    final AppPermissionStatus notificationStatus = await _ref
+        .read(notificationAccessProvider)
+        .readStatus();
+    if (!notificationStatus.isGranted) return;
+    AppLogger.info(
+      _logTag,
+      'completion notified : finished=${progress.finishedCount}'
+      ' failed=${progress.failedCount}',
+    );
+    await _platform.showCompletion(
+      title: AnalysisContinuationTexts.toCompletionTitle(progress),
+      detail: AnalysisContinuationTexts.toCompletionDetail(progress),
+    );
+  }
+
+  /// 네이티브 사건: 취소 버튼은 진행 중 분석 모두 취소, 이어 가기 끝남은 앱이 뒤에 있으면 멈춤
+  void _onPlatformEvent(AnalysisContinuationEvent event) {
+    switch (event) {
+      case AnalysisContinuationEvent.cancelRequested:
+        _ref.read(backgroundAnalysisCoordinatorProvider).cancelAllAnalyses();
+      case AnalysisContinuationEvent.continuationEnded:
+        _mode = AnalysisContinuationMode.unavailable;
+        if (!_isAppInForeground && _progress.hasActiveJob) _pauseQueue();
+    }
+  }
+
+  void _pauseQueue() {
+    AppLogger.info(_logTag, 'queue paused outside app');
+    _queue.pause();
+  }
+}

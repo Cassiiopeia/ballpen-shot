@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../analysis_queue/analysis_queue_test_support.dart';
@@ -28,8 +29,10 @@ class BackgroundAnalysisHarness {
     now = DateTime(2026, 12, 2, 10);
   }
 
+  /// extraOverrides: 앱 밖 분석 시험의 가짜 네이티브·권한 (#152)
   Future<ProviderContainer> createContainer({
     ShotRepository? repository,
+    List<Override> extraOverrides = const <Override>[],
   }) async {
     final ProviderContainer container = ProviderContainer(
       overrides: [
@@ -38,6 +41,7 @@ class BackgroundAnalysisHarness {
           repository ?? MemoryShotRepository(readNow: () => now),
         ),
         isShotLibrarySupportedProvider.overrideWithValue(true),
+        ...extraOverrides,
       ],
     );
     addTearDown(container.dispose);

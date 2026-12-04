@@ -6,6 +6,8 @@ import UIKit
   // 앱 설정 열기 채널 (lib/core/permission/app_settings_opener.dart 와 같은 이름)
   private static let appSettingsChannelName = "kr.suhsaechan.ballpen_shot/app_settings"
   private static let openAppSettingsMethod = "openAppSettings"
+  // 앱 밖 분석 채널 (#152, 엔진과 함께 유지)
+  private var analysisContinuationChannel: AnalysisContinuationChannel?
 
   override func application(
     _ application: UIApplication,
@@ -18,6 +20,9 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerAppSettingsChannel(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AnalysisContinuationChannel") {
+      analysisContinuationChannel = AnalysisContinuationChannel(messenger: registrar.messenger())
+    }
   }
 
   // 설정 앱의 이 앱 화면 열기 (사진 권한 항목이 있는 곳)

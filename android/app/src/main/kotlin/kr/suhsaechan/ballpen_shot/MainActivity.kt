@@ -8,6 +8,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var analysisContinuationChannel: AnalysisContinuationChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // 앱 설정 열기 채널 (lib/core/permission/app_settings_opener.dart 와 같은 이름)
@@ -20,6 +22,26 @@ class MainActivity : FlutterActivity() {
                 openAppDetailsSettings()
                 result.success(null)
             }
+        // 앱 밖 분석 채널 (#152)
+        analysisContinuationChannel = AnalysisContinuationChannel(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
+    }
+
+    // 엔진이 끝나면 분석도 끝나 서비스를 남기지 않음
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        analysisContinuationChannel?.unregister()
+        analysisContinuationChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        if (analysisContinuationChannel?.onRequestPermissionsResult(requestCode) == true) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     // 이 앱의 앱 정보 화면 (권한 항목이 있는 곳)
