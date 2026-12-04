@@ -3,12 +3,13 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
 /// 칸 그림: 영상 첫 장면(없으면 빈 바탕) 위에 궤적 전체, 영상 비율로 칸을 채움
-/// 궤적이 바뀌면(자동 분석 결과 반영 등) 새 궤적으로 페이드 전환
+/// 궤적이 바뀌면 새 궤적으로 페이드 전환, 자동 분석이 끝나 궤적이 생기면 출발 쪽부터 그려지며 나타남
 class ShotTilePreview extends StatefulWidget {
   const ShotTilePreview({
     super.key,
@@ -25,7 +26,36 @@ class ShotTilePreview extends StatefulWidget {
   State<ShotTilePreview> createState() => _ShotTilePreviewState();
 }
 
-class _ShotTilePreviewState extends State<ShotTilePreview> {
+class _ShotTilePreviewState extends State<ShotTilePreview>
+    with SingleTickerProviderStateMixin {
+  // 0..1 궤적이 보이는 가로 비율 (평소 1)
+  late final AnimationController _flightRevealController = AnimationController(
+    vsync: this,
+    duration: BsMotion.flightReveal,
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(ShotTilePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_isAnalysisJustFinished(oldWidget.shot) &&
+        widget.shot.content.flights.isNotEmpty &&
+        !BsMotion.isReduced(context)) {
+      _flightRevealController.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _flightRevealController.dispose();
+    super.dispose();
+  }
+
+  /// 분석 대기·진행 중이던 샷의 분석이 방금 끝났는지
+  bool _isAnalysisJustFinished(Shot previousShot) =>
+      previousShot.analysis?.status == ShotAnalysisStatus.pending &&
+      widget.shot.analysis?.status == ShotAnalysisStatus.finished;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -44,11 +74,23 @@ class _ShotTilePreviewState extends State<ShotTilePreview> {
                   fit: StackFit.expand,
                   children: <Widget>[
                     _buildThumbnail(context, coverSize),
-                    AnimatedSwitcher(
-                      duration: BsMotion.slow,
-                      switchInCurve: BsMotion.curve,
-                      switchOutCurve: BsMotion.curve,
-                      child: _buildTrajectories(),
+                    AnimatedBuilder(
+                      animation: _flightRevealController,
+                      builder: (BuildContext context, Widget? trajectories) =>
+                          ClipRect(
+                            clipper: _HorizontalRevealClipper(
+                              BsMotion.curve.transform(
+                                _flightRevealController.value,
+                              ),
+                            ),
+                            child: trajectories,
+                          ),
+                      child: AnimatedSwitcher(
+                        duration: BsMotion.slow,
+                        switchInCurve: BsMotion.curve,
+                        switchOutCurve: BsMotion.curve,
+                        child: _buildTrajectories(),
+                      ),
                     ),
                   ],
                 ),
@@ -116,4 +158,19 @@ class _ShotTilePreviewState extends State<ShotTilePreview> {
           const SizedBox.shrink(),
     );
   }
+}
+
+/// 왼쪽부터 visibleFraction만큼만 보이게 자름
+class _HorizontalRevealClipper extends CustomClipper<Rect> {
+  const _HorizontalRevealClipper(this.visibleFraction);
+
+  final double visibleFraction;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * visibleFraction, size.height);
+
+  @override
+  bool shouldReclip(_HorizontalRevealClipper oldClipper) =>
+      oldClipper.visibleFraction != visibleFraction;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 
+import '../../../core/failure/failure_reason.dart';
 import '../../auto_track/application/auto_track_result.dart';
 import '../../auto_track/application/auto_track_run.dart';
 
@@ -15,7 +16,9 @@ class EditorAnalysisSnapshot {
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
     this.waitingAheadCount = 0,
+    this.remainingJobCount = 0,
     this.autoTrackResult,
+    this.failureReason,
   });
 
   final EditorAnalysisPhase phase;
@@ -24,8 +27,12 @@ class EditorAnalysisSnapshot {
   final double progress;
   // waiting일 때 앞에 남은 분석 수 (분석 중인 것 포함)
   final int waitingAheadCount;
+  // analyzing일 때 이 영상 뒤에 남은 분석 수
+  final int remainingJobCount;
   // finished일 때만
   final AutoTrackResult? autoTrackResult;
+  // failed일 때만
+  final FailureReason? failureReason;
 
   bool get isActive =>
       phase == EditorAnalysisPhase.waiting ||
@@ -38,11 +45,20 @@ class EditorAnalysisSnapshot {
       other.stage == stage &&
       other.progress == progress &&
       other.waitingAheadCount == waitingAheadCount &&
-      identical(other.autoTrackResult, autoTrackResult);
+      other.remainingJobCount == remainingJobCount &&
+      identical(other.autoTrackResult, autoTrackResult) &&
+      other.failureReason == failureReason;
 
   @override
-  int get hashCode =>
-      Object.hash(phase, stage, progress, waitingAheadCount, autoTrackResult);
+  int get hashCode => Object.hash(
+    phase,
+    stage,
+    progress,
+    waitingAheadCount,
+    remainingJobCount,
+    autoTrackResult,
+    failureReason,
+  );
 }
 
 /// 편집기와 화면 밖 분석(분석 대기열)의 연결: 진행 상황 구독, 다시 분석, 분석 취소

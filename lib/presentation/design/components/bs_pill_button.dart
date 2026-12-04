@@ -21,6 +21,7 @@ class BsPillButton extends StatelessWidget {
     this.isDense = false,
     this.isExpanded = false,
     this.isTextOnly = false,
+    this.isFloating = false,
   });
 
   final String label;
@@ -36,6 +37,8 @@ class BsPillButton extends StatelessWidget {
   final bool isExpanded;
   // 채움·선 없이 글자만 (isPrimary와 함께 쓰지 않음)
   final bool isTextOnly;
+  // 아래 떠 있는 주 버튼: 작업 줄·분석 줄과 같은 높이·모서리
+  final bool isFloating;
 
   @override
   Widget build(BuildContext context) {
@@ -49,15 +52,11 @@ class BsPillButton extends StatelessWidget {
       semanticLabel: label,
       onPressed: onPressed,
       child: Container(
-        height: isCompact
-            ? BsSizes.compactPillHeight
-            : BsSizes.pillButtonHeight,
+        height: _height(),
         padding: EdgeInsets.symmetric(horizontal: _horizontalPadding()),
         decoration: BoxDecoration(
           color: isPrimary ? BsColors.accent : BsColors.transparent,
-          borderRadius: BorderRadius.circular(
-            isCompact ? BsRadius.pill : BsRadius.md,
-          ),
+          borderRadius: BorderRadius.circular(_radius()),
           border: Border.all(
             color: isOutlined ? BsColors.separatorLine : BsColors.transparent,
             width: BsSizes.borderWidth,
@@ -88,6 +87,16 @@ class BsPillButton extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  double _height() {
+    if (isFloating) return BsSizes.floatingBarHeight;
+    return isCompact ? BsSizes.compactPillHeight : BsSizes.pillButtonHeight;
+  }
+
+  double _radius() {
+    if (isFloating) return BsRadius.floating;
+    return isCompact ? BsRadius.pill : BsRadius.md;
   }
 
   double _horizontalPadding() {

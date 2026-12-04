@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
-import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_panel.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_bar.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -21,9 +24,11 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_deletion_toast_layer.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -135,8 +140,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     analysisLink: _analysisCoordinator.createEditorLink(shot.id),
   );
 
-  /// 분석 현황 패널에서 끝난 영상 열기: 분석 결과를 편집기로 넘겨 다시 분석하지 않음
+  /// 분석 목록에서 끝난 작업 열기: 샷이면 그 샷 편집, 샷이 없으면 결과를 편집기로 넘겨 다시 분석하지 않음
   Future<void> _onFinishedJobPressed(AnalysisJob job) {
+    final Shot? shot = _findJobShot(job);
+    if (shot != null) return _onShotPressed(shot);
     return _openEditor(
       openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
       createSession: (SwingVideoPickResult pickResult) async =>
@@ -145,6 +152,71 @@ class _HomePageState extends ConsumerState<HomePage> {
             defaultStyle: _readLibrary()?.defaultStyle,
             analysisResult: job.autoTrackResult,
           ),
+    );
+  }
+
+  /// 분석 목록에서 실패한 작업 다시 분석: 샷이면 대기 줄 맨 앞, 샷이 없으면 대기 줄 끝
+  void _onRetryJobPressed(AnalysisJob job) {
+    final String? shotId = job.shotId;
+    if (shotId != null) {
+      _analysisCoordinator.reanalyzeShot(shotId);
+      return;
+    }
+    ref.read(analysisQueueProvider.notifier).retry(job.id);
+  }
+
+  /// 분석 목록에서 대기·분석 중인 작업 취소: 샷이면 분석 기록도 지움
+  void _onCancelJobPressed(AnalysisJob job) {
+    final String? shotId = job.shotId;
+    if (shotId != null) {
+      _analysisCoordinator.cancelAnalysis(shotId);
+      return;
+    }
+    ref.read(analysisQueueProvider.notifier).cancel(job.id);
+  }
+
+  Shot? _findJobShot(AnalysisJob job) {
+    final String? shotId = job.shotId;
+    return shotId == null ? null : _readLibrary()?.findShot(shotId);
+  }
+
+  /// 분석 줄 누름: 예약된 삭제 실행 > 목록 시트 (샷이면 샷 이름·그림, 아니면 파일 이름·영상 아이콘)
+  void _onAnalysisBarPressed() {
+    _commitPendingDeletion();
+    showAnalysisQueueSheet(
+      context,
+      AnalysisJobRowSource(
+        readTitle: (AnalysisJob job) {
+          final Shot? shot = _findJobShot(job);
+          return shot == null
+              ? job.fileName
+              : _libraryService.formatShotTitle(shot.createdAt);
+        },
+        buildLeading: _buildJobLeading,
+        onOpenPressed: _onFinishedJobPressed,
+        onRetryPressed: _onRetryJobPressed,
+        onCancelPressed: _onCancelJobPressed,
+      ),
+    );
+  }
+
+  Widget _buildJobLeading(AnalysisJob job) {
+    final Shot? shot = _findJobShot(job);
+    if (shot == null) {
+      return const ColoredBox(
+        color: BsColors.surface,
+        child: Icon(
+          Icons.movie_outlined,
+          size: BsSizes.iconSmall,
+          color: BsColors.textSecondary,
+        ),
+      );
+    }
+    return ShotTilePreview(
+      shot: shot,
+      thumbnailFilePath: _readLibrary()?.resolveFilePath(
+        shot.thumbnailRelativePath,
+      ),
     );
   }
 
@@ -224,7 +296,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     // 편집 화면을 오가도 분석 결과 저장이 이어지게 유지
     ref.watch(backgroundAnalysisCoordinatorProvider);
     final _HomeBody homeBody = _watchHomeBody();
-    return Scaffold(body: ShotDeletionToastLayer(child: _buildBody(homeBody)));
+    final bool isAnalysisBarVisible = ref.watch(
+      analysisQueueProvider.select(
+        (List<AnalysisJob> jobs) =>
+            AnalysisQueueSummary.fromJobs(jobs).isVisible,
+      ),
+    );
+    return Scaffold(
+      body: ShotDeletionToastLayer(
+        isAnalysisBarVisible: isAnalysisBarVisible,
+        child: _buildBody(homeBody),
+      ),
+    );
   }
 
   Widget _buildBody(_HomeBody homeBody) {
@@ -237,14 +320,14 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: switch (homeBody) {
           _HomeBody.loading => const SizedBox.expand(),
           _HomeBody.start => HomeStartView(
-            queuePanel: _buildQueuePanel(),
+            analysisBar: _buildAnalysisBar(),
             pickVideoAction: _buildPickVideoAction(isFloating: false),
             topTrailing: _buildSettingsButton(),
           ),
           _HomeBody.library => ShotLibraryView(
             onShotPressed: _onShotPressed,
             onExportShotPressed: _onExportShotPressed,
-            queuePanel: _buildQueuePanel(),
+            analysisBar: _buildAnalysisBar(),
             headerTrailing: Padding(
               padding: const EdgeInsets.only(right: BsSpacing.sm),
               child: _buildSettingsButton(),
@@ -274,8 +357,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildQueuePanel() {
-    return AnalysisQueuePanel(onFinishedJobPressed: _onFinishedJobPressed);
+  Widget _buildAnalysisBar() {
+    return AnalysisQueueBar(onPressed: _onAnalysisBarPressed);
   }
 
   Widget _buildPickVideoAction({required bool isFloating}) {

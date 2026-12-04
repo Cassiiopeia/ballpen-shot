@@ -1,10 +1,17 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+
 // 자동 감지 분석 단계 공통 로그 접두사
 const String autoTrackAnalyzeLogTag = 'auto track analyze';
 
-/// 분석 단계: readingSound 소리 분석, findingImpact 임팩트 찾기, buildingTrajectory 궤적 계산
-enum AutoTrackStage { readingSound, findingImpact, buildingTrajectory }
+/// 분석 단계: readingSound 소리 분석, findingBall 공·임팩트 구간 찾기, confirmingImpact 타격 순간 확인, buildingTrajectory 궤적·카메라 움직임 계산
+enum AutoTrackStage {
+  readingSound,
+  findingBall,
+  confirmingImpact,
+  buildingTrajectory,
+}
 
 /// 취소로 분석이 중단됨
 class AutoTrackCancelledException implements Exception {
@@ -19,6 +26,14 @@ class AutoTrackFailedException implements Exception {
 
   @override
   String toString() => 'AutoTrackFailedException: $reason';
+}
+
+/// 분석 예외 > 실패 사유 (분석이 스스로 끝내지 못한 경우는 incompleteOperation)
+abstract final class AutoTrackFailureClassifier {
+  static FailureReason classify(Object error) =>
+      error is AutoTrackFailedException
+      ? FailureReason.incompleteOperation
+      : FailureReasonClassifier.classify(error);
 }
 
 /// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고, 단계별 소요 시간, 시간 제한 걸린 대기

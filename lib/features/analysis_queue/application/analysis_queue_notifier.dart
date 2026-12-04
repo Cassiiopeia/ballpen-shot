@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
@@ -23,6 +24,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   static const String _logTag = 'analysis queue';
 
   int _nextJobId = 0;
+  int _batchNumber = 0;
   bool _isRunningJob = false;
   bool _isDisposed = false;
   AutoTrackRun? _currentRun;
@@ -39,10 +41,15 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   /// 영상들을 고른 순서대로 대기열 끝에 추가하고 분석 시작 (지원하지 않는 환경이면 무시)
   void enqueue(List<String> videoPaths) {
     if (!ref.read(isAutoTrackSupportedProvider) || videoPaths.isEmpty) return;
+    final int batchNumber = _resolveBatchNumber();
     state = <AnalysisJob>[
       ...state,
       for (final String videoPath in videoPaths)
-        AnalysisJob(id: _nextJobId++, videoPath: videoPath),
+        AnalysisJob(
+          id: _nextJobId++,
+          videoPath: videoPath,
+          batchNumber: batchNumber,
+        ),
     ];
     AppLogger.info(
       _logTag,
@@ -66,6 +73,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       id: _nextJobId++,
       videoPath: videoPath,
       shotId: shotId,
+      batchNumber: _resolveBatchNumber(),
     );
     final int firstWaitingPosition = state.indexWhere(
       (AnalysisJob queuedJob) => queuedJob.status == AnalysisJobStatus.waiting,
@@ -106,17 +114,29 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     _removeJob(jobId);
   }
 
-  /// 분석 예외 > 실패 사유 (분석이 스스로 끝내지 못한 경우는 별도 사유)
-  FailureReason _classifyFailure(Object error) =>
-      error is AutoTrackFailedException
-      ? FailureReason.incompleteOperation
-      : FailureReasonClassifier.classify(error);
-
   /// 끝난·실패한 영상 지우기
   void dismiss(int jobId) {
     final AnalysisJob? job = _findJob(jobId);
     if (job == null || job.isActive) return;
     _removeJob(jobId);
+  }
+
+  /// 샷 없이 실패한 영상 다시 분석: 그 작업을 빼고 대기 줄 끝에 다시 넣음
+  void retry(int jobId) {
+    final AnalysisJob? job = _findJob(jobId);
+    if (job == null || job.status != AnalysisJobStatus.failed) return;
+    _removeJob(jobId);
+    enqueue(<String>[job.videoPath]);
+  }
+
+  /// 끝난 묶음 치우기: 샷 없는 끝난·실패 영상과 실패한 샷 작업을 뺌 (끝난 샷 작업은 편집기 결과용으로 남김)
+  void dismissEndedJobs() {
+    state = <AnalysisJob>[
+      for (final AnalysisJob job in state)
+        if (job.isActive ||
+            (job.shotId != null && job.status == AnalysisJobStatus.finished))
+          job,
+    ];
   }
 
   /// 끝난·실패한 영상 모두 지우기 (샷에 묶인 작업은 그대로)
@@ -125,6 +145,12 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       for (final AnalysisJob job in state)
         if (job.isActive || job.shotId != null) job,
     ];
+  }
+
+  /// 지금 묶음이 끝나 분석 줄이 내려갔으면 새 묶음 시작, 아니면(진행 중·실패 남음) 지금 묶음에 이어 붙임
+  int _resolveBatchNumber() {
+    if (!AnalysisQueueSummary.fromJobs(state).isVisible) _batchNumber++;
+    return _batchNumber;
   }
 
   AnalysisJob? _findJob(int jobId) {
@@ -184,7 +210,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
 
   /// 실패 사유를 분류해 로그와 영상 상태에 함께 남김
   void _markJobFailed(AnalysisJob job, Object error) {
-    final FailureReason reason = _classifyFailure(error);
+    final FailureReason reason = AutoTrackFailureClassifier.classify(error);
     AppLogger.error(
       _logTag,
       'job failed : job=${job.id} reason=${reason.name}',

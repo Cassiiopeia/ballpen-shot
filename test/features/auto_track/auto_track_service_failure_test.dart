@@ -85,7 +85,7 @@ void main() {
         late final AutoTrackRun run;
         run = AutoTrackRun(
           onProgress: (AutoTrackStage stage, _) {
-            if (stage == AutoTrackStage.findingImpact) run.cancel();
+            if (stage == AutoTrackStage.findingBall) run.cancel();
           },
         );
         await expectLater(

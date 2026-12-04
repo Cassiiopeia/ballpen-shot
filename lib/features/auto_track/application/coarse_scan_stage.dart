@@ -47,7 +47,7 @@ abstract final class CoarseScanStage {
         frameIndices.length,
       );
       run.report(
-        AutoTrackStage.findingImpact,
+        AutoTrackStage.findingBall,
         progressStart +
             (coarseProgressEnd - progressStart) *
                 chunkStart /
@@ -120,7 +120,7 @@ abstract final class CoarseScanStage {
     AutoTrackRun run,
     AnalysisDiagnosticsRecorder diagnostics,
   ) async {
-    run.report(AutoTrackStage.findingImpact, coarseProgressEnd);
+    run.report(AutoTrackStage.confirmingImpact, coarseProgressEnd);
     final CoarseAnalysisResult coarseResult = await run.timeStage(
       'coarseFinish',
       () => compute(

@@ -28,7 +28,7 @@ final backgroundAnalysisCoordinatorProvider =
     });
 
 /// 자동 분석과 보관함 연결: 고른 영상을 샷으로 만들어 대기열에 넣기, 작업 상태를 샷의 분석 기록·격자 칸 진행에 반영,
-/// 다시 분석 예약(편집기 1개·보관함 여러 개), 끝나지 않은 분석 재예약, 삭제 대기·삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
+/// 다시 분석 예약(편집기 1개·보관함 여러 개), 대기열에 없는 끝나지 않은 분석 재예약, 삭제 대기·삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
 /// 저장이나 자동 분석을 쓸 수 없는 환경(웹)에서는 아무것도 하지 않음
 class BackgroundAnalysisCoordinator {
   BackgroundAnalysisCoordinator(this._ref);
@@ -37,7 +37,8 @@ class BackgroundAnalysisCoordinator {
   static const String _logTag = 'background analysis';
 
   final Ref _ref;
-  bool _hasResumedPendingShots = false;
+  // 샷 기록을 바꾼 뒤 대기열에 넣기 전인 요청 수 (그 사이 보관함 변화로 같은 샷을 두 번 넣지 않게)
+  int _requestsInFlightCount = 0;
 
   AnalysisQueueNotifier get _queue => _ref.read(analysisQueueProvider.notifier);
 
@@ -55,18 +56,20 @@ class BackgroundAnalysisCoordinator {
   }) async {
     final ShotLibraryState? library = _readLibrary();
     if (library == null) return null;
-    final Shot? shot = await _ref
-        .read(shotLibraryProvider.notifier)
-        .createAnalyzingShot(
-          sourceVideoPath: sourceVideoPath,
-          videoAspectRatio: videoAspectRatio,
-          content: EditorSession.newVideo(
-            defaultStyle: library.defaultStyle,
-          ).content,
-        );
-    if (shot == null || !_ref.mounted) return null;
-    _enqueueShot(shot, shouldRunNext: shouldRunNext);
-    return shot;
+    return _runRequest(() async {
+      final Shot? shot = await _ref
+          .read(shotLibraryProvider.notifier)
+          .createAnalyzingShot(
+            sourceVideoPath: sourceVideoPath,
+            videoAspectRatio: videoAspectRatio,
+            content: EditorSession.newVideo(
+              defaultStyle: library.defaultStyle,
+            ).content,
+          );
+      if (shot == null || !_ref.mounted) return null;
+      _enqueueShot(shot, shouldRunNext: shouldRunNext);
+      return shot;
+    });
   }
 
   /// 영상 여러 개: 고른 순서대로 샷을 만들어 대기열에 넣기 (샷을 만들 수 없는 영상은 샷 없이 분석)
@@ -143,14 +146,26 @@ class BackgroundAnalysisCoordinator {
     required bool shouldRunNext,
   }) async {
     if (_readLibrary()?.findShot(shotId) == null) return;
-    // 대기열이 시작 시도를 기록하기 전에 기록을 되돌림
-    await _recorder.recordRequested(
-      shotId,
-      shouldReplaceFlights: shouldReplaceFlights,
-    );
-    if (!_ref.mounted) return;
-    final Shot? shot = _readLibrary()?.findShot(shotId);
-    if (shot != null) _enqueueShot(shot, shouldRunNext: shouldRunNext);
+    await _runRequest(() async {
+      // 대기열이 시작 시도를 기록하기 전에 기록을 되돌림
+      await _recorder.recordRequested(
+        shotId,
+        shouldReplaceFlights: shouldReplaceFlights,
+      );
+      if (!_ref.mounted) return;
+      final Shot? shot = _readLibrary()?.findShot(shotId);
+      if (shot != null) _enqueueShot(shot, shouldRunNext: shouldRunNext);
+    });
+  }
+
+  /// 기록 변경 > 대기열 넣기 요청 하나 (진행 중에는 대기열 밖 pending 샷 재예약을 미룸, 성공·실패 공통)
+  Future<T> _runRequest<T>(Future<T> Function() request) async {
+    _requestsInFlightCount++;
+    try {
+      return await request();
+    } finally {
+      _requestsInFlightCount--;
+    }
   }
 
   /// 대기·분석 중인 작업 취소 > 분석 기록 지움 (다시 예약되지 않게)
@@ -162,7 +177,7 @@ class BackgroundAnalysisCoordinator {
     if (job == null || !job.isActive) return;
     AppLogger.info(_logTag, 'cancelled : job=${job.id}');
     _queue.removeShotJobs(<String>{shotId});
-    unawaited(_recorder.clearAnalysis(shotId));
+    unawaited(_runRequest(() => _recorder.clearAnalysis(shotId)));
   }
 
   void _startListening() {
@@ -247,13 +262,10 @@ class BackgroundAnalysisCoordinator {
         .replaceAll(ShotAnalysisJobReader.toProgressByShotId(jobs));
   }
 
-  /// 보관함 변화: 첫 읽기 때 끝나지 않은 분석 재예약(1회) > 삭제된 샷의 작업 정리
+  /// 보관함 변화: 대기열에 없는 끝나지 않은 분석 재예약 > 삭제된 샷의 작업 정리
   void _onLibraryChanged(ShotLibraryState? library) {
     if (library == null) return;
-    if (!_hasResumedPendingShots) {
-      _hasResumedPendingShots = true;
-      _resumePendingShots(library);
-    }
+    if (_requestsInFlightCount == 0) _resumeOrphanedPendingShots(library);
     final Set<String> deletedShotIds = <String>{
       for (final AnalysisJob job in _ref.read(analysisQueueProvider))
         if (job.shotId case final String shotId
@@ -286,13 +298,24 @@ class BackgroundAnalysisCoordinator {
     }
   }
 
-  /// 분석이 끝나지 않은 샷(앱이 도중에 꺼짐): 시도 상한 전이면 오래된 샷부터 다시 대기열에, 상한이면 실패로 기록
-  void _resumePendingShots(ShotLibraryState library) {
+  /// 대기열에 작업이 없는데 분석이 끝나지 않은 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷):
+  /// 시도 상한 전이면 오래된 샷부터 다시 대기열에, 상한이면 실패로 기록. 삭제 대기 중인 샷은 건너뜀
+  void _resumeOrphanedPendingShots(ShotLibraryState library) {
+    final Set<String> queuedShotIds = <String>{
+      for (final AnalysisJob job in _ref.read(analysisQueueProvider))
+        ?job.shotId,
+    };
+    final Set<String> hiddenShotIds = _ref
+        .read(shotDeletionProvider)
+        .hiddenShotIds;
     int resumedCount = 0;
     int exhaustedCount = 0;
     for (final Shot shot in library.shots.reversed) {
       final ShotAnalysis? analysis = shot.analysis;
-      if (analysis == null || analysis.status != ShotAnalysisStatus.pending) {
+      if (analysis == null ||
+          analysis.status != ShotAnalysisStatus.pending ||
+          queuedShotIds.contains(shot.id) ||
+          hiddenShotIds.contains(shot.id)) {
         continue;
       }
       if (analysis.canRetry) {

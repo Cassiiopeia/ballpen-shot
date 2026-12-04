@@ -15,6 +15,8 @@ abstract final class ShotAnalysisJobReader {
             : const ShotAnalysisProgress.waiting(),
   };
 
+  static bool _isActiveJob(AnalysisJob job) => job.isActive;
+
   static AnalysisJob? findShotJob(List<AnalysisJob> jobs, String shotId) =>
       jobs.where((AnalysisJob job) => job.shotId == shotId).firstOrNull;
 
@@ -41,7 +43,11 @@ abstract final class ShotAnalysisJobReader {
                 .where((AnalysisJob aheadJob) => aheadJob.isActive)
                 .length
           : 0,
+      remainingJobCount: job.status == AnalysisJobStatus.analyzing
+          ? jobs.skip(jobs.indexOf(job) + 1).where(_isActiveJob).length
+          : 0,
       autoTrackResult: job.autoTrackResult,
+      failureReason: job.failureReason,
     );
   }
 }

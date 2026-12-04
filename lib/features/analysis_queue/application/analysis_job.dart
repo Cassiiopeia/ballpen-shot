@@ -17,6 +17,7 @@ class AnalysisJob {
     required this.id,
     required this.videoPath,
     this.shotId,
+    this.batchNumber = 0,
     this.status = AnalysisJobStatus.waiting,
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
@@ -28,6 +29,8 @@ class AnalysisJob {
   final String videoPath;
   // 결과를 받을 샷의 id (샷으로 저장하지 못한 영상은 null > 분석 현황 패널에 표시)
   final String? shotId;
+  // 함께 진행 중인 묶음 번호: 대기열이 비었을 때 넣으면 새 묶음 (분석 줄 n/전체 계산)
+  final int batchNumber;
   final AnalysisJobStatus status;
   // 분석 중일 때의 세부 단계와 진행률(0..1)
   final AutoTrackStage stage;
@@ -69,6 +72,7 @@ class AnalysisJob {
       id: id,
       videoPath: videoPath,
       shotId: shotId,
+      batchNumber: batchNumber,
       status: status ?? this.status,
       stage: stage ?? this.stage,
       progress: progress ?? this.progress,

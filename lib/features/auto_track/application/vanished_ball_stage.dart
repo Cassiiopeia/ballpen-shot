@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/flight_dot_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
@@ -40,7 +41,9 @@ abstract final class VanishedBallStage {
     for (final (int position, VanishedBall ball) in balls.indexed) {
       double toProgress(double share) =>
           progressStart +
-          (1 - progressStart) * (position + share) / balls.length;
+          (CameraMotionStage.progressStart - progressStart) *
+              (position + share) /
+              balls.length;
       run.report(AutoTrackStage.buildingTrajectory, toProgress(0));
       final DenseRange range = _rangeAround(ball, videoInfo, settings);
       final List<GrayFrame>? frames = await run.timeStage(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
@@ -148,6 +149,35 @@ void main() {
         ).read(autoTrackProvider);
         expect(autoTrackState.possibleShots, isEmpty);
         expect(find.text('궤적 만들기'), findsNothing);
+      },
+      '분석 중 카드는 단계 이름을 따라가고, 실패하면 사유 한 줄과 다시 분석 (#154)': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
+          tester,
+        );
+        expect(find.text('공 찾는 중'), findsOneWidget);
+        expect(find.text('분석 취소'), findsOneWidget);
+        service.report(AutoTrackStage.confirmingImpact, 0.7);
+        await tester.pumpAndSettle();
+        expect(find.text('타격 순간 확인'), findsOneWidget);
+
+        service.fail(TimeoutException('read'));
+        await tester.pumpAndSettle();
+        expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+        // 실패는 저절로 사라지지 않음
+        await tester.pump(AutoTrackNotifier.noticeDuration);
+        await tester.pumpAndSettle();
+        expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+
+        final AutoTrackRun failedRun = service.lastRun!;
+        await tester.tap(find.text('다시 분석'));
+        await tester.pump();
+        expect(service.lastRun, isNot(same(failedRun)));
+        expect(find.text('공 찾는 중'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        readEditorContainer(tester).read(autoTrackProvider.notifier).cancel();
+        await tester.pumpAndSettle();
       },
     });
   });

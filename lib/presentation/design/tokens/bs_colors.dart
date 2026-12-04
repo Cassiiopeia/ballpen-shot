@@ -25,6 +25,8 @@ abstract final class BsColors {
   static const Color danger = Color(0xffff5a5f);
   static const Color onDanger = Color(0xffffffff);
   static const Color scrim = Color(0x99000000);
+  // 분석 차례를 기다리는 칸 덮개: 검정 45% (장면 형태는 보이게)
+  static const Color waitingTileDim = Color(0x73000000);
   static const Color transparent = Color(0x00000000);
 
   // 선택 상태: 흰 글자 + 가는 고리 (꽉 찬 흰 타일 없음)
