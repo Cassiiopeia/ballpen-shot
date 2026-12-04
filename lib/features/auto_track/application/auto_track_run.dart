@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 
 // 자동 감지 분석 단계 공통 로그 접두사
 const String autoTrackAnalyzeLogTag = 'auto track analyze';
@@ -36,14 +37,17 @@ abstract final class AutoTrackFailureClassifier {
       : FailureReasonClassifier.classify(error);
 }
 
-/// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고, 단계별 소요 시간, 시간 제한 걸린 대기
+/// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고(줄지 않음, 작업 구간 단위), 남은 시간 추정, 단계별 소요 시간, 시간 제한 걸린 대기
 class AutoTrackRun {
-  AutoTrackRun({this.onProgress});
+  AutoTrackRun({this.onProgress, this.onProgressEstimate});
 
   // 단계와 전체 진행률(0..1) 보고
   final void Function(AutoTrackStage stage, double progress)? onProgress;
+  // 진행률 + 남은 시간 추정 + 작업량 (#166, 화면 표시용)
+  final void Function(AutoTrackProgressEstimate estimate)? onProgressEstimate;
   final Map<String, int> stageMilliseconds = <String, int>{};
   final Completer<void> _cancelSignal = Completer<void>();
+  final AutoTrackProgressMeter _progressMeter = AutoTrackProgressMeter();
 
   bool get isCancelled => _cancelSignal.isCompleted;
 
@@ -57,7 +61,35 @@ class AutoTrackRun {
   }
 
   void report(AutoTrackStage stage, double progress) {
-    if (!isCancelled) onProgress?.call(stage, progress.clamp(0.0, 1.0));
+    if (!isCancelled) _deliver(_progressMeter.accept(stage, progress));
+  }
+
+  /// 작업 구간 시작: [start, end] 를 plannedUnits 작업(프레임 읽기·추론)으로 나눠 completeWork 마다 진행
+  void beginWork(
+    AutoTrackStage stage, {
+    required double start,
+    required double end,
+    required int plannedUnits,
+  }) {
+    if (isCancelled) return;
+    _deliver(
+      _progressMeter.beginWork(
+        stage,
+        start: start,
+        end: end,
+        plannedUnits: plannedUnits,
+      ),
+    );
+  }
+
+  /// 작업 units 개 끝 (지금 작업 구간 안에서 진행)
+  void completeWork([int units = 1]) {
+    if (!isCancelled) _deliver(_progressMeter.completeWork(units));
+  }
+
+  void _deliver(AutoTrackProgressEstimate estimate) {
+    onProgress?.call(estimate.stage, estimate.fraction);
+    onProgressEstimate?.call(estimate);
   }
 
   /// 읽기 하나를 기다림: 취소되면 즉시 중단, 시간 제한을 넘으면 실패

@@ -44,6 +44,7 @@ class AlignedBandChunks {
           for (final Completer<List<RgbPlane>> completer in completers)
             completer.future,
         ]);
+    reader.planColorFrames(frames);
     // 앞 묶음 실패로 기다리지 않게 되는 묶음의 실패는 버림 (기다리면 그대로 전달)
     for (final Future<List<RgbPlane>> chunk in chunks._chunks) {
       unawaited(chunk.then<void>((_) {}, onError: (Object _) {}));

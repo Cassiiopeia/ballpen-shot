@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/auto_track/application/address_model_stage
 import 'package:ballpen_shot/features/auto_track/application/address_window_preparer.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
+import 'package:ballpen_shot/features/auto_track/application/ball_model_shot.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 
@@ -31,9 +32,19 @@ abstract final class AddressWindowScanStage {
     double windowSecondsOf(int index) =>
         soundTimes[index] - reader.videoInfo.videoStartSeconds;
     for (final (int done, int index) in order.indexed) {
-      reader.run.report(
+      BallModelShots.beginNthWork(
+        reader.run,
         AutoTrackStage.findingBall,
-        progressStart + (progressEnd - progressStart) * done / order.length,
+        start: progressStart,
+        end: progressEnd,
+        done: done,
+        count: order.length,
+        plannedUnits: BallModelShots.addressWorkUnits(
+          ((BallModelSettings.windowBeforeSeconds +
+                      BallModelSettings.windowAfterSeconds) *
+                  reader.videoInfo.framesPerSecond)
+              .round(),
+        ),
       );
       // 다음 창 하나를 미리 준비 (지금 창과 겹침)
       if (done + 1 < order.length) {

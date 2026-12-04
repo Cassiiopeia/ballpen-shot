@@ -84,6 +84,7 @@ abstract final class BestModeShotCollector {
           soundScores,
           framesPerSecond,
         ),
+        soundSeconds: windowSeconds,
         progressStart: progressStart,
         progressEnd: progressEnd,
       ),
@@ -116,13 +117,14 @@ abstract final class BestModeShotCollector {
         sweepEvent.windowEvent.event,
       );
       if (sweepEvent.isBallRemaining || flightByKey.containsKey(key)) continue;
-      reader.run.report(
+      BallModelShots.beginNthWork(
+        reader.run,
         AutoTrackStage.confirmingImpact,
-        BallModelShots.progressBetween(
-          progressStart,
-          progressEnd,
-          done / sweepEvents.length,
-        ),
+        start: progressStart,
+        end: progressEnd,
+        done: done,
+        count: sweepEvents.length,
+        plannedUnits: BallModelShots.flightWorkUnits,
       );
       flightByKey[key] = await BallModelShots.trackFlight(
         reader,

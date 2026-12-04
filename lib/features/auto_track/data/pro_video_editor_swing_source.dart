@@ -9,21 +9,26 @@ import '../domain/gray_frame.dart';
 import '../domain/impact_sound_finder.dart';
 import '../domain/model_input_builder.dart';
 import '../domain/region_frame.dart';
+import 'encoded_frame_cache.dart';
+import 'encoded_frame_decoder.dart';
 import 'region_plane_converter.dart';
 import 'swing_audio_source.dart';
 import 'swing_color_region_source.dart';
+import 'swing_frame_read_planner.dart';
 import 'swing_frame_source.dart';
 import 'swing_region_source.dart';
 import 'swing_scene_source.dart';
 import 'wav_audio_parser.dart';
 
 /// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역(회색·컬러)·전체 화면, 오디오(WAV > 모노)
+/// 인코딩 프레임은 크기별 캐시로 묶어 읽고 다시 쓰며(#166), 한 요청의 프레임은 동시에 디코드
 class ProVideoEditorSwingSource
     implements
         SwingFrameSource,
         SwingAudioSource,
         SwingColorRegionSource,
-        SwingSceneSource {
+        SwingSceneSource,
+        SwingFrameReadPlanner {
   ProVideoEditorSwingSource(String videoPath)
     : _video = EditorVideo.file(videoPath);
 
@@ -31,23 +36,31 @@ class ProVideoEditorSwingSource
   static const double fallbackFramesPerSecond = 30;
   // 분석 프레임 JPEG 품질 (0..100): 작은 공의 밝기 차 보존
   static const int analysisJpegQuality = 90;
-  // 밝기 환산 가중치 (합 256): 빨강, 초록, 파랑
-  static const int redLumaWeight = 77;
-  static const int greenLumaWeight = 150;
-  static const int blueLumaWeight = 29;
-  static const int rgbaBytesPerPixel = 4;
   // 원본 해상도 프레임 JPEG 품질 (0..100)
   static const int sourceJpegQuality = 95;
-  // 원본 해상도 한 번에 받는 프레임 수 (메모리 상한)
+  // 원본 해상도 한 번에 RGBA 로 푸는 프레임 수 (메모리 상한)
   static const int sourceChunkFrames = 4;
+  // 네이티브 호출 한 번에 묶는 프레임 수: 원본 해상도, 분석·보정 해상도 (요청 시간 제한 30초 안)
+  static const int sourceBatchFrames = 12;
+  static const int scaledBatchFrames = 30;
+  // 캐시 보관 상한 (인코딩 바이트): 원본 해상도, 분석·보정 크기별
+  static const int sourceCacheBytes = 48 * 1024 * 1024;
+  static const int scaledCacheBytes = 24 * 1024 * 1024;
 
   final EditorVideo _video;
+  // 원본 해상도 JPEG (영역·컬러 영역·장면 공용, 같은 크기·품질)
+  final EncodedFrameCache _sourceFrameCache = EncodedFrameCache(
+    maximumBatchFrames: sourceBatchFrames,
+    maximumStoredBytes: sourceCacheBytes,
+  );
+  // 분석 너비 > 그 크기 JPEG
+  final Map<int, EncodedFrameCache> _scaledFrameCacheByWidth =
+      <int, EncodedFrameCache>{};
+  Future<VideoMetadata>? _metadata;
 
   @override
   Future<SwingVideoInfo> readVideoInfo() async {
-    final VideoMetadata metadata = await ProVideoEditor.instance.getMetadata(
-      _video,
-    );
+    final VideoMetadata metadata = await _readMetadata();
     final double? frameRate = metadata.frameRate;
     final ui.Size analysisSize = _fitLongSide(
       metadata.resolution,
@@ -69,29 +82,38 @@ class ProVideoEditorSwingSource
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
   ) async {
-    final List<Uint8List> encodedFrames = await _readEncodedFrames(
-      _toTimestamps(frameIndices, videoInfo),
-      ui.Size(
-        videoInfo.analysisWidth.toDouble(),
-        videoInfo.analysisHeight.toDouble(),
+    final List<Uint8List> encodedFrames = await _scaledCacheOf(videoInfo).read(
+      frameIndices,
+      (List<int> batch) => _readEncodedFrames(
+        _toTimestamps(batch, videoInfo),
+        ui.Size(
+          videoInfo.analysisWidth.toDouble(),
+          videoInfo.analysisHeight.toDouble(),
+        ),
+        analysisJpegQuality,
       ),
-      analysisJpegQuality,
     );
-    return <GrayFrame>[
+    return Future.wait(<Future<GrayFrame>>[
       for (final (int position, Uint8List encodedFrame)
           in encodedFrames.indexed)
-        await _decodeGrayFrame(
+        EncodedFrameDecoder.decodeGrayFrame(
           encodedFrame,
           frameIndices[position] / videoInfo.framesPerSecond,
         ),
-    ];
+    ]);
   }
 
   @override
+  void planGrayFrames(List<int> frameIndices, SwingVideoInfo videoInfo) =>
+      _scaledCacheOf(videoInfo).plan(frameIndices);
+
+  @override
+  void planSourceFrames(List<int> frameIndices) =>
+      _sourceFrameCache.plan(frameIndices);
+
+  @override
   Future<SourceSize> readSourceSize() async {
-    final ui.Size resolution = (await ProVideoEditor.instance.getMetadata(
-      _video,
-    )).resolution;
+    final ui.Size resolution = (await _readMetadata()).resolution;
     final ui.Size size = _fitLongSide(
       resolution,
       math.min(
@@ -107,86 +129,57 @@ class ProVideoEditorSwingSource
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
     PixelRegion region,
-  ) async {
-    final SourceSize size = await readSourceSize();
-    final List<RegionFrame> frames = <RegionFrame>[];
-    for (
-      int start = 0;
-      start < frameIndices.length;
-      start += sourceChunkFrames
-    ) {
-      final List<int> chunk = frameIndices.sublist(
-        start,
-        math.min(start + sourceChunkFrames, frameIndices.length),
-      );
-      final List<Uint8List> encodedFrames = await _readEncodedFrames(
-        _toTimestamps(chunk, videoInfo),
-        ui.Size(size.width.toDouble(), size.height.toDouble()),
-        sourceJpegQuality,
-      );
-      // 한 장씩 풀어 영역만 남기고 전체 화면은 버림
-      for (final (int position, Uint8List encodedFrame)
-          in encodedFrames.indexed) {
-        final _RgbaImage image = await _decodeRgba(encodedFrame);
-        frames.add(
-          RegionPlaneConverter.cut(
-            pixels: image.pixels,
-            imageWidth: image.width,
-            bytesPerPixel: rgbaBytesPerPixel,
-            region: region,
-            timeSeconds: chunk[position] / videoInfo.framesPerSecond,
-          ),
-        );
-      }
-    }
-    return frames;
-  }
+  ) => _readSourceFrames(
+    frameIndices,
+    videoInfo,
+    // 영역만 남기고 전체 화면은 버림
+    (RgbaImage image, int frameIndex) => RegionPlaneConverter.cut(
+      pixels: image.pixels,
+      imageWidth: image.width,
+      bytesPerPixel: EncodedFrameDecoder.rgbaBytesPerPixel,
+      region: region,
+      timeSeconds: frameIndex / videoInfo.framesPerSecond,
+    ),
+  );
 
   @override
   Future<List<RgbPlane>> readColorRegionFrames(
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
     PixelRegion region,
-  ) async {
-    final SourceSize size = await readSourceSize();
-    final List<RgbPlane> frames = <RgbPlane>[];
-    for (
-      int start = 0;
-      start < frameIndices.length;
-      start += sourceChunkFrames
-    ) {
-      final List<int> chunk = frameIndices.sublist(
-        start,
-        math.min(start + sourceChunkFrames, frameIndices.length),
-      );
-      final List<Uint8List> encodedFrames = await _readEncodedFrames(
-        _toTimestamps(chunk, videoInfo),
-        ui.Size(size.width.toDouble(), size.height.toDouble()),
-        sourceJpegQuality,
-      );
-      // 한 장씩 풀어 영역 RGB만 남기고 전체 화면은 버림
-      for (final Uint8List encodedFrame in encodedFrames) {
-        final _RgbaImage image = await _decodeRgba(encodedFrame);
-        frames.add(
-          RegionPlaneConverter.cutColor(
-            pixels: image.pixels,
-            imageWidth: image.width,
-            bytesPerPixel: rgbaBytesPerPixel,
-            region: region,
-          ),
-        );
-      }
-    }
-    return frames;
-  }
+  ) => _readSourceFrames(
+    frameIndices,
+    videoInfo,
+    // 영역 RGB만 남기고 전체 화면은 버림
+    (RgbaImage image, int _) => RegionPlaneConverter.cutColor(
+      pixels: image.pixels,
+      imageWidth: image.width,
+      bytesPerPixel: EncodedFrameDecoder.rgbaBytesPerPixel,
+      region: region,
+    ),
+  );
 
   @override
   Future<List<GrayFrame>> readSceneFrames(
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
+  ) => _readSourceFrames(
+    frameIndices,
+    videoInfo,
+    (RgbaImage image, int frameIndex) => EncodedFrameDecoder.toGrayFrame(
+      image,
+      frameIndex / videoInfo.framesPerSecond,
+    ),
+  );
+
+  /// 원본 해상도 프레임 > 변환 결과 (캐시로 묶어 읽기, 묶음 단위로 동시에 풀어 바꾼 뒤 전체 화면은 버림)
+  Future<List<T>> _readSourceFrames<T>(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    T Function(RgbaImage image, int frameIndex) convert,
   ) async {
     final SourceSize size = await readSourceSize();
-    final List<GrayFrame> frames = <GrayFrame>[];
+    final List<T> frames = <T>[];
     for (
       int start = 0;
       start < frameIndices.length;
@@ -196,22 +189,42 @@ class ProVideoEditorSwingSource
         start,
         math.min(start + sourceChunkFrames, frameIndices.length),
       );
-      final List<Uint8List> encodedFrames = await _readEncodedFrames(
-        _toTimestamps(chunk, videoInfo),
-        ui.Size(size.width.toDouble(), size.height.toDouble()),
-        sourceJpegQuality,
+      final List<Uint8List> encodedFrames = await _sourceFrameCache.read(
+        chunk,
+        (List<int> batch) => _readEncodedFrames(
+          _toTimestamps(batch, videoInfo),
+          ui.Size(size.width.toDouble(), size.height.toDouble()),
+          sourceJpegQuality,
+        ),
       );
-      for (final (int position, Uint8List encodedFrame)
-          in encodedFrames.indexed) {
-        frames.add(
-          await _decodeGrayFrame(
-            encodedFrame,
-            chunk[position] / videoInfo.framesPerSecond,
-          ),
-        );
-      }
+      frames.addAll(
+        await Future.wait(<Future<T>>[
+          for (final (int position, Uint8List encodedFrame)
+              in encodedFrames.indexed)
+            EncodedFrameDecoder.decodeRgba(
+              encodedFrame,
+            ).then((RgbaImage image) => convert(image, chunk[position])),
+        ]),
+      );
     }
     return frames;
+  }
+
+  /// 분석 크기 JPEG 캐시 (너비별)
+  EncodedFrameCache _scaledCacheOf(SwingVideoInfo videoInfo) =>
+      _scaledFrameCacheByWidth[videoInfo.analysisWidth] ??= EncodedFrameCache(
+        maximumBatchFrames: scaledBatchFrames,
+        maximumStoredBytes: scaledCacheBytes,
+      );
+
+  /// 영상 메타데이터 (한 번만 읽음, 실패하면 다음 호출에 다시 읽음)
+  Future<VideoMetadata> _readMetadata() {
+    final Future<VideoMetadata> pending = _metadata ??= ProVideoEditor.instance
+        .getMetadata(_video);
+    return pending.catchError((Object error) {
+      _metadata = null;
+      throw error;
+    });
   }
 
   /// 프레임 번호 > 프레임 표시 구간의 가운데 시각 (반올림으로 옆 프레임이 잡히지 않게)
@@ -280,51 +293,6 @@ class ProVideoEditorSwingSource
     }
   }
 
-  /// 인코딩된 그림 > 회색 화소 (엔진의 그림 디코더 사용)
-  Future<GrayFrame> _decodeGrayFrame(
-    Uint8List encodedFrame,
-    double timeSeconds,
-  ) async {
-    final _RgbaImage image = await _decodeRgba(encodedFrame);
-    final int width = image.width;
-    final int height = image.height;
-    final Uint8List rgba = image.pixels;
-    final Uint8List pixels = Uint8List(width * height);
-    for (int pixelIndex = 0; pixelIndex < pixels.length; pixelIndex++) {
-      final int byteIndex = pixelIndex * rgbaBytesPerPixel;
-      pixels[pixelIndex] =
-          (redLumaWeight * rgba[byteIndex] +
-              greenLumaWeight * rgba[byteIndex + 1] +
-              blueLumaWeight * rgba[byteIndex + 2]) >>
-          8;
-    }
-    return GrayFrame(
-      width: width,
-      height: height,
-      pixels: pixels,
-      timeSeconds: timeSeconds,
-    );
-  }
-
-  /// 인코딩된 그림 > RGBA 화소
-  Future<_RgbaImage> _decodeRgba(Uint8List encodedFrame) async {
-    final ui.Codec codec = await ui.instantiateImageCodec(encodedFrame);
-    final ui.FrameInfo frameInfo = await codec.getNextFrame();
-    final ui.Image image = frameInfo.image;
-    final ByteData? rgbaData = await image.toByteData(
-      format: ui.ImageByteFormat.rawRgba,
-    );
-    final int width = image.width;
-    final int height = image.height;
-    image.dispose();
-    codec.dispose();
-    return (
-      width: width,
-      height: height,
-      pixels: rgbaData!.buffer.asUint8List(),
-    );
-  }
-
   /// 긴 변을 지정 크기에 맞춘 크기 (비율 유지, 짝수 픽셀)
   ui.Size _fitLongSide(ui.Size resolution, int longSidePixels) {
     final double scale = longSidePixels / resolution.longestSide;
@@ -335,5 +303,3 @@ class ProVideoEditorSwingSource
     );
   }
 }
-
-typedef _RgbaImage = ({int width, int height, Uint8List pixels});

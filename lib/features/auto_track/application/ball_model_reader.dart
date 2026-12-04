@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_frame_read_planner.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
@@ -9,7 +10,7 @@ import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 
 /// 학습 모델 경로의 읽기: 저해상도 회색(카메라 보정)과 원본 컬러 영역, 묶음마다 취소 확인과 시간 제한
-/// 요청은 한 번에 하나씩 차례로 (미리 읽기가 겹쳐도 디코더를 다투지 않게)
+/// 요청은 한 번에 하나씩 차례로 (미리 읽기가 겹쳐도 디코더를 다투지 않게), 곧 읽을 프레임은 소스에 예고 (#166)
 class BallModelReader {
   BallModelReader({
     required this.frameSource,
@@ -47,11 +48,21 @@ class BallModelReader {
       analysisHeight: sourceSize.height ~/ motionScale,
       videoStartSeconds: videoInfo.videoStartSeconds,
     );
+    if (frameSource case final SwingFrameReadPlanner planner) {
+      planner.planGrayFrames(frameIndices, motionInfo);
+    }
     return _readChunks(
       frameIndices,
       motionChunkFrames,
       (List<int> chunk) => frameSource.readGrayFrames(chunk, motionInfo),
     );
+  }
+
+  /// 곧 readColorFrames 로 읽을 프레임 예고 (소스가 디코드 호출을 묶음, 결과 같음)
+  void planColorFrames(List<int> frameIndices) {
+    if (colorSource case final SwingFrameReadPlanner planner) {
+      planner.planSourceFrames(frameIndices);
+    }
   }
 
   /// 프레임 번호 목록 > 원본 해상도 영역 RGB (묶음마다 onChunk 로 넘겨 전체를 쌓지 않을 수 있음)
@@ -65,7 +76,7 @@ class BallModelReader {
         colorSource.readColorRegionFrames(chunk, videoInfo, region),
   );
 
-  /// 묶음 단위 읽기 (앞 요청 뒤 시작, 묶음마다 시간 제한, 프레임 수가 다르면 실패, 읽기 시간은 modelRead 에 누적)
+  /// 묶음 단위 읽기 (앞 요청 뒤 시작, 묶음마다 시간 제한·진행률 작업 반영, 프레임 수가 다르면 실패, 읽기 시간은 modelRead 에 누적)
   Future<List<T>> _readChunks<T>(
     List<int> frameIndices,
     int chunkFrames,
@@ -89,17 +100,18 @@ class BallModelReader {
   ) async {
     final List<T> frames = <T>[];
     for (int start = 0; start < frameIndices.length; start += chunkFrames) {
-      frames.addAll(
-        await run.guard(
-          read(
-            frameIndices.sublist(
-              start,
-              math.min(start + chunkFrames, frameIndices.length),
-            ),
+      final List<T> chunk = await run.guard(
+        read(
+          frameIndices.sublist(
+            start,
+            math.min(start + chunkFrames, frameIndices.length),
           ),
-          chunkTimeout,
         ),
+        chunkTimeout,
       );
+      frames.addAll(chunk);
+      // 읽은 프레임 수만큼 진행률 작업 반영
+      run.completeWork(chunk.length);
     }
     if (frames.length != frameIndices.length) {
       throw const AutoTrackFailedException('model frame count mismatch');

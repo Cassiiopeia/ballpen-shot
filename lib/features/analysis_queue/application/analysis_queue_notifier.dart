@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
@@ -212,12 +213,16 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
-      onProgress: (AutoTrackStage stage, double progress) {
+      onProgressEstimate: (AutoTrackProgressEstimate estimate) {
         if (identical(_currentRun, run)) {
           _updateJob(
             job.id,
             (AnalysisJob current) => current.copyWith(
-              progress: current.progress.advancedTo(stage, progress),
+              progress: current.progress.advancedTo(
+                estimate.stage,
+                estimate.fraction,
+                estimatedRemaining: estimate.remaining,
+              ),
             ),
           );
         }
