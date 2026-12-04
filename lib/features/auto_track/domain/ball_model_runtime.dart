@@ -6,6 +6,9 @@ enum BallHeatmapModelKind { address, flight }
 /// 학습 모델 실행 계약 (#148): 공 히트맵 2종 + 타구음 점수
 /// 입력 frames = [9, height, width] 행 우선 (RGB x 앞·현재·뒤 프레임, 0..1), height·width는 8의 배수
 abstract class BallModelRuntime {
+  /// 분석 로그용 추론 스레드 설정 (예: ortIntraOpThreads=default processors=8)
+  String get threadSettingLabel;
+
   /// 3프레임 묶음 > 가운데 프레임 공 히트맵 확률 [height x width] (시드 3개 평균)
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,

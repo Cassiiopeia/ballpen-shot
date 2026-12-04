@@ -56,9 +56,28 @@ abstract final class AddressCropPlanner {
     }
     return <ModelCrop>[
       for (final (HeatmapPeak, List<double>) cluster in clusters)
-        _toCrop(cluster.$2, bandWidth, bandHeight),
+        _toCrop(
+          cluster.$2,
+          bandWidth,
+          bandHeight,
+          BallModelSettings.cropCoreHalfModelPixels,
+        ),
     ];
   }
+
+  /// 한 점(축소 띠 px) 중심 크롭: 안쪽 반 변 coreHalfModelPixels + 문맥 여백
+  static ModelCrop planSpotCrop({
+    required double x,
+    required double y,
+    required int coreHalfModelPixels,
+    required int bandWidth,
+    required int bandHeight,
+  }) => _toCrop(
+    <double>[x, y, x, y],
+    bandWidth,
+    bandHeight,
+    coreHalfModelPixels,
+  );
 
   static (HeatmapPeak, List<double>)? _nearestCluster(
     List<(HeatmapPeak, List<double>)> clusters,
@@ -74,8 +93,12 @@ abstract final class AddressCropPlanner {
   }
 
   /// 외곽 > 안쪽(외곽 + 반 변) > 추론 상자(안쪽 + 여백, 8의 배수로 넓힘, 띠 안)
-  static ModelCrop _toCrop(List<double> bounds, int bandWidth, int bandHeight) {
-    const int core = BallModelSettings.cropCoreHalfModelPixels;
+  static ModelCrop _toCrop(
+    List<double> bounds,
+    int bandWidth,
+    int bandHeight,
+    int core,
+  ) {
     const int halo = BallModelSettings.cropHaloModelPixels;
     const int unit = BallModelSettings.modelStridePixels;
     final int innerLeft = math.max(0, bounds[0].floor() - core);

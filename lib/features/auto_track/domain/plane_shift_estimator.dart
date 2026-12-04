@@ -67,6 +67,9 @@ abstract final class PlaneShiftEstimator {
   static const int maximumDescentSteps = 6;
   // 가장 세밀한 단계의 비교 화소 간격 (px)
   static const int finestSampleStride = 2;
+  // 내리막 탐색이 닿는 시작점 둘레 (옮기기 최대 횟수 + 이웃 1칸)와 잰 값 표 한 변
+  static const int _visitReach = maximumDescentSteps + 1;
+  static const int _visitSide = _visitReach * 2 + 1;
 
   /// start는 이웃 프레임에서 구한 이동량 (기준 장 좌표 + 이동 = 대상 장 좌표)
   static PlaneShift estimate(
@@ -106,13 +109,24 @@ abstract final class PlaneShiftEstimator {
     int startY,
   ) {
     int shiftX = startX, shiftY = startY;
-    double best = _cost(previous, current, level, shiftX, shiftY);
+    // 이미 잰 위치의 차이 (옮긴 뒤 겹치는 이웃은 다시 재지 않음: 같은 값이라 결과 같음)
+    final Float64List costs = Float64List(_visitSide * _visitSide)
+      ..fillRange(0, _visitSide * _visitSide, double.nan);
+    double costAt(int x, int y) {
+      final int slot =
+          (y - startY + _visitReach) * _visitSide + x - startX + _visitReach;
+      final double known = costs[slot];
+      if (!known.isNaN) return known;
+      return costs[slot] = _cost(previous, current, level, x, y);
+    }
+
+    double best = costAt(shiftX, shiftY);
     for (int step = 0; step < maximumDescentSteps; step++) {
       final int fromX = shiftX, fromY = shiftY;
       for (int y = fromY - 1; y <= fromY + 1; y++) {
         for (int x = fromX - 1; x <= fromX + 1; x++) {
           if (x == fromX && y == fromY) continue;
-          final double cost = _cost(previous, current, level, x, y);
+          final double cost = costAt(x, y);
           if (cost < best) {
             best = cost;
             shiftX = x;

@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stag
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/coarse_analyzer.dart';
@@ -26,10 +27,15 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
 /// 학습 모델 경로를 쓸 수 없거나 실패하면 로그를 남기고 규칙 방식으로 물러남 (#148)
 class AutoTrackService {
-  const AutoTrackService({this.ballModelRuntime});
+  const AutoTrackService({
+    this.ballModelRuntime,
+    this.accuracyMode = AnalysisAccuracyMode.best,
+  });
 
   // 학습 모델 실행기 (null 이면 규칙 방식만: 웹·스토어 배포)
   final BallModelRuntime? ballModelRuntime;
+  // 학습 모델 경로 분석 방식 (최고 정확도 / 빠르게)
+  final AnalysisAccuracyMode accuracyMode;
 
   // 시간 제한: 영상 정보, 프레임 묶음 하나
   static const Duration infoTimeout = Duration(seconds: 15);
@@ -137,6 +143,7 @@ class AutoTrackService {
           run: run,
           chunkTimeout: chunkTimeout,
           runtime: runtime,
+          mode: accuracyMode,
         ),
       );
     } on AutoTrackCancelledException {

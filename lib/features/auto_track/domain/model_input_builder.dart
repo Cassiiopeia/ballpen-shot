@@ -91,17 +91,21 @@ abstract final class ModelInputBuilder {
   }) {
     final Uint8List warped = Uint8List(width * height * _channels);
     final _Sampler sampler = _Sampler(source);
+    // 행렬 값·행마다 같은 곱은 반복 밖에서 한 번 (PlaneTransform.apply 와 같은 식·순서: 결과 비트 동일)
+    final List<double> m = transform.matrix;
+    final double m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4];
+    final double m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
     for (int row = 0; row < height; row++) {
+      final double y = (boxTop + row).toDouble();
+      final double m1y = m1 * y, m4y = m4 * y, m7y = m7 * y;
       for (int column = 0; column < width; column++) {
-        final ({double x, double y}) framePoint = transform.apply(
-          (boxLeft + column).toDouble(),
-          (boxTop + row).toDouble(),
-        );
+        final double x = (boxLeft + column).toDouble();
+        final double w = m6 * x + m7y + m8;
         sampler.writeTo(
           warped,
           (row * width + column) * _channels,
-          framePoint.x,
-          framePoint.y,
+          (m0 * x + m1y + m2) / w,
+          (m3 * x + m4y + m5) / w,
         );
       }
     }
@@ -133,37 +137,56 @@ abstract final class ModelInputBuilder {
 
 /// 영상 프레임 좌표 > 영역 화소 이중선형 표본 (범위 밖 이웃은 0)
 class _Sampler {
-  _Sampler(this.plane);
+  _Sampler(RgbPlane plane)
+    : _rgb = plane.rgb,
+      _width = plane.width,
+      _height = plane.height,
+      _left = plane.left.toDouble(),
+      _top = plane.top.toDouble();
 
-  final RgbPlane plane;
+  static const double _steps = ModelInputBuilder._interpolationSteps;
+  // 1/32 곱 = 32 나누기 (2의 거듭제곱이라 비트 동일)
+  static const double _stepSize = 1 / _steps;
+
+  final Uint8List _rgb;
+  final int _width;
+  final int _height;
+  final double _left;
+  final double _top;
 
   void writeTo(Uint8List target, int offset, double frameX, double frameY) {
-    final double x = frameX - plane.left, y = frameY - plane.top;
-    final double scaledX = (x * ModelInputBuilder._interpolationSteps)
-        .roundToDouble();
-    final double scaledY = (y * ModelInputBuilder._interpolationSteps)
-        .roundToDouble();
-    final int column = (scaledX / ModelInputBuilder._interpolationSteps)
-        .floor();
-    final int row = (scaledY / ModelInputBuilder._interpolationSteps).floor();
-    final double fractionX =
-        scaledX / ModelInputBuilder._interpolationSteps - column;
-    final double fractionY =
-        scaledY / ModelInputBuilder._interpolationSteps - row;
+    final double scaledX = ((frameX - _left) * _steps).roundToDouble();
+    final double scaledY = ((frameY - _top) * _steps).roundToDouble();
+    final double unscaledX = scaledX * _stepSize;
+    final double unscaledY = scaledY * _stepSize;
+    final int column = unscaledX.floor();
+    final int row = unscaledY.floor();
+    final double fractionX = unscaledX - column;
+    final double fractionY = unscaledY - row;
+    final double restX = 1 - fractionX, restY = 1 - fractionY;
+    // 네 이웃이 모두 영역 안이면 바로 읽기, 아니면 밖 이웃 0 (같은 보간식)
+    final bool isInside =
+        column >= 0 && row >= 0 && column + 1 < _width && row + 1 < _height;
+    final int topLeft = (row * _width + column) * 3;
+    final int bottomLeft = topLeft + _width * 3;
     for (int channel = 0; channel < 3; channel++) {
-      final double interpolated =
-          _at(column, row, channel) * (1 - fractionX) * (1 - fractionY) +
-          _at(column + 1, row, channel) * fractionX * (1 - fractionY) +
-          _at(column, row + 1, channel) * (1 - fractionX) * fractionY +
-          _at(column + 1, row + 1, channel) * fractionX * fractionY;
+      final double interpolated = isInside
+          ? _rgb[topLeft + channel] * restX * restY +
+                _rgb[topLeft + 3 + channel] * fractionX * restY +
+                _rgb[bottomLeft + channel] * restX * fractionY +
+                _rgb[bottomLeft + 3 + channel] * fractionX * fractionY
+          : _at(column, row, channel) * restX * restY +
+                _at(column + 1, row, channel) * fractionX * restY +
+                _at(column, row + 1, channel) * restX * fractionY +
+                _at(column + 1, row + 1, channel) * fractionX * fractionY;
       target[offset + channel] = math.min(255, interpolated.round());
     }
   }
 
   int _at(int column, int row, int channel) {
-    if (column < 0 || row < 0 || column >= plane.width || row >= plane.height) {
+    if (column < 0 || row < 0 || column >= _width || row >= _height) {
       return 0;
     }
-    return plane.rgb[(row * plane.width + column) * 3 + channel];
+    return _rgb[(row * _width + column) * 3 + channel];
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
@@ -5,17 +6,27 @@ import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import '../domain/ball_model_runtime.dart';
 
 /// 앱 번들 ONNX 모델 실행 (flutter_onnxruntime, 추론은 네이티브 백그라운드 스레드)
+/// 히트맵 모델은 시드 3개 세션을 차례로 실행해 평균 (원본: M5 동결 frozen/, 시드 평균 = torch.stack(...).mean(0))
 /// 세션은 처음 쓸 때 한 번 만들고 앱 수명 동안 유지. 실패는 호출자에게 그대로 던짐 (규칙 방식으로 물러남)
 class OnnxBallModelRuntime implements BallModelRuntime {
   OnnxBallModelRuntime._();
 
   static final OnnxBallModelRuntime shared = OnnxBallModelRuntime._();
 
-  // 앱 번들 모델 경로 (pubspec assets 와 같음, 원본: F/model_b_heatmap v1_deploy 내보내기)
-  static const String addressModelAsset = 'assets/models/ball_address.onnx';
-  static const String flightModelAsset = 'assets/models/ball_flight.onnx';
+  // 앱 번들 모델 경로 (pubspec assets/models/, 원본 F/model_b_heatmap/frozen: 어드레스 v1·비행 fv3 train_all step 2000 시드 0·1·2)
+  // 어드레스는 동결본의 입력 크기 선언만 가변으로 바꾼 사본 (노드·가중치 동일)
+  static const List<String> addressModelAssets = <String>[
+    'assets/models/address_v1_seed0.onnx',
+    'assets/models/address_v1_seed1.onnx',
+    'assets/models/address_v1_seed2.onnx',
+  ];
+  static const List<String> flightModelAssets = <String>[
+    'assets/models/flight_fv3_seed0.onnx',
+    'assets/models/flight_fv3_seed1.onnx',
+    'assets/models/flight_fv3_seed2.onnx',
+  ];
   static const String soundModelAsset = 'assets/models/impact_sound.onnx';
-  // 입출력 이름 (내보내기 스크립트 export_models.py 와 같음)
+  // 입출력 이름 (동결 내보내기 freeze_export.py: frames > heatmap(시그모이드 확률), visibility(쓰지 않음))
   static const String framesInputName = 'frames';
   static const String heatmapOutputName = 'heatmap';
   static const String logMelInputName = 'log_mel';
@@ -31,6 +42,11 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   final Map<String, Future<OrtSession>> _sessions =
       <String, Future<OrtSession>>{};
 
+  /// 스레드 수는 지정하지 않음 (ORT 기본 = 기기 코어 수 기준)
+  @override
+  String get threadSettingLabel =>
+      'ortIntraOpThreads=default processors=${Platform.numberOfProcessors}';
+
   @override
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,
@@ -38,17 +54,29 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     required int height,
     required int width,
   }) async {
-    final OrtSession session = await _sessionOf(switch (kind) {
-      BallHeatmapModelKind.address => addressModelAsset,
-      BallHeatmapModelKind.flight => flightModelAsset,
-    });
-    return _runSingle(
-      session,
-      framesInputName,
-      frames,
-      <int>[1, 9, height, width],
-      heatmapOutputName,
-    );
+    final List<String> assets = switch (kind) {
+      BallHeatmapModelKind.address => addressModelAssets,
+      BallHeatmapModelKind.flight => flightModelAssets,
+    };
+    final List<int> shape = <int>[1, 9, height, width];
+    final Float32List sum = Float32List(height * width);
+    for (final String asset in assets) {
+      final Float32List heatmap = await _runSingle(
+        await _sessionOf(asset),
+        framesInputName,
+        frames,
+        shape,
+        heatmapOutputName,
+      );
+      // float32 누적 (원본 float32 평균과 같은 반올림)
+      for (int index = 0; index < sum.length; index++) {
+        sum[index] += heatmap[index];
+      }
+    }
+    for (int index = 0; index < sum.length; index++) {
+      sum[index] /= assets.length;
+    }
+    return sum;
   }
 
   @override
@@ -77,7 +105,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     });
   }
 
-  /// 입력 1개 > 출력 1개 float32 (입출력 텐서는 성공·실패 공통 해제)
+  /// 입력 1개 > 지정 출력 1개 float32 (입출력 텐서는 성공·실패 공통 전부 해제)
   Future<Float32List> _runSingle(
     OrtSession session,
     String inputName,
