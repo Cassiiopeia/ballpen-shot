@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 /// 샷 자동 분석 상태: pending 대기·분석 중, finished 끝남, failed 실패
 enum ShotAnalysisStatus { pending, finished, failed }
 
-/// 샷의 자동 분석 기록: 상태, 시도 횟수, 찾은 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구
+/// 샷의 자동 분석 기록: 상태, 시도 횟수, 찾은 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구, 궤적 교체 요청
 @immutable
 class ShotAnalysis {
   const ShotAnalysis({
@@ -16,6 +16,7 @@ class ShotAnalysis {
     this.completedAt,
     this.failureReasonName,
     this.pendingFlights = const <BallFlight>[],
+    this.shouldReplaceFlights = false,
   });
 
   /// 분석 요청 직후 (시도 0회)
@@ -34,6 +35,7 @@ class ShotAnalysis {
   static const String _completedAtKey = 'completedAt';
   static const String _failureReasonKey = 'failureReason';
   static const String _pendingFlightsKey = 'pendingFlights';
+  static const String _shouldReplaceFlightsKey = 'shouldReplaceFlights';
 
   final ShotAnalysisStatus status;
 
@@ -51,6 +53,9 @@ class ShotAnalysis {
   /// 사용자가 저장한 궤적이 있어 바로 넣지 않은 자동 결과 (편집기에서 적용 여부를 물음)
   final List<BallFlight> pendingFlights;
 
+  /// 끝나면 확인된 타구로 저장된 궤적을 교체 (보관함 다시 분석, pending일 때만 의미, 이전 저장분은 false)
+  final bool shouldReplaceFlights;
+
   bool get canRetry => attemptCount < maximumAttemptCount;
 
   /// 분석 시작: 시도 횟수 +1
@@ -58,9 +63,21 @@ class ShotAnalysis {
     status: ShotAnalysisStatus.pending,
     attemptCount: attemptCount + 1,
     pendingFlights: pendingFlights,
+    shouldReplaceFlights: shouldReplaceFlights,
   );
 
   ShotAnalysis withoutPendingFlights() => ShotAnalysis(
+    status: status,
+    attemptCount: attemptCount,
+    confirmedShotCount: confirmedShotCount,
+    possibleShotCount: possibleShotCount,
+    completedAt: completedAt,
+    failureReasonName: failureReasonName,
+    shouldReplaceFlights: shouldReplaceFlights,
+  );
+
+  /// 사용자 편집 저장 뒤: 적용 대기 타구 비움 + 궤적 교체 요청 취소 (방금 고친 선을 덮어쓰지 않게)
+  ShotAnalysis withUserEditSaved() => ShotAnalysis(
     status: status,
     attemptCount: attemptCount,
     confirmedShotCount: confirmedShotCount,
@@ -79,6 +96,7 @@ class ShotAnalysis {
     _pendingFlightsKey: <Object?>[
       for (final BallFlight flight in pendingFlights) flight.toJson(),
     ],
+    if (shouldReplaceFlights) _shouldReplaceFlightsKey: true,
   };
 
   /// JSON > 분석 기록 (객체가 아니거나 상태를 읽을 수 없으면 null = 분석 기록 없음)
@@ -109,6 +127,7 @@ class ShotAnalysis {
                 when flight.points.isNotEmpty)
               flight,
       ],
+      shouldReplaceFlights: json[_shouldReplaceFlightsKey] == true,
     );
   }
 

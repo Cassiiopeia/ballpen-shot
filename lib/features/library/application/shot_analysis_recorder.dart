@@ -18,11 +18,16 @@ class ShotAnalysisRecorder {
 
   final Ref _ref;
 
-  /// 다시 분석 요청: 분석 기록을 pending(시도 0회)으로
-  Future<void> recordRequested(String shotId) => _changeShot(
+  /// 다시 분석 요청: 분석 기록을 pending(시도 0회)으로, shouldReplaceFlights면 끝날 때 궤적 교체
+  Future<void> recordRequested(
+    String shotId, {
+    bool shouldReplaceFlights = false,
+  }) => _changeShot(
     'analysis requested',
     shotId,
-    (Shot latestShot, _) => latestShot.withAnalysisRequested(),
+    (Shot latestShot, _) => latestShot.withAnalysisRequested(
+      shouldReplaceFlights: shouldReplaceFlights,
+    ),
   );
 
   Future<void> recordStarted(String shotId) => _changeShot(
@@ -31,7 +36,7 @@ class ShotAnalysisRecorder {
     (Shot latestShot, _) => latestShot.withAnalysisStarted(),
   );
 
-  /// 확인된 타구는 저장된 궤적이 없을 때만 궤적이 되고, 있으면 적용 대기로 남음
+  /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음
   Future<void> recordFinished(
     String shotId, {
     required List<BallFlight> confirmedFlights,

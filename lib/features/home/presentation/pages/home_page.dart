@@ -14,9 +14,12 @@ import 'package:ballpen_shot/features/home/application/swing_video_pick_result.d
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
+import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_deletion_toast_layer.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
@@ -27,6 +30,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 /// 홈 화면: 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
 /// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동
 /// 고른 영상은 바로 샷이 되어 대기열에서 분석 (한 개면 편집 화면으로, 여러 개면 보관함에 남음)
+/// 샷 삭제 알림은 본문 위 층(ShotDeletionToastLayer), 다른 화면으로 이동하면 예약된 삭제를 바로 실행
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key, this.videoPicker = const SwingVideoPicker()});
 
@@ -41,9 +45,15 @@ enum _HomeBody { loading, start, library }
 
 class _HomePageState extends ConsumerState<HomePage> {
   static const String _settingsLabel = '설정';
+  static const ShotLibraryService _libraryService = ShotLibraryService();
 
   bool _isOpeningVideo = false;
   bool _hasOpenFailed = false;
+
+  /// 되돌리기 기간 중인 삭제를 지금 실행 (알림이 가려지는 화면 이동)
+  void _commitPendingDeletion() {
+    ref.read(shotDeletionProvider.notifier).commitPendingDeletion();
+  }
 
   BackgroundAnalysisCoordinator get _analysisCoordinator =>
       ref.read(backgroundAnalysisCoordinatorProvider);
@@ -84,10 +94,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  /// 보관함 영상 저장: 저장된 영상 정보 읽기 > 편집 화면과 같은 저장 시트 (저장된 궤적으로 합성, 읽기 실패 시 오류 한 줄)
+  /// 보관함 영상 저장: 예약된 삭제 실행 > 저장된 영상 정보 읽기 > 편집 화면과 같은 저장 시트 (저장된 궤적으로 합성, 읽기 실패 시 오류 한 줄)
   Future<void> _onExportShotPressed(Shot shot) async {
     final String? videoFilePath = _resolveVideoFilePath(shot);
     if (videoFilePath == null || _isOpeningVideo) return;
+    _commitPendingDeletion();
     setState(() => _hasOpenFailed = false);
     final ExportSourceVideoInfo sourceVideo;
     try {
@@ -143,13 +154,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ref.read(shotLibraryProvider).value;
   }
 
-  /// 영상 열기 > 여러 개면 샷으로 만들어 분석 예약, 한 개면 편집 화면, 실패 시 오류 한 줄
+  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 샷으로 만들어 분석 예약, 한 개면 편집 화면, 실패 시 오류 한 줄
   Future<void> _openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
     required Future<EditorSession> Function(SwingVideoPickResult pickResult)
     createSession,
   }) async {
     if (_isOpeningVideo) return;
+    _commitPendingDeletion();
     setState(() {
       _isOpeningVideo = true;
       _hasOpenFailed = false;
@@ -183,8 +195,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  /// 삭제 대기 중인 샷만 남았으면 시작 화면 (되돌리면 보관함으로)
   _HomeBody _watchHomeBody() {
     if (!ref.watch(isShotLibrarySupportedProvider)) return _HomeBody.start;
+    final Set<String> hiddenShotIds = ref.watch(
+      shotDeletionProvider.select(
+        (ShotDeletionState deletion) => deletion.hiddenShotIds,
+      ),
+    );
     return ref.watch(
       shotLibraryProvider.select((AsyncValue<ShotLibraryState> library) {
         final ShotLibraryState? libraryState = library.value;
@@ -192,7 +210,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         if (libraryState == null) {
           return library.isLoading ? _HomeBody.loading : _HomeBody.start;
         }
-        return libraryState.shots.isEmpty ? _HomeBody.start : _HomeBody.library;
+        return _libraryService
+                .excludeShots(libraryState.shots, hiddenShotIds)
+                .isEmpty
+            ? _HomeBody.start
+            : _HomeBody.library;
       }),
     );
   }
@@ -202,46 +224,53 @@ class _HomePageState extends ConsumerState<HomePage> {
     // 편집 화면을 오가도 분석 결과 저장이 이어지게 유지
     ref.watch(backgroundAnalysisCoordinatorProvider);
     final _HomeBody homeBody = _watchHomeBody();
-    return Scaffold(
-      body: AnimatedSwitcher(
-        duration: BsMotion.normal,
-        switchInCurve: BsMotion.curve,
-        switchOutCurve: BsMotion.curve,
-        child: KeyedSubtree(
-          key: ValueKey<_HomeBody>(homeBody),
-          child: switch (homeBody) {
-            _HomeBody.loading => const SizedBox.expand(),
-            _HomeBody.start => HomeStartView(
-              queuePanel: _buildQueuePanel(),
-              pickVideoAction: _buildPickVideoAction(isFloating: false),
-              topTrailing: _buildSettingsButton(),
+    return Scaffold(body: ShotDeletionToastLayer(child: _buildBody(homeBody)));
+  }
+
+  Widget _buildBody(_HomeBody homeBody) {
+    return AnimatedSwitcher(
+      duration: BsMotion.normal,
+      switchInCurve: BsMotion.curve,
+      switchOutCurve: BsMotion.curve,
+      child: KeyedSubtree(
+        key: ValueKey<_HomeBody>(homeBody),
+        child: switch (homeBody) {
+          _HomeBody.loading => const SizedBox.expand(),
+          _HomeBody.start => HomeStartView(
+            queuePanel: _buildQueuePanel(),
+            pickVideoAction: _buildPickVideoAction(isFloating: false),
+            topTrailing: _buildSettingsButton(),
+          ),
+          _HomeBody.library => ShotLibraryView(
+            onShotPressed: _onShotPressed,
+            onExportShotPressed: _onExportShotPressed,
+            queuePanel: _buildQueuePanel(),
+            headerTrailing: Padding(
+              padding: const EdgeInsets.only(right: BsSpacing.sm),
+              child: _buildSettingsButton(),
             ),
-            _HomeBody.library => ShotLibraryView(
-              onShotPressed: _onShotPressed,
-              onExportShotPressed: _onExportShotPressed,
-              queuePanel: _buildQueuePanel(),
-              headerTrailing: Padding(
-                padding: const EdgeInsets.only(right: BsSpacing.sm),
-                child: _buildSettingsButton(),
-              ),
-              bottomAction: _buildPickVideoAction(isFloating: true),
-            ),
-          },
-        ),
+            onReanalyzeShotsPressed: (List<String> shotIds) =>
+                _analysisCoordinator.reanalyzeShots(shotIds),
+            bottomAction: _buildPickVideoAction(isFloating: true),
+          ),
+        },
       ),
     );
   }
 
-  /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄)
+  /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄), 누르면 예약된 삭제 먼저 실행
   Widget _buildSettingsButton() {
     return BsIconButton(
       icon: Icons.settings_rounded,
       semanticLabel: _settingsLabel,
-      onPressed: () => Navigator.of(context).push(
-        BsFadeScaleRoute<void>(
-          builder: (BuildContext context) => const SettingsPage(),
-        ),
-      ),
+      onPressed: () {
+        _commitPendingDeletion();
+        Navigator.of(context).push(
+          BsFadeScaleRoute<void>(
+            builder: (BuildContext context) => const SettingsPage(),
+          ),
+        );
+      },
     );
   }
 

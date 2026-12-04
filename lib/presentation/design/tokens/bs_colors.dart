@@ -11,6 +11,8 @@ abstract final class BsColors {
   static const Color separatorLine = Color(0x17ffffff);
   // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)
   static const Color videoOverlayFill = Color(0x8c000000);
+  // 격자 위 떠 있는 작업 줄 바탕: 올린 면(#161616) 88% (뒤 격자가 은은히 비침)
+  static const Color floatingBarFill = Color(0xe0161616);
 
   // 글자: 흰색 > 회색 > 어두운 회색
   static const Color textPrimary = Color(0xfff5f5f5);
