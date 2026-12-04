@@ -8,11 +8,13 @@ enum VideoExportStatus { idle, running, completed, failed, cancelled }
 /// 만드는 중 세부 단계: preparingOverlay 궤적 그림 준비, encoding 영상 합성
 enum VideoExportStage { preparingOverlay, encoding }
 
-/// 완료 후 전달 알림: none 없음, savedToGallery 보관함에 저장함, galleryFailed 보관함 저장 못 함, shareFailed 공유 못 함
+/// 완료 후 전달 알림: none 없음, savedToGallery 보관함에 저장함, galleryFailed 보관함 저장 못 함,
+/// galleryAccessDenied 사진 저장 권한 없음(권한 시트 표시), shareFailed 공유 못 함
 enum VideoExportDeliveryNotice {
   none,
   savedToGallery,
   galleryFailed,
+  galleryAccessDenied,
   shareFailed,
 }
 

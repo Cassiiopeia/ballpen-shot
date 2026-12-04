@@ -1,5 +1,38 @@
 package kr.suhsaechan.ballpen_shot
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        // 앱 설정 열기 채널 (lib/core/permission/app_settings_opener.dart 와 같은 이름)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_SETTINGS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != OPEN_APP_SETTINGS_METHOD) {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                openAppDetailsSettings()
+                result.success(null)
+            }
+    }
+
+    // 이 앱의 앱 정보 화면 (권한 항목이 있는 곳)
+    private fun openAppDetailsSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        )
+        startActivity(intent)
+    }
+
+    private companion object {
+        const val APP_SETTINGS_CHANNEL = "kr.suhsaechan.ballpen_shot/app_settings"
+        const val OPEN_APP_SETTINGS_METHOD = "openAppSettings"
+    }
+}

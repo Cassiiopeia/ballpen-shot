@@ -6,7 +6,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 설정 목록 한 줄: 아이콘 + 제목 + (값, 켬·끔 표시 또는 화살표), onPressed가 null이면 값만 보여 주는 줄
+/// 설정 목록 한 줄: 아이콘 + 제목 + (값, 켬·끔 표시 또는 화살표) + 오른쪽 버튼, onPressed가 null이면 값만 보여 주는 줄
 class SettingsRow extends StatelessWidget {
   const SettingsRow({
     super.key,
@@ -15,6 +15,7 @@ class SettingsRow extends StatelessWidget {
     this.valueText,
     this.isToggledOn,
     this.onPressed,
+    this.trailingAction,
   });
 
   final IconData icon;
@@ -24,11 +25,14 @@ class SettingsRow extends StatelessWidget {
   // 켬·끔 줄의 현재 값 (null이면 켬·끔 줄 아님, 화살표 대신 선택 표시)
   final bool? isToggledOn;
   final VoidCallback? onPressed;
+  // 값 오른쪽의 작은 버튼 (권한 꺼짐의 설정 열기 등)
+  final Widget? trailingAction;
 
   @override
   Widget build(BuildContext context) {
     final String? valueText = this.valueText;
     final bool? isToggledOn = this.isToggledOn;
+    final Widget? trailingAction = this.trailingAction;
     final Widget row = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.lg,
@@ -44,6 +48,10 @@ class SettingsRow extends StatelessWidget {
               valueText,
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),
+          if (trailingAction != null) ...<Widget>[
+            const SizedBox(width: BsSpacing.md),
+            trailingAction,
+          ],
           if (isToggledOn != null)
             BsSelectionMark(isSelected: isToggledOn)
           else if (onPressed != null)

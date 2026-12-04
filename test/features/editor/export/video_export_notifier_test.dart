@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 
 import 'video_export_test_support.dart';
+import '../../../support/fake_permission.dart';
 import '../../../support/table_test_runner.dart';
 
 late Directory _workDirectory;
@@ -45,6 +47,7 @@ void _resetFixture() {
       ),
       videoExportEngineProvider.overrideWithValue(_engine),
       exportedVideoDeliveryProvider.overrideWithValue(_delivery),
+      photoSaveAccessProvider.overrideWithValue(FakePhotoSaveAccess()),
     ],
   );
   // 다음 행이 전역 변수를 바꾸므로 이번 행의 것을 붙잡아 정리

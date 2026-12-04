@@ -75,4 +75,6 @@ abstract final class BsSizes {
   static const double queueListMaxHeight = 192;
   // 진행 표시 원 선 굵기
   static const double progressStrokeWidth = 2.5;
+  // 권한 시트 그림 한 변
+  static const double permissionIllustration = 112;
 }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
@@ -12,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 설정 화면: 의견 보내기, 앱 버전
+/// 설정 화면: 의견 보내기, 앱 버전, 권한 묶음(웹 제외)
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -29,10 +31,18 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final String appVersion = ref.watch(appVersionProvider).value ?? '';
+    final bool isPermissionSettingsSupported = ref.watch(
+      isPermissionSettingsSupportedProvider,
+    );
     return SettingsScreenScaffold(
       title: _title,
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
+        // 마지막 묶음 아래 여백 (스크롤 끝에서 화면 가장자리에 붙지 않게)
+        padding: const EdgeInsets.only(
+          left: BsSpacing.screenEdge,
+          right: BsSpacing.screenEdge,
+          bottom: BsSpacing.xl,
+        ),
         children: <Widget>[
           BsPanel(
             radius: BsRadius.lg,
@@ -56,6 +66,7 @@ class SettingsPage extends ConsumerWidget {
               ],
             ),
           ),
+          if (isPermissionSettingsSupported) const PermissionSettingsSection(),
         ],
       ),
     );
