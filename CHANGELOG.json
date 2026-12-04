@@ -1,14 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-04T12:09:25Z",
-    "currentVersion": "0.25.0",
+    "lastUpdated": "2026-12-04T14:11:53Z",
+    "currentVersion": "0.26.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 15
+    "totalReleases": 16
   },
   "releases": [
+    {
+      "version": "0.26.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-04",
+      "pr_number": 156,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새로운 기능**\n  * 보관함에서 길게 눌러 선택하고, 끌어서 여러 샷을 한 번에 고를 수 있어요\n  * 선택한 샷을 다시 분석할 수 있어요\n  * 삭제한 샷을 5초 안에 되돌릴 수 있어요\n\n* **개선**\n  * 선택 모드 아래에 다시 분석, 즐겨찾기, 영상 저장, 삭제 버튼을 모았어요",
+      "parsed_changes": {
+        "새로운_기능": {
+          "title": "새로운 기능",
+          "items": [
+            "보관함에서 길게 눌러 선택하고, 끌어서 여러 샷을 한 번에 고를 수 있어요",
+            "선택한 샷을 다시 분석할 수 있어요",
+            "삭제한 샷을 5초 안에 되돌릴 수 있어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "선택 모드 아래에 다시 분석, 즐겨찾기, 영상 저장, 삭제 버튼을 모았어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.25.0",
       "project_type": "flutter",
