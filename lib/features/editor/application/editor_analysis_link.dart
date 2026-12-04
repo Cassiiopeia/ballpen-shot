@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 
 import '../../../core/failure/failure_reason.dart';
+import '../../auto_track/application/analysis_progress.dart';
 import '../../auto_track/application/auto_track_result.dart';
-import '../../auto_track/application/auto_track_run.dart';
 
 /// 화면 밖 분석 단계: idle 작업 없음, waiting 차례 대기, analyzing 분석 중, finished 끝남, failed 실패
 enum EditorAnalysisPhase { idle, waiting, analyzing, finished, failed }
@@ -13,8 +13,7 @@ enum EditorAnalysisPhase { idle, waiting, analyzing, finished, failed }
 class EditorAnalysisSnapshot {
   const EditorAnalysisSnapshot({
     this.phase = EditorAnalysisPhase.idle,
-    this.stage = AutoTrackStage.readingSound,
-    this.progress = 0,
+    this.progress = AnalysisProgress.notStarted,
     this.waitingAheadCount = 0,
     this.remainingJobCount = 0,
     this.autoTrackResult,
@@ -22,9 +21,8 @@ class EditorAnalysisSnapshot {
   });
 
   final EditorAnalysisPhase phase;
-  // analyzing일 때의 세부 단계와 진행률(0..1)
-  final AutoTrackStage stage;
-  final double progress;
+  // analyzing일 때의 단계·진행률·시작 시각
+  final AnalysisProgress progress;
   // waiting일 때 앞에 남은 분석 수 (분석 중인 것 포함)
   final int waitingAheadCount;
   // analyzing일 때 이 영상 뒤에 남은 분석 수
@@ -42,7 +40,6 @@ class EditorAnalysisSnapshot {
   bool operator ==(Object other) =>
       other is EditorAnalysisSnapshot &&
       other.phase == phase &&
-      other.stage == stage &&
       other.progress == progress &&
       other.waitingAheadCount == waitingAheadCount &&
       other.remainingJobCount == remainingJobCount &&
@@ -52,7 +49,6 @@ class EditorAnalysisSnapshot {
   @override
   int get hashCode => Object.hash(
     phase,
-    stage,
     progress,
     waitingAheadCount,
     remainingJobCount,

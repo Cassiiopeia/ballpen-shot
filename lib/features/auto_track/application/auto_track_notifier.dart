@@ -7,6 +7,7 @@ import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -88,7 +89,9 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     run = AutoTrackRun(
       onProgress: (AutoTrackStage stage, double progress) {
         if (identical(_run, run)) {
-          state = state.copyWith(stage: stage, progress: progress);
+          state = state.copyWith(
+            progress: state.progress.advancedTo(stage, progress),
+          );
         }
       },
     );
@@ -97,8 +100,9 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       _logTag,
       'started : ${LogValueSanitizer.describeVideoFile(videoPath)}',
     );
-    state = const AutoTrackState(
+    state = AutoTrackState(
       status: AutoTrackStatus.analyzing,
+      progress: AnalysisProgress.startedNow(),
       canAnalyze: true,
     );
     try {
@@ -139,8 +143,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   /// 화면 밖(분석 대기열) 분석의 대기·진행 표시 (화면 안에서 돌던 분석은 취소)
   /// waitingAheadCount가 있으면 아직 시작 전
   void showExternalProgress(
-    AutoTrackStage stage,
-    double progress, {
+    AnalysisProgress progress, {
     int? waitingAheadCount,
     int remainingJobCount = 0,
   }) {
@@ -149,7 +152,6 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     _noticeTimer?.cancel();
     state = state.copyWith(
       status: AutoTrackStatus.analyzing,
-      stage: stage,
       progress: progress,
       waitingAheadCount: () => waitingAheadCount,
       remainingJobCount: remainingJobCount,

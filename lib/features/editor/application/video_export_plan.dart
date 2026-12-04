@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
 
 /// 겹침 그림 한 장이 영상 위에 보이는 구간과, 그림을 그릴 때 쓰는 재생 시각
 @immutable
@@ -141,13 +142,15 @@ class VideoExportPlan {
         ? totalDuration
         : lastEndTime;
     final Duration lineEndTime = _min(
-      style.isFadeOutEnabled
-          ? playbackEndTime + fadeOutDuration
-          : playbackEndTime,
+      playbackEndTime +
+          _changeAfterLandingOf(drawnFlights, style, fadeOutDuration),
       totalDuration,
     );
+    // 끝 모습이 남는지: 꼬리 전체 유지 + 페이드 아웃 꺼짐일 때만
+    final bool isLastLookKept =
+        !style.isFadeOutEnabled && style.tail == TrajectoryTail.full;
     // 페이드 아웃이 없으면 선이 남아 있는 동안 카메라 움직임 끝까지 움직임 구간
-    final Duration movingEndTime = !style.isFadeOutEnabled && cameraSpan != null
+    final Duration movingEndTime = isLastLookKept && cameraSpan != null
         ? _max(lineEndTime, cameraSpan.end)
         : lineEndTime;
     return VideoExportPlan._(<OverlayFrameSlot>[
@@ -157,8 +160,8 @@ class VideoExportPlan {
         videoFramesPerSecond: videoFramesPerSecond,
         overrun: overrun,
       ),
-      // 페이드 아웃이 없으면 마지막 모습이 영상 끝까지 남음
-      if (!style.isFadeOutEnabled && movingEndTime < totalDuration)
+      // 끝 모습이 남으면 영상 끝까지 그 모습
+      if (isLastLookKept && movingEndTime < totalDuration)
         OverlayFrameSlot(
           startTime: movingEndTime,
           endTime: totalDuration,
@@ -277,6 +280,23 @@ class VideoExportPlan {
 
   static Duration _min(Duration first, Duration second) =>
       first <= second ? first : second;
+
+  /// 착지 뒤 선이 변하는 시간: 페이드 아웃 지우기, 꼬리가 착지점으로 따라오는 시간 중 긴 쪽
+  static Duration _changeAfterLandingOf(
+    Iterable<BallFlight> drawnFlights,
+    TrajectoryStyle style,
+    Duration fadeOutDuration,
+  ) => _max(
+    style.isFadeOutEnabled ? fadeOutDuration : Duration.zero,
+    _latest(
+      drawnFlights.map(
+        (BallFlight flight) => TrajectoryVisibleRange.tailCatchUpDuration(
+          flight.curve,
+          style.tail,
+        ),
+      ),
+    ),
+  );
 
   static Duration _max(Duration first, Duration second) =>
       first >= second ? first : second;

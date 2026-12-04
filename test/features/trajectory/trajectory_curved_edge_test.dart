@@ -33,8 +33,15 @@ const int _apexExcludedRows = 30;
 // 기울기 계산에 쓰는 앞뒤 행 간격
 const int _slopeWindowRows = 4;
 
-// 정점에서 둥글게 꺾여 내려오는 궤적, 좌우로 휜 궤적
+// 정점에서 둥글게 꺾여 내려오는 궤적, 좌우로 휜 궤적, 거의 수직으로 솟는 궤적 (원근 굵기 계단 #170)
 const Map<String, List<Offset>> _curvedShots = <String, List<Offset>>{
+  'steepRise': <Offset>[
+    Offset(0.56, 0.92),
+    Offset(0.54, 0.62),
+    Offset(0.52, 0.42),
+    Offset(0.51, 0.30),
+    Offset(0.505, 0.24),
+  ],
   'dome': <Offset>[
     Offset(0.30, 0.92),
     Offset(0.36, 0.55),

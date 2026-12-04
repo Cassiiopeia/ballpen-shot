@@ -27,7 +27,6 @@ class ShotSelectionActionBar extends ConsumerWidget {
     required this.onDeletePressed,
   });
 
-  static const String reanalyzeLabel = '다시 분석';
   static const String deleteLabel = '삭제';
   static const String removeFavoriteSemanticLabel = '즐겨찾기 해제';
   static const String overwriteEditedFlightsMessage = '직접 고친 선이 새 분석 결과로 바뀌어요';
@@ -71,7 +70,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
             flex: _mainActionCount,
             child: _buildBarPanel(<Widget>[
               _buildAction(
-                label: reanalyzeLabel,
+                label: BsLabels.reanalyze,
                 icon: Icons.refresh_rounded,
                 onPressed: canReanalyze
                     ? () => _onReanalyzePressed(context)
@@ -139,7 +138,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
         context: context,
         title: formatReanalyzeConfirmTitle(selectedShots.length),
         message: overwriteEditedFlightsMessage,
-        confirmLabel: reanalyzeLabel,
+        confirmLabel: BsLabels.reanalyze,
         cancelLabel: BsLabels.cancel,
         isDestructive: true,
       );

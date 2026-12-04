@@ -118,9 +118,9 @@ void main() {
               fireImmediately: true,
             );
         harness.service.report(0, AutoTrackStage.confirmingImpact, 0.4);
-        expect(container.read(link.snapshot).progress, 0.4);
+        expect(container.read(link.snapshot).progress.fraction, 0.4);
         expect(
-          container.read(link.snapshot).stage,
+          container.read(link.snapshot).progress.stage,
           AutoTrackStage.confirmingImpact,
         );
         editorSubscription.close();

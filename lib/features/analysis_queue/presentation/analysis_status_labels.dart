@@ -23,7 +23,6 @@ abstract final class AnalysisStatusLabels {
       switch (job.status) {
         AnalysisJobStatus.waiting => formatWaitingPosition(waitingPosition),
         AnalysisJobStatus.analyzing => AutoTrackStatusLabels.formatAnalyzing(
-          job.stage,
           job.progress,
         ),
         AnalysisJobStatus.finished => formatOutcome(job),
@@ -42,10 +41,7 @@ abstract final class AnalysisStatusLabels {
   static String formatBarDetail(AnalysisQueueSummary summary) {
     final AnalysisJob? analyzingJob = summary.analyzingJob;
     if (analyzingJob != null) {
-      return AutoTrackStatusLabels.formatAnalyzing(
-        analyzingJob.stage,
-        analyzingJob.progress,
-      );
+      return AutoTrackStatusLabels.formatAnalyzing(analyzingJob.progress);
     }
     if (summary.hasActiveJob) return AutoTrackStatusLabels.waitingTitle;
     return summary.failedCount > 0 ? '실패 ${summary.failedCount}개' : '';
