@@ -23,6 +23,7 @@ class AnalysisJob {
     this.progress = 0,
     this.autoTrackResult,
     this.failureReason,
+    this.isResumedAfterPause = false,
   });
 
   final int id;
@@ -39,6 +40,8 @@ class AnalysisJob {
   final AutoTrackResult? autoTrackResult;
   // failed일 때만
   final FailureReason? failureReason;
+  // 앱 밖에서 이어 가지 못해 멈췄다 다시 시작한 작업 (시도 횟수를 다시 세지 않음, #152)
+  final bool isResumedAfterPause;
 
   bool get isActive =>
       status == AnalysisJobStatus.waiting ||
@@ -67,6 +70,7 @@ class AnalysisJob {
     double? progress,
     AutoTrackResult? autoTrackResult,
     FailureReason? failureReason,
+    bool? isResumedAfterPause,
   }) {
     return AnalysisJob(
       id: id,
@@ -78,6 +82,7 @@ class AnalysisJob {
       progress: progress ?? this.progress,
       autoTrackResult: autoTrackResult ?? this.autoTrackResult,
       failureReason: failureReason ?? this.failureReason,
+      isResumedAfterPause: isResumedAfterPause ?? this.isResumedAfterPause,
     );
   }
 }

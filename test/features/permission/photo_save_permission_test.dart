@@ -100,6 +100,8 @@ Future<FakePhotoSaveAccess> _pumpSettings(
     photoSaveAccessProvider.overrideWithValue(photoSaveAccess),
     appSettingsOpenerProvider.overrideWithValue(_settingsOpener),
     isPermissionSettingsSupportedProvider.overrideWithValue(isSupported),
+    // 알림 줄은 아직 묻지 않음으로 고정 (상태 값·설정 열기 버튼은 사진 줄 것만)
+    notificationAccessProvider.overrideWithValue(FakeNotificationAccess()),
   ]);
   await tester.pumpAndSettle();
   return photoSaveAccess;
