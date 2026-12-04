@@ -8,7 +8,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 보관함 머리 줄: 제목 + "선택" (선택 모드에서는 고른 개수 + "취소"), 아래 거르기 칩
+/// 보관함 머리 줄: 제목 + "선택" (선택 모드에서는 고른 개수 + "완료"), 아래 거르기 칩
 class ShotLibraryHeader extends StatelessWidget {
   const ShotLibraryHeader({
     super.key,
@@ -17,7 +17,7 @@ class ShotLibraryHeader extends StatelessWidget {
     required this.isSelecting,
     required this.selectedShotCount,
     required this.onSelectPressed,
-    required this.onCancelSelectionPressed,
+    required this.onFinishSelectionPressed,
     this.trailing = const SizedBox.shrink(),
   });
 
@@ -26,12 +26,14 @@ class ShotLibraryHeader extends StatelessWidget {
   final bool isSelecting;
   final int selectedShotCount;
   final VoidCallback onSelectPressed;
-  final VoidCallback onCancelSelectionPressed;
+  final VoidCallback onFinishSelectionPressed;
   // 선택 모드가 아닐 때 "선택" 앞에 놓는 위젯 (설정 버튼 등)
   final Widget trailing;
 
   static const String _title = '보관함';
   static const String _selectLabel = '선택';
+  // 선택 모드 끝내기 (고른 샷은 그대로 두고 나감)
+  static const String finishSelectionLabel = '완료';
   static const String _allFilterLabel = '전체';
 
   static String formatSelectedCount(int selectedShotCount) =>
@@ -56,8 +58,8 @@ class ShotLibraryHeader extends StatelessWidget {
                 ? _buildTitleRow(
                     key: const ValueKey<bool>(true),
                     title: formatSelectedCount(selectedShotCount),
-                    actionLabel: BsLabels.cancel,
-                    onActionPressed: onCancelSelectionPressed,
+                    actionLabel: finishSelectionLabel,
+                    onActionPressed: onFinishSelectionPressed,
                   )
                 : _buildTitleRow(
                     key: const ValueKey<bool>(false),

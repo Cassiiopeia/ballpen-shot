@@ -114,6 +114,24 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     );
   }
 
+  /// 여러 샷의 즐겨찾기를 한 값으로 (보관함 선택 모드)
+  Future<void> setFavorite(
+    Set<String> shotIds, {
+    required bool isFavorite,
+  }) async {
+    if (shotIds.isEmpty) return;
+    await _applyChange('favorite', () async {
+      ShotLibraryIndex? latestIndex;
+      for (final String shotId in shotIds) {
+        latestIndex = await _repository.setFavorite(
+          shotId,
+          isFavorite: isFavorite,
+        );
+      }
+      return latestIndex!;
+    });
+  }
+
   Future<void> deleteShots(Set<String> shotIds) async {
     if (shotIds.isEmpty) return;
     await _applyChange('delete', () => _repository.deleteShots(shotIds));

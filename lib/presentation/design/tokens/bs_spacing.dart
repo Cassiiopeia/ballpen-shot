@@ -43,6 +43,10 @@ abstract final class BsSizes {
   static const double handleRadius = 11;
   // 터치 대상 최소 한 변
   static const double touchTarget = 44;
+  // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이
+  static const double dragAutoScrollEdge = 72;
+  // 자동 스크롤 구간 맨 끝에서의 한 박자 이동 거리
+  static const double dragAutoScrollMaximumStep = 16;
 
   static const double pillButtonHeight = 48;
   // 작은 알약 버튼·거르기 칩 높이

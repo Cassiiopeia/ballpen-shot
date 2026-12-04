@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림 배율
+/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림·등장·선택·삭제 배율
 abstract final class BsMotion {
   // 눌림 효과 0.16초
   static const Duration fast = Duration(milliseconds: 160);
@@ -13,6 +13,8 @@ abstract final class BsMotion {
   static const Duration markerPulsePeriod = Duration(milliseconds: 2600);
   // 순서대로 등장할 때 항목 사이 지연
   static const Duration staggerStep = Duration(milliseconds: 40);
+  // 끌기 선택 자동 스크롤 박자 (약 60fps)
+  static const Duration dragAutoScrollTick = Duration(milliseconds: 16);
 
   // cubic-bezier(.2,.8,.2,1)
   static const Curve curve = Cubic(0.2, 0.8, 0.2, 1);
@@ -23,6 +25,10 @@ abstract final class BsMotion {
   static const double pressedScale = 0.94;
   // 화면·대화상자 등장 시작 배율
   static const double enterScale = 0.96;
+  // 고른 격자 칸 축소 배율
+  static const double selectedTileScale = 0.92;
+  // 삭제로 사라지는 칸의 끝 배율
+  static const double exitScale = 0.8;
 
   /// 시스템 '동작 줄이기'가 켜져 있는지 (켜져 있으면 맥동·이동 효과를 끔)
   static bool isReduced(BuildContext context) =>

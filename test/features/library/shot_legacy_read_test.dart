@@ -205,5 +205,75 @@ void main() {
       expect(analysis.completedAt, isNull);
       expect(analysis.pendingFlights, isEmpty);
     },
+    '직접 고친 선 기록이 없는 이전 저장분: 분석 뒤 고쳤거나 분석 기록 없이 궤적이 있으면 고친 선으로 읽음': () {
+      final DateTime completedAt = DateTime(2026, 12, 2, 10);
+      Shot readLegacy({
+        required bool hasFlights,
+        ShotAnalysis? analysis,
+        required DateTime updatedAt,
+      }) {
+        final Map<String, Object?> json =
+            createTestShot(
+                id: 'legacy',
+                createdAt: completedAt,
+                content: hasFlights
+                    ? null
+                    : createTestShotContent(points: const <TrajectoryPoint>[]),
+                analysis: analysis,
+              ).copyWith(updatedAt: updatedAt).toJson()
+              ..remove('hasUserEditedFlights');
+        return Shot.fromJson(_roundTripJson(json))!;
+      }
+
+      final ShotAnalysis finished = ShotAnalysis(
+        status: ShotAnalysisStatus.finished,
+        completedAt: completedAt,
+      );
+      expect(
+        readLegacy(
+          hasFlights: true,
+          analysis: finished,
+          updatedAt: completedAt,
+        ).hasUserEditedFlights,
+        isFalse,
+      );
+      expect(
+        readLegacy(
+          hasFlights: true,
+          analysis: finished,
+          updatedAt: completedAt.add(const Duration(minutes: 1)),
+        ).hasUserEditedFlights,
+        isTrue,
+      );
+      expect(
+        readLegacy(
+          hasFlights: true,
+          updatedAt: completedAt,
+        ).hasUserEditedFlights,
+        isTrue,
+      );
+      expect(
+        readLegacy(
+          hasFlights: false,
+          updatedAt: completedAt,
+        ).hasUserEditedFlights,
+        isFalse,
+      );
+      // 새 형식은 저장값 그대로, 교체 요청은 이전 저장분이면 false
+      final Shot saved = createTestShot(
+        id: 'new',
+        createdAt: completedAt,
+      ).copyWith(hasUserEditedFlights: true);
+      expect(
+        Shot.fromJson(_roundTripJson(saved.toJson()))!.hasUserEditedFlights,
+        isTrue,
+      );
+      expect(
+        ShotAnalysis.fromJson(<String, Object?>{
+          'status': 'pending',
+        })!.shouldReplaceFlights,
+        isFalse,
+      );
+    },
   });
 }

@@ -9,8 +9,10 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
+import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -26,7 +28,7 @@ final backgroundAnalysisCoordinatorProvider =
     });
 
 /// 자동 분석과 보관함 연결: 고른 영상을 샷으로 만들어 대기열에 넣기, 작업 상태를 샷의 분석 기록·격자 칸 진행에 반영,
-/// 다시 분석 예약, 끝나지 않은 분석 재예약, 삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
+/// 다시 분석 예약(편집기 1개·보관함 여러 개), 끝나지 않은 분석 재예약, 삭제 대기·삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
 /// 저장이나 자동 분석을 쓸 수 없는 환경(웹)에서는 아무것도 하지 않음
 class BackgroundAnalysisCoordinator {
   BackgroundAnalysisCoordinator(this._ref);
@@ -92,27 +94,68 @@ class BackgroundAnalysisCoordinator {
     if (!isAvailable) return null;
     return EditorAnalysisLink(
       snapshot: analysisQueueProvider.select(
-        (List<AnalysisJob> jobs) => _toSnapshot(jobs, shotId),
+        (List<AnalysisJob> jobs) =>
+            ShotAnalysisJobReader.toEditorSnapshot(jobs, shotId),
       ),
       restartAnalysis: () => unawaited(reanalyzeShot(shotId)),
       cancelAnalysis: () => cancelAnalysis(shotId),
     );
   }
 
-  /// 다시 분석: 분석 기록을 pending으로 되돌림 > 대기 줄 맨 앞에 넣기 (그 샷의 이전 작업은 대기열이 뺌)
+  /// 편집기 다시 분석: 대기 줄 맨 앞 (그 샷의 이전 작업은 대기열이 뺌), 결과는 저장된 궤적이 있으면 적용 대기
   Future<void> reanalyzeShot(String shotId) async {
-    if (_readLibrary()?.findShot(shotId) == null) return;
     AppLogger.info(_logTag, 'reanalysis requested');
+    await _requestAnalysis(
+      shotId,
+      shouldReplaceFlights: false,
+      shouldRunNext: true,
+    );
+  }
+
+  /// 보관함 다시 분석: 받은 순서대로 대기 줄 끝에, 끝나면 확인된 타구로 궤적 교체 (이미 대기·분석 중인 샷은 건너뜀)
+  Future<void> reanalyzeShots(List<String> shotIds) async {
+    final Set<String> activeShotIds = ShotAnalysisJobReader.toProgressByShotId(
+      _ref.read(analysisQueueProvider),
+    ).keys.toSet();
+    final List<String> requestedShotIds = <String>[
+      for (final String shotId in shotIds)
+        if (!activeShotIds.contains(shotId)) shotId,
+    ];
+    AppLogger.info(
+      _logTag,
+      'bulk reanalysis requested : count=${requestedShotIds.length}'
+      ' skipped=${shotIds.length - requestedShotIds.length}',
+    );
+    for (final String shotId in requestedShotIds) {
+      await _requestAnalysis(
+        shotId,
+        shouldReplaceFlights: true,
+        shouldRunNext: false,
+      );
+      if (!_ref.mounted) return;
+    }
+  }
+
+  /// 다시 분석 공통: 분석 기록을 pending으로 되돌림 > 대기열에 넣기 (기존 궤적은 끝날 때까지 그대로)
+  Future<void> _requestAnalysis(
+    String shotId, {
+    required bool shouldReplaceFlights,
+    required bool shouldRunNext,
+  }) async {
+    if (_readLibrary()?.findShot(shotId) == null) return;
     // 대기열이 시작 시도를 기록하기 전에 기록을 되돌림
-    await _recorder.recordRequested(shotId);
+    await _recorder.recordRequested(
+      shotId,
+      shouldReplaceFlights: shouldReplaceFlights,
+    );
     if (!_ref.mounted) return;
     final Shot? shot = _readLibrary()?.findShot(shotId);
-    if (shot != null) _enqueueShot(shot, shouldRunNext: true);
+    if (shot != null) _enqueueShot(shot, shouldRunNext: shouldRunNext);
   }
 
   /// 대기·분석 중인 작업 취소 > 분석 기록 지움 (다시 예약되지 않게)
   void cancelAnalysis(String shotId) {
-    final AnalysisJob? job = _findShotJob(
+    final AnalysisJob? job = ShotAnalysisJobReader.findShotJob(
       _ref.read(analysisQueueProvider),
       shotId,
     );
@@ -129,6 +172,12 @@ class BackgroundAnalysisCoordinator {
       shotLibraryProvider,
       (_, AsyncValue<ShotLibraryState> library) =>
           _onLibraryChanged(library.value),
+    );
+    _ref.listen<Set<String>>(
+      shotDeletionProvider.select(
+        (ShotDeletionState deletion) => deletion.hiddenShotIds,
+      ),
+      _onHiddenShotsChanged,
     );
     // 이미 읽힌 보관함 반영 (만드는 중에는 다른 상태를 바꿀 수 없어 한 박자 뒤)
     Future<void>.microtask(() {
@@ -195,13 +244,7 @@ class BackgroundAnalysisCoordinator {
   void _publishProgress(List<AnalysisJob> jobs) {
     _ref
         .read(shotAnalysisProgressProvider.notifier)
-        .replaceAll(<String, ShotAnalysisProgress>{
-          for (final AnalysisJob job in jobs)
-            if (job.shotId case final String shotId when job.isActive)
-              shotId: job.status == AnalysisJobStatus.analyzing
-                  ? ShotAnalysisProgress.analyzing(job.progress)
-                  : const ShotAnalysisProgress.waiting(),
-        });
+        .replaceAll(ShotAnalysisJobReader.toProgressByShotId(jobs));
   }
 
   /// 보관함 변화: 첫 읽기 때 끝나지 않은 분석 재예약(1회) > 삭제된 샷의 작업 정리
@@ -218,6 +261,29 @@ class BackgroundAnalysisCoordinator {
           shotId,
     };
     if (deletedShotIds.isNotEmpty) _queue.removeShotJobs(deletedShotIds);
+  }
+
+  /// 삭제 대기 변화: 새로 숨긴 샷의 작업 빼기(분석 기록은 남김) > 되돌려 다시 보이는 샷 중 분석이 끝나지 않은 샷 다시 대기열에
+  /// 실제 삭제된 샷은 보관함에 없어 건너뜀
+  void _onHiddenShotsChanged(
+    Set<String>? previousHiddenShotIds,
+    Set<String> hiddenShotIds,
+  ) {
+    final Set<String> previous = previousHiddenShotIds ?? const <String>{};
+    final Set<String> newlyHiddenShotIds = hiddenShotIds.difference(previous);
+    if (newlyHiddenShotIds.isNotEmpty) {
+      AppLogger.info(
+        _logTag,
+        'jobs removed for deletion : count=${newlyHiddenShotIds.length}',
+      );
+      _queue.removeShotJobs(newlyHiddenShotIds);
+    }
+    for (final String shotId in previous.difference(hiddenShotIds)) {
+      final Shot? shot = _readLibrary()?.findShot(shotId);
+      if (shot?.analysis?.status == ShotAnalysisStatus.pending) {
+        _enqueueShot(shot!);
+      }
+    }
   }
 
   /// 분석이 끝나지 않은 샷(앱이 도중에 꺼짐): 시도 상한 전이면 오래된 샷부터 다시 대기열에, 상한이면 실패로 기록
@@ -243,36 +309,6 @@ class BackgroundAnalysisCoordinator {
     AppLogger.info(
       _logTag,
       'resumed : requeued=$resumedCount exhausted=$exhaustedCount',
-    );
-  }
-
-  static AnalysisJob? _findShotJob(List<AnalysisJob> jobs, String shotId) =>
-      jobs.where((AnalysisJob job) => job.shotId == shotId).firstOrNull;
-
-  /// 대기열 > 그 샷 작업의 한 시점 (작업이 없으면 idle)
-  static EditorAnalysisSnapshot _toSnapshot(
-    List<AnalysisJob> jobs,
-    String shotId,
-  ) {
-    final AnalysisJob? job = _findShotJob(jobs, shotId);
-    if (job == null) return const EditorAnalysisSnapshot();
-    return EditorAnalysisSnapshot(
-      phase: switch (job.status) {
-        AnalysisJobStatus.waiting => EditorAnalysisPhase.waiting,
-        AnalysisJobStatus.analyzing => EditorAnalysisPhase.analyzing,
-        AnalysisJobStatus.finished => EditorAnalysisPhase.finished,
-        AnalysisJobStatus.failed => EditorAnalysisPhase.failed,
-      },
-      stage: job.stage,
-      progress: job.progress,
-      // 대기열 순서가 곧 실행 순서
-      waitingAheadCount: job.status == AnalysisJobStatus.waiting
-          ? jobs
-                .take(jobs.indexOf(job))
-                .where((AnalysisJob aheadJob) => aheadJob.isActive)
-                .length
-          : 0,
-      autoTrackResult: job.autoTrackResult,
     );
   }
 }

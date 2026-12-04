@@ -1,38 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_drag_selection.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/shot_date_group_header.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/shot_grid_tile.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_grid.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_header.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_selection_action_bar.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_floating_action_switcher.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 주 버튼
-/// 선택 모드에서는 칸 탭이 고르기, 아래 버튼이 "영상 저장"(한 개 골랐을 때) · "삭제"
+/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·영상 저장·삭제
 class ShotLibraryView extends ConsumerStatefulWidget {
   const ShotLibraryView({
     super.key,
     required this.onShotPressed,
     required this.bottomAction,
     this.onExportShotPressed,
+    this.onReanalyzeShotsPressed,
     this.queuePanel = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
   });
 
   final ValueChanged<Shot> onShotPressed;
 
-  // 선택 모드에서 고른 샷 한 개의 영상 저장 (null이면 버튼 없이 삭제만)
+  // 선택 모드에서 고른 샷 한 개의 영상 저장 (null이면 비활성)
   final ValueChanged<Shot>? onExportShotPressed;
+
+  // 선택 모드에서 고른 샷 다시 분석 (격자 순서, null이면 비활성)
+  final ValueChanged<List<String>>? onReanalyzeShotsPressed;
 
   // 머리 줄 아래 분석 현황 (비면 높이 0)
   final Widget queuePanel;
@@ -49,21 +54,40 @@ class ShotLibraryView extends ConsumerStatefulWidget {
 
 class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   static const ShotLibraryService _libraryService = ShotLibraryService();
-  static const int _columnCount = 3;
-  // 칸 가로 / 세로 (세로 영상 기준)
-  static const double _tileAspectRatio = 3 / 4;
-  static const String _deleteLabel = '삭제';
   static const String _noFavoritesMessage = '즐겨찾기한 샷이 없어요';
 
+  // 거르기마다 격자가 따로 (바꾸는 동안 두 격자가 함께 보여 하나를 공유할 수 없음)
+  final Map<ShotFilter, ScrollController> _scrollControllerByFilter =
+      <ShotFilter, ScrollController>{};
   ShotFilter _filter = ShotFilter.all;
   bool _isSelecting = false;
   Set<String> _selectedShotIds = <String>{};
+  // 삭제 직전 사라지는 애니메이션 중인 샷
+  Set<String> _removingShotIds = <String>{};
+  ShotDragSelection? _dragSelection;
+  // 지금 격자에 보이는 샷 (화면 순서, 끌기 범위·작업 대상 계산용)
+  List<Shot> _visibleShots = const <Shot>[];
 
-  static String _formatDeleteConfirmTitle(int shotCount) =>
-      '샷 $shotCount개를 삭제할까요?';
+  /// 고른 샷 중 지금 보이는 것 (화면 순서)
+  List<Shot> get _selectedShots => <Shot>[
+    for (final Shot shot in _visibleShots)
+      if (_selectedShotIds.contains(shot.id)) shot,
+  ];
+
+  @override
+  void dispose() {
+    for (final ScrollController controller
+        in _scrollControllerByFilter.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
 
   void _onFilterSelected(ShotFilter filter) {
-    setState(() => _filter = filter);
+    setState(() {
+      _filter = filter;
+      _selectedShotIds = <String>{};
+    });
   }
 
   void _setSelecting(bool isSelecting) {
@@ -79,6 +103,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       widget.onShotPressed(shot);
       return;
     }
+    BsHaptics.selection();
     setState(() {
       _selectedShotIds = _selectedShotIds.contains(shot.id)
           ? (<String>{..._selectedShotIds}..remove(shot.id))
@@ -86,61 +111,140 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     });
   }
 
-  /// 삭제: 확인 > 고른 샷 삭제 > 선택 모드 종료
-  Future<void> _onDeletePressed() async {
-    final Set<String> shotIds = _selectedShotIds;
-    final bool isDeleteConfirmed = await showBsConfirmDialog(
-      context: context,
-      title: _formatDeleteConfirmTitle(shotIds.length),
-      confirmLabel: _deleteLabel,
-      cancelLabel: BsLabels.cancel,
-      isDestructive: true,
-    );
-    if (!isDeleteConfirmed || !mounted) return;
+  /// 오래 누름: 선택 모드가 아니면 들어감 > 그 칸부터 끌기 선택 시작
+  void _onDragStarted(String shotId) {
+    setState(() {
+      if (!_isSelecting) {
+        _isSelecting = true;
+        _selectedShotIds = <String>{};
+      }
+      final ShotDragSelection dragSelection = ShotDragSelection.start(
+        anchorShotId: shotId,
+        selectedShotIdsBeforeDrag: _selectedShotIds,
+      );
+      _dragSelection = dragSelection;
+      _selectedShotIds = dragSelection.selectThrough(shotId, _visibleShotIds);
+    });
+  }
+
+  void _onDragMoved(String shotId) {
+    final ShotDragSelection? dragSelection = _dragSelection;
+    if (dragSelection == null) return;
+    setState(() {
+      _selectedShotIds = dragSelection.selectThrough(shotId, _visibleShotIds);
+    });
+  }
+
+  List<String> get _visibleShotIds => <String>[
+    for (final Shot shot in _visibleShots) shot.id,
+  ];
+
+  /// 날짜 머리글 버튼: 그날 샷을 모두 골랐으면 모두 풀고, 아니면 모두 고름
+  void _onDateGroupSelectionToggled(ShotDateGroup group) {
+    final Set<String> groupShotIds = <String>{
+      for (final Shot shot in group.shots) shot.id,
+    };
+    BsHaptics.selection();
+    setState(() {
+      _selectedShotIds = _selectedShotIds.containsAll(groupShotIds)
+          ? _selectedShotIds.difference(groupShotIds)
+          : <String>{..._selectedShotIds, ...groupShotIds};
+    });
+  }
+
+  /// 다시 분석(확인 뒤): 선택 모드 종료 > 받은 동작 실행
+  void _onReanalyzeConfirmed(List<Shot> shots) {
+    final ValueChanged<List<String>>? onReanalyzeShotsPressed =
+        widget.onReanalyzeShotsPressed;
+    if (onReanalyzeShotsPressed == null || !mounted) return;
     _setSelecting(false);
-    await ref.read(shotLibraryProvider.notifier).deleteShots(shotIds);
+    onReanalyzeShotsPressed(<String>[for (final Shot shot in shots) shot.id]);
+  }
+
+  /// 영상 저장: 고른 샷 한 개 > 선택 모드 종료 > 받은 동작 실행 (편집 화면과 같은 저장 시트)
+  void _onExportPressed() {
+    final ValueChanged<Shot>? onExportShotPressed = widget.onExportShotPressed;
+    final List<Shot> selectedShots = _selectedShots;
+    if (onExportShotPressed == null || selectedShots.length != 1) return;
+    _setSelecting(false);
+    onExportShotPressed(selectedShots.single);
+  }
+
+  /// 삭제: 확인 없이 칸이 줄어들며 사라짐 > 지연 삭제 예약(되돌리기 알림) > 선택 모드 종료
+  Future<void> _onDeletePressed() async {
+    final Set<String> shotIds = <String>{
+      for (final Shot shot in _selectedShots) shot.id,
+    };
+    if (shotIds.isEmpty || _removingShotIds.isNotEmpty) return;
+    setState(() => _removingShotIds = shotIds);
+    await Future<void>.delayed(BsMotion.resolve(context, BsMotion.normal));
+    if (!mounted) return;
+    ref.read(shotDeletionProvider.notifier).scheduleDeletion(shotIds);
+    setState(() {
+      _removingShotIds = <String>{};
+      _isSelecting = false;
+      _selectedShotIds = <String>{};
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final ShotLibraryState library =
         ref.watch(shotLibraryProvider).value ?? const ShotLibraryState();
-    final List<ShotDateGroup> dateGroups = _libraryService.groupByDate(
-      _libraryService.filterShots(library.shots, _filter),
+    final Set<String> hiddenShotIds = ref.watch(
+      shotDeletionProvider.select(
+        (ShotDeletionState deletion) => deletion.hiddenShotIds,
+      ),
     );
-    return SafeArea(
-      child: Stack(
-        children: <Widget>[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              ShotLibraryHeader(
-                filter: _filter,
-                onFilterSelected: _onFilterSelected,
-                isSelecting: _isSelecting,
-                selectedShotCount: _selectedShotIds.length,
-                trailing: widget.headerTrailing,
-                onSelectPressed: () => _setSelecting(true),
-                onCancelSelectionPressed: () => _setSelecting(false),
-              ),
-              widget.queuePanel,
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: BsMotion.normal,
-                  child: dateGroups.isEmpty
-                      ? _buildEmptyFilterMessage()
-                      : _buildGrid(library, dateGroups),
+    final List<ShotDateGroup> dateGroups = _libraryService.groupByDate(
+      _libraryService.excludeShots(
+        _libraryService.filterShots(library.shots, _filter),
+        hiddenShotIds,
+      ),
+    );
+    _visibleShots = <Shot>[
+      for (final ShotDateGroup group in dateGroups) ...group.shots,
+    ];
+    return PopScope(
+      // 뒤로 가기 제스처: 선택 모드면 선택 모드만 끝냄
+      canPop: !_isSelecting,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (!didPop) _setSelecting(false);
+      },
+      child: SafeArea(
+        child: Stack(
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                ShotLibraryHeader(
+                  filter: _filter,
+                  onFilterSelected: _onFilterSelected,
+                  isSelecting: _isSelecting,
+                  selectedShotCount: _selectedShots.length,
+                  trailing: widget.headerTrailing,
+                  onSelectPressed: () => _setSelecting(true),
+                  onFinishSelectionPressed: () => _setSelecting(false),
                 ),
-              ),
-            ],
-          ),
-          Positioned(
-            left: BsSpacing.screenEdge,
-            right: BsSpacing.screenEdge,
-            bottom: BsSpacing.screenEdge,
-            child: _buildBottomAction(library.shots),
-          ),
-        ],
+                widget.queuePanel,
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: BsMotion.normal,
+                    child: dateGroups.isEmpty
+                        ? _buildEmptyFilterMessage()
+                        : _buildGrid(library, dateGroups),
+                  ),
+                ),
+              ],
+            ),
+            Positioned(
+              left: BsSpacing.screenEdge,
+              right: BsSpacing.screenEdge,
+              bottom: BsSpacing.screenEdge,
+              child: _buildBottomAction(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -156,117 +260,44 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     );
   }
 
-  /// 날짜 묶음마다 머리글 + 격자 (보이는 칸만 만듦)
   Widget _buildGrid(ShotLibraryState library, List<ShotDateGroup> dateGroups) {
-    return CustomScrollView(
+    return ShotLibraryGrid(
       key: ValueKey<ShotFilter>(_filter),
-      slivers: <Widget>[
-        for (final ShotDateGroup dateGroup in dateGroups) ...<Widget>[
-          SliverToBoxAdapter(
-            child: ShotDateGroupHeader(
-              dateLabel: _libraryService.formatDateHeader(dateGroup.date),
-              shotCount: dateGroup.shots.length,
-            ),
-          ),
-          _buildDateGroupGrid(library, dateGroup),
-        ],
-        // 마지막 줄이 아래 버튼에 가리지 않게
-        const SliverToBoxAdapter(
-          child: SizedBox(
-            height:
-                BsSizes.pillButtonHeight + BsSpacing.screenEdge + BsSpacing.xl,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDateGroupGrid(ShotLibraryState library, ShotDateGroup group) {
-    final String dateLabel = _libraryService.formatDateHeader(group.date);
-    // 가장자리까지 채운 격자, 칸 사이 2px
-    return SliverPadding(
-      padding: EdgeInsets.zero,
-      sliver: SliverGrid.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: _columnCount,
-          mainAxisSpacing: BsSpacing.xxs,
-          crossAxisSpacing: BsSpacing.xxs,
-          childAspectRatio: _tileAspectRatio,
-        ),
-        itemCount: group.shots.length,
-        itemBuilder: (BuildContext context, int shotPosition) {
-          final Shot shot = group.shots[shotPosition];
-          return ShotGridTile(
-            key: ValueKey<String>(shot.id),
-            shot: shot,
-            thumbnailFilePath: library.resolveFilePath(
-              shot.thumbnailRelativePath,
-            ),
-            semanticLabel: '$dateLabel 샷 ${shotPosition + 1}',
-            isSelecting: _isSelecting,
-            isSelected: _selectedShotIds.contains(shot.id),
-            onPressed: () => _onShotPressed(shot),
-          );
-        },
+      library: library,
+      dateGroups: dateGroups,
+      scrollController: _scrollControllerByFilter.putIfAbsent(
+        _filter,
+        ScrollController.new,
       ),
+      isSelecting: _isSelecting,
+      selectedShotIds: _selectedShotIds,
+      removingShotIds: _removingShotIds,
+      onShotPressed: _onShotPressed,
+      onDateGroupSelectionToggled: _onDateGroupSelectionToggled,
+      onDragStarted: _onDragStarted,
+      onDragMoved: _onDragMoved,
+      onDragEnded: () => _dragSelection = null,
     );
   }
 
-  /// 영상 저장: 고른 샷 한 개 > 선택 모드 종료 > 받은 동작 실행 (편집 화면과 같은 저장 시트)
-  void _onExportPressed(List<Shot> shots) {
-    final ValueChanged<Shot>? onExportShotPressed = widget.onExportShotPressed;
-    if (onExportShotPressed == null || _selectedShotIds.length != 1) return;
-    final String selectedShotId = _selectedShotIds.single;
-    final Shot? selectedShot = shots
-        .where((Shot shot) => shot.id == selectedShotId)
-        .firstOrNull;
-    if (selectedShot == null) return;
-    _setSelecting(false);
-    onExportShotPressed(selectedShot);
-  }
-
-  /// 선택 모드 아래 버튼 줄: 영상 저장(한 개 골랐을 때만 켜짐) + 삭제
-  Widget _buildSelectionActions(List<Shot> shots) {
-    final Widget deleteButton = BsPillButton(
-      label: _deleteLabel,
-      isDestructive: true,
-      isExpanded: widget.onExportShotPressed != null,
-      onPressed: _selectedShotIds.isEmpty ? null : _onDeletePressed,
-    );
-    if (widget.onExportShotPressed == null) return deleteButton;
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: BsPillButton(
-            label: BsLabels.saveVideo,
-            icon: Icons.download_rounded,
-            isExpanded: true,
-            onPressed: _selectedShotIds.length == 1
-                ? () => _onExportPressed(shots)
-                : null,
-          ),
-        ),
-        const SizedBox(width: BsSpacing.sm),
-        Expanded(child: deleteButton),
-      ],
+  Widget _buildSelectionActions() {
+    return ShotSelectionActionBar(
+      selectedShots: _selectedShots,
+      onReanalyzeConfirmed: widget.onReanalyzeShotsPressed == null
+          ? null
+          : _onReanalyzeConfirmed,
+      onSaveVideoPressed: widget.onExportShotPressed == null
+          ? null
+          : _onExportPressed,
+      onDeletePressed: _onDeletePressed,
     );
   }
 
-  /// 아래 주 버튼: 평소에는 받은 버튼, 선택 모드에서는 영상 저장·삭제
-  Widget _buildBottomAction(List<Shot> shots) {
-    return AnimatedSwitcher(
-      duration: BsMotion.normal,
-      switchInCurve: BsMotion.curve,
-      switchOutCurve: BsMotion.curve,
-      child: _isSelecting
-          ? KeyedSubtree(
-              key: const ValueKey<bool>(true),
-              child: _buildSelectionActions(shots),
-            )
-          : KeyedSubtree(
-              key: const ValueKey<bool>(false),
-              child: widget.bottomAction,
-            ),
+  /// 아래 주 버튼: 평소에는 받은 버튼, 선택 모드에서는 작업 줄
+  Widget _buildBottomAction() {
+    return BsFloatingActionSwitcher(
+      childKey: ValueKey<bool>(_isSelecting),
+      child: _isSelecting ? _buildSelectionActions() : widget.bottomAction,
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
 
-/// 보관함 목록 규칙: 정렬, 거르기, 날짜 묶음, 날짜 머리글 문구
+/// 보관함 목록 규칙: 정렬, 거르기, 숨기기, 날짜 묶음, 날짜 머리글 문구
 class ShotLibraryService {
   const ShotLibraryService();
 
@@ -31,6 +31,15 @@ class ShotLibraryService {
           if (shot.isFavorite) shot,
       ],
     };
+  }
+
+  /// 삭제 대기 중인 샷 빼기 (순서 유지)
+  List<Shot> excludeShots(List<Shot> shots, Set<String> hiddenShotIds) {
+    if (hiddenShotIds.isEmpty) return shots;
+    return <Shot>[
+      for (final Shot shot in shots)
+        if (!hiddenShotIds.contains(shot.id)) shot,
+    ];
   }
 
   /// 만든 날(현지 날짜)이 같은 샷끼리 묶음 (입력 순서 유지)
