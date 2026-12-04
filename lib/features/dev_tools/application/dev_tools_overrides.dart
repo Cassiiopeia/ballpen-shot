@@ -10,9 +10,14 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 
 /// 상황 흉내 덮개를 앱 저장소·분석 서비스에 씌우는 provider 교체 목록 (main 에서 개발 도구 가능 빌드만 전달)
 /// 처음 실행 흉내는 켜고 끌 때 보관함을 다시 읽어야 해서 그 값만 구독
-/// 학습 모델 경로(#148 v1)도 개발 도구 가능 빌드에서만 켬 (웹은 ONNX 실행기 없음)
+/// 학습 모델 경로는 실기기 속도 해결 전까지 APP_BALL_MODEL=true 로 빌드할 때만 켬 (#166, 웹은 ONNX 실행기 없음)
+// 실기기 모델 분석이 영상 1개 29분 (#166) > 기본은 규칙 분석
+const bool _isBallModelBuildEnabled = bool.fromEnvironment('APP_BALL_MODEL');
+
 List<Override> buildDevToolsOverrides() => <Override>[
-  isBallModelEnabledProvider.overrideWith((Ref ref) => !kIsWeb),
+  isBallModelEnabledProvider.overrideWith(
+    (Ref ref) => _isBallModelBuildEnabled && !kIsWeb,
+  ),
   shotRepositoryProvider.overrideWith((Ref ref) {
     ref.watch(
       devSimulationProvider.select(
