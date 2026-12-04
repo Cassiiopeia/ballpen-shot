@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
+import 'package:ballpen_shot/features/auto_track/data/onnx_ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/data/pro_video_editor_swing_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
@@ -34,8 +35,18 @@ final swingSourcesFactoryProvider =
       };
     });
 
+/// 학습 모델 경로 사용 (#148 v1 시제품): 기본 꺼짐(스토어 빌드), 디버그·테스트 빌드는 개발 도구 덮개에서 켬 (웹 제외)
+final isBallModelEnabledProvider = Provider<bool>((Ref ref) => false);
+
+/// 기본 분석 서비스 (개발 도구 대역이 감쌀 때도 같은 구성)
+AutoTrackService createDefaultAutoTrackService(Ref ref) => AutoTrackService(
+  ballModelRuntime: ref.watch(isBallModelEnabledProvider)
+      ? OnnxBallModelRuntime.shared
+      : null,
+);
+
 final autoTrackServiceProvider = Provider<AutoTrackService>(
-  (Ref ref) => const AutoTrackService(),
+  createDefaultAutoTrackService,
 );
 
 final autoTrackProvider =

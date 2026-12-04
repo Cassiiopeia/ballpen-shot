@@ -21,6 +21,7 @@ dependencies:
   package_info_plus: ^10.2.2
   gal: ^2.3.3
   share_plus: ^13.3.1
+  flutter_onnxruntime: ^1.10.0
 
 dev_dependencies:
   flutter_test:
@@ -30,3 +31,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # iOS 플러그인은 CocoaPods (Flutter 3.38 SPM 은 share_plus·package_info_plus 의 FlutterFramework 패키지를 못 만듦, #148)
+  config:
+    enable-swift-package-manager: false
+  # 학습 모델 (#148): 원본 F/model_b_heatmap v1_deploy > /tmp/ball124/m6_v1/export_models.py 내보내기
+  assets:
+    - assets/models/

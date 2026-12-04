@@ -7,20 +7,22 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import '../domain/foot_roi_settings.dart';
 import '../domain/gray_frame.dart';
 import '../domain/impact_sound_finder.dart';
+import '../domain/model_input_builder.dart';
 import '../domain/region_frame.dart';
 import 'region_plane_converter.dart';
 import 'swing_audio_source.dart';
+import 'swing_color_region_source.dart';
 import 'swing_frame_source.dart';
 import 'swing_region_source.dart';
 import 'swing_scene_source.dart';
 import 'wav_audio_parser.dart';
 
-/// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역·전체 화면, 오디오(WAV > 모노)
+/// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역(회색·컬러)·전체 화면, 오디오(WAV > 모노)
 class ProVideoEditorSwingSource
     implements
         SwingFrameSource,
         SwingAudioSource,
-        SwingRegionSource,
+        SwingColorRegionSource,
         SwingSceneSource {
   ProVideoEditorSwingSource(String videoPath)
     : _video = EditorVideo.file(videoPath);
@@ -133,6 +135,44 @@ class ProVideoEditorSwingSource
             bytesPerPixel: rgbaBytesPerPixel,
             region: region,
             timeSeconds: chunk[position] / videoInfo.framesPerSecond,
+          ),
+        );
+      }
+    }
+    return frames;
+  }
+
+  @override
+  Future<List<RgbPlane>> readColorRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) async {
+    final SourceSize size = await readSourceSize();
+    final List<RgbPlane> frames = <RgbPlane>[];
+    for (
+      int start = 0;
+      start < frameIndices.length;
+      start += sourceChunkFrames
+    ) {
+      final List<int> chunk = frameIndices.sublist(
+        start,
+        math.min(start + sourceChunkFrames, frameIndices.length),
+      );
+      final List<Uint8List> encodedFrames = await _readEncodedFrames(
+        _toTimestamps(chunk, videoInfo),
+        ui.Size(size.width.toDouble(), size.height.toDouble()),
+        sourceJpegQuality,
+      );
+      // 한 장씩 풀어 영역 RGB만 남기고 전체 화면은 버림
+      for (final Uint8List encodedFrame in encodedFrames) {
+        final _RgbaImage image = await _decodeRgba(encodedFrame);
+        frames.add(
+          RegionPlaneConverter.cutColor(
+            pixels: image.pixels,
+            imageWidth: image.width,
+            bytesPerPixel: rgbaBytesPerPixel,
+            region: region,
           ),
         );
       }

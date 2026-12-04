@@ -1,0 +1,179 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
+import 'package:ballpen_shot/features/auto_track/domain/address_band_planner.dart';
+import 'package:ballpen_shot/features/auto_track/domain/address_crop_planner.dart';
+import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
+import 'package:ballpen_shot/features/auto_track/domain/ball_model_shot_decider.dart';
+import 'package:ballpen_shot/features/auto_track/domain/ball_persist_judge.dart';
+import 'package:ballpen_shot/features/auto_track/domain/heatmap_plane.dart';
+import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/plane_transform.dart';
+import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/table_test_runner.dart';
+import 'synthetic_swing_source.dart';
+
+/// 컬러 영역 읽기가 실패하는 소스 (모델 경로 실패 > 규칙 방식 물러남 확인)
+class _ColorFailingSource extends SyntheticSwingSource
+    implements SwingColorRegionSource {
+  _ColorFailingSource(super.scene);
+
+  @override
+  Future<SourceSize> readSourceSize() async => (width: 640, height: 360);
+
+  @override
+  Future<List<RegionFrame>> readRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) => throw StateError('no region');
+
+  @override
+  Future<List<RgbPlane>> readColorRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) => throw StateError('no color region');
+}
+
+/// 소리 점수만 주는 모델 실행기 (히트맵 요청은 오지 않아야 함)
+class _SoundOnlyRuntime implements BallModelRuntime {
+  @override
+  Future<Float32List> predictHeatmap(
+    BallHeatmapModelKind kind,
+    Float32List frames, {
+    required int height,
+    required int width,
+  }) => throw StateError('heatmap not expected');
+
+  @override
+  Future<double> scoreImpactSound(Float32List logMel) async => 0.9;
+}
+
+BallModelEvent _event(int frame, double sound, int flightPoints) =>
+    BallModelEvent(
+      departureFrame: frame,
+      restScore: 0.9,
+      soundScore: sound,
+      flightPointCount: flightPoints,
+    );
+
+/// 확인 행 (학습 모델 경로 표 ball_model_path_test.dart 에서 함께 실행, 시험 수 예산 #109)
+TestRows ballModelDecisionRows() {
+  return <String, FutureOr<void> Function()>{
+    '판정 D: R+소리 확정(같은 스윙은 비행 있는 쪽 1개), R+비행 후보, R만 버림': () {
+      final BallModelEvent sound = _event(100, 0.9, 0);
+      final BallModelEvent sameSwing = _event(110, 0.6, 20);
+      final BallModelEvent flightOnly = _event(300, 0.1, 12);
+      final BallModelEvent restOnly = _event(500, 0.2, 1);
+      final BallModelEvent flightNearConfirmed = _event(104, 0.2, 30);
+      final Map<BallModelEvent, BallModelVerdict> verdicts =
+          BallModelShotDecider.decide(<BallModelEvent>[
+            restOnly,
+            flightOnly,
+            sameSwing,
+            sound,
+            flightNearConfirmed,
+          ]);
+      expect(verdicts[sameSwing], BallModelVerdict.confirmed);
+      expect(verdicts[sound], BallModelVerdict.rejected);
+      expect(verdicts[flightOnly], BallModelVerdict.possible);
+      expect(verdicts[restOnly], BallModelVerdict.rejected);
+      expect(verdicts[flightNearConfirmed], BallModelVerdict.rejected);
+    },
+    '잔존 확인: 같은 자리 연속 2표본이면 남은 공, 끊기거나 움직이면 아님': () {
+      const PixelPoint spot = (x: 500, y: 1500);
+      final List<HeatmapPeak> peaks = <HeatmapPeak>[
+        const HeatmapPeak(x: 560, y: 1500, probability: 0.9),
+        const HeatmapPeak(x: 510, y: 1505, probability: 0.5),
+      ];
+      expect(BallPersistJudge.findNearestPeak(peaks, spot), (x: 510, y: 1505));
+      expect(
+        BallPersistJudge.findNearestPeak(<HeatmapPeak>[peaks.first], spot),
+        isNull,
+      );
+      expect(
+        BallPersistJudge.isBallRemaining(<PixelPoint?>[
+          null,
+          (x: 510, y: 1505),
+          (x: 512, y: 1504),
+        ]),
+        isTrue,
+      );
+      expect(
+        BallPersistJudge.isBallRemaining(<PixelPoint?>[
+          (x: 510, y: 1505),
+          null,
+          (x: 510, y: 1505),
+          (x: 525, y: 1500),
+        ]),
+        isFalse,
+      );
+    },
+    '크롭 계획: 가까운 봉우리는 한 크롭, 위치·크기 8의 배수, 안쪽은 띠 안': () {
+      final List<ModelCrop> crops = AddressCropPlanner.planCrops(
+        <HeatmapPeak>[
+          const HeatmapPeak(x: 100, y: 200, probability: 0.9),
+          const HeatmapPeak(x: 120, y: 210, probability: 0.5),
+          const HeatmapPeak(x: 5, y: 470, probability: 0.6),
+        ],
+        bandWidth: 536,
+        bandHeight: 480,
+      );
+      expect(crops, hasLength(2));
+      for (final ModelCrop crop in crops) {
+        expect(crop.left % 8 + crop.top % 8, 0);
+        expect(crop.innerLeft, greaterThanOrEqualTo(crop.left));
+        expect(crop.innerTop + crop.innerHeight, lessThanOrEqualTo(480));
+        expect(crop.left + crop.width, lessThanOrEqualTo(536));
+      }
+      expect(crops.first.innerLeft, 100 - 16);
+      expect(crops.first.innerWidth, 120 - 100 + 2 * 16 + 1);
+      expect(crops.last.left, 0);
+    },
+    '띠 계획: 1080x1920 > 가운데 1072x960, 이동 변환을 덮는 읽기 영역': () {
+      final PixelRegion band = AddressBandPlanner.bandOf(1080, 1920);
+      expect(
+        <int>[band.left, band.top, band.width, band.height],
+        <int>[4, 960, 1072, 960],
+      );
+      final PixelRegion readArea = AddressBandPlanner.readAreaOf(
+        band,
+        <PlaneTransform>[
+          PlaneTransform.identity,
+          PlaneTransform.translation(-10, 6),
+        ],
+        width: 1080,
+        height: 1920,
+      );
+      expect(
+        <int>[readArea.left, readArea.top, readArea.width, readArea.height],
+        <int>[0, 958, 1078, 962],
+      );
+    },
+    '모델 경로가 실패하면 로그를 남기고 규칙 방식 결과': () async {
+      final _ColorFailingSource source = _ColorFailingSource(
+        const SyntheticSwingScene(impactTimes: <double>[2.0]),
+      );
+      final AutoTrackResult result = await AutoTrackService(
+        ballModelRuntime: _SoundOnlyRuntime(),
+      ).analyze(frameSource: source, audioSource: source, run: AutoTrackRun());
+      expect(result.confirmedShots, hasLength(1));
+      expect(
+        AppLogger.recentLines().any(
+          (String line) => line.contains('model path failed > rule fallback'),
+        ),
+        isTrue,
+      );
+    },
+  };
+}

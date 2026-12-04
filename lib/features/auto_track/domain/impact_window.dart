@@ -51,6 +51,18 @@ class ImpactWindow {
 
   /// 한 타구 간격 안의 작은 소리는 뒤따르는 동작·카메라 이동에서 사라짐을 만들어 오검출이 됨
   static List<double> _selectImpactTimes(List<SoundTransient> transients) {
+    final List<double> ranked = rankSoundTimes(transients);
+    final List<double> swings = <double>[];
+    for (final double time in ranked) {
+      if (_isClear(swings, time, FootRoiSettings.minimumSwingIntervalSeconds)) {
+        swings.add(time);
+      }
+    }
+    return swings..sort();
+  }
+
+  /// 타구음 후보 > 큰 순 상위 6개 시각 (0.3초 안 중복 제외, 소리 크기 순)
+  static List<double> rankSoundTimes(List<SoundTransient> transients) {
     final List<SoundTransient> loudest = List<SoundTransient>.of(transients)
       ..sort(
         (SoundTransient first, SoundTransient second) =>
@@ -67,13 +79,7 @@ class ImpactWindow {
         ranked.add(transient.timeSeconds);
       }
     }
-    final List<double> swings = <double>[];
-    for (final double time in ranked) {
-      if (_isClear(swings, time, FootRoiSettings.minimumSwingIntervalSeconds)) {
-        swings.add(time);
-      }
-    }
-    return swings..sort();
+    return ranked;
   }
 
   static bool _isClear(List<double> kept, double time, double gapSeconds) =>

@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_builder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/ball_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
@@ -15,15 +16,20 @@ import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
+import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/coarse_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
-/// 자동 감지 실행: 소리 분석 > 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate)
+/// 자동 감지 실행: 소리 분석 > (모델 실행기가 있으면) 학습 모델 경로 > 규칙 방식: 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate)
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
+/// 학습 모델 경로를 쓸 수 없거나 실패하면 로그를 남기고 규칙 방식으로 물러남 (#148)
 class AutoTrackService {
-  const AutoTrackService();
+  const AutoTrackService({this.ballModelRuntime});
+
+  // 학습 모델 실행기 (null 이면 규칙 방식만: 웹·스토어 배포)
+  final BallModelRuntime? ballModelRuntime;
 
   // 시간 제한: 영상 정보, 프레임 묶음 하나
   static const Duration infoTimeout = Duration(seconds: 15);
@@ -81,26 +87,17 @@ class AutoTrackService {
       run,
       diagnostics,
     );
-    final List<ImpactCandidate> footCandidates = await FootRegionStage.analyze(
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      settings: settings,
-      sound: sound,
-      run: run,
-      diagnostics: diagnostics,
-      chunkTimeout: chunkTimeout,
-    );
-    // 발밑 영역에서 타구가 없을 때만 저해상도 전체 탐색으로 대체
-    final List<ImpactCandidate> candidates = footCandidates.isNotEmpty
-        ? footCandidates
-        : await _analyzeWholeFrames(
-            frameSource: frameSource,
-            videoInfo: videoInfo,
-            settings: settings,
-            sound: sound,
-            run: run,
-            diagnostics: diagnostics,
-          );
+    // 학습 모델 결과가 있으면 그것이 판정 (타구 0개도 결과), 없으면 규칙 방식
+    final List<ImpactCandidate> candidates =
+        await _analyzeWithModelOrNull(frameSource, videoInfo, sound, run) ??
+        await _analyzeByRules(
+          frameSource: frameSource,
+          videoInfo: videoInfo,
+          settings: settings,
+          sound: sound,
+          run: run,
+          diagnostics: diagnostics,
+        );
     run.throwIfCancelled();
     // 궤적 있는 후보에 임팩트 프레임 기준 카메라 움직임 붙이기 (#135)
     final AutoTrackResult autoTrackResult = await CameraMotionStage.attach(
@@ -119,6 +116,68 @@ class AutoTrackService {
     run.report(AutoTrackStage.buildingTrajectory, 1);
     AutoTrackResultLogger.log(autoTrackResult);
     return autoTrackResult;
+  }
+
+  /// 학습 모델 경로 (적용 불가·실패면 null, 실패는 로그 후 규칙 방식으로 물러남, 취소는 그대로 전달)
+  Future<List<ImpactCandidate>?> _analyzeWithModelOrNull(
+    SwingFrameSource frameSource,
+    SwingVideoInfo videoInfo,
+    SoundAnalysis sound,
+    AutoTrackRun run,
+  ) async {
+    final BallModelRuntime? runtime = ballModelRuntime;
+    if (runtime == null) return null;
+    try {
+      return await run.timeStage(
+        'model',
+        () => BallModelStage.analyze(
+          frameSource: frameSource,
+          videoInfo: videoInfo,
+          sound: sound,
+          run: run,
+          chunkTimeout: chunkTimeout,
+          runtime: runtime,
+        ),
+      );
+    } on AutoTrackCancelledException {
+      rethrow;
+    } catch (error) {
+      AppLogger.warning(
+        autoTrackAnalyzeLogTag,
+        'model path failed > rule fallback',
+        error: error,
+      );
+      return null;
+    }
+  }
+
+  /// 규칙 방식: 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색으로 대체
+  Future<List<ImpactCandidate>> _analyzeByRules({
+    required SwingFrameSource frameSource,
+    required SwingVideoInfo videoInfo,
+    required AnalysisSettings settings,
+    required SoundAnalysis sound,
+    required AutoTrackRun run,
+    required AnalysisDiagnosticsRecorder diagnostics,
+  }) async {
+    final List<ImpactCandidate> footCandidates = await FootRegionStage.analyze(
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      settings: settings,
+      sound: sound,
+      run: run,
+      diagnostics: diagnostics,
+      chunkTimeout: chunkTimeout,
+    );
+    if (footCandidates.isNotEmpty) return footCandidates;
+    return _analyzeWholeFrames(
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      settings: settings,
+      sound: sound,
+      run: run,
+      diagnostics: diagnostics,
+    );
   }
 
   /// 영상 정보 읽기 (프레임 0장이면 실패)

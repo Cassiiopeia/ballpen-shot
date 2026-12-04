@@ -4,11 +4,13 @@ import 'dart:typed_data';
 
 import 'package:ballpen_shot/features/auto_track/data/region_plane_converter.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/foot_roi_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 
 /// 개발 컴퓨터의 ffmpeg로 영상 파일을 읽는 시험용 소스
@@ -16,7 +18,7 @@ import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 /// 폰 재현 옵션: JPEG 왕복(isJpegRoundTrip), 프레임 번호 밀림(frameOffset)
 /// 오디오 조건 실험(audioCondition): original 원본, none 트랙 없음, silent 무음 트랙, weak 약화(-30dB, 100Hz 고역 통과)
 class FfmpegSwingSource
-    implements SwingFrameSource, SwingAudioSource, SwingRegionSource {
+    implements SwingFrameSource, SwingAudioSource, SwingColorRegionSource {
   FfmpegSwingSource(
     this.videoPath, {
     required this.framesPerSecond,
@@ -210,6 +212,68 @@ class FfmpegSwingSource
     SwingVideoInfo videoInfo,
     PixelRegion region,
   ) async {
+    final Uint8List bytes = await _decodeRegionRgb(
+      frameIndices,
+      videoInfo,
+      region,
+    );
+    final int frameBytes = region.width * region.height * 3;
+    return <RegionFrame>[
+      for (int position = 0; position < bytes.length ~/ frameBytes; position++)
+        RegionPlaneConverter.cut(
+          pixels: Uint8List.sublistView(
+            bytes,
+            position * frameBytes,
+            (position + 1) * frameBytes,
+          ),
+          imageWidth: region.width,
+          bytesPerPixel: 3,
+          region: PixelRegion(
+            left: 0,
+            top: 0,
+            width: region.width,
+            height: region.height,
+          ),
+          timeSeconds: frameIndices[position] / videoInfo.framesPerSecond,
+        ),
+    ];
+  }
+
+  /// 학습 모델 입력: 영역 RGB (왼쪽 위 = 영역 위치)
+  @override
+  Future<List<RgbPlane>> readColorRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) async {
+    final Uint8List bytes = await _decodeRegionRgb(
+      frameIndices,
+      videoInfo,
+      region,
+    );
+    final int frameBytes = region.width * region.height * 3;
+    return <RgbPlane>[
+      for (int position = 0; position < bytes.length ~/ frameBytes; position++)
+        RgbPlane(
+          width: region.width,
+          height: region.height,
+          rgb: Uint8List.sublistView(
+            bytes,
+            position * frameBytes,
+            (position + 1) * frameBytes,
+          ),
+          left: region.left,
+          top: region.top,
+        ),
+    ];
+  }
+
+  /// 프레임 번호(일정 간격) > 원본 크기로 맞춘 화면에서 영역만 RGB24
+  Future<Uint8List> _decodeRegionRgb(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) async {
     final _ProbeResult probe = await _probe(videoPath);
     final SourceSize size = await readSourceSize();
     double toSeconds(num frame) =>
@@ -242,27 +306,7 @@ class FfmpegSwingSource
       'rawvideo',
       '-',
     ], stdoutEncoding: null);
-    final Uint8List bytes = Uint8List.fromList(decoded.stdout as List<int>);
-    final int frameBytes = region.width * region.height * 3;
-    return <RegionFrame>[
-      for (int position = 0; position < bytes.length ~/ frameBytes; position++)
-        RegionPlaneConverter.cut(
-          pixels: Uint8List.sublistView(
-            bytes,
-            position * frameBytes,
-            (position + 1) * frameBytes,
-          ),
-          imageWidth: region.width,
-          bytesPerPixel: 3,
-          region: PixelRegion(
-            left: 0,
-            top: 0,
-            width: region.width,
-            height: region.height,
-          ),
-          timeSeconds: frameIndices[position] / videoInfo.framesPerSecond,
-        ),
-    ];
+    return Uint8List.fromList(decoded.stdout as List<int>);
   }
 
   @override
