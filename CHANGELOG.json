@@ -1,14 +1,40 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-03T22:32:40Z",
-    "currentVersion": "0.24.0",
+    "lastUpdated": "2026-12-04T12:09:25Z",
+    "currentVersion": "0.25.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 14
+    "totalReleases": 15
   },
   "releases": [
+    {
+      "version": "0.25.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-04",
+      "pr_number": 150,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **새 기능**\n  * 학습한 공 감지 모델 시제품 추가 (테스트 빌드에서만 켜짐)\n\n* **기타**\n  * iOS 16 이상에서 설치 가능\n  * 모델 포함으로 앱 다운로드 크기 약 10~11MB 증가",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "학습한 공 감지 모델 시제품 추가 (테스트 빌드에서만 켜짐)"
+          ]
+        },
+        "기타": {
+          "title": "기타",
+          "items": [
+            "iOS 16 이상에서 설치 가능",
+            "모델 포함으로 앱 다운로드 크기 약 10~11MB 증가"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.24.0",
       "project_type": "flutter",
