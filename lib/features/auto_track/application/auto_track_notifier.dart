@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -44,6 +45,7 @@ AutoTrackService createDefaultAutoTrackService(Ref ref) => AutoTrackService(
   ballModelRuntime: ref.watch(isBallModelEnabledProvider)
       ? OnnxBallModelRuntime.shared
       : null,
+  accuracyMode: ref.watch(analysisAccuracyModeProvider),
 );
 
 final autoTrackServiceProvider = Provider<AutoTrackService>(

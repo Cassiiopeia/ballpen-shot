@@ -9,8 +9,9 @@ import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 
 /// 학습 모델 경로의 읽기: 저해상도 회색(카메라 보정)과 원본 컬러 영역, 묶음마다 취소 확인과 시간 제한
+/// 요청은 한 번에 하나씩 차례로 (미리 읽기가 겹쳐도 디코더를 다투지 않게)
 class BallModelReader {
-  const BallModelReader({
+  BallModelReader({
     required this.frameSource,
     required this.colorSource,
     required this.videoInfo,
@@ -32,6 +33,8 @@ class BallModelReader {
   final SourceSize sourceSize;
   final AutoTrackRun run;
   final Duration chunkTimeout;
+  // 마지막 요청이 끝나는 시점 (다음 요청은 그 뒤에 시작)
+  Future<void> _previousRead = Future<void>.value();
 
   int get lastFrame => videoInfo.totalFrameCount - 1;
 
@@ -62,15 +65,22 @@ class BallModelReader {
         colorSource.readColorRegionFrames(chunk, videoInfo, region),
   );
 
-  /// 묶음 단위 읽기 (묶음마다 시간 제한, 프레임 수가 다르면 실패, 읽기 시간은 modelRead 에 누적)
+  /// 묶음 단위 읽기 (앞 요청 뒤 시작, 묶음마다 시간 제한, 프레임 수가 다르면 실패, 읽기 시간은 modelRead 에 누적)
   Future<List<T>> _readChunks<T>(
     List<int> frameIndices,
     int chunkFrames,
     Future<List<T>> Function(List<int> chunk) read,
-  ) => run.timeStage(
-    'modelRead',
-    () => _readChunksUntimed(frameIndices, chunkFrames, read),
-  );
+  ) {
+    final Future<List<T>> frames = _previousRead.then(
+      (_) => run.timeStage(
+        'modelRead',
+        () => _readChunksUntimed(frameIndices, chunkFrames, read),
+      ),
+    );
+    // 실패한 요청도 끝난 것으로 보고 다음 요청 진행 (실패는 요청한 쪽에 전달)
+    _previousRead = frames.then<void>((_) {}, onError: (Object _) {});
+    return frames;
+  }
 
   Future<List<T>> _readChunksUntimed<T>(
     List<int> frameIndices,

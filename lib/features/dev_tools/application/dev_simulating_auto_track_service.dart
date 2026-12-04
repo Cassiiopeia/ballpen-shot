@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
@@ -30,6 +31,9 @@ class DevSimulatingAutoTrackService implements AutoTrackService {
 
   @override
   BallModelRuntime? get ballModelRuntime => _inner.ballModelRuntime;
+
+  @override
+  AnalysisAccuracyMode get accuracyMode => _inner.accuracyMode;
 
   @override
   Future<AutoTrackResult> analyze({

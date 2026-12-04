@@ -12,10 +12,11 @@ import 'package:ballpen_shot/features/auto_track/domain/address_band_planner.dar
 import 'package:ballpen_shot/features/auto_track/domain/address_crop_planner.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_shot_decider.dart';
-import 'package:ballpen_shot/features/auto_track/domain/ball_persist_judge.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_chain_summary.dart';
 import 'package:ballpen_shot/features/auto_track/domain/heatmap_plane.dart';
 import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/plane_transform.dart';
+import 'package:ballpen_shot/features/auto_track/domain/rest_ball_persistence.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,6 +49,9 @@ class _ColorFailingSource extends SyntheticSwingSource
 /// 소리 점수만 주는 모델 실행기 (히트맵 요청은 오지 않아야 함)
 class _SoundOnlyRuntime implements BallModelRuntime {
   @override
+  String get threadSettingLabel => 'sound only';
+
+  @override
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,
     Float32List frames, {
@@ -59,22 +63,29 @@ class _SoundOnlyRuntime implements BallModelRuntime {
   Future<double> scoreImpactSound(Float32List logMel) async => 0.9;
 }
 
+// 비행 요약: 점 수만 다르게 (위로 거리·봉우리 평균은 후보 필터 통과 값)
 BallModelEvent _event(int frame, double sound, int flightPoints) =>
     BallModelEvent(
       departureFrame: frame,
       restScore: 0.9,
       soundScore: sound,
-      flightPointCount: flightPoints,
+      flight: FlightChainSummary(
+        pointCount: flightPoints,
+        risePixels: 100,
+        meanPeak: 0.6,
+      ),
     );
 
 /// 확인 행 (학습 모델 경로 표 ball_model_path_test.dart 에서 함께 실행, 시험 수 예산 #109)
 TestRows ballModelDecisionRows() {
   return <String, FutureOr<void> Function()>{
-    '판정 D: R+소리 확정(같은 스윙은 비행 있는 쪽 1개), R+비행 후보, R만 버림': () {
+    '판정 D: R+소리 확정(같은 스윙은 비행 있는 쪽 1개), R+비행 필터 통과 후보, 나머지 버림': () {
       final BallModelEvent sound = _event(100, 0.9, 0);
       final BallModelEvent sameSwing = _event(110, 0.6, 20);
       final BallModelEvent flightOnly = _event(300, 0.1, 12);
       final BallModelEvent restOnly = _event(500, 0.2, 1);
+      // 비행 3~7점: 비행 있음이지만 후보 필터(8점) 미달
+      final BallModelEvent shortFlight = _event(700, 0.1, 5);
       final BallModelEvent flightNearConfirmed = _event(104, 0.2, 30);
       final Map<BallModelEvent, BallModelVerdict> verdicts =
           BallModelShotDecider.decide(<BallModelEvent>[
@@ -83,42 +94,50 @@ TestRows ballModelDecisionRows() {
             sameSwing,
             sound,
             flightNearConfirmed,
+            shortFlight,
           ]);
       expect(verdicts[sameSwing], BallModelVerdict.confirmed);
       expect(verdicts[sound], BallModelVerdict.rejected);
       expect(verdicts[flightOnly], BallModelVerdict.possible);
       expect(verdicts[restOnly], BallModelVerdict.rejected);
       expect(verdicts[flightNearConfirmed], BallModelVerdict.rejected);
+      expect(verdicts[shortFlight], BallModelVerdict.rejected);
     },
-    '잔존 확인: 같은 자리 연속 2표본이면 남은 공, 끊기거나 움직이면 아님': () {
-      const PixelPoint spot = (x: 500, y: 1500);
-      final List<HeatmapPeak> peaks = <HeatmapPeak>[
-        const HeatmapPeak(x: 560, y: 1500, probability: 0.9),
-        const HeatmapPeak(x: 510, y: 1505, probability: 0.5),
-      ];
-      expect(BallPersistJudge.findNearestPeak(peaks, spot), (x: 510, y: 1505));
-      expect(
-        BallPersistJudge.findNearestPeak(<HeatmapPeak>[peaks.first], spot),
-        isNull,
-      );
-      expect(
-        BallPersistJudge.isBallRemaining(<PixelPoint?>[
-          null,
-          (x: 510, y: 1505),
-          (x: 512, y: 1504),
-        ]),
-        isTrue,
-      );
-      expect(
-        BallPersistJudge.isBallRemaining(<PixelPoint?>[
-          (x: 510, y: 1505),
-          null,
-          (x: 510, y: 1505),
-          (x: 525, y: 1500),
-        ]),
-        isFalse,
-      );
-    },
+    '구간·잔존 (sweep.tile_starts, sweep_eval.merge, is_rest_ball_remaining 원본 값)':
+        () {
+          expect(RestBallPersistence.sweepTileStarts(300), <int>[
+            1,
+            41,
+            81,
+            121,
+            161,
+            201,
+            241,
+          ]);
+          // 점수 같은 사건은 먼저 들어온 쪽 유지 (원본 안정 정렬)
+          final List<(int, double)> merged =
+              RestBallPersistence.mergeSweepEvents(
+                <(int, double)>[(100, 0.8), (102, 0.9), (110, 0.7), (112, 0.7)],
+                departureOf: ((int, double) event) => event.$1,
+                scoreOf: ((int, double) event) => event.$2,
+              );
+          expect(merged, <(int, double)>[(102, 0.9), (110, 0.7)]);
+          final List<RestBallSpot> rests = <RestBallSpot>[
+            (x: 510, y: 1500, startFrame: 170),
+            (x: 600, y: 1500, startFrame: 130),
+          ];
+          bool isRemaining(double persistSeconds) =>
+              RestBallPersistence.isRestBallRemaining(
+                departureFrame: 100,
+                x: 500,
+                y: 1500,
+                rests: rests,
+                framesPerSecond: 30,
+                persistSeconds: persistSeconds,
+              );
+          expect(isRemaining(20), isTrue);
+          expect(isRemaining(2), isFalse);
+        },
     '크롭 계획: 가까운 봉우리는 한 크롭, 위치·크기 8의 배수, 안쪽은 띠 안': () {
       final List<ModelCrop> crops = AddressCropPlanner.planCrops(
         <HeatmapPeak>[

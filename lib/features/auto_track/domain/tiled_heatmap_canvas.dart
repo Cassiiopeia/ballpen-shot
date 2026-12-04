@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'ball_flight_tracker.dart';
 import 'heatmap_plane.dart';
 
-/// 비행 추적용 히트맵: 프레임마다 64px 타일 단위로 필요한 곳만 추론해 드문드문 저장 (원본 m5_flight_tiles.TiledPeaks)
-/// 빠진 타일 외곽 + 여유 48px 상자 1회 추론 > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
+/// 비행 추적용 히트맵: 프레임마다 256px 타일 단위로 필요한 곳만 추론해 드문드문 저장 (원본 m5_flight_tiles.TiledPeaks, 크기는 m5_flight2 tile256)
+/// 빠진 타일 외곽 + 여유 40px 상자 1회 추론 > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
 class TiledHeatmapCanvas implements FlightPeakSource {
   TiledHeatmapCanvas({
     required int regionWidth,
@@ -19,10 +19,10 @@ class TiledHeatmapCanvas implements FlightPeakSource {
            frameNumbers[position]: position,
        };
 
-  // 타일 한 변 (px, 8 배수)
-  static const int tileSize = 64;
-  // 타일 계산 여유 (px, 8 배수, 모델 수용 영역 반경보다 큼)
-  static const int haloPixels = 48;
+  // 타일 한 변 (px, 8 배수, m5_flight2.TILE_CORE_PIXELS)
+  static const int tileSize = 256;
+  // 타일 계산 여유 (px, 8 배수, flight2_cost 문맥 32 + 8)
+  static const int haloPixels = 40;
   // 추론 상자 크기 단위 (px, 입력 모양 종류 줄이기)
   static const int shapeUnit = 64;
   // 모델 전체 보폭 (영역 크기를 이 배수로 내림)
@@ -48,7 +48,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   int get columnCount => (width + tileSize - 1) ~/ tileSize;
   // 프레임 번호 > 영상 안 순번 (앞뒤 프레임 필요: 첫·끝 순번은 추론 불가)
   final Map<int, int> _positionByFrame;
-  // 프레임 > (타일 순번 = 행 x 열 수 + 열) > 64x64 타일
+  // 프레임 > (타일 순번 = 행 x 열 수 + 열) > 타일 (한 변 tileSize)
   final Map<int, Map<int, Float32List>> _tilesByFrame =
       <int, Map<int, Float32List>>{};
 

@@ -79,10 +79,19 @@ class BallFlightTrackerSettings {
   final double dampMinimumRatio;
   final double dampMaximumRatio;
 
-  // M5 기본: flight_track (= flight2 BASE), tau 0.15, max_miss 4
+  // M5 1차 설정: flight_track (= flight2 BASE), tau 0.15, max_miss 4 (골든 대조용)
   static const BallFlightTrackerSettings m5Default = BallFlightTrackerSettings(
     seedThreshold: 0.15,
     maximumMissFrames: 4,
+  );
+
+  // M5 동결 비행 (m5_flight_config.json fv3_m12_tile256 settings "0.15" = [τ 0.15, 놓침 8, 연장 1.0], m5_config decision.flight_tau)
+  static const BallFlightTrackerSettings m5Frozen = BallFlightTrackerSettings(
+    seedThreshold: 0.15,
+    maximumMissFrames: 8,
+    predictor: FlightPredictorKind.quadraticAndDamped,
+    isStallByFrames: true,
+    stallLookback: 12,
   );
 
   // m12: s12f (정지 차단 12프레임 기준) + 감쇠 등속 가설, tau 0.1, max_miss 8

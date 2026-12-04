@@ -1,30 +1,30 @@
 import 'ball_model_settings.dart';
+import 'flight_chain_summary.dart';
 
-/// 공 사건 하나의 신호: 이탈 프레임, 정지 공(기준 좌표 원본 px), 정지 점수, 소리 점수, 비행 점 수
+/// 공 사건 하나의 신호: 이탈 프레임, 정지 점수, 소리 점수(이탈 시각을 덮는 타구음 후보 최고), 비행 연쇄 요약
 /// 잔존 확인을 통과한 사건만 들어옴 (R)
 class BallModelEvent {
   const BallModelEvent({
     required this.departureFrame,
     required this.restScore,
     required this.soundScore,
-    required this.flightPointCount,
+    required this.flight,
   });
 
   final int departureFrame;
   final double restScore;
   final double soundScore;
-  final int flightPointCount;
+  final FlightChainSummary flight;
 
   bool get hasSound => soundScore >= BallModelSettings.soundConfirmScore;
-  bool get hasFlight =>
-      flightPointCount >= BallModelSettings.minimumFlightPoints;
+  bool get hasFlight => flight.hasFlight;
 }
 
 /// 판정 3단: confirmed 자동 확정, possible 사용자 선택 후보, rejected 버림
 enum BallModelVerdict { confirmed, possible, rejected }
 
-/// 규칙 D 판정 (m5_common.decide_video, 비행만으로 확정하지 않음): R + 소리 > 확정 / R + 비행(소리 없음) > 후보 / R만 > 버림
-/// 순위 (소리, 비행, 소리 점수, 정지 점수) 순, 같은 스윙(15프레임) 안에서는 확정 1개, 후보는 확정 근처면 버림
+/// 규칙 D 판정 (m5_common.decide_video, 비행만으로 확정하지 않음): R + 소리 > 확정 / R + 비행 필터 통과(소리 없음) > 후보 / 나머지 버림
+/// 순위 (소리, 비행, 소리 점수, 정지 점수) 순, 같은 스윙(15프레임) 안에서는 확정 1개, 후보는 확정·다른 후보 근처면 버림
 abstract final class BallModelShotDecider {
   static Map<BallModelEvent, BallModelVerdict> decide(
     List<BallModelEvent> events,
@@ -48,10 +48,10 @@ abstract final class BallModelShotDecider {
     for (final BallModelEvent event in confirmed) {
       verdicts[event] = BallModelVerdict.confirmed;
     }
-    // 후보: 비행 근거가 있고 확정·이미 고른 후보와 다른 스윙
+    // 후보: 비행 연쇄가 후보 필터 통과 + 확정·이미 고른 후보와 다른 스윙
     final List<BallModelEvent> possible = <BallModelEvent>[];
     for (final BallModelEvent event in unconfirmed) {
-      if (event.hasFlight &&
+      if (event.flight.isCandidateFlight &&
           _isApartFromAll(event, confirmed) &&
           _isApartFromAll(event, possible)) {
         possible.add(event);

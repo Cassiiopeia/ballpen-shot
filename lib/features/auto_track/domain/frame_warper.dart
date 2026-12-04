@@ -22,29 +22,37 @@ abstract final class FrameWarper {
   }) {
     final Uint8List pixels = Uint8List(width * height);
     final Uint8List from = source.pixels;
-    final List<double> m = transform.matrix;
     final Uint8List outside = Uint8List(width * height);
+    // 행렬 값·행마다 같은 곱은 반복 밖에서 한 번 (식과 연산 순서는 그대로: 결과 비트 동일)
+    final List<double> m = transform.matrix;
+    final double m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4];
+    final double m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
+    final int sourceWidth = source.width;
+    final int lastU = source.width - 1, lastV = source.height - 1;
     int outsideCount = 0;
     for (int row = 0; row < height; row++) {
       final double y = (top + row).toDouble();
+      final double m1y = m1 * y, m4y = m4 * y, m7y = m7 * y;
+      final int rowStart = row * width;
       for (int column = 0; column < width; column++) {
         final double x = (left + column).toDouble();
-        final double w = m[6] * x + m[7] * y + m[8];
-        final double u = (m[0] * x + m[1] * y + m[2]) / w;
-        final double v = (m[3] * x + m[4] * y + m[5]) / w;
-        if (u < 0 || v < 0 || u >= source.width - 1 || v >= source.height - 1) {
-          outside[row * width + column] = 1;
+        final double w = m6 * x + m7y + m8;
+        final double u = (m0 * x + m1y + m2) / w;
+        final double v = (m3 * x + m4y + m5) / w;
+        if (u < 0 || v < 0 || u >= lastU || v >= lastV) {
+          outside[rowStart + column] = 1;
           outsideCount++;
           continue;
         }
         final int wholeU = u.floor(), wholeV = v.floor();
         final double partU = u - wholeU, partV = v - wholeV;
-        final int index = wholeV * source.width + wholeU;
-        pixels[row * width + column] =
-            (from[index] * (1 - partU) * (1 - partV) +
-                    from[index + 1] * partU * (1 - partV) +
-                    from[index + source.width] * (1 - partU) * partV +
-                    from[index + source.width + 1] * partU * partV)
+        final double restU = 1 - partU, restV = 1 - partV;
+        final int index = wholeV * sourceWidth + wholeU;
+        pixels[rowStart + column] =
+            (from[index] * restU * restV +
+                    from[index + 1] * partU * restV +
+                    from[index + sourceWidth] * restU * partV +
+                    from[index + sourceWidth + 1] * partU * partV)
                 .round();
       }
     }

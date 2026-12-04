@@ -1,4 +1,5 @@
-/// 학습 모델 경로 값 모음 (#148, 원본: F/model_b_heatmap M5 규칙 D 최고 정확도 설정)
+/// 학습 모델 경로 값 모음 (#148). 판정 값의 단일 원본: F/model_b_heatmap/m5_config.json (m5_best_v2, status frozen)
+/// 아래 상수 주석의 `m5_config` 경로가 그 파일 키 (레포 밖 파일이라 시험에서 읽지 않음, 바꿀 때 함께 대조)
 /// 길이 단위 원본 px (1080x1920 기준), 프레임 수는 영상 원래 fps 기준
 abstract final class BallModelSettings {
   // 후보 창: 타구음 후보 시각 기준 앞·뒤 (초), 첫 프레임 하한 (common.py)
@@ -12,28 +13,36 @@ abstract final class BallModelSettings {
   static const int addressDownscale = 2;
   static const int bandUnitPixels = 16;
 
-  // 정지 공·이탈 문턱 (소리 모드 τ_rest, τ_gone), 재등장 확인 프레임 수 (m5_common)
+  // 정지 공·이탈 문턱 소리 모드 τ_rest, τ_gone (m5_config address.s3.sound_mode_taus), 재등장 확인 프레임 수 (address.s3.return_frames)
   static const double restThreshold = 0.4;
   static const double goneThreshold = 0.05;
   static const int returnFrames = 20;
+  // 정지 공·이탈 문턱 소리 없는 모드 τ_rest, τ_gone (m5_config decision.silent_taus, 최고 정확도 구간 사건만)
+  static const double silentRestThreshold = 0.7;
+  static const double silentGoneThreshold = 0.03;
   // 이탈 허용 범위: 타구음 후보 기준 앞·뒤 (초) (s3.candidate_range)
   static const double departureBeforeSeconds = 0.2;
   static const double departureAfterSeconds = 0.3;
 
-  // 자동 확정 소리 점수 하한 (규칙 D a)
+  // 자동 확정 소리 점수 하한 (규칙 D a, m5_config decision.sound_threshold = fast_mode.sound_threshold)
   static const double soundConfirmScore = 0.5;
-  // 같은 스윙으로 보는 이탈 프레임 차
+  // 같은 스윙으로 보는 이탈 프레임 차 (m5_config decision.same_swing_frames)
   static const int sameSwingFrames = 15;
 
-  // 잔존 확인: 이탈 뒤 보는 시간 (초), 같은 자리로 보는 거리 (원본 px)
+  // 잔존 확인: 이탈 뒤 보는 시간 (초) 최고 정확도 (m5_config address.s3.persist_seconds) / 빠르게 (fast_mode.persist_seconds)
   static const double persistSeconds = 20;
+  static const double fastPersistSeconds = 2;
+  // 잔존 확인 같은 자리 거리 (원본 px, m5_config address.s3.persist_pixels)
   static const double persistPixels = 30;
-  // 잔존 확인 근사: 표본 간격 (초), 연속으로 정지 공이 보여야 하는 표본 수, 표본 사이 위치 변동 상한 (원본 px)
-  static const double persistSampleSeconds = 1.0;
-  static const int persistConsecutiveSamples = 2;
-  static const double persistStillPixels = 4;
-  // 잔존 확인 크롭 반 변 (모델 px, 8의 배수): 30px 반경 + 모델 문맥 여백
-  static const int persistCropHalfModelPixels = 64;
+  // 빠르게 잔존 확인 크롭 안쪽 반 변 (모델 px): 30px 반경 + 정지 공 흔들림 여유
+  static const int persistCropCoreHalfModelPixels = 20;
+
+  // 영상 전체 구간: 구간 길이·간격 (프레임, m5_config address.sweep.tile), 같은 사건으로 합치는 이탈 차 (sweep_eval.merge ±3)
+  static const int sweepTileFrames = 76;
+  static const int sweepTileStepFrames = 40;
+  static const int sweepMergeFrames = 3;
+  // 구간 이탈 허용 끝 = 구간 끝 - 재등장 확인 여유 (sweep_eval.tile_allowed, 마지막 구간은 끝까지)
+  static const int sweepTailFrames = 20;
 
   // 거친 탐색: 정지 공 후보를 찾는 프레임 간격, 후보를 한 크롭으로 묶는 거리 (모델 px)
   static const int coarseFrameStride = 5;
@@ -45,7 +54,7 @@ abstract final class BallModelSettings {
   // 모델 입력 위치·크기 단위 (전체 보폭)
   static const int modelStridePixels = 8;
 
-  // 비행 추적: 이탈 뒤 추적 끝·앞 저장 프레임 수, 기준 프레임 = 이탈 + 이 값 (m5_flight_config.json)
+  // 비행 추적: 이탈 뒤 추적 끝·앞 저장 프레임 수, 기준 프레임 = 이탈 + 이 값 (m5_flight_config.json, 버전 fv3_m12_tile256)
   static const int flightHorizonFrames = 75;
   static const int flightPreFrames = 3;
   static const int flightReferenceOffset = -2;
@@ -54,8 +63,13 @@ abstract final class BallModelSettings {
   static const double flightRegionRight = 560;
   static const double flightRegionTop = -1600;
   static const double flightRegionBottom = 200;
-  // 화면에 그릴 수 있는 최소 비행 점 수 (설계 S3)
+  // 화면에 그릴 수 있는 최소 비행 점 수 (설계 S3, 판정 우선순위 '비행 3점 이상')
   static const int minimumFlightPoints = 3;
+
+  // 후보 노출 필터 (m5_config candidates): 비행 점 수, 첫 점보다 위로 간 거리 (원본 px), 봉우리 평균
+  static const int candidateMinimumFlightPoints = 8;
+  static const double candidateMinimumRisePixels = 40;
+  static const double candidateMinimumMeanPeak = 0.4;
 
   // 결과 신뢰도: 확정 기본값 + 소리 가산, 후보(사용자 선택)
   static const double confirmedConfidence = 0.7;

@@ -21,12 +21,23 @@ class FileAppPreferenceStore implements AppPreferenceStore {
   }
 
   @override
-  Future<void> writeBool(
-    String preferenceKey, {
-    required bool isEnabled,
-  }) async {
+  Future<void> writeBool(String preferenceKey, {required bool isEnabled}) =>
+      _writeValue(preferenceKey, isEnabled);
+
+  @override
+  Future<String?> readString(String preferenceKey) async {
+    final Object? storedPreference = (await _readAll())[preferenceKey];
+    return storedPreference is String ? storedPreference : null;
+  }
+
+  @override
+  Future<void> writeString(String preferenceKey, String preferenceValue) =>
+      _writeValue(preferenceKey, preferenceValue);
+
+  /// 키 하나 쓰기: 전체 읽기 > 값 교체 > 파일 교체
+  Future<void> _writeValue(String preferenceKey, Object preferenceValue) async {
     final Map<String, Object?> preferences = await _readAll()
-      ..[preferenceKey] = isEnabled;
+      ..[preferenceKey] = preferenceValue;
     await AtomicFileWriter.replaceString(
       await _resolveFile(),
       jsonEncode(preferences),
