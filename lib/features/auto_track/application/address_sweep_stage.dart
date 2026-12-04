@@ -2,8 +2,10 @@ import 'package:ballpen_shot/features/auto_track/application/address_model_stage
 import 'package:ballpen_shot/features/auto_track/application/address_window_preparer.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
+import 'package:ballpen_shot/features/auto_track/application/ball_model_shot.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
+import 'package:ballpen_shot/features/auto_track/domain/model_input_change_gate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_event_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_persistence.dart';
 
@@ -29,10 +31,15 @@ abstract final class AddressSweepStage {
     ),
   ];
 
+  static final int _tileWorkUnits = BallModelShots.addressWorkUnits(
+    BallModelSettings.sweepTileFrames,
+  );
+
   static Future<SweepResult> scan(
     BallModelReader reader,
     BallModelRuntime runtime, {
     required double Function(int departureFrame) soundSupportOf,
+    required List<double> soundSeconds,
     required double progressStart,
     required double progressEnd,
   }) async {
@@ -49,9 +56,14 @@ abstract final class AddressSweepStage {
       for (final (double, double) _ in _thresholdSets) <RestBallSpot>[],
     ];
     for (final (int tile, int start) in starts.indexed) {
-      reader.run.report(
+      BallModelShots.beginNthWork(
+        reader.run,
         AutoTrackStage.findingBall,
-        progressStart + (progressEnd - progressStart) * tile / starts.length,
+        start: progressStart,
+        end: progressEnd,
+        done: tile,
+        count: starts.length,
+        plannedUnits: _tileWorkUnits,
       );
       // 다음 구간 지면 보정을 미리 시작 (지금 구간 읽기·추론과 겹침)
       if (tile + 1 < starts.length) {
@@ -72,10 +84,37 @@ abstract final class AddressSweepStage {
         _allowedOf(frames, tile == starts.length - 1),
       );
       if (plan == null) continue;
-      await _scanTile(reader, runtime, plan, soundSupportOf, eventsBySet, restsBySet);
+      await _scanTile(
+        reader,
+        runtime,
+        plan,
+        soundSupportOf,
+        soundSeconds,
+        eventsBySet,
+        restsBySet,
+      );
     }
-    final List<List<SweepEvent>> merged = <List<SweepEvent>>[
-      for (final (int set, List<AddressWindowEvent> events) in eventsBySet.indexed)
+    final List<List<SweepEvent>> merged = _mergeEvents(
+      reader,
+      eventsBySet,
+      restsBySet,
+    );
+    return (
+      soundModeEvents: merged[0],
+      silentModeEvents: merged[1],
+      soundModeRests: restsBySet[0],
+    );
+  }
+
+  /// 문턱 세트별 영상 전체 사건 합치기(±3) > 잔존 확인(20초, 같은 세트 정지 공)
+  static List<List<SweepEvent>> _mergeEvents(
+    BallModelReader reader,
+    List<List<AddressWindowEvent>> eventsBySet,
+    List<List<RestBallSpot>> restsBySet,
+  ) {
+    return <List<SweepEvent>>[
+      for (final (int set, List<AddressWindowEvent> events)
+          in eventsBySet.indexed)
         <SweepEvent>[
           for (final AddressWindowEvent event
               in RestBallPersistence.mergeSweepEvents<AddressWindowEvent>(
@@ -97,19 +136,15 @@ abstract final class AddressSweepStage {
             ),
         ],
     ];
-    return (
-      soundModeEvents: merged[0],
-      silentModeEvents: merged[1],
-      soundModeRests: restsBySet[0],
-    );
   }
 
-  /// 구간 하나: 크롭 히트맵 > 문턱 세트마다 정지 공(원본 좌표·시작 프레임) + 허용 범위 사건
+  /// 구간 하나: 크롭 히트맵(타구음 창 밖은 변화 감지 게이트) > 문턱 세트마다 정지 공(원본 좌표·시작 프레임) + 허용 범위 사건
   static Future<void> _scanTile(
     BallModelReader reader,
     BallModelRuntime runtime,
     AddressWindowPlan plan,
     double Function(int departureFrame) soundSupportOf,
+    List<double> soundSeconds,
     List<List<AddressWindowEvent>> eventsBySet,
     List<List<RestBallSpot>> restsBySet,
   ) async {
@@ -121,6 +156,12 @@ abstract final class AddressSweepStage {
           frames: plan.frames,
           transforms: plan.transforms,
           lastCoarsePosition: plan.frames.length - 2,
+          isReuseAllowedAt: (int position) =>
+              ModelInputChangeGate.isReuseAllowedFrame(
+                plan.frames[position],
+                soundSeconds,
+                reader.videoInfo.framesPerSecond,
+              ),
         );
     for (final AddressCropHeatmaps crop in crops) {
       for (final (int set, (double, double) thresholds)
@@ -167,11 +208,17 @@ abstract final class AddressSweepStage {
   static List<int> _tileFrames(BallModelReader reader, int start) {
     final int last = start + BallModelSettings.sweepTileFrames - 1;
     return <int>[
-      for (int frame = start; frame <= last && frame <= reader.lastFrame; frame++)
+      for (
+        int frame = start;
+        frame <= last && frame <= reader.lastFrame;
+        frame++
+      )
         frame,
     ];
   }
 
-  static ({int first, int last}) _allowedOf(List<int> frames, bool isLastTile) =>
-      RestBallPersistence.sweepTileAllowed(frames, isLastTile: isLastTile);
+  static ({int first, int last}) _allowedOf(
+    List<int> frames,
+    bool isLastTile,
+  ) => RestBallPersistence.sweepTileAllowed(frames, isLastTile: isLastTile);
 }

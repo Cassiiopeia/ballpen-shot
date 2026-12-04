@@ -50,6 +50,8 @@ class BallFlightFrameSource implements FlightPeakSource {
 
   // 읽기 영역에 더하는 카메라 이동 여유 (원본 px)
   static const int readMarginPixels = 32;
+  // 묶음을 읽을 때 소스에 미리 알리는 뒤 프레임 수 (추적이 일찍 끝나면 이만큼까지 헛읽음)
+  static const int planAheadFrames = 12;
 
   final BallModelReader reader;
   final BallModelRuntime runtime;
@@ -130,8 +132,7 @@ class BallFlightFrameSource implements FlightPeakSource {
     while (_nextReadPosition < frames.length &&
         frames[_nextReadPosition] <= frame) {
       final _FlightChunkOutput output =
-          await (_prefetchedChunk ??
-              _prepareChunk(_chunkAt(_nextReadPosition)));
+          await (_prefetchedChunk ?? _prepareChunk(_nextReadPosition));
       _prefetchedChunk = null;
       _registration = output.registration;
       _transformByFrame.addAll(output.transforms);
@@ -142,7 +143,7 @@ class BallFlightFrameSource implements FlightPeakSource {
     }
     if (_prefetchedChunk == null && _nextReadPosition < frames.length) {
       final Future<_FlightChunkOutput> prefetched = _prepareChunk(
-        _chunkAt(_nextReadPosition),
+        _nextReadPosition,
       );
       // 추적이 먼저 끝나 기다리지 않는 묶음의 실패는 버림 (기다리면 그대로 전달)
       unawaited(prefetched.then<void>((_) {}, onError: (Object _) {}));
@@ -150,20 +151,26 @@ class BallFlightFrameSource implements FlightPeakSource {
     }
   }
 
-  List<int> _chunkAt(int position) => frames.sublist(
-    position,
-    math.min(position + BallModelReader.colorChunkFrames, frames.length),
-  );
-
-  /// 묶음 읽기 > 별도 isolate 정합·정렬 (정합 상태는 직전 묶음 결과)
-  Future<_FlightChunkOutput> _prepareChunk(List<int> chunk) async =>
-      compute(_registerAndWarp, (
-        registration: _registration,
-        frames: chunk,
-        sources: await reader.readColorFrames(chunk, _readArea),
-        box: box,
-        readArea: _readArea,
-      ));
+  /// position 부터 묶음 읽기(뒤 프레임 예고) > 별도 isolate 정합·정렬 (정합 상태는 직전 묶음 결과)
+  Future<_FlightChunkOutput> _prepareChunk(int position) async {
+    final List<int> chunk = frames.sublist(
+      position,
+      math.min(position + BallModelReader.colorChunkFrames, frames.length),
+    );
+    reader.planColorFrames(
+      frames.sublist(
+        position,
+        math.min(position + planAheadFrames, frames.length),
+      ),
+    );
+    return compute(_registerAndWarp, (
+      registration: _registration,
+      frames: chunk,
+      sources: await reader.readColorFrames(chunk, _readArea),
+      box: box,
+      readArea: _readArea,
+    ));
+  }
 
   static PixelRegion _expand(PixelRegion box, BallModelReader reader) {
     const int margin = readMarginPixels;

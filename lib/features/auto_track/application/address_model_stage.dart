@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart'
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/heatmap_plane.dart';
 import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/model_input_change_gate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/plane_transform.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_event_finder.dart';
@@ -97,12 +98,14 @@ abstract final class AddressModelStage {
 
   /// 프레임·지면 보정 > 정렬 띠 > 거친 탐색(1 ~ lastCoarsePosition) > 정지 공 후보 묶음마다 크롭 전 프레임 히트맵
   /// 크롭 안쪽 값은 띠 전체 추론과 같음 (원본 영역 전체 히트맵을 필요한 곳만 계산)
+  /// isReuseAllowedAt(창 순번) 이 있으면 그 위치는 변화 감지 게이트로 직전 결과 재사용 가능 (#166)
   static Future<List<AddressCropHeatmaps>> inferCropHeatmaps(
     BallModelReader reader,
     BallModelRuntime runtime, {
     required List<int> frames,
     required List<PlaneTransform> transforms,
     required int lastCoarsePosition,
+    bool Function(int position)? isReuseAllowedAt,
   }) async {
     final PixelRegion band = AddressBandPlanner.bandOf(
       reader.sourceSize.width,
@@ -119,6 +122,7 @@ abstract final class AddressModelStage {
       chunks,
       frames.length,
       lastCoarsePosition,
+      isReuseAllowedAt,
     );
     final List<RgbPlane> halves = await chunks.all();
     final List<ModelCrop> crops = AddressCropPlanner.planCrops(
@@ -129,7 +133,12 @@ abstract final class AddressModelStage {
     return <AddressCropHeatmaps>[
       for (final ModelCrop crop in crops)
         (
-          heatmaps: await _inferCropFrames(runtime, halves, crop),
+          heatmaps: await _inferCropFrames(
+            runtime,
+            halves,
+            crop,
+            isReuseAllowedAt,
+          ),
           originX:
               (band.left + crop.innerLeft * BallModelSettings.addressDownscale)
                   .toDouble(),
@@ -148,6 +157,7 @@ abstract final class AddressModelStage {
     required List<PlaneTransform> transforms,
     required ({double x, double y}) spot,
     required int coreHalfModelPixels,
+    bool Function(int position)? isReuseAllowedAt,
   }) async {
     final PixelRegion band = AddressBandPlanner.bandOf(
       reader.sourceSize.width,
@@ -168,20 +178,22 @@ abstract final class AddressModelStage {
       bandHeight: halves.first.height,
     );
     return (
-      heatmaps: await _inferCropFrames(runtime, halves, crop),
+      heatmaps: await _inferCropFrames(runtime, halves, crop, isReuseAllowedAt),
       originX: (band.left + crop.innerLeft * scale).toDouble(),
       originY: (band.top + crop.innerTop * scale).toDouble(),
     );
   }
 
   /// 허용 끝까지 5프레임 간격 띠 전체 추론 > 정지 문턱 이상 봉우리 (축소 띠 px)
-  /// 필요한 묶음만 기다려 남은 묶음 정렬과 겹침
+  /// 필요한 묶음만 기다려 남은 묶음 정렬과 겹침, 게이트 허용 위치는 직전과 거의 같으면 직전 결과
   static Future<List<HeatmapPeak>> _findCoarsePeaks(
     BallModelRuntime runtime,
     AlignedBandChunks chunks,
     int frameCount,
     int lastPosition,
+    bool Function(int position)? isReuseAllowedAt,
   ) async {
+    final ModelInputChangeGate gate = ModelInputChangeGate();
     final List<HeatmapPeak> peaks = <HeatmapPeak>[];
     for (
       int position = 1;
@@ -193,17 +205,22 @@ abstract final class AddressModelStage {
           await chunks.halfAt(neighbor),
       ];
       final int width = neighbors.first.width, height = neighbors.first.height;
-      final Float32List heatmap = await runtime.predictHeatmap(
-        BallHeatmapModelKind.address,
-        ModelInputBuilder.stackCrop(
-          neighbors,
-          left: 0,
-          top: 0,
-          width: width,
-          height: height,
-        ),
-        height: height,
+      final Float32List input = ModelInputBuilder.stackCrop(
+        neighbors,
+        left: 0,
+        top: 0,
         width: width,
+        height: height,
+      );
+      final Float32List heatmap = await gate.infer(
+        input,
+        isReuseAllowed: isReuseAllowedAt?.call(position) ?? false,
+        predict: () => runtime.predictHeatmap(
+          BallHeatmapModelKind.address,
+          input,
+          height: height,
+          width: width,
+        ),
       );
       peaks.addAll(
         RestBallEventFinder.findFramePeaks(
@@ -215,25 +232,32 @@ abstract final class AddressModelStage {
     return peaks;
   }
 
-  /// 크롭 하나를 창 전 프레임 추론 > 안쪽 상자 히트맵 목록 (창 순서)
+  /// 크롭 하나를 창 전 프레임 추론 > 안쪽 상자 히트맵 목록 (창 순서, 게이트 허용 위치는 직전과 거의 같으면 직전 결과)
   static Future<List<HeatmapPlane>> _inferCropFrames(
     BallModelRuntime runtime,
     List<RgbPlane> halves,
     ModelCrop crop,
+    bool Function(int position)? isReuseAllowedAt,
   ) async {
+    final ModelInputChangeGate gate = ModelInputChangeGate();
     final List<HeatmapPlane> heatmaps = <HeatmapPlane>[];
     for (int position = 0; position < halves.length; position++) {
-      final Float32List heatmap = await runtime.predictHeatmap(
-        BallHeatmapModelKind.address,
-        ModelInputBuilder.stackCrop(
-          _neighborsOf(halves, position),
-          left: crop.left,
-          top: crop.top,
-          width: crop.width,
-          height: crop.height,
-        ),
-        height: crop.height,
+      final Float32List input = ModelInputBuilder.stackCrop(
+        _neighborsOf(halves, position),
+        left: crop.left,
+        top: crop.top,
         width: crop.width,
+        height: crop.height,
+      );
+      final Float32List heatmap = await gate.infer(
+        input,
+        isReuseAllowed: isReuseAllowedAt?.call(position) ?? false,
+        predict: () => runtime.predictHeatmap(
+          BallHeatmapModelKind.address,
+          input,
+          height: crop.height,
+          width: crop.width,
+        ),
       );
       heatmaps.add(_innerPart(heatmap, crop));
     }

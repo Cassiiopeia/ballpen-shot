@@ -21,6 +21,7 @@ class AnalysisJob {
     this.status = AnalysisJobStatus.waiting,
     this.stage = AutoTrackStage.readingSound,
     this.progress = 0,
+    this.remainingEstimate,
     this.autoTrackResult,
     this.failureReason,
     this.isResumedAfterPause = false,
@@ -36,6 +37,8 @@ class AnalysisJob {
   // 분석 중일 때의 세부 단계와 진행률(0..1)
   final AutoTrackStage stage;
   final double progress;
+  // 분석 중 남은 시간 추정 (지금까지 처리 속도 기준, 초반·분석 중이 아니면 null, #166)
+  final Duration? remainingEstimate;
   // finished일 때만 (편집기가 다시 분석하지 않고 그대로 씀)
   final AutoTrackResult? autoTrackResult;
   // failed일 때만
@@ -68,6 +71,7 @@ class AnalysisJob {
     AnalysisJobStatus? status,
     AutoTrackStage? stage,
     double? progress,
+    Duration? Function()? remainingEstimate,
     AutoTrackResult? autoTrackResult,
     FailureReason? failureReason,
     bool? isResumedAfterPause,
@@ -80,6 +84,9 @@ class AnalysisJob {
       status: status ?? this.status,
       stage: stage ?? this.stage,
       progress: progress ?? this.progress,
+      remainingEstimate: remainingEstimate != null
+          ? remainingEstimate()
+          : this.remainingEstimate,
       autoTrackResult: autoTrackResult ?? this.autoTrackResult,
       failureReason: failureReason ?? this.failureReason,
       isResumedAfterPause: isResumedAfterPause ?? this.isResumedAfterPause,

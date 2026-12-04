@@ -33,19 +33,22 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   static const String scoreOutputName = 'score';
   // log-mel 입력 모양 [1, 1, 시간 64, mel 40]
   static const List<int> logMelShape = <int>[1, 1, 64, 40];
-  // SME 지원 기기에서 입력 크기가 계속 바뀌면 메모리가 늘어나는 KleidiAI 경로 끔
+  // 세션 설정 3개: KleidiAI 끔(SME 기기에서 입력 크기가 바뀌면 메모리 증가),
+  // 스레드 바쁜 대기 끔(intra·inter: 프레임 디코드·정렬 isolate 와 코어를 다툴 때 대기 스레드가 CPU 를 잡아 추론이 수 배 느려짐, #166)
   static const Map<String, String> _sessionConfigs = <String, String>{
     'mlas.disable_kleidiai': '1',
+    'session.intra_op.allow_spinning': '0',
+    'session.inter_op.allow_spinning': '0',
   };
 
   final OnnxRuntime _onnxRuntime = OnnxRuntime();
   final Map<String, Future<OrtSession>> _sessions =
       <String, Future<OrtSession>>{};
 
-  /// 스레드 수는 지정하지 않음 (ORT 기본 = 기기 코어 수 기준)
+  /// 스레드 수는 지정하지 않음 (ORT 기본 = 기기 코어 수 기준), 바쁜 대기 끔
   @override
   String get threadSettingLabel =>
-      'ortIntraOpThreads=default processors=${Platform.numberOfProcessors}';
+      'ortIntraOpThreads=default spinning=off processors=${Platform.numberOfProcessors}';
 
   @override
   Future<Float32List> predictHeatmap(
@@ -60,18 +63,23 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     };
     final List<int> shape = <int>[1, 9, height, width];
     final Float32List sum = Float32List(height * width);
-    for (final String asset in assets) {
-      final Float32List heatmap = await _runSingle(
-        await _sessionOf(asset),
-        framesInputName,
-        frames,
-        shape,
-        heatmapOutputName,
-      );
-      // float32 누적 (원본 float32 평균과 같은 반올림)
-      for (int index = 0; index < sum.length; index++) {
-        sum[index] += heatmap[index];
+    // 입력 텐서는 한 번만 만들어 시드 3개가 같이 씀 (채널 복사 1회)
+    final OrtValue inputValue = await OrtValue.fromList(frames, shape);
+    try {
+      for (final String asset in assets) {
+        final Float32List heatmap = await _runWithInput(
+          await _sessionOf(asset),
+          framesInputName,
+          inputValue,
+          heatmapOutputName,
+        );
+        // float32 누적 (원본 float32 평균과 같은 반올림)
+        for (int index = 0; index < sum.length; index++) {
+          sum[index] += heatmap[index];
+        }
       }
+    } finally {
+      await inputValue.dispose();
     }
     for (int index = 0; index < sum.length; index++) {
       sum[index] /= assets.length;
@@ -105,7 +113,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     });
   }
 
-  /// 입력 1개 > 지정 출력 1개 float32 (입출력 텐서는 성공·실패 공통 전부 해제)
+  /// 입력 1개 > 지정 출력 1개 float32 (입력 텐서는 성공·실패 공통 해제)
   Future<Float32List> _runSingle(
     OrtSession session,
     String inputName,
@@ -114,6 +122,20 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     String outputName,
   ) async {
     final OrtValue inputValue = await OrtValue.fromList(input, shape);
+    try {
+      return await _runWithInput(session, inputName, inputValue, outputName);
+    } finally {
+      await inputValue.dispose();
+    }
+  }
+
+  /// 만들어 둔 입력 텐서 > 지정 출력 1개 float32 (출력 텐서는 성공·실패 공통 전부 해제)
+  Future<Float32List> _runWithInput(
+    OrtSession session,
+    String inputName,
+    OrtValue inputValue,
+    String outputName,
+  ) async {
     Map<String, OrtValue> outputs = <String, OrtValue>{};
     try {
       outputs = await session.run(<String, OrtValue>{inputName: inputValue});
@@ -122,10 +144,10 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       return flattened is Float32List
           ? flattened
           : Float32List.fromList(<double>[
-              for (final dynamic element in flattened) (element as num).toDouble(),
+              for (final dynamic element in flattened)
+                (element as num).toDouble(),
             ]);
     } finally {
-      await inputValue.dispose();
       for (final OrtValue output in outputs.values) {
         await output.dispose();
       }

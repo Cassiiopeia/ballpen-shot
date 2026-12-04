@@ -71,6 +71,13 @@ abstract final class BallModelSettings {
   static const double candidateMinimumRisePixels = 40;
   static const double candidateMinimumMeanPeak = 0.4;
 
+  // 변화 감지 게이트 (#166): 켬 여부, 바뀐 값으로 보는 입력 차 (0..1), 같은 장면으로 보는 바뀐 값 수 상한
+  // 대상 = 최고 정확도 영상 전체 구간·빠르게 잔존 확인의 거친 탐색·크롭 추론, 타구음 후보 창 [-1.5s, +1.0s] 안 프레임은 항상 추론
+  // 끔: parity 20편 동일·추론 0~9% 감소, 튜닝 세트 M5 검증 전
+  static const bool isChangeGateEnabled = false;
+  static const double changeGateValueThreshold = 0.1;
+  static const int changeGateMaximumChangedValues = 0;
+
   // 결과 신뢰도: 확정 기본값 + 소리 가산, 후보(사용자 선택)
   static const double confirmedConfidence = 0.7;
   static const double confirmedSoundBonus = 0.15;

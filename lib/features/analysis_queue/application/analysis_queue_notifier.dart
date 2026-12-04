@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
@@ -135,6 +136,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         status: AnalysisJobStatus.waiting,
         stage: AutoTrackStage.readingSound,
         progress: 0,
+        remainingEstimate: () => null,
         isResumedAfterPause: true,
       ),
     );
@@ -212,12 +214,15 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
-      onProgress: (AutoTrackStage stage, double progress) {
+      onProgressEstimate: (AutoTrackProgressEstimate estimate) {
         if (identical(_currentRun, run)) {
           _updateJob(
             job.id,
-            (AnalysisJob current) =>
-                current.copyWith(stage: stage, progress: progress),
+            (AnalysisJob current) => current.copyWith(
+              stage: estimate.stage,
+              progress: estimate.fraction,
+              remainingEstimate: () => estimate.remaining,
+            ),
           );
         }
       },
@@ -237,6 +242,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.finished,
         progress: 1,
+        remainingEstimate: () => null,
         autoTrackResult: autoTrackResult,
       ),
     );
@@ -254,6 +260,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       job.id,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.failed,
+        remainingEstimate: () => null,
         failureReason: reason,
       ),
     );

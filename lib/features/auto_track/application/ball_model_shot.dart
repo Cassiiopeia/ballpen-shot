@@ -63,6 +63,29 @@ abstract final class BallModelShots {
     'model event : departure frame ${windowEvent.event.departureFrame} > dropped (ball remaining)',
   );
 
+  /// 정지 공 작업 구간 계획량: frameCount 장 x (보정 회색 읽기 + 컬러 읽기 + 크롭 추론 1회) + 5장마다 거친 추론
+  static int addressWorkUnits(int frameCount) =>
+      frameCount * 3 + frameCount ~/ BallModelSettings.coarseFrameStride;
+
+  /// 비행 작업 구간 계획량: 사건 하나 타일 추론 80~340회 + 컬러 읽기 50~80장 (PC 튜닝 10편 평균 약 280), 다르면 다음 구간 시작 때 맞춤
+  static const int flightWorkUnits = 280;
+
+  /// count 개 중 done 번째 작업 구간 시작: [start, end] 를 count 등분한 한 칸을 plannedUnits 작업으로 채움
+  static void beginNthWork(
+    AutoTrackRun run,
+    AutoTrackStage stage, {
+    required double start,
+    required double end,
+    required int done,
+    required int count,
+    required int plannedUnits,
+  }) => run.beginWork(
+    stage,
+    start: progressBetween(start, end, done / count),
+    end: progressBetween(start, end, (done + 1) / count),
+    plannedUnits: plannedUnits,
+  );
+
   static double progressBetween(double start, double end, double share) =>
       start + (end - start) * share;
 }

@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/auto_track/application/ball_model_shot.dar
 import 'package:ballpen_shot/features/auto_track/application/best_mode_shot_collector.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_persist_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
+import 'package:ballpen_shot/features/auto_track/application/work_counting_ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
@@ -31,13 +32,38 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_window.dart';
 /// 판정: R + 소리 확정, R + 비행 필터 통과(소리 없음) 후보, 나머지 버림 > 감지 후보
 /// 적용할 수 없으면 null (컬러 영역을 못 읽는 소스, 무음, 타구음 후보 없음) > 호출자가 규칙 방식으로 분석
 abstract final class BallModelStage {
-  // 진행률: 영상 전체 구간 끝(최고 정확도), 창 분석 끝, 판정 전 확인(구간 비행·빠르게 잔존) 끝, 이 단계 끝 (나머지는 카메라 움직임)
-  static const double sweepProgressEnd = 0.45;
-  static const double windowProgressEnd = 0.6;
-  static const double decidedFlightProgressStart = 0.85;
+  // 진행률 구간 끝 (단계 시간 비율에 맞춤, #166), 나머지는 카메라 움직임
+  // 최고 정확도: 영상 전체 구간 > 창 > 구간 사건 비행 > 확정 창 사건 비행
+  static const double bestSweepProgressEnd = 0.48;
+  static const double bestWindowProgressEnd = 0.56;
+  static const double bestDecidedFlightProgressStart = 0.88;
+  // 빠르게: 창 > 잔존 확인 > 확정 사건 비행
+  static const double fastWindowProgressEnd = 0.25;
+  static const double fastDecidedFlightProgressStart = 0.42;
   static const double progressEnd = CameraMotionStage.progressStart;
 
   static Future<List<ImpactCandidate>?> analyze({
+    required SwingFrameSource frameSource,
+    required SwingVideoInfo videoInfo,
+    required SoundAnalysis sound,
+    required AutoTrackRun run,
+    required Duration chunkTimeout,
+    required BallModelRuntime runtime,
+    required AnalysisAccuracyMode mode,
+  }) async {
+    return _analyze(
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      sound: sound,
+      run: run,
+      chunkTimeout: chunkTimeout,
+      runtime: WorkCountingBallModelRuntime(runtime, run),
+      mode: mode,
+    );
+  }
+
+  /// 추론 1회마다 작업 1개로 진행률에 반영한 실행기로 분석
+  static Future<List<ImpactCandidate>?> _analyze({
     required SwingFrameSource frameSource,
     required SwingVideoInfo videoInfo,
     required SoundAnalysis sound,
@@ -85,9 +111,9 @@ abstract final class BallModelStage {
         soundTimes,
         soundScores,
         progressStart: SoundAnalysisStage.soundProgressEnd,
-        sweepProgressEnd: sweepProgressEnd,
-        windowProgressEnd: windowProgressEnd,
-        progressEnd: decidedFlightProgressStart,
+        sweepProgressEnd: bestSweepProgressEnd,
+        windowProgressEnd: bestWindowProgressEnd,
+        progressEnd: bestDecidedFlightProgressStart,
       ),
       AnalysisAccuracyMode.fast => await _collectFastShots(
         reader,
@@ -96,7 +122,16 @@ abstract final class BallModelStage {
         soundScores,
       ),
     };
-    return _decide(shots, sound, reader, runtime);
+    return _decide(
+      shots,
+      sound,
+      reader,
+      runtime,
+      flightProgressStart: switch (mode) {
+        AnalysisAccuracyMode.best => bestDecidedFlightProgressStart,
+        AnalysisAccuracyMode.fast => fastDecidedFlightProgressStart,
+      },
+    );
   }
 
   /// 빠르게 사건 모음 (원본 m5_test_score.decide_fast): 창 사건마다 이탈 뒤 2초 잔존 확인, 비행은 판정 뒤
@@ -114,7 +149,7 @@ abstract final class BallModelStage {
         soundTimes,
         soundScores,
         progressStart: SoundAnalysisStage.soundProgressEnd,
-        progressEnd: windowProgressEnd,
+        progressEnd: fastWindowProgressEnd,
       ),
     );
     final Map<BallModelEventKey, BallModelShot> pool =
@@ -123,12 +158,17 @@ abstract final class BallModelStage {
         in windowEvents.indexed) {
       final BallModelEventKey key = BallModelEventKey.of(windowEvent.event);
       if (pool.containsKey(key)) continue;
-      reader.run.report(
+      BallModelShots.beginNthWork(
+        reader.run,
         AutoTrackStage.confirmingImpact,
-        BallModelShots.progressBetween(
-          windowProgressEnd,
-          decidedFlightProgressStart,
-          done / windowEvents.length,
+        start: fastWindowProgressEnd,
+        end: fastDecidedFlightProgressStart,
+        done: done,
+        count: windowEvents.length,
+        plannedUnits: BallModelShots.addressWorkUnits(
+          (BallModelSettings.fastPersistSeconds *
+                  reader.videoInfo.framesPerSecond)
+              .round(),
         ),
       );
       final int departure = windowEvent.event.departureFrame;
@@ -139,6 +179,10 @@ abstract final class BallModelStage {
           runtime,
           departureFrame: departure,
           spot: (x: windowEvent.event.x, y: windowEvent.event.y),
+          soundSeconds: <double>[
+            for (final double time in soundTimes)
+              time - reader.videoInfo.videoStartSeconds,
+          ],
         ),
       );
       if (isRemaining) {
@@ -177,8 +221,9 @@ abstract final class BallModelStage {
     List<BallModelShot> shots,
     SoundAnalysis sound,
     BallModelReader reader,
-    BallModelRuntime runtime,
-  ) async {
+    BallModelRuntime runtime, {
+    required double flightProgressStart,
+  }) async {
     final Map<BallModelEvent, BallModelVerdict> verdicts =
         BallModelShotDecider.decide(<BallModelEvent>[
           for (final BallModelShot shot in shots) shot.signals,
@@ -194,13 +239,14 @@ abstract final class BallModelStage {
       final BallModelVerdict verdict = verdicts[decided.signals]!;
       BallModelShot shot = decided;
       if (_isFlightTrackedAfterDecision(decided, verdicts)) {
-        reader.run.report(
+        BallModelShots.beginNthWork(
+          reader.run,
           AutoTrackStage.confirmingImpact,
-          BallModelShots.progressBetween(
-            decidedFlightProgressStart,
-            progressEnd,
-            flightDone++ / flightCount,
-          ),
+          start: flightProgressStart,
+          end: progressEnd,
+          done: flightDone++,
+          count: flightCount,
+          plannedUnits: BallModelShots.flightWorkUnits,
         );
         shot = BallModelShots.toShot(
           decided.windowEvent,
