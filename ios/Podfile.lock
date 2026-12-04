@@ -6,11 +6,26 @@ PODS:
     - Flutter
     - FlutterMacOS
   - Flutter (1.0.0)
+  - flutter_onnxruntime (0.0.1):
+    - Flutter
+    - onnxruntime-objc (= 1.28.0)
+  - gal (1.0.0):
+    - Flutter
+    - FlutterMacOS
+  - onnxruntime-c (1.28.0)
+  - onnxruntime-objc (1.28.0):
+    - onnxruntime-c (= 1.28.0)
+  - package_info_plus (0.4.5):
+    - Flutter
   - pointer_interceptor_ios (0.0.1):
     - Flutter
   - pro_video_editor (0.0.1):
     - Flutter
     - FlutterMacOS
+  - share_plus (0.0.1):
+    - Flutter
+  - url_launcher_ios (0.0.1):
+    - Flutter
   - video_player_avfoundation (0.0.1):
     - Flutter
     - FlutterMacOS
@@ -19,8 +34,15 @@ DEPENDENCIES:
   - fc_native_video_thumbnail (from `.symlinks/plugins/fc_native_video_thumbnail/darwin`)
   - file_picker_darwin (from `.symlinks/plugins/file_picker_darwin/darwin`)
   - Flutter (from `Flutter`)
+  - flutter_onnxruntime (from `.symlinks/plugins/flutter_onnxruntime/ios`)
+  - gal (from `.symlinks/plugins/gal/darwin`)
+  - onnxruntime-c (from `LocalPods/onnxruntime-c.podspec`)
+  - onnxruntime-objc (from `LocalPods/onnxruntime-objc.podspec`)
+  - package_info_plus (from `.symlinks/plugins/package_info_plus/ios`)
   - pointer_interceptor_ios (from `.symlinks/plugins/pointer_interceptor_ios/ios`)
   - pro_video_editor (from `.symlinks/plugins/pro_video_editor/darwin`)
+  - share_plus (from `.symlinks/plugins/share_plus/ios`)
+  - url_launcher_ios (from `.symlinks/plugins/url_launcher_ios/ios`)
   - video_player_avfoundation (from `.symlinks/plugins/video_player_avfoundation/darwin`)
 
 EXTERNAL SOURCES:
@@ -30,10 +52,24 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/file_picker_darwin/darwin"
   Flutter:
     :path: Flutter
+  flutter_onnxruntime:
+    :path: ".symlinks/plugins/flutter_onnxruntime/ios"
+  gal:
+    :path: ".symlinks/plugins/gal/darwin"
+  onnxruntime-c:
+    :podspec: LocalPods/onnxruntime-c.podspec
+  onnxruntime-objc:
+    :podspec: LocalPods/onnxruntime-objc.podspec
+  package_info_plus:
+    :path: ".symlinks/plugins/package_info_plus/ios"
   pointer_interceptor_ios:
     :path: ".symlinks/plugins/pointer_interceptor_ios/ios"
   pro_video_editor:
     :path: ".symlinks/plugins/pro_video_editor/darwin"
+  share_plus:
+    :path: ".symlinks/plugins/share_plus/ios"
+  url_launcher_ios:
+    :path: ".symlinks/plugins/url_launcher_ios/ios"
   video_player_avfoundation:
     :path: ".symlinks/plugins/video_player_avfoundation/darwin"
 
@@ -41,10 +77,17 @@ SPEC CHECKSUMS:
   fc_native_video_thumbnail: f9cf25a1b294cd15489e40bb8ac28684677fa1bc
   file_picker_darwin: 4c2b9a50ea44cb3b071381ea0cf48591bdd80251
   Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  flutter_onnxruntime: b61893016b18194536ecdac1412db15e65127319
+  gal: baecd024ebfd13c441269ca7404792a7152fde89
+  onnxruntime-c: 0de4b158ad0c0b22c88e6041fd32b839f8892afb
+  onnxruntime-objc: 2766cb9d177f846b158320a8a06edad54e34147b
+  package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
   pointer_interceptor_ios: da06a662d5bfd329602b45b2ab41bc0fb5fdb0f0
   pro_video_editor: 71c273c0a82a72996526e2bfc5c2fbd2bb35aaaa
+  share_plus: eccd7beb7cea61271aeed1800e8ccb2b952c0c7f
+  url_launcher_ios: 7a95fa5b60cc718a708b8f2966718e93db0cef1b
   video_player_avfoundation: 3453f792138786248960ca029747fcd9f318ef52
 
-PODFILE CHECKSUM: fe6da6368c8dfb0e3ecf59ff618377e3669dc912
+PODFILE CHECKSUM: 8d741002de209a82b3763841df5d3c5d2c4ffeea
 
 COCOAPODS: 1.16.2

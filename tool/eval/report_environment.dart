@@ -12,3 +12,5 @@ const String audioConditionsVariable = 'AUTO_TRACK_AUDIO_CONDITIONS';
 const String jpegVariable = 'AUTO_TRACK_JPEG';
 // 프레임 번호 오프셋
 const String offsetVariable = 'AUTO_TRACK_FRAME_OFFSET';
+// 학습 모델 경로 시험(#148): Python onnxruntime 서버 명령 (예: python3 ort_server.py <모델 폴더> 1), 없으면 규칙 방식만
+const String modelServerVariable = 'AUTO_TRACK_MODEL_SERVER';

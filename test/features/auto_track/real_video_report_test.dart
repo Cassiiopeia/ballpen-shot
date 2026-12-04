@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/eval/eval_report.dart';
 import '../../../tool/eval/report_environment.dart';
 import 'ffmpeg_swing_source.dart';
+import 'python_ball_model_runtime.dart';
 
 // labels.csv 형식: file,impact_frames[,impact_seconds,...] (프레임은 공백 구분, 타구 없으면 비움)
 // impact_seconds 가 있으면 그 시각을 정답으로, 없으면 프레임 번호 / fps
@@ -151,6 +153,11 @@ void _printCandidates(AutoTrackResult result, List<double> truthSeconds) {
         ' screen=${candidate.screenSpeedDiametersPerSecond.round()}d/s'
         ' speed=${candidate.launchSpeedMetersPerSecond?.toStringAsFixed(1)}m/s',
       );
+      // 발사 점 (시각초:정규화 x,y) > Python 기준값과 프레임별 위치 대조 (#148 L4)
+      // ignore: avoid_print
+      print(
+        '    launch=${candidate.launchPoints.map((TrajectoryPoint point) => '${(point.time.inMicroseconds / 1e6).toStringAsFixed(4)}:${point.position.dx.toStringAsFixed(5)},${point.position.dy.toStringAsFixed(5)}').join(' ')}',
+      );
     }
   }
 }
@@ -171,6 +178,14 @@ void main() {
             ',',
           );
       final List<VideoMetric> metrics = <VideoMetric>[];
+      final String? modelServerCommand =
+          Platform.environment[modelServerVariable];
+      final PythonBallModelRuntime? modelRuntime = modelServerCommand == null
+          ? null
+          : await PythonBallModelRuntime.start(modelServerCommand);
+      final AutoTrackService service = AutoTrackService(
+        ballModelRuntime: modelRuntime,
+      );
       for (final String audioCondition in audioConditions) {
         final List<_VideoScore> scores = <_VideoScore>[];
         for (final String labelLine in labelLines) {
@@ -189,7 +204,7 @@ void main() {
             source.framesPerSecond,
           );
           final Stopwatch watch = Stopwatch()..start();
-          final AutoTrackResult result = await const AutoTrackService().analyze(
+          final AutoTrackResult result = await service.analyze(
             frameSource: source,
             audioSource: source,
             run: AutoTrackRun(),
@@ -217,6 +232,8 @@ void main() {
             ' matchedAny=${score.matchedAny}',
           );
           _printCandidates(result, truthSeconds);
+          // ignore: avoid_print
+          print('  stages=${result.stageMilliseconds}');
         }
         int sum(int Function(_VideoScore) pick) =>
             scores.fold(0, (int total, _VideoScore s) => total + pick(s));
@@ -231,6 +248,12 @@ void main() {
           ' possible=${sum((s) => s.possibleCount)}',
         );
       }
+      // ignore: avoid_print
+      print(
+        'MODEL calls=${modelRuntime?.callCountByModel}'
+        ' inferenceMs=${modelRuntime?.inferenceMillisecondsByModel}',
+      );
+      await modelRuntime?.close();
       final String? reportPath = Platform.environment[reportPathVariable];
       if (reportPath != null) {
         File(reportPath).writeAsStringSync(

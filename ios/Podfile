@@ -1,5 +1,5 @@
 # Xcode와 플러그인이 동일한 최소 iOS 버전을 사용한다.
-platform :ios, '15.0'
+platform :ios, '16.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -28,7 +28,11 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 flutter_ios_podfile_setup
 
 target 'Runner' do
-  use_frameworks!
+  # ONNX Runtime 정적 라이브러리를 품은 pod 때문에 정적 연결 (flutter_onnxruntime 안내, #148)
+  use_frameworks! :linkage => :static
+  # ONNX Runtime pod 2개: 공식 배포처 중단으로 같은 버전 재포장본을 받는 로컬 명세 (#148)
+  pod 'onnxruntime-c', :podspec => 'LocalPods/onnxruntime-c.podspec'
+  pod 'onnxruntime-objc', :podspec => 'LocalPods/onnxruntime-objc.podspec'
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
@@ -40,9 +44,13 @@ post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
     target.build_configurations.each do |config|
+      # 플러그인 C++ 도우미가 접두사 없이 ORT 헤더를 찾음 (#148)
+      if target.name == 'flutter_onnxruntime'
+        config.build_settings['HEADER_SEARCH_PATHS'] = '$(inherited) "${PODS_XCFRAMEWORKS_BUILD_DIR}/onnxruntime-c/Headers/onnxruntime" "${PODS_XCFRAMEWORKS_BUILD_DIR}/onnxruntime-c/Headers"'
+      end
       minimum = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
-      if minimum && Gem::Version.new(minimum) < Gem::Version.new('15.0')
-        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      if minimum && Gem::Version.new(minimum) < Gem::Version.new('16.0')
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
       end
     end
   end

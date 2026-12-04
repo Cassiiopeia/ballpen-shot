@@ -1,0 +1,78 @@
+import 'ball_model_settings.dart';
+
+/// 공 사건 하나의 신호: 이탈 프레임, 정지 공(기준 좌표 원본 px), 정지 점수, 소리 점수, 비행 점 수
+/// 잔존 확인을 통과한 사건만 들어옴 (R)
+class BallModelEvent {
+  const BallModelEvent({
+    required this.departureFrame,
+    required this.restScore,
+    required this.soundScore,
+    required this.flightPointCount,
+  });
+
+  final int departureFrame;
+  final double restScore;
+  final double soundScore;
+  final int flightPointCount;
+
+  bool get hasSound => soundScore >= BallModelSettings.soundConfirmScore;
+  bool get hasFlight =>
+      flightPointCount >= BallModelSettings.minimumFlightPoints;
+}
+
+/// 판정 3단: confirmed 자동 확정, possible 사용자 선택 후보, rejected 버림
+enum BallModelVerdict { confirmed, possible, rejected }
+
+/// 규칙 D 판정 (m5_common.decide_video, 비행만으로 확정하지 않음): R + 소리 > 확정 / R + 비행(소리 없음) > 후보 / R만 > 버림
+/// 순위 (소리, 비행, 소리 점수, 정지 점수) 순, 같은 스윙(15프레임) 안에서는 확정 1개, 후보는 확정 근처면 버림
+abstract final class BallModelShotDecider {
+  static Map<BallModelEvent, BallModelVerdict> decide(
+    List<BallModelEvent> events,
+  ) {
+    final List<BallModelEvent> ranked = List<BallModelEvent>.of(events)
+      ..sort(_compareRank);
+    final List<BallModelEvent> confirmed = <BallModelEvent>[];
+    final List<BallModelEvent> unconfirmed = <BallModelEvent>[];
+    for (final BallModelEvent event in ranked) {
+      if (!event.hasSound) {
+        unconfirmed.add(event);
+      } else if (_isApartFromAll(event, confirmed)) {
+        confirmed.add(event);
+      }
+    }
+    final Map<BallModelEvent, BallModelVerdict> verdicts =
+        <BallModelEvent, BallModelVerdict>{
+          for (final BallModelEvent event in events)
+            event: BallModelVerdict.rejected,
+        };
+    for (final BallModelEvent event in confirmed) {
+      verdicts[event] = BallModelVerdict.confirmed;
+    }
+    // 후보: 비행 근거가 있고 확정·이미 고른 후보와 다른 스윙
+    final List<BallModelEvent> possible = <BallModelEvent>[];
+    for (final BallModelEvent event in unconfirmed) {
+      if (event.hasFlight &&
+          _isApartFromAll(event, confirmed) &&
+          _isApartFromAll(event, possible)) {
+        possible.add(event);
+        verdicts[event] = BallModelVerdict.possible;
+      }
+    }
+    return verdicts;
+  }
+
+  /// 큰 순: 소리 있음 > 비행 있음 > 소리 점수 > 정지 점수
+  static int _compareRank(BallModelEvent first, BallModelEvent second) {
+    if (first.hasSound != second.hasSound) return first.hasSound ? -1 : 1;
+    if (first.hasFlight != second.hasFlight) return first.hasFlight ? -1 : 1;
+    final int bySound = second.soundScore.compareTo(first.soundScore);
+    return bySound != 0 ? bySound : second.restScore.compareTo(first.restScore);
+  }
+
+  static bool _isApartFromAll(BallModelEvent event, List<BallModelEvent> kept) =>
+      kept.every(
+        (BallModelEvent other) =>
+            (event.departureFrame - other.departureFrame).abs() >
+            BallModelSettings.sameSwingFrames,
+      );
+}

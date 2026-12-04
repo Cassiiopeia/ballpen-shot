@@ -55,6 +55,7 @@ abstract final class SoundAnalysisStage {
       hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
       soundTransients: soundTransients,
       impactSounds: impactSounds,
+      audio: audio,
     );
   }
 
@@ -76,15 +77,18 @@ abstract final class SoundAnalysisStage {
   }
 }
 
-/// 소리 분석 결과: 의미 있는 타구음 후보 유무, 타구음 후보, 임팩트 시각 후보(더 낮은 문턱)
+/// 소리 분석 결과: 의미 있는 타구음 후보 유무, 타구음 후보, 임팩트 시각 후보(더 낮은 문턱), 원본 표본(학습 모델 소리 점수용)
 class SoundAnalysis {
   const SoundAnalysis({
     required this.hasMeaningfulSoundCandidate,
     required this.soundTransients,
     required this.impactSounds,
+    this.audio,
   });
 
   final bool hasMeaningfulSoundCandidate;
   final List<SoundTransient> soundTransients;
   final List<SoundTransient> impactSounds;
+  // 무음·읽기 실패면 null
+  final AudioSamples? audio;
 }
