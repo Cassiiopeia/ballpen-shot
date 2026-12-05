@@ -12,6 +12,7 @@ abstract final class AppLogger {
   static const int bufferCapacity = 300;
 
   static final Queue<AppLogEntry> _entries = Queue<AppLogEntry>();
+  static int _recordedCount = 0;
 
   // 시험에서 시각을 고정하기 위한 주입 지점
   @visibleForTesting
@@ -25,6 +26,9 @@ abstract final class AppLogger {
 
   static void error(String tag, String message, {Object? error}) =>
       _record(AppLogLevel.error, tag, message, error: error);
+
+  /// 지금까지 기록한 줄 수 (파일 저장이 바뀐 때만 쓰게 하는 변경 표시)
+  static int get recordedCount => _recordedCount;
 
   /// 최근 로그 줄 (오래된 순)
   static List<String> recentLines({int? maximumCount}) {
@@ -54,6 +58,7 @@ abstract final class AppLogger {
           '${LogValueSanitizer.sanitize(detail)}',
     );
     _entries.addLast(entry);
+    _recordedCount++;
     while (_entries.length > bufferCapacity) {
       _entries.removeFirst();
     }

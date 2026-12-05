@@ -25,7 +25,7 @@ class ShotAnalysis {
   );
 
   // 끝나지 않은 분석을 다시 시작하는 횟수 상한 (앱이 분석 도중 꺼진 경우)
-  static const int maximumAttemptCount = 2;
+  static const int maximumAttemptCount = 3;
 
   // JSON 키
   static const String _statusKey = 'status';
@@ -62,6 +62,18 @@ class ShotAnalysis {
   ShotAnalysis withAttemptStarted() => ShotAnalysis(
     status: ShotAnalysisStatus.pending,
     attemptCount: attemptCount + 1,
+    pendingFlights: pendingFlights,
+    shouldReplaceFlights: shouldReplaceFlights,
+  );
+
+  /// 샷 처리와 무관한 종료(앱 업데이트·설치, 사용자 종료)로 끊긴 시도를 되돌림: 시도 횟수 -1 (0 미만 없음)
+  ShotAnalysis withAttemptReverted() => ShotAnalysis(
+    status: status,
+    attemptCount: attemptCount > 0 ? attemptCount - 1 : 0,
+    confirmedShotCount: confirmedShotCount,
+    possibleShotCount: possibleShotCount,
+    completedAt: completedAt,
+    failureReasonName: failureReasonName,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
   );
