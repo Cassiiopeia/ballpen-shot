@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+
+import '../domain/analysis_trace.dart';
+import '../domain/gray_frame.dart';
+import '../domain/impact_sound_finder.dart';
+import '../domain/model_input_builder.dart';
+import '../domain/region_frame.dart';
+import 'native_sequential_frame_reader.dart';
+import 'region_plane_converter.dart';
+import 'sequential_frame_pixel_store.dart';
+import 'swing_frame_source.dart';
+import 'swing_region_source.dart';
+import 'swing_video_file_source.dart';
+
+/// 프레임 읽기를 네이티브 순차 디코더로 (#197): 정보·오디오·크기는 썸네일 소스 그대로, 프레임만 원시 화소로
+/// 순차 디코더가 실패하면 그 영상은 끝까지 썸네일 소스로 대체 (기능 그대로, 대체 사실은 분석 로그·계측에 남김)
+class SequentialDecoderSwingSource implements SwingVideoFileSource {
+  SequentialDecoderSwingSource({
+    required this.thumbnailSource,
+    required NativeSequentialFrameReader frameReader,
+  }) : _pixelStore = SequentialFramePixelStore(frameReader);
+
+  // 계측 이름: 대체 횟수 (analysis_work_metrics.dart 와 같은 값)
+  static const String fallbackCounterName = 'sequentialDecoderFallback';
+  // 네이티브 호출 한 번에 묶는 프레임 수: 축소 회색, 원본 크기 (영역 RGB·장면 회색)
+  static const int scaledBatchFrames = 30;
+  static const int sourceBatchFrames = 12;
+  // 요청 모양별 캐시 보관 상한 (바이트): 축소 회색, 원본 크기
+  static const int scaledCacheBytes = 24 * 1024 * 1024;
+  static const int sourceCacheBytes = 16 * 1024 * 1024;
+  static const String _logTag = 'frame reader';
+
+  final SwingVideoFileSource thumbnailSource;
+  final SequentialFramePixelStore _pixelStore;
+  bool _isSequentialDecoderDisabled = false;
+
+  bool get isSequentialDecoderDisabled => _isSequentialDecoderDisabled;
+
+  @override
+  Future<SwingVideoInfo> readVideoInfo() => thumbnailSource.readVideoInfo();
+
+  @override
+  Future<SourceSize> readSourceSize() => thumbnailSource.readSourceSize();
+
+  @override
+  Future<AudioSamples?> readAudioSamples() =>
+      thumbnailSource.readAudioSamples();
+
+  @override
+  void planGrayFrames(List<int> frameIndices, SwingVideoInfo videoInfo) {
+    if (_isSequentialDecoderDisabled) {
+      thumbnailSource.planGrayFrames(frameIndices, videoInfo);
+      return;
+    }
+    _pixelStore.plan(_grayRequestOf(videoInfo), frameIndices);
+  }
+
+  // 원본 크기 읽기는 영역을 읽을 때 정해져 예고를 묶지 않음 (순차 디코더는 앞으로만 디코드해 묶음 효과 작음)
+  @override
+  void planSourceFrames(List<int> frameIndices) {
+    if (_isSequentialDecoderDisabled) {
+      thumbnailSource.planSourceFrames(frameIndices);
+    }
+  }
+
+  @override
+  Future<List<GrayFrame>> readGrayFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+  ) => _readWithFallback(
+    readSequential: () async => _convertFrames(
+      await _pixelStore.read(
+        _grayRequestOf(videoInfo),
+        frameIndices,
+        videoInfo,
+      ),
+      frameIndices,
+      (Uint8List pixels, SequentialFrameShape shape, int frameIndex) =>
+          _toGrayFrame(pixels, shape, frameIndex, videoInfo),
+    ),
+    readThumbnail: () =>
+        thumbnailSource.readGrayFrames(frameIndices, videoInfo),
+  );
+
+  @override
+  Future<List<GrayFrame>> readSceneFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+  ) => _readWithFallback(
+    readSequential: () async => _convertFrames(
+      await _readSourceFrames(
+        frameIndices,
+        videoInfo,
+        NativeFramePixelFormat.gray,
+        null,
+      ),
+      frameIndices,
+      (Uint8List pixels, SequentialFrameShape shape, int frameIndex) =>
+          _toGrayFrame(pixels, shape, frameIndex, videoInfo),
+    ),
+    readThumbnail: () =>
+        thumbnailSource.readSceneFrames(frameIndices, videoInfo),
+  );
+
+  @override
+  Future<List<RegionFrame>> readRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) => _readWithFallback(
+    readSequential: () async => _convertFrames(
+      await _readSourceFrames(
+        frameIndices,
+        videoInfo,
+        NativeFramePixelFormat.rgb,
+        region,
+      ),
+      frameIndices,
+      // 자른 영역이면 (0,0) 부터, 아니면 전체 화면에서 영역 자르기 (기존과 같은 범위 오류)
+      (Uint8List pixels, SequentialFrameShape shape, int frameIndex) =>
+          RegionPlaneConverter.cut(
+            pixels: pixels,
+            imageWidth: shape.isCropped ? region.width : shape.width,
+            bytesPerPixel: NativeFramePixelFormat.rgb.bytesPerPixel,
+            region: shape.isCropped ? _originRegionOf(region) : region,
+            timeSeconds: frameIndex / videoInfo.framesPerSecond,
+          ),
+    ),
+    readThumbnail: () =>
+        thumbnailSource.readRegionFrames(frameIndices, videoInfo, region),
+  );
+
+  @override
+  Future<List<RgbPlane>> readColorRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) => _readWithFallback(
+    readSequential: () async => _convertFrames(
+      await _readSourceFrames(
+        frameIndices,
+        videoInfo,
+        NativeFramePixelFormat.rgb,
+        region,
+      ),
+      frameIndices,
+      (Uint8List pixels, SequentialFrameShape shape, int _) => shape.isCropped
+          ? RgbPlane(
+              width: region.width,
+              height: region.height,
+              rgb: pixels,
+              left: region.left,
+              top: region.top,
+            )
+          : RegionPlaneConverter.cutColor(
+              pixels: pixels,
+              imageWidth: shape.width,
+              bytesPerPixel: NativeFramePixelFormat.rgb.bytesPerPixel,
+              region: region,
+            ),
+    ),
+    readThumbnail: () =>
+        thumbnailSource.readColorRegionFrames(frameIndices, videoInfo, region),
+  );
+
+  /// 순차 디코더로 읽기, 디코더 실패면 이 영상은 썸네일 소스로 대체 (변환 오류는 그대로 전달)
+  Future<T> _readWithFallback<T>({
+    required Future<T> Function() readSequential,
+    required Future<T> Function() readThumbnail,
+  }) async {
+    if (_isSequentialDecoderDisabled) return readThumbnail();
+    try {
+      return await readSequential();
+    } on SequentialFrameReadException catch (error) {
+      _disableSequentialDecoder(error);
+      return readThumbnail();
+    }
+  }
+
+  /// 원본 크기(readSourceSize) 프레임 화소 (영역이 있으면 네이티브에서 잘라 받음)
+  Future<({SequentialFrameShape shape, List<Uint8List> pixels})>
+  _readSourceFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    NativeFramePixelFormat pixelFormat,
+    PixelRegion? region,
+  ) async {
+    final SourceSize size = await readSourceSize();
+    final String regionKey = region == null
+        ? 'full'
+        : '${region.left},${region.top},${region.width}x${region.height}';
+    return _pixelStore.read(
+      (
+        cacheKey: '${pixelFormat.name}:${size.width}x${size.height}:$regionKey',
+        outputWidth: size.width,
+        outputHeight: size.height,
+        pixelFormat: pixelFormat,
+        cropRegion: region,
+        batchFrames: sourceBatchFrames,
+        storedBytes: sourceCacheBytes,
+      ),
+      frameIndices,
+      videoInfo,
+    );
+  }
+
+  /// 분석 크기 회색 요청 모양
+  SequentialFrameRequest _grayRequestOf(SwingVideoInfo videoInfo) => (
+    cacheKey: 'gray:${videoInfo.analysisWidth}x${videoInfo.analysisHeight}',
+    outputWidth: videoInfo.analysisWidth,
+    outputHeight: videoInfo.analysisHeight,
+    pixelFormat: NativeFramePixelFormat.gray,
+    cropRegion: null,
+    batchFrames: scaledBatchFrames,
+    storedBytes: scaledCacheBytes,
+  );
+
+  List<T> _convertFrames<T>(
+    ({SequentialFrameShape shape, List<Uint8List> pixels}) frames,
+    List<int> frameIndices,
+    T Function(Uint8List pixels, SequentialFrameShape shape, int frameIndex)
+    convert,
+  ) => <T>[
+    for (final (int position, Uint8List pixels) in frames.pixels.indexed)
+      convert(pixels, frames.shape, frameIndices[position]),
+  ];
+
+  GrayFrame _toGrayFrame(
+    Uint8List pixels,
+    SequentialFrameShape shape,
+    int frameIndex,
+    SwingVideoInfo videoInfo,
+  ) => GrayFrame(
+    width: shape.width,
+    height: shape.height,
+    pixels: pixels,
+    timeSeconds: frameIndex / videoInfo.framesPerSecond,
+  );
+
+  PixelRegion _originRegionOf(PixelRegion region) =>
+      PixelRegion(left: 0, top: 0, width: region.width, height: region.height);
+
+  /// 대체 전환 1회: 분석 로그·계측에 사유를 남기고 보관 화소·네이티브 세션 정리
+  void _disableSequentialDecoder(SequentialFrameReadException error) {
+    if (_isSequentialDecoderDisabled) return;
+    _isSequentialDecoderDisabled = true;
+    final String reason = LogValueSanitizer.sanitize(error.reason);
+    AppLogger.warning(
+      _logTag,
+      'sequential decoder failed > thumbnail path : $reason',
+    );
+    AnalysisTrace.counted(fallbackCounterName);
+    AnalysisTrace.noted('frame reader : thumbnail fallback : $reason');
+    _pixelStore.clear();
+    unawaited(_pixelStore.frameReader.releaseVideo());
+  }
+}

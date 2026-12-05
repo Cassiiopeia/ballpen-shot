@@ -12,32 +12,15 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
+import 'package:ballpen_shot/features/auto_track/application/swing_sources_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/data/onnx_ball_model_runtime.dart';
-import 'package:ballpen_shot/features/auto_track/data/pro_video_editor_swing_source.dart';
-import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
-import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 
-/// 영상 파일 하나의 프레임·오디오 소스
-typedef SwingSources = ({
-  SwingFrameSource frameSource,
-  SwingAudioSource audioSource,
-});
+// 소스 공장은 별도 파일, 기존 import 경로(이 파일)로도 쓰게 다시 내보냄
+export 'swing_sources_provider.dart';
 
 /// 자동 감지를 쓸 수 있는 환경인지 (웹은 프레임·오디오 추출 미지원)
 final isAutoTrackSupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
-
-/// 기본 소스: 영상 파일 하나를 프레임·오디오 모두 읽는 소스 (현장 디버깅 덮개도 같은 구성)
-SwingSources createDefaultSwingSources(String videoPath) {
-  final ProVideoEditorSwingSource source = ProVideoEditorSwingSource(videoPath);
-  return (frameSource: source, audioSource: source);
-}
-
-/// 영상 경로 > 소스 (시험은 가짜 소스, 현장 피드백 빌드는 분석 시작 기록 덮개로 교체)
-final swingSourcesFactoryProvider =
-    Provider<SwingSources Function(String videoPath)>(
-      (Ref ref) => createDefaultSwingSources,
-    );
 
 /// 학습 모델 경로 사용 단일 판정: 웹 아님(ONNX 실행기 없음) + 분석 방식이 가장 빠르게(규칙) 아님 (#181)
 final isBallModelEnabledProvider = Provider<bool>(

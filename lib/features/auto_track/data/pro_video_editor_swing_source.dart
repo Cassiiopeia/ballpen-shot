@@ -12,23 +12,14 @@ import '../domain/region_frame.dart';
 import 'encoded_frame_cache.dart';
 import 'encoded_frame_decoder.dart';
 import 'region_plane_converter.dart';
-import 'swing_audio_source.dart';
-import 'swing_color_region_source.dart';
-import 'swing_frame_read_planner.dart';
 import 'swing_frame_source.dart';
 import 'swing_region_source.dart';
-import 'swing_scene_source.dart';
+import 'swing_video_file_source.dart';
 import 'wav_audio_parser.dart';
 
 /// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역(회색·컬러)·전체 화면, 오디오(WAV > 모노)
 /// 인코딩 프레임은 크기별 캐시로 묶어 읽고 다시 쓰며(#166), 한 요청의 프레임은 동시에 디코드
-class ProVideoEditorSwingSource
-    implements
-        SwingFrameSource,
-        SwingAudioSource,
-        SwingColorRegionSource,
-        SwingSceneSource,
-        SwingFrameReadPlanner {
+class ProVideoEditorSwingSource implements SwingVideoFileSource {
   ProVideoEditorSwingSource(String videoPath)
     : _video = EditorVideo.file(videoPath);
 
@@ -227,20 +218,11 @@ class ProVideoEditorSwingSource
     });
   }
 
-  /// 프레임 번호 > 프레임 표시 구간의 가운데 시각 (반올림으로 옆 프레임이 잡히지 않게)
+  /// 프레임 번호 목록 > 프레임 표시 구간의 가운데 시각 목록
   List<Duration> _toTimestamps(
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
-  ) => <Duration>[
-    for (final int frameIndex in frameIndices)
-      Duration(
-        microseconds:
-            ((frameIndex + 0.5) /
-                    videoInfo.framesPerSecond *
-                    Duration.microsecondsPerSecond)
-                .round(),
-      ),
-  ];
+  ) => frameIndices.map(videoInfo.frameMidpointTimeOf).toList();
 
   /// 시각 목록 > 인코딩된 프레임 (요청 수와 같아야 함)
   /// 플러그인은 못 읽은 프레임을 빼고 돌려줘 번호가 한 칸씩 밀리므로, 개수가 다르면 절반씩 나눠 다시 읽음

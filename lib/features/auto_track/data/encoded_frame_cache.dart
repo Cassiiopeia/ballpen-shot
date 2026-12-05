@@ -7,19 +7,26 @@ import '../domain/analysis_trace.dart';
 /// 인코딩된 프레임 묶음 읽기 (프레임 번호 오름차순 > 같은 순서 결과)
 typedef EncodedFrameFetch = Future<List<Uint8List>> Function(List<int> frames);
 
-/// 같은 크기·품질 인코딩 프레임 캐시 (#166): 예고된 프레임을 한 번의 네이티브 호출로 묶고, 다시 읽는 프레임은 디코드하지 않음
+/// 같은 요청 모양 프레임 캐시 (#166, 순차 디코더 원시 화소도 사용): 예고된 프레임을 한 번의 네이티브 호출로 묶고, 다시 읽는 프레임은 디코드하지 않음
 /// 네이티브 호출마다 파일 훑기·디코더 생성·앞 키프레임부터 디코드가 반복되므로 호출 수와 중복 디코드를 줄임 (같은 프레임 = 같은 바이트)
 /// 보관은 최근 사용 순 바이트 상한, 예고는 아직 안 읽은 프레임만 기억
 class EncodedFrameCache {
   EncodedFrameCache({
     required this.maximumBatchFrames,
     required this.maximumStoredBytes,
+    this.readWorkName = thumbnailReadWorkName,
   });
+
+  // 읽기 묶음 계측 이름: 썸네일 경로, 순차 디코더 (#197, analysis_work_metrics.dart 와 같은 값)
+  static const String thumbnailReadWorkName = 'nativeFrameRead';
+  static const String sequentialReadWorkName = 'sequentialFrameRead';
 
   // 네이티브 호출 한 번에 묶는 최대 프레임 수 (요청 + 예고된 뒤 프레임)
   final int maximumBatchFrames;
   // 보관 인코딩 바이트 상한 (넘으면 오래 안 쓴 프레임부터 버림)
   final int maximumStoredBytes;
+  // 네이티브 호출 1회 시간·장수를 남기는 계측 이름
+  final String readWorkName;
 
   // 프레임 번호 > 인코딩 바이트 (삽입 순 = 최근 사용 순)
   final LinkedHashMap<int, Uint8List> _storedByFrame =
@@ -91,7 +98,7 @@ class EncodedFrameCache {
     nativeCallCount++;
     // 네이티브 호출 1회 시간·장수는 분석 계측에 남김
     final Future<List<Uint8List>> fetching = AnalysisTrace.timeWork(
-      'nativeFrameRead',
+      readWorkName,
       () => fetch(batch),
       itemCount: batch.length,
     );
