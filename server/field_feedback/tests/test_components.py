@@ -65,10 +65,19 @@ def test_issue_body_summarizes_without_mentions_or_paths_outside_session():
               {"type": "stall", "stage": "ballModel", "unit": "chunk 3"}, {"type": "fail"}]
     body = build_issue_body(session, note, {"error": {"message": "timeout"}}, events, "20261205/153012_SM-S918N_0123456789abcdef")
     assert "@​team" in body and "@team" not in body
-    assert "| 1:05.3 | 임팩트 / 늦음 |" in body
+    assert "| 1:05.30 | 임팩트 / 늦음 |" in body
     assert "| sound | 1.5초 |" in body
     assert "있음 1회" in body and "결말: fail" in body and "timeout" in body
     assert "field-feedback/20261205/153012_SM-S918N_0123456789abcdef" in body
     title = build_issue_title(session, note)
     assert title.startswith("[현장피드백] 2026-12-05 15:30 SM-S918N fast 착지 틀림")
     assert read_outcome({}, []) == "unknown"
+
+
+def test_issue_body_counts_app_stall_once_and_names_open_stages():
+    stall = {"t": 96382, "type": "stall", "stage": "findingBall", "openStages": ["footMotionRead"]}
+    note = {"memo": "", "points": [{"timeMs": 9266, "memo": "임팩트"}]}
+    body = build_issue_body({"sessionId": "0123456789abcdef"}, note, {"stalls": [stall]}, [stall], "20261205/180935_x_0123456789abcdef")
+    assert "있음 1회" in body
+    assert "작업 footMotionRead" in body
+    assert "| 0:09.26 | 임팩트 |" in body

@@ -36,12 +36,13 @@ def _format_milliseconds(milliseconds: Any) -> str:
 
 
 def _format_time_point(milliseconds: Any) -> str:
+    """재생 위치 ms > 0:09.26 (앱 시트·편집기 표기와 같은 1/100초)"""
     try:
-        total_tenths = int(float(milliseconds) // 100)
+        total_hundredths = int(float(milliseconds) // 10)
     except (TypeError, ValueError):
         return "-"
-    minutes, tenths = divmod(total_tenths, 600)
-    return f"{minutes}:{tenths / 10:04.1f}"
+    minutes, hundredths = divmod(total_hundredths, 6000)
+    return f"{minutes}:{hundredths / 100:05.2f}"
 
 
 def read_stage_milliseconds(debug: dict[str, Any], events: list[dict[str, Any]]) -> dict[str, float]:
@@ -65,11 +66,28 @@ def read_stage_milliseconds(debug: dict[str, Any], events: list[dict[str, Any]])
 
 
 def read_stall_events(debug: dict[str, Any], events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    stalls = [event for event in events if event.get("type") == "stall"]
+    """멈춤: 이벤트 + debug.json stalls (앱은 같은 멈춤을 양쪽에 남김 > 시각 t 같으면 1건)"""
+    stalls: list[dict[str, Any]] = []
+    seen_moments: set[Any] = set()
     debug_stalls = pick_value(debug, "stalls")
+    candidates = [event for event in events if event.get("type") == "stall"]
     if isinstance(debug_stalls, list):
-        stalls.extend(stall for stall in debug_stalls if isinstance(stall, dict))
+        candidates.extend(stall for stall in debug_stalls if isinstance(stall, dict))
+    for stall in candidates:
+        moment = stall.get("t")
+        if moment is not None and moment in seen_moments:
+            continue
+        seen_moments.add(moment)
+        stalls.append(stall)
     return stalls
+
+
+def _describe_stall_work(stall: dict[str, Any]) -> str:
+    """멈춤 때 돌던 작업: unit·workUnit, 없으면 앱이 보낸 열린 단계 목록(openStages)"""
+    work = pick_value(stall, "unit", "workUnit")
+    if work is None and isinstance(stall.get("openStages"), list):
+        work = ", ".join(str(stage) for stage in stall["openStages"]) or None
+    return str(work) if work is not None else "-"
 
 
 def read_outcome(debug: dict[str, Any], events: list[dict[str, Any]]) -> str:
@@ -154,7 +172,7 @@ def build_issue_body(
     lines += ["", "## 진행 상태", "", f"- 결말: {read_outcome(debug, events)}"]
     lines.append(f"- 멈춤(30초 이상 진행 없음): {'있음 ' + str(len(stalls)) + '회' if stalls else '없음'}")
     for stall in stalls[:5]:
-        lines.append(f"  - 단계 {_neutralize_text(pick_value(stall, 'stage', 'lastStage') or '-')}, 작업 {_neutralize_text(pick_value(stall, 'unit', 'workUnit') or '-')}")
+        lines.append(f"  - 단계 {_neutralize_text(pick_value(stall, 'stage', 'lastStage') or '-')}, 작업 {_neutralize_text(_describe_stall_work(stall))}")
     for label, camel, snake in (("확정 타구", "confirmedShots", "confirmed_shots"), ("후보 타구", "possibleShots", "possible_shots")):
         count = _count_shots(debug, camel, snake)
         if count is not None:
