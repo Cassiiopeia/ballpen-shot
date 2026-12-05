@@ -79,6 +79,10 @@ class Shot {
     analysis: () => (analysis ?? ShotAnalysis.requested).withAttemptStarted(),
   );
 
+  /// 샷 처리와 무관한 종료로 끊긴 분석 시도 되돌리기 (분석 기록이 없으면 그대로)
+  Shot withAnalysisAttemptReverted() =>
+      copyWith(analysis: () => analysis?.withAttemptReverted());
+
   /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
   /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음)
   Shot withAnalysisFinished({

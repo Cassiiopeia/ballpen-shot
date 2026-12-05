@@ -4,13 +4,14 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_session.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 피드백 시점 하나: 영상 재생 위치 + 짧은 메모
 typedef FieldFeedbackMoment = ({Duration position, String memo});
 
-/// 묶음 업로드 JSON 만들기: debug.json(분석 기록 + 화면의 결과 + 앱 로그), note.json(전체 메모 + 시점 목록)
+/// 묶음 업로드 JSON 만들기: debug.json(분석 기록 + 샷 분석 기록 + 직전 프로세스 + 화면의 결과 + 앱 로그), note.json(전체 메모 + 시점 목록)
 /// 서버 요약이 읽는 키(stageMilliseconds, totalMs, stalls, error, result.confirmedShots·possibleShots)는 맨 위에 둠
 abstract final class FieldFeedbackBundleBuilder {
   // debug.json 형식 판 (모양이 바뀌면 올림)
@@ -22,6 +23,8 @@ abstract final class FieldFeedbackBundleBuilder {
     required FieldDebugSession? session,
     required AutoTrackResult? editorResult,
     required DateTime createdAt,
+    ShotAnalysis? shotAnalysis,
+    Map<String, Object?>? previousProcess,
   }) {
     final Map<String, Object?>? analysis = session?.toDebugJson();
     // 결과: 분석이 낸 결과 우선 (편집기에 적용하면 화면 상태의 타구 목록은 비워짐), 없으면 화면 결과
@@ -41,11 +44,27 @@ abstract final class FieldFeedbackBundleBuilder {
             ? null
             : describeResult(resultForSummary),
         'analysis': analysis,
+        'shotAnalysis': describeShotAnalysis(shotAnalysis),
+        'previousProcess': previousProcess,
         'appLog': AppLogger.recentLines(maximumCount: appLogLineCount),
         'diagnosticSummaries': DiagnosticSummaryLog.recentSummaries(),
       }),
     );
   }
+
+  /// 보관함 샷의 분석 기록 > JSON (상태, 시도 횟수와 상한, 실패 사유, 끝난 시각), 기록이 없으면 null
+  static Map<String, Object?>? describeShotAnalysis(ShotAnalysis? analysis) =>
+      analysis == null
+      ? null
+      : <String, Object?>{
+          'status': analysis.status.name,
+          'attemptCount': analysis.attemptCount,
+          'maximumAttemptCount': ShotAnalysis.maximumAttemptCount,
+          'failureReason': analysis.failureReasonName,
+          'completedAt': analysis.completedAt?.toIso8601String(),
+          'confirmedShotCount': analysis.confirmedShotCount,
+          'possibleShotCount': analysis.possibleShotCount,
+        };
 
   /// note.json: {memo, points: [{timeMs, memo}]} (시점은 재생 위치 순)
   static List<int> buildNoteJsonBytes({

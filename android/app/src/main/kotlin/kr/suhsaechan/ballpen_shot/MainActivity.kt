@@ -24,6 +24,8 @@ class MainActivity : FlutterActivity() {
             }
         // 기기 상태 읽기 채널 (#184, 테스트 빌드 현장 디버깅에서만 호출)
         DeviceStatusChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 직전 프로세스 종료 사유 채널 (#198, 정식 빌드도 재시도 판정에 사용)
+        ProcessExitChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // 앱 밖 분석 채널 (#152)
         analysisContinuationChannel = AnalysisContinuationChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)

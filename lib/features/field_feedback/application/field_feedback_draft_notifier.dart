@@ -7,6 +7,10 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_bundle_builder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_providers.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_server.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 
 /// 보내기 상태: editing 작성 중, sending 올리는 중, sent 보냄, failed 실패(다시 보내기)
 enum FieldFeedbackSendStatus { editing, sending, sent, failed }
@@ -160,10 +164,24 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
       session: services.sender.findSessionFor(videoPath),
       editorResult: editorResult,
       createdAt: DateTime.now(),
+      shotAnalysis: _findShotAnalysis(videoPath),
+      previousProcess: ref.read(previousProcessReportProvider)?.toJson(),
     ),
     noteJsonBytes: FieldFeedbackBundleBuilder.buildNoteJsonBytes(
       memo: state.memo,
       moments: state.moments,
     ),
   );
+
+  /// 이 영상의 보관함 샷 분석 기록 (영상 경로가 같은 샷, 없으면 null)
+  ShotAnalysis? _findShotAnalysis(String videoPath) {
+    final ShotLibraryState? library = ref.read(shotLibraryProvider).value;
+    if (library == null) return null;
+    for (final Shot shot in library.shots) {
+      if (library.resolveFilePath(shot.videoRelativePath) == videoPath) {
+        return shot.analysis;
+      }
+    }
+    return null;
+  }
 }
