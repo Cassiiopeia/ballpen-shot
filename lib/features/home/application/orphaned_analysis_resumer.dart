@@ -9,6 +9,7 @@ import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
+import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -16,8 +17,14 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 
+/// 직전 실행이 분석 도중 꺼졌을 때 자동 재개까지 기다리는 시간 (켜자마자 무거운 분석을 다시 시작하지 않게, 시험에서 교체)
+final interruptedAnalysisResumeDelayProvider = Provider<Duration>(
+  (Ref ref) => const Duration(seconds: 20),
+);
+
 /// 끝나지 않은 분석 재예약: 대기열에 작업이 없는데 pending 인 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷)을 다시 대기열에 넣거나 실패로 기록
-/// 순서: 직전 종료가 샷 처리와 무관하면 시도 되돌림(앱 실행당 한 번) > 시도 상한 전이면 오래된 샷부터 재예약, 상한이면 실패 기록·알림
+/// 순서(앱 실행당 한 번): 직전 종료가 샷 처리와 무관하면 시도 되돌림 > 분석 중 표식이 남았으면 그 샷의 꺼진 횟수 +1·재개 지연 (#203)
+/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 꺼진 횟수 상한이면 건너뛰고 실패, 시도 상한이면 실패 기록·알림
 class OrphanedAnalysisResumer {
   OrphanedAnalysisResumer(
     this._ref, {
@@ -32,23 +39,28 @@ class OrphanedAnalysisResumer {
   final Ref _ref;
   final void Function(Shot shot) _enqueueShot;
   final bool Function() _hasRequestInFlight;
-  // 직전 종료 사유를 시도 횟수에 반영했는지 (앱 실행당 한 번)
+  // 직전 종료 사유·분석 중 표식을 반영했는지 (앱 실행당 한 번)
   bool _isPreviousExitApplied = false;
   // 재예약 처리 중 (같은 샷을 두 번 처리하지 않게)
   bool _isResuming = false;
 
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
-  /// 재예약 실행: 직전 종료 사유를 기다린 뒤 보관함을 다시 읽어 처리 (그 사이 요청이 생기면 미룸)
+  /// 재예약 실행: 직전 종료 사유·분석 중 표식 반영(분석 도중 꺼졌으면 지연) 뒤 보관함을 다시 읽어 처리 (그 사이 요청이 생기면 미룸)
   Future<void> resume() async {
     if (_isResuming) return;
     _isResuming = true;
+    // 표식 기록 시작 (직전 실행 값은 덮어쓰기 전에 읽어 둠)
+    final AnalyzingShotMarker marker = _ref.read(analyzingShotMarkerProvider);
     try {
       final PreviousProcessExit previousExit = await _readPreviousExit();
       if (!_ref.mounted || _hasRequestInFlight()) return;
       if (!_isPreviousExitApplied) {
         _isPreviousExitApplied = true;
         await _revertAttemptsForUnrelatedExit(previousExit);
+        if (await _recordInterruptedShot(marker, previousExit)) {
+          await _waitBeforeResumingInterruptedAnalysis();
+        }
       }
       if (!_ref.mounted || _hasRequestInFlight()) return;
       await _requeueOrFail(previousExit);
@@ -85,37 +97,96 @@ class OrphanedAnalysisResumer {
     );
   }
 
-  /// 상한 전이면 오래된 샷부터 대기열에, 상한이면 실패로 기록
+  /// 직전 실행이 끝나지 않은 샷을 분석하던 중 꺼졌으면 그 샷의 꺼진 횟수 +1 > 재개를 늦출지
+  /// 샷 처리와 무관한 종료(앱 업데이트·설치, 사용자 종료)는 세지 않고 늦추지 않음
+  Future<bool> _recordInterruptedShot(
+    AnalyzingShotMarker marker,
+    PreviousProcessExit previousExit,
+  ) async {
+    final String? interruptedShotId = await marker
+        .readPreviousAnalyzingShotId();
+    if (interruptedShotId == null ||
+        previousExit.isUnrelatedToShotProcessing ||
+        !_ref.mounted) {
+      return false;
+    }
+    final Shot? interruptedShot = _findOrphanedShots()
+        .where((Shot shot) => shot.id == interruptedShotId)
+        .firstOrNull;
+    if (interruptedShot == null) return false;
+    await _recorder.recordInterrupted(interruptedShotId);
+    AppLogger.warning(
+      _logTag,
+      'previous run ended during analysis : shot=$interruptedShotId'
+      ' interrupted=${interruptedShot.analysis!.interruptedAttemptCount + 1}'
+      '/${ShotAnalysis.maximumInterruptedAttemptCount}'
+      ' previousExit=${previousExit.reason.name}',
+    );
+    return true;
+  }
+
+  /// 재개 지연: 앱이 켜진 직후 분석 폭주로 다시 꺼지지 않게 기다림 (그 사이 새 분석 요청은 바로 진행)
+  Future<void> _waitBeforeResumingInterruptedAnalysis() async {
+    final Duration resumeDelay = _ref.read(
+      interruptedAnalysisResumeDelayProvider,
+    );
+    AppLogger.info(
+      _logTag,
+      'resume delayed : seconds=${resumeDelay.inSeconds}',
+    );
+    await Future<void>.delayed(resumeDelay);
+  }
+
+  /// 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 처리: 꺼진 횟수 상한이면 건너뛰고 실패, 시도 상한 전이면 대기열에, 상한이면 실패
   Future<void> _requeueOrFail(PreviousProcessExit previousExit) async {
     int requeuedCount = 0;
     int exhaustedCount = 0;
-    for (final Shot shot in _findOrphanedShots()) {
+    int skippedCount = 0;
+    for (final Shot shot in _orderInterruptedShotsLast(_findOrphanedShots())) {
       final ShotAnalysis analysis = shot.analysis!;
-      if (analysis.canRetry) {
+      if (analysis.hasRepeatedInterruptions) {
+        skippedCount++;
+        await _failShot(
+          shot,
+          analysis,
+          'repeated interruptions > skipped : shot=${shot.id}'
+          ' interrupted=${analysis.interruptedAttemptCount}'
+          '/${ShotAnalysis.maximumInterruptedAttemptCount}',
+          previousExit,
+        );
+      } else if (analysis.canRetry) {
         requeuedCount++;
         _enqueueShot(shot);
       } else {
         exhaustedCount++;
-        await _failExhaustedShot(shot, analysis, previousExit);
+        await _failShot(
+          shot,
+          analysis,
+          'retry exhausted > failed : shot=${shot.id}'
+          ' attempts=${analysis.attemptCount}/${ShotAnalysis.maximumAttemptCount}',
+          previousExit,
+        );
       }
     }
-    if (requeuedCount + exhaustedCount == 0) return;
+    if (requeuedCount + exhaustedCount + skippedCount == 0) return;
     AppLogger.info(
       _logTag,
-      'resumed : requeued=$requeuedCount exhausted=$exhaustedCount',
+      'resumed : requeued=$requeuedCount exhausted=$exhaustedCount'
+      ' skipped=$skippedCount',
     );
   }
 
-  Future<void> _failExhaustedShot(
+  /// 자동 재개 포기 > 실패 기록·알림 (보관함에서 다시 분석 가능)
+  Future<void> _failShot(
     Shot shot,
     ShotAnalysis analysis,
+    String logMessage,
     PreviousProcessExit previousExit,
   ) async {
     const FailureReason reason = FailureReason.incompleteOperation;
     AppLogger.warning(
       _logTag,
-      'retry exhausted > failed : shot=${shot.id} attempts=${analysis.attemptCount}'
-      '/${ShotAnalysis.maximumAttemptCount} reason=${reason.name}'
+      '$logMessage reason=${reason.name}'
       ' previousExit=${previousExit.reason.name}',
     );
     final ShotLibraryState? library = _ref.read(shotLibraryProvider).value;
@@ -132,6 +203,14 @@ class OrphanedAnalysisResumer {
         );
     await _recorder.recordFailed(shot.id, reason);
   }
+
+  /// 꺼진 적 있는 샷을 뒤로 (나머지 순서 유지): 다른 샷을 먼저 진행
+  static List<Shot> _orderInterruptedShotsLast(List<Shot> shots) => <Shot>[
+    for (final Shot shot in shots)
+      if (shot.analysis!.interruptedAttemptCount == 0) shot,
+    for (final Shot shot in shots)
+      if (shot.analysis!.interruptedAttemptCount > 0) shot,
+  ];
 
   /// 대기열에 작업이 없고 삭제 대기도 아닌 pending 샷 (오래된 순)
   List<Shot> _findOrphanedShots() {

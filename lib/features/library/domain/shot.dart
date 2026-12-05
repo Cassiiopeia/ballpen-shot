@@ -83,6 +83,10 @@ class Shot {
   Shot withAnalysisAttemptReverted() =>
       copyWith(analysis: () => analysis?.withAttemptReverted());
 
+  /// 분석 도중 앱이 꺼진 횟수 +1 (분석 기록이 없으면 그대로)
+  Shot withAnalysisInterrupted() =>
+      copyWith(analysis: () => analysis?.withAttemptInterrupted());
+
   /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
   /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음)
   Shot withAnalysisFinished({
@@ -114,7 +118,7 @@ class Shot {
     );
   }
 
-  /// 분석 실패: 사유와 시각 기록 (궤적과 적용 대기 타구는 그대로)
+  /// 분석 실패: 사유와 시각 기록 (궤적, 적용 대기 타구, 시도·꺼진 횟수는 그대로)
   Shot withAnalysisFailed({
     required String failureReasonName,
     required DateTime now,
@@ -122,6 +126,7 @@ class Shot {
     analysis: () => ShotAnalysis(
       status: ShotAnalysisStatus.failed,
       attemptCount: analysis?.attemptCount ?? 0,
+      interruptedAttemptCount: analysis?.interruptedAttemptCount ?? 0,
       completedAt: now,
       failureReasonName: failureReasonName,
       pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],

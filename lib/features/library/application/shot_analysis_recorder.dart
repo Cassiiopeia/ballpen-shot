@@ -11,7 +11,7 @@ final shotAnalysisRecorderProvider = Provider<ShotAnalysisRecorder>(
   ShotAnalysisRecorder.new,
 );
 
-/// 샷 분석 기록 변경: 요청, 시작, 시작 되돌리기, 끝, 실패, 지우기, 적용 대기 타구 버리기
+/// 샷 분석 기록 변경: 요청, 시작, 시작 되돌리기, 도중 꺼짐, 끝, 실패, 지우기, 적용 대기 타구 버리기
 /// 모두 편집 저장과 같은 저장 경로(최신 샷에 적용)를 거침, 삭제된 샷은 건너뜀
 class ShotAnalysisRecorder {
   const ShotAnalysisRecorder(this._ref);
@@ -41,6 +41,13 @@ class ShotAnalysisRecorder {
     'analysis attempt reverted',
     shotId,
     (Shot latestShot, _) => latestShot.withAnalysisAttemptReverted(),
+  );
+
+  /// 분석 도중 앱이 꺼짐: 꺼진 횟수 +1 (직전 실행의 분석 중 표식으로 판단)
+  Future<void> recordInterrupted(String shotId) => _changeShot(
+    'analysis interrupted',
+    shotId,
+    (Shot latestShot, _) => latestShot.withAnalysisInterrupted(),
   );
 
   /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음
