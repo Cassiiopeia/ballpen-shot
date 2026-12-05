@@ -14,11 +14,15 @@ import os
   private var analysisContinuationChannel: AnalysisContinuationChannel?
   // 영상 프레임 순차 읽기 채널 (#197, 자동 감지 프레임 읽기)
   private var videoFrameReaderChannel: VideoFrameReaderChannel?
+  // 직전 프로세스 종료 정보 채널 (#224)
+  private var processExitChannel: ProcessExitChannel?
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // 직전 실행 기록은 Dart 가 표식을 덮어쓰기 전에 읽음
+    ProcessExitRecorder.shared.captureLaunch()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -32,6 +36,9 @@ import os
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VideoFrameReaderChannel") {
       videoFrameReaderChannel = VideoFrameReaderChannel(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ProcessExitChannel") {
+      processExitChannel = ProcessExitChannel(messenger: registrar.messenger())
     }
   }
 

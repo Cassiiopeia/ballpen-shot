@@ -45,7 +45,7 @@ class AnalyzingShotMarker {
     _lastWrite = _previousAnalyzingShotId.then((_) {});
   }
 
-  // analysis_marker/preferences.json: 분석 중인 샷 id (빈 문자열은 분석 중 아님)
+  // analysis_marker/preferences.json: 분석 중인 샷 id (빈 문자열은 분석 중 아님), ios ProcessExitChannel.swift 가 실행 시작 때 같은 파일·키를 읽음
   static const String analyzingShotIdPreferenceKey = 'analyzingShotId';
   // 앱 지원 폴더 안 표식 폴더 이름
   static const String markerDirectoryName = 'analysis_marker';

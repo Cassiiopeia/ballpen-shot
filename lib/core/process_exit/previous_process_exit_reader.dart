@@ -14,8 +14,8 @@ abstract interface class PreviousProcessExitReader {
   Future<PreviousProcessExit> read();
 }
 
-/// Android ApplicationExitInfo 채널로 읽기: Android 11 미만·iOS·실패는 unknown (권한 불필요)
-/// 채널 이름·메서드는 android ProcessExitChannel.kt 와 같아야 함
+/// 채널로 읽기: Android ApplicationExitInfo(11 미만 unknown), iOS 앱 버전 바뀜만 packageUpdated (#224), 실패는 unknown
+/// 채널 이름·메서드는 android ProcessExitChannel.kt, ios ProcessExitChannel.swift 와 같아야 함
 class PlatformPreviousProcessExitReader implements PreviousProcessExitReader {
   const PlatformPreviousProcessExitReader();
 
@@ -28,7 +28,9 @@ class PlatformPreviousProcessExitReader implements PreviousProcessExitReader {
 
   @override
   Future<PreviousProcessExit> read() async {
-    if (!Platform.isAndroid) return PreviousProcessExit.unknown;
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      return PreviousProcessExit.unknown;
+    }
     try {
       return PreviousProcessExit.fromChannelMap(
         await _channel
