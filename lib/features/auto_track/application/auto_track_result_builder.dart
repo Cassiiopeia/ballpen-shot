@@ -61,6 +61,7 @@ abstract final class AutoTrackResultBuilder {
       possibleShots: possibleShots..sort(byTime),
       framesPerSecond: videoInfo.framesPerSecond,
       stageMilliseconds: stageMilliseconds,
+      videoDurationSeconds: videoInfo.durationSeconds,
     );
   }
 

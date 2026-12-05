@@ -1,12 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 샷 삭제 알림 층: 본문 위 아래 주 버튼(분석 줄이 보이면 그 위) 가운데에 "샷 3개를 삭제했어요 · 되돌리기"
+/// 삭제 알림이 없을 때는 보관함 알림 한 줄(분석 중 편집 저장, 적용 대기 남은 분석 끝)
 /// 본문이 시작 화면으로 바뀌어도 유지, 앱이 가려지면(백그라운드) 예약된 삭제를 바로 실행
 class ShotDeletionToastLayer extends ConsumerStatefulWidget {
   const ShotDeletionToastLayer({
@@ -75,28 +77,32 @@ class _ShotDeletionToastLayerState
             : 0);
   }
 
-  /// 되돌릴 수 있는 동안만, 새 삭제면 바꿔 페이드
+  /// 삭제 알림(되돌릴 수 있는 동안) 먼저, 없으면 보관함 알림, 바뀌면 페이드
   Widget _buildToast() {
     final UndoableShotDeletion? deletion = ref.watch(
       shotDeletionProvider.select(
         (ShotDeletionState state) => state.undoableDeletion,
       ),
     );
+    final LibraryNotice? libraryNotice = ref.watch(libraryNoticeProvider);
     return AnimatedSwitcher(
       duration: BsMotion.resolve(context, BsMotion.normal),
       switchInCurve: BsMotion.curve,
       switchOutCurve: BsMotion.curve,
-      child: deletion == null
-          ? const SizedBox.shrink()
-          : BsNoticeToast(
-              key: ValueKey<int>(deletion.id),
-              message: ShotDeletionToastLayer.formatDeletedMessage(
-                deletion.shotIds.length,
-              ),
-              onUndoPressed: ref
-                  .read(shotDeletionProvider.notifier)
-                  .undoDeletion,
-            ),
+      child: switch ((deletion, libraryNotice)) {
+        (final UndoableShotDeletion deletion, _) => BsNoticeToast(
+          key: ValueKey<String>('deletion-${deletion.id}'),
+          message: ShotDeletionToastLayer.formatDeletedMessage(
+            deletion.shotIds.length,
+          ),
+          onUndoPressed: ref.read(shotDeletionProvider.notifier).undoDeletion,
+        ),
+        (null, final LibraryNotice notice) => BsNoticeToast(
+          key: ValueKey<String>('notice-${notice.id}'),
+          message: notice.message,
+        ),
+        (null, null) => const SizedBox.shrink(),
+      },
     );
   }
 }

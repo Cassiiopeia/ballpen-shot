@@ -104,6 +104,7 @@ class AutoTrackResult {
     required this.possibleShots,
     required this.framesPerSecond,
     required this.stageMilliseconds,
+    this.videoDurationSeconds = 0,
   });
 
   // 공이 사라지고 발사 궤적까지 확인된 타구 (궤적을 바로 만듦)
@@ -112,6 +113,8 @@ class AutoTrackResult {
   final List<AutoTrackCandidate> possibleShots;
   final double framesPerSecond;
   final Map<String, int> stageMilliseconds;
+  // 분석한 영상 길이 (초, 0 이면 모름: 대역·저장 결과) > 기기 분석 속도 기록용
+  final double videoDurationSeconds;
 
   /// 요약 판정: 확인된 타구가 있으면 auto, 후보만 있으면 review, 없으면 manual
   ImpactDecision get decision {

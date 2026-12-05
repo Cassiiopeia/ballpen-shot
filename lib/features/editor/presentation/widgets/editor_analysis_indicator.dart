@@ -18,7 +18,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 편집 화면 분석 표시: 영상 왼쪽 위 작은 알약(도는 고리 + "분석 42%"), 누르면 아래로 펼쳐 단계·시간·취소
+/// 편집 화면 분석 표시: 영상 왼쪽 위 작은 알약(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 아래로 펼쳐 단계·시간·취소
+/// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
 /// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채 나타남), 영상 가운데는 가리지 않음
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
@@ -135,7 +136,15 @@ class _EditorAnalysisIndicatorState
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 44)
   Widget _buildPill(AutoTrackState state) {
-    final String label = _toPillLabel(state);
+    final bool isContinuedAfterClose = ref.watch(
+      editorSessionProvider.select(
+        (EditorSession session) => session.analysisLink != null,
+      ),
+    );
+    final String label = _toPillLabel(
+      state,
+      isContinuedAfterClose: isContinuedAfterClose,
+    );
     return BsPressable(
       semanticLabel: label,
       semanticValue: _isExpanded ? '펼침' : '접힘',
@@ -152,13 +161,16 @@ class _EditorAnalysisIndicatorState
             children: <Widget>[
               _buildStatusMark(state),
               const SizedBox(width: BsSpacing.sm),
-              Text(
-                label,
-                maxLines: 1,
-                style: BsTypography.label.copyWith(
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BsTypography.label.copyWith(
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: BsSpacing.xs),
@@ -197,13 +209,19 @@ class _EditorAnalysisIndicatorState
     return BsActivityRing(progress: state.progress.fraction);
   }
 
-  static String _toPillLabel(AutoTrackState state) {
+  /// 실패는 그대로, 대기·분석 중은 닫기 동작을 붙임
+  static String _toPillLabel(
+    AutoTrackState state, {
+    required bool isContinuedAfterClose,
+  }) {
     if (state.status == AutoTrackStatus.failed) {
       return AutoTrackStatusLabels.failedPillLabel;
     }
-    if (state.waitingAheadCount != null) {
-      return AutoTrackStatusLabels.waitingPillLabel;
-    }
-    return AutoTrackStatusLabels.formatAnalyzingPill(state.progress);
+    return AutoTrackStatusLabels.withCloseBehavior(
+      state.waitingAheadCount != null
+          ? AutoTrackStatusLabels.waitingPillLabel
+          : AutoTrackStatusLabels.formatAnalyzingPill(state.progress),
+      isContinuedAfterClose: isContinuedAfterClose,
+    );
   }
 }

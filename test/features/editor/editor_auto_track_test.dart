@@ -162,9 +162,10 @@ void main() {
                 tester.pump(const Duration(milliseconds: 400));
             await pumpFrames();
             // 접힌 알약: 단계 카드·취소 버튼은 숨김
-            expect(find.text('분석 0%'), findsOneWidget);
+            // 화면 밖 분석 연결 없음(편집 화면 안 분석) > 닫으면 멈춤 안내 (#215)
+            expect(find.text('분석 0% · 닫으면 분석이 멈춰요'), findsOneWidget);
             expect(find.text('분석 취소'), findsNothing);
-            await tester.tap(find.text('분석 0%'));
+            await tester.tap(find.textContaining('분석 0%'));
             await pumpFrames();
             expect(
               find.text(
@@ -181,7 +182,7 @@ void main() {
             // 분석 경로가 물러나 낮은 값이 와도 표시는 그대로
             service.report(AutoTrackStage.findingBall, 0.3);
             await pumpFrames();
-            expect(find.text('분석 70%'), findsOneWidget);
+            expect(find.textContaining('분석 70%'), findsOneWidget);
             expect(
               find.text(
                 AutoTrackStatusLabels.toActivityLine(
@@ -203,7 +204,7 @@ void main() {
             await tester.pump();
             expect(service.lastRun, isNot(same(failedRun)));
             await pumpFrames();
-            expect(find.text('분석 0%'), findsOneWidget);
+            expect(find.textContaining('분석 0%'), findsOneWidget);
             expect(tester.takeException(), isNull);
             readEditorContainer(
               tester,

@@ -7,10 +7,12 @@ import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 앱 수준 분석 대기열 (화면을 나갔다 들어와도 유지하려 autoDispose 아님)
@@ -268,7 +270,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
-  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남·실패 반영 > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
+  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영 > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
   Future<void> _startNextJob() async {
     if (_isRunningJob || _isDisposed || _isPaused) return;
     final int waitingPosition = state.indexWhere(
@@ -294,15 +296,21 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         job.videoPath,
       );
-      final AutoTrackResult autoTrackResult = await ref
-          .read(autoTrackServiceProvider)
-          .analyze(
-            frameSource: sources.frameSource,
-            audioSource: sources.audioSource,
-            run: run,
-            videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
-          );
-      if (!run.isCancelled) _markJobFinished(job, autoTrackResult);
+      final AutoTrackService service = ref.read(autoTrackServiceProvider);
+      final AutoTrackResult autoTrackResult = await service.analyze(
+        frameSource: sources.frameSource,
+        audioSource: sources.audioSource,
+        run: run,
+        videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
+      );
+      if (!run.isCancelled) {
+        _markJobFinished(job, autoTrackResult);
+        unawaited(
+          ref
+              .read(analysisSpeedRecordProvider.notifier)
+              .recordFinishedAnalysis(service, autoTrackResult),
+        );
+      }
     } on AutoTrackCancelledException {
       // 취소는 이미 목록에서 빠짐
     } catch (error) {

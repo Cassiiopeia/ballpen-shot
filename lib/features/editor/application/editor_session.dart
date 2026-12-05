@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auto_track/application/auto_track_result.dart';
 import '../../library/domain/shot.dart';
+import '../../library/domain/shot_analysis.dart';
 import '../../library/domain/shot_content.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'editor_analysis_link.dart';
+import 'last_analysis_outcome.dart';
 
 /// 지금 편집하는 대상. 편집 화면을 열기 전에 open으로 지정
 final editorSessionProvider =
@@ -26,6 +28,8 @@ class EditorSession {
     this.analysisResult,
     this.analysisLink,
     this.pendingFlights = const <BallFlight>[],
+    this.hasNoAnalysisResult = false,
+    this.lastAnalysisOutcome,
   });
 
   /// 새 영상: 기본 스타일로 시작 (지정한 적 없으면 첫 프리셋)
@@ -41,6 +45,9 @@ class EditorSession {
       sourceVideoPath: sourceVideoPath,
       analysisVideoPath: sourceVideoPath,
       analysisResult: analysisResult,
+      hasNoAnalysisResult:
+          analysisResult != null && analysisResult.confirmedShots.isEmpty,
+      lastAnalysisOutcome: LastAnalysisOutcome.fromResult(analysisResult),
       content: ShotContent(
         style: style,
         selectedPresetId: _findPresetId(style),
@@ -61,7 +68,19 @@ class EditorSession {
       content: shot.content,
       analysisLink: analysisLink,
       pendingFlights: shot.analysis?.pendingFlights ?? const <BallFlight>[],
+      hasNoAnalysisResult: _hasNoAnalysisResult(shot),
+      lastAnalysisOutcome: LastAnalysisOutcome.fromShot(shot),
     );
+  }
+
+  /// 분석 결과 없는 샷: 실패, 또는 궤적 없이 분석 기록 없음·찾은 타구 0개 (분석 대기·진행 중은 제외)
+  static bool _hasNoAnalysisResult(Shot shot) {
+    final ShotAnalysis? analysis = shot.analysis;
+    if (analysis?.status == ShotAnalysisStatus.failed) return true;
+    if (shot.content.flights.isNotEmpty) return false;
+    return analysis == null ||
+        (analysis.status == ShotAnalysisStatus.finished &&
+            analysis.confirmedShotCount == 0);
   }
 
   /// 저장된 샷의 id (새 영상은 null)
@@ -82,6 +101,12 @@ class EditorSession {
 
   /// 저장된 샷의 적용 대기 타구 (편집기가 적용 여부를 물음)
   final List<BallFlight> pendingFlights;
+
+  /// 분석 결과가 없거나 실패한 대상 > 편집 화면을 분석 탭으로 엶
+  final bool hasNoAnalysisResult;
+
+  /// 열 때의 지난 분석 결과 (분석 대기·진행 중이면 null)
+  final LastAnalysisOutcome? lastAnalysisOutcome;
 
   /// 스타일이 그대로인 프리셋의 id (없으면 null)
   static String? _findPresetId(TrajectoryStyle style) {

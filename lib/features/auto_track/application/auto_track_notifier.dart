@@ -8,6 +8,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -22,11 +23,11 @@ export 'swing_sources_provider.dart';
 /// 자동 감지를 쓸 수 있는 환경인지 (웹은 프레임·오디오 추출 미지원)
 final isAutoTrackSupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
 
-/// 학습 모델 경로 사용 단일 판정: 웹 아님(ONNX 실행기 없음) + 분석 방식이 가장 빠르게(규칙) 아님 (#181)
+/// 학습 모델 경로 사용 단일 판정: 웹 아님(ONNX 실행기 없음) + 공 찾는 방법이 학습 모델 (#181)
 final isBallModelEnabledProvider = Provider<bool>(
   (Ref ref) =>
       ref.watch(isAutoTrackSupportedProvider) &&
-      ref.watch(analysisAccuracyModeProvider).isBallModelUsed,
+      ref.watch(analysisMethodSettingsProvider).isBallModelUsed,
 );
 
 /// 기본 분석 서비스 (개발 도구 대역이 감쌀 때도 같은 구성)
@@ -34,7 +35,7 @@ AutoTrackService createDefaultAutoTrackService(Ref ref) => AutoTrackService(
   ballModelRuntime: ref.watch(isBallModelEnabledProvider)
       ? OnnxBallModelRuntime.shared
       : null,
-  accuracyMode: ref.watch(analysisAccuracyModeProvider),
+  methodSettings: ref.watch(analysisMethodSettingsProvider),
 );
 
 final autoTrackServiceProvider = Provider<AutoTrackService>(
@@ -97,15 +98,19 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         videoPath,
       );
-      final AutoTrackResult autoTrackResult = await ref
-          .read(autoTrackServiceProvider)
-          .analyze(
-            frameSource: sources.frameSource,
-            audioSource: sources.audioSource,
-            run: run,
-            videoFileName: LogValueSanitizer.fileNameOf(videoPath),
-          );
+      final AutoTrackService service = ref.read(autoTrackServiceProvider);
+      final AutoTrackResult autoTrackResult = await service.analyze(
+        frameSource: sources.frameSource,
+        audioSource: sources.audioSource,
+        run: run,
+        videoFileName: LogValueSanitizer.fileNameOf(videoPath),
+      );
       if (run.isCancelled || !identical(_run, run)) return;
+      unawaited(
+        ref
+            .read(analysisSpeedRecordProvider.notifier)
+            .recordFinishedAnalysis(service, autoTrackResult),
+      );
       _showResult(autoTrackResult);
     } on AutoTrackCancelledException {
       // 취소는 조용히 끝냄 (기록만)

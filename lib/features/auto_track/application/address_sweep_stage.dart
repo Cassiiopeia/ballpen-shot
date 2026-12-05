@@ -20,7 +20,7 @@ typedef SweepResult = ({
 });
 
 /// 최고 정확도 영상 전체 구간 (원본: m5_test_score.sweep_video + m5_events.video_events)
-/// 76프레임 구간(40 간격)마다 지면 보정 > 거친 탐색 + 크롭 히트맵 > 문턱 세트별 정지 공·사건 > 영상 전체 사건 합치기(±3) > 잔존 확인(20초)
+/// 76프레임 구간(40 간격)마다 지면 보정 > 거친 탐색 + 크롭 히트맵 > 문턱 세트별 정지 공·사건 > 영상 전체 사건 합치기(±3) > 잔존 확인(가장 정확하게 20초, 직접 설정 2초 가능)
 abstract final class AddressSweepStage {
   // 문턱 세트 2개 (τ_rest, τ_gone): 소리 모드, 소리 없는 모드
   static const List<(double, double)> _thresholdSets = <(double, double)>[
@@ -42,6 +42,7 @@ abstract final class AddressSweepStage {
     required List<double> soundSeconds,
     required double progressStart,
     required double progressEnd,
+    required double persistSeconds,
   }) async {
     final List<int> starts = RestBallPersistence.sweepTileStarts(
       reader.videoInfo.totalFrameCount,
@@ -98,6 +99,7 @@ abstract final class AddressSweepStage {
       reader,
       eventsBySet,
       restsBySet,
+      persistSeconds,
     );
     return (
       soundModeEvents: merged[0],
@@ -106,11 +108,12 @@ abstract final class AddressSweepStage {
     );
   }
 
-  /// 문턱 세트별 영상 전체 사건 합치기(±3) > 잔존 확인(20초, 같은 세트 정지 공)
+  /// 문턱 세트별 영상 전체 사건 합치기(±3) > 잔존 확인(같은 세트 정지 공)
   static List<List<SweepEvent>> _mergeEvents(
     BallModelReader reader,
     List<List<AddressWindowEvent>> eventsBySet,
     List<List<RestBallSpot>> restsBySet,
+    double persistSeconds,
   ) {
     return <List<SweepEvent>>[
       for (final (int set, List<AddressWindowEvent> events)
@@ -131,7 +134,7 @@ abstract final class AddressSweepStage {
                 y: event.event.y,
                 rests: restsBySet[set],
                 framesPerSecond: reader.videoInfo.framesPerSecond,
-                persistSeconds: BallModelSettings.persistSeconds,
+                persistSeconds: persistSeconds,
               ),
             ),
         ],

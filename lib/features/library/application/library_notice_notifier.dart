@@ -1,0 +1,63 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final libraryNoticeProvider =
+    NotifierProvider<LibraryNoticeNotifier, LibraryNotice?>(
+      LibraryNoticeNotifier.new,
+    );
+
+/// 보관함 한 줄 알림: 문구, 강조할 샷 칸 (새 알림마다 id 증가)
+@immutable
+class LibraryNotice {
+  const LibraryNotice({
+    required this.id,
+    required this.message,
+    required this.highlightedShotId,
+  });
+
+  final int id;
+  final String message;
+  final String highlightedShotId;
+}
+
+/// 보관함 알림 2개: 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝 (잠시 보인 뒤 사라짐)
+class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
+  static const String editSavedWhileAnalyzingMessage = '편집을 저장했어요. 분석은 계속돼요';
+  static const String analysisFinishedWithPendingMessage =
+      '분석이 끝났어요. 적용 대기 칸을 열어 적용할 수 있어요';
+
+  // 알림·칸 강조가 보이는 시간
+  static const Duration noticeDuration = Duration(seconds: 4);
+
+  Timer? _hideTimer;
+  int _lastNoticeId = 0;
+
+  @override
+  LibraryNotice? build() {
+    ref.onDispose(() => _hideTimer?.cancel());
+    return null;
+  }
+
+  /// 편집 화면 완료 시 분석이 아직 도는 샷
+  void showEditSavedWhileAnalyzing(String shotId) =>
+      _show(editSavedWhileAnalyzingMessage, shotId);
+
+  /// 저장한 선이 있어 결과가 적용 대기로 남은 샷
+  void showAnalysisFinishedWithPending(String shotId) =>
+      _show(analysisFinishedWithPendingMessage, shotId);
+
+  void _show(String message, String shotId) {
+    _hideTimer?.cancel();
+    _lastNoticeId++;
+    state = LibraryNotice(
+      id: _lastNoticeId,
+      message: message,
+      highlightedShotId: shotId,
+    );
+    _hideTimer = Timer(noticeDuration, () {
+      if (ref.mounted) state = null;
+    });
+  }
+}

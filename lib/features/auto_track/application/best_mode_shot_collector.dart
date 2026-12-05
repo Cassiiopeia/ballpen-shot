@@ -8,11 +8,11 @@ import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.d
 import 'package:ballpen_shot/features/auto_track/application/ball_model_shot.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_event_key.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
-import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/rest_ball_persistence.dart';
 
 /// 최고 정확도 사건 모음 (원본 m5_test_score.run_videos best): 구간 사건 > 창 사건 > 구간 사건 비행 > 같은 사건 1개
 /// 진행률: 구간 [시작, 구간 끝] > 창 [구간 끝, 창 끝] > 비행 [창 끝, 끝]
+/// 잔존 확인 길이: 가장 정확하게 20초 (직접 설정에서 2초 가능)
 abstract final class BestModeShotCollector {
   static Future<List<BallModelShot>> collect(
     BallModelReader reader,
@@ -23,6 +23,7 @@ abstract final class BestModeShotCollector {
     required double sweepProgressEnd,
     required double windowProgressEnd,
     required double progressEnd,
+    required double restBallCheckSeconds,
   }) async {
     final SweepResult sweep = await _scanSweep(
       reader,
@@ -31,6 +32,7 @@ abstract final class BestModeShotCollector {
       soundScores,
       progressStart: progressStart,
       progressEnd: sweepProgressEnd,
+      restBallCheckSeconds: restBallCheckSeconds,
     );
     final List<AddressWindowEvent> windowEvents = await reader.run.timeStage(
       'modelAddress',
@@ -55,7 +57,7 @@ abstract final class BestModeShotCollector {
       sweep,
       flightByKey,
     );
-    _addWindowEvents(pool, windowEvents, sweep, reader);
+    _addWindowEvents(pool, windowEvents, sweep, reader, restBallCheckSeconds);
     return pool.values.toList();
   }
 
@@ -67,6 +69,7 @@ abstract final class BestModeShotCollector {
     List<double> soundScores, {
     required double progressStart,
     required double progressEnd,
+    required double restBallCheckSeconds,
   }) async {
     final double framesPerSecond = reader.videoInfo.framesPerSecond;
     final List<double> windowSeconds = <double>[
@@ -87,6 +90,7 @@ abstract final class BestModeShotCollector {
         soundSeconds: windowSeconds,
         progressStart: progressStart,
         progressEnd: progressEnd,
+        persistSeconds: restBallCheckSeconds,
       ),
     );
     AppLogger.info(
@@ -173,6 +177,7 @@ abstract final class BestModeShotCollector {
     List<AddressWindowEvent> windowEvents,
     SweepResult sweep,
     BallModelReader reader,
+    double restBallCheckSeconds,
   ) {
     for (final AddressWindowEvent windowEvent in windowEvents) {
       if (RestBallPersistence.isRestBallRemaining(
@@ -181,7 +186,7 @@ abstract final class BestModeShotCollector {
         y: windowEvent.event.y,
         rests: sweep.soundModeRests,
         framesPerSecond: reader.videoInfo.framesPerSecond,
-        persistSeconds: BallModelSettings.persistSeconds,
+        persistSeconds: restBallCheckSeconds,
       )) {
         BallModelShots.logDropped(windowEvent);
         continue;
