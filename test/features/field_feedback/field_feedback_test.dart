@@ -36,17 +36,6 @@ AnalysisTraceProgress _progressAt(String stageName, double fraction) => (
   plannedUnits: 0,
 );
 
-FieldFeedbackLiveSender _createSender(
-  FieldDebugRecorder recorder,
-  FakeFieldFeedbackServer server,
-  MemoryFieldFeedbackOutboxStore store,
-) => FieldFeedbackLiveSender(
-  recorder: recorder,
-  server: server,
-  outboxStore: store,
-  metaReader: FakeFieldFeedbackMetaReader(),
-);
-
 void main() {
   testRows('현장 디버깅: 기록기, 오프라인 재전송, 전송 실패에도 분석 결과 그대로', <
     String,
@@ -113,7 +102,7 @@ void main() {
       final MemoryFieldFeedbackOutboxStore store =
           MemoryFieldFeedbackOutboxStore();
       final FieldDebugRecorder recorder = FieldDebugRecorder();
-      final FieldFeedbackLiveSender offlineSender = _createSender(
+      final FieldFeedbackLiveSender offlineSender = createTestLiveSender(
         recorder,
         server,
         store,
@@ -133,7 +122,7 @@ void main() {
 
       // 앱 다시 시작: 새 전송기가 파일을 읽어 보냄
       server.isOnline = true;
-      final FieldFeedbackLiveSender restartedSender = _createSender(
+      final FieldFeedbackLiveSender restartedSender = createTestLiveSender(
         FieldDebugRecorder(),
         server,
         store,
@@ -167,7 +156,7 @@ void main() {
       final FakeFieldFeedbackServer server = FakeFieldFeedbackServer()
         ..isOnline = false;
       final FieldDebugRecorder recorder = FieldDebugRecorder();
-      final FieldFeedbackLiveSender sender = _createSender(
+      final FieldFeedbackLiveSender sender = createTestLiveSender(
         recorder,
         server,
         MemoryFieldFeedbackOutboxStore(),
@@ -235,7 +224,7 @@ void main() {
     '상한 실패 알림은 fail 사건(사유·시도 횟수)을 보내고, 묶음 debug.json 에 샷 분석 기록·직전 프로세스가 들어감':
         () async {
           final FakeFieldFeedbackServer server = FakeFieldFeedbackServer();
-          final FieldFeedbackLiveSender sender = _createSender(
+          final FieldFeedbackLiveSender sender = createTestLiveSender(
             FieldDebugRecorder(),
             server,
             MemoryFieldFeedbackOutboxStore(),
@@ -244,6 +233,7 @@ void main() {
             videoPath: '/videos/swing.mp4',
             attemptCount: 3,
             failureReasonName: 'incompleteOperation',
+            modeName: 'fast',
           );
           await sender.flush();
           final Map<String, Object?> failEvent = server.receivedEvents

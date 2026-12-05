@@ -7,16 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
 import 'field_feedback_test_fakes.dart';
 
-FieldFeedbackLiveSender _createSender(
-  FakeFieldFeedbackServer server,
-  MemoryFieldFeedbackOutboxStore store,
-) => FieldFeedbackLiveSender(
-  recorder: FieldDebugRecorder(),
-  server: server,
-  outboxStore: store,
-  metaReader: FakeFieldFeedbackMetaReader(),
-);
-
 List<Object?> _typesOf(FakeFieldFeedbackServer server) => server.receivedEvents
     .map((Map<String, Object?> event) => event['type'])
     .toList();
@@ -50,7 +40,8 @@ void main() {
             );
             expect(_typesOf(server), <Object?>['start']);
 
-            final FieldFeedbackLiveSender nextSender = _createSender(
+            final FieldFeedbackLiveSender nextSender = createTestLiveSender(
+              FieldDebugRecorder(),
               server,
               store,
             );
@@ -89,7 +80,11 @@ void main() {
         await offlineSender.flush();
 
         server.isOnline = true;
-        final FieldFeedbackLiveSender nextSender = _createSender(server, store);
+        final FieldFeedbackLiveSender nextSender = createTestLiveSender(
+          FieldDebugRecorder(),
+          server,
+          store,
+        );
         await nextSender.start();
         nextSender.dispose();
         expect(_typesOf(server), <Object?>['start', 'fail']);

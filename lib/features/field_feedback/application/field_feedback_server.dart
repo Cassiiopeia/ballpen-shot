@@ -26,13 +26,42 @@ abstract interface class FieldFeedbackServer {
   });
 }
 
-/// 서버가 거절함 (상태 코드 포함, 4xx 는 다시 보내도 같은 결과일 수 있음)
+/// 서버 요청 종류 (거절 처리 판단용): 세션 생성, 사건 보내기, 묶음 업로드
+enum FieldFeedbackEndpoint {
+  createSession('sessions'),
+  postEvents('events'),
+  uploadBundle('bundle');
+
+  const FieldFeedbackEndpoint(this.label);
+
+  // 로그용 이름 (경로는 로그 정리에서 폴더로 가려져 쓰지 않음)
+  final String label;
+}
+
+/// 서버가 거절함: 상태 코드, 요청 종류, 서버 오류 응답 {error, detail} (없으면 null)
+/// 4xx 는 다시 보내도 같은 결과일 수 있음
 class FieldFeedbackRejectedException implements Exception {
-  const FieldFeedbackRejectedException(this.statusCode, this.path);
+  const FieldFeedbackRejectedException(
+    this.statusCode,
+    this.endpoint, {
+    this.errorCode,
+    this.detail,
+  });
 
   final int statusCode;
-  final String path;
+  final FieldFeedbackEndpoint endpoint;
+  // 서버 오류 코드 (예: invalid_field, session_not_found)
+  final String? errorCode;
+  // 서버 오류 설명 (예: mode must be one of quickest,fast,best)
+  final String? detail;
 
   @override
-  String toString() => 'FieldFeedbackRejectedException: $statusCode $path';
+  String toString() {
+    final String reason = <String?>[
+      errorCode,
+      detail,
+    ].whereType<String>().where((String part) => part.isNotEmpty).join(' : ');
+    return 'FieldFeedbackRejectedException: $statusCode ${endpoint.label}'
+        '${reason.isEmpty ? '' : ' : $reason'}';
+  }
 }
