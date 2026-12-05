@@ -16,7 +16,10 @@ abstract final class VanishedBallFinder {
           (RegionFrame frame) => frame.blue,
         ]) {
       final RestSpotChannel channel = RestSpotChannel(input, pickChannel);
-      for (final RestSpot spot in RestSpotFinder.find(channel.previousMedian)) {
+      for (final RestSpot spot in RestSpotFinder.find(
+        channel.previousMedian,
+        minimumDiameter: input.region.minimumBallDiameter,
+      )) {
         final VanishedBall? ball = channel.judge(spot);
         if (ball != null && (best == null || ball.score > best.score)) {
           best = ball;

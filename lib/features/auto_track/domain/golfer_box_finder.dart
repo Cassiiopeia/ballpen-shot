@@ -13,7 +13,12 @@ typedef GolferBox = ({int left, int top, int width, int height});
 /// 골퍼 찾기: 정렬한 저해상도 프레임 차이 누적 > 반복해서 움직인 화소 > 가장 큰 덩어리
 abstract final class GolferBoxFinder {
   /// frames와 shifts는 같은 순서. 움직인 덩어리가 없으면 null
-  static GolferBox? find(List<GrayFrame> frames, List<PlaneShift> shifts) {
+  /// isCameraFollowing: 공을 따라 빠르게 도는 촬영이면 정렬로 채운 가장자리 띠를 뺌
+  static GolferBox? find(
+    List<GrayFrame> frames,
+    List<PlaneShift> shifts, {
+    bool isCameraFollowing = false,
+  }) {
     final int width = frames.first.width, height = frames.first.height;
     final Uint8List motionCount = Uint8List(width * height);
     Uint8List? previous;
@@ -30,7 +35,33 @@ abstract final class GolferBoxFinder {
           ? 255
           : 0;
     }
+    if (isCameraFollowing) _clearPulledInEdges(moved, width, height, shifts);
     return _largestBox(_close(moved, width, height), width, height);
+  }
+
+  /// 정렬 때 화면 밖을 가장자리 값으로 채운 띠 지우기 (카메라가 돌면 이 띠가 가장 큰 움직임 덩어리가 됨, #228)
+  static void _clearPulledInEdges(
+    Uint8List moved,
+    int width,
+    int height,
+    List<PlaneShift> shifts,
+  ) {
+    // 띠 폭 (px): 왼쪽 = 가장 큰 음의 x 이동, 오른쪽 = 가장 큰 양의 x 이동 (위아래도 같은 방식, 보간 이웃 1칸 포함)
+    int leftBand = 0, rightBand = 0, topBand = 0, bottomBand = 0;
+    for (final PlaneShift shift in shifts) {
+      leftBand = math.max(leftBand, (-shift.x).ceil());
+      rightBand = math.max(rightBand, shift.x.floor() + 1);
+      topBand = math.max(topBand, (-shift.y).ceil());
+      bottomBand = math.max(bottomBand, shift.y.floor() + 1);
+    }
+    for (int row = 0; row < height; row++) {
+      final bool isEdgeRow = row < topBand || row >= height - bottomBand;
+      for (int column = 0; column < width; column++) {
+        if (isEdgeRow || column < leftBand || column >= width - rightBand) {
+          moved[row * width + column] = 0;
+        }
+      }
+    }
   }
 
   /// 이동량만큼 되돌린 평면 (쌍선형 보간, 밖은 가장자리 값)

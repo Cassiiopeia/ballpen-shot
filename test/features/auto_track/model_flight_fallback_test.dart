@@ -69,5 +69,13 @@ void main() {
       expect(result.ruleCallCount, 0);
       expect(result.filled[1].trackPoints, isEmpty);
     },
+    '모델 타구 0개면 발밑 영역 판정 타구를 그대로 씀 (먼 구도, #228)': () async {
+      final ImpactCandidate footShot = _candidate(6.07);
+      final result = await _fill(<ImpactCandidate>[], <ImpactCandidate>[
+        footShot,
+      ]);
+      expect(result.ruleCallCount, 1);
+      expect(result.filled, <ImpactCandidate>[footShot]);
+    },
   });
 }

@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
 /// 모델 비행 점이 0개인 확정 타구 (#177): 규칙 경로(발밑 영역 판정)의 발사 직후 추적 점으로 대체
 /// 근접 방송 화면처럼 공이 굵은 줄로 보이면 모델이 비행 공을 못 잡음 > 같은 임팩트의 규칙 후보 점을 씀
+/// 모델 타구 0개면 발밑 영역 판정 결과를 그대로 씀 (먼 구도처럼 공이 작아 모델이 정지 공을 못 보는 영상, #228)
 /// 대체할 타구가 없으면 규칙 분석을 돌리지 않음
 abstract final class ModelFlightFallback {
   // 같은 임팩트로 보는 시각 차이 (프레임)
@@ -15,6 +16,14 @@ abstract final class ModelFlightFallback {
     required double framesPerSecond,
     required Future<List<ImpactCandidate>> Function() analyzeByRules,
   }) async {
+    if (modelCandidates.isEmpty) {
+      final List<ImpactCandidate> ruleCandidates = await analyzeByRules();
+      AppLogger.info(
+        autoTrackAnalyzeLogTag,
+        'model shots empty > foot region shots=${ruleCandidates.length}',
+      );
+      return ruleCandidates;
+    }
     if (!modelCandidates.any(_isMissingFlightPoints)) return modelCandidates;
     final List<ImpactCandidate> ruleCandidates = await analyzeByRules();
     return <ImpactCandidate>[

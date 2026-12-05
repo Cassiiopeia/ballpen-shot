@@ -150,7 +150,7 @@ class AutoTrackService {
       run,
       diagnostics,
     );
-    // 학습 모델 결과가 있으면 그것이 판정 (타구 0개도 결과), 없으면 규칙 방식
+    // 학습 모델 결과가 있으면 그것이 판정 (타구 0개면 발밑 영역 판정만 추가), 없으면 규칙 방식
     final List<ImpactCandidate>? modelCandidates =
         await _analyzeWithModelOrNull(frameSource, videoInfo, sound, run);
     final List<ImpactCandidate> candidates = modelCandidates == null

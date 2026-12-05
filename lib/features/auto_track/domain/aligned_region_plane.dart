@@ -23,6 +23,13 @@ class AlignedRegionPlane {
   final double _partX;
   final double _partY;
 
+  /// 관심 영역의 사각 조각이 읽은 영역 안에 다 들어오는지 (카메라가 돌아 영역이 화면을 벗어난 프레임 거르기)
+  bool isPatchInsideSource(int left, int top, int width, int height) =>
+      left + _wholeX >= 0 &&
+      top + _wholeY >= 0 &&
+      left + width - 1 + _wholeX < source.width - 1 &&
+      top + height - 1 + _wholeY < source.height - 1;
+
   /// 관심 영역의 사각 조각 > target에 행 우선으로 채움
   void copyPatch(int left, int top, int width, int height, Uint8List target) {
     final Uint8List pixels = source.pixels;
