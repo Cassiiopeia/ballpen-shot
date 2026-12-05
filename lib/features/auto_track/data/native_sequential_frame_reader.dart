@@ -23,10 +23,15 @@ typedef NativeFrameBatch = ({
 });
 
 /// 순차 디코더 읽기 실패 (채널 없음·디코더 실패·응답 모양 어긋남): 받는 쪽은 썸네일 경로로 대체
+/// isNativeDecoderFailure: 네이티브 디코더가 읽다 실패 (백그라운드 중단 등 일시 실패 가능, 네이티브는 그 세션을 버려 다음 요청에 새로 만듦)
 class SequentialFrameReadException implements Exception {
-  const SequentialFrameReadException(this.reason);
+  const SequentialFrameReadException(
+    this.reason, {
+    this.isNativeDecoderFailure = false,
+  });
 
   final String reason;
+  final bool isNativeDecoderFailure;
 
   @override
   String toString() => 'SequentialFrameReadException: $reason';
@@ -76,7 +81,10 @@ class NativeSequentialFrameReader {
         },
       );
     } on PlatformException catch (error) {
-      throw SequentialFrameReadException('${error.code}: ${error.message}');
+      throw SequentialFrameReadException(
+        '${error.code}: ${error.message}',
+        isNativeDecoderFailure: true,
+      );
     } on MissingPluginException {
       throw const SequentialFrameReadException('channel missing');
     }
