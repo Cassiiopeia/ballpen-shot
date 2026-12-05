@@ -30,8 +30,15 @@ class _WorkTotals {
 class AnalysisWorkMetrics {
   // 네이티브 프레임 읽기 묶음 기록 상한 (긴 영상에서 기록이 너무 커지지 않게)
   static const int maximumFrameReadBatches = 4000;
-  // 네이티브 프레임 읽기 작업 이름 (encoded_frame_cache.dart 와 같은 값)
+  // 네이티브 프레임 읽기 작업 이름 (encoded_frame_cache.dart 와 같은 값): 썸네일 경로, 순차 디코더 (#197)
   static const String nativeFrameReadWorkName = 'nativeFrameRead';
+  static const String sequentialFrameReadWorkName = 'sequentialFrameRead';
+  // 순차 디코더 > 썸네일 경로 대체 횟수 이름 (sequential_decoder_swing_source.dart 와 같은 값)
+  static const String sequentialFallbackCounterName =
+      'sequentialDecoderFallback';
+  // 순차 디코더로 받은 프레임 수 이름 (sequential_frame_pixel_store.dart 와 같은 값)
+  static const String sequentialDecodedFrameCounterName =
+      'sequentialDecodedFrames';
   // 캐시 적중 횟수 이름 (encoded_frame_cache.dart 와 같은 값)
   static const String frameCacheHitCounterName = 'frameCacheHit';
 
@@ -57,7 +64,10 @@ class AnalysisWorkMetrics {
     ((_totalsByStage[stageName] ??= <String, _WorkTotals>{})[workName] ??=
             _WorkTotals())
         .add(elapsedMicroseconds, itemCount);
-    if (workName != nativeFrameReadWorkName) return;
+    if (workName != nativeFrameReadWorkName &&
+        workName != sequentialFrameReadWorkName) {
+      return;
+    }
     if (_frameReadBatches.length >= maximumFrameReadBatches) {
       droppedBatchCount++;
       return;
@@ -76,9 +86,31 @@ class AnalysisWorkMetrics {
   double? get frameCacheHitRate {
     final int hitCount = _counts[frameCacheHitCounterName] ?? 0;
     final int fetchedCount =
-        _totalsByWork[nativeFrameReadWorkName]?.itemCount ?? 0;
+        (_totalsByWork[nativeFrameReadWorkName]?.itemCount ?? 0) +
+        (_totalsByWork[sequentialFrameReadWorkName]?.itemCount ?? 0);
     final int requestedCount = hitCount + fetchedCount;
     return requestedCount == 0 ? null : hitCount / requestedCount;
+  }
+
+  /// 프레임 읽기 경로 요약 (#197): 순차 디코더 사용 여부, 경로별 프레임당 ms, 대체 횟수
+  Map<String, Object?> get frameReaderSummary {
+    double? millisecondsPerFrameOf(String workName) {
+      final _WorkTotals? totals = _totalsByWork[workName];
+      if (totals == null || totals.itemCount == 0) return null;
+      return totals.totalMicroseconds /
+          totals.itemCount /
+          Duration.microsecondsPerMillisecond;
+    }
+
+    return <String, Object?>{
+      'isSequentialDecoderUsed':
+          (_counts[sequentialDecodedFrameCounterName] ?? 0) > 0,
+      'sequentialMsPerFrame': millisecondsPerFrameOf(
+        sequentialFrameReadWorkName,
+      ),
+      'thumbnailMsPerFrame': millisecondsPerFrameOf(nativeFrameReadWorkName),
+      'fallbackCount': _counts[sequentialFallbackCounterName] ?? 0,
+    };
   }
 
   /// 실시간 전송용 짧은 요약: 작업 종류별 누적만
@@ -89,6 +121,7 @@ class AnalysisWorkMetrics {
     },
     'counts': Map<String, int>.of(_counts),
     'frameCacheHitRate': frameCacheHitRate,
+    'frameReader': frameReaderSummary,
   };
 
   /// 묶음 전체: 요약 + 단계별 누적 + 네이티브 읽기 묶음 목록

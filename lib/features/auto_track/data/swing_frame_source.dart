@@ -19,6 +19,13 @@ class SwingVideoInfo {
   final int analysisHeight;
 
   int get totalFrameCount => (durationSeconds * framesPerSecond).floor();
+
+  /// 프레임 번호 > 프레임 표시 구간의 가운데 시각 (반올림으로 옆 프레임이 잡히지 않게)
+  Duration frameMidpointTimeOf(int frameIndex) => Duration(
+    microseconds:
+        ((frameIndex + 0.5) / framesPerSecond * Duration.microsecondsPerSecond)
+            .round(),
+  );
 }
 
 /// 스윙 영상 프레임 읽기 계약: 기본 정보, 지정 프레임의 회색 화소

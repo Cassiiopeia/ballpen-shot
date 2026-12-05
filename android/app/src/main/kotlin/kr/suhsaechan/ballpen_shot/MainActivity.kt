@@ -26,6 +26,8 @@ class MainActivity : FlutterActivity() {
         DeviceStatusChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // 직전 프로세스 종료 사유 채널 (#198, 정식 빌드도 재시도 판정에 사용)
         ProcessExitChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 영상 프레임 순차 읽기 채널 (#197, 자동 감지 프레임 읽기)
+        VideoFrameReaderChannel.register(flutterEngine.dartExecutor.binaryMessenger)
         // 앱 밖 분석 채널 (#152)
         analysisContinuationChannel = AnalysisContinuationChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
