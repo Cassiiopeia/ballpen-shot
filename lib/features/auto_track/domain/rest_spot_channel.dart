@@ -121,8 +121,14 @@ class RestSpotChannel {
       diameter,
       1,
     );
+    // 고정 하한보다 작은 점(먼 구도)은 잡티가 많아 대비 하한을 높임 (#228)
+    final double minimumContrast =
+        diameter < FootRoiSettings.minimumBallDiameter
+        ? FootRoiSettings.minimumReferenceContrast *
+              FootRoiSettings.smallBallContrastFactor
+        : FootRoiSettings.minimumReferenceContrast;
     if (reference == null ||
-        reference < FootRoiSettings.minimumReferenceContrast ||
+        reference < minimumContrast ||
         !SpotContrast.isIsolated(previousMedian, x, y, diameter) ||
         !SpotPresenceMatcher.canCut(previousMedian, x, y, diameter)) {
       return null;
@@ -236,7 +242,13 @@ class RestSpotChannel {
         return null;
       }
       final int side = 2 * half + 1;
-      return PlaneMedian.ofPatch(later, x - half, y - half, side, side);
+      // 자리가 화면 안에 남은 프레임만 (공을 따라 도는 촬영은 뒤 프레임 대부분이 영역 밖, #228)
+      final List<AlignedRegionPlane> covering = <AlignedRegionPlane>[
+        for (final AlignedRegionPlane plane in later)
+          if (plane.isPatchInsideSource(x - half, y - half, side, side)) plane,
+      ];
+      if (covering.length < FootRoiSettings.minimumVacatedPlanes) return null;
+      return PlaneMedian.ofPatch(covering, x - half, y - half, side, side);
     }
 
     Uint8List previousPatch(int half) {

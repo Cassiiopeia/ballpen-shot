@@ -33,6 +33,7 @@ class FootRegion {
     required this.area,
     required this.readArea,
     required this.shifts,
+    this.golferHeightPixels,
   });
 
   final ImpactWindow window;
@@ -40,6 +41,20 @@ class FootRegion {
   final PixelRegion readArea;
   // 구간 안 순서
   final List<PlaneShift> shifts;
+  // 골퍼 움직임 상자 높이 (원본 px, 모르면 null): 정지 공 지름 하한 기준
+  final double? golferHeightPixels;
+
+  /// 정지 공 지름 하한 (px): 골퍼가 작게 찍힌 먼 구도면 골퍼 키에 비례해 낮춤 (#228)
+  int get minimumBallDiameter {
+    final double? golferHeight = golferHeightPixels;
+    if (golferHeight == null) return FootRoiSettings.minimumBallDiameter;
+    final int scaled = (golferHeight * FootRoiSettings.ballToGolferHeightRatio)
+        .floor();
+    return scaled.clamp(
+      FootRoiSettings.smallestBallDiameter,
+      FootRoiSettings.minimumBallDiameter,
+    );
+  }
 }
 
 /// 후보 구간 하나: 전체 화면 정렬 > 골퍼 상자 > 사람을 뺀 정렬 > 발밑 관심 영역
@@ -72,12 +87,29 @@ abstract final class FootRegionLocator {
       math.max(golferLast, reference),
       null,
     );
+    final int stillLast = _lastBeforeFastPan(
+      rough,
+      alignedFirst,
+      from: reference,
+      to: golferLast,
+    );
+    // 공을 따라 도는 촬영: 골퍼 찾기에서 가장자리 띠를 빼고, 발밑 정렬은 발밑 주변만으로 (화면 전체 평행 이동은 원근 차로 발밑이 밀림)
+    final bool isFollowingCamera = stillLast < golferLast;
     final GolferBox? golfer = GolferBoxFinder.find(
-      input.motionFrames.sublist(golferFirst, golferLast + 1),
-      rough.sublist(golferFirst - alignedFirst, golferLast - alignedFirst + 1),
+      input.motionFrames.sublist(golferFirst, stillLast + 1),
+      rough.sublist(golferFirst - alignedFirst, stillLast - alignedFirst + 1),
+      isCameraFollowing: isFollowingCamera,
     );
     if (golfer == null) return null;
-    final Uint8List? mask = _golferMask(golfer, input.motionFrames[reference]);
+    final PixelRegion area = _regionAtFeet(golfer, input);
+    if (area.width <= 0 || area.height <= 0) return null;
+    final Uint8List? golferMask = _golferMask(
+      golfer,
+      input.motionFrames[reference],
+    );
+    final Uint8List? mask = isFollowingCamera
+        ? _excludeOutsideFeet(golferMask, golfer, area, input)
+        : golferMask;
     final List<PlaneShift> shifts = <PlaneShift>[
       for (final PlaneShift shift in _alignRange(
         input,
@@ -90,14 +122,36 @@ abstract final class FootRegionLocator {
           y: shift.y * FootRoiSettings.motionScale,
         ),
     ];
-    final PixelRegion area = _regionAtFeet(golfer, input);
-    if (area.width <= 0 || area.height <= 0) return null;
     return FootRegion(
       window: window,
       area: area,
       readArea: _expandByShifts(area, shifts, input),
       shifts: shifts,
+      golferHeightPixels:
+          golfer.height * FootRoiSettings.motionScale.toDouble(),
     );
+  }
+
+  /// 기준 프레임 뒤 카메라가 빠르게 돌기 시작하기 직전 순서 (없으면 to)
+  /// 공을 따라 도는 촬영은 평행 이동 정렬로 원근 차를 못 지워 가까운 땅 전체가 움직임으로 잡힘 (#228)
+  static int _lastBeforeFastPan(
+    List<PlaneShift> shifts,
+    int shiftsFirst, {
+    required int from,
+    required int to,
+  }) {
+    for (int position = from + 1; position <= to; position++) {
+      final PlaneShift current = shifts[position - shiftsFirst];
+      final PlaneShift previous = shifts[position - 1 - shiftsFirst];
+      final double step = math.sqrt(
+        math.pow(current.x - previous.x, 2) +
+            math.pow(current.y - previous.y, 2),
+      );
+      if (step > FootRoiSettings.maximumGolferPanPixelsPerFrame) {
+        return position - 1;
+      }
+    }
+    return to;
   }
 
   /// 순서 first..last를 기준 프레임에 직접 정렬 (누적 오차 없음, 이웃 결과를 시작점으로)
@@ -148,6 +202,36 @@ abstract final class FootRegionLocator {
     return mask;
   }
 
+  /// 정렬 제외 칸: 골퍼 상자 + 발밑 영역에서 골퍼 키만큼 넓힌 범위 밖 (저해상도)
+  static Uint8List _excludeOutsideFeet(
+    Uint8List? golferMask,
+    GolferBox golfer,
+    PixelRegion area,
+    FootRegionInput input,
+  ) {
+    const int scale = FootRoiSettings.motionScale;
+    final GrayFrame reference = input.motionFrames.first;
+    final int width = reference.width, height = reference.height;
+    final int left = (area.left ~/ scale - golfer.height).clamp(0, width);
+    final int right = ((area.left + area.width) ~/ scale + golfer.height).clamp(
+      0,
+      width,
+    );
+    final int top = (area.top ~/ scale - golfer.height).clamp(0, height);
+    final int bottom = ((area.top + area.height) ~/ scale + golfer.height)
+        .clamp(0, height);
+    final Uint8List mask = Uint8List(width * height);
+    for (int row = 0; row < height; row++) {
+      for (int column = 0; column < width; column++) {
+        final int index = row * width + column;
+        final bool isNearFeet =
+            column >= left && column < right && row >= top && row < bottom;
+        mask[index] = !isNearFeet || (golferMask?[index] ?? 0) == 1 ? 1 : 0;
+      }
+    }
+    return mask;
+  }
+
   /// 골퍼 상자(저해상도) > 발 기준 원본 해상도 영역
   static PixelRegion _regionAtFeet(GolferBox golfer, FootRegionInput input) {
     const int scale = FootRoiSettings.motionScale;
@@ -158,7 +242,11 @@ abstract final class FootRegionLocator {
       centerX - FootRoiSettings.regionHalfWidthRatio * bodyHeight,
       feet - FootRoiSettings.regionAboveFeetRatio * bodyHeight,
       centerX + FootRoiSettings.regionHalfWidthRatio * bodyHeight,
-      feet + FootRoiSettings.regionBelowFeetRatio * bodyHeight,
+      feet +
+          math.max(
+            FootRoiSettings.regionBelowFeetRatio * bodyHeight,
+            FootRoiSettings.minimumRegionBelowFeetPixels,
+          ),
       input,
     );
   }

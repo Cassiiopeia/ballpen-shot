@@ -18,7 +18,11 @@ typedef RestSpot = ({
 
 /// 임팩트 전 중앙값 평면 > 배경 제거(원판 열림) > 문턱 단계별 작은 원형 덩어리
 abstract final class RestSpotFinder {
-  static List<RestSpot> find(GrayFrame median) {
+  /// minimumDiameter: 지름 하한 (px, 기본 = 고정 하한)
+  static List<RestSpot> find(
+    GrayFrame median, {
+    int minimumDiameter = FootRoiSettings.minimumBallDiameter,
+  }) {
     final int width = median.width, height = median.height;
     final Uint8List background = EllipticalOpening.open(
       median.pixels,
@@ -42,7 +46,12 @@ abstract final class RestSpotFinder {
         width,
         height,
       ).components) {
-        final RestSpot? spot = _toSpot(component, topHat, width);
+        final RestSpot? spot = _toSpot(
+          component,
+          topHat,
+          width,
+          minimumDiameter,
+        );
         if (spot != null &&
             !spots.any((RestSpot kept) => _isSame(kept, spot))) {
           spots.add(spot);
@@ -65,11 +74,12 @@ abstract final class RestSpotFinder {
     PixelComponent component,
     Uint8List topHat,
     int width,
+    int minimumDiameter,
   ) {
     final int boxWidth = component.boxWidth, boxHeight = component.boxHeight;
     final int diameter = math.max(boxWidth, boxHeight);
     final double fill = component.area / (boxWidth * boxHeight);
-    if (diameter < FootRoiSettings.minimumBallDiameter ||
+    if (diameter < minimumDiameter ||
         diameter > FootRoiSettings.maximumBallDiameter ||
         diameter / math.max(1, math.min(boxWidth, boxHeight)) >
             FootRoiSettings.maximumAspect ||
