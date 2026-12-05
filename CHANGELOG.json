@@ -1,14 +1,34 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-05T04:31:06Z",
-    "currentVersion": "0.33.0",
+    "lastUpdated": "2026-12-05T04:59:43Z",
+    "currentVersion": "0.34.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 24
+    "totalReleases": 25
   },
   "releases": [
+    {
+      "version": "0.34.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-05",
+      "pr_number": 183,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 설정에서 분석 방식을 가장 빠르게, 빠르게, 가장 정확하게 중에 고를 수 있어요\n  * 정식 앱에서도 학습 모델 분석을 쓸 수 있어요 (기본 빠르게)",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "설정에서 분석 방식을 가장 빠르게, 빠르게, 가장 정확하게 중에 고를 수 있어요",
+            "정식 앱에서도 학습 모델 분석을 쓸 수 있어요 (기본 빠르게)"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.33.0",
       "project_type": "flutter",
