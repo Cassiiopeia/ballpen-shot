@@ -49,6 +49,28 @@ void main() {
     expect(FlightChainTailTrimmer.trim(chain).last.frame, 504);
   });
 
+  test('정점에서 7프레임 놓친 뒤 중력대로 내려오는 점은 유지 (564cb4f2, #227)', () {
+    // 현장 피드백 564cb4f2 연쇄 (원본 px): 정점 649 > 7프레임 놓침 > 653 부터 하강
+    final List<FlightChainPoint> chain = _chain(<(int, double, double)>[
+      (15, 661, 704),
+      (16, 662, 693),
+      (17, 662, 683),
+      (18, 662, 675),
+      (19, 663, 668),
+      (20, 663, 663),
+      (21, 663, 658),
+      (22, 663, 654),
+      (23, 663, 651),
+      (24, 664, 649),
+      (31, 665, 653),
+      (32, 665, 656),
+      (34, 666, 661),
+      (35, 666, 665),
+      (36, 667, 669),
+    ]);
+    expect(FlightChainTailTrimmer.countReachablePrefix(chain), chain.length);
+  });
+
   test('최근 속도를 잴 수 없는 앞 점(4개)은 판정 없이 유지', () {
     final List<FlightChainPoint> chain = _chain(<(int, double, double)>[
       (1, 540, 1400),

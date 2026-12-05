@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
 import 'ball_flight_tracker.dart';
+import 'flight_continuation_predictor.dart';
 
 /// 비행 점 연쇄 끝 정리 (#226): 직전 움직임으로 갈 수 없는 점부터 뒤를 버림
-/// 판정: 최근 속도 등속 외삽 위치 <-> 실제 점 거리가 max(잡음 하한, 예상 이동 x 비율) 초과
+/// 판정: 등속 외삽·등가속 외삽(#227, 정점 중력 꺾임) 위치 둘 다 <-> 실제 점 거리가 max(잡음 하한, 예상 이동 x 비율) 초과
 /// (공이 구름·가장자리에 가려진 뒤 연장이 비슷한 봉우리를 받아 엉뚱한 쪽으로 끌려가는 끝 꺾임)
 abstract final class FlightChainTailTrimmer {
   // 최근 속도를 재는 점 간격: 직전 점과 이만큼 앞 점 사이 평균 속도 (봉우리 흔들림 완화)
@@ -25,8 +26,13 @@ abstract final class FlightChainTailTrimmer {
     return chain.length;
   }
 
-  /// index 점이 직전 점 + 최근 속도 x 프레임 차 근처에 있는지
-  static bool _isReachable(List<FlightChainPoint> chain, int index) {
+  /// index 점이 등속 또는 등가속 외삽 위치 근처에 있는지
+  static bool _isReachable(List<FlightChainPoint> chain, int index) =>
+      _isNearConstantVelocity(chain, index) ||
+      _isNearConstantAcceleration(chain, index);
+
+  /// 직전 점 + 최근 속도 x 프레임 차 근처
+  static bool _isNearConstantVelocity(List<FlightChainPoint> chain, int index) {
     final FlightChainPoint start = chain[index - 1 - velocityPointSpan];
     final FlightChainPoint previous = chain[index - 1];
     final FlightChainPoint current = chain[index];
@@ -35,14 +41,49 @@ abstract final class FlightChainTailTrimmer {
     if (spanFrames <= 0 || gapFrames <= 0) return true;
     final double velocityX = (previous.x - start.x) / spanFrames;
     final double velocityY = (previous.y - start.y) / spanFrames;
-    final double deviation = _lengthOf(
-      current.x - (previous.x + velocityX * gapFrames),
-      current.y - (previous.y + velocityY * gapFrames),
+    return _isWithinDeviation(
+      current,
+      predictedX: previous.x + velocityX * gapFrames,
+      predictedY: previous.y + velocityY * gapFrames,
+      expectedStep: _lengthOf(velocityX, velocityY) * gapFrames,
     );
-    final double expectedStep = _lengthOf(velocityX, velocityY) * gapFrames;
-    return deviation <=
-        math.max(deviationFloorPixels, maximumDeviationShare * expectedStep);
   }
+
+  /// 앞 점들 2차 맞춤 외삽 근처 (정점에서 여러 프레임 놓친 뒤 내려오는 점)
+  static bool _isNearConstantAcceleration(
+    List<FlightChainPoint> chain,
+    int index,
+  ) {
+    final FlightChainPoint previous = chain[index - 1];
+    final FlightChainPoint current = chain[index];
+    final ({double x, double y})? predicted =
+        FlightContinuationPredictor.predictAt(<FlightFramePoint>[
+          for (final FlightChainPoint point in chain.sublist(
+            math.max(0, index - FlightContinuationPredictor.fitPointCount),
+            index,
+          ))
+            (frame: point.frame, x: point.x, y: point.y),
+        ], current.frame);
+    if (predicted == null) return false;
+    return _isWithinDeviation(
+      current,
+      predictedX: predicted.x,
+      predictedY: predicted.y,
+      expectedStep: _lengthOf(
+        predicted.x - previous.x,
+        predicted.y - previous.y,
+      ),
+    );
+  }
+
+  static bool _isWithinDeviation(
+    FlightChainPoint current, {
+    required double predictedX,
+    required double predictedY,
+    required double expectedStep,
+  }) =>
+      _lengthOf(current.x - predictedX, current.y - predictedY) <=
+      math.max(deviationFloorPixels, maximumDeviationShare * expectedStep);
 
   static double _lengthOf(double x, double y) => math.sqrt(x * x + y * y);
 }
