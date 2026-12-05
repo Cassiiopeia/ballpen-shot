@@ -6,14 +6,13 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 재생 위치 읽기: 큰 시간 숫자(0:12.88)와 그 아래 프레임(386 / 840 · 60fps 단위), 항상 표시
+/// 재생 위치 읽기: 큰 시간 숫자(0:12.88)와 그 아래 프레임(386 / 840 · 영상 fps 단위), 항상 표시
 class EditorPlaybackReadout extends StatelessWidget {
   const EditorPlaybackReadout({super.key, required this.playback});
 
   final EditorPlayback playback;
 
   static const String _frameLabel = '프레임';
-  static const String _frameUnitLabel = '${EditorPlayback.framesPerSecond}fps';
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +31,8 @@ class EditorPlaybackReadout extends StatelessWidget {
             const SizedBox(height: BsSpacing.xxs),
             Text(
               '$_frameLabel ${playback.toFrameIndex(position)}'
-              ' / ${playback.totalFrameCount} · $_frameUnitLabel',
+              ' / ${playback.totalFrameCount}'
+              ' · ${playback.displayFramesPerSecond}fps',
               maxLines: 1,
               style: BsTypography.caption.copyWith(
                 color: BsColors.textSecondary,
