@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_bundle_builder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_live_sender.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,6 +72,7 @@ void main() {
         summaryLines: const <String>['result : success'],
         error: null,
         stackTrace: null,
+        analysisResult: null,
       ));
       expect(
         liveEvents.map((Map<String, Object?> event) => event['type']).toList(),
@@ -120,6 +123,7 @@ void main() {
         summaryLines: const <String>[],
         error: StateError('boom'),
         stackTrace: null,
+        analysisResult: null,
       ));
       await offlineSender.flush();
       expect(server.createdSessions, isEmpty);
@@ -202,6 +206,29 @@ void main() {
       expect(debugJson['outcome'], 'success');
       expect(debugJson['stageMilliseconds'], isNotEmpty);
       expect(server.createdSessions, isEmpty);
+      // 편집기에 적용해 화면 타구 목록이 비어도 묶음 결과는 분석 결과 그대로
+      final Map<String, Object?> bundleDebugJson =
+          jsonDecode(
+                utf8.decode(
+                  FieldFeedbackBundleBuilder.buildDebugJsonBytes(
+                    session: recorder.findRecentSession(
+                      '/videos/synthetic.mp4',
+                    ),
+                    editorResult: const AutoTrackResult(
+                      confirmedShots: <AutoTrackCandidate>[],
+                      possibleShots: <AutoTrackCandidate>[],
+                      framesPerSecond: 0,
+                      stageMilliseconds: <String, int>{},
+                    ),
+                    createdAt: DateTime(2026),
+                  ),
+                ),
+              )
+              as Map<String, Object?>;
+      expect(
+        (bundleDebugJson['result']! as Map<String, Object?>)['confirmedShots'],
+        hasLength(withoutTrace.confirmedShots.length),
+      );
     },
   });
 }

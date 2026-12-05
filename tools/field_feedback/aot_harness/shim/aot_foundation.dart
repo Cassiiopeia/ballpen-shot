@@ -9,6 +9,8 @@ typedef ValueSetter<T> = void Function(T value);
 typedef ValueGetter<T> = T Function();
 typedef VoidCallback = void Function();
 typedef AsyncCallback = Future<void> Function();
+// 앱 lib/features/auto_track/application/traced_compute.dart 가 씀 (flutter/foundation 과 같은 모양)
+typedef ComputeCallback<M, R> = FutureOr<R> Function(M message);
 
 const bool kIsWeb = false;
 const bool kDebugMode = bool.fromEnvironment('aot.debug', defaultValue: true);

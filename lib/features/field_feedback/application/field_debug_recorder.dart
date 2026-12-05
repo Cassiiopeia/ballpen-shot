@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_session.dart';
 
@@ -163,6 +164,10 @@ class FieldDebugRecorder implements AnalysisTraceListener {
       summaryLines: outcome.summaryLines,
       error: outcome.error,
       stackTrace: outcome.stackTrace,
+      analysisResult: switch (outcome.analysisResult) {
+        final AutoTrackResult analysisResult => analysisResult,
+        _ => null,
+      },
     );
     _emit(
       session,

@@ -24,6 +24,9 @@ abstract final class FieldFeedbackBundleBuilder {
     required DateTime createdAt,
   }) {
     final Map<String, Object?>? analysis = session?.toDebugJson();
+    // 결과: 분석이 낸 결과 우선 (편집기에 적용하면 화면 상태의 타구 목록은 비워짐), 없으면 화면 결과
+    final AutoTrackResult? resultForSummary =
+        session?.analysisResult ?? editorResult;
     return utf8.encode(
       jsonEncode(<String, Object?>{
         'schemaVersion': debugSchemaVersion,
@@ -34,7 +37,9 @@ abstract final class FieldFeedbackBundleBuilder {
             analysis?['totalMs'] ?? editorResult?.stageMilliseconds['total'],
         'stalls': analysis?['stalls'] ?? const <Object?>[],
         'error': analysis?['error'],
-        'result': editorResult == null ? null : describeResult(editorResult),
+        'result': resultForSummary == null
+            ? null
+            : describeResult(resultForSummary),
         'analysis': analysis,
         'appLog': AppLogger.recentLines(maximumCount: appLogLineCount),
         'diagnosticSummaries': DiagnosticSummaryLog.recentSummaries(),
