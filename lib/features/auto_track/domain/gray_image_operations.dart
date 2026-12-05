@@ -127,6 +127,26 @@ abstract final class GrayImageOperations {
     );
   }
 
+  /// 0/1 마스크 한 변 (2*radius+1) 사각 팽창 (3칸 팽창을 가로·세로 radius 번)
+  static Uint8List dilateMask(
+    Uint8List mask,
+    int width,
+    int height,
+    int radius,
+  ) {
+    Uint8List dilated = mask;
+    for (int round = 0; round < radius; round++) {
+      dilated = _spreadMask(
+        _spreadMask(dilated, width, height, true, false),
+        width,
+        height,
+        false,
+        false,
+      );
+    }
+    return dilated;
+  }
+
   /// 한 방향 3칸 침식(셋 다 1) 또는 팽창(하나라도 1). 영상 밖 칸은 없는 것으로 봄
   static Uint8List _spreadMask(
     Uint8List mask,

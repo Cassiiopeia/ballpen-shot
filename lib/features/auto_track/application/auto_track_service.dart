@@ -10,7 +10,9 @@ import 'package:ballpen_shot/features/auto_track/application/ball_model_stage.da
 import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
+import 'package:ballpen_shot/features/auto_track/application/flight_gap_bridge_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/foot_region_stage.dart';
+import 'package:ballpen_shot/features/auto_track/application/model_flight_fallback.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
@@ -23,9 +25,9 @@ import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
-/// 자동 감지 실행: 소리 분석 > (모델 실행기가 있으면) 학습 모델 경로 > 규칙 방식: 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate)
+/// 자동 감지 실행: 소리 분석 > (모델 실행기가 있으면) 학습 모델 경로 > 규칙 방식: 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate) > 장면 컷·끊긴 비행 잇기(#177)
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
-/// 학습 모델 경로를 쓸 수 없거나 실패하면 로그를 남기고 규칙 방식으로 물러남 (#148)
+/// 학습 모델 경로를 쓸 수 없거나 실패하면 로그를 남기고 규칙 방식으로 물러남 (#148), 모델 확정 타구의 비행 점이 0개면 규칙 발사 점으로 대체 (#177)
 class AutoTrackService {
   const AutoTrackService({
     this.ballModelRuntime,
@@ -94,25 +96,51 @@ class AutoTrackService {
       diagnostics,
     );
     // 학습 모델 결과가 있으면 그것이 판정 (타구 0개도 결과), 없으면 규칙 방식
-    final List<ImpactCandidate> candidates =
-        await _analyzeWithModelOrNull(frameSource, videoInfo, sound, run) ??
-        await _analyzeByRules(
-          frameSource: frameSource,
-          videoInfo: videoInfo,
-          settings: settings,
-          sound: sound,
-          run: run,
-          diagnostics: diagnostics,
-        );
+    final List<ImpactCandidate>? modelCandidates =
+        await _analyzeWithModelOrNull(frameSource, videoInfo, sound, run);
+    final List<ImpactCandidate> candidates = modelCandidates == null
+        ? await _analyzeByRules(
+            frameSource: frameSource,
+            videoInfo: videoInfo,
+            settings: settings,
+            sound: sound,
+            run: run,
+            diagnostics: diagnostics,
+          )
+        // 비행 점 0개 확정 타구는 규칙 발밑 영역 판정의 발사 점으로 대체 (#177)
+        : await ModelFlightFallback.fillEmptyFlights(
+            modelCandidates: modelCandidates,
+            framesPerSecond: videoInfo.framesPerSecond,
+            analyzeByRules: () => run.timeStage(
+              'modelFlightFallback',
+              () => FootRegionStage.analyze(
+                frameSource: frameSource,
+                videoInfo: videoInfo,
+                settings: settings,
+                sound: sound,
+                run: run,
+                diagnostics: diagnostics,
+                chunkTimeout: chunkTimeout,
+              ),
+            ),
+          );
     run.throwIfCancelled();
     // 궤적 있는 후보에 임팩트 프레임 기준 카메라 움직임 붙이기 (#135)
-    final AutoTrackResult autoTrackResult = await CameraMotionStage.attach(
+    final AutoTrackResult motionResult = await CameraMotionStage.attach(
       trackedResult: AutoTrackResultBuilder.build(
         candidates,
         videoInfo,
         run.stageMilliseconds,
         diagnostics,
       ),
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      run: run,
+      chunkTimeout: chunkTimeout,
+    );
+    // 장면 컷 뒤 숨김 + 시야 밖으로 나간 공을 하강과 잇기 (#177)
+    final AutoTrackResult autoTrackResult = await FlightGapBridgeStage.apply(
+      trackedResult: motionResult,
       frameSource: frameSource,
       videoInfo: videoInfo,
       run: run,

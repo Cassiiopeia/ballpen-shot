@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ballpen_shot/features/auto_track/domain/camera_motion_estimator.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_dot_scanner.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_feature_registration.dart';
 import 'package:ballpen_shot/features/auto_track/domain/plane_transform.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
@@ -88,11 +89,19 @@ void main() {
     }
   });
 
-  test('비행 정합: 손떨림·확대·회전이 섞인 영상 > 기준 앞뒤 모든 순번 1px 안', () {
+  test('비행 정합(모델 경로·규칙 경로 점 추적): 손떨림·확대·회전이 섞인 영상 > 기준 앞뒤 모든 순번 1px 안', () {
     const int referenceSample = 2;
     final FlightFeatureRegistration registration = FlightFeatureRegistration(
       referenceSample,
     );
+    // 규칙 경로: 임팩트 = 기준 순번 (9장으로는 점 응답 단계까지 가지 않아 정합만 확인)
+    final FlightDotScanner scanner = FlightDotScanner((
+      impactSample: referenceSample,
+      referenceSample: referenceSample,
+      ballX: 270,
+      ballY: 800,
+      groundLimitRow: 900,
+    ));
     // 순번마다 카메라: 흐르는 이동 + 홀짝 손떨림 ±5px + 확대 + 작은 회전 (기준 순번은 그대로)
     PlaneTransform cameraAt(int sample) {
       final int step = sample - referenceSample;
@@ -109,15 +118,23 @@ void main() {
     }
 
     for (int sample = 0; sample < 9; sample++) {
-      registration.add(sample, _render(cameraAt(sample)));
+      final GrayFrame frame = _render(cameraAt(sample));
+      registration.add(sample, frame);
+      scanner.add((sample: sample, brightness: frame, blue: null));
     }
 
-    for (int sample = 0; sample < 9; sample++) {
-      expect(
-        _maximumError(registration.transforms[sample]!, cameraAt(sample)),
-        lessThan(1),
-        reason: 'sample $sample',
-      );
+    for (final (String path, Map<int, PlaneTransform> transforms)
+        in <(String, Map<int, PlaneTransform>)>[
+          ('model', registration.transforms),
+          ('rule', scanner.transforms),
+        ]) {
+      for (int sample = 0; sample < 9; sample++) {
+        expect(
+          _maximumError(transforms[sample]!, cameraAt(sample)),
+          lessThan(1),
+          reason: '$path sample $sample',
+        );
+      }
     }
   });
 

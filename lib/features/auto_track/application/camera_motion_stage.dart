@@ -81,6 +81,28 @@ abstract final class CameraMotionStage {
     );
   }
 
+  /// 후보 하나 다시 추정 (점이 늘어난 후보, #177 끊긴 비행 잇기). 장면을 못 읽는 소스·실패는 null
+  static Future<CameraMotionTrack?> estimateOrNull({
+    required AutoTrackCandidate candidate,
+    required SwingFrameSource frameSource,
+    required SwingVideoInfo videoInfo,
+    required AutoTrackRun run,
+    required Duration chunkTimeout,
+  }) async {
+    if (frameSource is! SwingSceneSource) return null;
+    return run.timeStage(
+      _stageName,
+      () => _estimateOrNull(
+        frameSource as SwingSceneSource,
+        candidate,
+        videoInfo,
+        run,
+        chunkTimeout,
+        (double _) {},
+      ),
+    );
+  }
+
   /// 궤적 점이 2개 이상이라 카메라 움직임을 붙일 후보인지
   static bool _hasTrack(AutoTrackCandidate candidate) =>
       candidate.points.length >= 2;
