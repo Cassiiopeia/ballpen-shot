@@ -19,4 +19,7 @@ abstract class BallModelRuntime {
 
   /// 정규화 log-mel [64 x 40] > 내 타격 확률 (시드 3개 평균)
   Future<double> scoreImpactSound(Float32List logMel);
+
+  /// 분석 1건 동안 히트맵 모델 자원 유지 > 끝나면 쓰는 분석이 없을 때 반환 (#205, 큐 연속 분석에 메모리가 쌓이지 않게)
+  Future<T> useHeatmapSessions<T>(Future<T> Function() analysis);
 }
