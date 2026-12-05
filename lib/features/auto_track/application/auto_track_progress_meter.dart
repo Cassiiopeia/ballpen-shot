@@ -24,7 +24,7 @@ class AutoTrackProgressEstimate {
 }
 
 /// 진행률·남은 시간 계산: 줄지 않는 진행률, 작업 구간 [시작, 끝] 을 끝난/계획 작업량으로 채움, 지금까지 속도로 남은 시간
-/// 남은 시간 = 경과 x (1 - 진행률) / 진행률 을 부드럽게 (사이에는 경과만큼 줄어듦), 진행률 5%·3초 전에는 null
+/// 남은 시간: 작업 구간 안은 구간 실측 속도, 그 외는 전체 평균 속도 (단계 속도 비율이 기기마다 달라서, #211), 진행률 5%·3초 전에는 null
 class AutoTrackProgressMeter {
   // elapsedMilliseconds: 시험용 시계 (없으면 만든 때부터 잰 시간)
   AutoTrackProgressMeter({int Function()? elapsedMilliseconds})
@@ -37,12 +37,15 @@ class AutoTrackProgressMeter {
   static const double remainingSmoothingWeight = 0.3;
   // 구간 안에서 계획을 넘어도 구간 끝 직전에서 멈춤 (다음 구간 시작 때 넘어감)
   static const double workSpanCeilingShare = 0.98;
+  // 구간 실측 속도를 쓰기 시작하는 끝난 작업량 (컬러 읽기 4장 묶음 x 2 + 추론 4회, 그 전은 첫 묶음 지연에 흔들림)
+  static const int minimumWorkSpanSampleUnits = 12;
 
   final int Function()? _elapsedMillisecondsOverride;
   final Stopwatch _watch = Stopwatch()..start();
   double _fraction = 0;
   AutoTrackStage _stage = AutoTrackStage.readingSound;
   ({double start, double end, int planned})? _workSpan;
+  int _workSpanStartedAtMilliseconds = 0;
   int _completedUnits = 0;
   Duration? _remaining;
   int _remainingAtMilliseconds = 0;
@@ -62,6 +65,7 @@ class AutoTrackProgressMeter {
     required int plannedUnits,
   }) {
     _workSpan = (start: start, end: end, planned: math.max(1, plannedUnits));
+    _workSpanStartedAtMilliseconds = _nowMilliseconds();
     _completedUnits = 0;
     return accept(stage, start);
   }
@@ -86,16 +90,15 @@ class AutoTrackProgressMeter {
     plannedUnits: _workSpan?.planned ?? 0,
   );
 
-  /// 지금까지 속도 > 남은 시간 (이전 추정은 경과만큼 줄인 뒤 새 추정 쪽으로 일부만 이동)
+  /// 새 추정 > 남은 시간 (이전 추정은 경과만큼 줄인 뒤 새 추정 쪽으로 일부만 이동)
   Duration? _updateRemaining() {
-    final int now =
-        _elapsedMillisecondsOverride?.call() ?? _watch.elapsedMilliseconds;
+    final int now = _nowMilliseconds();
     if (_fraction >= 1) return _remaining = Duration.zero;
     if (_fraction < minimumEstimateFraction ||
         now < minimumEstimateMilliseconds) {
       return null;
     }
-    final double rawMilliseconds = now * (1 - _fraction) / _fraction;
+    final double rawMilliseconds = _computeRawRemainingMilliseconds(now);
     final Duration? previous = _remaining;
     double nextMilliseconds = rawMilliseconds;
     if (previous != null) {
@@ -109,4 +112,25 @@ class AutoTrackProgressMeter {
     _remainingAtMilliseconds = now;
     return _remaining = Duration(milliseconds: nextMilliseconds.round());
   }
+
+  /// 새 추정(ms): 작업 구간 안·표본 충분 > 구간 실측 속도, 그 외 > 전체 평균 속도
+  /// 구간 뒤 몫은 전체 평균 속도 (계획을 넘긴 작업은 남은 작업 0 으로 봄)
+  double _computeRawRemainingMilliseconds(int now) {
+    final double millisecondsPerFraction = now / _fraction;
+    final ({double start, double end, int planned})? span = _workSpan;
+    if (span == null ||
+        _fraction >= span.end ||
+        _completedUnits < minimumWorkSpanSampleUnits) {
+      return millisecondsPerFraction * (1 - _fraction);
+    }
+    final double millisecondsPerUnit =
+        (now - _workSpanStartedAtMilliseconds) / _completedUnits;
+    final int remainingUnits = math.max(0, span.planned - _completedUnits);
+    return remainingUnits * millisecondsPerUnit +
+        millisecondsPerFraction * (1 - span.end);
+  }
+
+  /// 시험용 시계 또는 만든 때부터 잰 시간 (ms)
+  int _nowMilliseconds() =>
+      _elapsedMillisecondsOverride?.call() ?? _watch.elapsedMilliseconds;
 }
