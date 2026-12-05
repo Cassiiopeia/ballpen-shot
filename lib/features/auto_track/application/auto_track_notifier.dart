@@ -38,8 +38,12 @@ final swingSourcesFactoryProvider =
       };
     });
 
-/// 학습 모델 경로 사용 (#148 v1 시제품): 기본 꺼짐(스토어 빌드), 디버그·테스트 빌드는 개발 도구 덮개에서 켬 (웹 제외)
-final isBallModelEnabledProvider = Provider<bool>((Ref ref) => false);
+/// 학습 모델 경로 사용 단일 판정: 웹 아님(ONNX 실행기 없음) + 분석 방식이 가장 빠르게(규칙) 아님 (#181)
+final isBallModelEnabledProvider = Provider<bool>(
+  (Ref ref) =>
+      ref.watch(isAutoTrackSupportedProvider) &&
+      ref.watch(analysisAccuracyModeProvider).isBallModelUsed,
+);
 
 /// 기본 분석 서비스 (개발 도구 대역이 감쌀 때도 같은 구성)
 AutoTrackService createDefaultAutoTrackService(Ref ref) => AutoTrackService(

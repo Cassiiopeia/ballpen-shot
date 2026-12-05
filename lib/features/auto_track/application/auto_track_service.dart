@@ -34,9 +34,9 @@ class AutoTrackService {
     this.accuracyMode = AnalysisAccuracyMode.best,
   });
 
-  // 학습 모델 실행기 (null 이면 규칙 방식만: 웹·스토어 배포)
+  // 학습 모델 실행기 (null 이면 규칙 방식만: 웹, 분석 방식 가장 빠르게)
   final BallModelRuntime? ballModelRuntime;
-  // 학습 모델 경로 분석 방식 (최고 정확도 / 빠르게)
+  // 학습 모델 경로 분석 방식 (가장 정확하게 / 빠르게)
   final AnalysisAccuracyMode accuracyMode;
 
   // 시간 제한: 영상 정보, 프레임 묶음 하나

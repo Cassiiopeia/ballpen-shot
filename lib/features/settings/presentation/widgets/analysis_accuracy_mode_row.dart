@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 설정 분석 방식 줄: 제목 줄 + 아래 세그먼트 2개 (최고 정확도 / 빠르게), 누르면 바로 저장
+/// 설정 분석 방식 줄: 제목 줄 + 아래 세그먼트 3개 (가장 빠르게 / 빠르게 / 가장 정확하게), 누르면 바로 저장
 class AnalysisAccuracyModeRow extends ConsumerWidget {
   const AnalysisAccuracyModeRow({super.key});
 
@@ -15,12 +15,16 @@ class AnalysisAccuracyModeRow extends ConsumerWidget {
   static const List<BsSegmentOption<AnalysisAccuracyMode>> _modeOptions =
       <BsSegmentOption<AnalysisAccuracyMode>>[
         BsSegmentOption<AnalysisAccuracyMode>(
-          label: '최고 정확도',
-          value: AnalysisAccuracyMode.best,
+          label: '가장 빠르게',
+          value: AnalysisAccuracyMode.quickest,
         ),
         BsSegmentOption<AnalysisAccuracyMode>(
           label: '빠르게',
           value: AnalysisAccuracyMode.fast,
+        ),
+        BsSegmentOption<AnalysisAccuracyMode>(
+          label: '가장 정확하게',
+          value: AnalysisAccuracyMode.best,
         ),
       ];
 
