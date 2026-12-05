@@ -7,12 +7,14 @@ typedef AnalysisTraceProgress = ({
   int plannedUnits,
 });
 
-/// 분석 끝 (계측용): outcome success·cancelled·failed, 요약 줄, 실패 원인·스택
+/// 분석 끝 (계측용): outcome success·cancelled·failed, 요약 줄, 실패 원인·스택, 성공 결과
 typedef AnalysisTraceOutcome = ({
   String outcome,
   List<String> summaryLines,
   Object? error,
   StackTrace? stackTrace,
+  // 성공 시 AutoTrackResult (domain 은 application 타입을 모름), 그 외 null
+  Object? analysisResult,
 });
 
 /// 분석 계측 받는 쪽: 단계 시작·끝, 진행 신호, 작업 시간, 횟수, 메모 줄, 분석 끝

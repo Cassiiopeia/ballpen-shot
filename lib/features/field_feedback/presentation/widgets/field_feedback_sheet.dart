@@ -63,7 +63,10 @@ class _FieldFeedbackSheetState extends ConsumerState<FieldFeedbackSheet> {
     final FieldFeedbackDraftNotifier notifier = ref.read(
       fieldFeedbackDraftProvider.notifier,
     );
-    final bool isEditable = !draft.isSending;
+    // 보내는 중·보낸 뒤에는 고칠 수 없음 (보낸 뒤 고친 내용은 보낼 길이 없음)
+    final bool isEditable =
+        draft.status == FieldFeedbackSendStatus.editing ||
+        draft.status == FieldFeedbackSendStatus.failed;
     return Padding(
       // 키보드가 올라오면 입력칸이 가리지 않게
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),

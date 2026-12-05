@@ -116,6 +116,7 @@ class AnalysisDiagnosticsRecorder {
       'result : success confirmed=${autoTrackResult.confirmedShots.length}'
       ' possible=${autoTrackResult.possibleShots.length}',
       stageMilliseconds: autoTrackResult.stageMilliseconds,
+      analysisResult: autoTrackResult,
     );
   }
 
@@ -133,6 +134,7 @@ class AnalysisDiagnosticsRecorder {
     String outcome = 'success',
     Object? error,
     Map<String, int>? stageMilliseconds,
+    AutoTrackResult? analysisResult,
   }) {
     if (_isFinished) return;
     _isFinished = true;
@@ -151,6 +153,7 @@ class AnalysisDiagnosticsRecorder {
       summaryLines: summaryLines,
       error: error,
       stackTrace: error is Error ? error.stackTrace : null,
+      analysisResult: analysisResult,
     ));
   }
 }

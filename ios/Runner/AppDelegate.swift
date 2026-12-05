@@ -68,15 +68,21 @@ import os
   private static func readDeviceStatus() -> [String: Any] {
     var systemInfo = utsname()
     uname(&systemInfo)
-    let model = withUnsafePointer(to: &systemInfo.machine) {
+    let machineName = withUnsafePointer(to: &systemInfo.machine) {
       $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
     }
+    // 시뮬레이터는 machine 이 arm64 라 흉내 내는 기기 식별자를 씀 (예: iPhone18,1)
+    let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machineName
     var status: [String: Any] = [
       "model": model,
       "thermalState": ProcessInfo.processInfo.thermalState.rawValue,
       "isLowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
-      "freeMemoryMb": os_proc_available_memory() / (1024 * 1024),
     ]
+    // 0 은 메모리 한도를 모르는 경우 (시뮬레이터 등) > 값 뺌
+    let freeMemoryMb = os_proc_available_memory() / (1024 * 1024)
+    if freeMemoryMb > 0 {
+      status["freeMemoryMb"] = freeMemoryMb
+    }
     let device = UIDevice.current
     let wasMonitoring = device.isBatteryMonitoringEnabled
     device.isBatteryMonitoringEnabled = true

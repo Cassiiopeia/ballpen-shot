@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/field_feedback/application/analysis_work_metrics.dart';
 
 /// 분석 한 번의 현장 디버그 기록: 시작 정보, 전체 사건(시각 ms 포함), 단계 구간, 단계 내부 지표, 끝 결과
@@ -34,6 +35,8 @@ class FieldDebugSession {
   List<String> summaryLines = const <String>[];
   String? errorText;
   String? stackTraceText;
+  // 분석이 낸 결과 (성공일 때만, 편집기에 적용한 뒤에도 그대로 남음)
+  AutoTrackResult? analysisResult;
   // 기기·앱·영상 정보 (비동기로 채움, 못 읽은 값은 빠짐)
   Map<String, Object?> device = const <String, Object?>{};
   Map<String, Object?> app = const <String, Object?>{};
@@ -81,8 +84,10 @@ class FieldDebugSession {
     List<String> summaryLines = const <String>[],
     Object? error,
     StackTrace? stackTrace,
+    AutoTrackResult? analysisResult,
   }) {
     if (isFinished) return;
+    this.analysisResult = analysisResult;
     this.outcome = outcome;
     this.summaryLines = summaryLines;
     errorText = error?.toString();

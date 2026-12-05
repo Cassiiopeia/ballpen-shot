@@ -58,6 +58,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('보냈어요'), findsOneWidget);
+    // 보낸 뒤에는 메모 고칠 수 없음
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).enabled,
+      isFalse,
+    );
     expect(server.receivedNotes.single, <String, Object?>{
       'memo': '공이 안 잡힘',
       'points': <Map<String, Object?>>[
