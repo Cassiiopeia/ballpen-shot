@@ -3,23 +3,26 @@ import 'dart:ui' as ui;
 
 import '../domain/analysis_trace.dart';
 import '../domain/gray_frame.dart';
+import 'decoded_frame_fitter.dart';
 
-/// 풀린 그림: 크기와 RGBA 화소
-typedef RgbaImage = ({int width, int height, Uint8List pixels});
-
-/// 인코딩된 프레임(JPEG) 풀기: 엔진 그림 디코더 > RGBA, RGBA > 회색
+/// 인코딩된 프레임(JPEG) 풀기: 엔진 그림 디코더 > 요청 크기 RGBA, RGBA > 회색
 abstract final class EncodedFrameDecoder {
   // 밝기 환산 가중치 (합 256): 빨강, 초록, 파랑
   static const int redLumaWeight = 77;
   static const int greenLumaWeight = 150;
   static const int blueLumaWeight = 29;
-  static const int rgbaBytesPerPixel = 4;
+  static const int rgbaBytesPerPixel = DecodedFrameFitter.rgbaBytesPerPixel;
 
-  /// 인코딩된 그림 > 회색 화소
+  /// 인코딩된 그림 > 요청 크기 회색 화소
   static Future<GrayFrame> decodeGrayFrame(
-    Uint8List encodedFrame,
-    double timeSeconds,
-  ) async => toGrayFrame(await decodeRgba(encodedFrame), timeSeconds);
+    Uint8List encodedFrame, {
+    required int width,
+    required int height,
+    required double timeSeconds,
+  }) async => toGrayFrame(
+    await decodeRgba(encodedFrame, width: width, height: height),
+    timeSeconds,
+  );
 
   /// RGBA > 회색 화소
   static GrayFrame toGrayFrame(RgbaImage image, double timeSeconds) {
@@ -41,9 +44,19 @@ abstract final class EncodedFrameDecoder {
     );
   }
 
-  /// 인코딩된 그림 > RGBA 화소 (엔진의 그림 디코더 사용, 디코드 시간은 분석 계측에 남김)
-  static Future<RgbaImage> decodeRgba(Uint8List encodedFrame) =>
-      AnalysisTrace.timeWork('frameDecode', () => _decodeRgba(encodedFrame));
+  /// 인코딩된 그림 > 요청 크기 RGBA 화소 (엔진의 그림 디코더 > 크기 맞춤, 디코드 시간은 분석 계측에 남김)
+  static Future<RgbaImage> decodeRgba(
+    Uint8List encodedFrame, {
+    required int width,
+    required int height,
+  }) async => DecodedFrameFitter.fitRgba(
+    await AnalysisTrace.timeWork(
+      'frameDecode',
+      () => _decodeRgba(encodedFrame),
+    ),
+    width,
+    height,
+  );
 
   static Future<RgbaImage> _decodeRgba(Uint8List encodedFrame) async {
     final ui.Codec codec = await ui.instantiateImageCodec(encodedFrame);
