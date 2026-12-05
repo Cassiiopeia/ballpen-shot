@@ -104,33 +104,28 @@ abstract final class BallModelStage {
       'modelSound',
       () => _scoreSounds(runtime, audio, soundTimes),
     );
-    final List<BallModelShot> shots = switch (mode) {
-      AnalysisAccuracyMode.best => await BestModeShotCollector.collect(
-        reader,
-        runtime,
-        soundTimes,
-        soundScores,
-        progressStart: SoundAnalysisStage.soundProgressEnd,
-        sweepProgressEnd: bestSweepProgressEnd,
-        windowProgressEnd: bestWindowProgressEnd,
-        progressEnd: bestDecidedFlightProgressStart,
-      ),
-      AnalysisAccuracyMode.fast => await _collectFastShots(
-        reader,
-        runtime,
-        soundTimes,
-        soundScores,
-      ),
-    };
+    // best 외에는 빠르게 (quickest 는 실행기 없이 규칙 경로라 여기 오지 않음)
+    final bool isBestMode = mode == AnalysisAccuracyMode.best;
+    final List<BallModelShot> shots = isBestMode
+        ? await BestModeShotCollector.collect(
+            reader,
+            runtime,
+            soundTimes,
+            soundScores,
+            progressStart: SoundAnalysisStage.soundProgressEnd,
+            sweepProgressEnd: bestSweepProgressEnd,
+            windowProgressEnd: bestWindowProgressEnd,
+            progressEnd: bestDecidedFlightProgressStart,
+          )
+        : await _collectFastShots(reader, runtime, soundTimes, soundScores);
     return _decide(
       shots,
       sound,
       reader,
       runtime,
-      flightProgressStart: switch (mode) {
-        AnalysisAccuracyMode.best => bestDecidedFlightProgressStart,
-        AnalysisAccuracyMode.fast => fastDecidedFlightProgressStart,
-      },
+      flightProgressStart: isBestMode
+          ? bestDecidedFlightProgressStart
+          : fastDecidedFlightProgressStart,
     );
   }
 

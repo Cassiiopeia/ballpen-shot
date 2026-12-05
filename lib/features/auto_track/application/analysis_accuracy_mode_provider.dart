@@ -10,14 +10,14 @@ final analysisAccuracyModeProvider =
       AnalysisAccuracyModeNotifier.new,
     );
 
-/// 학습 모델 분석 방식 상태: 기본 최고 정확도 > 저장값 불러오기, 바꾸면 바로 저장
+/// 설정 분석 방식 상태: 기본 빠르게 > 저장값 불러오기, 바꾸면 바로 저장
 class AnalysisAccuracyModeNotifier extends Notifier<AnalysisAccuracyMode> {
-  // preferences.json: 분석 방식 (AnalysisAccuracyMode 이름, best 최고 정확도 / fast 빠르게)
+  // preferences.json: 분석 방식 (AnalysisAccuracyMode 이름, quickest 가장 빠르게 / fast 빠르게 / best 가장 정확하게)
   static const String analysisAccuracyModePreferenceKey =
       'analysisAccuracyMode';
 
   // 저장값 없음·모르는 값일 때
-  static const AnalysisAccuracyMode defaultMode = AnalysisAccuracyMode.best;
+  static const AnalysisAccuracyMode defaultMode = AnalysisAccuracyMode.fast;
 
   // 로그 접두사
   static const String _logTag = 'analysis accuracy mode';
