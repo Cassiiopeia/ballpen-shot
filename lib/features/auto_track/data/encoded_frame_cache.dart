@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
+import '../domain/analysis_trace.dart';
+
 /// 인코딩된 프레임 묶음 읽기 (프레임 번호 오름차순 > 같은 순서 결과)
 typedef EncodedFrameFetch = Future<List<Uint8List>> Function(List<int> frames);
 
@@ -62,6 +64,7 @@ class EncodedFrameCache {
         // 최근 사용으로 다시 넣음
         _storedByFrame[frame] = stored;
         reusedFrameCount++;
+        AnalysisTrace.counted('frameCacheHit');
         encodedFrames.add(Future<Uint8List>.value(stored));
       } else {
         encodedFrames.add(_pendingByFrame[frame]!);
@@ -86,7 +89,13 @@ class EncodedFrameCache {
   void _startFetch(List<int> batch, EncodedFrameFetch fetch) {
     _plannedFrames.removeAll(batch);
     nativeCallCount++;
-    final Future<List<Uint8List>> fetched = fetch(batch).then(
+    // 네이티브 호출 1회 시간·장수는 분석 계측에 남김
+    final Future<List<Uint8List>> fetching = AnalysisTrace.timeWork(
+      'nativeFrameRead',
+      () => fetch(batch),
+      itemCount: batch.length,
+    );
+    final Future<List<Uint8List>> fetched = fetching.then(
       (List<Uint8List> encodedFrames) {
         fetchedFrameCount += batch.length;
         for (final (int position, int frame) in batch.indexed) {

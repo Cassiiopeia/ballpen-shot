@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -18,6 +20,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_options.da
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_layout.dart';
+import 'package:ballpen_shot/features/field_feedback/presentation/widgets/field_feedback_button.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -216,8 +219,40 @@ class _EditorPageState extends ConsumerState<EditorPage>
           onDonePressed: isShotLibrarySupported ? _onDonePressed : null,
           onExportPressed: canExportVideo ? _onExportPressed : null,
           isSavingShot: _isSavingShot,
+          testBuildAction: _buildFieldFeedbackButtonOrNull(),
         ),
       ),
+    );
+  }
+
+  /// 현장 피드백 버튼: 현장 피드백 빌드(상수)이고 원본 영상 파일이 있을 때만 (정식 빌드는 코드가 빠짐, #184)
+  Widget? _buildFieldFeedbackButtonOrNull() {
+    if (!AppBuildFlavor.canSendFieldFeedback) return null;
+    final String? videoPath = ref.watch(
+      editorSessionProvider.select(
+        (EditorSession session) => session.analysisVideoPath,
+      ),
+    );
+    if (videoPath == null) return null;
+    return FieldFeedbackButton(
+      videoPath: videoPath,
+      readPlaybackPosition: () => widget.controller.value.position,
+      readEditorResult: _readEditorResult,
+    );
+  }
+
+  /// 화면에 올라온 분석 결과 (대기열에서 끝난 결과가 있으면 그것, 없으면 지금 감지 상태의 타구)
+  AutoTrackResult _readEditorResult() {
+    final AutoTrackResult? sessionResult = ref
+        .read(editorSessionProvider)
+        .analysisResult;
+    if (sessionResult != null) return sessionResult;
+    final AutoTrackState autoTrackState = ref.read(autoTrackProvider);
+    return AutoTrackResult(
+      confirmedShots: autoTrackState.confirmedShots,
+      possibleShots: autoTrackState.possibleShots,
+      framesPerSecond: 0,
+      stageMilliseconds: const <String, int>{},
     );
   }
 }

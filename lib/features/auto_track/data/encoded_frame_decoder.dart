@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../domain/analysis_trace.dart';
 import '../domain/gray_frame.dart';
 
 /// 풀린 그림: 크기와 RGBA 화소
@@ -40,8 +41,11 @@ abstract final class EncodedFrameDecoder {
     );
   }
 
-  /// 인코딩된 그림 > RGBA 화소 (엔진의 그림 디코더 사용)
-  static Future<RgbaImage> decodeRgba(Uint8List encodedFrame) async {
+  /// 인코딩된 그림 > RGBA 화소 (엔진의 그림 디코더 사용, 디코드 시간은 분석 계측에 남김)
+  static Future<RgbaImage> decodeRgba(Uint8List encodedFrame) =>
+      AnalysisTrace.timeWork('frameDecode', () => _decodeRgba(encodedFrame));
+
+  static Future<RgbaImage> _decodeRgba(Uint8List encodedFrame) async {
     final ui.Codec codec = await ui.instantiateImageCodec(encodedFrame);
     final ui.FrameInfo frameInfo = await codec.getNextFrame();
     final ui.Image image = frameInfo.image;

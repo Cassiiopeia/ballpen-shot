@@ -1,0 +1,68 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:path_provider/path_provider.dart';
+
+import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_live_sender.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_providers.dart';
+import 'package:ballpen_shot/features/field_feedback/data/file_field_feedback_outbox_store.dart';
+import 'package:ballpen_shot/features/field_feedback/data/http_field_feedback_server.dart';
+import 'package:ballpen_shot/features/field_feedback/data/platform_field_feedback_meta_reader.dart';
+
+/// 현장 피드백 설정 (main 이 빌드 상수에서 넘김): 서버 주소, 토큰, 빌드 커밋, 빌드 종류 이름
+typedef FieldFeedbackConfig = ({
+  String serverUrl,
+  String token,
+  String commitSha,
+  String flavorName,
+});
+
+/// 현장 피드백 조립 (테스트 빌드에서 main 이 한 번 부름): 기록기를 분석 계측에 연결 > 앱 상태 전환 기록 > 못 보낸 세션 다시 보내기
+/// > provider 교체 목록 (분석 소스를 만들 때 세션 시작, 피드백 시트가 쓸 전송기·서버)
+List<Override> installFieldFeedback(FieldFeedbackConfig config) {
+  final FieldDebugRecorder recorder = FieldDebugRecorder();
+  final HttpFieldFeedbackServer server = HttpFieldFeedbackServer(
+    baseUrl: config.serverUrl,
+    token: config.token,
+  );
+  final FieldFeedbackLiveSender sender = FieldFeedbackLiveSender(
+    recorder: recorder,
+    server: server,
+    outboxStore: FileFieldFeedbackOutboxStore(
+      resolveSupportDirectory: getApplicationSupportDirectory,
+    ),
+    metaReader: PlatformFieldFeedbackMetaReader(
+      commitSha: config.commitSha,
+      flavorName: config.flavorName,
+    ),
+  );
+  AnalysisTrace.listener = recorder;
+  // 앱 수명 동안 유지 (해제하지 않음)
+  AppLifecycleListener(
+    onStateChange: (AppLifecycleState state) =>
+        recorder.recordLifecycle(state.name),
+  );
+  unawaited(sender.start());
+  return <Override>[
+    fieldFeedbackServicesProvider.overrideWithValue((
+      sender: sender,
+      server: server,
+    )),
+    // 분석 소스를 만드는 순간 = 분석 시작 (편집 화면·대기열 공통)
+    swingSourcesFactoryProvider.overrideWith(
+      (Ref ref) => (String videoPath) {
+        recorder.beginAnalysis(
+          videoPath: videoPath,
+          modeName: ref.read(analysisAccuracyModeProvider).name,
+        );
+        return createDefaultSwingSources(videoPath);
+      },
+    ),
+  ];
+}

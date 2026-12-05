@@ -746,8 +746,21 @@ jobs:
           echo "✅ pubspec.yaml version updated:"
           grep "^version:" pubspec.yaml
 
+      # 현장 피드백 (#184, 테스트 빌드 전용): 서버로 보내려면 INTERNET 권한이 필요 (main 매니페스트에는 없어 정식 빌드에는 넣지 않음)
+      - name: Allow network for field feedback (test build only)
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#&\n    <uses-permission android:name="android.permission.INTERNET"/>#' "$MANIFEST"
+          fi
+          grep -c 'android.permission.INTERNET' "$MANIFEST"
+
       # APK build (Fastlane or direct build)
       - name: Build APK
+        env:
+          # 현장 피드백 서버 주소·토큰 (#184, 테스트 빌드에만 주입, 값은 로그에 찍지 않음)
+          FIELD_FEEDBACK_URL: ${{ secrets.FIELD_FEEDBACK_URL }}
+          FIELD_FEEDBACK_TOKEN: ${{ secrets.FIELD_FEEDBACK_TOKEN }}
         run: |
           # The Fastfile installed by the wizard has no `build` lane (#601).
           # What exists: build_aab, deploy_internal, promote_internal_to_production, validate
@@ -768,8 +781,16 @@ jobs:
             ( cd android && bundle exec fastlane build --verbose )
           else
             echo "📦 Building with Flutter directly... ${BUILD_FLAGS:+(flags: $BUILD_FLAGS)}"
+            # 현장 피드백 define (#184): 두 값이 모두 있을 때만, 값은 출력하지 않음
+            FIELD_FEEDBACK_DEFINES=(--dart-define=APP_COMMIT_SHA="$(git rev-parse --short HEAD)")
+            if [ -n "$FIELD_FEEDBACK_URL" ] && [ -n "$FIELD_FEEDBACK_TOKEN" ]; then
+              FIELD_FEEDBACK_DEFINES+=(--dart-define=FIELD_FEEDBACK_URL="$FIELD_FEEDBACK_URL" --dart-define=FIELD_FEEDBACK_TOKEN="$FIELD_FEEDBACK_TOKEN")
+              echo "🛰️ field feedback defines: set"
+            else
+              echo "::warning::FIELD_FEEDBACK_URL/TOKEN secrets missing > field feedback off in this test build"
+            fi
             # shellcheck disable=SC2086  # flags must split on spaces
-            flutter build apk --release $BUILD_FLAGS
+            flutter build apk --release $BUILD_FLAGS "${FIELD_FEEDBACK_DEFINES[@]}"
           fi
           ls -la ./build/app/outputs/flutter-apk/ || true
           echo "✅ APK built"

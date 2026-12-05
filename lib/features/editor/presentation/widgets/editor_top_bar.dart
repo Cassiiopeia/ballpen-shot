@@ -14,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 위 줄: 왼쪽 닫기·즐겨찾기, 오른쪽 (확대 상태에서만) 원래 크기·되돌리기·다시 실행·완료
-/// 즐겨찾기와 완료는 저장할 수 있을 때만 (onDonePressed가 있을 때)
+/// 즐겨찾기와 완료는 저장할 수 있을 때만 (onDonePressed가 있을 때), testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
     super.key,
@@ -23,6 +23,7 @@ class EditorTopBar extends ConsumerWidget {
     required this.onResetZoomPressed,
     this.onDonePressed,
     this.isSavingShot = false,
+    this.testBuildAction,
   });
 
   final VoidCallback onClosePressed;
@@ -31,6 +32,8 @@ class EditorTopBar extends ConsumerWidget {
   // null: 저장 불가 (웹)
   final VoidCallback? onDonePressed;
   final bool isSavingShot;
+  // 테스트 빌드 전용 버튼 (정식 빌드는 null)
+  final Widget? testBuildAction;
 
   static const String _undoLabel = BsLabels.undo;
   static const String _redoLabel = '다시 실행';
@@ -53,6 +56,7 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: onClosePressed,
         ),
         if (onDonePressed != null) const EditorFavoriteButton(),
+        ?testBuildAction,
         const Spacer(),
         _buildResetZoomButton(),
         BsIconButton(

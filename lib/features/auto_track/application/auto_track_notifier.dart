@@ -27,16 +27,17 @@ typedef SwingSources = ({
 /// 자동 감지를 쓸 수 있는 환경인지 (웹은 프레임·오디오 추출 미지원)
 final isAutoTrackSupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
 
-/// 영상 경로 > 소스 (시험에서는 가짜 소스로 교체)
+/// 기본 소스: 영상 파일 하나를 프레임·오디오 모두 읽는 소스 (현장 디버깅 덮개도 같은 구성)
+SwingSources createDefaultSwingSources(String videoPath) {
+  final ProVideoEditorSwingSource source = ProVideoEditorSwingSource(videoPath);
+  return (frameSource: source, audioSource: source);
+}
+
+/// 영상 경로 > 소스 (시험은 가짜 소스, 현장 피드백 빌드는 분석 시작 기록 덮개로 교체)
 final swingSourcesFactoryProvider =
-    Provider<SwingSources Function(String videoPath)>((Ref ref) {
-      return (String videoPath) {
-        final ProVideoEditorSwingSource source = ProVideoEditorSwingSource(
-          videoPath,
-        );
-        return (frameSource: source, audioSource: source);
-      };
-    });
+    Provider<SwingSources Function(String videoPath)>(
+      (Ref ref) => createDefaultSwingSources,
+    );
 
 /// 학습 모델 경로 사용 단일 판정: 웹 아님(ONNX 실행기 없음) + 분석 방식이 가장 빠르게(규칙) 아님 (#181)
 final isBallModelEnabledProvider = Provider<bool>(

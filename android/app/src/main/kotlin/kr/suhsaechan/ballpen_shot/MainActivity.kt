@@ -22,6 +22,8 @@ class MainActivity : FlutterActivity() {
                 openAppDetailsSettings()
                 result.success(null)
             }
+        // 기기 상태 읽기 채널 (#184, 테스트 빌드 현장 디버깅에서만 호출)
+        DeviceStatusChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // 앱 밖 분석 채널 (#152)
         analysisContinuationChannel = AnalysisContinuationChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)

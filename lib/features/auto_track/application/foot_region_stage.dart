@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
@@ -114,7 +114,7 @@ abstract final class FootRegionStage {
       'footAlign',
       () => Future.wait(<Future<FootRegion?>>[
         for (final ImpactWindow window in windows)
-          compute(
+          tracedCompute(
             FootRegionLocator.locate,
             FootRegionInput(
               window: window,
@@ -157,7 +157,7 @@ abstract final class FootRegionStage {
   static Future<VanishedBall?> _judgeRegion(
     _Reader reader,
     FootRegion region,
-  ) async => compute(
+  ) async => tracedCompute(
     VanishedBallFinder.findBest,
     VanishedBallInput(
       region: region,

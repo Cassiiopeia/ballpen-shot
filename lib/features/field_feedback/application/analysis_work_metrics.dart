@@ -1,0 +1,109 @@
+import 'dart:math' as math;
+
+/// 작업 한 종류의 누적: 횟수, 항목 수(프레임 장수 등), 총·최대 시간(마이크로초)
+class _WorkTotals {
+  int count = 0;
+  int itemCount = 0;
+  int totalMicroseconds = 0;
+  int maximumMicroseconds = 0;
+
+  void add(int elapsedMicroseconds, int items) {
+    count++;
+    itemCount += items;
+    totalMicroseconds += elapsedMicroseconds;
+    maximumMicroseconds = math.max(maximumMicroseconds, elapsedMicroseconds);
+  }
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'count': count,
+    'items': itemCount,
+    'totalMs': totalMicroseconds / Duration.microsecondsPerMillisecond,
+    'averageMs': count == 0
+        ? 0
+        : totalMicroseconds / count / Duration.microsecondsPerMillisecond,
+    'maximumMs': maximumMicroseconds / Duration.microsecondsPerMillisecond,
+  };
+}
+
+/// 분석 한 번의 단계 내부 지표: 작업 종류별(전체·단계별) 시간, 네이티브 프레임 읽기 묶음 목록, 횟수
+/// 묶음 목록은 상한까지만 (넘은 수는 droppedBatchCount)
+class AnalysisWorkMetrics {
+  // 네이티브 프레임 읽기 묶음 기록 상한 (긴 영상에서 기록이 너무 커지지 않게)
+  static const int maximumFrameReadBatches = 4000;
+  // 네이티브 프레임 읽기 작업 이름 (encoded_frame_cache.dart 와 같은 값)
+  static const String nativeFrameReadWorkName = 'nativeFrameRead';
+  // 캐시 적중 횟수 이름 (encoded_frame_cache.dart 와 같은 값)
+  static const String frameCacheHitCounterName = 'frameCacheHit';
+
+  final Map<String, _WorkTotals> _totalsByWork = <String, _WorkTotals>{};
+  final Map<String, Map<String, _WorkTotals>> _totalsByStage =
+      <String, Map<String, _WorkTotals>>{};
+  final Map<String, int> _counts = <String, int>{};
+  final List<List<num>> _frameReadBatches = <List<num>>[];
+  int droppedBatchCount = 0;
+
+  /// 작업 1건: 전체·지금 단계 누적, 네이티브 읽기면 묶음 목록에도 [경과ms, 소요ms, 장수]
+  void addWork({
+    required String workName,
+    required String stageName,
+    required int elapsedMicroseconds,
+    required int itemCount,
+    required int sessionElapsedMilliseconds,
+  }) {
+    (_totalsByWork[workName] ??= _WorkTotals()).add(
+      elapsedMicroseconds,
+      itemCount,
+    );
+    ((_totalsByStage[stageName] ??= <String, _WorkTotals>{})[workName] ??=
+            _WorkTotals())
+        .add(elapsedMicroseconds, itemCount);
+    if (workName != nativeFrameReadWorkName) return;
+    if (_frameReadBatches.length >= maximumFrameReadBatches) {
+      droppedBatchCount++;
+      return;
+    }
+    _frameReadBatches.add(<num>[
+      sessionElapsedMilliseconds,
+      elapsedMicroseconds / Duration.microsecondsPerMillisecond,
+      itemCount,
+    ]);
+  }
+
+  void addCount(String counterName, int amount) =>
+      _counts[counterName] = (_counts[counterName] ?? 0) + amount;
+
+  /// 캐시 적중률 = 재사용 프레임 / (재사용 + 네이티브로 읽은 프레임), 읽은 적 없으면 null
+  double? get frameCacheHitRate {
+    final int hitCount = _counts[frameCacheHitCounterName] ?? 0;
+    final int fetchedCount =
+        _totalsByWork[nativeFrameReadWorkName]?.itemCount ?? 0;
+    final int requestedCount = hitCount + fetchedCount;
+    return requestedCount == 0 ? null : hitCount / requestedCount;
+  }
+
+  /// 실시간 전송용 짧은 요약: 작업 종류별 누적만
+  Map<String, Object?> toSummaryJson() => <String, Object?>{
+    'work': <String, Object?>{
+      for (final MapEntry<String, _WorkTotals> work in _totalsByWork.entries)
+        work.key: work.value.toJson(),
+    },
+    'counts': Map<String, int>.of(_counts),
+    'frameCacheHitRate': frameCacheHitRate,
+  };
+
+  /// 묶음 전체: 요약 + 단계별 누적 + 네이티브 읽기 묶음 목록
+  Map<String, Object?> toJson() => <String, Object?>{
+    ...toSummaryJson(),
+    'workByStage': <String, Object?>{
+      for (final MapEntry<String, Map<String, _WorkTotals>> stage
+          in _totalsByStage.entries)
+        stage.key: <String, Object?>{
+          for (final MapEntry<String, _WorkTotals> work in stage.value.entries)
+            work.key: work.value.toJson(),
+        },
+    },
+    // 각 행: [분석 시작 뒤 ms, 소요 ms, 장수]
+    'frameReadBatches': _frameReadBatches,
+    'droppedFrameReadBatches': droppedBatchCount,
+  };
+}

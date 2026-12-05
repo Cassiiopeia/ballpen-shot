@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
@@ -62,7 +62,7 @@ abstract final class VanishedBallStage {
       if (frames == null) continue;
       final ImpactCandidate analyzed = await run.timeStage(
         'denseAnalysis',
-        () => compute(
+        () => tracedCompute(
           VanishedBallAnalyzer.analyze,
           VanishedBallAnalysisInput(
             ball: ball,
