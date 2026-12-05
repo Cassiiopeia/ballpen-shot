@@ -82,4 +82,51 @@ void main() {
     // 3 > 8 은 빈 칸 4순번(허용), 8 > 14 는 5순번(초과)
     expect(FlightProgressTrimmer.countContinuousPrefix(points), 4);
   });
+
+  test('정점 뒤 하강에서 놓친 긴 빈 칸도 등가속 외삽 위치면 이어짐 (166f76d2, #227)', () {
+    // 현장 피드백 166f76d2 경로 (원본 px): 39 > 45 (5순번), 70 > 80 (9순번) 놓침
+    final List<LinkedFlightDot> points = <LinkedFlightDot>[
+      for (final (int frameIndex, double x, double y)
+          in <(int, double, double)>[
+            (34, 656, 602),
+            (35, 658, 603),
+            (36, 660, 604),
+            (37, 661, 605),
+            (38, 664, 606),
+            (39, 666, 608),
+            (45, 674, 623),
+            (47, 676, 630),
+            (48, 678, 633),
+            (49, 679, 637),
+            (50, 680, 640),
+            (51, 681, 644),
+            (66, 693, 711),
+            (67, 693, 716),
+            (68, 694, 722),
+            (69, 694, 727),
+            (70, 695, 732),
+            (80, 699, 788),
+            (81, 700, 794),
+          ])
+        (frameIndex: frameIndex, dot: (x: x, y: y, response: -8, brownness: 0)),
+    ];
+    // 51 > 66 은 14순번 빈 칸 (이어 줄 상한 10 초과) 이라 거기서 끊김
+    expect(FlightProgressTrimmer.countContinuousPrefix(points), 12);
+    expect(FlightProgressTrimmer.countContinuousPrefix(points.sublist(12)), 7);
+  });
+
+  test('긴 빈 칸 뒤 외삽 위치에서 벗어난 점은 버림', () {
+    final List<LinkedFlightDot> points = <LinkedFlightDot>[
+      for (final (int frameIndex, double x, double y)
+          in <(int, double, double)>[
+            (1, 666, 608),
+            (2, 668, 609),
+            (3, 670, 611),
+            (4, 672, 613),
+            (10, 640, 650),
+          ])
+        (frameIndex: frameIndex, dot: (x: x, y: y, response: -8, brownness: 0)),
+    ];
+    expect(FlightProgressTrimmer.countContinuousPrefix(points), 4);
+  });
 }
