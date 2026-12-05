@@ -51,14 +51,17 @@ abstract final class BallModelStage {
     required BallModelRuntime runtime,
     required AnalysisAccuracyMode mode,
   }) async {
-    return _analyze(
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      sound: sound,
-      run: run,
-      chunkTimeout: chunkTimeout,
-      runtime: WorkCountingBallModelRuntime(runtime, run),
-      mode: mode,
+    // 히트맵 세션은 이 분석 동안만 (끝나면 반환, #205)
+    return runtime.useHeatmapSessions(
+      () => _analyze(
+        frameSource: frameSource,
+        videoInfo: videoInfo,
+        sound: sound,
+        run: run,
+        chunkTimeout: chunkTimeout,
+        runtime: WorkCountingBallModelRuntime(runtime, run),
+        mode: mode,
+      ),
     );
   }
 

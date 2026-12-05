@@ -46,8 +46,12 @@ class _ColorFailingSource extends SyntheticSwingSource
   ) => throw StateError('no color region');
 }
 
-/// 소리 점수만 주는 모델 실행기 (히트맵 요청은 오지 않아야 함)
+/// 소리 점수만 주는 모델 실행기 (히트맵 요청은 오지 않아야 함), 히트맵 세션 사용 범위 기록
 class _SoundOnlyRuntime implements BallModelRuntime {
+  // 사용 범위 시작 횟수, 아직 안 끝난 범위 수
+  int heatmapScopeStartCount = 0;
+  int openHeatmapScopeCount = 0;
+
   @override
   String get threadSettingLabel => 'sound only';
 
@@ -61,6 +65,17 @@ class _SoundOnlyRuntime implements BallModelRuntime {
 
   @override
   Future<double> scoreImpactSound(Float32List logMel) async => 0.9;
+
+  @override
+  Future<T> useHeatmapSessions<T>(Future<T> Function() analysis) async {
+    heatmapScopeStartCount++;
+    openHeatmapScopeCount++;
+    try {
+      return await analysis();
+    } finally {
+      openHeatmapScopeCount--;
+    }
+  }
 }
 
 // 비행 요약: 점 수만 다르게 (위로 거리·봉우리 평균은 후보 필터 통과 값)
@@ -179,14 +194,18 @@ TestRows ballModelDecisionRows() {
         <int>[0, 958, 1078, 962],
       );
     },
-    '모델 경로가 실패하면 로그를 남기고 규칙 방식 결과': () async {
+    '모델 경로가 실패하면 로그를 남기고 규칙 방식 결과, 히트맵 세션 사용 범위는 끝남': () async {
       final _ColorFailingSource source = _ColorFailingSource(
         const SyntheticSwingScene(impactTimes: <double>[2.0]),
       );
+      final _SoundOnlyRuntime runtime = _SoundOnlyRuntime();
       final AutoTrackResult result = await AutoTrackService(
-        ballModelRuntime: _SoundOnlyRuntime(),
+        ballModelRuntime: runtime,
       ).analyze(frameSource: source, audioSource: source, run: AutoTrackRun());
       expect(result.confirmedShots, hasLength(1));
+      // 실패해도 분석 1건 = 사용 범위 1번, 끝나면 열린 범위 없음 (#205)
+      expect(runtime.heatmapScopeStartCount, 1);
+      expect(runtime.openHeatmapScopeCount, 0);
       expect(
         AppLogger.recentLines().any(
           (String line) => line.contains('model path failed > rule fallback'),

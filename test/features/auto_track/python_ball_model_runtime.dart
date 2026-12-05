@@ -44,6 +44,10 @@ class PythonBallModelRuntime implements BallModelRuntime {
   Future<double> scoreImpactSound(Float32List logMel) async =>
       (await _request('sound', logMel, <int>[1, 1, 64, 40])).first;
 
+  // 서버 세션은 서버 수명 동안 유지 (메모리 반환은 앱 실행기 몫)
+  @override
+  Future<T> useHeatmapSessions<T>(Future<T> Function() analysis) => analysis();
+
   Future<void> close() async {
     await _process.stdin.close();
     await _process.exitCode;
