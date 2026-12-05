@@ -5,12 +5,13 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 /// 샷 자동 분석 상태: pending 대기·분석 중, finished 끝남, failed 실패
 enum ShotAnalysisStatus { pending, finished, failed }
 
-/// 샷의 자동 분석 기록: 상태, 시도 횟수, 찾은 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구, 궤적 교체 요청
+/// 샷의 자동 분석 기록: 상태, 시도 횟수, 분석 도중 앱이 꺼진 횟수, 찾은 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구, 궤적 교체 요청
 @immutable
 class ShotAnalysis {
   const ShotAnalysis({
     required this.status,
     this.attemptCount = 0,
+    this.interruptedAttemptCount = 0,
     this.confirmedShotCount = 0,
     this.possibleShotCount = 0,
     this.completedAt,
@@ -27,9 +28,13 @@ class ShotAnalysis {
   // 끝나지 않은 분석을 다시 시작하는 횟수 상한 (앱이 분석 도중 꺼진 경우)
   static const int maximumAttemptCount = 3;
 
+  // 분석 도중 앱이 꺼진 횟수 상한: 닿으면 자동 재개에서 건너뛰고 실패로 기록 (크래시 루프 방지, #203)
+  static const int maximumInterruptedAttemptCount = 2;
+
   // JSON 키
   static const String _statusKey = 'status';
   static const String _attemptCountKey = 'attemptCount';
+  static const String _interruptedAttemptCountKey = 'interruptedAttemptCount';
   static const String _confirmedShotCountKey = 'confirmedShotCount';
   static const String _possibleShotCountKey = 'possibleShotCount';
   static const String _completedAtKey = 'completedAt';
@@ -41,6 +46,9 @@ class ShotAnalysis {
 
   /// 분석을 시작한 횟수
   final int attemptCount;
+
+  /// 분석이 진행 중일 때 앱이 꺼진 횟수 (다시 분석 요청 전까지 누적, 이전 저장분은 0)
+  final int interruptedAttemptCount;
   final int confirmedShotCount;
   final int possibleShotCount;
 
@@ -58,29 +66,31 @@ class ShotAnalysis {
 
   bool get canRetry => attemptCount < maximumAttemptCount;
 
+  /// 분석 도중 앱이 상한만큼 꺼졌는지 (자동 재개에서 건너뜀)
+  bool get hasRepeatedInterruptions =>
+      interruptedAttemptCount >= maximumInterruptedAttemptCount;
+
   /// 분석 시작: 시도 횟수 +1
   ShotAnalysis withAttemptStarted() => ShotAnalysis(
     status: ShotAnalysisStatus.pending,
     attemptCount: attemptCount + 1,
+    interruptedAttemptCount: interruptedAttemptCount,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
   );
 
   /// 샷 처리와 무관한 종료(앱 업데이트·설치, 사용자 종료)로 끊긴 시도를 되돌림: 시도 횟수 -1 (0 미만 없음)
-  ShotAnalysis withAttemptReverted() => ShotAnalysis(
-    status: status,
-    attemptCount: attemptCount > 0 ? attemptCount - 1 : 0,
-    confirmedShotCount: confirmedShotCount,
-    possibleShotCount: possibleShotCount,
-    completedAt: completedAt,
-    failureReasonName: failureReasonName,
-    pendingFlights: pendingFlights,
-    shouldReplaceFlights: shouldReplaceFlights,
-  );
+  ShotAnalysis withAttemptReverted() =>
+      _copyWithCounts(attemptCount: attemptCount > 0 ? attemptCount - 1 : 0);
+
+  /// 분석 도중 앱이 꺼짐: 꺼진 횟수 +1
+  ShotAnalysis withAttemptInterrupted() =>
+      _copyWithCounts(interruptedAttemptCount: interruptedAttemptCount + 1);
 
   ShotAnalysis withoutPendingFlights() => ShotAnalysis(
     status: status,
     attemptCount: attemptCount,
+    interruptedAttemptCount: interruptedAttemptCount,
     confirmedShotCount: confirmedShotCount,
     possibleShotCount: possibleShotCount,
     completedAt: completedAt,
@@ -92,15 +102,35 @@ class ShotAnalysis {
   ShotAnalysis withUserEditSaved() => ShotAnalysis(
     status: status,
     attemptCount: attemptCount,
+    interruptedAttemptCount: interruptedAttemptCount,
     confirmedShotCount: confirmedShotCount,
     possibleShotCount: possibleShotCount,
     completedAt: completedAt,
     failureReasonName: failureReasonName,
   );
 
+  /// 횟수만 바꾼 사본 (나머지 기록 유지)
+  ShotAnalysis _copyWithCounts({
+    int? attemptCount,
+    int? interruptedAttemptCount,
+  }) => ShotAnalysis(
+    status: status,
+    attemptCount: attemptCount ?? this.attemptCount,
+    interruptedAttemptCount:
+        interruptedAttemptCount ?? this.interruptedAttemptCount,
+    confirmedShotCount: confirmedShotCount,
+    possibleShotCount: possibleShotCount,
+    completedAt: completedAt,
+    failureReasonName: failureReasonName,
+    pendingFlights: pendingFlights,
+    shouldReplaceFlights: shouldReplaceFlights,
+  );
+
   Map<String, Object?> toJson() => <String, Object?>{
     _statusKey: status.name,
     _attemptCountKey: attemptCount,
+    if (interruptedAttemptCount > 0)
+      _interruptedAttemptCountKey: interruptedAttemptCount,
     _confirmedShotCountKey: confirmedShotCount,
     _possibleShotCountKey: possibleShotCount,
     _completedAtKey: completedAt?.toIso8601String(),
@@ -124,6 +154,7 @@ class ShotAnalysis {
     return ShotAnalysis(
       status: status,
       attemptCount: _readCount(json[_attemptCountKey]),
+      interruptedAttemptCount: _readCount(json[_interruptedAttemptCountKey]),
       confirmedShotCount: _readCount(json[_confirmedShotCountKey]),
       possibleShotCount: _readCount(json[_possibleShotCountKey]),
       completedAt: completedAtValue is String

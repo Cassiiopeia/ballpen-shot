@@ -3,6 +3,7 @@ import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../auto_track/auto_track_test_factory.dart';
 import '../library/shot_test_factory.dart';
 import '../../support/table_test_runner.dart';
 
@@ -32,7 +34,7 @@ void main() {
         ),
       );
 
-  testRows('앱 재시작 표: 끝나지 않은 샷 재예약, 시도 3회 상한, 종료 사유별 시도 제외', <
+  testRows('앱 재시작 표: 재예약, 시도 상한, 분석 중 꺼짐 지연·건너뛰기, 종료 사유', <
     String,
     FutureOr<void> Function()
   >{
@@ -89,7 +91,7 @@ void main() {
         ShotAnalysisStatus.finished,
       );
     },
-    '세 번 꺼진 샷은 네 번째 실행에서 다시 분석하지 않음': () async {
+    '분석 도중 두 번 꺼진 샷은 시도 상한(3) 전에 건너뛰어 실패, 보관함 다시 분석은 새로 시작': () async {
       harness.reset();
       final MemoryShotRepository repository = MemoryShotRepository(
         readNow: () => harness.now,
@@ -97,26 +99,133 @@ void main() {
           shots: <Shot>[createPendingShot('crashing', 9, 0)],
         ),
       );
-      for (int launch = 1; launch <= 3; launch++) {
+      // 실행 1·2: 분석 시작 > 분석 중 표식을 남긴 채 꺼짐
+      for (int launch = 1; launch <= 2; launch++) {
         final ProviderContainer container = await harness.createContainer(
           repository: repository,
         );
         expect(harness.readJobs(container), hasLength(1));
-        expect(
-          harness.readShot(container, 'crashing').analysis!.attemptCount,
-          launch,
-        );
+        final ShotAnalysis analysis = harness
+            .readShot(container, 'crashing')
+            .analysis!;
+        expect(analysis.attemptCount, launch);
+        expect(analysis.interruptedAttemptCount, launch - 1);
       }
 
-      final ProviderContainer fourthLaunch = await harness.createContainer(
+      final ProviderContainer thirdLaunch = await harness.createContainer(
         repository: repository,
       );
-      expect(harness.readJobs(fourthLaunch), isEmpty);
-      expect(harness.service.analyzeCallCount, 3);
-      expect(
-        harness.readShot(fourthLaunch, 'crashing').analysis!.status,
-        ShotAnalysisStatus.failed,
+      expect(harness.readJobs(thirdLaunch), isEmpty);
+      expect(harness.service.analyzeCallCount, 2);
+      final ShotAnalysis skipped = harness
+          .readShot(thirdLaunch, 'crashing')
+          .analysis!;
+      expect(skipped.status, ShotAnalysisStatus.failed);
+      expect(skipped.failureReasonName, FailureReason.incompleteOperation.name);
+      expect(skipped.attemptCount, lessThan(ShotAnalysis.maximumAttemptCount));
+      expect(skipped.interruptedAttemptCount, 2);
+
+      await harness.readCoordinator(thirdLaunch).reanalyzeShots(<String>[
+        'crashing',
+      ]);
+      await settleBackgroundWork();
+      expect(harness.readJobs(thirdLaunch), hasLength(1));
+      final ShotAnalysis restarted = harness
+          .readShot(thirdLaunch, 'crashing')
+          .analysis!;
+      expect(restarted.attemptCount, 1);
+      expect(restarted.interruptedAttemptCount, 0);
+    },
+    '분석 중 표식이 남았으면 재개를 늦추고 꺼진 샷은 맨 뒤로, 13개도 하나씩 분석': () async {
+      harness.reset();
+      harness.interruptedResumeDelay = const Duration(milliseconds: 100);
+      await harness.markerStore.writeString(
+        AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+        'shot_0',
       );
+      final ProviderContainer container = await harness.createContainer(
+        repository: MemoryShotRepository(
+          readNow: () => harness.now,
+          initialIndex: ShotLibraryIndex(
+            shots: <Shot>[
+              for (int index = 12; index >= 0; index--)
+                createPendingShot('shot_$index', index, index == 0 ? 1 : 0),
+            ],
+          ),
+        ),
+      );
+      expect(harness.readJobs(container), isEmpty);
+      expect(
+        harness.readShot(container, 'shot_0').analysis!.interruptedAttemptCount,
+        1,
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await settleBackgroundWork();
+      final List<String?> queuedShotIds = <String?>[
+        for (final AnalysisJob job in harness.readJobs(container)) job.shotId,
+      ];
+      expect(queuedShotIds, hasLength(13));
+      expect(queuedShotIds.first, 'shot_1');
+      expect(queuedShotIds.last, 'shot_0');
+      expect(harness.service.analyzeCallCount, 1);
+      expect(harness.service.maximumConcurrentCount, 1);
+    },
+    '표식이 없거나 사용자 종료(Android)면 바로 재개하고 꺼진 횟수로 세지 않음, 분석이 끝나면 표식을 지움': () async {
+      // 표식 > 직전 종료 사유
+      final Map<String?, PreviousProcessExitReason> launches =
+          <String?, PreviousProcessExitReason>{
+            null: PreviousProcessExitReason.unknown,
+            'interrupted': PreviousProcessExitReason.userRequested,
+          };
+      for (final MapEntry<String?, PreviousProcessExitReason> launch
+          in launches.entries) {
+        harness.reset();
+        harness.interruptedResumeDelay = const Duration(hours: 1);
+        if (launch.key case final String markedShotId) {
+          await harness.markerStore.writeString(
+            AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+            markedShotId,
+          );
+        }
+        final ProviderContainer container = await harness.createContainer(
+          repository: MemoryShotRepository(
+            readNow: () => harness.now,
+            initialIndex: ShotLibraryIndex(
+              shots: <Shot>[createPendingShot('interrupted', 9, 1)],
+            ),
+          ),
+          extraOverrides: <Override>[
+            previousProcessExitProvider.overrideWith(
+              (Ref ref) async => PreviousProcessExit(reason: launch.value),
+            ),
+          ],
+        );
+        expect(harness.readJobs(container), hasLength(1), reason: launch.key);
+        expect(
+          harness
+              .readShot(container, 'interrupted')
+              .analysis!
+              .interruptedAttemptCount,
+          0,
+          reason: launch.key,
+        );
+        expect(
+          await harness.markerStore.readString(
+            AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+          ),
+          'interrupted',
+        );
+
+        harness.service.complete(0, createTestResult());
+        await settleBackgroundWork();
+        expect(
+          await harness.markerStore.readString(
+            AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+          ),
+          isEmpty,
+        );
+      }
     },
     '앱 업데이트·사용자 종료는 시도로 세지 않고, 크래시·메모리 부족·알 수 없음은 그대로 셈': () async {
       // 종료 사유 > (직전 시도 3회를 쓴 샷이 다시 분석되는지, 되돌린 뒤 시도 횟수)

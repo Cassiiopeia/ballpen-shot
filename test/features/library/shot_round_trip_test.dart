@@ -184,13 +184,14 @@ void main() {
       ]);
       expect(restored.defaultStyle, trajectoryPresets[4].style);
     },
-    '분석 기록 왕복: 상태, 시도 횟수, 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구': () {
+    '분석 기록 왕복: 상태, 시도·꺼진 횟수, 타구·후보 수, 시각, 실패 사유, 적용 대기 타구': () {
       final Shot shot = createTestShot(
         id: 'analyzed',
         createdAt: createdAt,
         analysis: ShotAnalysis(
           status: ShotAnalysisStatus.failed,
           attemptCount: 2,
+          interruptedAttemptCount: 1,
           confirmedShotCount: 1,
           possibleShotCount: 3,
           completedAt: completedAt,
@@ -203,11 +204,20 @@ void main() {
       )!.analysis!;
       expect(analysis.status, ShotAnalysisStatus.failed);
       expect(analysis.attemptCount, 2);
+      expect(analysis.interruptedAttemptCount, 1);
       expect(analysis.confirmedShotCount, 1);
       expect(analysis.possibleShotCount, 3);
       expect(analysis.completedAt, completedAt);
       expect(analysis.failureReasonName, 'timeout');
       expect(analysis.pendingFlights, <BallFlight>[flight]);
+      // 꺼진 횟수 키가 없는 이전 저장본은 0
+      expect(
+        ShotAnalysis.fromJson(<String, Object?>{
+          'status': 'pending',
+          'attemptCount': 1,
+        })!.interruptedAttemptCount,
+        0,
+      );
     },
     'ShotContent.hasSameEditAs: 점·스타일·좌우 반전만 비교': () {
       final ShotContent content = createTestShotContent();
