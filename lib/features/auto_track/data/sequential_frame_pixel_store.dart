@@ -10,7 +10,7 @@ import 'swing_frame_source.dart';
 /// 순차 디코더 프레임 모양: 표시 화면 크기, 영역을 잘랐는지
 typedef SequentialFrameShape = ({int width, int height, bool isCropped});
 
-/// 순차 디코더 요청 모양 1개: 캐시 키, 목표 크기, 화소 형식, 영역, 묶음·보관 상한
+/// 순차 디코더 요청 모양 1개: 캐시 키, 목표 크기, 화소 형식, 영역, 묶음·보관 상한, 네이티브 세션 상한
 typedef SequentialFrameRequest = ({
   String cacheKey,
   int outputWidth,
@@ -19,6 +19,7 @@ typedef SequentialFrameRequest = ({
   PixelRegion? cropRegion,
   int batchFrames,
   int storedBytes,
+  int maximumDecoderSessionCount,
 });
 
 /// 순차 디코더 화소 보관 (#197): 요청 모양(형식·크기·영역)별 캐시, 없는 프레임은 묶어 한 번에 네이티브 호출
@@ -54,6 +55,7 @@ class SequentialFramePixelStore {
     ) async {
       final NativeFrameBatch frameBatch = await frameReader.readFrames(
         timestamps: batch.map(videoInfo.frameMidpointTimeOf).toList(),
+        maximumSessionCount: request.maximumDecoderSessionCount,
         outputWidth: request.outputWidth,
         outputHeight: request.outputHeight,
         pixelFormat: request.pixelFormat,
@@ -71,15 +73,26 @@ class SequentialFramePixelStore {
     return (shape: _frameShapeByKey[request.cacheKey]!, pixels: pixels);
   }
 
-  /// 보관 화소 모두 버림 (대체 전환 뒤)
-  void clear() => _frameCacheByKey.clear();
+  /// 보관 화소 모두 버림 (대체 전환 뒤, 분석 끝 자원 반환)
+  void clear() {
+    for (final EncodedFrameCache cache in _frameCacheByKey.values) {
+      cache.clear();
+    }
+    _frameCacheByKey.clear();
+  }
 
   /// 요청 모양 캐시 (없으면 만들고, 상한을 넘으면 오래 안 쓴 모양 캐시를 버림)
   EncodedFrameCache _cacheOf(SequentialFrameRequest request) {
     final EncodedFrameCache? existing = _frameCacheByKey.remove(
       request.cacheKey,
     );
-    if (existing != null) return _frameCacheByKey[request.cacheKey] = existing;
+    if (existing != null) {
+      // 메모리 예산 등급 변경 반영 (#223, 묶음·보관 상한만, 화소는 같음)
+      existing
+        ..maximumBatchFrames = request.batchFrames
+        ..maximumStoredBytes = request.storedBytes;
+      return _frameCacheByKey[request.cacheKey] = existing;
+    }
     while (_frameCacheByKey.length >= maximumCacheCount) {
       _frameCacheByKey.remove(_frameCacheByKey.keys.first);
     }

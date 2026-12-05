@@ -21,10 +21,10 @@ class EncodedFrameCache {
   static const String thumbnailReadWorkName = 'nativeFrameRead';
   static const String sequentialReadWorkName = 'sequentialFrameRead';
 
-  // 네이티브 호출 한 번에 묶는 최대 프레임 수 (요청 + 예고된 뒤 프레임)
-  final int maximumBatchFrames;
-  // 보관 인코딩 바이트 상한 (넘으면 오래 안 쓴 프레임부터 버림)
-  final int maximumStoredBytes;
+  // 네이티브 호출 한 번에 묶는 최대 프레임 수 (요청 + 예고된 뒤 프레임, 메모리 예산 등급이 바뀌면 다음 묶음부터 반영 #223)
+  int maximumBatchFrames;
+  // 보관 인코딩 바이트 상한 (넘으면 오래 안 쓴 프레임부터 버림, 줄어들면 다음 보관 때 정리)
+  int maximumStoredBytes;
   // 네이티브 호출 1회 시간·장수를 남기는 계측 이름
   final String readWorkName;
 
@@ -40,6 +40,13 @@ class EncodedFrameCache {
   int nativeCallCount = 0;
   int fetchedFrameCount = 0;
   int reusedFrameCount = 0;
+
+  /// 보관·예고 비우기 (분석 끝 자원 반환, 읽는 중이던 묶음은 끝나면 다시 보관되지만 소스와 함께 버려짐)
+  void clear() {
+    _storedByFrame.clear();
+    _plannedFrames.clear();
+    _storedBytes = 0;
+  }
 
   /// 곧 읽을 프레임 예고 (보관·읽는 중인 프레임은 제외)
   void plan(Iterable<int> frames) {

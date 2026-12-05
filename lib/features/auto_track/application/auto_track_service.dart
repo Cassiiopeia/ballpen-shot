@@ -16,12 +16,14 @@ import 'package:ballpen_shot/features/auto_track/application/model_flight_fallba
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_resource_releaser.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/coarse_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
@@ -32,12 +34,15 @@ class AutoTrackService {
   const AutoTrackService({
     this.ballModelRuntime,
     this.methodSettings = AnalysisMethodSettings.best,
+    this.memoryBudgetController,
   });
 
   // 학습 모델 실행기 (null 이면 규칙 방식만: 웹, 분석 방식 가장 빠르게)
   final BallModelRuntime? ballModelRuntime;
   // 학습 모델 경로 찾는 범위·디봇 거르기 길이 (공 찾는 방법은 ballModelRuntime 유무로 결정)
   final AnalysisMethodSettings methodSettings;
+  // 기기별 메모리 예산 (#223, null 이면 고정값: 시험·PC 하네스)
+  final MemoryBudgetController? memoryBudgetController;
 
   /// 실제로 쓰는 분석 방식 (모델 실행기가 없으면 규칙 = 가장 빠르게)
   AnalysisMethodSettings get effectiveMethodSettings => ballModelRuntime == null
@@ -51,11 +56,56 @@ class AutoTrackService {
   static const double coarseFinishProgressEnd = 0.75;
 
   /// 분석 실행 + 내부 판단값 요약 기록 (성공·실패·취소 공통)
+  /// 메모리 예산이 있으면 시작 시 등급 선택 > 분석 중 등급 값 사용, 끝나면(성공·실패·취소 공통) 소스 자원 반환 + 주기 재확인 멈춤
   Future<AutoTrackResult> analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
     String videoFileName = 'unknown',
+  }) async {
+    final MemoryBudgetController? budget = memoryBudgetController;
+    if (budget != null) {
+      await budget.beginAnalysis();
+      run.useMemoryBudget(() => budget.currentSettings);
+    }
+    try {
+      return await _analyzeWithDiagnostics(
+        frameSource: frameSource,
+        audioSource: audioSource,
+        run: run,
+        videoFileName: videoFileName,
+      );
+    } finally {
+      await _releaseSourceResources(frameSource, audioSource);
+      budget?.endAnalysis();
+    }
+  }
+
+  /// 분석 끝 자원 반환 (프레임 캐시·네이티브 디코더 세션, 같은 소스는 한 번), 반환 실패는 결과에 영향 없음
+  static Future<void> _releaseSourceResources(
+    SwingFrameSource frameSource,
+    SwingAudioSource audioSource,
+  ) async {
+    for (final Object source in <Object>{frameSource, audioSource}) {
+      if (source is! SwingResourceReleaser) continue;
+      try {
+        await source.releaseAnalysisResources();
+      } catch (error) {
+        AppLogger.warning(
+          autoTrackAnalyzeLogTag,
+          'source release failed',
+          error: error,
+        );
+      }
+    }
+  }
+
+  /// 분석 + 내부 판단값 요약 기록 (성공·실패·취소 공통)
+  Future<AutoTrackResult> _analyzeWithDiagnostics({
+    required SwingFrameSource frameSource,
+    required SwingAudioSource audioSource,
+    required AutoTrackRun run,
+    required String videoFileName,
   }) async {
     final AnalysisDiagnosticsRecorder diagnostics = AnalysisDiagnosticsRecorder(
       videoFileName: videoFileName,

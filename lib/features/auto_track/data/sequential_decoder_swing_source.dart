@@ -9,6 +9,8 @@ import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import '../domain/analysis_trace.dart';
 import '../domain/gray_frame.dart';
 import '../domain/impact_sound_finder.dart';
+import '../domain/memory_budget_tier.dart';
+import '../domain/memory_budget_tier_table.dart';
 import '../domain/model_input_builder.dart';
 import '../domain/region_frame.dart';
 import 'native_sequential_frame_reader.dart';
@@ -16,33 +18,34 @@ import 'region_plane_converter.dart';
 import 'sequential_frame_pixel_store.dart';
 import 'swing_frame_source.dart';
 import 'swing_region_source.dart';
+import 'swing_resource_releaser.dart';
 import 'swing_video_file_source.dart';
 
 /// 프레임 읽기를 네이티브 순차 디코더로 (#197): 정보·오디오·크기는 썸네일 소스 그대로, 프레임만 원시 화소로
 /// 네이티브 디코더 실패 (#218): 새 세션으로 같은 요청 1회 재시도 > 또 실패면 앞 화면일 때만 그 영상 끝까지 썸네일 대체
 /// 앱이 뒤에 있으면 돌아올 때까지만 썸네일 경로, 돌아온 뒤 다음 요청에서 디코더 재생성 (대체·재생성은 분석 로그·계측에 남김)
-class SequentialDecoderSwingSource implements SwingVideoFileSource {
+class SequentialDecoderSwingSource
+    implements SwingVideoFileSource, SwingResourceReleaser {
   SequentialDecoderSwingSource({
     required this.thumbnailSource,
     required NativeSequentialFrameReader frameReader,
     bool Function() isAppInForeground = _isAppLifecycleResumed,
+    MemoryBudgetTierSettings Function() readMemoryBudgetSettings =
+        _readUnmanagedSettings,
   }) : _pixelStore = SequentialFramePixelStore(frameReader),
-       _isAppInForeground = isAppInForeground;
+       _isAppInForeground = isAppInForeground,
+       _readMemoryBudgetSettings = readMemoryBudgetSettings;
 
   // 계측 이름: 대체 횟수, 디코더 재생성 횟수 (analysis_work_metrics.dart 와 같은 값)
   static const String fallbackCounterName = 'sequentialDecoderFallback';
   static const String recreateCounterName = 'sequentialDecoderRecreate';
-  // 네이티브 호출 한 번에 묶는 프레임 수: 축소 회색, 원본 크기 (영역 RGB·장면 회색)
-  static const int scaledBatchFrames = 30;
-  static const int sourceBatchFrames = 12;
-  // 요청 모양별 캐시 보관 상한 (바이트): 축소 회색, 원본 크기
-  static const int scaledCacheBytes = 24 * 1024 * 1024;
-  static const int sourceCacheBytes = 16 * 1024 * 1024;
   static const String _logTag = 'frame reader';
 
   final SwingVideoFileSource thumbnailSource;
   final SequentialFramePixelStore _pixelStore;
   final bool Function() _isAppInForeground;
+  // 묶음·캐시·세션 상한 = 메모리 예산 등급 값 (#223, 요청마다 다시 읽음)
+  final MemoryBudgetTierSettings Function() _readMemoryBudgetSettings;
   bool _isSequentialDecoderDisabled = false;
   // 앱이 뒤에 있는 동안 디코더가 실패해 썸네일 경로로 읽는 중 (앞 화면 복귀 후 다음 요청에서 해제)
   bool _isPausedWhileInBackground = false;
@@ -57,6 +60,17 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
 
   @override
   Future<SwingVideoInfo> readVideoInfo() => thumbnailSource.readVideoInfo();
+
+  /// 분석 끝: 화소 캐시 비움 > 네이티브 디코더 세션 닫기 > 썸네일 경로 캐시 비움 (#223, 30초 쉼 닫기를 기다리지 않음)
+  @override
+  Future<void> releaseAnalysisResources() async {
+    _pixelStore.clear();
+    await _pixelStore.frameReader.releaseVideo();
+    final Object thumbnail = thumbnailSource;
+    if (thumbnail is SwingResourceReleaser) {
+      await thumbnail.releaseAnalysisResources();
+    }
+  }
 
   @override
   Future<SourceSize> readSourceSize() => thumbnailSource.readSourceSize();
@@ -223,6 +237,7 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
     PixelRegion? region,
   ) async {
     final SourceSize size = await readSourceSize();
+    final MemoryBudgetTierSettings budget = _readMemoryBudgetSettings();
     final String regionKey = region == null
         ? 'full'
         : '${region.left},${region.top},${region.width}x${region.height}';
@@ -233,8 +248,9 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
         outputHeight: size.height,
         pixelFormat: pixelFormat,
         cropRegion: region,
-        batchFrames: sourceBatchFrames,
-        storedBytes: sourceCacheBytes,
+        batchFrames: budget.sequentialSourceBatchFrames,
+        storedBytes: budget.sequentialSourceCacheBytes,
+        maximumDecoderSessionCount: budget.maximumDecoderSessionCount,
       ),
       frameIndices,
       videoInfo,
@@ -242,15 +258,19 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
   }
 
   /// 분석 크기 회색 요청 모양
-  SequentialFrameRequest _grayRequestOf(SwingVideoInfo videoInfo) => (
-    cacheKey: 'gray:${videoInfo.analysisWidth}x${videoInfo.analysisHeight}',
-    outputWidth: videoInfo.analysisWidth,
-    outputHeight: videoInfo.analysisHeight,
-    pixelFormat: NativeFramePixelFormat.gray,
-    cropRegion: null,
-    batchFrames: scaledBatchFrames,
-    storedBytes: scaledCacheBytes,
-  );
+  SequentialFrameRequest _grayRequestOf(SwingVideoInfo videoInfo) {
+    final MemoryBudgetTierSettings budget = _readMemoryBudgetSettings();
+    return (
+      cacheKey: 'gray:${videoInfo.analysisWidth}x${videoInfo.analysisHeight}',
+      outputWidth: videoInfo.analysisWidth,
+      outputHeight: videoInfo.analysisHeight,
+      pixelFormat: NativeFramePixelFormat.gray,
+      cropRegion: null,
+      batchFrames: budget.sequentialScaledBatchFrames,
+      storedBytes: budget.sequentialScaledCacheBytes,
+      maximumDecoderSessionCount: budget.maximumDecoderSessionCount,
+    );
+  }
 
   List<T> _convertFrames<T>(
     ({SequentialFrameShape shape, List<Uint8List> pixels}) frames,
@@ -276,6 +296,10 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
 
   PixelRegion _originRegionOf(PixelRegion region) =>
       PixelRegion(left: 0, top: 0, width: region.width, height: region.height);
+
+  /// 예산 관리 없이 만든 소스 (시험): 고정값
+  static MemoryBudgetTierSettings _readUnmanagedSettings() =>
+      MemoryBudgetTierTable.unmanagedSettings;
 
   /// 앱 생명주기 > 앞 화면 여부 (상태 모름은 앞 화면으로 봄, inactive·hidden·paused 는 뒤)
   static bool _isAppLifecycleResumed() {

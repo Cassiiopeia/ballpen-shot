@@ -203,6 +203,21 @@ class FieldDebugRecorder implements AnalysisTraceListener {
     );
   }
 
+  /// 메모리 예산 기록 갱신 (#223): 선택 등급·예산·경고 횟수·등급 변경 이력, 분석 중일 때만
+  void recordMemoryBudget(Map<String, Object?> recordJson) {
+    final FieldDebugSession? session = _activeSession;
+    if (session == null) return;
+    session.memoryBudget = recordJson;
+    _emit(
+      session,
+      session.addEvent('memory_budget', <String, Object?>{
+        'tier': recordJson['currentTier'],
+        'memoryWarningCount': recordJson['memoryWarningCount'],
+      }),
+      isUrgent: false,
+    );
+  }
+
   /// 멈춤 확인: 마지막 진행 신호 뒤 30초 이상이면 stall 사건 한 번 (atElapsedMilliseconds: 시험용 시각)
   void checkForStall([int? atElapsedMilliseconds]) {
     final FieldDebugSession? session = _activeSession;

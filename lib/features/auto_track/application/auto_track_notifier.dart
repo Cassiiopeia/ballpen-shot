@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/application/swing_sources_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/data/onnx_ball_model_runtime.dart';
@@ -31,11 +32,13 @@ final isBallModelEnabledProvider = Provider<bool>(
 );
 
 /// 기본 분석 서비스 (개발 도구 대역이 감쌀 때도 같은 구성)
+/// 기기별 메모리 예산 연결 (#223): 분석 속도 값만 (판정 결과 불변)
 AutoTrackService createDefaultAutoTrackService(Ref ref) => AutoTrackService(
   ballModelRuntime: ref.watch(isBallModelEnabledProvider)
       ? OnnxBallModelRuntime.shared
       : null,
   methodSettings: ref.watch(analysisMethodSettingsProvider),
+  memoryBudgetController: MemoryBudgetController.shared,
 );
 
 final autoTrackServiceProvider = Provider<AutoTrackService>(

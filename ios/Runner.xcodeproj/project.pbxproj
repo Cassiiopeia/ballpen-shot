@@ -19,6 +19,7 @@
 		A39F714A4E19316D6843AA7C /* FrameImageConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A844AD99A5EF34553D662491 /* FrameImageConverter.swift */; };
 		C646A877683A253000E715CF /* SequentialFrameSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC7AC4DDD1C4A44FACFC104 /* SequentialFrameSession.swift */; };
 		7FFB69A8AF2BB9B999D825BB /* VideoFrameReaderChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0450631FE36D754FDF9F927D /* VideoFrameReaderChannel.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* MemoryBudgetChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* MemoryBudgetChannel.swift */; };
 		A2240001000000000000E224 /* ProcessExitChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2240002000000000000E224 /* ProcessExitChannel.swift */; };
 		A1B2C3D41ED2DC5600515802 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41ED2DC5600515801 /* SceneDelegate.swift */; };
 		A7E335EDF507CC1F65D7DDCE /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B13B9B9BBC7D7E2CFCF5063C /* Pods_Runner.framework */; };
@@ -64,6 +65,7 @@
 		A844AD99A5EF34553D662491 /* FrameImageConverter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FrameImageConverter.swift; sourceTree = "<group>"; };
 		5FC7AC4DDD1C4A44FACFC104 /* SequentialFrameSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SequentialFrameSession.swift; sourceTree = "<group>"; };
 		0450631FE36D754FDF9F927D /* VideoFrameReaderChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VideoFrameReaderChannel.swift; sourceTree = "<group>"; };
+		B2C3D4E5F60718293A4B5C6D /* MemoryBudgetChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MemoryBudgetChannel.swift; sourceTree = "<group>"; };
 		A2240002000000000000E224 /* ProcessExitChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProcessExitChannel.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		87C0426DDA6F499731FBA660 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
@@ -155,6 +157,7 @@
 				A844AD99A5EF34553D662491 /* FrameImageConverter.swift */,
 				5FC7AC4DDD1C4A44FACFC104 /* SequentialFrameSession.swift */,
 				0450631FE36D754FDF9F927D /* VideoFrameReaderChannel.swift */,
+				B2C3D4E5F60718293A4B5C6D /* MemoryBudgetChannel.swift */,
 				A2240002000000000000E224 /* ProcessExitChannel.swift */,
 			);
 			path = Runner;
@@ -402,6 +405,7 @@
 				A39F714A4E19316D6843AA7C /* FrameImageConverter.swift in Sources */,
 				C646A877683A253000E715CF /* SequentialFrameSession.swift in Sources */,
 				7FFB69A8AF2BB9B999D825BB /* VideoFrameReaderChannel.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* MemoryBudgetChannel.swift in Sources */,
 				A2240001000000000000E224 /* ProcessExitChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

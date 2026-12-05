@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
+import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier.dart';
+import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier_table.dart';
 
 // 자동 감지 분석 단계 공통 로그 접두사
 const String autoTrackAnalyzeLogTag = 'auto track analyze';
@@ -48,13 +52,36 @@ class AutoTrackRun {
   final void Function(AutoTrackProgressEstimate estimate)? onProgressEstimate;
   final Map<String, int> stageMilliseconds = <String, int>{};
   final Completer<void> _cancelSignal = Completer<void>();
+  // 기다리는 중인 읽기의 취소 처리 (읽기가 끝나면 바로 빠짐: 취소 신호에 리스너를 쌓으면 읽은 프레임이 분석 끝까지 남음, #223)
+  final Set<void Function()> _pendingCancelHandlers = <void Function()>{};
+  // 시험용: 아직 끝나지 않은 guard 수 (끝난 읽기가 남아 있지 않은지 확인)
+  @visibleForTesting
+  int get pendingGuardCount => _pendingCancelHandlers.length;
   final AutoTrackProgressMeter _progressMeter = AutoTrackProgressMeter();
+  // 메모리 예산 등급 값 읽기 (#223, 분석 중 등급이 내려가면 다음 읽기부터 반영, 기본 = 예산 관리 없음)
+  MemoryBudgetTierSettings Function() _readMemoryBudgetSettings = () =>
+      MemoryBudgetTierTable.unmanagedSettings;
+
+  /// 지금 등급 값 (속도·메모리 값만, 판정 결과는 바꾸지 않음)
+  MemoryBudgetTierSettings get memoryBudgetSettings =>
+      _readMemoryBudgetSettings();
+
+  /// 메모리 예산 연결 (분석 시작 시 서비스가 한 번)
+  void useMemoryBudget(MemoryBudgetTierSettings Function() readSettings) =>
+      _readMemoryBudgetSettings = readSettings;
 
   bool get isCancelled => _cancelSignal.isCompleted;
 
   /// 취소: 대기 중인 읽기도 바로 풀려 다음 단계로 가지 않음
   void cancel() {
-    if (!_cancelSignal.isCompleted) _cancelSignal.complete();
+    if (_cancelSignal.isCompleted) return;
+    _cancelSignal.complete();
+    for (final void Function() handler in List<void Function()>.of(
+      _pendingCancelHandlers,
+    )) {
+      handler();
+    }
+    _pendingCancelHandlers.clear();
   }
 
   void throwIfCancelled() {
@@ -102,20 +129,36 @@ class AutoTrackRun {
     }
   }
 
-  /// 읽기 하나를 기다림: 취소되면 즉시 중단, 시간 제한을 넘으면 실패
+  /// 읽기 하나를 기다림: 취소되면 즉시 중단, 시간 제한을 넘으면 실패 (먼저 온 쪽 하나만 전달)
+  /// 끝나면 취소 처리를 빼서 읽은 결과를 붙잡지 않음 (best 전체 탐색에서 읽기마다 프레임이 쌓이던 원인, #223)
   Future<T> guard<T>(Future<T> pending, Duration timeout) {
     throwIfCancelled();
-    return Future.any<T>(<Future<T>>[
-      pending.timeout(
-        timeout,
-        onTimeout: () => throw AutoTrackFailedException(
-          'timed out after ${timeout.inSeconds}s',
-        ),
-      ),
-      _cancelSignal.future.then<T>(
-        (_) => throw const AutoTrackCancelledException(),
-      ),
-    ]);
+    final Completer<T> guarded = Completer<T>();
+    void onCancelled() {
+      if (!guarded.isCompleted) {
+        guarded.completeError(const AutoTrackCancelledException());
+      }
+    }
+
+    _pendingCancelHandlers.add(onCancelled);
+    pending
+        .timeout(
+          timeout,
+          onTimeout: () => throw AutoTrackFailedException(
+            'timed out after ${timeout.inSeconds}s',
+          ),
+        )
+        .then<void>(
+          (T value) {
+            _pendingCancelHandlers.remove(onCancelled);
+            if (!guarded.isCompleted) guarded.complete(value);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            _pendingCancelHandlers.remove(onCancelled);
+            if (!guarded.isCompleted) guarded.completeError(error, stackTrace);
+          },
+        );
+    return guarded.future;
   }
 
   /// 단계 실행 시간 누적 (취소됐으면 시작하지 않음)

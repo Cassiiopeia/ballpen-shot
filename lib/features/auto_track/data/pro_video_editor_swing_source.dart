@@ -10,6 +10,7 @@ import '../domain/impact_sound_finder.dart';
 import '../domain/model_input_builder.dart';
 import '../domain/region_frame.dart';
 import 'decoded_frame_fitter.dart';
+import 'swing_resource_releaser.dart';
 import 'encoded_frame_cache.dart';
 import 'encoded_frame_decoder.dart';
 import 'region_plane_converter.dart';
@@ -20,7 +21,8 @@ import 'wav_audio_parser.dart';
 
 /// pro_video_editor로 영상 파일 읽기: 정보, 지정 프레임(JPEG > 회색), 원본 해상도 영역(회색·컬러)·전체 화면, 오디오(WAV > 모노)
 /// 인코딩 프레임은 크기별 캐시로 묶어 읽고 다시 쓰며(#166), 한 요청의 프레임은 동시에 디코드
-class ProVideoEditorSwingSource implements SwingVideoFileSource {
+class ProVideoEditorSwingSource
+    implements SwingVideoFileSource, SwingResourceReleaser {
   ProVideoEditorSwingSource(String videoPath)
     : _video = EditorVideo.file(videoPath);
 
@@ -49,6 +51,16 @@ class ProVideoEditorSwingSource implements SwingVideoFileSource {
   final Map<int, EncodedFrameCache> _scaledFrameCacheByWidth =
       <int, EncodedFrameCache>{};
   Future<VideoMetadata>? _metadata;
+
+  /// 분석 끝: JPEG 캐시 비움 (#223)
+  @override
+  Future<void> releaseAnalysisResources() async {
+    _sourceFrameCache.clear();
+    for (final EncodedFrameCache cache in _scaledFrameCacheByWidth.values) {
+      cache.clear();
+    }
+    _scaledFrameCacheByWidth.clear();
+  }
 
   @override
   Future<SwingVideoInfo> readVideoInfo() async {

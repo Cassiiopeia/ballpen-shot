@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var analysisContinuationChannel: AnalysisContinuationChannel? = null
+    private var memoryBudgetChannel: MemoryBudgetChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -28,6 +29,10 @@ class MainActivity : FlutterActivity() {
         ProcessExitChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         // 영상 프레임 순차 읽기 채널 (#197, 자동 감지 프레임 읽기)
         VideoFrameReaderChannel.register(flutterEngine.dartExecutor.binaryMessenger)
+        // 기기 메모리 예산 채널 (#223, 분석 속도 값 등급·메모리 경고)
+        memoryBudgetChannel = MemoryBudgetChannel(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
         // 앱 밖 분석 채널 (#152)
         analysisContinuationChannel = AnalysisContinuationChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
@@ -38,6 +43,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         analysisContinuationChannel?.unregister()
         analysisContinuationChannel = null
+        memoryBudgetChannel?.unregister()
+        memoryBudgetChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

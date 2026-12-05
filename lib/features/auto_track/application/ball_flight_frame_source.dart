@@ -128,7 +128,7 @@ class BallFlightFrameSource implements FlightPeakSource {
   }
 
   /// frame 까지 아직 안 읽은 프레임을 묶음 단위로 읽어 정합·정렬 (별도 isolate)
-  /// 끝나면 다음 묶음을 미리 시작 (추론과 겹침, 정합 상태는 묶음 순서대로 넘겨 결과 같음)
+  /// 끝나면 등급이 허용할 때 다음 묶음을 미리 시작 (추론과 겹침, 정합 상태는 묶음 순서대로 넘겨 결과 같음)
   Future<void> _readThrough(int frame) async {
     while (_nextReadPosition < frames.length &&
         frames[_nextReadPosition] <= frame) {
@@ -142,7 +142,12 @@ class BallFlightFrameSource implements FlightPeakSource {
       }
       _nextReadPosition += output.frames.length;
     }
-    if (_prefetchedChunk == null && _nextReadPosition < frames.length) {
+    // 미리읽기 묶음 수는 메모리 예산 등급 (#223, 0 이면 필요할 때만 읽음, 정합 순서는 같아 결과 같음)
+    final bool shouldPrefetch =
+        reader.run.memoryBudgetSettings.flightPrefetchChunkCount > 0;
+    if (shouldPrefetch &&
+        _prefetchedChunk == null &&
+        _nextReadPosition < frames.length) {
       final Future<_FlightChunkOutput> prefetched = _prepareChunk(
         _nextReadPosition,
       );
