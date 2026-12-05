@@ -1,0 +1,47 @@
+# 볼펜샷 현장 피드백 업로드 서버 (#184)
+# NAS 폴더: {서버 폴더}/docker-compose.yml, {서버 폴더}/src (이 폴더 사본), {서버 폴더}/config (비밀 파일, 600)
+# 호스트 포트 없음: Traefik(traefik-network) 이 Host 규칙으로 라우팅 (다른 NAS 사이트와 같은 방식)
+services:
+  ballpen-field-feedback:
+    build: ./src
+    image: ballpen-field-feedback:local
+    container_name: ballpen-field-feedback
+    restart: unless-stopped
+    # NAS 계정 uid:gid 로 실행 > 에이전트 ssh 계정이 세션 파일을 읽고 issue.json 표시를 쓸 수 있음
+    user: "${FIELD_FEEDBACK_UID:-1026}:${FIELD_FEEDBACK_GID:-100}"
+    environment:
+      TZ: Asia/Seoul
+      FIELD_FEEDBACK_DATA_ROOT: /data
+      FIELD_FEEDBACK_TOKENS_FILE: /config/app_tokens
+      FIELD_FEEDBACK_GITHUB_ENV_FILE: /config/github.env
+      FIELD_FEEDBACK_RETENTION_DAYS: "30"
+    volumes:
+      # 세션 저장 폴더 (전체 삭제는 이 폴더만 지우면 끝)
+      - ${FIELD_FEEDBACK_DATA_DIR:-../field-feedback}:/data
+      # 비밀 파일 읽기 전용 (app_tokens, github.env)
+      - ./config:/config:ro
+    networks:
+      - traefik-network
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.ballpen-field-feedback.entrypoints: web
+      traefik.http.routers.ballpen-field-feedback.rule: Host(`${FIELD_FEEDBACK_HOST:?set FIELD_FEEDBACK_HOST in .env}`)
+      traefik.http.routers.ballpen-field-feedback.service: ballpen-field-feedback
+      traefik.http.services.ballpen-field-feedback.loadbalancer.server.port: "8080"
+      # DSM 80 항목(X-Forwarded-Proto: http) 으로 온 요청 > https 로 301 (토큰을 평문으로 받지 않게)
+      traefik.http.routers.ballpen-field-feedback-http.entrypoints: web
+      traefik.http.routers.ballpen-field-feedback-http.rule: Host(`${FIELD_FEEDBACK_HOST}`) && Header(`X-Forwarded-Proto`, `http`)
+      traefik.http.routers.ballpen-field-feedback-http.priority: "1000"
+      traefik.http.routers.ballpen-field-feedback-http.middlewares: ballpen-field-feedback-https
+      traefik.http.routers.ballpen-field-feedback-http.service: ballpen-field-feedback
+      traefik.http.middlewares.ballpen-field-feedback-https.redirectscheme.scheme: https
+      traefik.http.middlewares.ballpen-field-feedback-https.redirectscheme.permanent: "true"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  traefik-network:
+    external: true

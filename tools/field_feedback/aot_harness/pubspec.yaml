@@ -1,0 +1,5 @@
+# 현장 피드백 재분석용 AOT 하네스 (외부 패키지 없음, lib 은 실행 때 세션 커밋에서 복사)
+name: ballpen_shot
+publish_to: none
+environment:
+  sdk: ^3.10.0

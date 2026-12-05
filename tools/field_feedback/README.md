@@ -1,0 +1,53 @@
+# 현장 피드백 에이전트 도구 (#184)
+
+NAS 에 올라온 현장 피드백 세션을 보고, 받고, PC 에서 같은 버전·같은 방식으로 다시 분석해 앱 결과와 비교한다.
+서버 설명은 `server/field_feedback/README.md`.
+
+## 준비
+
+- NAS 접속: projectops 저장 자격 `synology-chan4760` (pro-ssh 와 같은 값). 주소·비밀번호는 출력하지 않는다
+  - 다른 자격·폴더: 환경변수 `FIELD_FEEDBACK_NAS_CRED`, `FIELD_FEEDBACK_NAS_ROOT`
+- `sshpass`, `scp` (시놀로지는 `scp -O` 원래 방식으로 받음)
+- 재분석: `dart`, `ffmpeg`, onnxruntime·numpy 가 있는 파이썬 (`FIELD_FEEDBACK_MODEL_PYTHON`, 기본 `ballpen-shot-fixtures/roi_prototype/.venv`)
+- 이슈 대체 생성: projectops GitHub PAT (`~/.projectops/config/config.json`, CLI 가 알아서 읽음)
+
+## 명령
+
+```bash
+T=tools/field_feedback/field_feedback.py
+
+python3 $T list [--days 7] [--json]          # 세션 목록: 경로, 방식, 묶음 도착, 이벤트 수, 마지막 이벤트, 영상 크기, 이슈
+python3 $T tail <세션id> [--follow]           # 진행 이벤트 보기 (--follow: 분석 중 세션을 Ctrl-C 까지 따라 읽기)
+python3 $T fetch <세션id> [--dest DIR] [--without-video]
+                                              # 세션 파일 받기 > /tmp/ballpen_field_feedback/<날짜>_<시각>_<기기>_<id>/
+python3 $T reanalyze <받은 폴더> [--commit SHA] [--threads N]
+                                              # 세션의 app.commit·mode 그대로 PC AOT 하네스 재분석 > pc_result.json + 비교표
+python3 $T compare <받은 폴더>                 # debug.json <-> pc_result.json 비교표만
+python3 $T create-issues [--days 7] [--apply] # 묶음 도착·이슈 없는 세션 > 이슈 생성 (서버 이슈 생성이 꺼졌을 때 대체 경로)
+python3 $T deploy-server                      # 서버 배포
+python3 $T rotate-token [--keep-previous]     # 앱 토큰 교체 > ~/.projectops/field_feedback_token
+```
+
+## 재분석 방식
+
+1. `session.json` 의 `app.commit` 소스를 `git archive` 로 꺼냄 (`lib`, `assets/models`, 하네스 시험 소스 2개). 작업 트리·worktree 는 건드리지 않음
+2. `aot_harness/` 사본에 lib 복사 > `dart:ui`·`flutter/foundation`·`flutter/services` import 만 shim 으로 바꿈 (계산 코드는 그대로)
+3. `dart compile exe bin/reanalyze.dart` (커밋별 1회, 캐시 `/tmp/ballpen_field_feedback/cache`, `FIELD_FEEDBACK_CACHE`)
+4. `quickest` 는 규칙 분석만, `fast`·`best` 는 `ort_server.py`(앱과 같은 에셋, 히트맵 시드 3개 평균)로 학습 모델 경로
+5. 비교표: 단계별 ms, 확정·후보 타구 임팩트 시각 (34ms 안이면 같은 타구)
+
+- 세션 커밋이 로컬에 없으면 `git fetch origin` 후 다시 실행
+- 커밋의 lib 가 shim 에 없는 flutter API 를 쓰면 컴파일이 실패한다. `aot_harness/shim/` 에 필요한 것만 더한다
+- `AnalysisAccuracyMode` 가 없는 옛 커밋(v0.34.0 이전)은 `--commit` 으로 새 커밋을 지정한다
+
+## 이슈 대체 경로
+
+서버 이슈 생성은 전용 fine-grained PAT 가 NAS `config/github.env` 에 있을 때만 켜진다. 꺼져 있으면 묶음 응답이 `issue_status: disabled` 이고,
+`create-issues --apply` 가 같은 제목·본문(서버 `app/issue_body.py` 공통)으로 이슈를 만든 뒤 NAS 세션 폴더에 `issue.json` 을 써서 중복 생성을 막는다.
+먼저 `--apply` 없이 미리보기로 확인한다.
+
+## 시험
+
+```bash
+python3 -m pytest -q tools/field_feedback/tests
+```
