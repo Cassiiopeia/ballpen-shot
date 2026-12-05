@@ -115,6 +115,7 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
               painter: TrajectoryPainter.thumbnail(
                 curve: flight.curve,
                 cameraMotion: flight.cameraMotion,
+                virtualSpans: flight.virtualSpans,
                 style: widget.shot.content.style,
               ),
             ),

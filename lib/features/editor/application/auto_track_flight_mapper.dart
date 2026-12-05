@@ -27,6 +27,8 @@ abstract final class AutoTrackFlightMapper {
       isPathFollowing: candidate.shotShape == ShotShape.ground,
       isObservedTrack: candidate.isObservedTrack,
       cameraMotion: motion,
+      virtualSpans: candidate.virtualSpans,
+      visibleUntil: candidate.visibleUntil,
     );
   }
 
@@ -59,6 +61,8 @@ abstract final class AutoTrackFlightMapper {
       isSlowMotionSuspected: false,
       shotShape: flight.isPathFollowing ? ShotShape.ground : null,
       cameraMotion: flight.cameraMotion,
+      virtualSpans: flight.virtualSpans,
+      visibleUntil: flight.visibleUntil,
     );
   }
 

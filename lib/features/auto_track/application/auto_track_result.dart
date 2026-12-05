@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/shot_shape.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 화면에 내놓는 타구 후보: 임팩트 시각, 신뢰도, 적용할 점, 진단값
 class AutoTrackCandidate {
@@ -24,6 +25,8 @@ class AutoTrackCandidate {
     this.flightTrace,
     this.shotShape,
     this.cameraMotion,
+    this.virtualSpans = const <TrajectoryVirtualSpan>[],
+    this.visibleUntil,
   });
 
   final Duration impactTime;
@@ -51,28 +54,47 @@ class AutoTrackCandidate {
   final ShotShape? shotShape;
   // 임팩트 프레임 기준 카메라 움직임 (#135, 고정 카메라·정합 실패면 null). points는 각 시각 프레임 좌표 그대로
   final CameraMotionTrack? cameraMotion;
+  // 가상 구간 (#177): 안쪽 points는 추정으로 이은 점 (옅게 그림, 정확도 지표 제외)
+  final List<TrajectoryVirtualSpan> virtualSpans;
+  // 이 시각부터 선·임팩트 점 숨김 (#177 장면 컷, null = 끝까지)
+  final Duration? visibleUntil;
 
   /// 카메라 움직임만 붙인 후보 (나머지 값은 그대로)
   AutoTrackCandidate withCameraMotion(CameraMotionTrack? motion) =>
-      AutoTrackCandidate(
-        impactTime: impactTime,
-        confidence: confidence,
-        kind: kind,
+      withFlightGapBridge(
         points: points,
-        launchPoints: launchPoints,
-        hasTrajectoryDraft: hasTrajectoryDraft,
-        isObservedTrack: isObservedTrack,
-        clickScore: clickScore,
-        screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
-        launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,
-        isSlowMotionSuspected: isSlowMotionSuspected,
-        launchElevationDegrees: launchElevationDegrees,
-        backspinRpm: backspinRpm,
-        clubCategoryName: clubCategoryName,
-        flightTrace: flightTrace,
-        shotShape: shotShape,
         cameraMotion: motion,
+        virtualSpans: virtualSpans,
+        visibleUntil: visibleUntil,
       );
+
+  /// 끊긴 비행 잇기·장면 컷 결과로 점·카메라 움직임·가상 구간·숨김 시각을 바꾼 후보 (진단값은 그대로)
+  AutoTrackCandidate withFlightGapBridge({
+    required List<TrajectoryPoint> points,
+    required CameraMotionTrack? cameraMotion,
+    required List<TrajectoryVirtualSpan> virtualSpans,
+    required Duration? visibleUntil,
+  }) => AutoTrackCandidate(
+    impactTime: impactTime,
+    confidence: confidence,
+    kind: kind,
+    points: points,
+    launchPoints: launchPoints,
+    hasTrajectoryDraft: hasTrajectoryDraft,
+    isObservedTrack: isObservedTrack,
+    clickScore: clickScore,
+    screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
+    launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,
+    isSlowMotionSuspected: isSlowMotionSuspected,
+    launchElevationDegrees: launchElevationDegrees,
+    backspinRpm: backspinRpm,
+    clubCategoryName: clubCategoryName,
+    flightTrace: flightTrace,
+    shotShape: shotShape,
+    cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
+  );
 }
 
 /// 자동 감지 결과: 확인된 타구와 후보(둘 다 시간순), 단계별 소요 시간(ms)

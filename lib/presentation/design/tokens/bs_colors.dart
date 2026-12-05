@@ -50,6 +50,8 @@ abstract final class BsColors {
   static const Color handleOutline = Color(0xa6000000);
   // 선택하지 않은 점 손잡이 고리: 흰색 70% (선택한 점은 흰색 + 큰 고리 + glow)
   static const Color handleRingDim = Color(0xb3ffffff);
+  // 끊긴 비행을 이은 궤적의 착지 자리 원 (#177, 밝은 영상 위 구분용 어두운 외곽선 handleOutline)
+  static const Color landingMarker = Color(0xffffffff);
 
   // 궤적 색 10개 (trajectoryPaletteNames와 같은 순서)
   static const List<Color> trajectoryPalette = <Color>[

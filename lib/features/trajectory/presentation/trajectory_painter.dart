@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
@@ -5,11 +6,17 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_streak.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_segments.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_landing_marker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_stroke_renderer.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 
 /// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간(꼬리·페이드 아웃, TrajectoryVisibleRange) > 선 그리기
+/// 가상 구간(#177)은 같은 선을 옅게, 하강까지 이은 궤적은 착지 자리 흰 원, 숨김 시각(장면 컷) 뒤는 그리지 않음
+/// 화면 밖 곡선(시야 위로 나간 꼭대기)은 캔버스 경계에서 잘림
 /// 시각 변화는 repaint로 다시 그림, 표본(카메라 움직임 없으면 곡선 표본 그대로)과 size가 같으면 화면 좌표 재사용
 class TrajectoryPainter extends CustomPainter {
   TrajectoryPainter({
@@ -20,6 +27,8 @@ class TrajectoryPainter extends CustomPainter {
     required Listenable repaint,
     this.readIsPlaying,
     this.cameraMotion,
+    this.virtualSpans = const <TrajectoryVirtualSpan>[],
+    this.visibleUntil,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
@@ -30,6 +39,8 @@ class TrajectoryPainter extends CustomPainter {
       readPosition = _readPreviewPosition,
       readIsPlaying = null,
       cameraMotion = null,
+      virtualSpans = const <TrajectoryVirtualSpan>[],
+      visibleUntil = null,
       isFullPathVisible =
           style.tail == TrajectoryTail.full &&
           style.streakLevel == TrajectoryEffectLevel.off,
@@ -41,7 +52,9 @@ class TrajectoryPainter extends CustomPainter {
     required this.curve,
     required this.style,
     this.cameraMotion,
-  }) : readPosition = _readThumbnailPosition,
+    this.virtualSpans = const <TrajectoryVirtualSpan>[],
+  }) : visibleUntil = null,
+       readPosition = _readThumbnailPosition,
        readIsPlaying = null,
        isFullPathVisible = true,
        _referenceWidthPixels = _previewReferenceWidthPixels,
@@ -86,9 +99,14 @@ class TrajectoryPainter extends CustomPainter {
   // 곡선 표본 좌표의 카메라 움직임 (null: 화면 좌표 그대로)
   final CameraMotionTrack? cameraMotion;
 
+  // 옅게 그릴 가상 구간 (#177), 이 시각부터 숨김 (null = 끝까지)
+  final List<TrajectoryVirtualSpan> virtualSpans;
+  final Duration? visibleUntil;
+
   final double _referenceWidthPixels;
   final TrajectoryStrokeRenderer _strokeRenderer;
   final TrajectoryVisiblePath _visiblePath = TrajectoryVisiblePath();
+  final TrajectoryLandingMarker _landingMarker = TrajectoryLandingMarker();
 
   // 마지막으로 옮긴 시각과 그 프레임 좌표 표본 (같은 시각 다시 그리기는 재사용)
   Duration? _frameSamplesTime;
@@ -108,6 +126,10 @@ class TrajectoryPainter extends CustomPainter {
     var endProgress = 1.0;
     var streakLengthPixels = 0.0;
     final time = readPosition();
+    final hiddenTime = visibleUntil;
+    if (hiddenTime != null && time >= hiddenTime) {
+      return;
+    }
     if (!isFullPathVisible) {
       final visibleRange = TrajectoryVisibleRange.at(
         curve: curve,
@@ -128,20 +150,44 @@ class TrajectoryPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    _visiblePath.update(
-      samples: _samplesInFrameAt(time),
-      isGroundPath: curve.isPathFollowing,
-      size: size,
-      startProgress: startProgress,
-      endProgress: endProgress,
+    final samples = _samplesInFrameAt(time);
+    final segments = TrajectoryVirtualSegments.split(
+      curve: curve,
+      virtualSpans: virtualSpans,
+      start: startProgress,
+      end: endProgress,
     );
-    _strokeRenderer.draw(
-      canvas,
-      _visiblePath,
-      strokeWidthPixels: strokeWidthPixels,
-      opacity: 1,
-      streakLengthPixels: streakLengthPixels,
-    );
+    // 관측·가상 조각을 시간순으로 그림 (머리 표식·잔상은 마지막 조각에만)
+    for (final (index, segment) in segments.indexed) {
+      final isHeadSegment = index == segments.length - 1;
+      _visiblePath.update(
+        samples: samples,
+        isGroundPath: curve.isPathFollowing,
+        size: size,
+        startProgress: segment.start,
+        endProgress: segment.end,
+      );
+      _strokeRenderer.draw(
+        canvas,
+        _visiblePath,
+        strokeWidthPixels: strokeWidthPixels,
+        opacity: segment.isVirtual ? BsOpacity.virtualFlightSpan : 1,
+        streakLengthPixels: isHeadSegment ? streakLengthPixels : 0,
+        isHeadDrawn: isHeadSegment,
+      );
+    }
+    // 착지 자리: 머리가 끝까지 온 뒤 (하강까지 이은 궤적만)
+    if (endProgress >= 1 &&
+        TrajectoryVirtualSegments.hasLandingMarker(
+          curve: curve,
+          virtualSpans: virtualSpans,
+        )) {
+      _landingMarker.draw(
+        canvas,
+        center: _visiblePath.screenSamples.last,
+        strokeWidthPixels: strokeWidthPixels,
+      );
+    }
     canvas.restore();
   }
 
@@ -181,5 +227,7 @@ class TrajectoryPainter extends CustomPainter {
       !identical(oldDelegate.curve, curve) ||
       oldDelegate.style != style ||
       oldDelegate.cameraMotion != cameraMotion ||
+      oldDelegate.visibleUntil != visibleUntil ||
+      !listEquals(oldDelegate.virtualSpans, virtualSpans) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }

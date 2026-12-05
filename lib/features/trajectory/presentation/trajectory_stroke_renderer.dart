@@ -57,13 +57,14 @@ class TrajectoryStrokeRenderer {
   bool get _isChalk => style.texture == TrajectoryTexture.chalk;
 
   /// 보이는 구간 그리기. strokeWidthPixels는 화면 기준 굵기, opacity는 전체 불투명도
-  /// streakLengthPixels는 머리 뒤 속도 잔상 길이 (0이면 잔상 없음)
+  /// streakLengthPixels는 머리 뒤 속도 잔상 길이 (0이면 잔상 없음), isHeadDrawn이 false면 공 표식 없음 (가상 구간 앞 조각)
   void draw(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath, {
     required double strokeWidthPixels,
     required double opacity,
     double streakLengthPixels = 0,
+    bool isHeadDrawn = true,
   }) {
     final inkWidthPixels =
         strokeWidthPixels * (_isHighlighter ? _highlighterWidthFactor : 1);
@@ -80,7 +81,9 @@ class TrajectoryStrokeRenderer {
     _effectLayers.drawShadow(canvas, visiblePath, inkWidthPixels);
     _effectLayers.drawGlow(canvas, visiblePath, inkWidthPixels);
     _drawCore(canvas, visiblePath, inkWidthPixels);
-    _drawHead(canvas, visiblePath, inkWidthPixels, streakLengthPixels);
+    if (isHeadDrawn) {
+      _drawHead(canvas, visiblePath, inkWidthPixels, streakLengthPixels);
+    }
     if (hasFadeLayer) {
       canvas.restore();
     }
