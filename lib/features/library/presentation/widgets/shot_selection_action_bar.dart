@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_sheet.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_texts.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
@@ -15,8 +17,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 3칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 영상 저장 + 떨어진 삭제 1칸
-/// 0개면 모두 비활성, 영상 저장은 1개일 때만, 다시 분석은 대기·분석 중이 아닌 샷이 있을 때만, 삭제는 위험 색
+/// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 4칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 영상 저장 · 정보 + 떨어진 삭제 1칸
+/// 0개면 모두 비활성, 영상 저장·정보는 1개일 때만, 다시 분석은 대기·분석 중이 아닌 샷이 있을 때만, 삭제는 위험 색
 /// 다시 분석은 직접 고친 선이 섞였으면 한 번 확인, 즐겨찾기는 모두 즐겨찾기면 해제·아니면 모두 추가
 class ShotSelectionActionBar extends ConsumerWidget {
   const ShotSelectionActionBar({
@@ -34,7 +36,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   // 패널 높이: 아래 떠 있는 주 요소 공통 (영상 고르기와 같음)
   static const double barHeight = BsSizes.floatingBarHeight;
   // 왼쪽 패널의 주 동작 칸 수 (삭제 칸과 같은 폭이 되게 flex로 씀)
-  static const int _mainActionCount = 3;
+  static const int _mainActionCount = 4;
 
   // 고른 샷 (격자 순서)
   final List<Shot> selectedShots;
@@ -60,7 +62,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
         );
     final bool isFavoriteSelection =
         hasSelection && selectedShots.every((Shot shot) => shot.isFavorite);
-    // 주 동작 3칸 패널 + 간격 + 삭제 1칸 패널 (삭제를 떨어뜨리고 위험 색으로 구분)
+    // 주 동작 4칸 패널 + 간격 + 삭제 1칸 패널 (삭제를 떨어뜨리고 위험 색으로 구분)
     return SizedBox(
       height: barHeight,
       child: Row(
@@ -93,13 +95,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
                       )
                     : null,
               ),
-              _buildAction(
-                label: BsLabels.saveVideo,
-                icon: Icons.download_rounded,
-                onPressed: selectedShots.length == 1
-                    ? onSaveVideoPressed
-                    : null,
-              ),
+              ..._buildSingleShotActions(context),
             ]),
           ),
           const SizedBox(width: BsSpacing.sm),
@@ -117,6 +113,25 @@ class ShotSelectionActionBar extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// 1개일 때만 쓰는 칸: 영상 저장, 정보
+  List<Widget> _buildSingleShotActions(BuildContext context) {
+    final bool isSingleSelection = selectedShots.length == 1;
+    return <Widget>[
+      _buildAction(
+        label: BsLabels.saveVideo,
+        icon: Icons.download_rounded,
+        onPressed: isSingleSelection ? onSaveVideoPressed : null,
+      ),
+      _buildAction(
+        label: ShotVideoInfoTexts.actionLabel,
+        icon: Icons.info_outline_rounded,
+        onPressed: isSingleSelection
+            ? () => ShotVideoInfoSheet.show(context, selectedShots.single.id)
+            : null,
+      ),
+    ];
   }
 
   /// 떠 있는 반투명 면 (선 없음, 큰 둥근 모서리)

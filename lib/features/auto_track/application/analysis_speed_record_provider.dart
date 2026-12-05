@@ -70,9 +70,7 @@ class AnalysisSpeedRecordNotifier extends Notifier<Map<String, List<double>>> {
       videoDurationSeconds: autoTrackResult.videoDurationSeconds,
     );
     if (ratio == null) return;
-    final String methodKey = service.ballModelRuntime == null
-        ? AnalysisMethodSettings.quickest.resultKey
-        : service.methodSettings.resultKey;
+    final String methodKey = service.effectiveMethodSettings.resultKey;
     state = <String, List<double>>{
       ...state,
       methodKey: AnalysisDurationEstimator.appendRecord(

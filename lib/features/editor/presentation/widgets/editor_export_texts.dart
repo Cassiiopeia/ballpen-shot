@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/format/file_size_label_formatter.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
@@ -28,16 +29,8 @@ abstract final class EditorExportTexts {
         EditorExportOptionsPanel.trajectoryExcludedLabel,
       EditorExportOptionsPanel.speedLabels[options.playbackSpeed]!,
       EditorExportOptionsPanel.afterActionLabels[options.afterAction]!,
-      '약 ${_formatBytes(estimatedBytes)}',
+      '약 ${FileSizeLabelFormatter.format(estimatedBytes)}',
     ].join(' · ');
-  }
-
-  static String _formatBytes(int bytes) {
-    const int bytesPerKilobyte = 1024;
-    const int bytesPerMegabyte = bytesPerKilobyte * 1024;
-    return bytes >= bytesPerMegabyte
-        ? '${(bytes / bytesPerMegabyte).toStringAsFixed(1)}MB'
-        : '${(bytes / bytesPerKilobyte).round()}KB';
   }
 
   /// 저장·공유 결과 > 완료 화면 안내 (없으면 빈 문자열)

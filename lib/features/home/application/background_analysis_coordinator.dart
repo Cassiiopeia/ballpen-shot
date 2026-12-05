@@ -256,7 +256,7 @@ class BackgroundAnalysisCoordinator {
     }
   }
 
-  /// 작업 상태 > 분석 기록: 시작(시도 +1, 멈췄다 다시 시작은 제외), 끝(타구·요약), 실패(사유)
+  /// 작업 상태 > 분석 기록: 시작(시도 +1, 멈췄다 다시 시작은 제외), 끝(타구·요약·방식·걸린 시간), 실패(사유)
   Future<void> _recordJobStatus(String shotId, AnalysisJob job) async {
     final autoTrackResult = job.autoTrackResult;
     switch (job.status) {
@@ -273,6 +273,8 @@ class BackgroundAnalysisCoordinator {
             autoTrackResult.confirmedShots,
           ),
           possibleShotCount: autoTrackResult.possibleShots.length,
+          methodKey: job.methodSettings?.resultKey,
+          elapsedMilliseconds: autoTrackResult.stageMilliseconds['total'],
         );
         _noticePendingResult(shotId);
       case AnalysisJobStatus.failed:

@@ -4,7 +4,9 @@ import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +30,23 @@ List<Shot> _createSameDayShots({bool hasAnalyzingShot = false}) => <Shot>[
     ),
 ];
 
+/// 읽은 횟수를 세는 영상 정보 읽기 (24초, 1080 × 1920, 60fps)
+class _CountingVideoInfoReader implements ShotVideoInfoReader {
+  int readCount = 0;
+
+  @override
+  Future<ShotVideoInfo> readVideoInfo(String videoPath) async {
+    readCount++;
+    return const ShotVideoInfo(
+      duration: Duration(seconds: 24),
+      widthPixels: 1080,
+      heightPixels: 1920,
+      framesPerSecond: 60,
+      fileBytes: 3 * 1024 * 1024,
+    );
+  }
+}
+
 Finder _findTile(String shotId) => find.byKey(ValueKey<String>(shotId));
 
 ProviderContainer _readContainer(WidgetTester tester) =>
@@ -38,13 +57,18 @@ void main() {
     WidgetTester tester,
   ) async {
     QueueFakeAutoTrackService service = QueueFakeAutoTrackService();
+    _CountingVideoInfoReader videoInfoReader = _CountingVideoInfoReader();
     Future<void> pumpLibrary({bool hasAnalyzingShot = false}) async {
       await tester.pumpWidget(const SizedBox());
       service = QueueFakeAutoTrackService();
+      videoInfoReader = _CountingVideoInfoReader();
       await pumpHomePage(
         tester,
         savedShots: _createSameDayShots(hasAnalyzingShot: hasAnalyzingShot),
-        overrides: createQueueOverrides(service),
+        overrides: [
+          ...createQueueOverrides(service),
+          shotVideoInfoReaderProvider.overrideWithValue(videoInfoReader),
+        ],
       );
     }
 
@@ -110,6 +134,32 @@ void main() {
           ).read(shotLibraryProvider).requireValue.findShot('shot_5'),
           isNull,
         );
+      },
+      '정보: 정보 없는 이전 저장분은 처음 열 때 한 번 읽어 저장, 칸에 길이 표시 (#216)': () async {
+        await pumpLibrary();
+        expect(find.text('0:24'), findsNothing);
+        await longPressAndDrag('shot_2', const <String>[]);
+        await tester.tap(find.text('정보'));
+        await tester.pumpAndSettle();
+        expect(find.text('영상 정보'), findsOneWidget);
+        expect(find.text('1080 × 1920'), findsOneWidget);
+        expect(find.text('60fps'), findsOneWidget);
+        expect(
+          _readContainer(tester)
+              .read(shotLibraryProvider)
+              .requireValue
+              .findShot('shot_2')!
+              .videoInfo,
+          isNotNull,
+        );
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
+        expect(find.text('0:24'), findsOneWidget);
+        await tester.tap(find.text('정보'));
+        await tester.pumpAndSettle();
+        expect(videoInfoReader.readCount, 1);
+        await tester.tapAt(const Offset(8, 8));
+        await tester.pumpAndSettle();
       },
       '분석 중인 샷도 고를 수 있고, 삭제하면 그 분석이 취소됨': () async {
         await pumpLibrary(hasAnalyzingShot: true);

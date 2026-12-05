@@ -116,6 +116,31 @@ void main() {
         AnalysisMethodSettings.best,
       );
     },
+    '결과 키 <-> 3항목 값 왕복, 모델 실행기가 없으면 실제 방식은 가장 빠르게 (#216)': () {
+      for (final BallSearchRange searchRange in BallSearchRange.values) {
+        for (final RestBallCheckLength restBallCheckLength
+            in RestBallCheckLength.values) {
+          final AnalysisMethodSettings settings = AnalysisMethodSettings.best
+              .copyWith(
+                searchRange: searchRange,
+                restBallCheckLength: restBallCheckLength,
+              );
+          expect(
+            AnalysisMethodSettings.fromResultKey(settings.resultKey),
+            settings,
+          );
+        }
+      }
+      expect(
+        AnalysisMethodSettings.fromResultKey('rules'),
+        AnalysisMethodSettings.quickest,
+      );
+      expect(AnalysisMethodSettings.fromResultKey('unknown'), isNull);
+      expect(
+        const AutoTrackService().effectiveMethodSettings,
+        AnalysisMethodSettings.quickest,
+      );
+    },
     '직접 설정: 지금 방식에서 시작 > 새 조합 저장 > 다시 열어도 유지, 서버 mode 는 가까운 프리셋': () async {
       final MemoryAppPreferenceStore preferenceStore =
           MemoryAppPreferenceStore();

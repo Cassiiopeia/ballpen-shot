@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -130,6 +131,51 @@ void main() {
       expect(restored.isFavorite, isTrue);
       expect(restored.createdAt, shot.createdAt);
       expect(restored.updatedAt, shot.updatedAt);
+    },
+    '영상 정보·분석 방식·걸린 시간 왕복, 키가 없는 이전 저장분은 null (#216)': () {
+      final ShotVideoInfo videoInfo = ShotVideoInfo(
+        duration: const Duration(milliseconds: 24300),
+        widthPixels: 1080,
+        heightPixels: 1920,
+        framesPerSecond: 59.94,
+        fileBytes: 25 * 1024 * 1024,
+        recordedAt: DateTime.utc(2026, 12, 5, 6, 42),
+      );
+      final Shot shot = createTestShot(id: 'info', createdAt: createdAt)
+          .copyWith(videoInfo: videoInfo)
+          .withAnalysisFinished(
+            confirmedFlights: <BallFlight>[flight],
+            possibleShotCount: 1,
+            now: completedAt,
+            methodKey: 'model-wholeVideo-twentySeconds',
+            elapsedMilliseconds: 83000,
+          );
+      final Shot restored = Shot.fromJson(_roundTripJson(shot.toJson()))!;
+      final ShotVideoInfo restoredInfo = restored.videoInfo!;
+      expect(restoredInfo.duration, videoInfo.duration);
+      expect(restoredInfo.widthPixels, 1080);
+      expect(restoredInfo.heightPixels, 1920);
+      expect(restoredInfo.framesPerSecond, 59.94);
+      expect(restoredInfo.fileBytes, videoInfo.fileBytes);
+      expect(restoredInfo.recordedAt, videoInfo.recordedAt);
+      expect(restored.analysis!.methodKey, 'model-wholeVideo-twentySeconds');
+      expect(restored.analysis!.elapsedMilliseconds, 83000);
+      // 편집 저장 뒤에도 영상 정보·분석 방식 유지
+      final Shot edited = restored.withUserEdit(restored.content, completedAt);
+      expect(edited.videoInfo, same(restoredInfo));
+      expect(edited.analysis!.methodKey, 'model-wholeVideo-twentySeconds');
+      final Shot legacy = Shot.fromJson(
+        _roundTripJson(
+          createTestShot(id: 'old', createdAt: createdAt).toJson(),
+        ),
+      )!;
+      expect(legacy.videoInfo, isNull);
+      expect(
+        ShotAnalysis.fromJson(<String, Object?>{
+          'status': 'finished',
+        })!.elapsedMilliseconds,
+        isNull,
+      );
     },
     '점 0개 샷도 왕복': () {
       final Shot shot = createTestShot(

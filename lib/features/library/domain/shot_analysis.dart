@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 /// 샷 자동 분석 상태: pending 대기·분석 중, finished 끝남, failed 실패
 enum ShotAnalysisStatus { pending, finished, failed }
 
-/// 샷의 자동 분석 기록: 상태, 시도 횟수, 분석 도중 앱이 꺼진 횟수, 찾은 타구·후보 수, 끝난 시각, 실패 사유, 적용 대기 타구, 궤적 교체 요청
+/// 샷의 자동 분석 기록: 상태, 시도 횟수, 분석 도중 앱이 꺼진 횟수, 찾은 타구·후보 수, 끝난 시각, 분석 방식·걸린 시간, 실패 사유, 적용 대기 타구, 궤적 교체 요청
 @immutable
 class ShotAnalysis {
   const ShotAnalysis({
@@ -15,6 +15,8 @@ class ShotAnalysis {
     this.confirmedShotCount = 0,
     this.possibleShotCount = 0,
     this.completedAt,
+    this.methodKey,
+    this.elapsedMilliseconds,
     this.failureReasonName,
     this.pendingFlights = const <BallFlight>[],
     this.shouldReplaceFlights = false,
@@ -38,6 +40,8 @@ class ShotAnalysis {
   static const String _confirmedShotCountKey = 'confirmedShotCount';
   static const String _possibleShotCountKey = 'possibleShotCount';
   static const String _completedAtKey = 'completedAt';
+  static const String _methodKeyKey = 'methodKey';
+  static const String _elapsedMillisecondsKey = 'elapsedMs';
   static const String _failureReasonKey = 'failureReason';
   static const String _pendingFlightsKey = 'pendingFlights';
   static const String _shouldReplaceFlightsKey = 'shouldReplaceFlights';
@@ -54,6 +58,12 @@ class ShotAnalysis {
 
   /// 끝나거나 실패한 시각 (pending이면 null)
   final DateTime? completedAt;
+
+  /// 분석 방식 결과 키: AnalysisMethodSettings.resultKey (finished일 때만, 이전 저장분은 null)
+  final String? methodKey;
+
+  /// 분석에 걸린 시간 (finished일 때만, 이전 저장분은 null)
+  final int? elapsedMilliseconds;
 
   /// 실패 사유 분류 이름: FailureReason.name (failed일 때만)
   final String? failureReasonName;
@@ -94,6 +104,8 @@ class ShotAnalysis {
     confirmedShotCount: confirmedShotCount,
     possibleShotCount: possibleShotCount,
     completedAt: completedAt,
+    methodKey: methodKey,
+    elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
     shouldReplaceFlights: shouldReplaceFlights,
   );
@@ -106,6 +118,8 @@ class ShotAnalysis {
     confirmedShotCount: confirmedShotCount,
     possibleShotCount: possibleShotCount,
     completedAt: completedAt,
+    methodKey: methodKey,
+    elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
   );
 
@@ -121,6 +135,8 @@ class ShotAnalysis {
     confirmedShotCount: confirmedShotCount,
     possibleShotCount: possibleShotCount,
     completedAt: completedAt,
+    methodKey: methodKey,
+    elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
@@ -134,6 +150,9 @@ class ShotAnalysis {
     _confirmedShotCountKey: confirmedShotCount,
     _possibleShotCountKey: possibleShotCount,
     _completedAtKey: completedAt?.toIso8601String(),
+    if (methodKey != null) _methodKeyKey: methodKey,
+    if (elapsedMilliseconds != null)
+      _elapsedMillisecondsKey: elapsedMilliseconds,
     _failureReasonKey: failureReasonName,
     _pendingFlightsKey: <Object?>[
       for (final BallFlight flight in pendingFlights) flight.toJson(),
@@ -150,6 +169,8 @@ class ShotAnalysis {
     if (status == null) return null;
     final Object? completedAtValue = json[_completedAtKey];
     final Object? failureReasonValue = json[_failureReasonKey];
+    final Object? methodKeyValue = json[_methodKeyKey];
+    final Object? elapsedMillisecondsValue = json[_elapsedMillisecondsKey];
     final Object? pendingFlightValues = json[_pendingFlightsKey];
     return ShotAnalysis(
       status: status,
@@ -159,6 +180,11 @@ class ShotAnalysis {
       possibleShotCount: _readCount(json[_possibleShotCountKey]),
       completedAt: completedAtValue is String
           ? DateTime.tryParse(completedAtValue)
+          : null,
+      methodKey: methodKeyValue is String ? methodKeyValue : null,
+      elapsedMilliseconds:
+          elapsedMillisecondsValue is int && elapsedMillisecondsValue >= 0
+          ? elapsedMillisecondsValue
           : null,
       failureReasonName: failureReasonValue is String
           ? failureReasonValue

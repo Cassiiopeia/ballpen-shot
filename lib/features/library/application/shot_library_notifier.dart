@@ -9,10 +9,12 @@ import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_failure.dart';
@@ -20,17 +22,18 @@ import 'package:ballpen_shot/features/library/application/shot_library_failure.d
 /// 저장·보관함 사용 가능 여부: 웹은 파일 저장 불가
 final isShotLibrarySupportedProvider = Provider<bool>((Ref ref) => !kIsWeb);
 
-/// 기본 샷 저장소: 웹은 메모리, 앱은 파일 (개발자 도구 덮개가 같은 저장소를 감쌀 때도 씀)
-ShotRepository createDefaultShotRepository() {
+/// 기본 샷 저장소: 웹은 메모리, 앱은 파일 + 저장 때 영상 정보 읽기 (개발자 도구 덮개가 같은 저장소를 감쌀 때도 씀)
+ShotRepository createDefaultShotRepository(Ref ref) {
   if (kIsWeb) return MemoryShotRepository();
   return FileShotRepository(
     resolveDocumentsDirectory: getApplicationDocumentsDirectory,
     thumbnailExtractor: const NativeShotThumbnailExtractor(),
+    videoInfoReader: ref.watch(shotVideoInfoReaderProvider),
   );
 }
 
 final shotRepositoryProvider = Provider<ShotRepository>(
-  (Ref ref) => createDefaultShotRepository(),
+  createDefaultShotRepository,
 );
 
 final shotLibraryProvider =
@@ -105,6 +108,40 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     String shotId,
     ShotChange change,
   ) => _applyChange(changeName, () => _repository.updateShot(shotId, change));
+
+  /// 영상 정보: 저장된 값 그대로, 없으면(이전 저장분) 영상 사본에서 한 번 읽어 기록 (읽지 못하면 null)
+  Future<ShotVideoInfo?> fillMissingVideoInfo(String shotId) async {
+    final ShotLibraryState? library = state.value;
+    final Shot? shot = library?.findShot(shotId);
+    if (library == null || shot == null) return null;
+    final ShotVideoInfo? savedVideoInfo = shot.videoInfo;
+    if (savedVideoInfo != null) return savedVideoInfo;
+    // 파일이 없는 저장소는 기록된 경로 그대로
+    final String videoFilePath =
+        library.resolveFilePath(shot.videoRelativePath) ??
+        shot.videoRelativePath;
+    final ShotVideoInfoReader? videoInfoReader = ref.read(
+      shotVideoInfoReaderProvider,
+    );
+    if (videoInfoReader == null) return null;
+    final ShotVideoInfo videoInfo;
+    try {
+      videoInfo = await videoInfoReader.readVideoInfo(videoFilePath);
+    } catch (error) {
+      AppLogger.warning(
+        'shot library video info',
+        'fill failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+      return null;
+    }
+    await updateShot(
+      'video info',
+      shotId,
+      (Shot latestShot, _) => latestShot.copyWith(videoInfo: videoInfo),
+    );
+    return videoInfo;
+  }
 
   Future<void> toggleFavorite(String shotId) async {
     final bool isFavorite = state.value?.findShot(shotId)?.isFavorite ?? false;

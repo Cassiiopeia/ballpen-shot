@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 앱 수준 분석 대기열 (화면을 나갔다 들어와도 유지하려 autoDispose 아님)
@@ -233,7 +234,11 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     return run;
   }
 
-  void _markJobFinished(AnalysisJob job, AutoTrackResult autoTrackResult) {
+  void _markJobFinished(
+    AnalysisJob job,
+    AutoTrackResult autoTrackResult,
+    AnalysisMethodSettings methodSettings,
+  ) {
     AppLogger.info(
       _logTag,
       'job finished : job=${job.id}'
@@ -249,6 +254,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
           1,
         ),
         autoTrackResult: autoTrackResult,
+        methodSettings: methodSettings,
       ),
     );
   }
@@ -304,7 +310,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
       );
       if (!run.isCancelled) {
-        _markJobFinished(job, autoTrackResult);
+        _markJobFinished(job, autoTrackResult, service.effectiveMethodSettings);
         unawaited(
           ref
               .read(analysisSpeedRecordProvider.notifier)

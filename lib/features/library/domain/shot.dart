@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
-/// 저장된 샷: 영상 사본 위치, 미리보기 위치, 편집 내용, 즐겨찾기, 자동 분석 기록, 직접 고친 선 여부, 만든·고친 시각
+/// 저장된 샷: 영상 사본 위치, 미리보기 위치, 영상 정보, 편집 내용, 즐겨찾기, 자동 분석 기록, 직접 고친 선 여부, 만든·고친 시각
 @immutable
 class Shot {
   const Shot({
@@ -12,6 +13,7 @@ class Shot {
     required this.videoRelativePath,
     this.thumbnailRelativePath,
     this.videoAspectRatio = defaultVideoAspectRatio,
+    this.videoInfo,
     required this.content,
     this.isFavorite = false,
     this.analysis,
@@ -28,6 +30,7 @@ class Shot {
   static const String _videoPathKey = 'videoPath';
   static const String _thumbnailPathKey = 'thumbnailPath';
   static const String _videoAspectRatioKey = 'videoAspectRatio';
+  static const String _videoInfoKey = 'videoInfo';
   static const String _isFavoriteKey = 'isFavorite';
   static const String _analysisKey = 'analysis';
   static const String _hasUserEditedFlightsKey = 'hasUserEditedFlights';
@@ -44,6 +47,9 @@ class Shot {
 
   /// 영상 가로 / 세로
   final double videoAspectRatio;
+
+  /// 영상 정보 (저장 때 읽지 못했거나 이전 형식의 샷은 null, 정보 보기를 처음 열 때 채움)
+  final ShotVideoInfo? videoInfo;
   final ShotContent content;
   final bool isFavorite;
 
@@ -88,11 +94,13 @@ class Shot {
       copyWith(analysis: () => analysis?.withAttemptInterrupted());
 
   /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
-  /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음)
+  /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록
   Shot withAnalysisFinished({
     required List<BallFlight> confirmedFlights,
     required int possibleShotCount,
     required DateTime now,
+    String? methodKey,
+    int? elapsedMilliseconds,
   }) {
     final bool hasSavedFlights = content.flights.isNotEmpty;
     final bool isReplacementRequested = analysis?.shouldReplaceFlights ?? false;
@@ -110,6 +118,8 @@ class Shot {
         confirmedShotCount: confirmedFlights.length,
         possibleShotCount: possibleShotCount,
         completedAt: now,
+        methodKey: methodKey,
+        elapsedMilliseconds: elapsedMilliseconds,
         pendingFlights: hasSavedFlights && !shouldApplyFlights
             ? confirmedFlights
             : const <BallFlight>[],
@@ -134,6 +144,7 @@ class Shot {
   );
 
   Shot copyWith({
+    ShotVideoInfo? videoInfo,
     ShotContent? content,
     bool? isFavorite,
     ShotAnalysis? Function()? analysis,
@@ -145,6 +156,7 @@ class Shot {
       videoRelativePath: videoRelativePath,
       thumbnailRelativePath: thumbnailRelativePath,
       videoAspectRatio: videoAspectRatio,
+      videoInfo: videoInfo ?? this.videoInfo,
       content: content ?? this.content,
       isFavorite: isFavorite ?? this.isFavorite,
       analysis: analysis != null ? analysis() : this.analysis,
@@ -159,6 +171,7 @@ class Shot {
     _videoPathKey: videoRelativePath,
     _thumbnailPathKey: thumbnailRelativePath,
     _videoAspectRatioKey: videoAspectRatio,
+    _videoInfoKey: videoInfo?.toJson(),
     ...content.toJson(),
     _isFavoriteKey: isFavorite,
     _analysisKey: analysis?.toJson(),
@@ -196,6 +209,7 @@ class Shot {
               videoAspectRatioValue > 0
           ? videoAspectRatioValue.toDouble()
           : defaultVideoAspectRatio,
+      videoInfo: ShotVideoInfo.fromJson(json[_videoInfoKey]),
       content: content,
       isFavorite: json[_isFavoriteKey] == true,
       analysis: analysis,

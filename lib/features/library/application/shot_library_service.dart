@@ -68,12 +68,23 @@ class ShotLibraryService {
   }
 
   /// 만든 시각 > 샷 이름 "오후 3:21 샷" (분석 목록)
-  String formatShotTitle(DateTime createdAt) {
-    final bool isAfternoon = createdAt.hour >= _noonHour;
-    final int twelveHour = createdAt.hour % _noonHour == 0
+  String formatShotTitle(DateTime createdAt) =>
+      '${formatTimeOfDay(createdAt)} 샷';
+
+  /// 시각 > "오후 3:21"
+  String formatTimeOfDay(DateTime dateTime) {
+    final bool isAfternoon = dateTime.hour >= _noonHour;
+    final int twelveHour = dateTime.hour % _noonHour == 0
         ? _noonHour
-        : createdAt.hour % _noonHour;
-    final String minute = createdAt.minute.toString().padLeft(2, '0');
-    return '${isAfternoon ? '오후' : '오전'} $twelveHour:$minute 샷';
+        : dateTime.hour % _noonHour;
+    final String minute = dateTime.minute.toString().padLeft(2, '0');
+    return '${isAfternoon ? '오후' : '오전'} $twelveHour:$minute';
+  }
+
+  /// 날짜·시각 > "2026년 12월 2일 (수) 오후 3:21" (기기 시간대 기준)
+  String formatDateTime(DateTime dateTime) {
+    final DateTime localDateTime = dateTime.toLocal();
+    return '${localDateTime.year}년 ${formatDateHeader(localDateTime)}'
+        ' ${formatTimeOfDay(localDateTime)}';
   }
 }
