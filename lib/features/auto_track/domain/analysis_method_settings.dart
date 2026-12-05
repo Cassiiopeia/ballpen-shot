@@ -83,6 +83,23 @@ class AnalysisMethodSettings {
       ? 'model-${searchRange.name}-${restBallCheckLength.name}'
       : BallSearchMethod.rules.name;
 
+  /// 결과 키 > 3항목 값 (규칙은 가장 빠르게 값, 읽을 수 없는 키면 null)
+  static AnalysisMethodSettings? fromResultKey(String resultKey) {
+    if (resultKey == quickest.resultKey) return quickest;
+    for (final BallSearchRange searchRange in BallSearchRange.values) {
+      for (final RestBallCheckLength restBallCheckLength
+          in RestBallCheckLength.values) {
+        final AnalysisMethodSettings settings = AnalysisMethodSettings(
+          searchMethod: BallSearchMethod.model,
+          searchRange: searchRange,
+          restBallCheckLength: restBallCheckLength,
+        );
+        if (settings.resultKey == resultKey) return settings;
+      }
+    }
+    return null;
+  }
+
   AnalysisMethodSettings copyWith({
     BallSearchMethod? searchMethod,
     BallSearchRange? searchRange,

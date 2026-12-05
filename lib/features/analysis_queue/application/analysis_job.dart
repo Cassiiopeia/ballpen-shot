@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 대기열 영상 상태: waiting 대기, analyzing 분석 중, finished 분석 끝, failed 분석 실패
@@ -21,6 +22,7 @@ class AnalysisJob {
     this.status = AnalysisJobStatus.waiting,
     this.progress = AnalysisProgress.notStarted,
     this.autoTrackResult,
+    this.methodSettings,
     this.failureReason,
     this.isResumedAfterPause = false,
   });
@@ -36,6 +38,8 @@ class AnalysisJob {
   final AnalysisProgress progress;
   // finished일 때만 (편집기가 다시 분석하지 않고 그대로 씀)
   final AutoTrackResult? autoTrackResult;
+  // finished일 때만: 실제로 쓴 분석 방식 (샷 정보 보기 기록용)
+  final AnalysisMethodSettings? methodSettings;
   // failed일 때만
   final FailureReason? failureReason;
   // 앱 밖에서 이어 가지 못해 멈췄다 다시 시작한 작업 (시도 횟수를 다시 세지 않음, #152)
@@ -66,6 +70,7 @@ class AnalysisJob {
     AnalysisJobStatus? status,
     AnalysisProgress? progress,
     AutoTrackResult? autoTrackResult,
+    AnalysisMethodSettings? methodSettings,
     FailureReason? failureReason,
     bool? isResumedAfterPause,
   }) {
@@ -77,6 +82,7 @@ class AnalysisJob {
       status: status ?? this.status,
       progress: progress ?? this.progress,
       autoTrackResult: autoTrackResult ?? this.autoTrackResult,
+      methodSettings: methodSettings ?? this.methodSettings,
       failureReason: failureReason ?? this.failureReason,
       isResumedAfterPause: isResumedAfterPause ?? this.isResumedAfterPause,
     );

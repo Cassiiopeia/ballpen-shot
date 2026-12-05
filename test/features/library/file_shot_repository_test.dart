@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +36,17 @@ class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
         throw StateError('no frame');
     }
   }
+}
+
+/// 정해 둔 영상 정보를 돌려주는 읽기 (null이면 예외)
+class _FakeVideoInfoReader implements ShotVideoInfoReader {
+  _FakeVideoInfoReader(this.videoInfo);
+
+  final ShotVideoInfo? videoInfo;
+
+  @override
+  Future<ShotVideoInfo> readVideoInfo(String videoPath) async =>
+      videoInfo ?? (throw StateError('no metadata'));
 }
 
 void main() {
@@ -106,6 +119,33 @@ void main() {
           ).exists(),
           isFalse,
         );
+      },
+      '만들기: 영상 정보를 함께 기록, 읽기 실패면 정보 없이 저장 (#216)': () async {
+        await resetFixture();
+        const ShotVideoInfo videoInfo = ShotVideoInfo(
+          duration: Duration(seconds: 24),
+          widthPixels: 1080,
+          heightPixels: 1920,
+          framesPerSecond: 60,
+          fileBytes: 4,
+        );
+        for (final ShotVideoInfo? readVideoInfo in <ShotVideoInfo?>[
+          videoInfo,
+          null,
+        ]) {
+          final ShotLibraryIndex index =
+              await FileShotRepository(
+                resolveDocumentsDirectory: () async => documentsDirectory,
+                thumbnailExtractor: thumbnailExtractor,
+                videoInfoReader: _FakeVideoInfoReader(readVideoInfo),
+                readNow: () => now,
+              ).createShot(
+                sourceVideoPath: sourceVideo.path,
+                videoAspectRatio: 0.5625,
+                content: createTestShotContent(),
+              );
+          expect(index.shots.last.videoInfo, readVideoInfo);
+        }
       },
       '새 저장소로 다시 읽으면 저장한 내용 그대로 (앱 재시작)': () async {
         await resetFixture();

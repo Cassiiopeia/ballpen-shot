@@ -39,6 +39,11 @@ class AutoTrackService {
   // 학습 모델 경로 찾는 범위·디봇 거르기 길이 (공 찾는 방법은 ballModelRuntime 유무로 결정)
   final AnalysisMethodSettings methodSettings;
 
+  /// 실제로 쓰는 분석 방식 (모델 실행기가 없으면 규칙 = 가장 빠르게)
+  AnalysisMethodSettings get effectiveMethodSettings => ballModelRuntime == null
+      ? AnalysisMethodSettings.quickest
+      : methodSettings;
+
   // 시간 제한: 영상 정보, 프레임 묶음 하나
   static const Duration infoTimeout = Duration(seconds: 15);
   static const Duration chunkTimeout = Duration(seconds: 30);

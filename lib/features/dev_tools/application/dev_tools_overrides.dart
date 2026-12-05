@@ -17,7 +17,7 @@ List<Override> buildDevToolsOverrides() => <Override>[
       ),
     );
     return DevSimulatingShotRepository(
-      inner: createDefaultShotRepository(),
+      inner: createDefaultShotRepository(ref),
       readSimulation: () => ref.read(devSimulationProvider),
     );
   }),

@@ -36,6 +36,10 @@ class DevSimulatingAutoTrackService implements AutoTrackService {
   AnalysisMethodSettings get methodSettings => _inner.methodSettings;
 
   @override
+  AnalysisMethodSettings get effectiveMethodSettings =>
+      _inner.effectiveMethodSettings;
+
+  @override
   Future<AutoTrackResult> analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,

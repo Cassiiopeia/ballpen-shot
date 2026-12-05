@@ -49,6 +49,15 @@ abstract final class AnalysisMethodLabels {
         RestBallCheckLength.twentySeconds => '꼼꼼히 20초',
       };
 
+  /// 결과 키 > 프리셋 이름 (프리셋에 없는 조합은 "직접 설정", 모르는 키면 null)
+  static String? toResultKeyLabel(String resultKey) {
+    final AnalysisMethodSettings? settings =
+        AnalysisMethodSettings.fromResultKey(resultKey);
+    if (settings == null) return null;
+    final AnalysisAccuracyMode? preset = settings.matchingPreset;
+    return preset == null ? customTitle : toModeLabel(preset);
+  }
+
   /// 기준 영상 길이 > "23초 영상 기준"
   static String formatReferenceVideo(double videoDurationSeconds) =>
       '${DurationLabelFormatter.format(Duration(seconds: videoDurationSeconds.round()))} 영상 기준';

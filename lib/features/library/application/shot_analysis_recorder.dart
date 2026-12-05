@@ -50,11 +50,13 @@ class ShotAnalysisRecorder {
     (Shot latestShot, _) => latestShot.withAnalysisInterrupted(),
   );
 
-  /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음
+  /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음 (방식 결과 키·걸린 시간은 정보 보기용)
   Future<void> recordFinished(
     String shotId, {
     required List<BallFlight> confirmedFlights,
     required int possibleShotCount,
+    String? methodKey,
+    int? elapsedMilliseconds,
   }) => _changeShot(
     'analysis finished',
     shotId,
@@ -62,6 +64,8 @@ class ShotAnalysisRecorder {
       confirmedFlights: confirmedFlights,
       possibleShotCount: possibleShotCount,
       now: now,
+      methodKey: methodKey,
+      elapsedMilliseconds: elapsedMilliseconds,
     ),
   );
 

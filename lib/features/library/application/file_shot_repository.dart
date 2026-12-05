@@ -5,10 +5,12 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
@@ -18,9 +20,11 @@ class FileShotRepository implements ShotRepository {
   FileShotRepository({
     required Future<Directory> Function() resolveDocumentsDirectory,
     required ShotThumbnailExtractor thumbnailExtractor,
+    ShotVideoInfoReader? videoInfoReader,
     DateTime Function() readNow = DateTime.now,
   }) : _resolveDocumentsDirectory = resolveDocumentsDirectory,
        _thumbnailExtractor = thumbnailExtractor,
+       _videoInfoReader = videoInfoReader,
        _readNow = readNow;
 
   // 저장 폴더: {문서 폴더}/shots
@@ -38,6 +42,8 @@ class FileShotRepository implements ShotRepository {
 
   final Future<Directory> Function() _resolveDocumentsDirectory;
   final ShotThumbnailExtractor _thumbnailExtractor;
+  // null: 영상 정보를 읽지 않음 (정보 보기를 처음 열 때 채움)
+  final ShotVideoInfoReader? _videoInfoReader;
   final DateTime Function() _readNow;
   final Random _random = Random();
 
@@ -67,17 +73,21 @@ class FileShotRepository implements ShotRepository {
       final String thumbnailRelativePath =
           '$shotsDirectoryName/$shotId.$thumbnailFileExtension';
 
-      // 영상 복사 > 미리보기 추출 (실패 허용)
+      // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
       await File(sourceVideoPath).copy(_toAbsolutePath(videoRelativePath));
       final bool hasThumbnail = await _extractThumbnail(
         _toAbsolutePath(videoRelativePath),
         _toAbsolutePath(thumbnailRelativePath),
+      );
+      final ShotVideoInfo? videoInfo = await _readVideoInfoOrNull(
+        _toAbsolutePath(videoRelativePath),
       );
       final Shot shot = Shot(
         id: shotId,
         videoRelativePath: videoRelativePath,
         thumbnailRelativePath: hasThumbnail ? thumbnailRelativePath : null,
         videoAspectRatio: videoAspectRatio,
+        videoInfo: videoInfo,
         content: content,
         analysis: analysis,
         createdAt: now,
@@ -192,6 +202,21 @@ class FileShotRepository implements ShotRepository {
         error: error,
       );
       return false;
+    }
+  }
+
+  Future<ShotVideoInfo?> _readVideoInfoOrNull(String videoPath) async {
+    final ShotVideoInfoReader? videoInfoReader = _videoInfoReader;
+    if (videoInfoReader == null) return null;
+    try {
+      return await videoInfoReader.readVideoInfo(videoPath);
+    } catch (error) {
+      AppLogger.warning(
+        'shot library video info',
+        'read failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+      return null;
     }
   }
 
