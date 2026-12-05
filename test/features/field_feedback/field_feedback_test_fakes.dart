@@ -1,12 +1,21 @@
 import 'dart:convert';
 
+import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_live_sender.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_meta_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_outbox.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_server.dart';
 
+import 'field_feedback_server_contract.dart';
+
 /// 시험용 서버: 연결 여부를 바꿀 수 있고 받은 세션·사건·묶음을 기록
+/// 요청 검증은 서버와 같은 계약 원본(FieldFeedbackServerContract)으로: 세션 객체 필드·mode·크기, 사건 크기·줄 수, 묶음 JSON 크기
 class FakeFieldFeedbackServer implements FieldFeedbackServer {
   bool isOnline = true;
+  // 다음 사건 보내기 1회를 이 상태 코드로 거절 (null 이면 받음)
+  int? nextEventsRejectionStatusCode;
+  // 사건 보내기 요청마다 받은 사건 수
+  final List<int> postedEventBatchSizes = <int>[];
   final List<Map<String, Object?>> createdSessions = <Map<String, Object?>>[];
   final List<Map<String, Object?>> receivedEvents = <Map<String, Object?>>[];
   final List<Map<String, Object?>> receivedNotes = <Map<String, Object?>>[];
@@ -19,6 +28,11 @@ class FakeFieldFeedbackServer implements FieldFeedbackServer {
   @override
   Future<String> createSession(Map<String, Object?> sessionStart) async {
     _throwIfOffline();
+    final FieldFeedbackRejectedException? rejection =
+        FieldFeedbackServerContract.shared.rejectionForSessionStart(
+          sessionStart,
+        );
+    if (rejection != null) throw rejection;
     createdSessions.add(sessionStart);
     return 'session${createdSessions.length}';
   }
@@ -29,6 +43,18 @@ class FakeFieldFeedbackServer implements FieldFeedbackServer {
     List<Map<String, Object?>> events,
   ) async {
     _throwIfOffline();
+    final int? rejectionStatusCode = nextEventsRejectionStatusCode;
+    if (rejectionStatusCode != null) {
+      nextEventsRejectionStatusCode = null;
+      throw FieldFeedbackRejectedException(
+        rejectionStatusCode,
+        FieldFeedbackEndpoint.postEvents,
+      );
+    }
+    final FieldFeedbackRejectedException? rejection =
+        FieldFeedbackServerContract.shared.rejectionForEvents(events);
+    if (rejection != null) throw rejection;
+    postedEventBatchSizes.add(events.length);
     receivedEvents.addAll(events);
   }
 
@@ -39,6 +65,12 @@ class FakeFieldFeedbackServer implements FieldFeedbackServer {
     required void Function(double sentFraction) onProgress,
   }) async {
     _throwIfOffline();
+    final FieldFeedbackRejectedException? rejection =
+        FieldFeedbackServerContract.shared.rejectionForBundleParts(
+          debugBytes: bundle.debugJsonBytes.length,
+          noteBytes: bundle.noteJsonBytes.length,
+        );
+    if (rejection != null) throw rejection;
     onProgress(0.5);
     bundleSessionIds.add(sessionId);
     receivedNotes.add(
@@ -92,3 +124,15 @@ class FakeFieldFeedbackMetaReader implements FieldFeedbackMetaReader {
   Future<Map<String, Object?>> readVideo(String videoPath) async =>
       <String, Object?>{'fileName': videoPath.split('/').last};
 }
+
+/// 시험용 전송기: 기록기·서버·보관소 연결 (시작 정보는 고정 값)
+FieldFeedbackLiveSender createTestLiveSender(
+  FieldDebugRecorder recorder,
+  FakeFieldFeedbackServer server,
+  MemoryFieldFeedbackOutboxStore store,
+) => FieldFeedbackLiveSender(
+  recorder: recorder,
+  server: server,
+  outboxStore: store,
+  metaReader: FakeFieldFeedbackMetaReader(),
+);

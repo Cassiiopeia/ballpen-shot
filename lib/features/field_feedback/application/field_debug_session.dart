@@ -105,6 +105,23 @@ class FieldDebugSession {
     'started_at': startedAt.toIso8601String(),
   };
 
+  /// 최근 분석 요약 (보관 파일·묶음 lastAnalysis 용): 영상 파일 이름, 방식, 경과, 끝(진행 중이면 null), 단계 시간, 프레임 읽기 지표
+  /// savedAt: 요약을 만든 기기 시각 (직전 프로세스 요약이면 마지막 저장 시각 = 끊기기 직전 근처)
+  Map<String, Object?> toLastAnalysisJson({required DateTime savedAt}) =>
+      <String, Object?>{
+        'local_session_id': localSessionId,
+        'videoFileName': videoPath.split(RegExp(r'[\\/]')).last,
+        'mode': modeName,
+        'started_at': startedAt.toIso8601String(),
+        'savedAt': savedAt.toIso8601String(),
+        'outcome': outcome,
+        'totalMs': elapsedMilliseconds,
+        'stageMilliseconds': stageMilliseconds,
+        'error': errorText,
+        'frameReader': metrics.frameReaderSummary,
+        'frameCacheHitRate': metrics.frameCacheHitRate,
+      };
+
   /// debug.json 분석 부분: 시작 정보 + 단계 시간 + 멈춤 + 지표 + 결과 요약 + 사건 전체 (서버 요약은 stageMilliseconds·totalMs·stalls·error 를 읽음)
   Map<String, Object?> toDebugJson() => <String, Object?>{
     ...toSessionStartJson(),

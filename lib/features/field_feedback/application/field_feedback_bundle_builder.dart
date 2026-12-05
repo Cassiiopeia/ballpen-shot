@@ -11,7 +11,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.
 /// 피드백 시점 하나: 영상 재생 위치 + 짧은 메모
 typedef FieldFeedbackMoment = ({Duration position, String memo});
 
-/// 묶음 업로드 JSON 만들기: debug.json(분석 기록 + 샷 분석 기록 + 직전 프로세스 + 화면의 결과 + 앱 로그), note.json(전체 메모 + 시점 목록)
+/// 묶음 업로드 JSON 만들기: debug.json(분석 기록 + 최근 분석 요약 + 샷 분석 기록 + 직전 프로세스 + 화면의 결과 + 앱 로그), note.json(전체 메모 + 시점 목록)
 /// 서버 요약이 읽는 키(stageMilliseconds, totalMs, stalls, error, result.confirmedShots·possibleShots)는 맨 위에 둠
 abstract final class FieldFeedbackBundleBuilder {
   // debug.json 형식 판 (모양이 바뀌면 올림)
@@ -25,6 +25,7 @@ abstract final class FieldFeedbackBundleBuilder {
     required DateTime createdAt,
     ShotAnalysis? shotAnalysis,
     Map<String, Object?>? previousProcess,
+    Map<String, Object?>? lastAnalysis,
   }) {
     final Map<String, Object?>? analysis = session?.toDebugJson();
     // 결과: 분석이 낸 결과 우선 (편집기에 적용하면 화면 상태의 타구 목록은 비워짐), 없으면 화면 결과
@@ -44,6 +45,8 @@ abstract final class FieldFeedbackBundleBuilder {
             ? null
             : describeResult(resultForSummary),
         'analysis': analysis,
+        // 이 프로세스의 가장 최근 분석 요약 (피드백 영상과 다른 영상일 수 있음, 프레임 읽기 지표 포함)
+        'lastAnalysis': lastAnalysis,
         'shotAnalysis': describeShotAnalysis(shotAnalysis),
         'previousProcess': previousProcess,
         'appLog': AppLogger.recentLines(maximumCount: appLogLineCount),

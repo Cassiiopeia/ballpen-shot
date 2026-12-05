@@ -166,6 +166,9 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
       createdAt: DateTime.now(),
       shotAnalysis: _findShotAnalysis(videoPath),
       previousProcess: ref.read(previousProcessReportProvider)?.toJson(),
+      lastAnalysis: services.sender.latestSession?.toLastAnalysisJson(
+        savedAt: DateTime.now(),
+      ),
     ),
     noteJsonBytes: FieldFeedbackBundleBuilder.buildNoteJsonBytes(
       memo: state.memo,
