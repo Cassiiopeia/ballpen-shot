@@ -4,7 +4,7 @@ import 'frame_warper.dart';
 import 'gray_frame.dart';
 import 'plane_transform.dart';
 
-/// 모델 비행 추적의 카메라 변환: 순번마다 기준 좌표 > 그 순번 프레임 좌표 (원본: flightlib camera_transforms)
+/// 비행 추적(모델 경로 비행 상자·규칙 경로 점 추적)의 카메라 변환: 순번마다 기준 좌표 > 그 순번 프레임 좌표 (원본: flightlib camera_transforms)
 /// 1/4 축소 > 코너 LK·RANSAC 닮음 정합 사슬 (기준 뒤는 차례로, 앞은 모았다가 기준이 오면 거꾸로) > 원본 배율 변환
 class FlightFeatureRegistration {
   FlightFeatureRegistration(this.referenceSample);

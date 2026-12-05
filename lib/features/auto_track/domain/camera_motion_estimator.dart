@@ -65,13 +65,6 @@ class CameraMotionEstimator {
     return _previous = (far: far, ground: ground!);
   }
 
-  /// 먼 배경만 (지면 맞춤 생략: 하늘 위 비행 공 추적처럼 먼 배경 변환만 쓸 때)
-  PlaneTransform estimateFar(GrayFrame frame) {
-    final PlaneTransform far = _estimateFarLayer(frame);
-    _previous = (far: far, ground: _previous.ground);
-    return far;
-  }
-
   /// 전체 움직임 시작값 > 먼 배경 타일 맞춤 (급격한 배율 변화는 오정합: 시작값 유지)
   PlaneTransform _estimateFarLayer(GrayFrame frame) {
     final PlaneTransform coarse = _coarse(frame);
