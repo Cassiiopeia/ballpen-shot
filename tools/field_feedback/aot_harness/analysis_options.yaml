@@ -1,0 +1,4 @@
+# 재분석 하네스 원본: 실행 때 세션 커밋 lib 과 합쳐 따로 컴파일 (reanalysis.py) > 레포 analyze 대상 아님
+analyzer:
+  exclude:
+    - "**"
