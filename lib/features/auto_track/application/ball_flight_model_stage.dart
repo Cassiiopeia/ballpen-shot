@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_flight_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart';
@@ -7,6 +9,7 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker_sett
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_summary.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_chain_tail_trimmer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 
@@ -17,7 +20,7 @@ typedef BallFlightTrack = ({
 });
 
 /// 비행 모델 추적 (원본: m5_flight_e2e.extract_event + track_event, 가중치 fv3, 동결 설정 m12 τ0.15·놓침 8, 타일 256)
-/// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 화면 점
+/// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 끝 정리 > 화면 점
 abstract final class BallFlightModelStage {
   static const BallFlightTrackerSettings trackerSettings =
       BallFlightTrackerSettings.m5Frozen;
@@ -48,7 +51,7 @@ abstract final class BallFlightModelStage {
       box: box,
       referenceFrame: departureFrame + BallModelSettings.flightReferenceOffset,
     );
-    final List<FlightChainPoint> chain = await BallFlightTracker.track(
+    final List<FlightChainPoint> trackedChain = await BallFlightTracker.track(
       source,
       restX: referenceRest.x - box.left,
       restY: referenceRest.y - box.top,
@@ -56,6 +59,18 @@ abstract final class BallFlightModelStage {
       lastFrame: departureFrame + BallModelSettings.flightHorizonFrames,
       settings: trackerSettings,
     );
+    // 원본 추적기는 동결 이식이라 그대로 두고, 공을 놓친 뒤 끌려간 끝만 여기서 버림 (#226)
+    final List<FlightChainPoint> chain = FlightChainTailTrimmer.trim(
+      trackedChain,
+    );
+    if (chain.length < trackedChain.length) {
+      AppLogger.info(
+        autoTrackAnalyzeLogTag,
+        'flight chain : departure=$departureFrame'
+        ' tail trimmed ${trackedChain.length} -> ${chain.length}'
+        ' (unreachable from recent velocity)',
+      );
+    }
     return (
       screenPoints: <TimedScreenPoint>[
         for (final FlightChainPoint point in chain)
