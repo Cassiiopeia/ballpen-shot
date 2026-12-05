@@ -48,18 +48,41 @@ class FieldFeedbackLiveSender {
   bool _isOffline = false;
   Timer? _progressTimer;
 
-  /// 앱 시작: 지난번에 못 보낸 세션을 읽어 다시 보냄 + 진행 시계 시작
+  /// 앱 시작: 지난번에 못 보낸 세션을 읽어 다시 보냄(마감 없이 끊긴 세션은 취소로 마감) + 진행 시계 시작
   Future<void> start() async {
     _progressTimer ??= Timer.periodic(progressInterval, (_) => _onTick());
     try {
       for (final FieldFeedbackOutboxEntry entry
           in await _outboxStore.readAll()) {
-        _entriesByLocalId.putIfAbsent(entry.localSessionId, () => entry);
+        if (_entriesByLocalId.containsKey(entry.localSessionId)) continue;
+        _entriesByLocalId[entry.localSessionId] = entry;
+        _closeInterruptedEntry(entry);
       }
     } catch (error) {
       AppLogger.warning(_logTag, 'outbox read failed', error: error);
     }
     await flush();
+  }
+
+  /// 지난 실행에서 마감 사건 없이 끊긴 세션: 취소 사건(process_ended) 한 건을 붙여 다시 보냄
+  /// 강제 종료·시스템 종료는 앱이 마감을 못 보내므로 다음 실행에서 대신 마감
+  void _closeInterruptedEntry(FieldFeedbackOutboxEntry entry) {
+    const Set<String> terminalEventTypes = <String>{'finish', 'fail', 'cancel'};
+    int lastElapsedMilliseconds = 0;
+    for (final Map<String, Object?> event in entry.pendingEvents) {
+      if (terminalEventTypes.contains(event['type'])) return;
+      final Object? elapsed = event['t'];
+      if (elapsed is int && elapsed > lastElapsedMilliseconds) {
+        lastElapsedMilliseconds = elapsed;
+      }
+    }
+    entry.addEvent(<String, Object?>{
+      't': lastElapsedMilliseconds,
+      'type': 'cancel',
+      'outcome': 'abandoned',
+      'reason': 'process_ended',
+      'at': DateTime.now().toIso8601String(),
+    });
   }
 
   void dispose() {
@@ -211,7 +234,7 @@ class FieldFeedbackLiveSender {
     }
   }
 
-  /// 세션 1건 보내기: 서버 세션 생성(없으면) > 쌓인 사건 > 끝난 세션이면 목록·파일에서 뺌
+  /// 세션 1건 보내기: 서버 세션 생성(없으면) > 쌓인 사건 > 끝난 세션이면 목록·파일에서 빼고 진행 중이면 파일 갱신
   /// 실패하면 파일에 저장하고 false (다음 보내기에서 이어서)
   Future<bool> _flushEntry(FieldFeedbackOutboxEntry entry) async {
     try {
@@ -229,6 +252,9 @@ class FieldFeedbackLiveSender {
       if (_isClosed(entry)) {
         _entriesByLocalId.remove(entry.localSessionId);
         await _outboxStore.remove(entry.localSessionId);
+      } else {
+        // 진행 중 세션도 서버 세션 id 를 파일에 남김 (프로세스가 끊겨도 다음 실행에서 같은 세션을 마감)
+        await _saveQuietly(entry);
       }
       if (_isOffline) AppLogger.info(_logTag, 'reconnected > resent');
       _isOffline = false;
