@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
@@ -65,7 +66,7 @@ abstract final class CoarseScanStage {
       final Uint8List chunkReferencePixels = referencePixels;
       final CoarseChunkResult chunkResult = await run.timeStage(
         'coarseScan',
-        () => compute(
+        () => tracedCompute(
           CoarseChunkScanner.scan,
           CoarseChunkInput(
             frames: chunkFrames,
@@ -123,7 +124,7 @@ abstract final class CoarseScanStage {
     run.report(AutoTrackStage.confirmingImpact, coarseProgressEnd);
     final CoarseAnalysisResult coarseResult = await run.timeStage(
       'coarseFinish',
-      () => compute(
+      () => tracedCompute(
         CoarseAnalyzer.analyze,
         CoarseAnalysisInput(
           alignedFrames: coarseScan.alignedFrames,

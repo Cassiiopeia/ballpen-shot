@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
@@ -31,7 +31,7 @@ abstract final class SoundAnalysisStage {
         ? const <SoundTransient>[]
         : await run.timeStage(
             'soundAnalysis',
-            () => compute(_findImpactSounds, audio),
+            () => tracedCompute(_findImpactSounds, audio),
           );
     final List<SoundTransient> soundTransients = <SoundTransient>[
       for (final SoundTransient transient in impactSounds)

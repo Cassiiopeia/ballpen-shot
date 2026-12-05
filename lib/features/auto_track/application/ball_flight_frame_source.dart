@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
@@ -163,7 +164,7 @@ class BallFlightFrameSource implements FlightPeakSource {
         math.min(position + planAheadFrames, frames.length),
       ),
     );
-    return compute(_registerAndWarp, (
+    return tracedCompute(_registerAndWarp, (
       registration: _registration,
       frames: chunk,
       sources: await reader.readColorFrames(chunk, _readArea),

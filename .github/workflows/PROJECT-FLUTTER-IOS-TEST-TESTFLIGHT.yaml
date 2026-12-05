@@ -955,16 +955,27 @@ jobs:
         env:
           # xcode-select alone does not propagate to subprocesses, so set it explicitly
           DEVELOPER_DIR: ${{ env.XCODE_DEVELOPER_DIR }}
+          # 현장 피드백 서버 주소·토큰 (#184, 테스트 빌드에만 주입, 값은 로그에 찍지 않음)
+          FIELD_FEEDBACK_URL: ${{ secrets.FIELD_FEEDBACK_URL }}
+          FIELD_FEEDBACK_TOKEN: ${{ secrets.FIELD_FEEDBACK_TOKEN }}
         run: |
           set -o pipefail   # pass build failures through even after tee
           BUILD_FLAGS="${{ needs.prepare-test-build.outputs.build_flags }}"
           echo "📦 Flutter build... ${BUILD_FLAGS:+(flags: $BUILD_FLAGS)}"
+          # 현장 피드백 define (#184): 두 값이 모두 있을 때만, 값은 출력하지 않음
+          FIELD_FEEDBACK_DEFINES=(--dart-define=APP_COMMIT_SHA="$(git rev-parse --short HEAD)")
+          if [ -n "$FIELD_FEEDBACK_URL" ] && [ -n "$FIELD_FEEDBACK_TOKEN" ]; then
+            FIELD_FEEDBACK_DEFINES+=(--dart-define=FIELD_FEEDBACK_URL="$FIELD_FEEDBACK_URL" --dart-define=FIELD_FEEDBACK_TOKEN="$FIELD_FEEDBACK_TOKEN")
+            echo "🛰️ field feedback defines: set"
+          else
+            echo "::warning::FIELD_FEEDBACK_URL/TOKEN secrets missing > field feedback off in this test build"
+          fi
           # Build number 1 is a placeholder. archive-upload decides the final number at archive time and injects it.
           # shellcheck disable=SC2086  # flags must split on spaces
           flutter build ios --release --no-codesign \
             --build-name="${{ needs.prepare-test-build.outputs.version }}" \
             --build-number=1 \
-            $BUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/flutter-ios-build.log"
+            $BUILD_FLAGS "${FIELD_FEEDBACK_DEFINES[@]}" 2>&1 | tee "$RUNNER_TEMP/flutter-ios-build.log"
 
       # On a missing SDK symbol error, suggest that Xcode may be stale (#758)
       - name: Diagnose iOS build failure

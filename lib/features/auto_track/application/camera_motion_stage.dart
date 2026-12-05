@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
@@ -177,7 +178,7 @@ abstract final class CameraMotionStage {
         source.readSceneFrames(chunkIndices, videoInfo),
         chunkTimeout,
       );
-      final CameraMotionChunkOutput output = await compute(
+      final CameraMotionChunkOutput output = await tracedCompute(
         CameraMotionChunk.estimate,
         CameraMotionChunkInput(
           reference: reference,

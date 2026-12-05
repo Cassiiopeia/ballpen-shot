@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
@@ -117,7 +117,7 @@ abstract final class FlightDescentReader {
       run.throwIfCancelled();
       if (frames.length != samples.length) break;
       dotsBySample.addAll(
-        await compute(_findChunkDots, (
+        await tracedCompute(_findChunkDots, (
           firstSample: start,
           lastSample: end,
           firstReadSample: firstRead,

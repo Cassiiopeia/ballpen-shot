@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/address_window_registration.dart';
@@ -84,7 +84,7 @@ class AddressWindowPreparer {
           soundSeconds ?? frames.first / reader.videoInfo.framesPerSecond,
       frames: frames,
       allowed: allowed,
-      transforms: await compute(AddressWindowRegistration.register, (
+      transforms: await tracedCompute(AddressWindowRegistration.register, (
         motionFrames: await reader.readMotionFrames(frames),
         motionScale: BallModelReader.motionScale,
       )),

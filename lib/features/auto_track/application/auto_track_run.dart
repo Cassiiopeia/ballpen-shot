@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 
 // 자동 감지 분석 단계 공통 로그 접두사
 const String autoTrackAnalyzeLogTag = 'auto track analyze';
@@ -90,6 +91,15 @@ class AutoTrackRun {
   void _deliver(AutoTrackProgressEstimate estimate) {
     onProgress?.call(estimate.stage, estimate.fraction);
     onProgressEstimate?.call(estimate);
+    if (AnalysisTrace.isListening) {
+      AnalysisTrace.progress((
+        stageName: estimate.stage.name,
+        fraction: estimate.fraction,
+        remainingMilliseconds: estimate.remaining?.inMilliseconds,
+        completedUnits: estimate.completedUnits,
+        plannedUnits: estimate.plannedUnits,
+      ));
+    }
   }
 
   /// 읽기 하나를 기다림: 취소되면 즉시 중단, 시간 제한을 넘으면 실패
@@ -115,11 +125,13 @@ class AutoTrackRun {
   ) async {
     throwIfCancelled();
     final Stopwatch stageWatch = Stopwatch()..start();
+    AnalysisTrace.stageStarted(stageName);
     try {
       return await runStage();
     } finally {
       stageMilliseconds[stageName] =
           (stageMilliseconds[stageName] ?? 0) + stageWatch.elapsedMilliseconds;
+      AnalysisTrace.stageFinished(stageName, stageWatch.elapsedMilliseconds);
     }
   }
 }

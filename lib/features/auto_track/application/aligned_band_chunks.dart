@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/address_band_planner.dart';
@@ -96,7 +96,7 @@ class AlignedBandChunks {
           readArea,
         );
         aligning.add(
-          compute(_alignBand, (
+          tracedCompute(_alignBand, (
             sources: sources,
             transforms: transforms.sublist(start, end),
             band: band,

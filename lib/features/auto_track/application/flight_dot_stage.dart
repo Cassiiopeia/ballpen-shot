@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
@@ -93,7 +93,7 @@ abstract final class FlightDotStage {
         for (final int sample in samples) clock.toFrame(sample),
       ]);
       if (frames.length != samples.length) break;
-      scanner = await compute(_addChunk, (
+      scanner = await tracedCompute(_addChunk, (
         scanner,
         <FlightScanFrame>[
           for (final (int position, RegionFrame frame) in frames.indexed)

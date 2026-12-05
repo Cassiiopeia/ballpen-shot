@@ -1,11 +1,15 @@
 import Flutter
 import UIKit
+import os
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   // 앱 설정 열기 채널 (lib/core/permission/app_settings_opener.dart 와 같은 이름)
   private static let appSettingsChannelName = "kr.suhsaechan.ballpen_shot/app_settings"
   private static let openAppSettingsMethod = "openAppSettings"
+  // 기기 상태 읽기 채널 (#184 현장 디버깅, lib/core/config/native_channel_names.dart 와 같은 이름)
+  private static let deviceStatusChannelName = "kr.suhsaechan.ballpen_shot/device_status"
+  private static let readDeviceStatusMethod = "readDeviceStatus"
   // 앱 밖 분석 채널 (#152, 엔진과 함께 유지)
   private var analysisContinuationChannel: AnalysisContinuationChannel?
 
@@ -20,6 +24,7 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerAppSettingsChannel(with: engineBridge.pluginRegistry)
+    registerDeviceStatusChannel(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AnalysisContinuationChannel") {
       analysisContinuationChannel = AnalysisContinuationChannel(messenger: registrar.messenger())
     }
@@ -41,5 +46,44 @@ import UIKit
       }
       UIApplication.shared.open(settingsUrl) { _ in result(nil) }
     }
+  }
+
+  // 기기 상태 (테스트 빌드 현장 디버깅에서만 호출): 모델 식별자, 남은 메모리, 배터리, 발열 (읽지 못한 값은 뺌)
+  private func registerDeviceStatusChannel(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "DeviceStatusChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: AppDelegate.deviceStatusChannelName,
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == AppDelegate.readDeviceStatusMethod else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(AppDelegate.readDeviceStatus())
+    }
+  }
+
+  // 발열 상태: 0 보통, 1 약간, 2 심함, 3 위험 (ProcessInfo.ThermalState)
+  private static func readDeviceStatus() -> [String: Any] {
+    var systemInfo = utsname()
+    uname(&systemInfo)
+    let model = withUnsafePointer(to: &systemInfo.machine) {
+      $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+    }
+    var status: [String: Any] = [
+      "model": model,
+      "thermalState": ProcessInfo.processInfo.thermalState.rawValue,
+      "isLowPowerMode": ProcessInfo.processInfo.isLowPowerModeEnabled,
+      "freeMemoryMb": os_proc_available_memory() / (1024 * 1024),
+    ]
+    let device = UIDevice.current
+    let wasMonitoring = device.isBatteryMonitoringEnabled
+    device.isBatteryMonitoringEnabled = true
+    if device.batteryLevel >= 0 {
+      status["batteryPercent"] = Int((device.batteryLevel * 100).rounded())
+    }
+    device.isBatteryMonitoringEnabled = wasMonitoring
+    return status
   }
 }

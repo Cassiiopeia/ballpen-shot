@@ -24,6 +24,7 @@ class EditorScreenLayout extends StatefulWidget {
     this.onDonePressed,
     this.onExportPressed,
     this.isSavingShot = false,
+    this.testBuildAction,
   });
 
   final EditorPlayback playback;
@@ -35,6 +36,8 @@ class EditorScreenLayout extends StatefulWidget {
   // null: 영상 저장 불가 (웹, 영상 파일 경로 없음) > 영상 저장 버튼 숨김
   final VoidCallback? onExportPressed;
   final bool isSavingShot;
+  // 위 줄 테스트 빌드 전용 버튼 (정식 빌드는 null)
+  final Widget? testBuildAction;
 
   @override
   State<EditorScreenLayout> createState() => _EditorScreenLayoutState();
@@ -120,6 +123,7 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
             onResetZoomPressed: _onResetZoomPressed,
             onDonePressed: widget.onDonePressed,
             isSavingShot: widget.isSavingShot,
+            testBuildAction: widget.testBuildAction,
           ),
         ),
         Positioned(
