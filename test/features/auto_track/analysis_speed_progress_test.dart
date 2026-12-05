@@ -88,6 +88,27 @@ void main() {
         Duration.zero,
       );
     },
+    '작업 구간이 앞 단계보다 느리면 남은 시간은 구간 실측 속도 기준 (#211 기기 비행 단계)': () async {
+      // 앞 단계 40초에 0.42, 비행 구간 0.42~0.95 를 작업 280개 x 0.6초
+      int nowMilliseconds = 40000;
+      final AutoTrackProgressMeter meter = AutoTrackProgressMeter(
+        elapsedMilliseconds: () => nowMilliseconds,
+      );
+      meter.accept(AutoTrackStage.findingBall, 0.42);
+      meter.beginWork(
+        AutoTrackStage.buildingTrajectory,
+        start: 0.42,
+        end: 0.95,
+        plannedUnits: 280,
+      );
+      AutoTrackProgressEstimate? estimate;
+      for (int unit = 1; unit <= 30; unit++) {
+        nowMilliseconds += 600;
+        estimate = meter.completeWork(1);
+      }
+      // 구간 남은 250개 x 0.6초 = 150초 (전체 평균 속도 외삽이면 약 62초)
+      expect(estimate!.remaining!.inMilliseconds, closeTo(150000, 15000));
+    },
     '변화 감지 게이트: 허용 위치에서 같은 입력은 재사용, 바뀐 입력·비허용 위치는 추론': () async {
       int predictions = 0;
       final ModelInputChangeGate gate = ModelInputChangeGate();
