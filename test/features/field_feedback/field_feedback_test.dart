@@ -8,6 +8,8 @@ import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_bundle_builder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_live_sender.dart';
+import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/table_test_runner.dart';
@@ -230,5 +232,58 @@ void main() {
         hasLength(withoutTrace.confirmedShots.length),
       );
     },
+    '상한 실패 알림은 fail 사건(사유·시도 횟수)을 보내고, 묶음 debug.json 에 샷 분석 기록·직전 프로세스가 들어감':
+        () async {
+          final FakeFieldFeedbackServer server = FakeFieldFeedbackServer();
+          final FieldFeedbackLiveSender sender = _createSender(
+            FieldDebugRecorder(),
+            server,
+            MemoryFieldFeedbackOutboxStore(),
+          );
+          sender.reportRetryExhausted(
+            videoPath: '/videos/swing.mp4',
+            attemptCount: 3,
+            failureReasonName: 'incompleteOperation',
+          );
+          await sender.flush();
+          final Map<String, Object?> failEvent = server.receivedEvents
+              .singleWhere(
+                (Map<String, Object?> event) => event['type'] == 'fail',
+              );
+          expect(failEvent['reason'], 'incompleteOperation');
+          expect(failEvent['attemptCount'], 3);
+
+          final Map<String, Object?> debugJson =
+              jsonDecode(
+                    utf8.decode(
+                      FieldFeedbackBundleBuilder.buildDebugJsonBytes(
+                        session: null,
+                        editorResult: null,
+                        createdAt: DateTime(2026),
+                        shotAnalysis: ShotAnalysis(
+                          status: ShotAnalysisStatus.failed,
+                          attemptCount: 3,
+                          completedAt: DateTime(2026, 12, 5),
+                          failureReasonName: 'incompleteOperation',
+                        ),
+                        previousProcess: const PreviousProcessExit(
+                          reason: PreviousProcessExitReason.packageUpdated,
+                          rawReasonCode: 16,
+                        ).toJson(),
+                      ),
+                    ),
+                  )
+                  as Map<String, Object?>;
+          final Map<String, Object?> shotAnalysis =
+              debugJson['shotAnalysis']! as Map<String, Object?>;
+          expect(shotAnalysis['status'], 'failed');
+          expect(shotAnalysis['attemptCount'], 3);
+          expect(shotAnalysis['failureReason'], 'incompleteOperation');
+          expect(
+            (debugJson['previousProcess']!
+                as Map<String, Object?>)['exitReason'],
+            'packageUpdated',
+          );
+        },
   });
 }

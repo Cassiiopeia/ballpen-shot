@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/home/application/orphaned_analysis_resumer.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
@@ -39,6 +40,12 @@ class BackgroundAnalysisCoordinator {
   final Ref _ref;
   // 샷 기록을 바꾼 뒤 대기열에 넣기 전인 요청 수 (그 사이 보관함 변화로 같은 샷을 두 번 넣지 않게)
   int _requestsInFlightCount = 0;
+
+  late final OrphanedAnalysisResumer _orphanedResumer = OrphanedAnalysisResumer(
+    _ref,
+    enqueueShot: _enqueueShot,
+    hasRequestInFlight: () => _requestsInFlightCount > 0,
+  );
 
   AnalysisQueueNotifier get _queue => _ref.read(analysisQueueProvider.notifier);
 
@@ -283,7 +290,7 @@ class BackgroundAnalysisCoordinator {
   /// 보관함 변화: 대기열에 없는 끝나지 않은 분석 재예약 > 삭제된 샷의 작업 정리
   void _onLibraryChanged(ShotLibraryState? library) {
     if (library == null) return;
-    if (_requestsInFlightCount == 0) _resumeOrphanedPendingShots(library);
+    if (_requestsInFlightCount == 0) unawaited(_orphanedResumer.resume());
     final Set<String> deletedShotIds = <String>{
       for (final AnalysisJob job in _ref.read(analysisQueueProvider))
         if (job.shotId case final String shotId
@@ -314,42 +321,5 @@ class BackgroundAnalysisCoordinator {
         _enqueueShot(shot!);
       }
     }
-  }
-
-  /// 대기열에 작업이 없는데 분석이 끝나지 않은 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷):
-  /// 시도 상한 전이면 오래된 샷부터 다시 대기열에, 상한이면 실패로 기록. 삭제 대기 중인 샷은 건너뜀
-  void _resumeOrphanedPendingShots(ShotLibraryState library) {
-    final Set<String> queuedShotIds = <String>{
-      for (final AnalysisJob job in _ref.read(analysisQueueProvider))
-        ?job.shotId,
-    };
-    final Set<String> hiddenShotIds = _ref
-        .read(shotDeletionProvider)
-        .hiddenShotIds;
-    int resumedCount = 0;
-    int exhaustedCount = 0;
-    for (final Shot shot in library.shots.reversed) {
-      final ShotAnalysis? analysis = shot.analysis;
-      if (analysis == null ||
-          analysis.status != ShotAnalysisStatus.pending ||
-          queuedShotIds.contains(shot.id) ||
-          hiddenShotIds.contains(shot.id)) {
-        continue;
-      }
-      if (analysis.canRetry) {
-        resumedCount++;
-        _enqueueShot(shot);
-      } else {
-        exhaustedCount++;
-        unawaited(
-          _recorder.recordFailed(shot.id, FailureReason.incompleteOperation),
-        );
-      }
-    }
-    if (resumedCount + exhaustedCount == 0) return;
-    AppLogger.info(
-      _logTag,
-      'resumed : requeued=$resumedCount exhausted=$exhaustedCount',
-    );
   }
 }

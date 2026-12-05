@@ -104,6 +104,42 @@ class FieldFeedbackLiveSender {
       _recorder.findRecentSession(videoPath) ??
       _feedbackOnlySessionByVideoPath[videoPath];
 
+  /// 재시도 상한으로 실패 처리된 샷: 새 세션에 start > note > fail 사건을 보냄 (분석이 아예 돌지 못한 실패를 서버에 남김)
+  void reportRetryExhausted({
+    required String videoPath,
+    required int attemptCount,
+    required String failureReasonName,
+  }) {
+    final DateTime now = DateTime.now();
+    final FieldDebugSession session = FieldDebugSession(
+      localSessionId: 'retry-exhausted-${now.millisecondsSinceEpoch}',
+      videoPath: videoPath,
+      modeName: 'unknown',
+      startedAt: now,
+    );
+    final String errorText =
+        '$failureReasonName : retry exhausted after $attemptCount attempts';
+    final FieldFeedbackOutboxEntry entry = _entryOf(session);
+    for (final Map<String, Object?> event in <Map<String, Object?>>[
+      session.addEvent('start'),
+      session.addEvent('note', <String, Object?>{'line': errorText}),
+      session.addEvent('fail', <String, Object?>{
+        'outcome': 'failed',
+        'error': errorText,
+        'reason': failureReasonName,
+        'attemptCount': attemptCount,
+      }),
+    ]) {
+      entry.addEvent(<String, Object?>{
+        ...event,
+        'at': session.toDeviceTime(event['t'] as int),
+      });
+    }
+    session.finish(outcome: 'failed', error: errorText);
+    _preparingByLocalId[session.localSessionId] = _prepare(session);
+    unawaited(flush());
+  }
+
   void _onLiveEvent(
     FieldDebugSession session,
     Map<String, Object?> liveEvent, {

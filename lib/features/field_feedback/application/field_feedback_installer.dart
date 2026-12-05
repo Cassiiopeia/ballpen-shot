@@ -8,9 +8,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
+import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
+import 'package:ballpen_shot/features/field_feedback/application/app_log_persister.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_live_sender.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_providers.dart';
+import 'package:ballpen_shot/features/field_feedback/application/previous_process_report.dart';
+import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
+import 'package:ballpen_shot/features/field_feedback/data/app_log_file_store.dart';
 import 'package:ballpen_shot/features/field_feedback/data/file_field_feedback_outbox_store.dart';
 import 'package:ballpen_shot/features/field_feedback/data/http_field_feedback_server.dart';
 import 'package:ballpen_shot/features/field_feedback/data/platform_field_feedback_meta_reader.dart';
@@ -23,7 +28,7 @@ typedef FieldFeedbackConfig = ({
   String flavorName,
 });
 
-/// 현장 피드백 조립 (테스트 빌드에서 main 이 한 번 부름): 기록기를 분석 계측에 연결 > 앱 상태 전환 기록 > 못 보낸 세션 다시 보내기
+/// 현장 피드백 조립 (테스트 빌드에서 main 이 한 번 부름): 기록기를 분석 계측에 연결 > 앱 상태 전환 기록 > 앱 로그 파일 저장·직전 프로세스 보고 > 못 보낸 세션 다시 보내기
 /// > provider 교체 목록 (분석 소스를 만들 때 세션 시작, 피드백 시트가 쓸 전송기·서버)
 List<Override> installFieldFeedback(FieldFeedbackConfig config) {
   final FieldDebugRecorder recorder = FieldDebugRecorder();
@@ -43,13 +48,32 @@ List<Override> installFieldFeedback(FieldFeedbackConfig config) {
     ),
   );
   AnalysisTrace.listener = recorder;
+  final AppLogFileStore appLogStore = AppLogFileStore(
+    resolveSupportDirectory: getApplicationSupportDirectory,
+  );
+  final AppLogPersister appLogPersister = AppLogPersister(appLogStore);
+  final PreviousProcessReport previousProcessReport = PreviousProcessReport(
+    exitReader: const PlatformPreviousProcessExitReader(),
+    logStore: appLogStore,
+  );
   // 앱 수명 동안 유지 (해제하지 않음)
   AppLifecycleListener(
-    onStateChange: (AppLifecycleState state) =>
-        recorder.recordLifecycle(state.name),
+    onStateChange: (AppLifecycleState state) {
+      recorder.recordLifecycle(state.name);
+      // 백그라운드로 가면 곧 종료될 수 있어 바로 저장
+      if (state != AppLifecycleState.resumed) {
+        unawaited(appLogPersister.flushNow());
+      }
+    },
   );
   unawaited(sender.start());
+  // 직전 로그를 넘겨받은 뒤에 지금 로그 저장 시작 (덮어쓰기 전에)
+  unawaited(previousProcessReport.load().whenComplete(appLogPersister.start));
   return <Override>[
+    previousProcessReportProvider.overrideWithValue(previousProcessReport),
+    retryExhaustedCallbackProvider.overrideWithValue(
+      sender.reportRetryExhausted,
+    ),
     fieldFeedbackServicesProvider.overrideWithValue((
       sender: sender,
       server: server,
