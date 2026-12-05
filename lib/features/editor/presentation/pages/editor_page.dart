@@ -56,7 +56,32 @@ class _EditorPageState extends ConsumerState<EditorPage>
       controller: widget.controller,
       tickerProvider: this,
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startAutoTrack());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startAutoTrack();
+      _loadVideoFramesPerSecond();
+    });
+  }
+
+  /// 영상 메타데이터 프레임률 > 프레임 이동·번호·표시 단위 (못 읽으면 기본값 유지)
+  Future<void> _loadVideoFramesPerSecond() async {
+    final String? videoPath = ref.read(editorSessionProvider).analysisVideoPath;
+    if (videoPath == null) return;
+    try {
+      final ExportSourceVideoInfo videoInfo = await ref
+          .read(exportSourceVideoReaderProvider)
+          .read(videoPath);
+      if (!mounted) return;
+      setState(
+        () => _playback.useVideoFramesPerSecond(videoInfo.framesPerSecond),
+      );
+    } catch (error) {
+      AppLogger.warning(
+        'editor playback',
+        'frame rate read failed > fallback fps : '
+            'reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+    }
   }
 
   /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)

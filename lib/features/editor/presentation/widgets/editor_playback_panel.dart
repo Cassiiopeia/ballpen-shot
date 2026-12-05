@@ -74,7 +74,7 @@ class EditorPlaybackPanel extends ConsumerWidget {
       builder: (BuildContext context, Duration position, _) {
         return BsTimelineRuler(
           frameIndex: playback.toFrameIndex(position),
-          framesPerSecond: EditorPlayback.framesPerSecond,
+          framesPerSecond: playback.displayFramesPerSecond,
           totalFrameCount: playback.totalFrameCount,
           onFrameChanged: playback.seekToFrame,
           emphasisFrames: _toFrames(markers.flightTimes),

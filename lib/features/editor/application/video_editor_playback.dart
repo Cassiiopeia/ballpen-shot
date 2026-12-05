@@ -5,7 +5,7 @@ import 'package:video_player/video_player.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/playback_clock.dart';
 
-/// 영상 컨트롤러 기반 재생 조작: 시계 보간, 재생 상태 알림, 탐색, 배속
+/// 영상 컨트롤러 기반 재생 조작: 시계 보간, 재생 상태 알림, 탐색, 배속, 영상 fps 반영
 /// 컨트롤러 소유권 없음 (시계와 리스너만 정리)
 class VideoEditorPlayback extends EditorPlayback {
   VideoEditorPlayback({
@@ -23,6 +23,15 @@ class VideoEditorPlayback extends EditorPlayback {
   final VideoPlayerController _controller;
   final PlaybackClock _clock;
   final ValueNotifier<bool> _isPlaying;
+  double _videoFramesPerSecond = EditorPlayback.fallbackFramesPerSecond;
+
+  @override
+  double get videoFramesPerSecond => _videoFramesPerSecond;
+
+  /// 영상 메타데이터 프레임률 반영 (0 이하는 모르는 값이라 기본값 유지)
+  void useVideoFramesPerSecond(double framesPerSecond) {
+    if (framesPerSecond > 0) _videoFramesPerSecond = framesPerSecond;
+  }
 
   @override
   ValueListenable<Duration> get position => _clock;
