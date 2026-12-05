@@ -1,0 +1,18 @@
+{
+  "description": "현장 피드백 서버 요청 검증 계약 (단일 원본): 서버 시험(tests/test_contract.py)이 app/main.py·settings.py 와 같은지, 앱 시험의 가짜 서버가 이 값으로 같은 검증을 하는지 단언",
+  "errorResponseKeys": ["error", "detail"],
+  "createSession": {
+    "objectFields": ["device", "app", "video_meta"],
+    "acceptedModes": ["quickest", "fast", "best"],
+    "maximumRequestBytes": 65536
+  },
+  "postEvents": {
+    "maximumRequestBytes": 1048576,
+    "maximumLinesPerRequest": 1000
+  },
+  "uploadBundle": {
+    "maximumVideoBytes": 314572800,
+    "maximumDebugBytes": 20971520,
+    "maximumNoteBytes": 1048576
+  }
+}
