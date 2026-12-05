@@ -76,6 +76,9 @@ class FieldDebugRecorder implements AnalysisTraceListener {
     return session;
   }
 
+  /// 가장 최근에 시작한 세션 (영상 무관, 없으면 null)
+  FieldDebugSession? get latestSession => _recentSessions.lastOrNull;
+
   /// 같은 영상의 최근 세션 (없으면 null)
   FieldDebugSession? findRecentSession(String videoPath) {
     for (final FieldDebugSession session in _recentSessions.reversed) {

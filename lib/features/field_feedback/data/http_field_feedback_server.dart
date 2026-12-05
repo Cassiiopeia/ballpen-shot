@@ -23,6 +23,8 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
   static const Duration bundleTimeout = Duration(minutes: 20);
   // 영상 파트를 나눠 보내는 크기 (진행률 갱신 단위, 256KB)
   static const int videoChunkBytes = 256 * 1024;
+  // 거절 사유로 남기는 서버 오류 글자 최대 길이
+  static const int maximumServerReasonLength = 120;
 
   final Uri _baseUri;
   final String _token;
@@ -33,6 +35,7 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
   Future<String> createSession(Map<String, Object?> sessionStart) async {
     final Map<String, Object?> response = await _sendJson(
       '/v1/sessions',
+      FieldFeedbackEndpoint.createSession,
       utf8.encode(jsonEncode(sessionStart)),
       contentType: ContentType.json,
     );
@@ -52,6 +55,7 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
     final String ndjson = events.map(jsonEncode).join('\n');
     await _sendJson(
       '/v1/sessions/$sessionId/events',
+      FieldFeedbackEndpoint.postEvents,
       utf8.encode('$ndjson\n'),
       contentType: ContentType('application', 'x-ndjson', charset: 'utf-8'),
     );
@@ -111,7 +115,7 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
     addCounted(jsonParts);
     final Map<String, Object?> response = await _readJson(
       await request.close().timeout(bundleTimeout),
-      '/bundle',
+      FieldFeedbackEndpoint.uploadBundle,
     );
     final Object? issueUrl = response['issue_url'];
     final Object? issueStatus = response['issue_status'];
@@ -124,6 +128,7 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
   /// 작은 요청 1건: 본문 보내고 JSON 응답 읽기 (2xx 아니면 거절 예외)
   Future<Map<String, Object?>> _sendJson(
     String path,
+    FieldFeedbackEndpoint endpoint,
     List<int> body, {
     required ContentType contentType,
   }) async {
@@ -137,22 +142,46 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
     final HttpClientResponse response = await request.close().timeout(
       smallRequestTimeout,
     );
-    return _readJson(response, path).timeout(smallRequestTimeout);
+    return _readJson(response, endpoint).timeout(smallRequestTimeout);
   }
 
+  /// 응답 읽기: 2xx 면 JSON, 아니면 서버 오류 응답(error·detail)을 담은 거절 예외
   Future<Map<String, Object?>> _readJson(
     HttpClientResponse response,
-    String path,
+    FieldFeedbackEndpoint endpoint,
   ) async {
     final String body = await utf8.decodeStream(response);
+    final Map<String, Object?> decoded = _decodeObjectOrEmpty(body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw FieldFeedbackRejectedException(response.statusCode, path);
+      throw FieldFeedbackRejectedException(
+        response.statusCode,
+        endpoint,
+        errorCode: _shortTextOf(decoded['error']),
+        detail: _shortTextOf(decoded['detail']),
+      );
     }
+    return decoded;
+  }
+
+  // 본문 > JSON 객체 (비었거나 객체가 아니거나 깨졌으면 빈 값: 프록시 오류 페이지 등)
+  static Map<String, Object?> _decodeObjectOrEmpty(String body) {
     if (body.trim().isEmpty) return const <String, Object?>{};
-    final Object? decoded = jsonDecode(body);
-    return decoded is Map<String, Object?>
-        ? decoded
-        : const <String, Object?>{};
+    try {
+      final Object? decoded = jsonDecode(body);
+      return decoded is Map<String, Object?>
+          ? decoded
+          : const <String, Object?>{};
+    } on FormatException {
+      return const <String, Object?>{};
+    }
+  }
+
+  // 서버 오류 글자 (문자열만, 최대 길이까지)
+  static String? _shortTextOf(Object? serverText) {
+    if (serverText is! String) return null;
+    return serverText.length <= maximumServerReasonLength
+        ? serverText
+        : serverText.substring(0, maximumServerReasonLength);
   }
 
   void _authorize(HttpClientRequest request) =>

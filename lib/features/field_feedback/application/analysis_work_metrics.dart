@@ -92,7 +92,15 @@ class AnalysisWorkMetrics {
     return requestedCount == 0 ? null : hitCount / requestedCount;
   }
 
+  /// 프레임 읽기 기록이 하나라도 있는지 (네이티브·순차 읽기, 순차 디코더 프레임·대체 횟수)
+  bool get hasFrameReadRecord =>
+      _totalsByWork.containsKey(nativeFrameReadWorkName) ||
+      _totalsByWork.containsKey(sequentialFrameReadWorkName) ||
+      _counts.containsKey(sequentialDecodedFrameCounterName) ||
+      _counts.containsKey(sequentialFallbackCounterName);
+
   /// 프레임 읽기 경로 요약 (#197): 순차 디코더 사용 여부, 경로별 프레임당 ms, 대체 횟수
+  /// isSequentialDecoderUsed: true 사용, false 썸네일 경로만, null 미기록 (프레임 읽기 기록 없음)
   Map<String, Object?> get frameReaderSummary {
     double? millisecondsPerFrameOf(String workName) {
       final _WorkTotals? totals = _totalsByWork[workName];
@@ -103,8 +111,9 @@ class AnalysisWorkMetrics {
     }
 
     return <String, Object?>{
-      'isSequentialDecoderUsed':
-          (_counts[sequentialDecodedFrameCounterName] ?? 0) > 0,
+      'isSequentialDecoderUsed': hasFrameReadRecord
+          ? (_counts[sequentialDecodedFrameCounterName] ?? 0) > 0
+          : null,
       'sequentialMsPerFrame': millisecondsPerFrameOf(
         sequentialFrameReadWorkName,
       ),
