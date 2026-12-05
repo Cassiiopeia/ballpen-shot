@@ -45,6 +45,8 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
       TrajectoryPainter(
         curve: flight.curve,
         cameraMotion: flight.cameraMotion,
+        virtualSpans: flight.virtualSpans,
+        visibleUntil: flight.visibleUntil,
         style: style,
         readPosition: () => sampleTime,
         isFullPathVisible: isFullPathVisible,

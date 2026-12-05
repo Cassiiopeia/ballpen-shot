@@ -136,6 +136,8 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                     painter: TrajectoryPainter(
                       curve: flight.curve,
                       cameraMotion: flight.cameraMotion,
+                      virtualSpans: flight.virtualSpans,
+                      visibleUntil: flight.visibleUntil,
                       style: style,
                       readPosition: () =>
                           _stylePreview.drawTimeOf(flight, _drawClock.value),

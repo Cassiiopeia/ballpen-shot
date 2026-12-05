@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/table_test_runner.dart';
@@ -54,6 +55,30 @@ void main() {
         BallFlight.fromJson(_roundTripJson(flight.toJson()))!.isObservedTrack,
         isFalse,
       );
+    },
+    '가상 구간·숨김 시각(#177)은 왕복, 키가 없는 이전 저장본은 빈 구간·끝까지 보임': () {
+      final BallFlight bridgedFlight = BallFlight(
+        points: testTrajectoryPoints,
+        impactTime: const Duration(seconds: 2),
+        isObservedTrack: true,
+        virtualSpans: const <TrajectoryVirtualSpan>[
+          TrajectoryVirtualSpan(
+            start: Duration(milliseconds: 2200),
+            end: Duration(milliseconds: 3800),
+          ),
+        ],
+        visibleUntil: const Duration(milliseconds: 4500),
+      );
+      expect(
+        BallFlight.fromJson(_roundTripJson(bridgedFlight.toJson())),
+        bridgedFlight,
+      );
+      final BallFlight legacy = BallFlight.fromJson(
+        _roundTripJson(flight.toJson()),
+      )!;
+      expect(legacy.virtualSpans, isEmpty);
+      expect(legacy.visibleUntil, isNull);
+      expect(flight.toJson().containsKey('virtualSpans'), isFalse);
     },
     '왕복하면 같은 점': () {
       const TrajectoryPoint point = TrajectoryPoint(

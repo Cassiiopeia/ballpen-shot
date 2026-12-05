@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 타구 하나의 궤적: 시간순 점 목록과 임팩트 시각. 한 영상에 여러 개 있을 수 있음
 /// 카메라 움직임이 있으면 점은 그 기준 프레임 좌표, 없으면 화면 좌표 (#135)
@@ -16,7 +17,10 @@ class BallFlight {
     this.isPathFollowing = false,
     this.isObservedTrack = false,
     this.cameraMotion,
-  }) : points = List<TrajectoryPoint>.unmodifiable(
+    List<TrajectoryVirtualSpan> virtualSpans = const <TrajectoryVirtualSpan>[],
+    this.visibleUntil,
+  }) : virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
+       points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
            (TrajectoryPoint first, TrajectoryPoint second) =>
                first.time.compareTo(second.time),
@@ -29,6 +33,8 @@ class BallFlight {
   static const String _isPathFollowingKey = 'isPathFollowing';
   static const String _isObservedTrackKey = 'isObservedTrack';
   static const String _cameraMotionKey = 'cameraMotion';
+  static const String _virtualSpansKey = 'virtualSpans';
+  static const String _visibleUntilKey = 'visibleUntilMicroseconds';
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -44,6 +50,23 @@ class BallFlight {
 
   /// 카메라 움직임 (null: 고정 카메라·분석 전·정합 실패 = 화면 고정)
   final CameraMotionTrack? cameraMotion;
+
+  /// 추정으로 이은 가상 구간 (#177, 옅게 그림, 없으면 빈 목록 = 전부 관측)
+  final List<TrajectoryVirtualSpan> virtualSpans;
+
+  /// 이 시각부터 선·임팩트 점을 숨김 (#177 장면 컷, null = 끝까지)
+  final Duration? visibleUntil;
+
+  /// 가상 구간 안쪽 점을 뺀 관측 점 (정확도 지표용)
+  List<TrajectoryPoint> get observedPoints => virtualSpans.isEmpty
+      ? points
+      : <TrajectoryPoint>[
+          for (final TrajectoryPoint point in points)
+            if (!virtualSpans.any(
+              (TrajectoryVirtualSpan span) => span.isStrictlyInside(point.time),
+            ))
+              point,
+        ];
 
   /// points로 만든 곡선 (처음 쓸 때 한 번 계산)
   /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 점은 전부 따라감
@@ -64,6 +87,8 @@ class BallFlight {
     isPathFollowing: isPathFollowing,
     isObservedTrack: isObservedTrack,
     cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
   );
 
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표
@@ -103,6 +128,12 @@ class BallFlight {
     if (isObservedTrack) _isObservedTrackKey: true,
     if (cameraMotion case final CameraMotionTrack motion)
       _cameraMotionKey: motion.toJson(),
+    if (virtualSpans.isNotEmpty)
+      _virtualSpansKey: <Object?>[
+        for (final TrajectoryVirtualSpan span in virtualSpans) span.toJson(),
+      ],
+    if (visibleUntil case final Duration until)
+      _visibleUntilKey: until.inMicroseconds,
     pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
@@ -113,6 +144,7 @@ class BallFlight {
     if (json is! Map) return null;
     final Object? pointValues = json[pointsKey];
     final Object? impactTimeValue = json[_impactTimeKey];
+    final Object? visibleUntilValue = json[_visibleUntilKey];
     return BallFlight(
       points: <TrajectoryPoint>[
         if (pointValues is List)
@@ -125,6 +157,10 @@ class BallFlight {
       isPathFollowing: json[_isPathFollowingKey] == true,
       isObservedTrack: json[_isObservedTrackKey] == true,
       cameraMotion: CameraMotionTrack.fromJson(json[_cameraMotionKey]),
+      virtualSpans: TrajectoryVirtualSpan.listFromJson(json[_virtualSpansKey]),
+      visibleUntil: visibleUntilValue is num && visibleUntilValue.isFinite
+          ? Duration(microseconds: visibleUntilValue.round())
+          : null,
     );
   }
 
@@ -136,6 +172,8 @@ class BallFlight {
           other.isPathFollowing == isPathFollowing &&
           other.isObservedTrack == isObservedTrack &&
           other.cameraMotion == cameraMotion &&
+          other.visibleUntil == visibleUntil &&
+          listEquals(other.virtualSpans, virtualSpans) &&
           listEquals(other.points, points);
 
   @override
@@ -144,6 +182,8 @@ class BallFlight {
     isPathFollowing,
     isObservedTrack,
     cameraMotion,
+    visibleUntil,
+    Object.hashAll(virtualSpans),
     Object.hashAll(points),
   );
 }
