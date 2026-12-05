@@ -16,11 +16,15 @@ import os
   private var videoFrameReaderChannel: VideoFrameReaderChannel?
   // 기기 메모리 예산 채널 (#223, 메모리 경고 관찰을 엔진과 함께 유지)
   private var memoryBudgetChannel: MemoryBudgetChannel?
+  // 직전 프로세스 종료 정보 채널 (#224)
+  private var processExitChannel: ProcessExitChannel?
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // 직전 실행 기록은 Dart 가 표식을 덮어쓰기 전에 읽음
+    ProcessExitRecorder.shared.captureLaunch()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -37,6 +41,9 @@ import os
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MemoryBudgetChannel") {
       memoryBudgetChannel = MemoryBudgetChannel(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ProcessExitChannel") {
+      processExitChannel = ProcessExitChannel(messenger: registrar.messenger())
     }
   }
 

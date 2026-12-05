@@ -1,5 +1,5 @@
 /// 직전 프로세스 종료 사유 분류: lowMemory 메모리 부족, crash 크래시·ANR, userRequested 사용자 종료,
-/// packageUpdated 앱 업데이트·설치, other 그 외, unknown 알 수 없음 (읽지 못함, Android 11 미만, iOS)
+/// packageUpdated 앱 업데이트·설치(iOS 는 앱 버전 바뀜), other 그 외, unknown 알 수 없음 (읽지 못함, Android 11 미만, iOS 그 외)
 enum PreviousProcessExitReason {
   lowMemory,
   crash,

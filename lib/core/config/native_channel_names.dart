@@ -1,5 +1,5 @@
 /// 네이티브 채널 이름 (Dart 쪽 단일 원본)
-/// 같은 이름: android MainActivity.kt·AnalysisContinuationChannel.kt·DeviceStatusChannel.kt·MemoryBudgetChannel.kt·ProcessExitChannel.kt·VideoFrameReaderChannel.kt, ios AppDelegate.swift·AnalysisContinuationChannel.swift·MemoryBudgetChannel.swift·VideoFrameReaderChannel.swift
+/// 같은 이름: android MainActivity.kt·AnalysisContinuationChannel.kt·DeviceStatusChannel.kt·MemoryBudgetChannel.kt·ProcessExitChannel.kt·VideoFrameReaderChannel.kt, ios AppDelegate.swift·AnalysisContinuationChannel.swift·MemoryBudgetChannel.swift·ProcessExitChannel.swift·VideoFrameReaderChannel.swift
 abstract final class NativeChannelNames {
   // 앱 밖 분석 이어 가기·알림 권한·완료 알림 (#152)
   static const String analysisContinuation =
@@ -8,7 +8,7 @@ abstract final class NativeChannelNames {
   static const String deviceStatus = 'kr.suhsaechan.ballpen_shot/device_status';
   // 기기 메모리 예산 읽기·메모리 경고 받기 (#223): 분석 속도 값 등급 선택, 정식 빌드도 호출
   static const String memoryBudget = 'kr.suhsaechan.ballpen_shot/memory_budget';
-  // 직전 프로세스 종료 사유 읽기 (#198, Android 11 이상): 재시도 횟수 판정에 쓰므로 정식 빌드도 호출
+  // 직전 프로세스 종료 사유 읽기 (#198 Android 11 이상, #224 iOS 앱 버전 비교): 재시도 횟수 판정에 쓰므로 정식 빌드도 호출
   static const String processExit = 'kr.suhsaechan.ballpen_shot/process_exit';
   // 영상 프레임 순차 읽기 (#197): 상주 디코더로 원시 화소 반환, 실패 시 앱이 썸네일 경로로 대체
   static const String videoFrameReader =
