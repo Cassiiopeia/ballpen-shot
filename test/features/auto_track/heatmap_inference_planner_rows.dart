@@ -46,9 +46,14 @@ TiledHeatmapCanvas _canvasOf(_PositionHeatmap heatmap) => TiledHeatmapCanvas(
   inferBox: heatmap.inferBox,
 );
 
-/// 상자 화소 수
-int _pixelsOf(HeatmapInferenceBox box) =>
-    (box.right - box.left) * (box.bottom - box.top);
+// 추론 상자 한 변 상한 (2 타일 + 여유 40px x 2 > 64 단위)
+const int _maximumBoxSide = 640;
+
+/// 상자가 640x640 이하
+void _expectBoxWithinLimit(int height, int width) {
+  expect(height, lessThanOrEqualTo(_maximumBoxSide));
+  expect(width, lessThanOrEqualTo(_maximumBoxSide));
+}
 
 /// 타일이 상자 안 + 여유 40px (영역 경계 쪽은 경계까지)
 void _expectTileInsideWithHalo(HeatmapInferenceBox box, (int, int) tile) {
@@ -63,14 +68,14 @@ void _expectTileInsideWithHalo(HeatmapInferenceBox box, (int, int) tile) {
   expect(box.right >= (tileRight + halo).clamp(0, _regionWidth), isTrue);
 }
 
-/// 추론 상자 상한 (#205): 상한 안은 1회 그대로, 넘으면 행 묶음으로 나누고 타일 값·봉우리는 같음
+/// 추론 상자 상한 (#205): 2x2 타일 묶음은 1회 그대로, 넘으면 2x2 묶음으로 나누고 타일 값·봉우리는 같음
 TestRows heatmapInferencePlannerRows() {
   const HeatmapInferencePlanner planner = HeatmapInferencePlanner(
     width: _regionWidth,
     height: _regionHeight,
   );
   return <String, Future<void> Function()>{
-    '추론 계획: 상한 안 타일 묶음은 상자 1개 (연장 단계 2x2 타일 그대로)': () async {
+    '추론 계획: 2x2 타일 묶음은 상자 1개 (연장 단계 그대로)': () async {
       final List<(int, int)> tiles = <(int, int)>[
         (3, 1),
         (3, 2),
@@ -82,22 +87,18 @@ TestRows heatmapInferencePlannerRows() {
       expect(plans.single.tiles, tiles);
       expect(plans.single.box, planner.boxOf(tiles));
     },
-    '추론 계획: 씨앗 상자 타일(6행 x 3열)은 상한 이하 상자 여러 개, 타일 빠짐·겹침 없음': () async {
+    '추론 계획: 씨앗 상자 타일(6행 x 3열)은 640x640 이하 상자 6개, 타일 빠짐·겹침 없음': () async {
       final List<(int, int)> tiles = <(int, int)>[
         for (int row = 1; row <= 6; row++)
           for (int column = 1; column <= 3; column++) (row, column),
       ];
-      expect(
-        _pixelsOf(planner.boxOf(tiles)),
-        greaterThan(HeatmapInferencePlanner.maximumInferencePixels),
-      );
       final List<HeatmapInferencePlan> plans = planner.plan(tiles);
-      expect(plans.length, greaterThan(1));
+      expect(plans, hasLength(6));
       final List<(int, int)> planned = <(int, int)>[];
       for (final HeatmapInferencePlan plan in plans) {
-        expect(
-          _pixelsOf(plan.box),
-          lessThanOrEqualTo(HeatmapInferencePlanner.maximumInferencePixels),
+        _expectBoxWithinLimit(
+          plan.box.bottom - plan.box.top,
+          plan.box.right - plan.box.left,
         );
         for (final (int, int) tile in plan.tiles) {
           _expectTileInsideWithHalo(plan.box, tile);
@@ -107,7 +108,7 @@ TestRows heatmapInferencePlannerRows() {
       expect(planned.toSet(), tiles.toSet());
       expect(planned, hasLength(tiles.length));
     },
-    '추론 계획: 한 행이 상한을 넘는 넓은 영역은 열 묶음으로': () async {
+    '추론 계획: 넓은 한 행은 열 2개씩 묶음': () async {
       const HeatmapInferencePlanner widePlanner = HeatmapInferencePlanner(
         width: 4096,
         height: 512,
@@ -116,11 +117,11 @@ TestRows heatmapInferencePlannerRows() {
         for (int column = 0; column < 16; column++) (0, column),
       ];
       final List<HeatmapInferencePlan> plans = widePlanner.plan(tiles);
-      expect(plans.length, greaterThan(1));
+      expect(plans, hasLength(8));
       for (final HeatmapInferencePlan plan in plans) {
-        expect(
-          _pixelsOf(plan.box),
-          lessThanOrEqualTo(HeatmapInferencePlanner.maximumInferencePixels),
+        _expectBoxWithinLimit(
+          plan.box.bottom - plan.box.top,
+          plan.box.right - plan.box.left,
         );
       }
       expect(<(int, int)>[for (final plan in plans) ...plan.tiles], tiles);
@@ -152,10 +153,7 @@ TestRows heatmapInferencePlannerRows() {
       );
       expect(splitHeatmap.requestedBoxes.length, greaterThan(1));
       for (final (int, int, int, int) box in splitHeatmap.requestedBoxes) {
-        expect(
-          box.$3 * box.$4,
-          lessThanOrEqualTo(HeatmapInferencePlanner.maximumInferencePixels),
-        );
+        _expectBoxWithinLimit(box.$3, box.$4);
       }
       expect(splitPeaks, isNotEmpty);
       expect(
