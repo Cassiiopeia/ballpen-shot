@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
+import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 import 'package:flutter_riverpod/misc.dart';
 
 import '../auto_track/synthetic_swing_source.dart';
@@ -56,17 +58,23 @@ class QueueFakeAutoTrackService extends AutoTrackService {
       _pendingResults[analyzeIndex].completeError(error);
 }
 
-List<Override> createQueueOverrides(QueueFakeAutoTrackService service) =>
-    <Override>[
-      isAutoTrackSupportedProvider.overrideWithValue(true),
-      autoTrackServiceProvider.overrideWithValue(service),
-      swingSourcesFactoryProvider.overrideWithValue((String videoPath) {
-        final SyntheticSwingSource source = SyntheticSwingSource(
-          const SyntheticSwingScene(),
-        );
-        return (
-          frameSource: source as SwingFrameSource,
-          audioSource: source as SwingAudioSource,
-        );
-      }),
-    ];
+/// 가짜 분석 공통 교체: 서비스·영상 소스·분석 중 표식 저장소 (표식은 앱 재시작 시험이 넘긴 저장소, 없으면 새 메모리)
+List<Override> createQueueOverrides(
+  QueueFakeAutoTrackService service, {
+  AppPreferenceStore? markerStore,
+}) => <Override>[
+  isAutoTrackSupportedProvider.overrideWithValue(true),
+  analyzingShotMarkerStoreProvider.overrideWithValue(
+    markerStore ?? MemoryAppPreferenceStore(),
+  ),
+  autoTrackServiceProvider.overrideWithValue(service),
+  swingSourcesFactoryProvider.overrideWithValue((String videoPath) {
+    final SyntheticSwingSource source = SyntheticSwingSource(
+      const SyntheticSwingScene(),
+    );
+    return (
+      frameSource: source as SwingFrameSource,
+      audioSource: source as SwingAudioSource,
+    );
+  }),
+];
