@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/scheduler.dart';
+
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 
@@ -17,15 +19,19 @@ import 'swing_region_source.dart';
 import 'swing_video_file_source.dart';
 
 /// 프레임 읽기를 네이티브 순차 디코더로 (#197): 정보·오디오·크기는 썸네일 소스 그대로, 프레임만 원시 화소로
-/// 순차 디코더가 실패하면 그 영상은 끝까지 썸네일 소스로 대체 (기능 그대로, 대체 사실은 분석 로그·계측에 남김)
+/// 네이티브 디코더 실패 (#218): 새 세션으로 같은 요청 1회 재시도 > 또 실패면 앞 화면일 때만 그 영상 끝까지 썸네일 대체
+/// 앱이 뒤에 있으면 돌아올 때까지만 썸네일 경로, 돌아온 뒤 다음 요청에서 디코더 재생성 (대체·재생성은 분석 로그·계측에 남김)
 class SequentialDecoderSwingSource implements SwingVideoFileSource {
   SequentialDecoderSwingSource({
     required this.thumbnailSource,
     required NativeSequentialFrameReader frameReader,
-  }) : _pixelStore = SequentialFramePixelStore(frameReader);
+    bool Function() isAppInForeground = _isAppLifecycleResumed,
+  }) : _pixelStore = SequentialFramePixelStore(frameReader),
+       _isAppInForeground = isAppInForeground;
 
-  // 계측 이름: 대체 횟수 (analysis_work_metrics.dart 와 같은 값)
+  // 계측 이름: 대체 횟수, 디코더 재생성 횟수 (analysis_work_metrics.dart 와 같은 값)
   static const String fallbackCounterName = 'sequentialDecoderFallback';
+  static const String recreateCounterName = 'sequentialDecoderRecreate';
   // 네이티브 호출 한 번에 묶는 프레임 수: 축소 회색, 원본 크기 (영역 RGB·장면 회색)
   static const int scaledBatchFrames = 30;
   static const int sourceBatchFrames = 12;
@@ -36,9 +42,18 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
 
   final SwingVideoFileSource thumbnailSource;
   final SequentialFramePixelStore _pixelStore;
+  final bool Function() _isAppInForeground;
   bool _isSequentialDecoderDisabled = false;
+  // 앱이 뒤에 있는 동안 디코더가 실패해 썸네일 경로로 읽는 중 (앞 화면 복귀 후 다음 요청에서 해제)
+  bool _isPausedWhileInBackground = false;
 
   bool get isSequentialDecoderDisabled => _isSequentialDecoderDisabled;
+
+  bool get isPausedWhileInBackground => _isPausedWhileInBackground;
+
+  // 예고·읽기를 썸네일 경로로 보낼지 (영구 대체 또는 백그라운드 일시 정지)
+  bool get _isThumbnailPathActive =>
+      _isSequentialDecoderDisabled || _isPausedWhileInBackground;
 
   @override
   Future<SwingVideoInfo> readVideoInfo() => thumbnailSource.readVideoInfo();
@@ -52,7 +67,7 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
 
   @override
   void planGrayFrames(List<int> frameIndices, SwingVideoInfo videoInfo) {
-    if (_isSequentialDecoderDisabled) {
+    if (_isThumbnailPathActive) {
       thumbnailSource.planGrayFrames(frameIndices, videoInfo);
       return;
     }
@@ -62,7 +77,7 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
   // 원본 크기 읽기는 영역을 읽을 때 정해져 예고를 묶지 않음 (순차 디코더는 앞으로만 디코드해 묶음 효과 작음)
   @override
   void planSourceFrames(List<int> frameIndices) {
-    if (_isSequentialDecoderDisabled) {
+    if (_isThumbnailPathActive) {
       thumbnailSource.planSourceFrames(frameIndices);
     }
   }
@@ -167,16 +182,34 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
         thumbnailSource.readColorRegionFrames(frameIndices, videoInfo, region),
   );
 
-  /// 순차 디코더로 읽기, 디코더 실패면 이 영상은 썸네일 소스로 대체 (변환 오류는 그대로 전달)
+  /// 순차 디코더로 읽기: 네이티브 실패면 1회 재시도 > 또 실패면 대체 또는 백그라운드 일시 정지 (변환 오류는 그대로 전달)
   Future<T> _readWithFallback<T>({
     required Future<T> Function() readSequential,
     required Future<T> Function() readThumbnail,
   }) async {
     if (_isSequentialDecoderDisabled) return readThumbnail();
+    if (_isPausedWhileInBackground) {
+      if (!_isAppInForeground()) return readThumbnail();
+      _resumeAfterBackground();
+    }
     try {
       return await readSequential();
     } on SequentialFrameReadException catch (error) {
-      _disableSequentialDecoder(error);
+      if (!error.isNativeDecoderFailure) {
+        _disableSequentialDecoder(error);
+        return readThumbnail();
+      }
+    }
+    // 재시도 (실패한 네이티브 세션은 채널이 버려 이번 요청에서 새로 만듦: ios·android VideoFrameReaderChannel)
+    _noteDecoderRecreate();
+    try {
+      return await readSequential();
+    } on SequentialFrameReadException catch (retryError) {
+      if (retryError.isNativeDecoderFailure && !_isAppInForeground()) {
+        _pauseWhileInBackground(retryError);
+      } else {
+        _disableSequentialDecoder(retryError);
+      }
       return readThumbnail();
     }
   }
@@ -243,6 +276,37 @@ class SequentialDecoderSwingSource implements SwingVideoFileSource {
 
   PixelRegion _originRegionOf(PixelRegion region) =>
       PixelRegion(left: 0, top: 0, width: region.width, height: region.height);
+
+  /// 앱 생명주기 > 앞 화면 여부 (상태 모름은 앞 화면으로 봄, inactive·hidden·paused 는 뒤)
+  static bool _isAppLifecycleResumed() {
+    final AppLifecycleState? lifecycleState =
+        SchedulerBinding.instance.lifecycleState;
+    return lifecycleState == null ||
+        lifecycleState == AppLifecycleState.resumed;
+  }
+
+  void _noteDecoderRecreate() {
+    AppLogger.info(_logTag, 'sequential decoder failed > recreate and retry');
+    AnalysisTrace.counted(recreateCounterName);
+  }
+
+  /// 백그라운드 일시 정지: 보관 화소는 그대로 (같은 프레임 = 같은 화소), 돌아온 뒤 다음 요청에서 재생성
+  void _pauseWhileInBackground(SequentialFrameReadException error) {
+    if (_isPausedWhileInBackground) return;
+    _isPausedWhileInBackground = true;
+    final String reason = LogValueSanitizer.sanitize(error.reason);
+    AppLogger.warning(
+      _logTag,
+      'sequential decoder failed in background > thumbnail path until foreground : $reason',
+    );
+    AnalysisTrace.noted('frame reader : background pause : $reason');
+  }
+
+  void _resumeAfterBackground() {
+    _isPausedWhileInBackground = false;
+    AppLogger.info(_logTag, 'app in foreground > sequential decoder resumed');
+    AnalysisTrace.noted('frame reader : sequential decoder resumed');
+  }
 
   /// 대체 전환 1회: 분석 로그·계측에 사유를 남기고 보관 화소·네이티브 세션 정리
   void _disableSequentialDecoder(SequentialFrameReadException error) {

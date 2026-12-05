@@ -67,8 +67,11 @@ Uint8List _packLikeNative(
 }
 
 /// 가짜 네이티브: 요청 시각 > 프레임 번호 > 합성 화면 포장 (영역이 화면 밖이면 전체), 호출 기록
+/// shouldFail 이면 매번, failingCallCount 이면 처음 N번 read_failed (failureMessage)
 List<Map<Object?, Object?>> installFakeSequentialNative({
   bool shouldFail = false,
+  int failingCallCount = 0,
+  String failureMessage = 'codec',
 }) {
   final List<Map<Object?, Object?>> calls = <Map<Object?, Object?>>[];
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -77,8 +80,8 @@ List<Map<Object?, Object?>> installFakeSequentialNative({
         final Map<Object?, Object?> arguments =
             call.arguments as Map<Object?, Object?>;
         calls.add(arguments);
-        if (shouldFail) {
-          throw PlatformException(code: 'read_failed', message: 'codec');
+        if (shouldFail || calls.length <= failingCallCount) {
+          throw PlatformException(code: 'read_failed', message: failureMessage);
         }
         final Map<Object?, Object?>? crop =
             arguments['cropRegion'] as Map<Object?, Object?>?;
@@ -211,8 +214,10 @@ class MetricsTraceListener implements AnalysisTraceListener {
 }
 
 SequentialDecoderSwingSource createSequentialSource(
-  CountingThumbnailSource thumbnailSource,
-) => SequentialDecoderSwingSource(
+  CountingThumbnailSource thumbnailSource, {
+  bool Function()? isAppInForeground,
+}) => SequentialDecoderSwingSource(
   thumbnailSource: thumbnailSource,
   frameReader: const NativeSequentialFrameReader('/videos/swing.mp4'),
+  isAppInForeground: isAppInForeground ?? () => true,
 );

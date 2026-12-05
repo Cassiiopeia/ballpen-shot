@@ -111,38 +111,113 @@ void main() {
       );
       expect(source.isSequentialDecoderDisabled, isFalse);
     },
-    '네이티브 실패면 그 영상은 썸네일 경로로 대체하고 대체 1회·순차 프레임당 시간을 지표에 남김': () async {
+    '네이티브 실패가 재시도에도 이어지면 그 영상은 썸네일 경로로 대체하고 재생성 1회·대체 1회·순차 프레임당 시간을 지표에 남김':
+        () async {
+          final MetricsTraceListener listener = MetricsTraceListener();
+          AnalysisTrace.listener = listener;
+          addTearDown(() => AnalysisTrace.listener = null);
+          final List<Map<Object?, Object?>> calls = installFakeSequentialNative(
+            shouldFail: true,
+          );
+          final CountingThumbnailSource thumbnailSource =
+              CountingThumbnailSource();
+          final SequentialDecoderSwingSource source = createSequentialSource(
+            thumbnailSource,
+          );
+          final List<GrayFrame> frames = await source.readGrayFrames(<int>[
+            1,
+            2,
+          ], syntheticVideoInfo);
+          await source.readGrayFrames(<int>[3], syntheticVideoInfo);
+          expect(frames, hasLength(2));
+          expect(source.isSequentialDecoderDisabled, isTrue);
+          // 첫 시도 + 재생성 재시도 1회, 대체 뒤에는 네이티브 호출 없음
+          expect(calls, hasLength(2));
+          expect(thumbnailSource.grayReadCount, 2);
+          expect(listener.metrics.frameReaderSummary['fallbackCount'], 1);
+          expect(
+            listener
+                .metrics
+                .frameReaderSummary['sequentialDecoderRecreateCount'],
+            1,
+          );
+          expect(
+            listener.metrics.frameReaderSummary['isSequentialDecoderUsed'],
+            isFalse,
+          );
+          installFakeSequentialNative();
+          await createSequentialSource(
+            CountingThumbnailSource(),
+          ).readGrayFrames(<int>[1, 2, 3, 4], syntheticVideoInfo);
+          final Map<String, Object?> summary =
+              listener.metrics.frameReaderSummary;
+          expect(summary['isSequentialDecoderUsed'], isTrue);
+          expect(summary['sequentialMsPerFrame'], isA<double>());
+        },
+    'Interrupted 1회 뒤 재생성 재시도가 성공하면 대체 0·재생성 1이고 프레임은 순차 디코더 값 그대로': () async {
       final MetricsTraceListener listener = MetricsTraceListener();
       AnalysisTrace.listener = listener;
       addTearDown(() => AnalysisTrace.listener = null);
       final List<Map<Object?, Object?>> calls = installFakeSequentialNative(
-        shouldFail: true,
+        failingCallCount: 1,
+        failureMessage: 'readerFailed("Operation Interrupted")',
       );
       final CountingThumbnailSource thumbnailSource = CountingThumbnailSource();
       final SequentialDecoderSwingSource source = createSequentialSource(
         thumbnailSource,
       );
       final List<GrayFrame> frames = await source.readGrayFrames(<int>[
-        1,
-        2,
+        4,
+        5,
       ], syntheticVideoInfo);
-      await source.readGrayFrames(<int>[3], syntheticVideoInfo);
-      expect(frames, hasLength(2));
-      expect(source.isSequentialDecoderDisabled, isTrue);
-      expect(calls, hasLength(1));
-      expect(thumbnailSource.grayReadCount, 2);
-      expect(listener.metrics.frameReaderSummary['fallbackCount'], 1);
+      expect(calls, hasLength(2));
+      expect(thumbnailSource.grayReadCount, 0);
+      expect(source.isSequentialDecoderDisabled, isFalse);
       expect(
-        listener.metrics.frameReaderSummary['isSequentialDecoderUsed'],
-        isFalse,
+        frames[1].pixels,
+        EncodedFrameDecoder.toGrayFrame((
+          width: syntheticFrameWidth,
+          height: syntheticFrameHeight,
+          pixels: syntheticRgbaOf(5),
+        ), 5 / 30).pixels,
       );
-      installFakeSequentialNative();
-      await createSequentialSource(
-        CountingThumbnailSource(),
-      ).readGrayFrames(<int>[1, 2, 3, 4], syntheticVideoInfo);
       final Map<String, Object?> summary = listener.metrics.frameReaderSummary;
-      expect(summary['isSequentialDecoderUsed'], isTrue);
-      expect(summary['sequentialMsPerFrame'], isA<double>());
+      expect(summary['fallbackCount'], 0);
+      expect(summary['sequentialDecoderRecreateCount'], 1);
     },
+    '앱이 뒤에 있는 동안 재시도도 실패하면 대체하지 않고 그동안만 썸네일 경로, 앞 화면 복귀 뒤 다음 요청에서 디코더 재생성':
+        () async {
+          final MetricsTraceListener listener = MetricsTraceListener();
+          AnalysisTrace.listener = listener;
+          addTearDown(() => AnalysisTrace.listener = null);
+          final List<Map<Object?, Object?>> failingCalls =
+              installFakeSequentialNative(
+                shouldFail: true,
+                failureMessage: 'readerFailed("Operation Interrupted")',
+              );
+          bool isAppInForeground = false;
+          final CountingThumbnailSource thumbnailSource =
+              CountingThumbnailSource();
+          final SequentialDecoderSwingSource source = createSequentialSource(
+            thumbnailSource,
+            isAppInForeground: () => isAppInForeground,
+          );
+          await source.readGrayFrames(<int>[1], syntheticVideoInfo);
+          await source.readGrayFrames(<int>[2], syntheticVideoInfo);
+          expect(source.isPausedWhileInBackground, isTrue);
+          expect(source.isSequentialDecoderDisabled, isFalse);
+          // 일시 정지 중에는 네이티브를 다시 부르지 않음
+          expect(failingCalls, hasLength(2));
+          expect(thumbnailSource.grayReadCount, 2);
+
+          final List<Map<Object?, Object?>> calls =
+              installFakeSequentialNative();
+          isAppInForeground = true;
+          await source.readGrayFrames(<int>[3], syntheticVideoInfo);
+          expect(calls, hasLength(1));
+          expect(source.isPausedWhileInBackground, isFalse);
+          expect(thumbnailSource.grayReadCount, 2);
+          expect(listener.metrics.frameReaderSummary['fallbackCount'], 0);
+        },
   });
 }

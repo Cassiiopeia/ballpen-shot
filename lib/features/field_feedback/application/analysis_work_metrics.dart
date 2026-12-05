@@ -36,6 +36,9 @@ class AnalysisWorkMetrics {
   // 순차 디코더 > 썸네일 경로 대체 횟수 이름 (sequential_decoder_swing_source.dart 와 같은 값)
   static const String sequentialFallbackCounterName =
       'sequentialDecoderFallback';
+  // 순차 디코더 실패 뒤 세션 재생성·재시도 횟수 이름 (sequential_decoder_swing_source.dart 와 같은 값, #218)
+  static const String sequentialRecreateCounterName =
+      'sequentialDecoderRecreate';
   // 순차 디코더로 받은 프레임 수 이름 (sequential_frame_pixel_store.dart 와 같은 값)
   static const String sequentialDecodedFrameCounterName =
       'sequentialDecodedFrames';
@@ -99,7 +102,7 @@ class AnalysisWorkMetrics {
       _counts.containsKey(sequentialDecodedFrameCounterName) ||
       _counts.containsKey(sequentialFallbackCounterName);
 
-  /// 프레임 읽기 경로 요약 (#197): 순차 디코더 사용 여부, 경로별 프레임당 ms, 대체 횟수
+  /// 프레임 읽기 경로 요약 (#197): 순차 디코더 사용 여부, 경로별 프레임당 ms, 대체 횟수, 재생성 횟수(#218)
   /// isSequentialDecoderUsed: true 사용, false 썸네일 경로만, null 미기록 (프레임 읽기 기록 없음)
   Map<String, Object?> get frameReaderSummary {
     double? millisecondsPerFrameOf(String workName) {
@@ -119,6 +122,8 @@ class AnalysisWorkMetrics {
       ),
       'thumbnailMsPerFrame': millisecondsPerFrameOf(nativeFrameReadWorkName),
       'fallbackCount': _counts[sequentialFallbackCounterName] ?? 0,
+      'sequentialDecoderRecreateCount':
+          _counts[sequentialRecreateCounterName] ?? 0,
     };
   }
 
