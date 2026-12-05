@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import 'package:ballpen_shot/features/field_feedback/data/app_log_file_store.dar
 import 'package:ballpen_shot/features/field_feedback/data/file_field_feedback_outbox_store.dart';
 import 'package:ballpen_shot/features/field_feedback/data/http_field_feedback_server.dart';
 import 'package:ballpen_shot/features/field_feedback/data/last_analysis_file_store.dart';
+import 'package:ballpen_shot/features/field_feedback/data/platform_ios_exit_diagnostics_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/data/platform_field_feedback_meta_reader.dart';
 
 /// 현장 피드백 설정 (main 이 빌드 상수에서 넘김): 서버 주소, 토큰, 빌드 커밋, 빌드 종류 이름
@@ -65,6 +67,9 @@ List<Override> installFieldFeedback(FieldFeedbackConfig config) {
     exitReader: const PlatformPreviousProcessExitReader(),
     logStore: appLogStore,
     lastAnalysisStore: lastAnalysisStore,
+    iosDiagnosticsReader: Platform.isIOS
+        ? const PlatformIosExitDiagnosticsReader()
+        : null,
   );
   // 앱 수명 동안 유지 (해제하지 않음)
   AppLifecycleListener(
