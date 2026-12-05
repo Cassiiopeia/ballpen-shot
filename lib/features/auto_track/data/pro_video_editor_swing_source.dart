@@ -9,6 +9,7 @@ import '../domain/gray_frame.dart';
 import '../domain/impact_sound_finder.dart';
 import '../domain/model_input_builder.dart';
 import '../domain/region_frame.dart';
+import 'decoded_frame_fitter.dart';
 import 'encoded_frame_cache.dart';
 import 'encoded_frame_decoder.dart';
 import 'region_plane_converter.dart';
@@ -98,7 +99,9 @@ class ProVideoEditorSwingSource
           in encodedFrames.indexed)
         EncodedFrameDecoder.decodeGrayFrame(
           encodedFrame,
-          frameIndices[position] / videoInfo.framesPerSecond,
+          width: videoInfo.analysisWidth,
+          height: videoInfo.analysisHeight,
+          timeSeconds: frameIndices[position] / videoInfo.framesPerSecond,
         ),
     ]);
   }
@@ -172,7 +175,7 @@ class ProVideoEditorSwingSource
     ),
   );
 
-  /// 원본 해상도 프레임 > 변환 결과 (캐시로 묶어 읽기, 묶음 단위로 동시에 풀어 바꾼 뒤 전체 화면은 버림)
+  /// 원본 해상도 프레임 > 변환 결과 (캐시로 묶어 읽기, 묶음 단위로 동시에 풀어 요청 크기로 맞춰 바꾼 뒤 전체 화면은 버림)
   Future<List<T>> _readSourceFrames<T>(
     List<int> frameIndices,
     SwingVideoInfo videoInfo,
@@ -203,6 +206,8 @@ class ProVideoEditorSwingSource
               in encodedFrames.indexed)
             EncodedFrameDecoder.decodeRgba(
               encodedFrame,
+              width: size.width,
+              height: size.height,
             ).then((RgbaImage image) => convert(image, chunk[position])),
         ]),
       );
