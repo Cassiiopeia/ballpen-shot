@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_drag_select_region.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_analysis_status_overlay.dart';
@@ -11,6 +13,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 격자 칸(모서리 없이 가장자리까지): 샷 그림 + 분석 상태(아래 막대·왼쪽 아래 표시) + 왼쪽 위 즐겨찾기 별 + 오른쪽 위 (선택 모드) 선택 표시
+/// 보관함 알림이 가리키는 칸은 테두리 강조
 /// 등장 시 페이드, 고르면 살짝 축소, 삭제 중이면 줄어들며 사라짐, 끌기 선택용 표식(ShotHitTag)
 class ShotGridTile extends StatelessWidget {
   const ShotGridTile({
@@ -84,6 +87,7 @@ class ShotGridTile extends StatelessWidget {
               ShotAnalysisStatusOverlay(shot: shot),
               if (shot.isFavorite) _buildFavoriteStar(),
               _buildSelectionMark(),
+              _ShotHighlightRing(shotId: shot.id),
             ],
           ),
         ),
@@ -117,6 +121,37 @@ class ShotGridTile extends StatelessWidget {
         duration: BsMotion.normal,
         curve: BsMotion.spring,
         child: BsSelectionMark(isSelected: isSelected),
+      ),
+    );
+  }
+}
+
+/// 보관함 알림이 가리키는 칸 테두리 (알림이 사라지면 페이드)
+class _ShotHighlightRing extends ConsumerWidget {
+  const _ShotHighlightRing({required this.shotId});
+
+  final String shotId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool isHighlighted = ref.watch(
+      libraryNoticeProvider.select(
+        (LibraryNotice? notice) => notice?.highlightedShotId == shotId,
+      ),
+    );
+    return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: isHighlighted ? 1 : 0,
+        duration: BsMotion.resolve(context, BsMotion.normal),
+        curve: BsMotion.curve,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: BsColors.accent,
+              width: BsSizes.selectionMarkStrokeWidth,
+            ),
+          ),
+        ),
       ),
     );
   }

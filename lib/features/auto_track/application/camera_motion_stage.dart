@@ -79,6 +79,7 @@ abstract final class CameraMotionStage {
       possibleShots: await attachAll(trackedResult.possibleShots),
       framesPerSecond: trackedResult.framesPerSecond,
       stageMilliseconds: trackedResult.stageMilliseconds,
+      videoDurationSeconds: trackedResult.videoDurationSeconds,
     );
   }
 

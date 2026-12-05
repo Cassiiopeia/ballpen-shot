@@ -1,53 +1,33 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
-import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_method_picker.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 설정 분석 방식 줄: 제목 줄 + 아래 세그먼트 3개 (가장 빠르게 / 빠르게 / 가장 정확하게), 누르면 바로 저장
-class AnalysisAccuracyModeRow extends ConsumerWidget {
+/// 설정 분석 방식 줄: 제목 줄(기준 영상 길이) + 아래 분석 방식 고르기 (편집 화면 분석 탭과 같은 위젯)
+class AnalysisAccuracyModeRow extends StatelessWidget {
   const AnalysisAccuracyModeRow({super.key});
 
-  static const String _title = '분석 방식';
-  static const List<BsSegmentOption<AnalysisAccuracyMode>> _modeOptions =
-      <BsSegmentOption<AnalysisAccuracyMode>>[
-        BsSegmentOption<AnalysisAccuracyMode>(
-          label: '가장 빠르게',
-          value: AnalysisAccuracyMode.quickest,
-        ),
-        BsSegmentOption<AnalysisAccuracyMode>(
-          label: '빠르게',
-          value: AnalysisAccuracyMode.fast,
-        ),
-        BsSegmentOption<AnalysisAccuracyMode>(
-          label: '가장 정확하게',
-          value: AnalysisAccuracyMode.best,
-        ),
-      ];
+  // 설정 화면 예상 시간 기준 영상 길이 (초, 1분)
+  static const double _referenceVideoSeconds = 60;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SettingsRow(icon: Icons.speed_rounded, title: _title),
-        // 세그먼트 좌우·아래 여백은 SettingsRow 안쪽 여백과 맞춤
-        Padding(
-          padding: const EdgeInsets.only(
-            left: BsSpacing.lg,
-            right: BsSpacing.lg,
-            bottom: BsSpacing.md,
+        SettingsRow(
+          icon: Icons.speed_rounded,
+          title: AnalysisMethodLabels.title,
+          valueText: AnalysisMethodLabels.formatReferenceVideo(
+            _referenceVideoSeconds,
           ),
-          child: BsSegmentedControl<AnalysisAccuracyMode>(
-            options: _modeOptions,
-            selectedValue: ref.watch(analysisAccuracyModeProvider),
-            onChanged: ref
-                .read(analysisAccuracyModeProvider.notifier)
-                .selectMode,
-          ),
+        ),
+        // 좌우 여백은 SettingsRow 안쪽 여백과 맞춤
+        const AnalysisMethodPicker(
+          referenceVideoSeconds: _referenceVideoSeconds,
+          horizontalPadding: BsSpacing.lg,
         ),
       ],
     );

@@ -37,6 +37,17 @@ abstract final class AutoTrackStatusLabels {
   static String formatAnalyzingPill(AnalysisProgress progress) =>
       '분석 ${formatPercent(progress)}';
 
+  // 접힌 알약 뒤 닫기 동작: 분석 대기열 분석(닫아도 계속), 편집 화면 안 분석(샷 생성 실패 > 닫으면 취소)
+  static const String continuesAfterCloseLabel = '닫아도 계속돼요';
+  static const String stopsOnCloseLabel = '닫으면 분석이 멈춰요';
+
+  /// 알약 문구 + 닫기 동작: "분석 42% · 닫아도 계속돼요"
+  static String withCloseBehavior(
+    String pillLabel, {
+    required bool isContinuedAfterClose,
+  }) =>
+      '$pillLabel · ${isContinuedAfterClose ? continuesAfterCloseLabel : stopsOnCloseLabel}';
+
   static String formatPercent(AnalysisProgress progress) =>
       PercentLabelFormatter.format(progress.fraction);
 

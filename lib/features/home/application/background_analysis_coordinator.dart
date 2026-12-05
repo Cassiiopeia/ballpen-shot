@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/application/editor_analysis_link.da
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/home/application/orphaned_analysis_resumer.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -273,12 +274,22 @@ class BackgroundAnalysisCoordinator {
           ),
           possibleShotCount: autoTrackResult.possibleShots.length,
         );
+        _noticePendingResult(shotId);
       case AnalysisJobStatus.failed:
         await _recorder.recordFailed(
           shotId,
           job.failureReason ?? FailureReason.unknown,
         );
     }
+  }
+
+  /// 저장한 선이 있어 결과가 적용 대기로 남은 샷 > 보관함 알림 (칸 강조)
+  void _noticePendingResult(String shotId) {
+    final Shot? shot = _ref.read(shotLibraryProvider).value?.findShot(shotId);
+    if (shot?.analysis?.pendingFlights.isEmpty ?? true) return;
+    _ref
+        .read(libraryNoticeProvider.notifier)
+        .showAnalysisFinishedWithPending(shotId);
   }
 
   void _publishProgress(List<AnalysisJob> jobs) {

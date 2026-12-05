@@ -17,7 +17,7 @@ import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stag
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
-import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/coarse_analyzer.dart';
@@ -31,13 +31,13 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 class AutoTrackService {
   const AutoTrackService({
     this.ballModelRuntime,
-    this.accuracyMode = AnalysisAccuracyMode.best,
+    this.methodSettings = AnalysisMethodSettings.best,
   });
 
   // 학습 모델 실행기 (null 이면 규칙 방식만: 웹, 분석 방식 가장 빠르게)
   final BallModelRuntime? ballModelRuntime;
-  // 학습 모델 경로 분석 방식 (가장 정확하게 / 빠르게)
-  final AnalysisAccuracyMode accuracyMode;
+  // 학습 모델 경로 찾는 범위·디봇 거르기 길이 (공 찾는 방법은 ballModelRuntime 유무로 결정)
+  final AnalysisMethodSettings methodSettings;
 
   // 시간 제한: 영상 정보, 프레임 묶음 하나
   static const Duration infoTimeout = Duration(seconds: 15);
@@ -171,7 +171,7 @@ class AutoTrackService {
           run: run,
           chunkTimeout: chunkTimeout,
           runtime: runtime,
-          mode: accuracyMode,
+          methodSettings: methodSettings,
         ),
       );
     } on AutoTrackCancelledException {

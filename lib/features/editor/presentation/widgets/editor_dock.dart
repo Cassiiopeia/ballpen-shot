@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/analysis_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/color_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/effect_option_panel.dart';
@@ -15,7 +17,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 영상 아래 도크: 선택한 탭의 옵션 패널(고정 높이) > 아래 탭 줄(이름 항상 표시)
-/// 탭 5개: 재생, 프리셋, 색상, 효과, 영상. 패널은 페이드 + 살짝 밀려 들어옴
+/// 탭 6개: 분석(분석 못 하는 웹은 숨김), 재생, 프리셋, 색상, 효과, 영상. 패널은 페이드 + 살짝 밀려 들어옴
 class EditorDock extends ConsumerWidget {
   const EditorDock({
     super.key,
@@ -33,7 +35,13 @@ class EditorDock extends ConsumerWidget {
   // 탭 전환 시 새 패널이 밀려 들어오는 거리 (패널 폭 대비)
   static const Offset _enterSlideOffset = Offset(0.03, 0);
 
-  static const List<BsTabItem<EditorTab>> _tabs = <BsTabItem<EditorTab>>[
+  static const BsTabItem<EditorTab> _analysisTab = BsTabItem<EditorTab>(
+    value: EditorTab.analysis,
+    label: '분석',
+    icon: Icons.auto_fix_high_rounded,
+  );
+
+  static const List<BsTabItem<EditorTab>> _editTabs = <BsTabItem<EditorTab>>[
     BsTabItem<EditorTab>(
       value: EditorTab.playback,
       label: '재생',
@@ -66,6 +74,7 @@ class EditorDock extends ConsumerWidget {
     final EditorTab selectedTab = ref.watch(
       editorProvider.select((EditorState state) => state.selectedTab),
     );
+    final bool isAutoTrackSupported = ref.watch(isAutoTrackSupportedProvider);
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: BsColors.surface,
@@ -93,7 +102,10 @@ class EditorDock extends ConsumerWidget {
             ),
           ),
           BsTabBar<EditorTab>(
-            tabs: _tabs,
+            tabs: <BsTabItem<EditorTab>>[
+              if (isAutoTrackSupported) _analysisTab,
+              ..._editTabs,
+            ],
             selectedValue: selectedTab,
             onChanged: ref.read(editorProvider.notifier).selectTab,
           ),
@@ -103,6 +115,11 @@ class EditorDock extends ConsumerWidget {
   }
 
   Widget _buildPanel(EditorTab tab) => switch (tab) {
+    EditorTab.analysis => AnalysisOptionPanel(
+      videoDurationSeconds:
+          playback.videoDuration.inMilliseconds /
+          Duration.millisecondsPerSecond,
+    ),
     EditorTab.playback => EditorPlaybackPanel(playback: playback),
     EditorTab.preset => PresetOptionPanel(
       canSaveDefaultStyle: canSaveDefaultStyle,

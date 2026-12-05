@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auto_track/application/auto_track_notifier.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
@@ -47,6 +48,11 @@ class EditorNotifier extends Notifier<EditorState> {
       selectedPresetId: session.content.selectedPresetId,
       isMirrored: session.content.isMirrored,
       savedContent: session.content,
+      // 기본은 재생 탭, 분석 결과 없거나 실패한 대상은 분석 탭 (분석 못 하는 웹 제외)
+      selectedTab:
+          session.hasNoAnalysisResult && ref.read(isAutoTrackSupportedProvider)
+          ? EditorTab.analysis
+          : EditorTab.playback,
     );
   }
 

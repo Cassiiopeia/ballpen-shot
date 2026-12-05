@@ -21,6 +21,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_ports.dart
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_layout.dart';
 import 'package:ballpen_shot/features/field_feedback/presentation/widgets/field_feedback_button.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -108,7 +109,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     super.dispose();
   }
 
-  /// 완료: 샷 저장(새 샷 또는 갱신) > 보관함으로 복귀, 실패 시 다시 시도 확인
+  /// 완료: 샷 저장(새 샷 또는 갱신) > 보관함으로 복귀(분석 대기열 분석 중이면 칸 강조 알림), 실패 시 다시 시도 확인
   Future<void> _onDonePressed() async {
     if (_isSavingShot) return;
     setState(() => _isSavingShot = true);
@@ -116,6 +117,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     if (!mounted) return;
     setState(() => _isSavingShot = false);
     if (isSaved) {
+      _noticeAnalysisContinuing();
       Navigator.of(context).pop();
       return;
     }
@@ -126,6 +128,18 @@ class _EditorPageState extends ConsumerState<EditorPage>
       cancelLabel: BsLabels.cancel,
     );
     if (shouldRetry && mounted) await _onDonePressed();
+  }
+
+  /// 화면 밖 분석이 대기·진행 중인 샷 > 보관함 알림 (편집 화면 안 분석은 닫으면 멈춰 제외)
+  void _noticeAnalysisContinuing() {
+    final EditorSession session = ref.read(editorSessionProvider);
+    final String? shotId = session.shotId;
+    final bool isAnalyzing =
+        ref.read(autoTrackProvider).status == AutoTrackStatus.analyzing;
+    if (shotId == null || session.analysisLink == null || !isAnalyzing) return;
+    ref
+        .read(libraryNoticeProvider.notifier)
+        .showEditSavedWhileAnalyzing(shotId);
   }
 
   Future<bool> _saveShot() async {

@@ -56,6 +56,7 @@ abstract final class FlightGapBridgeStage {
       possibleShots: await applyAll(trackedResult.possibleShots),
       framesPerSecond: trackedResult.framesPerSecond,
       stageMilliseconds: trackedResult.stageMilliseconds,
+      videoDurationSeconds: trackedResult.videoDurationSeconds,
     );
   }
 

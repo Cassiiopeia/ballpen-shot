@@ -16,7 +16,7 @@ import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stag
 import 'package:ballpen_shot/features/auto_track/application/work_counting_ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
-import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_event_key.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
@@ -49,7 +49,7 @@ abstract final class BallModelStage {
     required AutoTrackRun run,
     required Duration chunkTimeout,
     required BallModelRuntime runtime,
-    required AnalysisAccuracyMode mode,
+    required AnalysisMethodSettings methodSettings,
   }) async {
     return _analyze(
       frameSource: frameSource,
@@ -58,7 +58,7 @@ abstract final class BallModelStage {
       run: run,
       chunkTimeout: chunkTimeout,
       runtime: WorkCountingBallModelRuntime(runtime, run),
-      mode: mode,
+      methodSettings: methodSettings,
     );
   }
 
@@ -70,7 +70,7 @@ abstract final class BallModelStage {
     required AutoTrackRun run,
     required Duration chunkTimeout,
     required BallModelRuntime runtime,
-    required AnalysisAccuracyMode mode,
+    required AnalysisMethodSettings methodSettings,
   }) async {
     final AudioSamples? audio = sound.audio;
     final List<double> soundTimes = ImpactWindow.rankSoundTimes(
@@ -88,7 +88,7 @@ abstract final class BallModelStage {
     }
     AppLogger.info(
       autoTrackAnalyzeLogTag,
-      'model path : mode=${mode.name} ${runtime.threadSettingLabel}',
+      'model path : method=${methodSettings.resultKey} ${runtime.threadSettingLabel}',
     );
     final SwingColorRegionSource colorSource =
         frameSource as SwingColorRegionSource;
@@ -104,8 +104,10 @@ abstract final class BallModelStage {
       'modelSound',
       () => _scoreSounds(runtime, audio, soundTimes),
     );
-    // best 외에는 빠르게 (quickest 는 실행기 없이 규칙 경로라 여기 오지 않음)
-    final bool isBestMode = mode == AnalysisAccuracyMode.best;
+    // 찾는 범위: 영상 전체 > 최고 정확도 모음, 타격음 주변 > 빠르게 모음 (규칙은 실행기 없이 규칙 경로라 여기 오지 않음)
+    final bool isBestMode = methodSettings.isWholeVideoSearched;
+    final double restBallCheckSeconds =
+        methodSettings.restBallCheckLength.seconds;
     final List<BallModelShot> shots = isBestMode
         ? await BestModeShotCollector.collect(
             reader,
@@ -116,8 +118,15 @@ abstract final class BallModelStage {
             sweepProgressEnd: bestSweepProgressEnd,
             windowProgressEnd: bestWindowProgressEnd,
             progressEnd: bestDecidedFlightProgressStart,
+            restBallCheckSeconds: restBallCheckSeconds,
           )
-        : await _collectFastShots(reader, runtime, soundTimes, soundScores);
+        : await _collectFastShots(
+            reader,
+            runtime,
+            soundTimes,
+            soundScores,
+            restBallCheckSeconds: restBallCheckSeconds,
+          );
     return _decide(
       shots,
       sound,
@@ -129,13 +138,14 @@ abstract final class BallModelStage {
     );
   }
 
-  /// 빠르게 사건 모음 (원본 m5_test_score.decide_fast): 창 사건마다 이탈 뒤 2초 잔존 확인, 비행은 판정 뒤
+  /// 빠르게 사건 모음 (원본 m5_test_score.decide_fast): 창 사건마다 이탈 뒤 잔존 확인(빠르게 2초), 비행은 판정 뒤
   static Future<List<BallModelShot>> _collectFastShots(
     BallModelReader reader,
     BallModelRuntime runtime,
     List<double> soundTimes,
-    List<double> soundScores,
-  ) async {
+    List<double> soundScores, {
+    required double restBallCheckSeconds,
+  }) async {
     final List<AddressWindowEvent> windowEvents = await reader.run.timeStage(
       'modelAddress',
       () => AddressWindowScanStage.findEvents(
@@ -161,9 +171,7 @@ abstract final class BallModelStage {
         done: done,
         count: windowEvents.length,
         plannedUnits: BallModelShots.addressWorkUnits(
-          (BallModelSettings.fastPersistSeconds *
-                  reader.videoInfo.framesPerSecond)
-              .round(),
+          (restBallCheckSeconds * reader.videoInfo.framesPerSecond).round(),
         ),
       );
       final int departure = windowEvent.event.departureFrame;
@@ -178,6 +186,7 @@ abstract final class BallModelStage {
             for (final double time in soundTimes)
               time - reader.videoInfo.videoStartSeconds,
           ],
+          persistSeconds: restBallCheckSeconds,
         ),
       );
       if (isRemaining) {

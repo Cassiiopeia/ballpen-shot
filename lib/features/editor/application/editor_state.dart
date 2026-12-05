@@ -10,8 +10,8 @@ import '../../trajectory/domain/trajectory_style.dart';
 import 'trajectory_point_editing.dart';
 
 /// 편집 탭: 영상 아래 탭 줄 순서와 동일
-/// playback 재생·점 편집·속도, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, video 반전·전체 궤적·자동 분석·저장
-enum EditorTab { playback, preset, color, effect, video }
+/// analysis 분석 방식·자동 분석, playback 재생·점 편집·속도, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, video 반전·전체 궤적·저장
+enum EditorTab { analysis, playback, preset, color, effect, video }
 
 /// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 선택 탭, 재생 옵션
 /// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일은 모든 타구가 공유
