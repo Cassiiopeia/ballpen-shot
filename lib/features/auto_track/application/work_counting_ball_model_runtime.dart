@@ -31,6 +31,10 @@ class WorkCountingBallModelRuntime implements BallModelRuntime {
   }
 
   @override
+  Future<T> useHeatmapSessions<T>(Future<T> Function() analysis) =>
+      _inner.useHeatmapSessions(analysis);
+
+  @override
   Future<double> scoreImpactSound(Float32List logMel) => AnalysisTrace.timeWork(
     'ortSoundScore',
     () => _inner.scoreImpactSound(logMel),

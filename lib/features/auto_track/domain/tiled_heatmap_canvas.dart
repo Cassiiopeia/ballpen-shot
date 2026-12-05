@@ -2,10 +2,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'ball_flight_tracker.dart';
+import 'heatmap_inference_planner.dart';
 import 'heatmap_plane.dart';
 
 /// 비행 추적용 히트맵: 프레임마다 256px 타일 단위로 필요한 곳만 추론해 드문드문 저장 (원본 m5_flight_tiles.TiledPeaks, 크기는 m5_flight2 tile256)
-/// 빠진 타일 외곽 + 여유 40px 상자 1회 추론 > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
+/// 빠진 타일 외곽 + 여유 40px 상자 추론(2행 x 2열 타일 묶음마다, 최대 640x640) > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
 class TiledHeatmapCanvas implements FlightPeakSource {
   TiledHeatmapCanvas({
     required int regionWidth,
@@ -17,14 +18,11 @@ class TiledHeatmapCanvas implements FlightPeakSource {
        _positionByFrame = <int, int>{
          for (int position = 0; position < frameNumbers.length; position++)
            frameNumbers[position]: position,
-       };
+       } {
+    _planner = HeatmapInferencePlanner(width: width, height: height);
+  }
 
-  // 타일 한 변 (px, 8 배수, m5_flight2.TILE_CORE_PIXELS)
-  static const int tileSize = 256;
-  // 타일 계산 여유 (px, 8 배수, flight2_cost 문맥 32 + 8)
-  static const int haloPixels = 40;
-  // 추론 상자 크기 단위 (px, 입력 모양 종류 줄이기)
-  static const int shapeUnit = 64;
+  static const int tileSize = HeatmapInferencePlanner.tileSize;
   // 모델 전체 보폭 (영역 크기를 이 배수로 내림)
   static const int strideUnit = 8;
   // 봉우리 판정 7x7 창 반경 (px)
@@ -44,6 +42,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   // 영역 크기 (8 배수 내림, px)
   final int width;
   final int height;
+  late final HeatmapInferencePlanner _planner;
   // 타일 열 수 (마지막 열은 일부만 영역 안)
   int get columnCount => (width + tileSize - 1) ~/ tileSize;
   // 프레임 번호 > 영상 안 순번 (앞뒤 프레임 필요: 첫·끝 순번은 추론 불가)
@@ -108,11 +107,21 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     );
   }
 
-  /// 범위를 덮는 빠진 타일 계산: 외곽 상자 + 여유 > 64 단위 상자 1회 추론 > 빠진 타일만 저장
+  /// 범위를 덮는 빠진 타일 계산: 추론 계획(2x2 타일 묶음, #205) > 계획마다 1회 추론 > 빠진 타일만 저장
   Future<void> _ensureTiles(int frame, _PixelSpan span) async {
     final List<(int, int)> missingTiles = _findMissingTiles(frame, span);
     if (missingTiles.isEmpty) return;
-    final _PixelSpan inferred = _planInferenceBox(missingTiles);
+    for (final HeatmapInferencePlan plan in _planner.plan(missingTiles)) {
+      await _inferTiles(frame, plan.box, plan.tiles);
+    }
+  }
+
+  /// 상자 1회 추론 > 계획 타일 잘라 저장
+  Future<void> _inferTiles(
+    int frame,
+    _PixelSpan inferred,
+    List<(int, int)> tilesToStore,
+  ) async {
     final int inferredWidth = inferred.right - inferred.left;
     final int inferredHeight = inferred.bottom - inferred.top;
     final Float32List heatmap = await inferBox(
@@ -133,7 +142,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
       frame,
       () => <int, Float32List>{},
     );
-    for (final (int row, int column) in missingTiles) {
+    for (final (int row, int column) in tilesToStore) {
       tiles[row * columnCount + column] = _cutTile(
         heatmap,
         inferred,
@@ -161,45 +170,6 @@ class TiledHeatmapCanvas implements FlightPeakSource {
           if (!storedTiles.containsKey(row * columnCount + column))
             (row, column),
     ];
-  }
-
-  /// 빠진 타일 외곽 + 여유 > 영역 안 64 단위 추론 상자
-  _PixelSpan _planInferenceBox(List<(int, int)> missingTiles) {
-    final Iterable<int> rows = missingTiles.map(((int, int) tile) => tile.$1);
-    final Iterable<int> columns = missingTiles.map(
-      ((int, int) tile) => tile.$2,
-    );
-    final (int, int) rowRange = _quantizeSpan(
-      rows.reduce(math.min) * tileSize - haloPixels,
-      (rows.reduce(math.max) + 1) * tileSize + haloPixels,
-      height,
-    );
-    final (int, int) columnRange = _quantizeSpan(
-      columns.reduce(math.min) * tileSize - haloPixels,
-      (columns.reduce(math.max) + 1) * tileSize + haloPixels,
-      width,
-    );
-    return (
-      left: columnRange.$1,
-      top: rowRange.$1,
-      right: columnRange.$2,
-      bottom: rowRange.$2,
-    );
-  }
-
-  /// [start, stop) > limit 안 shapeUnit 배수 길이 (시작 8 배수 유지, 경계에서는 안쪽으로 밀기)
-  static (int, int) _quantizeSpan(int start, int stop, int limit) {
-    final int clippedStart = math.max(0, start);
-    final int clippedStop = math.min(limit, stop);
-    final int length = math.min(
-      limit,
-      (clippedStop - clippedStart + shapeUnit - 1) ~/ shapeUnit * shapeUnit,
-    );
-    final int shiftedStart = math.max(
-      0,
-      math.min(clippedStart, limit - length),
-    );
-    return (shiftedStart, shiftedStart + length);
   }
 
   /// 추론 히트맵 > 타일 1개 (영역 밖 칸은 0)
