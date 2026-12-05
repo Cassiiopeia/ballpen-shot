@@ -10,6 +10,8 @@ import 'package:ballpen_shot/features/auto_track/data/swing_video_file_source.da
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
+import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier.dart';
+import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier_table.dart';
 import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 import 'package:ballpen_shot/features/field_feedback/application/analysis_work_metrics.dart';
@@ -216,8 +218,11 @@ class MetricsTraceListener implements AnalysisTraceListener {
 SequentialDecoderSwingSource createSequentialSource(
   CountingThumbnailSource thumbnailSource, {
   bool Function()? isAppInForeground,
+  MemoryBudgetTierSettings? memoryBudgetSettings,
 }) => SequentialDecoderSwingSource(
   thumbnailSource: thumbnailSource,
   frameReader: const NativeSequentialFrameReader('/videos/swing.mp4'),
   isAppInForeground: isAppInForeground ?? () => true,
+  readMemoryBudgetSettings: () =>
+      memoryBudgetSettings ?? MemoryBudgetTierTable.unmanagedSettings,
 );

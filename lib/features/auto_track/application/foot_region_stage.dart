@@ -27,8 +27,6 @@ abstract final class FootRegionStage {
   static const double progressEnd = VanishedBallStage.progressStart;
   // 저해상도를 한 번에 읽는 프레임 수 (원본 영역은 구간 단위로 요청, 소스가 나눠 읽음)
   static const int motionChunkFrames = 15;
-  // 원본 영역을 동시에 읽고 판정하는 구간 수 (메모리 상한: 구간당 약 100MB)
-  static const int concurrentRegions = 2;
 
   static Future<List<ImpactCandidate>> analyze({
     required SwingFrameSource frameSource,
@@ -130,7 +128,11 @@ abstract final class FootRegionStage {
     );
     final List<FootRegion> regions = located.nonNulls.toList();
     final List<VanishedBall> balls = <VanishedBall>[];
-    for (int start = 0; start < regions.length; start += concurrentRegions) {
+    // 동시 판정 구간 수는 메모리 예산 등급 (#223, 묶음마다 다시 읽음, 결과는 구간 순서대로 모음)
+    int start = 0;
+    while (start < regions.length) {
+      final int concurrentRegions =
+          run.memoryBudgetSettings.concurrentFootRegionCount;
       run.report(
         AutoTrackStage.confirmingImpact,
         SoundAnalysisStage.soundProgressEnd +
@@ -149,6 +151,7 @@ abstract final class FootRegionStage {
         ]),
       );
       balls.addAll(found.nonNulls);
+      start += concurrentRegions;
     }
     return balls;
   }

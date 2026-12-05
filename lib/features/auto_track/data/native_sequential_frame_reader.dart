@@ -51,12 +51,14 @@ class NativeSequentialFrameReader {
   final String videoPath;
 
   /// 시각 목록 > 목표 크기(contain) 프레임 화소 (cropRegion 은 표시 화면 좌표, 화면 밖이면 자르지 않은 전체)
+  /// maximumSessionCount: 네이티브가 이 수를 넘는 오래된 세션부터 닫음
   Future<NativeFrameBatch> readFrames({
     required List<Duration> timestamps,
     required int outputWidth,
     required int outputHeight,
     required NativeFramePixelFormat pixelFormat,
     PixelRegion? cropRegion,
+    int? maximumSessionCount,
   }) async {
     final Map<Object?, Object?>? reply;
     try {
@@ -71,6 +73,8 @@ class NativeSequentialFrameReader {
           'outputWidth': outputWidth,
           'outputHeight': outputHeight,
           'pixelFormat': pixelFormat.name,
+          // 동시에 열어 둘 디코더 세션 수 (#223 메모리 예산 등급, 없으면 네이티브 기본 2)
+          'maximumSessionCount': ?maximumSessionCount,
           if (cropRegion != null)
             'cropRegion': <String, int>{
               'left': cropRegion.left,

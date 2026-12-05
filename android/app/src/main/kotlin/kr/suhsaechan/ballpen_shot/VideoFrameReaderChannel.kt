@@ -10,7 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * 영상 프레임 순차 읽기 채널 (#197): readFrames, releaseVideo (이름·인자는 native_sequential_frame_reader.dart 와 같아야 함)
- * 영상마다 전용 스레드 1개에 상주 세션, 최대 2개(오래 안 쓴 것부터 닫음), 30초 쉬면 닫음
+ * 영상마다 전용 스레드 1개에 상주 세션, 최대 2개(요청 maximumSessionCount 로 1~2, #223 메모리 예산 등급), 30초 쉬면 닫음
  */
 object VideoFrameReaderChannel {
     private const val CHANNEL_NAME = "kr.suhsaechan.ballpen_shot/video_frame_reader"
@@ -18,7 +18,9 @@ object VideoFrameReaderChannel {
     private const val RELEASE_VIDEO_METHOD = "releaseVideo"
     // 실패 코드: 앱은 이 코드면 썸네일 경로로 대체
     private const val READ_FAILED_CODE = "read_failed"
-    private const val MAXIMUM_SESSION_COUNT = 2
+    // 세션 상한 기본·허용 범위 (요청 인자가 없거나 범위 밖이면 기본)
+    private const val DEFAULT_MAXIMUM_SESSION_COUNT = 2
+    private val ALLOWED_SESSION_COUNT_RANGE = 1..2
     private const val IDLE_RELEASE_MILLISECONDS = 30_000L
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -60,7 +62,7 @@ object VideoFrameReaderChannel {
             result.error(READ_FAILED_CODE, "videoPath missing", null)
             return
         }
-        val slot = slotFor(videoPath)
+        val slot = slotFor(videoPath, parseSessionCount(call))
         mainHandler.removeCallbacks(slot.idleRelease)
         slot.handler.post {
             try {
@@ -103,14 +105,21 @@ object VideoFrameReaderChannel {
         )
     }
 
-    /** 경로의 세션 자리 (없으면 만들고, 상한을 넘으면 오래 안 쓴 자리 닫음) */
-    private fun slotFor(videoPath: String): SessionSlot {
-        sessionSlotByPath.remove(videoPath)?.let { existing ->
-            sessionSlotByPath[videoPath] = existing
-            return existing
+    /** 요청 세션 상한 (없거나 허용 범위 밖이면 기본 2) */
+    private fun parseSessionCount(call: MethodCall): Int {
+        val requested = call.argument<Number>("maximumSessionCount")?.toInt()
+        return if (requested != null && requested in ALLOWED_SESSION_COUNT_RANGE) requested else DEFAULT_MAXIMUM_SESSION_COUNT
+    }
+
+    /** 경로의 세션 자리 (없으면 만들고, 상한을 넘으면 이 경로 말고 오래 안 쓴 자리부터 닫음) */
+    private fun slotFor(videoPath: String, maximumSessionCount: Int): SessionSlot {
+        val existing = sessionSlotByPath.remove(videoPath)
+        // 등급이 내려가 상한이 줄면 다른 경로 세션부터 닫음 (지금 경로는 유지)
+        val reservedCount = 1
+        while (sessionSlotByPath.isNotEmpty() && sessionSlotByPath.size + reservedCount > maximumSessionCount) {
+            closeSlot(sessionSlotByPath.keys.first())
         }
-        while (sessionSlotByPath.size >= MAXIMUM_SESSION_COUNT) closeSlot(sessionSlotByPath.keys.first())
-        return SessionSlot(videoPath).also { sessionSlotByPath[videoPath] = it }
+        return (existing ?: SessionSlot(videoPath)).also { sessionSlotByPath[videoPath] = it }
     }
 
     private fun scheduleIdleRelease(slot: SessionSlot) {

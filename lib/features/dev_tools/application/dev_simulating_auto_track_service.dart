@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
@@ -34,6 +35,10 @@ class DevSimulatingAutoTrackService implements AutoTrackService {
 
   @override
   AnalysisMethodSettings get methodSettings => _inner.methodSettings;
+
+  @override
+  MemoryBudgetController? get memoryBudgetController =>
+      _inner.memoryBudgetController;
 
   @override
   AnalysisMethodSettings get effectiveMethodSettings =>

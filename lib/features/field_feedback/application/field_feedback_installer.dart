@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/application/app_log_persister.dart';
@@ -50,6 +51,8 @@ List<Override> installFieldFeedback(FieldFeedbackConfig config) {
     ),
   );
   AnalysisTrace.listener = recorder;
+  // 메모리 예산 등급·경고 기록 (#223, 테스트 빌드 전용 연결)
+  MemoryBudgetController.shared.onRecordChanged = recorder.recordMemoryBudget;
   final AppLogFileStore appLogStore = AppLogFileStore(
     resolveSupportDirectory: getApplicationSupportDirectory,
   );

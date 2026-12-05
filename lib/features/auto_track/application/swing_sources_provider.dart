@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/data/native_sequential_frame_reader.dart';
 import 'package:ballpen_shot/features/auto_track/data/pro_video_editor_swing_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/sequential_decoder_swing_source.dart';
@@ -30,6 +31,9 @@ SwingSources createDefaultSwingSources(String videoPath) {
       ? SequentialDecoderSwingSource(
           thumbnailSource: thumbnailSource,
           frameReader: NativeSequentialFrameReader(videoPath),
+          // 묶음·캐시·디코더 세션 상한 = 기기 메모리 예산 등급 (#223)
+          readMemoryBudgetSettings: () =>
+              MemoryBudgetController.shared.currentSettings,
         )
       : thumbnailSource;
   return (frameSource: source, audioSource: source);

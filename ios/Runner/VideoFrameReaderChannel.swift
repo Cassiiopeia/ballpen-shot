@@ -2,7 +2,7 @@ import Flutter
 import Foundation
 
 /// 영상 프레임 순차 읽기 채널 (#197): readFrames(영상 경로, 시각 목록, 목표 크기, 화소 형식, 영역), releaseVideo(영상 경로)
-/// 영상마다 전용 직렬 큐 1개에 상주 세션, 세션 최대 2개(오래 안 쓴 것부터 닫음), 30초 쉬면 닫음
+/// 영상마다 전용 직렬 큐 1개에 상주 세션, 세션 최대 2개(요청 maximumSessionCount 로 1~2, #223 메모리 예산 등급), 30초 쉬면 닫음
 /// 채널 이름·메서드·인자는 lib/core/config/native_channel_names.dart, native_sequential_frame_reader.dart, android VideoFrameReaderChannel.kt 와 같아야 함
 final class VideoFrameReaderChannel {
   private static let channelName = "kr.suhsaechan.ballpen_shot/video_frame_reader"
@@ -10,7 +10,9 @@ final class VideoFrameReaderChannel {
   private static let releaseVideoMethod = "releaseVideo"
   // 실패 코드: 앱은 이 코드면 썸네일 경로로 대체
   private static let readFailedCode = "read_failed"
-  private static let maximumSessionCount = 2
+  // 세션 상한 기본·허용 범위 (요청 인자가 없거나 범위 밖이면 기본)
+  private static let defaultMaximumSessionCount = 2
+  private static let allowedSessionCountRange = 1...2
   private static let idleReleaseSeconds = 30.0
 
   /// 세션 1개 자리: 전용 직렬 큐, 첫 요청 때 만드는 세션, 쉼 닫기 예약
@@ -51,7 +53,7 @@ final class VideoFrameReaderChannel {
       result(FlutterError(code: VideoFrameReaderChannel.readFailedCode, message: "bad request", details: nil))
       return
     }
-    let slot = slotFor(videoPath)
+    let slot = slotFor(videoPath, maximumSessionCount: VideoFrameReaderChannel.parseSessionCount(arguments))
     slot.idleRelease?.cancel()
     slot.queue.async { [weak self] in
       var reply: Any
@@ -96,14 +98,26 @@ final class VideoFrameReaderChannel {
       outputHeight: outputHeight, isGray: pixelFormat == "gray", cropRegion: cropRegion)
   }
 
-  /// 경로의 세션 자리 (없으면 만들고, 상한을 넘으면 오래 안 쓴 자리 닫음)
-  private func slotFor(_ videoPath: String) -> SessionSlot {
+  /// 요청 세션 상한 (없거나 허용 범위 밖이면 기본 2)
+  private static func parseSessionCount(_ arguments: [String: Any]) -> Int {
+    guard let requested = arguments["maximumSessionCount"] as? Int,
+      allowedSessionCountRange.contains(requested)
+    else { return defaultMaximumSessionCount }
+    return requested
+  }
+
+  /// 경로의 세션 자리 (없으면 만들고, 상한을 넘으면 이 경로 말고 오래 안 쓴 자리부터 닫음)
+  private func slotFor(_ videoPath: String, maximumSessionCount: Int) -> SessionSlot {
     recentPaths.removeAll { $0 == videoPath }
     recentPaths.append(videoPath)
-    if let existing = slotByPath[videoPath] { return existing }
-    while slotByPath.count >= VideoFrameReaderChannel.maximumSessionCount, let oldest = recentPaths.first {
+    // 등급이 내려가 상한이 줄면 다른 경로 세션부터 닫음 (지금 경로는 유지)
+    let reservedCount = slotByPath[videoPath] == nil ? 1 : 0
+    while slotByPath.count + reservedCount > maximumSessionCount,
+      let oldest = recentPaths.first(where: { $0 != videoPath })
+    {
       closeSlot(oldest)
     }
+    if let existing = slotByPath[videoPath] { return existing }
     let slot = SessionSlot()
     slotByPath[videoPath] = slot
     if !recentPaths.contains(videoPath) { recentPaths.append(videoPath) }
