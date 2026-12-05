@@ -1,7 +1,7 @@
 name: ballpen_shot
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.35.0+55
+version: 0.36.0+56
 
 environment:
   sdk: ^3.10.8
