@@ -93,6 +93,10 @@ class Shot {
   Shot withAnalysisInterrupted() =>
       copyWith(analysis: () => analysis?.withAttemptInterrupted());
 
+  /// 낮은 메모리 설정 마지막 시도 시작 표시 (#281)
+  Shot withAnalysisLowMemoryRetryUsed() =>
+      copyWith(analysis: () => analysis?.withLowMemoryRetryUsed());
+
   /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
   /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록
   Shot withAnalysisFinished({

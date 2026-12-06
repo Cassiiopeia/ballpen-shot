@@ -2,6 +2,7 @@ package kr.suhsaechan.ballpen_shot
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,6 +11,12 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var analysisContinuationChannel: AnalysisContinuationChannel? = null
     private var memoryBudgetChannel: MemoryBudgetChannel? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // JVM 미처리 예외 스택 기록 (#281, 엔진·플러그인 시작 전에 설치)
+        UncaughtCrashRecorder.install(this)
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

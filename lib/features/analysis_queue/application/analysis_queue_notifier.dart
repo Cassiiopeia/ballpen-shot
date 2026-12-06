@@ -74,6 +74,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     required String shotId,
     required String videoPath,
     bool shouldRunNext = false,
+    bool isLowMemoryRetry = false,
   }) {
     if (!isAnalysisSupported) return;
     removeShotJobs(<String>{shotId});
@@ -82,6 +83,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       videoPath: videoPath,
       shotId: shotId,
       batchNumber: _resolveBatchNumber(),
+      isLowMemoryRetry: isLowMemoryRetry,
     );
     final int firstWaitingPosition = state.indexWhere(
       (AnalysisJob queuedJob) => queuedJob.status == AnalysisJobStatus.waiting,
@@ -218,6 +220,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
+      isLowMemoryRetry: job.isLowMemoryRetry,
       onProgressEstimate: (AutoTrackProgressEstimate estimate) {
         if (identical(_currentRun, run)) {
           _updateJob(
