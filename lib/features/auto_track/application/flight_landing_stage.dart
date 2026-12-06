@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_landing_extrapolator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
@@ -38,7 +39,7 @@ abstract final class FlightLandingStage {
         isEligible(candidate)
             ? await run.timeStage(
                 _stageName,
-                () async => extendOne(
+                () => extendOneOffMainIsolate(
                   candidate,
                   frameWidth: frameWidth,
                   frameHeight: frameHeight,
@@ -72,6 +73,45 @@ abstract final class FlightLandingStage {
     required double frameHeight,
     double videoDurationSeconds = 0,
   }) {
+    final _LandingFitInput input = _prepareFitInput(
+      candidate,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+    );
+    return _attachTail(
+      candidate,
+      input,
+      _fitFlight(input.fitRequest),
+      videoDurationSeconds: videoDurationSeconds,
+    );
+  }
+
+  /// extendOne 과 같은 결과, 맞춤만 별도 isolate (LM 맞춤이 메인 isolate 를 수 초 막지 않게, #281)
+  static Future<AutoTrackCandidate> extendOneOffMainIsolate(
+    AutoTrackCandidate candidate, {
+    required double frameWidth,
+    required double frameHeight,
+    double videoDurationSeconds = 0,
+  }) async {
+    final _LandingFitInput input = _prepareFitInput(
+      candidate,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
+    );
+    return _attachTail(
+      candidate,
+      input,
+      await tracedCompute(_fitFlight, input.fitRequest),
+      videoDurationSeconds: videoDurationSeconds,
+    );
+  }
+
+  /// 후보 > 맞춤 입력 (관측 점·정지 공을 기준 프레임 픽셀로)
+  static _LandingFitInput _prepareFitInput(
+    AutoTrackCandidate candidate, {
+    required double frameWidth,
+    required double frameHeight,
+  }) {
     final CameraMotionTrack? motion = candidate.cameraMotion;
     TimedPixelPoint toReferencePixels(TrajectoryPoint point) {
       final Offset reference =
@@ -88,13 +128,37 @@ abstract final class FlightLandingStage {
       for (final TrajectoryPoint point in _collectObservedPoints(candidate))
         toReferencePixels(point),
     ];
-    final TimedPixelPoint ballPoint = toReferencePixels(candidate.points.first);
-    final PerspectiveFlight? flight = PerspectiveFlightFitter.fit(
-      ballPoint: ballPoint,
-      points: observed,
-      frameWidth: frameWidth,
-      frameHeight: frameHeight,
+    return (
+      fitRequest: (
+        ballPoint: toReferencePixels(candidate.points.first),
+        points: observed,
+        frameWidth: frameWidth,
+        frameHeight: frameHeight,
+      ),
+      motion: motion,
     );
+  }
+
+  /// 원근 비행 맞춤 (isolate 진입점이라 로그 없음, 로그는 _attachTail 에서)
+  static PerspectiveFlight? _fitFlight(_FlightFitRequest request) =>
+      PerspectiveFlightFitter.fit(
+        ballPoint: request.ballPoint,
+        points: request.points,
+        frameWidth: request.frameWidth,
+        frameHeight: request.frameHeight,
+      );
+
+  /// 맞춘 비행 > 신뢰도 판정 > 꼬리 점 붙인 후보 (미달이면 그대로)
+  static AutoTrackCandidate _attachTail(
+    AutoTrackCandidate candidate,
+    _LandingFitInput input,
+    PerspectiveFlight? flight, {
+    required double videoDurationSeconds,
+  }) {
+    final List<TimedPixelPoint> observed = input.fitRequest.points;
+    final double frameWidth = input.fitRequest.frameWidth;
+    final double frameHeight = input.fitRequest.frameHeight;
+    final CameraMotionTrack? motion = input.motion;
     final FlightLandingTail? tail = flight == null
         ? null
         : FlightLandingExtrapolator.extend(
@@ -213,3 +277,17 @@ abstract final class FlightLandingStage {
     );
   }
 }
+
+/// 맞춤 isolate 로 보내는 값 (기준 프레임 픽셀)
+typedef _FlightFitRequest = ({
+  TimedPixelPoint ballPoint,
+  List<TimedPixelPoint> points,
+  double frameWidth,
+  double frameHeight,
+});
+
+/// 맞춤 입력 + 꼬리를 그 시각 프레임 좌표로 되돌릴 카메라 움직임
+typedef _LandingFitInput = ({
+  _FlightFitRequest fitRequest,
+  CameraMotionTrack? motion,
+});

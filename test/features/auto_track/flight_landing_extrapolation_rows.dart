@@ -354,4 +354,23 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
     // 예전 착지점(세로 0.66, 실제 공은 0.59 근처)까지 내려가지 않음
     expect(extended.points.last.position.dy, lessThan(0.6));
   },
+  '단계 맞춤을 별도 isolate 에서 해도 메인 isolate 맞춤과 같은 꼬리 (#281)': () async {
+    final AutoTrackCandidate candidate = _buildSyntheticCandidate();
+    final AutoTrackCandidate onMainIsolate = FlightLandingStage.extendOne(
+      candidate,
+      frameWidth: _frameWidth,
+      frameHeight: _frameHeight,
+    );
+    final AutoTrackCandidate offMainIsolate =
+        await FlightLandingStage.extendOneOffMainIsolate(
+          candidate,
+          frameWidth: _frameWidth,
+          frameHeight: _frameHeight,
+        );
+    expect(offMainIsolate.points, onMainIsolate.points);
+    expect(
+      offMainIsolate.extrapolatedTail!.isLandingReached,
+      onMainIsolate.extrapolatedTail!.isLandingReached,
+    );
+  },
 };
