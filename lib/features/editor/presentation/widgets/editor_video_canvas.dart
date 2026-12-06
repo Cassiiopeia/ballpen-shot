@@ -12,6 +12,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_layer.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -73,6 +74,12 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             fit: StackFit.expand,
             children: <Widget>[
               _buildZoomedLayers(isMirrored, isDebugModeEnabled),
+              // 점 1개 안내: 확대·반전 밖 (글자가 뒤집히지 않게)
+              EditorSinglePointHint(
+                canvasZoom: widget.canvasZoom,
+                position: widget.playback.position,
+                isPlaying: widget.playback.isPlaying,
+              ),
               // 웹: HTML 영상 위에서도 Flutter가 터치를 받게 함
               PointerInterceptor(
                 intercepting: kIsWeb,
