@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/lifecycle/app_foreground_state.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -276,7 +277,27 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
-  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영 > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
+  /// 앱 밖 실패: 실패로 남기지 않고 대기 줄 맨 앞으로 되돌려 멈춤 (앞 화면 복귀 시 재개, #247)
+  /// iOS 백그라운드는 영상 디코드가 중단될 수 있음(Operation Interrupted): 실패로 남기면 남은 영상까지 연달아 실패
+  void _pauseAfterBackgroundFailure(AnalysisJob job, Object error) {
+    AppLogger.warning(
+      _logTag,
+      'job failed outside app > paused : job=${job.id}'
+      ' reason=${AutoTrackFailureClassifier.classify(error).name}',
+      error: error,
+    );
+    _isPaused = true;
+    _updateJob(
+      job.id,
+      (AnalysisJob current) => current.copyWith(
+        status: AnalysisJobStatus.waiting,
+        progress: AnalysisProgress.notStarted,
+        isResumedAfterPause: true,
+      ),
+    );
+  }
+
+  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영(앱 밖 실패는 멈춤) > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
   Future<void> _startNextJob() async {
     if (_isRunningJob || _isDisposed || _isPaused) return;
     final int waitingPosition = state.indexWhere(
@@ -320,7 +341,13 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     } on AutoTrackCancelledException {
       // 취소는 이미 목록에서 빠짐
     } catch (error) {
-      if (!run.isCancelled) _markJobFailed(job, error);
+      if (run.isCancelled) {
+        // 취소·멈춤으로 끝난 실행은 결과를 남기지 않음
+      } else if (ref.read(isAppInForegroundProvider)()) {
+        _markJobFailed(job, error);
+      } else {
+        _pauseAfterBackgroundFailure(job, error);
+      }
     } finally {
       _currentRun = null;
       _isRunningJob = false;

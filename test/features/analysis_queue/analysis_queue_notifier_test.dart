@@ -23,9 +23,18 @@ void main() {
   late QueueFakeAutoTrackService service;
   late ProviderContainer container;
 
+  // 앞 화면 여부 (행마다 바꿈)
+  bool isAppInForeground = true;
+
   void resetFixture() {
     service = QueueFakeAutoTrackService();
-    container = ProviderContainer(overrides: createQueueOverrides(service));
+    isAppInForeground = true;
+    container = ProviderContainer(
+      overrides: createQueueOverrides(
+        service,
+        readIsAppInForeground: () => isAppInForeground,
+      ),
+    );
     addTearDown(container.dispose);
   }
 
@@ -176,5 +185,26 @@ void main() {
       await _settle();
       expect(_readStatuses(container).last, AnalysisJobStatus.finished);
     },
+    '앱 밖 실패는 실패로 남기지 않고 멈춤 > 앞 화면 복귀 시 그 영상부터 다시 (남은 영상 연쇄 실패 방지, #247)':
+        () async {
+          resetFixture();
+          readNotifier().enqueue(<String>['/a/one.mp4', '/a/two.mp4']);
+          await _settle();
+          isAppInForeground = false;
+          service.fail(0, const AutoTrackFailedException('read failed'));
+          await _settle();
+          expect(readNotifier().isPaused, isTrue);
+          expect(_readStatuses(container), <AnalysisJobStatus>[
+            AnalysisJobStatus.waiting,
+            AnalysisJobStatus.waiting,
+          ]);
+          expect(service.analyzeCallCount, 1);
+
+          isAppInForeground = true;
+          readNotifier().resume();
+          await _settle();
+          expect(_readStatuses(container).first, AnalysisJobStatus.analyzing);
+          expect(service.analyzeCallCount, 2);
+        },
   });
 }

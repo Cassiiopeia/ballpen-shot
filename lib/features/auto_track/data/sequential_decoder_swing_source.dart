@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/scheduler.dart';
-
+import 'package:ballpen_shot/core/lifecycle/app_foreground_state.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 
@@ -29,7 +28,7 @@ class SequentialDecoderSwingSource
   SequentialDecoderSwingSource({
     required this.thumbnailSource,
     required NativeSequentialFrameReader frameReader,
-    bool Function() isAppInForeground = _isAppLifecycleResumed,
+    bool Function() isAppInForeground = isAppLifecycleResumed,
     MemoryBudgetTierSettings Function() readMemoryBudgetSettings =
         _readUnmanagedSettings,
   }) : _pixelStore = SequentialFramePixelStore(frameReader),
@@ -300,14 +299,6 @@ class SequentialDecoderSwingSource
   /// 예산 관리 없이 만든 소스 (시험): 고정값
   static MemoryBudgetTierSettings _readUnmanagedSettings() =>
       MemoryBudgetTierTable.unmanagedSettings;
-
-  /// 앱 생명주기 > 앞 화면 여부 (상태 모름은 앞 화면으로 봄, inactive·hidden·paused 는 뒤)
-  static bool _isAppLifecycleResumed() {
-    final AppLifecycleState? lifecycleState =
-        SchedulerBinding.instance.lifecycleState;
-    return lifecycleState == null ||
-        lifecycleState == AppLifecycleState.resumed;
-  }
 
   void _noteDecoderRecreate() {
     AppLogger.info(_logTag, 'sequential decoder failed > recreate and retry');
