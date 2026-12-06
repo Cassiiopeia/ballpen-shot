@@ -4,11 +4,17 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_play_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_step_button.dart';
 
-/// 재생 조작 줄: -10 / -1 프레임, 재생·정지(크고 흰 원), +1 / +10 프레임
+/// 재생 조작 줄: -10 / -1 프레임, 재생·정지(크고 흰 원, hasPlayButton일 때만), +1 / +10 프레임
 class EditorPlaybackControls extends StatelessWidget {
-  const EditorPlaybackControls({super.key, required this.playback});
+  const EditorPlaybackControls({
+    super.key,
+    required this.playback,
+    this.hasPlayButton = true,
+  });
 
   final EditorPlayback playback;
+  // false: 재생 버튼이 다른 줄(스크럽 줄)에 있음 > 프레임 이동 4개만
+  final bool hasPlayButton;
 
   static const String _playLabel = '재생';
   static const String _pauseLabel = '정지';
@@ -23,7 +29,7 @@ class EditorPlaybackControls extends StatelessWidget {
       children: <Widget>[
         _buildStepButton(-_largeStepFrameCount),
         _buildStepButton(-_smallStepFrameCount),
-        _buildPlayButton(),
+        if (hasPlayButton) _buildPlayButton(),
         _buildStepButton(_smallStepFrameCount),
         _buildStepButton(_largeStepFrameCount),
       ],

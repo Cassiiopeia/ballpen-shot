@@ -10,12 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_editor_playback.dart';
 
-/// 편집 화면 배치를 가짜 재생 조작과 단색 영상으로 띄움
+/// 편집 화면 배치를 가짜 재생 조작과 단색 영상으로 띄움 (기본: 재생 탭 시트를 연 상태, 패널 조작 시험용)
 Future<FakeEditorPlayback> pumpEditorLayout(
   WidgetTester tester, {
   Size screenSize = const Size(375, 667),
   List<Override> overrides = const <Override>[],
   double textScaleFactor = 1,
+  bool isOptionSheetOpen = true,
 }) async {
   tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
@@ -45,6 +46,12 @@ Future<FakeEditorPlayback> pumpEditorLayout(
       ),
     ),
   );
+  if (isOptionSheetOpen) {
+    readEditorContainer(
+      tester,
+    ).read(editorProvider.notifier).selectTab(EditorTab.playback);
+    await tester.pump();
+  }
   return playback;
 }
 

@@ -20,7 +20,7 @@ class BsTabItem<T> {
   final IconData icon;
 }
 
-/// 아래 탭 줄: 아이콘 위 이름 아래, 선택 탭은 위쪽 가는 흰 선(+ 약한 glow)이 미끄러지듯 이동
+/// 아래 탭 줄: 아이콘 위 이름 아래, 선택 탭은 위쪽 가는 흰 선(+ 약한 glow)이 미끄러지듯 이동 (선택 없음 null > 선 숨김)
 class BsTabBar<T> extends StatelessWidget {
   const BsTabBar({
     super.key,
@@ -33,7 +33,7 @@ class BsTabBar<T> extends StatelessWidget {
   static const double _indicatorInsetFraction = 0.22;
 
   final List<BsTabItem<T>> tabs;
-  final T selectedValue;
+  final T? selectedValue;
   final ValueChanged<T> onChanged;
 
   @override
@@ -51,7 +51,8 @@ class BsTabBar<T> extends StatelessWidget {
                 Expanded(child: _buildTab(tab)),
             ],
           ),
-          Positioned.fill(child: _buildIndicator(context, selectedIndex)),
+          if (selectedIndex >= 0)
+            Positioned.fill(child: _buildIndicator(context, selectedIndex)),
         ],
       ),
     );

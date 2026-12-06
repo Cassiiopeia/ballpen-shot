@@ -42,17 +42,19 @@ class EditorNotifier extends Notifier<EditorState> {
     autoBaseline
       ..clear()
       ..remember(session.content.flights);
+    final bool shouldOpenAnalysisTab =
+        session.hasNoAnalysisResult && ref.read(isAutoTrackSupportedProvider);
     return EditorState(
       flights: session.content.flights,
       style: session.content.style,
       selectedPresetId: session.content.selectedPresetId,
       isMirrored: session.content.isMirrored,
       savedContent: session.content,
-      // 기본은 재생 탭, 분석 결과 없거나 실패한 대상은 분석 탭 (분석 못 하는 웹 제외)
-      selectedTab:
-          session.hasNoAnalysisResult && ref.read(isAutoTrackSupportedProvider)
+      // 기본은 재생 탭(시트 닫힘), 분석 결과 없거나 실패한 대상은 분석 탭 시트를 열어 둠 (분석 못 하는 웹 제외)
+      selectedTab: shouldOpenAnalysisTab
           ? EditorTab.analysis
           : EditorTab.playback,
+      isOptionSheetOpen: shouldOpenAnalysisTab,
     );
   }
 
@@ -227,7 +229,20 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  void selectTab(EditorTab tab) => state = state.copyWith(selectedTab: tab);
+  /// 탭 고르기 > 그 탭의 옵션 시트 열기
+  void selectTab(EditorTab tab) =>
+      state = state.copyWith(selectedTab: tab, isOptionSheetOpen: true);
+
+  /// 탭 누르기: 열린 같은 탭이면 시트 닫기, 아니면 그 탭으로 열기
+  void toggleOptionSheet(EditorTab tab) {
+    if (state.isOptionSheetOpen && state.selectedTab == tab) {
+      closeOptionSheet();
+      return;
+    }
+    selectTab(tab);
+  }
+
+  void closeOptionSheet() => state = state.copyWith(isOptionSheetOpen: false);
 
   void toggleMirror() => state = state.copyWith(isMirrored: !state.isMirrored);
 

@@ -15,8 +15,14 @@ abstract final class BsSpacing {
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
-  // 편집 화면 도크: 옵션 패널 고정 높이(탭을 바꿔도 영상 크기 유지, 위 타임라인 띠와 함께 375x667에서 영상이 남는 높이), 아래 탭 줄 높이
+  // 편집 옵션 시트: 패널 높이, 화면 높이 대비 최대 비율, 위 경계 흐림 구간
   static const double editorPanelHeight = 188;
+  static const double optionSheetMaxScreenFraction = 0.35;
+  static const double optionSheetFadeHeight = 24;
+  // 편집 영상 위 얇은 스크럽 줄 높이, 가장자리 그늘이 투명으로 사라지는 구간
+  static const double scrubStripHeight = 44;
+  static const double videoEdgeShadeFadeHeight = 28;
+  // 아래 탭 줄 높이
   static const double tabBarHeight = 52;
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
@@ -25,9 +31,8 @@ abstract final class BsSizes {
   // 눈금자 높이, 프레임 하나가 차지하는 가로 길이
   static const double rulerHeight = 44;
   static const double rulerFramePixels = 4;
-  // 재생 탭: 속도 선택 최대 폭, 전체 위치 바 높이
+  // 재생 탭: 속도 선택 최대 폭
   static const double speedControlWidth = 168;
-  static const double overviewBarHeight = 28;
   // 재생 버튼 지름, 프레임 이동 버튼 크기
   static const double playButton = 52;
   static const double stepButtonHeight = 36;
