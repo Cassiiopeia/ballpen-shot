@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -57,7 +58,7 @@ void main() {
         isFalse,
       );
     },
-    '가상 구간·숨김 시각(#177)은 왕복, 키가 없는 이전 저장본은 빈 구간·끝까지 보임': () {
+    '가상 구간·숨김 시각(#177)·외삽 꼬리(#249)는 왕복, 키가 없는 이전 저장본은 빈 구간·끝까지 보임·외삽 없음': () {
       final BallFlight bridgedFlight = BallFlight(
         points: testTrajectoryPoints,
         impactTime: const Duration(seconds: 2),
@@ -69,6 +70,10 @@ void main() {
           ),
         ],
         visibleUntil: const Duration(milliseconds: 4500),
+        extrapolatedTail: const TrajectoryExtrapolatedTail(
+          start: Duration(milliseconds: 3800),
+          isLandingReached: true,
+        ),
       );
       expect(
         BallFlight.fromJson(_roundTripJson(bridgedFlight.toJson())),
@@ -79,6 +84,7 @@ void main() {
       )!;
       expect(legacy.virtualSpans, isEmpty);
       expect(legacy.visibleUntil, isNull);
+      expect(legacy.extrapolatedTail, isNull);
       expect(flight.toJson().containsKey('virtualSpans'), isFalse);
     },
     '왕복하면 같은 점': () {

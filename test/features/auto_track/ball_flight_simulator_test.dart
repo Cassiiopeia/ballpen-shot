@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_simulator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
+import 'flight_landing_extrapolation_rows.dart';
 
 /// 평지에서 발사한 공의 캐리(m), 정점 높이(m), 체공 시간(초)
 ({double carry, double apex, double seconds}) _fly({
@@ -35,7 +36,7 @@ void main() {
   // 기준: 투어 평균 표의 공 속도·발사각·스핀 > 캐리·정점 (허용 오차 15%)
   const double tolerance = 0.15;
 
-  testRows('비행 시뮬 표: 클럽별 캐리·정점, 스핀 효과', <String, void Function()>{
+  testRows('비행 시뮬 표: 클럽별 캐리·정점, 스핀 효과, 착지 외삽 (#249)', <String, void Function()>{
     '드라이버: 74.7m/s, 10.9도, 2686rpm > 캐리 약 251m, 정점 약 29m': () {
       final flight = _fly(
         speed: 74.7,
@@ -69,5 +70,6 @@ void main() {
       expect(withoutSpin.apex, lessThan(withSpin.apex));
       expect(withoutSpin.carry, lessThan(withSpin.carry));
     },
+    ...flightLandingExtrapolationRows(),
   });
 }

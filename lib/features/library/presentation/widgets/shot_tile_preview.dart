@@ -116,6 +116,8 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
                 curve: flight.curve,
                 cameraMotion: flight.cameraMotion,
                 virtualSpans: flight.virtualSpans,
+                isExtrapolatedLandingReached:
+                    flight.isExtrapolatedLandingReached,
                 style: widget.shot.content.style,
               ),
             ),

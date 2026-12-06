@@ -29,6 +29,7 @@ abstract final class AutoTrackFlightMapper {
       cameraMotion: motion,
       virtualSpans: candidate.virtualSpans,
       visibleUntil: candidate.visibleUntil,
+      extrapolatedTail: candidate.extrapolatedTail,
     );
   }
 
@@ -63,6 +64,7 @@ abstract final class AutoTrackFlightMapper {
       cameraMotion: flight.cameraMotion,
       virtualSpans: flight.virtualSpans,
       visibleUntil: flight.visibleUntil,
+      extrapolatedTail: flight.extrapolatedTail,
     );
   }
 
