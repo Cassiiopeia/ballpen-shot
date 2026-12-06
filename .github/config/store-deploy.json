@@ -1,0 +1,6 @@
+{
+  "_comment": "promote_closed_testing: 규랩스 비공개 테스트 14일(2026-12-06~12-20) 동안 켬, 끝나면 되돌림 (false 또는 파일 삭제, #276). 배포마다 비공개 테스트(alpha) 승급·검토 제출. 우선순위: 수동 실행 입력 > 이 파일 > 레포 변수 ANDROID_PROMOTE_TO_CLOSED_TESTING. deploy_mode는 넣지 않아 레포 변수 그대로. 스키마는 store-deploy.json.example",
+  "android": {
+    "promote_closed_testing": true
+  }
+}
