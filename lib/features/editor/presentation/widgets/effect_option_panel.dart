@@ -5,14 +5,14 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 효과 탭: 세기 4개(글로우·그림자·원근·잔상: 끔·약하게·강하게), 켬·끔 3개(지면 페이드·페이드·공 표식)
+/// 효과 탭: 세기 3개(글로우·그림자·잔상: 끔·약하게·강하게), 켬·끔 3개(지면 페이드·페이드·공 표식)
+/// 원근은 끄는 옵션 없이 모든 스타일 상시 (#246)
 /// 두 칸씩 한 줄, 값 전체가 보이고 누르면 바로 궤적에 반영
 class EffectOptionPanel extends StatelessWidget {
   const EffectOptionPanel({super.key});
 
   static const String _glowLabel = '글로우';
   static const String _shadowLabel = '그림자';
-  static const String _depthLabel = '원근';
   static const String _streakLabel = '잔상';
   static const String _groundFadeLabel = '지면 페이드';
   static const String _fadeOutLabel = '페이드';
@@ -38,26 +38,20 @@ class EffectOptionPanel extends StatelessWidget {
         ),
         EditorOptionPair(
           first: _buildLevelField(
-            _depthLabel,
-            (TrajectoryStyle style) => style.depthLevel,
-            (TrajectoryStyle style, TrajectoryEffectLevel level) =>
-                style.copyWith(depthLevel: level),
-          ),
-          second: _buildLevelField(
             _streakLabel,
             (TrajectoryStyle style) => style.streakLevel,
             (TrajectoryStyle style, TrajectoryEffectLevel level) =>
                 style.copyWith(streakLevel: level),
           ),
-        ),
-        EditorOptionPair(
-          first: _buildToggleField(
+          second: _buildToggleField(
             _groundFadeLabel,
             (TrajectoryStyle style) => style.isGroundFadeEnabled,
             (TrajectoryStyle style, bool isEnabled) =>
                 style.copyWith(isGroundFadeEnabled: isEnabled),
           ),
-          second: _buildToggleField(
+        ),
+        EditorOptionPair(
+          first: _buildToggleField(
             _fadeOutLabel,
             (TrajectoryStyle style) => style.isFadeOutEnabled,
             (TrajectoryStyle style, bool isEnabled) =>
@@ -65,9 +59,7 @@ class EffectOptionPanel extends StatelessWidget {
             // 켬 = 착지 후 잠시 뒤 사라짐
             enabledLabel: TrajectoryStyleOptions.fadeOutEnabledLabel,
           ),
-        ),
-        EditorOptionPair(
-          first: _buildToggleField(
+          second: _buildToggleField(
             _ballMarkerLabel,
             (TrajectoryStyle style) => style.hasBallMarker,
             (TrajectoryStyle style, bool isEnabled) =>

@@ -9,84 +9,86 @@ import '../../support/table_test_runner.dart';
 void main() {
   const Color red = Color.from(alpha: 1, red: 1, green: 0, blue: 0);
 
-  testRows(
-    '스타일 하위 호환·프리셋 id 표: 옛 저장본 읽기, 저장된 샷이 참조하는 id 유지',
-    <String, void Function()>{
-      '원근·잔상 항목이 없는 예전 JSON은 끔으로 읽고 나머지는 그대로': () {
-        final style = TrajectoryStyle.fallback.copyWith(
-          color: red,
-          thickness: 8,
-          glowLevel: TrajectoryEffectLevel.strong,
-          depthLevel: TrajectoryEffectLevel.strong,
-          streakLevel: TrajectoryEffectLevel.strong,
-        );
-        final legacyJson = style.toJson()
-          ..remove('depthLevel')
-          ..remove('streakLevel');
-        expect(
-          TrajectoryStyle.fromJson(legacyJson),
-          style.copyWith(
-            depthLevel: TrajectoryEffectLevel.off,
-            streakLevel: TrajectoryEffectLevel.off,
-          ),
-        );
+  testRows('스타일 하위 호환·프리셋 id 표: 옛 저장본 읽기, 저장된 샷이 참조하는 id 유지', <
+    String,
+    void Function()
+  >{
+    '잔상 항목이 없는 예전 JSON은 끔으로 읽고 나머지는 그대로': () {
+      final style = TrajectoryStyle.fallback.copyWith(
+        color: red,
+        thickness: 8,
+        glowLevel: TrajectoryEffectLevel.strong,
+        streakLevel: TrajectoryEffectLevel.strong,
+      );
+      final legacyJson = style.toJson()..remove('streakLevel');
+      expect(
+        TrajectoryStyle.fromJson(legacyJson),
+        style.copyWith(streakLevel: TrajectoryEffectLevel.off),
+      );
+      expect(
+        TrajectoryStyle.fromJson(<String, Object?>{
+          ...legacyJson,
+          'streakLevel': 3,
+        }).streakLevel,
+        TrajectoryEffectLevel.off,
+      );
+    },
+    '원근 옵션 폐지(#246): 옛 저장본의 depthLevel(끔 포함)은 무시하고 나머지 값 유지, 새 저장본에 쓰지 않음': () {
+      final style = TrajectoryStyle.fallback.copyWith(color: red, thickness: 8);
+      for (final String legacyDepthLevel in <String>['off', 'soft', 'strong']) {
         expect(
           TrajectoryStyle.fromJson(<String, Object?>{
-            ...legacyJson,
-            'depthLevel': 'unknown',
-            'streakLevel': 3,
-          }).depthLevel,
-          TrajectoryEffectLevel.off,
+            ...style.toJson(),
+            'depthLevel': legacyDepthLevel,
+          }),
+          style,
         );
-      },
-      '2색 항목(peakColor)이 없는 옛 저장본은 2색 꺼짐, 저장 > 복원은 값 유지': () {
-        final Map<String, Object?> oldJson =
-            trajectoryPresets.first.style.toJson()..remove('peakColor');
-        expect(TrajectoryStyle.fromJson(oldJson).peakColor, isNull);
-        final TrajectoryStyle duoStyle = trajectoryPresets[1].style;
-        expect(duoStyle.peakColor, isNotNull);
-        expect(TrajectoryStyle.fromJson(duoStyle.toJson()), duoStyle);
-      },
-      '앞 3개 프리셋 id 순서 유지': () {
-        expect(
-          trajectoryPresets.take(3).map((TrajectoryPreset preset) => preset.id),
-          <String>['tour', 'broadcast_duo', 'clean'],
-        );
-      },
-      '저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지 (투어·중계 2색·클린 뒤)': () {
-        expect(trajectoryPresets.skip(3).take(8).map((preset) => preset.id), [
-          'ballpen',
-          'highlighter',
-          'neon',
-          'chalk',
-          'comet',
-          'broadcast',
-          'sunset',
-          'thin_line',
-        ]);
-      },
-      '프리셋 id는 겹치지 않는 영문 snake_case, 굵기는 범위 안': () {
-        final RegExp snakeCasePattern = RegExp(r'^[a-z]+(_[a-z]+)*$');
-        for (final TrajectoryPreset preset in trajectoryPresets) {
-          expect(
-            snakeCasePattern.hasMatch(preset.id),
-            isTrue,
-            reason: preset.id,
-          );
-          expect(
-            preset.style.thickness,
-            inInclusiveRange(
-              TrajectoryStyle.minimumThickness,
-              TrajectoryStyle.maximumThickness,
-            ),
-            reason: preset.id,
-          );
-        }
-        expect(
-          trajectoryPresets.map((TrajectoryPreset preset) => preset.id).toSet(),
-          hasLength(trajectoryPresets.length),
-        );
-      },
+      }
+      expect(style.toJson().containsKey('depthLevel'), isFalse);
     },
-  );
+    '2색 항목(peakColor)이 없는 옛 저장본은 2색 꺼짐, 저장 > 복원은 값 유지': () {
+      final Map<String, Object?> oldJson =
+          trajectoryPresets.first.style.toJson()..remove('peakColor');
+      expect(TrajectoryStyle.fromJson(oldJson).peakColor, isNull);
+      final TrajectoryStyle duoStyle = trajectoryPresets[1].style;
+      expect(duoStyle.peakColor, isNotNull);
+      expect(TrajectoryStyle.fromJson(duoStyle.toJson()), duoStyle);
+    },
+    '앞 3개 프리셋 id 순서 유지': () {
+      expect(
+        trajectoryPresets.take(3).map((TrajectoryPreset preset) => preset.id),
+        <String>['tour', 'broadcast_duo', 'clean'],
+      );
+    },
+    '저장된 샷이 참조하는 기존 id 8개는 순서와 값 유지 (투어·중계 2색·클린 뒤)': () {
+      expect(trajectoryPresets.skip(3).take(8).map((preset) => preset.id), [
+        'ballpen',
+        'highlighter',
+        'neon',
+        'chalk',
+        'comet',
+        'broadcast',
+        'sunset',
+        'thin_line',
+      ]);
+    },
+    '프리셋 id는 겹치지 않는 영문 snake_case, 굵기는 범위 안': () {
+      final RegExp snakeCasePattern = RegExp(r'^[a-z]+(_[a-z]+)*$');
+      for (final TrajectoryPreset preset in trajectoryPresets) {
+        expect(snakeCasePattern.hasMatch(preset.id), isTrue, reason: preset.id);
+        expect(
+          preset.style.thickness,
+          inInclusiveRange(
+            TrajectoryStyle.minimumThickness,
+            TrajectoryStyle.maximumThickness,
+          ),
+          reason: preset.id,
+        );
+      }
+      expect(
+        trajectoryPresets.map((TrajectoryPreset preset) => preset.id).toSet(),
+        hasLength(trajectoryPresets.length),
+      );
+    },
+  });
 }

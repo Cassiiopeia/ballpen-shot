@@ -18,17 +18,13 @@ class TrajectoryPreset {
 }
 
 /// 프리셋 14종: 투어, 중계 2색, 클린, 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저
-/// 첫 프리셋이 새 영상의 기본 스타일, 원근은 모든 프리셋 기본 켬, 펜 질감은 잔상 끔
-/// 투어·클린: 불투명 단색 + 강한 원근 + 지면 페이드 (글로우·잔상·그림자 없음)
+/// 첫 프리셋이 새 영상의 기본 스타일, 원근은 모든 스타일 상시 (TrajectoryDepth), 펜 질감은 잔상 끔
+/// 투어·클린: 불투명 단색 + 지면 페이드 (글로우·잔상·그림자 없음)
 const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   TrajectoryPreset(
     id: 'tour',
     name: '투어',
-    style: TrajectoryStyle(
-      color: PenColorPalette.tourOrangeRed,
-      thickness: 9,
-      depthLevel: TrajectoryEffectLevel.strong,
-    ),
+    style: TrajectoryStyle(color: PenColorPalette.tourOrangeRed, thickness: 9),
   ),
   TrajectoryPreset(
     id: 'broadcast_duo',
@@ -42,26 +38,17 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   TrajectoryPreset(
     id: 'clean',
     name: '클린',
-    style: TrajectoryStyle(
-      color: PenColorPalette.cleanWhite,
-      thickness: 4,
-      depthLevel: TrajectoryEffectLevel.strong,
-    ),
+    style: TrajectoryStyle(color: PenColorPalette.cleanWhite, thickness: 4),
   ),
   TrajectoryPreset(
     id: 'ballpen',
     name: '볼펜',
-    style: TrajectoryStyle(
-      depthLevel: TrajectoryEffectLevel.soft,
-      color: PenColorPalette.ballpenBlue,
-      thickness: 3,
-    ),
+    style: TrajectoryStyle(color: PenColorPalette.ballpenBlue, thickness: 3),
   ),
   TrajectoryPreset(
     id: 'highlighter',
     name: '형광펜',
     style: TrajectoryStyle(
-      depthLevel: TrajectoryEffectLevel.soft,
       color: PenColorPalette.highlighterYellow,
       thickness: 6,
       texture: TrajectoryTexture.highlighter,
@@ -75,7 +62,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       gradientEndColor: PenColorPalette.neonSky,
       thickness: 4,
       glowLevel: TrajectoryEffectLevel.strong,
-      depthLevel: TrajectoryEffectLevel.soft,
       streakLevel: TrajectoryEffectLevel.soft,
     ),
   ),
@@ -83,7 +69,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
     id: 'chalk',
     name: '분필',
     style: TrajectoryStyle(
-      depthLevel: TrajectoryEffectLevel.soft,
       color: PenColorPalette.chalkWhite,
       thickness: 6,
       texture: TrajectoryTexture.chalk,
@@ -98,7 +83,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       tail: TrajectoryTail.long,
       lineEnd: TrajectoryLineEnd.tapered,
       glowLevel: TrajectoryEffectLevel.soft,
-      depthLevel: TrajectoryEffectLevel.soft,
       streakLevel: TrajectoryEffectLevel.strong,
       hasBallMarker: true,
     ),
@@ -110,7 +94,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       color: PenColorPalette.broadcastRed,
       thickness: 8,
       shadowLevel: TrajectoryEffectLevel.soft,
-      depthLevel: TrajectoryEffectLevel.soft,
     ),
   ),
   TrajectoryPreset(
@@ -121,7 +104,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       gradientEndColor: PenColorPalette.sunsetPink,
       thickness: 5,
       glowLevel: TrajectoryEffectLevel.soft,
-      depthLevel: TrajectoryEffectLevel.soft,
       streakLevel: TrajectoryEffectLevel.soft,
     ),
   ),
@@ -129,7 +111,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
     id: 'thin_line',
     name: '얇은 선',
     style: TrajectoryStyle(
-      depthLevel: TrajectoryEffectLevel.soft,
       color: PenColorPalette.thinLineWhite,
       thickness: 2,
       shadowLevel: TrajectoryEffectLevel.soft,
@@ -142,7 +123,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       color: PenColorPalette.tracerRed,
       thickness: 5,
       glowLevel: TrajectoryEffectLevel.soft,
-      depthLevel: TrajectoryEffectLevel.strong,
       streakLevel: TrajectoryEffectLevel.soft,
       hasBallMarker: true,
     ),
@@ -157,7 +137,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       tail: TrajectoryTail.long,
       lineEnd: TrajectoryLineEnd.tapered,
       glowLevel: TrajectoryEffectLevel.soft,
-      depthLevel: TrajectoryEffectLevel.soft,
       streakLevel: TrajectoryEffectLevel.strong,
       isFadeOutEnabled: true,
       hasBallMarker: true,
@@ -170,7 +149,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       color: PenColorPalette.laserMagenta,
       thickness: 4,
       glowLevel: TrajectoryEffectLevel.strong,
-      depthLevel: TrajectoryEffectLevel.strong,
       streakLevel: TrajectoryEffectLevel.soft,
     ),
   ),

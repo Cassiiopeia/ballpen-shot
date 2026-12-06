@@ -111,10 +111,10 @@ class TrajectoryStrokeRenderer {
     TrajectoryVisiblePath visiblePath,
     double inkWidthPixels,
   ) {
-    // 겹친 선분이 진해지지 않도록 불투명하게 그린 뒤 층 전체에 불투명도 적용
+    // 색 구간 띠·급커브 메움 원이 겹쳐도 진해지지 않도록 불투명하게 그린 뒤 층 전체에 불투명도 적용
     final isTranslucentTexture = _isHighlighter || _isChalk;
     final hasLayer =
-        (isTranslucentTexture && !_inkBrush.isUniform) ||
+        isTranslucentTexture ||
         _inkBrush.shouldDrawInSeparateLayer(visiblePath);
     if (hasLayer) {
       // 블러가 없는 층은 선이 닿는 범위만 잡아 합성 비용 축소
@@ -123,12 +123,7 @@ class TrajectoryStrokeRenderer {
         isTranslucentTexture ? _coreLayerPaint : _opaqueLayerPaint,
       );
     }
-    _inkBrush.draw(
-      canvas,
-      visiblePath,
-      strokeWidthPixels: inkWidthPixels,
-      opacity: _isHighlighter && !hasLayer ? _highlighterOpacity : 1,
-    );
+    _inkBrush.draw(canvas, visiblePath, strokeWidthPixels: inkWidthPixels);
     if (_isChalk) {
       canvas.drawRawPoints(
         PointMode.points,

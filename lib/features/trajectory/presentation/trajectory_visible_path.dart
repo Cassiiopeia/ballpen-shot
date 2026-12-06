@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_depth.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_ground_fade.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
@@ -9,11 +10,15 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 class TrajectoryVisiblePath {
   List<Offset>? _cachedSamples;
   Size? _cachedSize;
+  List<double>? _cachedCameraDistances;
 
   List<Offset> _screenSamples = const <Offset>[];
 
   // 표본별 출발점부터의 경로 길이 (논리 픽셀, screenSamples와 같은 순서)
   List<double> _cumulativeLengthsPixels = const <double>[];
+
+  // 표본별 원근 굵기 배율 (출발 1, 멀어질수록 작음, TrajectoryDepth)
+  List<double> _depthWidthFactors = const <double>[];
 
   // 지면 페이드 불투명 도달 길이 (논리 픽셀): 출발점에서 이 길이까지 투명 > 불투명
   double groundFadeEndLengthPixels = 0;
@@ -89,6 +94,21 @@ class TrajectoryVisiblePath {
     )!;
   }
 
+  /// 소수 표본 인덱스 > 원근 굵기 배율 (표본 사이 선형 보간)
+  double depthWidthFactorAt(double sampleIndex) {
+    final sampleIndexLimit = _depthWidthFactors.length - 1;
+    if (sampleIndexLimit < 0) {
+      return 1;
+    }
+    final clampedSampleIndex = sampleIndex.clamp(0.0, sampleIndexLimit);
+    final lowerSampleIndex = clampedSampleIndex.floor();
+    final upperSampleIndex = math.min(lowerSampleIndex + 1, sampleIndexLimit);
+    final lowerFactor = _depthWidthFactors[lowerSampleIndex];
+    return lowerFactor +
+        (_depthWidthFactors[upperSampleIndex] - lowerFactor) *
+            (clampedSampleIndex - lowerSampleIndex);
+  }
+
   /// 소수 표본 인덱스 > 경로 위 점 (화면 좌표)
   Offset pointAtSampleIndex(double sampleIndex) {
     final limit = _screenSamples.length - 1;
@@ -106,29 +126,35 @@ class TrajectoryVisiblePath {
 
   /// 진행 구간 갱신: 화면 좌표 표본 확인 > 점 목록 > Path와 경계
   /// samples: 그릴 프레임의 정규화 표본 (진행률 균등 간격), isGroundPath: 땅볼 선
+  /// cameraDistances: 표본별 카메라 거리 (물리 궤적 3D 투영, 단위 무관), null이면 화면 길이로 원근 추정
   void update({
     required List<Offset> samples,
     required bool isGroundPath,
     required Size size,
     required double startProgress,
     required double endProgress,
+    List<double>? cameraDistances,
   }) {
-    _resolveScreenSamples(samples, isGroundPath, size);
+    _resolveScreenSamples(samples, isGroundPath, size, cameraDistances);
     _collectPoints(startProgress, endProgress);
     _rebuildPathAndBounds();
   }
 
-  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 지면 페이드 길이 (표본 목록, size 변경 시에만)
+  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 원근 배율, 지면 페이드 길이 (표본 목록, size, 거리 변경 시에만)
   void _resolveScreenSamples(
     List<Offset> samples,
     bool isGroundPath,
     Size size,
+    List<double>? cameraDistances,
   ) {
-    if (identical(samples, _cachedSamples) && size == _cachedSize) {
+    if (identical(samples, _cachedSamples) &&
+        size == _cachedSize &&
+        identical(cameraDistances, _cachedCameraDistances)) {
       return;
     }
     _cachedSamples = samples;
     _cachedSize = size;
+    _cachedCameraDistances = cameraDistances;
     geometryRevision++;
     _screenSamples = <Offset>[
       for (final sample in samples)
@@ -141,6 +167,10 @@ class TrajectoryVisiblePath {
             ? 0
             : (_screenSamples[index] - _screenSamples[index - 1]).distance,
     ];
+    _depthWidthFactors = TrajectoryDepth.widthFactorsForSamples(
+      cumulativeLengthsPixels: _cumulativeLengthsPixels,
+      cameraDistances: cameraDistances,
+    );
     groundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
       pathLengthPixels: pathLengthPixels,
       canvasHeightPixels: size.height,
