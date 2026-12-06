@@ -1,5 +1,6 @@
 """현장 피드백 업로드 서버: 세션 생성 > 진행 이벤트 이어 쓰기 > 묶음 업로드(재전송은 이전 판 보존) > 이슈 보고
-테스트 빌드 앱 전용, Bearer 토큰·요청 수·크기 제한, 30일 지난 날짜 폴더 자동 삭제"""
+테스트 빌드 앱 전용, Bearer 토큰·요청 수·크기 제한, 30일 지난 날짜 폴더 자동 삭제
+세션 종류 3개: manual 의견 보내기, auto_crash 비정상 종료 자동 전송, auto_failure 분석 실패 자동 전송 (자동 전송은 영상 생략 가능)"""
 from __future__ import annotations
 
 import logging
@@ -33,6 +34,10 @@ from app.token_store import TokenStore
 logger = logging.getLogger("field_feedback")
 SECONDS_PER_HOUR = 3600
 ACCEPTED_MODES = ("quickest", "fast", "best")
+# 세션 종류 (없으면 manual), 영상 없이 묶음을 받는 종류 (데이터 요금 때문에 자동 전송은 기본 영상 제외)
+ACCEPTED_KINDS = ("manual", "auto_crash", "auto_failure")
+DEFAULT_KIND = "manual"
+VIDEO_OPTIONAL_KINDS = ("auto_crash", "auto_failure")
 
 
 def _local_now() -> datetime:
@@ -98,14 +103,18 @@ def create_app(
     async def create_session(request: Request) -> dict[str, str]:
         authorize_request(request, settings, token_store, rate_limiter)
         payload = await read_json_object(request, settings.max_session_request_bytes)
-        # 입력 검증 (객체 3개, 방식 3종)
+        # 입력 검증 (객체 3개, 방식 3종, 종류 3종)
         for key in ("device", "app", "video_meta"):
             if not isinstance(payload.get(key, {}), dict):
                 raise ApiError(400, "invalid_field", f"{key} must be object")
         if payload.get("mode") not in ACCEPTED_MODES:
             raise ApiError(400, "invalid_field", f"mode must be one of {','.join(ACCEPTED_MODES)}")
+        kind = payload.get("kind", DEFAULT_KIND)
+        if kind not in ACCEPTED_KINDS:
+            raise ApiError(400, "invalid_field", f"kind must be one of {','.join(ACCEPTED_KINDS)}")
         metadata = {key: payload.get(key) or {} for key in ("device", "app", "video_meta")}
         metadata["mode"] = payload["mode"]
+        metadata["kind"] = kind
         session_id, session_directory = storage.create_session(metadata, now_provider())
         return {"session_id": session_id, "session_path": storage.relative_session_path(session_directory)}
 
@@ -137,6 +146,7 @@ def create_app(
                 settings.max_video_bytes,
                 settings.max_debug_bytes,
                 settings.max_note_bytes,
+                is_video_required=storage.read_session_kind(session_directory) not in VIDEO_OPTIONAL_KINDS,
             )
         except BundleTooLargeError as error:
             raise ApiError(413, "payload_too_large", f"{error} over limit") from None

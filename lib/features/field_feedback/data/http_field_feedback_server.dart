@@ -67,19 +67,22 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
     FieldFeedbackBundle bundle, {
     required void Function(double sentFraction) onProgress,
   }) async {
-    final File videoFile = File(bundle.videoPath);
-    final int videoBytes = await videoFile.length();
+    final String? videoPath = bundle.videoPath;
+    final File? videoFile = videoPath == null ? null : File(videoPath);
+    final int videoBytes = videoFile == null ? 0 : await videoFile.length();
     final String boundary =
         'ballpen-${DateTime.now().microsecondsSinceEpoch}-${math.Random().nextInt(1 << 30)}';
-    // 파트 3개: video(파일), debug(JSON), note(JSON)
-    final List<int> videoHeader = _partHeader(
-      boundary,
-      'video',
-      fileName: videoFile.uri.pathSegments.last,
-      contentType: 'video/mp4',
-    );
+    // 파트 3개: video(파일, 없으면 생략), debug(JSON), note(JSON)
+    final List<int> videoHeader = videoFile == null
+        ? const <int>[]
+        : _partHeader(
+            boundary,
+            'video',
+            fileName: videoFile.uri.pathSegments.last,
+            contentType: 'video/mp4',
+          );
     final List<int> jsonParts = <int>[
-      ...utf8.encode('\r\n'),
+      if (videoFile != null) ...utf8.encode('\r\n'),
       ..._partHeader(boundary, 'debug', fileName: 'debug.json'),
       ...bundle.debugJsonBytes,
       ...utf8.encode('\r\n'),
@@ -105,12 +108,14 @@ class HttpFieldFeedbackServer implements FieldFeedbackServer {
       onProgress(sentBytes / totalBytes);
     }
 
-    addCounted(videoHeader);
-    await for (final List<int> chunk in videoFile.openRead().transform(
-      _ChunkResizer(videoChunkBytes),
-    )) {
-      addCounted(chunk);
-      await request.flush();
+    if (videoFile != null) {
+      addCounted(videoHeader);
+      await for (final List<int> chunk in videoFile.openRead().transform(
+        _ChunkResizer(videoChunkBytes),
+      )) {
+        addCounted(chunk);
+        await request.flush();
+      }
     }
     addCounted(jsonParts);
     final Map<String, Object?> response = await _readJson(

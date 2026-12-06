@@ -95,6 +95,14 @@ class SessionStorage:
             {"issueUrl": issue_url, "createdBy": created_by, "createdAt": now.isoformat()},
         )
 
+    def read_session_kind(self, session_directory: Path) -> str:
+        """session.json 종류 (종류 도입 전 세션·읽기 실패는 manual)"""
+        try:
+            kind = self.read_json(session_directory / SESSION_FILE_NAME).get("kind")
+        except (OSError, ValueError):
+            return "manual"
+        return kind if isinstance(kind, str) else "manual"
+
     def mark_bundle_complete(self, session_directory: Path, now: datetime) -> dict[str, Any]:
         """session.json 에 묶음 도착 시각 기록 > 갱신된 기록 반환"""
         session_record = self.read_json(session_directory / SESSION_FILE_NAME)

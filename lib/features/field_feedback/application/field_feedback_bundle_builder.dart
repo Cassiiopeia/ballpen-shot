@@ -26,33 +26,54 @@ abstract final class FieldFeedbackBundleBuilder {
     ShotAnalysis? shotAnalysis,
     Map<String, Object?>? previousProcess,
     Map<String, Object?>? lastAnalysis,
+  }) => utf8.encode(
+    jsonEncode(
+      buildDebugJson(
+        session: session,
+        editorResult: editorResult,
+        createdAt: createdAt,
+        shotAnalysis: shotAnalysis,
+        previousProcess: previousProcess,
+        lastAnalysis: lastAnalysis,
+      ),
+    ),
+  );
+
+  /// debug.json 내용 (자동 전송은 autoReport 에 종류·사유·대기열 상태를 더함, 의견 보내기는 null)
+  static Map<String, Object?> buildDebugJson({
+    required FieldDebugSession? session,
+    required AutoTrackResult? editorResult,
+    required DateTime createdAt,
+    ShotAnalysis? shotAnalysis,
+    Map<String, Object?>? previousProcess,
+    Map<String, Object?>? lastAnalysis,
+    Map<String, Object?>? autoReport,
   }) {
     final Map<String, Object?>? analysis = session?.toDebugJson();
     // 결과: 분석이 낸 결과 우선 (편집기에 적용하면 화면 상태의 타구 목록은 비워짐), 없으면 화면 결과
     final AutoTrackResult? resultForSummary =
         session?.analysisResult ?? editorResult;
-    return utf8.encode(
-      jsonEncode(<String, Object?>{
-        'schemaVersion': debugSchemaVersion,
-        'createdAt': createdAt.toIso8601String(),
-        'stageMilliseconds':
-            analysis?['stageMilliseconds'] ?? editorResult?.stageMilliseconds,
-        'totalMs':
-            analysis?['totalMs'] ?? editorResult?.stageMilliseconds['total'],
-        'stalls': analysis?['stalls'] ?? const <Object?>[],
-        'error': analysis?['error'],
-        'result': resultForSummary == null
-            ? null
-            : describeResult(resultForSummary),
-        'analysis': analysis,
-        // 이 프로세스의 가장 최근 분석 요약 (피드백 영상과 다른 영상일 수 있음, 프레임 읽기 지표 포함)
-        'lastAnalysis': lastAnalysis,
-        'shotAnalysis': describeShotAnalysis(shotAnalysis),
-        'previousProcess': previousProcess,
-        'appLog': AppLogger.recentLines(maximumCount: appLogLineCount),
-        'diagnosticSummaries': DiagnosticSummaryLog.recentSummaries(),
-      }),
-    );
+    return <String, Object?>{
+      'schemaVersion': debugSchemaVersion,
+      'createdAt': createdAt.toIso8601String(),
+      'stageMilliseconds':
+          analysis?['stageMilliseconds'] ?? editorResult?.stageMilliseconds,
+      'totalMs':
+          analysis?['totalMs'] ?? editorResult?.stageMilliseconds['total'],
+      'stalls': analysis?['stalls'] ?? const <Object?>[],
+      'error': analysis?['error'],
+      'result': resultForSummary == null
+          ? null
+          : describeResult(resultForSummary),
+      'analysis': analysis,
+      // 이 프로세스의 가장 최근 분석 요약 (피드백 영상과 다른 영상일 수 있음, 프레임 읽기 지표 포함)
+      'lastAnalysis': lastAnalysis,
+      'shotAnalysis': describeShotAnalysis(shotAnalysis),
+      'previousProcess': previousProcess,
+      'appLog': AppLogger.recentLines(maximumCount: appLogLineCount),
+      'diagnosticSummaries': DiagnosticSummaryLog.recentSummaries(),
+      'autoReport': autoReport,
+    };
   }
 
   /// 보관함 샷의 분석 기록 > JSON (상태, 시도 횟수와 상한, 실패 사유, 끝난 시각), 기록이 없으면 null
