@@ -81,7 +81,32 @@ abstract final class BallFlightModelStage {
         ' (unreachable from recent velocity or lost after continuation)',
       );
     }
-    // 급꺾임 검사 (초반 = 클럽 머리 원호 > 화면 점 없음, 뒤쪽 = 꺾인 점까지만), 판정 요약은 그대로
+    return (
+      screenPoints: <TimedScreenPoint>[
+        for (final FlightChainPoint point in chain.take(
+          _countScreenPoints(source, chain, departureFrame),
+        ))
+          source.toScreenPoint(point.frame, point.x, point.y),
+      ],
+      // 판정·후보 필터는 원본 추적 범위 점만 (이어 간 하강 점이 봉우리 평균을 바꾸지 않게)
+      summary: FlightChainSummary.of(<({double y, double probability})>[
+        for (final FlightChainPoint point in chain)
+          if (point.frame <=
+              departureFrame + BallModelSettings.flightHorizonFrames)
+            (
+              y: source.toFramePixel(point.frame, point.x, point.y).y,
+              probability: point.probability,
+            ),
+      ]),
+    );
+  }
+
+  /// 급꺾임 검사 > 화면에 그릴 앞쪽 점 수 (초반 = 클럽 머리 원호 > 0, 뒤쪽 = 꺾인 점까지), 판정 요약은 그대로
+  static int _countScreenPoints(
+    BallFlightFrameSource source,
+    List<FlightChainPoint> chain,
+    int departureFrame,
+  ) {
     final List<FramePixelPoint> chainPixels = <FramePixelPoint>[
       for (final FlightChainPoint point in chain)
         _toFramePixelPoint(source, point),
@@ -103,22 +128,7 @@ abstract final class BallFlightModelStage {
         ' sharp turn > screen points ${chain.length} -> $screenPointCount',
       );
     }
-    return (
-      screenPoints: <TimedScreenPoint>[
-        for (final FlightChainPoint point in chain.take(screenPointCount))
-          source.toScreenPoint(point.frame, point.x, point.y),
-      ],
-      // 판정·후보 필터는 원본 추적 범위 점만 (이어 간 하강 점이 봉우리 평균을 바꾸지 않게)
-      summary: FlightChainSummary.of(<({double y, double probability})>[
-        for (final FlightChainPoint point in chain)
-          if (point.frame <=
-              departureFrame + BallModelSettings.flightHorizonFrames)
-            (
-              y: source.toFramePixel(point.frame, point.x, point.y).y,
-              probability: point.probability,
-            ),
-      ]),
-    );
+    return screenPointCount;
   }
 
   static FramePixelPoint _toFramePixelPoint(
