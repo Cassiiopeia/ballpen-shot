@@ -15,7 +15,7 @@ class EditorOptionPanelScroll extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.screenEdge,
-        vertical: BsSpacing.sm,
+        vertical: BsSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

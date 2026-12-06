@@ -18,7 +18,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점), 손잡이 끌기(점 이동), 두 손가락(확대·이동)
 /// 길게 누르기: 선 위 > 타구 선택, 손잡이 위 > 점 삭제, 빈 곳 > 선택한 타구에 점 추가
-/// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태에서만
+/// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
 class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
   const EditorCanvasGestureLayer({
     super.key,
@@ -58,7 +58,10 @@ class _EditorCanvasGestureLayerState
 
   EditorNotifier get _editorNotifier => ref.read(editorProvider.notifier);
   Duration get _displayTime => widget.playback.position.value;
-  bool get _canEditPoints => !widget.playback.isPlaying.value;
+  // 재생 중·선 숨기기 중에는 보이지 않는 선을 건드리지 않게 편집 조작 막음 (확대·이동은 그대로)
+  bool get _canEditPoints =>
+      !widget.playback.isPlaying.value &&
+      ref.read(editorProvider).isTrajectoryVisible;
 
   // 선택한 타구의 점 (지금 프레임의 화면 좌표: 손잡이가 그려진 자리)
   List<TrajectoryPoint> get _points =>

@@ -9,30 +9,29 @@ import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings
 import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_custom_settings_section.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_selection_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 분석 방식 고르기 (편집 화면 분석 탭·설정 화면 공통): 선택지 4줄(프리셋 3 + 직접 설정) + 오른쪽 예상 시간 + 선택 표시
-/// 직접 설정을 고르면 바로 아래에 3항목 펼침, 누르면 바로 저장
+/// 분석 방식 고르기 (편집 화면 분석 탭·설정 화면 공통): 같은 폭 카드 4개 가로 한 줄(프리셋 3 + 직접 설정), 카드마다 이름 + 예상 시간
+/// 직접 설정 3항목: onCustomSettingsPressed 가 있으면 그 콜백(편집 화면 시트), 없으면 카드 줄 아래 펼침(설정 화면). 누르면 바로 저장
 class AnalysisMethodPicker extends ConsumerWidget {
   const AnalysisMethodPicker({
     super.key,
     required this.referenceVideoSeconds,
     this.horizontalPadding = 0,
+    this.onCustomSettingsPressed,
   });
 
   // 예상 시간 기준 영상 길이 (편집 화면은 지금 영상, 설정은 기준 길이)
   final double referenceVideoSeconds;
   // 줄 좌우 여백 (설정 줄 안쪽 여백과 맞출 때)
   final double horizontalPadding;
-
-  static const Widget _rowDivider = Divider(
-    height: BsSizes.borderWidth,
-    thickness: BsSizes.borderWidth,
-    color: BsColors.separatorLine,
-  );
+  // null: 직접 설정 3항목을 카드 줄 아래 펼침
+  final VoidCallback? onCustomSettingsPressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -54,30 +53,43 @@ class AnalysisMethodPicker extends ConsumerWidget {
                 recordsByMethod[settings.resultKey] ?? const <double>[],
           ),
         );
+    final VoidCallback? onCustomSettingsPressed = this.onCustomSettingsPressed;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          for (final AnalysisAccuracyMode mode
-              in AnalysisAccuracyMode.values) ...<Widget>[
-            _AnalysisMethodOptionRow(
-              label: AnalysisMethodLabels.toModeLabel(mode),
-              estimateLabel: estimateOf(
-                AnalysisMethodSettings.fromPreset(mode),
+          Row(
+            children: <Widget>[
+              for (final AnalysisAccuracyMode mode
+                  in AnalysisAccuracyMode.values) ...<Widget>[
+                Expanded(
+                  child: AnalysisMethodCard(
+                    label: AnalysisMethodLabels.toModeLabel(mode),
+                    estimateLabel: estimateOf(
+                      AnalysisMethodSettings.fromPreset(mode),
+                    ),
+                    isSelected: selection.presetMode == mode,
+                    onPressed: () => notifier.selectMode(mode),
+                  ),
+                ),
+                const SizedBox(width: BsSpacing.sm),
+              ],
+              Expanded(
+                child: AnalysisMethodCard(
+                  label: AnalysisMethodLabels.customTitle,
+                  estimateLabel: estimateOf(selection.customSettings),
+                  isSelected: selection.isCustom,
+                  onPressed: () {
+                    notifier.selectCustom();
+                    onCustomSettingsPressed?.call();
+                  },
+                ),
               ),
-              isSelected: selection.presetMode == mode,
-              onPressed: () => notifier.selectMode(mode),
-            ),
-            _rowDivider,
-          ],
-          _AnalysisMethodOptionRow(
-            label: AnalysisMethodLabels.customTitle,
-            estimateLabel: estimateOf(selection.customSettings),
-            isSelected: selection.isCustom,
-            onPressed: notifier.selectCustom,
+            ],
           ),
-          if (selection.isCustom)
+          if (selection.isCustom && onCustomSettingsPressed == null)
             AnalysisCustomSettingsSection(
               settings: selection.customSettings,
               onChanged: notifier.updateCustomSettings,
@@ -88,9 +100,10 @@ class AnalysisMethodPicker extends ConsumerWidget {
   }
 }
 
-/// 선택지 한 줄: 이름 | 예상 시간 · 선택 표시
-class _AnalysisMethodOptionRow extends StatelessWidget {
-  const _AnalysisMethodOptionRow({
+/// 방식 카드 한 칸: 이름(두 줄까지) > 예상 시간, 선택하면 흰 고리
+class AnalysisMethodCard extends StatelessWidget {
+  const AnalysisMethodCard({
+    super.key,
     required this.label,
     required this.estimateLabel,
     required this.isSelected,
@@ -102,6 +115,12 @@ class _AnalysisMethodOptionRow extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onPressed;
 
+  // 이름 최대 줄 수 (낱말마다 한 줄)
+  static const int _labelMaxLines = 2;
+
+  /// 카드에 쓰는 이름: 낱말마다 줄바꿈 ("가장 정확하게" > "가장 / 정확하게", 글자 중간에서 끊기지 않게)
+  static String toDisplayLabel(String label) => label.replaceAll(' ', '\n');
+
   @override
   Widget build(BuildContext context) {
     return BsPressable(
@@ -109,26 +128,47 @@ class _AnalysisMethodOptionRow extends StatelessWidget {
       semanticValue: estimateLabel,
       isSelected: isSelected,
       onPressed: onPressed,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: BsSpacing.md),
-        child: Row(
+      child: AnimatedContainer(
+        duration: BsMotion.resolve(context, BsMotion.normal),
+        curve: BsMotion.curve,
+        width: double.infinity,
+        height: BsSizes.analysisMethodCardHeight,
+        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+        decoration: BoxDecoration(
+          color: BsColors.surfaceRaised,
+          borderRadius: BorderRadius.circular(BsRadius.md),
+          border: Border.all(
+            color: isSelected ? BsColors.selectionRing : BsColors.separatorLine,
+            width: isSelected
+                ? BsSizes.selectionMarkStrokeWidth
+                : BsSizes.borderWidth,
+          ),
+          boxShadow: isSelected ? BsGlow.selectionRing : const <BoxShadow>[],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Expanded(
-              child: Text(
-                label,
-                style: BsTypography.body.copyWith(
-                  fontWeight: isSelected ? FontWeight.w600 : null,
-                ),
+            Text(
+              toDisplayLabel(label),
+              maxLines: _labelMaxLines,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: BsTypography.label.copyWith(
+                color: isSelected
+                    ? BsColors.textPrimary
+                    : BsColors.textSecondary,
+                fontWeight: isSelected ? FontWeight.w600 : null,
               ),
             ),
+            const SizedBox(height: BsSpacing.xxs),
             Text(
               estimateLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: BsTypography.caption.copyWith(
                 color: BsColors.textSecondary,
               ),
             ),
-            const SizedBox(width: BsSpacing.md),
-            BsSelectionMark(isSelected: isSelected),
           ],
         ),
       ),

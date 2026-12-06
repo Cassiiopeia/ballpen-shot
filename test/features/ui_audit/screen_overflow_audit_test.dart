@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_list_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -28,6 +29,8 @@ import '../library/shot_test_factory.dart';
 
 // 가장 좁은 화면(375x667) x 큰 글자(1.3배)에서 주요 화면의 넘침(overflow)·예외·44pt 미만 터치 대상이 없는지
 const Size _screenSize = Size(375, 667);
+// 큰 화면 (iPhone Pro Max급)
+const Size _largeScreenSize = Size(440, 956);
 // 시스템 글자 크기를 크게 키운 경우
 const double _largeTextScaleFactor = 1.3;
 
@@ -284,7 +287,9 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('편집 화면: 모든 탭, 타구 선택, 삭제 알림', (WidgetTester tester) async {
+  testWidgets('편집 화면: 모든 탭, 타구 선택, 삭제 알림, 접은 타임라인·선 숨기기·큰 화면', (
+    WidgetTester tester,
+  ) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
     {
       await pumpEditorLayout(
@@ -325,6 +330,28 @@ void main() {
       notifier.removeSelectedFlight();
       await tester.pumpAndSettle();
       _expectNoLayoutException(tester, '편집 타구 삭제 직후');
+    }
+    // 타임라인 띠: 선 숨기기·접은 상태, 큰 화면(440x956)까지
+    for (final Size screenSize in <Size>[_screenSize, _largeScreenSize]) {
+      await tester.pumpWidget(const SizedBox());
+      await pumpEditorLayout(
+        tester,
+        screenSize: screenSize,
+        textScaleFactor: _largeTextScaleFactor,
+        overrides: [
+          appPreferenceStoreProvider.overrideWithValue(
+            MemoryAppPreferenceStore(),
+          ),
+        ],
+      );
+      await tester.tap(find.text(EditorTimelineBar.hideTrajectoryLabel));
+      await tester.tap(find.bySemanticsLabel(EditorTimelineBar.collapseLabel));
+      await tester.pumpAndSettle();
+      for (final EditorTab tab in EditorTab.values) {
+        await selectEditorTab(tester, tab);
+        _expectNoLayoutException(tester, '접은 타임라인 ${tab.name} $screenSize');
+      }
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     }
 
     semantics.dispose();

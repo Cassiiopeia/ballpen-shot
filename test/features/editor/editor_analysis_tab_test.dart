@@ -2,6 +2,7 @@ import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_method_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.dart';
@@ -42,7 +43,7 @@ Future<void> _openSavedShot(WidgetTester tester, Shot shot) async {
 }
 
 void main() {
-  testWidgets('분석 탭: 지난 결과 변환, 여는 탭, 방식 4줄, 직접 설정 펼침, 보관함 알림 (#215)', (
+  testWidgets('분석 탭: 지난 결과 변환, 여는 탭, 방식 카드 4개, 직접 설정 시트, 보관함 알림 (#215, #245)', (
     WidgetTester tester,
   ) async {
     await runRows(<String, Future<void> Function()>{
@@ -138,7 +139,7 @@ void main() {
         expect(readEditorState(tester).selectedTab, EditorTab.analysis);
         expect(find.text('아직 자동 분석하지 않았어요'), findsOneWidget);
       },
-      '방식 4줄 + 예상 시간, 직접 설정을 고르면 3항목 펼침, 자동 분석 버튼': () async {
+      '방식 카드 4개 + 예상 시간(스크롤 없음), 직접 설정을 고르면 시트에 3항목, 자동 분석 버튼': () async {
         await _openSavedShot(tester, _createShot(null, hasFlights: false));
         readEditorContainer(
           tester,
@@ -150,34 +151,43 @@ void main() {
           '가장 정확하게',
           AnalysisMethodLabels.customTitle,
         ]) {
-          expect(find.text(label), findsOneWidget, reason: label);
+          expect(
+            find.text(AnalysisMethodCard.toDisplayLabel(label)),
+            findsOneWidget,
+            reason: label,
+          );
         }
         expect(find.text(AnalysisMethodLabels.searchMethodTitle), findsNothing);
         expect(find.text(AnalysisOptionPanel.analyzeLabel), findsOneWidget);
 
-        // 패널 안 스크롤로 직접 설정 줄까지 (작은 화면은 패널 높이가 낮음)
-        final Finder panelScrollable = find.descendant(
-          of: find.byType(AnalysisOptionPanel),
-          matching: find.byType(Scrollable),
+        // 방식 카드 4개가 375x667에서도 스크롤 없이 패널 안에 다 보임
+        final Rect panelRect = tester.getRect(find.byType(AnalysisOptionPanel));
+        final List<Finder> visibleFinders = <Finder>[
+          find.text(AnalysisMethodCard.toDisplayLabel('가장 빠르게')),
+          find.text(
+            AnalysisMethodCard.toDisplayLabel(AnalysisMethodLabels.customTitle),
+          ),
+          find.text(AnalysisOptionPanel.analyzeLabel),
+        ];
+        for (final Finder finder in visibleFinders) {
+          expect(
+            panelRect.contains(tester.getRect(finder).bottomRight),
+            isTrue,
+            reason: finder.toString(),
+          );
+        }
+        await tester.tap(
+          find.text(
+            AnalysisMethodCard.toDisplayLabel(AnalysisMethodLabels.customTitle),
+          ),
         );
-        await tester.scrollUntilVisible(
-          find.text(AnalysisMethodLabels.customTitle),
-          40,
-          scrollable: panelScrollable,
-        );
-        await tester.tap(find.text(AnalysisMethodLabels.customTitle));
         await tester.pumpAndSettle();
-        // 직접 설정은 지금 방식(기본 빠르게)에서 시작 > 3항목 모두 보임
+        // 직접 설정은 지금 방식(기본 빠르게)에서 시작 > 시트에 3항목 모두 보임
         for (final String title in <String>[
           AnalysisMethodLabels.searchMethodTitle,
           AnalysisMethodLabels.searchRangeTitle,
           AnalysisMethodLabels.restBallCheckTitle,
         ]) {
-          await tester.scrollUntilVisible(
-            find.text(title),
-            40,
-            scrollable: panelScrollable,
-          );
           expect(find.text(title), findsOneWidget, reason: title);
         }
         expect(tester.takeException(), isNull);
