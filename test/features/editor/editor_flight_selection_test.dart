@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -249,6 +250,32 @@ void main() {
         await tester.tapAt(firstLine + const Offset(0, -20));
         await tester.pumpAndSettle();
         expect(readEditorState(tester).selectedFlightIndex, 0);
+      },
+      '선 숨기기 (#245): 선 숨김, 탭으로 고르지 않음, 프레임 이동은 그대로, 다시 누르면 보임': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        final FakeEditorPlayback playback = await _pumpTwoFlights(tester);
+        final Finder trajectoryLayers = find.ancestor(
+          of: find.byType(EditorPointHandleLayer),
+          matching: find.byType(Visibility),
+        );
+        await tester.tap(find.text(EditorTimelineBar.hideTrajectoryLabel));
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).isTrajectoryVisible, isFalse);
+        expect(tester.widget<Visibility>(trajectoryLayers).visible, isFalse);
+
+        // 숨긴 선 자리를 눌러도 타구를 고르지 않음
+        await _tapFirstFlight(tester);
+        expect(readEditorState(tester).selectedFlightIndex, isNull);
+
+        // 숨긴 채로 +1 프레임 이동
+        await tester.tap(find.bySemanticsLabel('다음 프레임'));
+        await tester.pumpAndSettle();
+        expect(playback.position.value, playback.frameStep);
+
+        await tester.tap(find.text(EditorTimelineBar.showTrajectoryLabel));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Visibility>(trajectoryLayers).visible, isTrue);
       },
     });
   });

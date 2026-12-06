@@ -7,12 +7,13 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_tr
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 편집 화면 배치: 영상 영역(위 줄·왼쪽 위 분석 표시·상태 알림·자동 감지 알약 겹침) > 아래 도크(옵션 패널 + 탭 줄)
+/// 편집 화면 배치: 위 줄 > 영상 영역(왼쪽 위 분석 표시·상태 알림·자동 감지 알약 겹침) > 타임라인 띠(모든 탭 공통) > 아래 도크(옵션 패널 + 탭 줄)
 /// 영상 확대 상태 소유 (화면 표시용, 위 줄의 원래 크기 버튼과 공유)
 class EditorScreenLayout extends StatefulWidget {
   const EditorScreenLayout({
@@ -45,10 +46,6 @@ class EditorScreenLayout extends StatefulWidget {
 
 class _EditorScreenLayoutState extends State<EditorScreenLayout>
     with SingleTickerProviderStateMixin {
-  // 위 줄 아래에서 분석 표시·상태 알림이 시작하는 높이
-  static const double _statusBadgeTopInset =
-      BsSizes.iconButton + BsSpacing.sm + BsSpacing.sm;
-
   final ValueNotifier<CanvasZoom> _canvasZoom = ValueNotifier<CanvasZoom>(
     CanvasZoom.identity,
   );
@@ -90,7 +87,27 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
     return SafeArea(
       child: Column(
         children: <Widget>[
-          Expanded(child: _buildVideoStage()),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: BsSpacing.screenEdge,
+              vertical: BsSpacing.sm,
+            ),
+            child: EditorTopBar(
+              onClosePressed: widget.onClosePressed,
+              canvasZoom: _canvasZoom,
+              onResetZoomPressed: _onResetZoomPressed,
+              onDonePressed: widget.onDonePressed,
+              isSavingShot: widget.isSavingShot,
+              testBuildAction: widget.testBuildAction,
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: BsSpacing.sm),
+              child: _buildVideoStage(),
+            ),
+          ),
+          EditorTimelineBar(playback: widget.playback),
           EditorDock(
             playback: widget.playback,
             canSaveDefaultStyle: widget.onDonePressed != null,
@@ -101,7 +118,7 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
     );
   }
 
-  /// 영상 위 겹침: 영상 > 상단 바, 상태 알림(가운데)·분석 표시(왼쪽 위, 펼치면 아래로), 아래쪽 알림(지움 되돌리기·안내) + 자동 분석 결과 알림
+  /// 영상 위 겹침: 영상 > 상태 알림(가운데)·분석 표시(왼쪽 위, 펼치면 아래로), 아래쪽 알림(지움 되돌리기·안내) + 자동 분석 결과 알림
   Widget _buildVideoStage() {
     return Stack(
       children: <Widget>[
@@ -115,19 +132,6 @@ class _EditorScreenLayoutState extends State<EditorScreenLayout>
         ),
         Positioned(
           top: BsSpacing.sm,
-          left: BsSpacing.screenEdge,
-          right: BsSpacing.screenEdge,
-          child: EditorTopBar(
-            onClosePressed: widget.onClosePressed,
-            canvasZoom: _canvasZoom,
-            onResetZoomPressed: _onResetZoomPressed,
-            onDonePressed: widget.onDonePressed,
-            isSavingShot: widget.isSavingShot,
-            testBuildAction: widget.testBuildAction,
-          ),
-        ),
-        Positioned(
-          top: _statusBadgeTopInset,
           left: BsSpacing.screenEdge,
           right: BsSpacing.screenEdge,
           child: Stack(

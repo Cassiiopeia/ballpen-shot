@@ -26,6 +26,7 @@ class EditorState {
     this.selectedPointIndex,
     this.isMirrored = false,
     this.isFullPathVisible = false,
+    this.isTrajectoryVisible = true,
     this.playbackSpeed = 1.0,
     this.canUndo = false,
     this.canRedo = false,
@@ -58,6 +59,9 @@ class EditorState {
   final int? selectedPointIndex;
   final bool isMirrored;
   final bool isFullPathVisible;
+
+  /// 편집 화면 궤적 표시 (false: 선·손잡이를 잠시 숨겨 공 위치 확인, 저장·영상 저장에는 영향 없음)
+  final bool isTrajectoryVisible;
 
   /// 재생 배속: 0.25, 0.5, 1.0
   final double playbackSpeed;
@@ -119,6 +123,7 @@ class EditorState {
     int? Function()? selectedPointIndex,
     bool? isMirrored,
     bool? isFullPathVisible,
+    bool? isTrajectoryVisible,
     double? playbackSpeed,
     bool? canUndo,
     bool? canRedo,
@@ -138,6 +143,7 @@ class EditorState {
           : this.selectedPointIndex,
       isMirrored: isMirrored ?? this.isMirrored,
       isFullPathVisible: isFullPathVisible ?? this.isFullPathVisible,
+      isTrajectoryVisible: isTrajectoryVisible ?? this.isTrajectoryVisible,
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       canUndo: canUndo ?? this.canUndo,
       canRedo: canRedo ?? this.canRedo,
