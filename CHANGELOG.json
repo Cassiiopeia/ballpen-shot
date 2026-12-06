@@ -1,14 +1,43 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T07:27:41Z",
-    "currentVersion": "0.39.0",
+    "lastUpdated": "2026-12-06T07:34:48Z",
+    "currentVersion": "0.40.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 32
+    "totalReleases": 33
   },
   "releases": [
+    {
+      "version": "0.40.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 258,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 편집 화면에서 선을 잠깐 숨기고 공 위치를 확인해요\n  * 어느 탭에서나 타임라인과 ±1·±10 프레임 이동을 써요\n  * 타임라인을 접어 영상을 더 크게 볼 수 있어요\n\n* **개선**\n  * 분석 방식을 가로 카드로 한눈에 고르고 스크롤이 없어졌어요\n  * 직접 설정은 시트에서 편하게 고를 수 있어요\n  * 영상 위 여백과 패널 간격을 고르게 맞췄어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "편집 화면에서 선을 잠깐 숨기고 공 위치를 확인해요",
+            "어느 탭에서나 타임라인과 ±1·±10 프레임 이동을 써요",
+            "타임라인을 접어 영상을 더 크게 볼 수 있어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석 방식을 가로 카드로 한눈에 고르고 스크롤이 없어졌어요",
+            "직접 설정은 시트에서 편하게 고를 수 있어요",
+            "영상 위 여백과 패널 간격을 고르게 맞췄어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.39.0",
       "project_type": "flutter",
