@@ -2,7 +2,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 /// 머리·착지·흐름 효과의 시간표: 영상 시각 > 효과 진행률 (편집 화면과 영상 저장이 같은 값)
-/// 머리는 실제 비행 시간 동안, 착지는 착지 뒤 한 번, 흐름은 출발부터 착지 뒤 한 바퀴까지
+/// 머리는 실제 비행 시간 동안, 착지는 착지로 볼 수 있는 끝(BallFlight.isLandingEnd)에서 한 번, 흐름은 출발부터 착지 뒤 한 바퀴까지
 abstract final class TrajectoryAccentTiming {
   // 착지 효과 길이: 파동, 터짐
   static const Duration rippleDuration = Duration(milliseconds: 900);
@@ -15,13 +15,18 @@ abstract final class TrajectoryAccentTiming {
   static bool isHeadFlying(TrajectoryCurve curve, Duration time) =>
       !curve.isEmpty && time >= curve.startTime && time < curve.endTime;
 
-  /// 착지 효과 진행률 0..1 (착지 전·효과가 끝난 뒤·효과 없음은 null)
+  /// 착지 효과 진행률 0..1 (착지 전·효과가 끝난 뒤·효과 없음·끝이 착지 아님은 null)
   static double? landingProgressAt(
     TrajectoryCurve curve,
     TrajectoryLandingEffect effect,
-    Duration time,
-  ) {
-    if (curve.isEmpty || effect == TrajectoryLandingEffect.none) return null;
+    Duration time, {
+    bool isLandingEnd = true,
+  }) {
+    if (curve.isEmpty ||
+        !isLandingEnd ||
+        effect == TrajectoryLandingEffect.none) {
+      return null;
+    }
     if (time < curve.endTime) return null;
     final double progress =
         (time - curve.endTime).inMicroseconds /
@@ -43,11 +48,12 @@ abstract final class TrajectoryAccentTiming {
   /// 착지 뒤 효과 때문에 그림이 계속 변하는 시간 (영상 저장의 움직임 구간 연장)
   static Duration changeAfterLandingOf(
     TrajectoryCurve curve,
-    TrajectoryStyle style,
-  ) {
+    TrajectoryStyle style, {
+    bool isLandingEnd = true,
+  }) {
     if (curve.isEmpty) return Duration.zero;
     final Duration landingSpan =
-        style.landingEffect == TrajectoryLandingEffect.none
+        !isLandingEnd || style.landingEffect == TrajectoryLandingEffect.none
         ? Duration.zero
         : _landingDurationOf(style.landingEffect);
     final Duration flowSpan = style.isFlowEnabled

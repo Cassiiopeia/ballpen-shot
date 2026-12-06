@@ -301,8 +301,11 @@ class VideoExportPlan {
     ),
     _latest(
       drawnFlights.map(
-        (BallFlight flight) =>
-            TrajectoryAccentTiming.changeAfterLandingOf(flight.curve, style),
+        (BallFlight flight) => TrajectoryAccentTiming.changeAfterLandingOf(
+          flight.curve,
+          style,
+          isLandingEnd: flight.isLandingEnd,
+        ),
       ),
     ),
   );

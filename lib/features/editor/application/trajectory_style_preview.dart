@@ -56,8 +56,11 @@ class TrajectoryStylePreview extends ChangeNotifier {
     final Duration accentSpan = flights
         .where((BallFlight flight) => !flight.curve.isEmpty)
         .map(
-          (BallFlight flight) =>
-              TrajectoryAccentTiming.changeAfterLandingOf(flight.curve, style),
+          (BallFlight flight) => TrajectoryAccentTiming.changeAfterLandingOf(
+            flight.curve,
+            style,
+            isLandingEnd: flight.isLandingEnd,
+          ),
         )
         .fold(
           Duration.zero,

@@ -47,4 +47,15 @@ abstract final class TrajectoryVirtualSegments {
       virtualSpans.any(
         (TrajectoryVirtualSpan span) => span.end < curve.endTime,
       );
+
+  /// 궤적 끝이 가상 구간 안 (뒤에 관측 점 없이 옅게 이은 끝)
+  static bool isEndVirtual({
+    required TrajectoryCurve curve,
+    required List<TrajectoryVirtualSpan> virtualSpans,
+  }) =>
+      !curve.isEmpty &&
+      virtualSpans.any(
+        (TrajectoryVirtualSpan span) =>
+            span.start < curve.endTime && span.end >= curve.endTime,
+      );
 }

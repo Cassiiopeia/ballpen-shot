@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 import 'video_export_test_support.dart';
 import '../../../support/table_test_runner.dart';
@@ -82,6 +84,37 @@ void main() {
           const Duration(milliseconds: 2400),
         );
         expect(ripplePlan.slots.last.endTime, _videoDuration);
+        // 끝이 착지가 아니면 착지 효과 없음 (착지 전에 자른 외삽 꼬리, 옅게 이은 끝)
+        final BallFlight testFlight = createTestFlight();
+        for (final BallFlight notLandingFlight in <BallFlight>[
+          testFlight.withPoints(
+            testFlight.points,
+            replacedTail: const TrajectoryExtrapolatedTail(
+              start: Duration(milliseconds: 1250),
+              isLandingReached: false,
+            ),
+          ),
+          BallFlight(
+            points: testFlight.points,
+            virtualSpans: const <TrajectoryVirtualSpan>[
+              TrajectoryVirtualSpan(
+                start: Duration(milliseconds: 1250),
+                end: Duration(milliseconds: 1500),
+              ),
+            ],
+          ),
+        ]) {
+          final VideoExportPlan cutTailPlan = _buildPlan(
+            flights: <BallFlight>[notLandingFlight],
+            style: holdingStyle.copyWith(
+              landingEffect: TrajectoryLandingEffect.ripple,
+            ),
+          );
+          expect(
+            cutTailPlan.slots.last.startTime,
+            const Duration(milliseconds: 1500),
+          );
+        }
         final VideoExportPlan flowPlan = _buildPlan(
           style: holdingStyle.copyWith(isFlowEnabled: true),
         );

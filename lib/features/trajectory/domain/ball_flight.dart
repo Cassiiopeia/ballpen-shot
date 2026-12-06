@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_segments.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 타구 하나의 궤적: 시간순 점 목록과 임팩트 시각. 한 영상에 여러 개 있을 수 있음
@@ -102,6 +103,15 @@ class BallFlight {
     isPathFollowing: isPathFollowing,
     isSmoothFollowing: isObservedTrack,
   );
+
+  /// 끝을 착지로 볼 수 있는지 (착지 효과 대상, 직접 찍은 끝은 착지로 봄)
+  /// 아닌 경우 2가지: 착지까지 못 닿고 자른 외삽 꼬리, 끝이 가상 구간(관측 없이 옅게 이은 끝)
+  bool get isLandingEnd =>
+      (extrapolatedTail?.isLandingReached ?? true) &&
+      !TrajectoryVirtualSegments.isEndVirtual(
+        curve: curve,
+        virtualSpans: virtualSpans,
+      );
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
   Duration? get markerTime =>
