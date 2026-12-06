@@ -57,6 +57,8 @@ class FlightBeamTracker {
   final FlightSeed? seed;
   final int beamWidth;
   List<_Beam> _beams;
+  // 놓침 상한으로 끝난 가설 중 최고 점수 (#238): 공을 놓친 뒤 잡음으로 이어 간 가설만 살아남아도 공 경로를 후보로 남김
+  _Beam? _bestRetired;
   bool isTerminated = false;
 
   /// 프레임 하나의 후보로 가설 늘리기 (고정 시작점 이전·멈춘 뒤는 무시)
@@ -64,6 +66,7 @@ class FlightBeamTracker {
     if (isTerminated || (seed != null && frameIndex <= seed!.frameIndex)) {
       return;
     }
+    _retireExhausted();
     final List<_Beam> extended = <_Beam>[
       for (final _Beam beam in _beams)
         ...FlightBeamLinker._extend(beam, frameIndex, candidates, ballX, ballY),
@@ -77,6 +80,19 @@ class FlightBeamTracker {
     _beams = kept;
   }
 
+  /// 놓침 상한에 닿은 가설(이번 순번에 놓침으로 더 못 늘림)은 끝난 가설로 보관 (최고 점수만)
+  void _retireExhausted() {
+    for (final _Beam beam in _beams) {
+      if (!beam.hasStarted ||
+          beam.misses < FlightDotSettings.maximumConsecutiveMisses) {
+        continue;
+      }
+      if (_bestRetired == null || beam.score > _bestRetired!.score) {
+        _bestRetired = beam;
+      }
+    }
+  }
+
   /// 점수 최대 가설의 경로
   FlightLink get link {
     final _Beam best = _beams.reduce(
@@ -88,6 +104,14 @@ class FlightBeamTracker {
       isTerminated: isTerminated,
     );
   }
+
+  /// 놓침 상한으로 끝난 가설 중 최고 점수의 경로 (없으면 null): 경로 선택에서 살아 있는 경로와 함께 비교
+  FlightLink? get retiredLink => _bestRetired == null
+      ? null
+      : (
+          points: FlightBeamLinker._unwind(_bestRetired!.chain),
+          isTerminated: true,
+        );
 
   /// 프레임에서 후보를 찾을 원 (시작한 가설만, 멈췄으면 없음)
   List<GateCircle> gatesAt(int frameIndex) => <GateCircle>[

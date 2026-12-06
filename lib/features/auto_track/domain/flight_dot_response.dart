@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'flight_dot_settings.dart';
+import 'flight_surround_noise.dart';
 import 'float_plane_filters.dart';
 import 'gray_frame.dart';
 import 'plane_transform.dart';
@@ -63,14 +64,27 @@ abstract final class FlightDotResponse {
       bandMagnitude[index] = level < 0 ? -level : level;
     }
     // 잡음 3종: 국소 잡음(잔디 결), 정렬 오차(배경 경계), 큰 움직임(골퍼·클럽)
-    final Float32List localNoise = _smoothField(
+    // 국소 잡음·큰 움직임은 공 크기 둘레 밖에서만 셈 (공 자신의 응답·차이 제외)
+    final Float32List localNoise = FlightSurroundNoise.excludeOwnFootprint(
+      _smoothField(
+        bandMagnitude,
+        width,
+        height,
+        FlightDotSettings.localNoiseSigma,
+      ),
       bandMagnitude,
       width,
       height,
       FlightDotSettings.localNoiseSigma,
     );
     final Float32List edgeNoise = _edgeNoise(background, width, height);
-    final Float32List movingNoise = _smoothField(
+    final Float32List movingNoise = FlightSurroundNoise.excludeOwnFootprint(
+      _smoothField(
+        strongDifference,
+        width,
+        height,
+        FlightDotSettings.movingObjectSigma,
+      ),
       strongDifference,
       width,
       height,
