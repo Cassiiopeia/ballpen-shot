@@ -30,7 +30,9 @@ class FileFieldFeedbackAutoReportStore implements FieldFeedbackAutoReportStore {
       final FieldFeedbackAutoReport? report = FieldFeedbackAutoReport.fromJson(
         _decodeOrNull(await entity.readAsString()),
       );
-      if (report != null) reports.add(report);
+      if (report == null) continue;
+      await _renameToCurrentHashName(entity, directory, report.eventKey);
+      reports.add(report);
     }
     reports.sort(
       (FieldFeedbackAutoReport first, FieldFeedbackAutoReport second) =>
@@ -98,14 +100,26 @@ class FileFieldFeedbackAutoReportStore implements FieldFeedbackAutoReportStore {
   File _pendingFileOf(Directory directory, String eventKey) =>
       File('${directory.path}/${_stableHashOf(eventKey)}$fileExtension');
 
-  /// 문자열 > 고정 16진 해시 (FNV-1a 64비트, 실행마다 같은 값)
+  // 옛 해시 이름(v0.39~v0.40, 64비트) 파일 > 현재 이름으로 이동 (removePending 이 찾도록)
+  Future<void> _renameToCurrentHashName(
+    File file,
+    Directory directory,
+    String eventKey,
+  ) async {
+    final File currentFile = _pendingFileOf(directory, eventKey);
+    if (file.path != currentFile.path) await file.rename(currentFile.path);
+  }
+
+  /// 문자열 > 고정 16진 해시 (FNV-1a 32비트, 실행마다 같은 값)
+  /// 64비트 정수 리터럴 없이 (웹 dart2js 컴파일 불가)
   static String _stableHashOf(String text) {
-    const int fnvPrime = 0x100000001b3;
-    int hash = 0xcbf29ce484222325;
+    const int fnvPrime = 0x01000193;
+    const int unsigned32BitMask = 0xFFFFFFFF;
+    int hash = 0x811c9dc5;
     for (final int codeUnit in utf8.encode(text)) {
-      hash = (hash ^ codeUnit) * fnvPrime;
+      hash = ((hash ^ codeUnit) * fnvPrime) & unsigned32BitMask;
     }
-    return hash.toUnsigned(64).toRadixString(16);
+    return hash.toRadixString(16).padLeft(8, '0');
   }
 
   static Object? _decodeOrNull(String text) {
