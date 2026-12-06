@@ -1,14 +1,50 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T08:25:32Z",
-    "currentVersion": "0.41.0",
+    "lastUpdated": "2026-12-06T09:02:23Z",
+    "currentVersion": "0.42.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 35
+    "totalReleases": 36
   },
   "releases": [
+    {
+      "version": "0.42.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 271,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 편집 화면 영상이 화면 전체로 커져요\n  * 빈 곳을 두 번 탭하면 몰입 보기로 바뀌어요\n  * 타임라인에서 임팩트·정점·착지 점을 눌러 바로 이동해요\n  * 이전·다음 타구와 타구 목록으로 빠르게 옮겨 다녀요\n  * 영상 저장 버튼이 위쪽 완료 버튼 옆으로 옮겨졌어요\n\n* **버그 수정**\n  * 타임라인을 만지는 동안 위·아래 줄이 사라지지 않아요\n\n* **개선**\n  * Android 스토어 빌드에서 앱 밖 분석 포그라운드 서비스 제외\n  * Android 스토어 빌드는 분석을 앱 안에서 이어서 진행해요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "편집 화면 영상이 화면 전체로 커져요",
+            "빈 곳을 두 번 탭하면 몰입 보기로 바뀌어요",
+            "타임라인에서 임팩트·정점·착지 점을 눌러 바로 이동해요",
+            "이전·다음 타구와 타구 목록으로 빠르게 옮겨 다녀요",
+            "영상 저장 버튼이 위쪽 완료 버튼 옆으로 옮겨졌어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "타임라인을 만지는 동안 위·아래 줄이 사라지지 않아요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "Android 스토어 빌드에서 앱 밖 분석 포그라운드 서비스 제외",
+            "Android 스토어 빌드는 분석을 앱 안에서 이어서 진행해요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.41.0",
       "project_type": "flutter",
