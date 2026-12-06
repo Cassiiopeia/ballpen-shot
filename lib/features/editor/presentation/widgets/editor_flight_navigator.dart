@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_list_sheet.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+
+/// 타구 이동 줄 (모든 탭 공통): 이전 타구 · "타구 1/3"(누르면 목록) · 다음 타구
+/// 고르면 그 타구 선택 + 임팩트 시각으로 이동, 표시 시각이 있는 타구가 없으면 숨김
+class EditorFlightNavigator extends ConsumerWidget {
+  const EditorFlightNavigator({super.key, required this.playback});
+
+  final EditorPlayback playback;
+
+  static const String previousFlightLabel = '이전 타구';
+  static const String nextFlightLabel = '다음 타구';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final EditorState editorState = ref.watch(editorProvider);
+    final List<int> flightIndices = <int>[
+      for (final (int flightIndex, BallFlight flight)
+          in editorState.flights.indexed)
+        if (flight.markerTime != null) flightIndex,
+    ];
+    if (flightIndices.isEmpty) return const SizedBox.shrink();
+    // 선택 없음 > 첫 타구 앞(-1)으로 보고 다음이 1번
+    final int position = flightIndices.indexOf(
+      editorState.selectedFlightIndex ?? -1,
+    );
+    void moveTo(int targetPosition) =>
+        _selectFlight(ref, editorState.flights, flightIndices[targetPosition]);
+    return Row(
+      children: <Widget>[
+        BsIconButton(
+          icon: Icons.chevron_left_rounded,
+          semanticLabel: previousFlightLabel,
+          hasBackground: false,
+          onPressed: position > 0 ? () => moveTo(position - 1) : null,
+        ),
+        BsPillButton(
+          label:
+              '타구 ${position < 0 ? '-' : position + 1}/${flightIndices.length}',
+          isCompact: true,
+          onPressed: () => _pickFromList(context, ref, editorState),
+        ),
+        const SizedBox(width: BsSpacing.xs),
+        BsIconButton(
+          icon: Icons.chevron_right_rounded,
+          semanticLabel: nextFlightLabel,
+          hasBackground: false,
+          onPressed: position < flightIndices.length - 1
+              ? () => moveTo(position + 1)
+              : null,
+        ),
+      ],
+    );
+  }
+
+  void _selectFlight(WidgetRef ref, List<BallFlight> flights, int flightIndex) {
+    ref.read(editorProvider.notifier).selectFlight(flightIndex);
+    final Duration? markerTime = flights[flightIndex].markerTime;
+    if (markerTime != null) playback.seekTo(markerTime);
+  }
+
+  Future<void> _pickFromList(
+    BuildContext context,
+    WidgetRef ref,
+    EditorState editorState,
+  ) async {
+    final int? pickedFlightIndex = await EditorFlightListSheet.show(
+      context: context,
+      flights: editorState.flights,
+      selectedFlightIndex: editorState.selectedFlightIndex,
+    );
+    if (pickedFlightIndex == null) return;
+    _selectFlight(ref, ref.read(editorProvider).flights, pickedFlightIndex);
+  }
+}

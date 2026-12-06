@@ -17,7 +17,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_traject
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
-/// 영상 캔버스: 비율 유지 최대 크기, 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
+/// 영상 캔버스: 비율 유지 최대 크기(위 정렬, 남는 아래는 컨트롤 자리), 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
 /// 확대·이동과 좌우 반전은 영상과 위 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
 /// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 선 숨기기 중에는 안내선·궤적·손잡이 모두 숨김
 /// 디버그 모드는 추적 점·예측 창 층과 분석 판단값 패널
@@ -28,12 +28,17 @@ class EditorVideoCanvas extends ConsumerStatefulWidget {
     required this.video,
     required this.videoAspectRatio,
     required this.canvasZoom,
+    this.shouldInterceptTap,
+    this.onEmptySpaceTapped,
   });
 
   final EditorPlayback playback;
   final Widget video;
   final double videoAspectRatio;
   final ValueNotifier<CanvasZoom> canvasZoom;
+  // 제스처 층으로 그대로 전달 (EditorCanvasGestureLayer 참고)
+  final bool Function()? shouldInterceptTap;
+  final bool Function(Offset viewportPosition)? onEmptySpaceTapped;
 
   @override
   ConsumerState<EditorVideoCanvas> createState() => _EditorVideoCanvasState();
@@ -58,7 +63,8 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
       editorProvider.select((EditorState state) => state.isMirrored),
     );
     final bool isDebugModeEnabled = ref.watch(isDebugModeEnabledProvider);
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: AspectRatio(
         aspectRatio: widget.videoAspectRatio,
         child: ClipRRect(
@@ -74,6 +80,8 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                   playback: widget.playback,
                   canvasZoom: widget.canvasZoom,
                   isPointDragging: _isPointDragging,
+                  shouldInterceptTap: widget.shouldInterceptTap,
+                  onEmptySpaceTapped: widget.onEmptySpaceTapped,
                 ),
               ),
               if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),

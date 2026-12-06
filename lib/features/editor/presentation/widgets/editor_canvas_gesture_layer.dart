@@ -25,6 +25,8 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
     required this.playback,
     required this.canvasZoom,
     required this.isPointDragging,
+    this.shouldInterceptTap,
+    this.onEmptySpaceTapped,
   });
 
   final EditorPlayback playback;
@@ -32,6 +34,11 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
 
   // 손잡이 층의 확대 링 표시용
   final ValueNotifier<bool> isPointDragging;
+
+  // 한 번 탭을 편집 대신 화면이 먼저 쓰는지 (예: 숨긴 겹침 보이기), true면 편집 안 함
+  final bool Function()? shouldInterceptTap;
+  // 빈 곳 탭(뷰포트 위치)을 화면이 먼저 쓰는지 (예: 두 번 탭 몰입, 시트 닫기), true면 선택 해제 안 함 (첫 점 찍기는 그대로)
+  final bool Function(Offset viewportPosition)? onEmptySpaceTapped;
 
   @override
   ConsumerState<EditorCanvasGestureLayer> createState() =>
@@ -112,9 +119,13 @@ class _EditorCanvasGestureLayerState
     );
   }
 
-  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 선택 해제 또는 첫 점
+  /// 화면이 먼저 쓰는 탭 > 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기) > 선택 해제
   void _onTapUp(TapUpDetails details) {
-    if (!_canEditPoints) return;
+    if (widget.shouldInterceptTap?.call() ?? false) return;
+    if (!_canEditPoints) {
+      widget.onEmptySpaceTapped?.call(details.localPosition);
+      return;
+    }
     final int? tappedPointIndex = _findPointIndexAt(details.localPosition);
     if (tappedPointIndex != null) {
       _editorNotifier.selectPoint(tappedPointIndex);
@@ -126,7 +137,14 @@ class _EditorCanvasGestureLayerState
       _editorNotifier.selectFlight(tappedFlightIndex);
       return;
     }
-    switch (CanvasEmptySpaceAction.resolveTap(ref.read(editorProvider))) {
+    final CanvasEmptySpaceAction emptySpaceAction =
+        CanvasEmptySpaceAction.resolveTap(ref.read(editorProvider));
+    // 첫 점 찍기는 편집이 우선, 그 외(선택 해제·없음)는 화면 우선
+    if (emptySpaceAction != CanvasEmptySpaceAction.addPoint &&
+        (widget.onEmptySpaceTapped?.call(details.localPosition) ?? false)) {
+      return;
+    }
+    switch (emptySpaceAction) {
       case CanvasEmptySpaceAction.deselectFlight:
         _editorNotifier.selectFlight(null);
       case CanvasEmptySpaceAction.addPoint:

@@ -10,8 +10,8 @@ import '../../trajectory/domain/trajectory_style.dart';
 import 'trajectory_point_editing.dart';
 
 /// 편집 탭: 영상 아래 탭 줄 순서와 동일
-/// analysis 분석 방식·자동 분석, playback 재생·점 편집·속도, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, video 반전·전체 궤적·저장
-enum EditorTab { analysis, playback, preset, color, effect, video }
+/// analysis 분석 방식·자동 분석, playback 속도·반전·전체 궤적·점 편집, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과 (영상 저장은 위 줄)
+enum EditorTab { analysis, playback, preset, color, effect }
 
 /// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 선택 탭, 재생 옵션
 /// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일은 모든 타구가 공유
@@ -23,6 +23,7 @@ class EditorState {
     this.style = TrajectoryStyle.fallback,
     this.selectedPresetId,
     this.selectedTab = EditorTab.playback,
+    this.isOptionSheetOpen = false,
     this.selectedPointIndex,
     this.isMirrored = false,
     this.isFullPathVisible = false,
@@ -54,6 +55,9 @@ class EditorState {
   final String? selectedPresetId;
 
   final EditorTab selectedTab;
+
+  /// 선택 탭의 옵션 시트 열림 (닫혀 있으면 영상 위에 아무것도 겹치지 않음)
+  final bool isOptionSheetOpen;
 
   /// 선택한 타구 안의 점 위치
   final int? selectedPointIndex;
@@ -120,6 +124,7 @@ class EditorState {
     TrajectoryStyle? style,
     String? Function()? selectedPresetId,
     EditorTab? selectedTab,
+    bool? isOptionSheetOpen,
     int? Function()? selectedPointIndex,
     bool? isMirrored,
     bool? isFullPathVisible,
@@ -138,6 +143,7 @@ class EditorState {
           ? selectedPresetId()
           : this.selectedPresetId,
       selectedTab: selectedTab ?? this.selectedTab,
+      isOptionSheetOpen: isOptionSheetOpen ?? this.isOptionSheetOpen,
       selectedPointIndex: selectedPointIndex != null
           ? selectedPointIndex()
           : this.selectedPointIndex,

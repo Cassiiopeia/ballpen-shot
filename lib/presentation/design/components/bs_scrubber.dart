@@ -11,8 +11,8 @@ import 'bs_scrubber_painter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
 /// 재생 위치 스크러버: 탭·수평 드래그 > 0..1 값, 드래그 중 트랙 굵어짐
-/// 눈금 3종: 점 눈금(작은 점), 강조 눈금(세로 줄, 고를 수 있음), 암시 눈금(빈 고리, 고를 수 있음)
-/// 강조·암시 눈금 근처를 누르면 그 눈금 위치로 이동하고 눌린 눈금을 알림
+/// 눈금 3종: 점 눈금(작은 점, onMarkerPressed 있으면 고를 수 있음), 강조 눈금(세로 줄, 고를 수 있음), 암시 눈금(빈 고리, 고를 수 있음)
+/// 고를 수 있는 눈금 근처를 누르면 그 눈금 위치로 이동하고 눌린 눈금을 알림
 class BsScrubber extends StatefulWidget {
   const BsScrubber({
     super.key,
@@ -21,6 +21,7 @@ class BsScrubber extends StatefulWidget {
     this.onChangeStart,
     this.onChangeEnd,
     this.markers = const <double>[],
+    this.onMarkerPressed,
     this.emphasisMarkers = const <double>[],
     this.emphasisLabels = const <String>[],
     this.selectedEmphasisIndex,
@@ -39,6 +40,8 @@ class BsScrubber extends StatefulWidget {
   final ValueChanged<double>? onChangeEnd;
   // 찍은 점 위치 (0..1)
   final List<double> markers;
+  // 점 눈금을 누르면 그 번호 알림 (null: 점 눈금은 누를 수 없음)
+  final ValueChanged<int>? onMarkerPressed;
   // 강조할 지점들 (0..1, 세로 줄. 예: 타구별 임팩트 시각)과 그중 선택된 것
   final List<double> emphasisMarkers;
   // 강조 눈금 옆에 붙일 번호 (emphasisMarkers와 같은 순서)
@@ -107,6 +110,7 @@ class _BsScrubberState extends State<BsScrubber>
       }
     }
 
+    consider(widget.markers, widget.onMarkerPressed);
     consider(widget.hintMarkers, widget.onHintMarkerPressed);
     consider(widget.emphasisMarkers, widget.onEmphasisMarkerPressed);
     final VoidCallback? pressMarker = pressNearest;

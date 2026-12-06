@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_favorite_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -13,8 +14,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 위 줄: 왼쪽 닫기·즐겨찾기, 오른쪽 (확대 상태에서만) 원래 크기·되돌리기·다시 실행·완료
-/// 즐겨찾기와 완료는 저장할 수 있을 때만 (onDonePressed가 있을 때), testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
+/// 위 줄: 왼쪽 닫기·즐겨찾기, 오른쪽 (확대 상태에서만) 원래 크기·되돌리기·다시 실행·영상 저장(주)·완료(보조)
+/// 즐겨찾기와 완료는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
     super.key,
@@ -22,6 +23,7 @@ class EditorTopBar extends ConsumerWidget {
     required this.canvasZoom,
     required this.onResetZoomPressed,
     this.onDonePressed,
+    this.onExportPressed,
     this.isSavingShot = false,
     this.testBuildAction,
   });
@@ -31,6 +33,8 @@ class EditorTopBar extends ConsumerWidget {
   final VoidCallback onResetZoomPressed;
   // null: 저장 불가 (웹)
   final VoidCallback? onDonePressed;
+  // null: 영상 저장 불가 (웹, 영상 파일 경로 없음)
+  final VoidCallback? onExportPressed;
   final bool isSavingShot;
   // 테스트 빌드 전용 버튼 (정식 빌드는 null)
   final Widget? testBuildAction;
@@ -64,21 +68,25 @@ class EditorTopBar extends ConsumerWidget {
           semanticLabel: _undoLabel,
           onPressed: canUndo ? editorNotifier.undo : null,
         ),
-        const SizedBox(width: BsSpacing.sm),
         BsIconButton(
           icon: Icons.redo_rounded,
           semanticLabel: _redoLabel,
           onPressed: canRedo ? editorNotifier.redo : null,
         ),
+        if (onExportPressed
+            case final VoidCallback onExportPressed) ...<Widget>[
+          const SizedBox(width: BsSpacing.xs),
+          EditorExportButton(onPressed: onExportPressed),
+        ],
         if (onDonePressed != null) ...<Widget>[
-          const SizedBox(width: BsSpacing.sm),
+          const SizedBox(width: BsSpacing.xs),
           _buildDoneButton(),
         ],
       ],
     );
   }
 
-  /// 완료 버튼: 저장 중에는 같은 자리에서 진행 표시
+  /// 완료 버튼(보조): 저장 중에는 같은 자리에서 진행 표시
   Widget _buildDoneButton() {
     return AnimatedSwitcher(
       duration: BsMotion.fast,
@@ -89,7 +97,6 @@ class EditorTopBar extends ConsumerWidget {
             )
           : BsPillButton(
               label: _doneLabel,
-              isPrimary: true,
               isCompact: true,
               onPressed: onDonePressed,
             ),

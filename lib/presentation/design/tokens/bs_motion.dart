@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림·등장·선택·삭제 배율
+/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림·등장·선택·삭제 배율, 편집 겹침 자동 숨김
 abstract final class BsMotion {
   // 눌림 효과 0.16초
   static const Duration fast = Duration(milliseconds: 160);
@@ -8,6 +8,9 @@ abstract final class BsMotion {
   // 탭 표시 선 이동 0.28초
   static const Duration tabSlide = Duration(milliseconds: 280);
   static const Duration slow = Duration(milliseconds: 320);
+  // 편집 화면 위 줄·스크럽 줄: 손 뗀 뒤 자동 숨김까지 2.5초, 나타나고 사라지는 페이드 0.25초
+  static const Duration chromeAutoHideDelay = Duration(milliseconds: 2500);
+  static const Duration chromeFade = Duration(milliseconds: 250);
   // 재생 버튼 숨쉬기 주기, 선택 표시 맥동 주기
   static const Duration breathingPeriod = Duration(milliseconds: 2400);
   static const Duration markerPulsePeriod = Duration(milliseconds: 2600);

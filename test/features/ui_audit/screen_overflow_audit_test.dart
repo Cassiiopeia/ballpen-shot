@@ -331,7 +331,7 @@ void main() {
       await tester.pumpAndSettle();
       _expectNoLayoutException(tester, '편집 타구 삭제 직후');
     }
-    // 타임라인 띠: 선 숨기기·접은 상태, 큰 화면(440x956)까지
+    // 타임라인: 선 숨기기·펼친 상태, 큰 화면(440x956)까지
     for (final Size screenSize in <Size>[_screenSize, _largeScreenSize]) {
       await tester.pumpWidget(const SizedBox());
       await pumpEditorLayout(
@@ -344,12 +344,14 @@ void main() {
           ),
         ],
       );
-      await tester.tap(find.text(EditorTimelineBar.hideTrajectoryLabel));
-      await tester.tap(find.bySemanticsLabel(EditorTimelineBar.collapseLabel));
+      await tester.tap(
+        find.bySemanticsLabel(EditorTimelineBar.hideTrajectoryLabel),
+      );
+      await tester.tap(find.bySemanticsLabel(EditorTimelineBar.expandLabel));
       await tester.pumpAndSettle();
       for (final EditorTab tab in EditorTab.values) {
         await selectEditorTab(tester, tab);
-        _expectNoLayoutException(tester, '접은 타임라인 ${tab.name} $screenSize');
+        _expectNoLayoutException(tester, '펼친 타임라인 ${tab.name} $screenSize');
       }
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     }

@@ -1,17 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_play_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_step_button.dart';
 
-/// 재생 조작 줄: -10 / -1 프레임, 재생·정지(크고 흰 원), +1 / +10 프레임
+/// 프레임 이동 줄: -10 / -1 / +1 / +10 프레임 (재생·정지는 스크럽 줄)
 class EditorPlaybackControls extends StatelessWidget {
   const EditorPlaybackControls({super.key, required this.playback});
 
   final EditorPlayback playback;
 
-  static const String _playLabel = '재생';
-  static const String _pauseLabel = '정지';
   // 프레임 이동 버튼: 이동 프레임 수 (음수: 이전)
   static const int _smallStepFrameCount = 1;
   static const int _largeStepFrameCount = 10;
@@ -23,7 +20,6 @@ class EditorPlaybackControls extends StatelessWidget {
       children: <Widget>[
         _buildStepButton(-_largeStepFrameCount),
         _buildStepButton(-_smallStepFrameCount),
-        _buildPlayButton(),
         _buildStepButton(_smallStepFrameCount),
         _buildStepButton(_largeStepFrameCount),
       ],
@@ -39,22 +35,6 @@ class EditorPlaybackControls extends StatelessWidget {
           ? '$direction 프레임'
           : '$direction ${frameCount.abs()}프레임',
       onPressed: () => playback.stepFrames(frameCount),
-    );
-  }
-
-  Widget _buildPlayButton() => buildPlayButton(playback);
-
-  /// 재생·정지 버튼 (접은 타임라인 띠도 같은 버튼)
-  static Widget buildPlayButton(EditorPlayback playback) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: playback.isPlaying,
-      builder: (BuildContext context, bool isPlaying, _) {
-        return BsPlayButton(
-          isPlaying: isPlaying,
-          semanticLabel: isPlaying ? _pauseLabel : _playLabel,
-          onPressed: playback.togglePlayback,
-        );
-      },
     );
   }
 }

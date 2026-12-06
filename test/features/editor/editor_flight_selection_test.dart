@@ -154,33 +154,41 @@ void main() {
         ]);
         expect(_readHandlePoints(tester), readEditorState(tester).points);
       },
-      '빈 곳 탭: 선택 해제 (점은 추가하지 않음), 선택 없을 때는 아무 일 없음': () async {
-        // 이전 행의 화면·상태를 버림
-        await tester.pumpWidget(const SizedBox());
-        await _pumpTwoFlights(tester);
-        await _tapFirstFlight(tester);
-        final int pointCount = readEditorState(tester).points.length;
+      '빈 곳 탭: 열린 옵션 시트는 먼저 닫고, 다음 탭에 선택 해제 (점은 추가하지 않음), 선택 없을 때는 아무 일 없음':
+          () async {
+            // 이전 행의 화면·상태를 버림
+            await tester.pumpWidget(const SizedBox());
+            await _pumpTwoFlights(tester);
+            await _tapFirstFlight(tester);
+            final int pointCount = readEditorState(tester).points.length;
 
-        final Offset emptySpace = findViewportPosition(
-          tester,
-          const Offset(0.5, 0.05),
-        );
-        await tester.tapAt(emptySpace);
-        await tester.pumpAndSettle();
-        expect(readEditorState(tester).selectedFlightIndex, isNull);
-        expect(
-          readEditorState(tester).flights.first.points,
-          hasLength(pointCount),
-        );
-        expect(_readHandlePoints(tester), isEmpty);
-        expect(_readFlightOpacities(tester), <double>[1, 1]);
+            final Offset emptySpace = findViewportPosition(
+              tester,
+              const Offset(0.5, 0.05),
+            );
+            await tester.tapAt(emptySpace);
+            await tester.pumpAndSettle();
+            expect(readEditorState(tester).isOptionSheetOpen, isFalse);
+            expect(readEditorState(tester).selectedFlightIndex, 0);
+            // 두 번 탭(몰입 보기)으로 세지 않게 떨어진 빈 곳
+            await tester.tapAt(
+              findViewportPosition(tester, const Offset(0.5, 0.25)),
+            );
+            await tester.pumpAndSettle();
+            expect(readEditorState(tester).selectedFlightIndex, isNull);
+            expect(
+              readEditorState(tester).flights.first.points,
+              hasLength(pointCount),
+            );
+            expect(_readHandlePoints(tester), isEmpty);
+            expect(_readFlightOpacities(tester), <double>[1, 1]);
 
-        // 타구는 있는데 선택이 없으면 빈 곳 탭은 아무 일도 하지 않음
-        await tester.tapAt(emptySpace);
-        await tester.pumpAndSettle();
-        expect(readEditorState(tester).flights, hasLength(2));
-        expect(readEditorState(tester).selectedFlightIndex, isNull);
-      },
+            // 타구는 있는데 선택이 없으면 빈 곳 탭은 아무 일도 하지 않음
+            await tester.tapAt(emptySpace);
+            await tester.pumpAndSettle();
+            expect(readEditorState(tester).flights, hasLength(2));
+            expect(readEditorState(tester).selectedFlightIndex, isNull);
+          },
       '삭제: 확인 없이 지우고 알림 > 되돌리기로 복구, 약 4초 뒤 알림 사라짐': () async {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());
@@ -225,7 +233,8 @@ void main() {
             .canvasZoom
             .value = const CanvasZoom(
           scale: 2,
-          translation: Offset(-60, -100),
+          // 선이 아래 가장자리 겹침(타임라인·도크) 위가 아닌 영상 가운데쯤 오게
+          translation: Offset(-60, -400),
         );
         await tester.pumpAndSettle();
 
@@ -259,21 +268,31 @@ void main() {
           of: find.byType(EditorPointHandleLayer),
           matching: find.byType(Visibility),
         );
-        await tester.tap(find.text(EditorTimelineBar.hideTrajectoryLabel));
+        await tester.tap(
+          find.bySemanticsLabel(EditorTimelineBar.hideTrajectoryLabel),
+        );
         await tester.pumpAndSettle();
         expect(readEditorState(tester).isTrajectoryVisible, isFalse);
         expect(tester.widget<Visibility>(trajectoryLayers).visible, isFalse);
 
-        // 숨긴 선 자리를 눌러도 타구를 고르지 않음
+        // 숨긴 선 자리를 눌러도 타구를 고르지 않음 (시트를 닫아 선 자리가 겹침 밖에 오게)
+        readEditorContainer(
+          tester,
+        ).read(editorProvider.notifier).closeOptionSheet();
+        await tester.pumpAndSettle();
         await _tapFirstFlight(tester);
         expect(readEditorState(tester).selectedFlightIndex, isNull);
 
-        // 숨긴 채로 +1 프레임 이동
+        // 숨긴 채로 +1 프레임 이동 (펼친 타임라인)
+        await tester.tap(find.bySemanticsLabel(EditorTimelineBar.expandLabel));
+        await tester.pumpAndSettle();
         await tester.tap(find.bySemanticsLabel('다음 프레임'));
         await tester.pumpAndSettle();
         expect(playback.position.value, playback.frameStep);
 
-        await tester.tap(find.text(EditorTimelineBar.showTrajectoryLabel));
+        await tester.tap(
+          find.bySemanticsLabel(EditorTimelineBar.showTrajectoryLabel),
+        );
         await tester.pumpAndSettle();
         expect(tester.widget<Visibility>(trajectoryLayers).visible, isTrue);
       },
