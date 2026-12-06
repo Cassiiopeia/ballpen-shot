@@ -70,6 +70,7 @@ for day in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         previous.sort(key=lambda version: version['version'])
         has_bundle = bool(session.get('bundleReceivedAt'))
         rows.append({'path': day + '/' + name, 'sessionId': name[-16:], 'mode': session.get('mode'),
+                     'kind': session.get('kind') or 'manual',
                      'bundle': has_bundle, 'issue': issue.get('issueUrl'),
                      'events': len(lines), 'lastEvent': last_type,
                      'videoMb': round(os.path.getsize(video) / 1048576, 1) if os.path.exists(video) else None,
@@ -90,12 +91,21 @@ def list_sessions(credential: SshCredential, days: int) -> list[dict]:
     return json.loads(output or "[]")
 
 
+# 세션 종류 > 목록 표시 이름 (자동 전송 묶음 구분, 종류 없는 옛 세션은 manual)
+KIND_LABEL_BY_KIND = {"manual": "의견", "auto_crash": "자동:종료", "auto_failure": "자동:실패"}
+
+
+def to_kind_label(kind: str | None) -> str:
+    return KIND_LABEL_BY_KIND.get(kind or "manual", str(kind))
+
+
 def print_session_table(sessions: list[dict]) -> None:
-    print(f"{'경로':<48} {'방식':<8} {'묶음':<4} {'판':>3} {'이벤트':>6} {'마지막':<10} {'영상MB':>7}  이슈")
+    print(f"{'경로':<48} {'종류':<9} {'방식':<8} {'묶음':<4} {'판':>3} {'이벤트':>6} {'마지막':<10} {'영상MB':>7}  이슈")
     for row in sessions:
         latest_version = f"v{row['latestVersion']}" if row.get("latestVersion") else "-"
         print(
-            f"{row['path']:<48} {str(row['mode']):<8} {'O' if row['bundle'] else '-':<4} {latest_version:>3} {row['events']:>6} "
+            f"{row['path']:<48} {to_kind_label(row.get('kind')):<9} {str(row['mode']):<8} {'O' if row['bundle'] else '-':<4} "
+            f"{latest_version:>3} {row['events']:>6} "
             f"{str(row['lastEvent']):<10} {'-' if row['videoMb'] is None else row['videoMb']:>7}  {row['issue'] or '-'}"
         )
         for line in format_version_lines(row):

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/failure/analysis_failure_callback.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
@@ -123,6 +124,14 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       final FailureReason reason = AutoTrackFailureClassifier.classify(error);
       AppLogger.error(_logTag, 'failed : reason=${reason.name}', error: error);
       _showFailure(reason);
+      ref
+          .read(analysisFailureCallbackProvider)
+          ?.call(
+            videoPath: videoPath,
+            trigger: 'editorAnalysisFailed',
+            failureReasonName: reason.name,
+            error: error,
+          );
     }
   }
 

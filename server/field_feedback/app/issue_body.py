@@ -109,12 +109,21 @@ def _count_shots(debug: dict[str, Any], key_camel: str, key_snake: str) -> int |
     return len(shots) if isinstance(shots, list) else None
 
 
+# 세션 종류 > 이슈 제목 머리 (모르는 종류·종류 없는 옛 세션은 의견 보내기)
+ISSUE_TITLE_PREFIX_BY_KIND = {
+    "manual": "[현장피드백]",
+    "auto_crash": "[자동전송:비정상종료]",
+    "auto_failure": "[자동전송:분석실패]",
+}
+
+
 def build_issue_title(session: dict[str, Any], note: dict[str, Any]) -> str:
+    prefix = ISSUE_TITLE_PREFIX_BY_KIND.get(str(session.get("kind") or "manual"), ISSUE_TITLE_PREFIX_BY_KIND["manual"])
     created_at = str(session.get("createdAt", ""))[:16].replace("T", " ")
     device_model = _neutralize_text(pick_value(session.get("device"), "model", "deviceModel") or "unknown", 40)
     mode = _neutralize_text(session.get("mode") or "unknown", 20)
     memo = _neutralize_text(pick_value(note, "memo", "note", "message") or "", MEMO_TITLE_EXCERPT_LENGTH)
-    return f"[현장피드백] {created_at} {device_model} {mode} {memo}".strip()
+    return f"{prefix} {created_at} {device_model} {mode} {memo}".strip()
 
 
 def build_issue_body(

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.bundle_versions import VERSIONED_FILE_NAMES, VERSIONS_DIRECTORY_NAME
-from app.main import ACCEPTED_MODES
+from app.main import ACCEPTED_KINDS, ACCEPTED_MODES, DEFAULT_KIND, VIDEO_OPTIONAL_KINDS
 from app.settings import Settings
 from tests.conftest import SESSION_PAYLOAD
 
@@ -26,6 +26,9 @@ def _default_settings() -> Settings:
 def test_contract_matches_server_constants_and_default_limits():
     default_settings = _default_settings()
     assert list(ACCEPTED_MODES) == SESSION_CONTRACT["acceptedModes"]
+    assert list(ACCEPTED_KINDS) == SESSION_CONTRACT["acceptedKinds"]
+    assert DEFAULT_KIND == SESSION_CONTRACT["defaultKind"]
+    assert list(VIDEO_OPTIONAL_KINDS) == BUNDLE_CONTRACT["videoOptionalKinds"]
     assert default_settings.max_session_request_bytes == SESSION_CONTRACT["maximumRequestBytes"]
     assert default_settings.max_events_request_bytes == EVENTS_CONTRACT["maximumRequestBytes"]
     assert default_settings.max_events_lines_per_request == EVENTS_CONTRACT["maximumLinesPerRequest"]
@@ -97,3 +100,29 @@ def test_bundle_response_has_exactly_contract_keys_and_resend_keeps_previous_fil
     # 계약의 보존 규칙: 이전 판의 파일 이름 전부가 versions/ 폴더에 있음
     (version_folder,) = (session_directory / RESEND_CONTRACT["versionsDirectoryName"]).iterdir()
     assert sorted(path.name for path in version_folder.iterdir()) == sorted(RESEND_CONTRACT["versionedFileNames"])
+
+
+def test_session_kind_accepts_only_contract_kinds_and_defaults_to_manual(client, auth_headers, settings):
+    for kind in SESSION_CONTRACT["acceptedKinds"]:
+        created = client.post("/v1/sessions", json={**SESSION_PAYLOAD, "kind": kind}, headers=auth_headers)
+        assert created.status_code == 201
+        session_record = json.loads((settings.data_root / created.json()["session_path"] / "session.json").read_text())
+        assert session_record["kind"] == kind
+    created = client.post("/v1/sessions", json=SESSION_PAYLOAD, headers=auth_headers).json()
+    assert json.loads((settings.data_root / created["session_path"] / "session.json").read_text())["kind"] == SESSION_CONTRACT["defaultKind"]
+    for rejected_kind in ("auto", None, "AUTO_CRASH"):
+        response = client.post("/v1/sessions", json={**SESSION_PAYLOAD, "kind": rejected_kind}, headers=auth_headers)
+        assert response.status_code == 400
+        assert response.json()["error"] == "invalid_field"
+
+
+@pytest.mark.parametrize("kind", ["manual", *BUNDLE_CONTRACT["videoOptionalKinds"]])
+def test_bundle_without_video_only_for_video_optional_kinds(client, auth_headers, kind):
+    session_id = client.post("/v1/sessions", json={**SESSION_PAYLOAD, "kind": kind}, headers=auth_headers).json()["session_id"]
+    files = {
+        "debug": ("debug.json", b"{}", "application/json"),
+        "note": ("note.json", b"{}", "application/json"),
+    }
+    response = client.post(f"/v1/sessions/{session_id}/bundle", files=files, headers=auth_headers)
+    expected_status = 200 if kind in BUNDLE_CONTRACT["videoOptionalKinds"] else 400
+    assert response.status_code == expected_status
