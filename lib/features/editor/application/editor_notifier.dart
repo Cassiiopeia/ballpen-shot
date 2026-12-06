@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auto_track/application/auto_track_notifier.dart';
 import '../../trajectory/domain/ball_flight.dart';
+import '../../trajectory/domain/trajectory_extrapolated_tail.dart';
+import '../../trajectory/domain/trajectory_landing_bend.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
@@ -165,7 +167,11 @@ class EditorNotifier extends Notifier<EditorState> {
     final BallFlight? original = autoBaseline.originalIfEdited(selectedFlight);
     if (original == null) return;
     _recordUndoSnapshot();
-    _replaceSelectedFlightPoints(original.points, selectedPointIndex: null);
+    _replaceSelectedFlightPoints(
+      original.points,
+      selectedPointIndex: null,
+      replacedTail: original.extrapolatedTail,
+    );
   }
 
   /// 드래그 시작: 되돌리기 기록 1회 + 선택
@@ -180,13 +186,28 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 드래그 중 위치 갱신: displayTime(없으면 점 시각) 화면 좌표 > 저장 좌표 (되돌리기 기록 없음)
+  /// 외삽 착지 점이면 그 점만이 아니라 꼬리 전체를 휘어 이음 (#249)
   void movePoint(int index, Offset framePosition, {Duration? displayTime}) {
     if (!_isValidPointIndex(index)) return;
     final nextPoints = List.of(state.points);
     final Duration pointTime = nextPoints[index].time;
+    final Offset storedPosition = state.toStoredPosition(
+      framePosition,
+      displayTime ?? pointTime,
+    );
+    final BallFlight? selectedFlight = state.selectedFlight;
+    if (selectedFlight != null &&
+        index == selectedFlight.extrapolatedLandingIndex) {
+      state = state.copyWith(
+        flights: _flightsWithSelected(
+          TrajectoryLandingBend.moveLanding(selectedFlight, storedPosition),
+        ),
+      );
+      return;
+    }
     nextPoints[index] = TrajectoryPoint(
       time: pointTime,
-      position: state.toStoredPosition(framePosition, displayTime ?? pointTime),
+      position: storedPosition,
     );
     state = state.copyWith(flights: _flightsWithSelectedPoints(nextPoints));
   }
@@ -273,23 +294,35 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 선택한 타구의 점만 바꾼 타구 목록 (선택한 타구가 없으면 새 타구를 맨 뒤에 추가)
-  List<BallFlight> _flightsWithSelectedPoints(List<TrajectoryPoint> points) {
+  List<BallFlight> _flightsWithSelectedPoints(
+    List<TrajectoryPoint> points, {
+    TrajectoryExtrapolatedTail? replacedTail,
+  }) {
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight == null) {
       return [...state.flights, BallFlight(points: points)];
     }
+    return _flightsWithSelected(
+      selectedFlight.withPoints(points, replacedTail: replacedTail),
+    );
+  }
+
+  /// 선택한 타구를 replacedFlight로 바꾼 타구 목록
+  List<BallFlight> _flightsWithSelected(BallFlight replacedFlight) {
+    final BallFlight? selectedFlight = state.selectedFlight;
     return [
       for (final flight in state.flights)
-        identical(flight, selectedFlight) ? flight.withPoints(points) : flight,
+        identical(flight, selectedFlight) ? replacedFlight : flight,
     ];
   }
 
   void _replaceSelectedFlightPoints(
     List<TrajectoryPoint> points, {
     required int? selectedPointIndex,
+    TrajectoryExtrapolatedTail? replacedTail,
   }) {
     state = state.copyWith(
-      flights: _flightsWithSelectedPoints(points),
+      flights: _flightsWithSelectedPoints(points, replacedTail: replacedTail),
       selectedFlightIndex: () =>
           state.selectedFlightIndex ?? state.flights.length,
       selectedPointIndex: () => selectedPointIndex,

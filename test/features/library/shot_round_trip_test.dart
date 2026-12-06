@@ -58,7 +58,7 @@ void main() {
         isFalse,
       );
     },
-    '가상 구간·숨김 시각(#177)·외삽 꼬리(#249)는 왕복, 키가 없는 이전 저장본은 빈 구간·끝까지 보임·외삽 없음': () {
+    '가상 구간·숨김 시각(#177)·외삽 꼬리·옮긴 착지(#249) 왕복, 키 없는 이전 저장본은 기본값': () {
       final BallFlight bridgedFlight = BallFlight(
         points: testTrajectoryPoints,
         impactTime: const Duration(seconds: 2),
@@ -73,11 +73,25 @@ void main() {
         extrapolatedTail: const TrajectoryExtrapolatedTail(
           start: Duration(milliseconds: 3800),
           isLandingReached: true,
+          isLandingMoved: true,
         ),
       );
       expect(
         BallFlight.fromJson(_roundTripJson(bridgedFlight.toJson())),
         bridgedFlight,
+      );
+      // 옮긴 착지 키 없는 이전 저장본 꼬리 > 옮기지 않은 착지
+      final Map<String, Object?> legacyTailJson = bridgedFlight.toJson();
+      legacyTailJson['extrapolatedTail'] = <String, Object?>{
+        'extrapolatedFromMicroseconds': 3800000,
+        'isLandingReached': true,
+      };
+      expect(
+        BallFlight.fromJson(_roundTripJson(legacyTailJson))!.extrapolatedTail,
+        const TrajectoryExtrapolatedTail(
+          start: Duration(milliseconds: 3800),
+          isLandingReached: true,
+        ),
       );
       final BallFlight legacy = BallFlight.fromJson(
         _roundTripJson(flight.toJson()),
