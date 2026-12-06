@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_chalk_texture.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_dot_stroke.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ground_fade_mask.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ink_colors.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ribbon_path.dart';
@@ -11,7 +12,7 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible
 /// 잉크 색조: base 스타일 색, brightCore 흰색을 섞은 심지, shadow 그림자 검정
 enum TrajectoryInkTone { base, brightCore, shadow }
 
-/// 잉크 붓: 보이는 구간을 스타일의 색, 원근(상시), 꼬리 굵기, 선 끝 모양으로 그림
+/// 잉크 붓: 보이는 구간을 스타일의 색, 원근(상시), 꼬리 굵기, 선 끝 모양, 선 모양(실선·점선)으로 그림
 /// 굵기가 변하는 선을 외곽선 하나(가변 폭 띠)로 채움 > 조각 이음매·계단·끝 떨림 없음, 색이 변하면 색 구간별 띠
 /// 항상 불투명 색으로 그림 (반투명 질감은 호출부 층 불투명도로), 지면 페이드는 층을 닫기 전 finishLayer에서 적용
 class TrajectoryInkBrush {
@@ -44,6 +45,10 @@ class TrajectoryInkBrush {
   final TrajectoryGroundFadeMask _groundFadeMask = TrajectoryGroundFadeMask();
   final TrajectoryRibbonPath _ribbonPath = TrajectoryRibbonPath();
   final Paint _inkPaint = Paint()..style = PaintingStyle.fill;
+  final TrajectoryDotStroke _dotStroke = TrajectoryDotStroke();
+
+  // 점선 간격 (논리 픽셀): 기준 선 굵기로 정함 > 글로우·그림자 층의 굵은 선도 같은 자리에 점
+  double dotSpacingPixels = 0;
 
   // 띠 입력 버퍼: 중심점, 표본 인덱스, 굵기 (같은 순서)
   final List<Offset> _ribbonCenters = <Offset>[];
@@ -72,7 +77,7 @@ class TrajectoryInkBrush {
     math.min(strokeWidthPixels, _minimumDepthWidthPixels),
   );
 
-  /// 보이는 구간 그리기: 가변 폭 띠(원근·꼬리·분필 굵기)를 색 구간별 외곽선으로 채움
+  /// 보이는 구간 그리기: 가변 폭 띠(원근·꼬리·분필 굵기)를 색 구간별 외곽선으로 채움, 점선은 같은 굵기의 점
   /// shouldDrawInSeparateLayer가 true면 층 안에서 호출하고 끝에 finishLayer 호출
   void draw(
     Canvas canvas,
@@ -88,6 +93,24 @@ class TrajectoryInkBrush {
     final peakColor = style.peakColor;
     final isPeakColorSplit =
         peakColor != null && tone == TrajectoryInkTone.base;
+    if (style.linePattern == TrajectoryLinePattern.dotted) {
+      _dotStroke.draw(
+        canvas,
+        visiblePath,
+        spacingPixels: dotSpacingPixels,
+        widthAt: (sampleIndex) =>
+            _widthAt(visiblePath, strokeWidthPixels, sampleIndex),
+        colorAt: (sampleIndex) => isPeakColorSplit
+            ? (sampleIndex < visiblePath.peakColorSplitSampleIndex
+                  ? style.color
+                  : peakColor)
+            : TrajectoryInkColors.pick(
+                colors,
+                visiblePath.pathProgressAt(sampleIndex).clamp(0.0, 1.0),
+              ),
+      );
+      return;
+    }
     _collectRibbonPoints(
       visiblePath,
       strokeWidthPixels,

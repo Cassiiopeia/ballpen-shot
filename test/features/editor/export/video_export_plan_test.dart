@@ -70,6 +70,27 @@ void main() {
         // 유지 구간은 마지막 점 시각의 모습
         expect(plan.slots.last.sampleTime, const Duration(milliseconds: 1500));
       },
+      '착지 효과·흐름(#251)은 끝날 때까지 움직임 구간, 그 뒤 유지 구간 (편집 화면과 같은 끝 모습)': () {
+        final VideoExportPlan ripplePlan = _buildPlan(
+          style: holdingStyle.copyWith(
+            landingEffect: TrajectoryLandingEffect.ripple,
+          ),
+        );
+        // 착지 1.5s + 파동 0.9s
+        expect(
+          ripplePlan.slots.last.startTime,
+          const Duration(milliseconds: 2400),
+        );
+        expect(ripplePlan.slots.last.endTime, _videoDuration);
+        final VideoExportPlan flowPlan = _buildPlan(
+          style: holdingStyle.copyWith(isFlowEnabled: true),
+        );
+        // 출발 1.0s + 흐름 2바퀴(비행 0.5s를 덮는 1바퀴 + 착지 뒤 1바퀴) x 1.4s
+        expect(
+          flowPlan.slots.last.startTime,
+          const Duration(milliseconds: 3800),
+        );
+      },
       '전체 경로 고정이면 영상 전체에 같은 그림 한 장': () {
         final VideoExportPlan plan = _buildPlan(isFullPathVisible: true);
 
