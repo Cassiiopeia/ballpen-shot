@@ -47,6 +47,7 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
         cameraMotion: flight.cameraMotion,
         virtualSpans: flight.virtualSpans,
         isExtrapolatedLandingReached: flight.isExtrapolatedLandingReached,
+        isLandingEnd: flight.isLandingEnd,
         visibleUntil: flight.visibleUntil,
         style: style,
         readPosition: () => sampleTime,

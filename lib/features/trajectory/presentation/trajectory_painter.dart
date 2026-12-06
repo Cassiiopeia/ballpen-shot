@@ -20,7 +20,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 
 /// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간(꼬리·페이드 아웃, TrajectoryVisibleRange) > 선 그리기
 /// 가상 구간(#177)은 같은 선을 옅게, 하강까지 이은·착지까지 외삽한(#249) 궤적은 착지 자리 흰 원, 숨김 시각(장면 컷) 뒤는 그리지 않음
-/// 흐름·정점은 선 위, 착지 효과는 선이 사라진 뒤에도 끝날 때까지 (TrajectoryAccentTiming), 화면 밖 곡선은 캔버스 경계에서 잘림
+/// 흐름·정점은 선 위, 착지 효과는 끝이 착지일 때만 선이 사라진 뒤에도 끝날 때까지 (TrajectoryAccentTiming), 화면 밖 곡선은 캔버스 경계에서 잘림
 /// 시각 변화는 repaint로 다시 그림, 표본(카메라 움직임 없으면 곡선 표본 그대로)과 size가 같으면 화면 좌표 재사용
 class TrajectoryPainter extends CustomPainter {
   TrajectoryPainter({
@@ -34,6 +34,7 @@ class TrajectoryPainter extends CustomPainter {
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
     this.isExtrapolatedLandingReached = false,
+    this.isLandingEnd = true,
     this.sampleCameraDistances,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
@@ -48,6 +49,7 @@ class TrajectoryPainter extends CustomPainter {
       virtualSpans = const <TrajectoryVirtualSpan>[],
       visibleUntil = null,
       isExtrapolatedLandingReached = false,
+      isLandingEnd = true,
       sampleCameraDistances = null,
       isFullPathVisible =
           style.tail == TrajectoryTail.full &&
@@ -65,6 +67,7 @@ class TrajectoryPainter extends CustomPainter {
     this.isExtrapolatedLandingReached = false,
     this.sampleCameraDistances,
   }) : visibleUntil = null,
+       isLandingEnd = true,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
        isFullPathVisible = true,
@@ -117,6 +120,9 @@ class TrajectoryPainter extends CustomPainter {
   // 물리 외삽 꼬리가 착지까지 닿음 (#249, 끝에 착지 자리 표시)
   final bool isExtrapolatedLandingReached;
 
+  // 끝을 착지로 볼 수 있음 (BallFlight.isLandingEnd, false면 착지 효과 생략)
+  final bool isLandingEnd;
+
   // 원근 입력: curve.samples와 같은 순서의 표본별 카메라 거리 (물리 궤적 3D 투영, 단위 무관)
   // null 또는 길이가 다르면 화면 경로 길이로 거리 추정 (TrajectoryDepth)
   final List<double>? sampleCameraDistances;
@@ -153,6 +159,7 @@ class TrajectoryPainter extends CustomPainter {
       curve,
       style.landingEffect,
       time,
+      isLandingEnd: isLandingEnd,
     );
     if (visibleRange == null && landingProgress == null) {
       return;
@@ -327,6 +334,7 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.visibleUntil != visibleUntil ||
       oldDelegate.isExtrapolatedLandingReached !=
           isExtrapolatedLandingReached ||
+      oldDelegate.isLandingEnd != isLandingEnd ||
       !identical(oldDelegate.sampleCameraDistances, sampleCameraDistances) ||
       !listEquals(oldDelegate.virtualSpans, virtualSpans) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
