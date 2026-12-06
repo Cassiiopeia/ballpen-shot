@@ -121,7 +121,7 @@ void main() {
   });
 
   testRows(
-    '카메라 움직임 단계 표: 이동·확대 추정, 실패 시 멈춤, 장면 못 읽는 소스',
+    '카메라 움직임 단계 표: 이동·확대 추정, 맞춤 기준 교체, 실패 시 멈춤, 장면 못 읽는 소스',
     <String, Future<void> Function()>{
       '움직이는 카메라 > 기준 점을 그 시각 화면 자리로 옮김 (1px 안)': () async {
         final CameraMotionTrack track = (await _runStage(
@@ -137,6 +137,30 @@ void main() {
           ]) {
             expect(_errorPixels(track, frameIndex, pixel), lessThan(1));
           }
+        }
+      },
+      '화면 폭보다 멀리 도는 카메라 > 맞춤 기준을 바꿔 끝까지 추정 (2px 안)': () async {
+        // 프레임마다 24px > 0.9초에 650px (화면 폭 540px), 공을 따라 빠르게 도는 카메라 (#238)
+        PlaneTransform fastPanningCamera(int frameIndex) =>
+            PlaneTransform.translation(-24.0 * frameIndex, -3.0 * frameIndex);
+        final CameraMotionTrack track = (await _runStage(
+          SyntheticSceneSource(cameraAt: fastPanningCamera),
+          1,
+        ))!;
+        expect(track.samples.last.time.inMilliseconds, greaterThan(850));
+        for (final int frameIndex in <int>[9, 18, 27]) {
+          final Offset moved = track.toFramePosition(
+            const Offset(0.5, 0.5),
+            Duration(microseconds: (frameIndex * 1e6 / 30).round()),
+          );
+          final ({double x, double y}) truth = fastPanningCamera(
+            frameIndex,
+          ).apply(270, 480);
+          expect(
+            Offset(moved.dx * _width - truth.x, moved.dy * _height - truth.y)
+                .distance,
+            lessThan(2),
+          );
         }
       },
       '잡음 프레임이 이어지면 멈추고 마지막 믿을 수 있는 움직임 유지 (화면 고정)': () async {
