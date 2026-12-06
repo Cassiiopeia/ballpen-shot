@@ -22,7 +22,8 @@ abstract final class FlightTrackCheck {
   // 늦게 잡힌 공은 원근으로 40~50도까지 꺾임. 공에서 이어지지 않고 높은 하늘을 옆으로 흐르는 점은 90도 전후
   static const double maximumStartDirectionDegrees = 60;
 
-  /// 기각 사유 (채택이면 null). 공 위치·점은 정규화 좌표, 기준 공 위치는 경로 점과 같은 기준 좌표(px), 점은 경로 순서 그대로
+  /// 기각 사유 (채택이면 null). isDensityChecked: 밀도 조건 적용 여부 (정리 전 전체 경로는 끝 잡음 꼬리로 밀도가 낮아져 제외, #238)
+  /// 공 위치·점은 정규화 좌표, 기준 공 위치는 경로 점과 같은 기준 좌표(px), 점은 경로 순서 그대로
   static String? findRejection(
     SelectedFlightTrack track,
     List<TimedScreenPoint> points, {
@@ -31,11 +32,13 @@ abstract final class FlightTrackCheck {
     required double ballReferenceX,
     required double ballReferenceY,
     required double frameAspectRatio,
+    bool isDensityChecked = true,
   }) {
     if (points.length < minimumPointCount) return 'too few points';
     final int spanSamples =
         track.points.last.frameIndex - track.points.first.frameIndex + 1;
-    if (track.points.length / spanSamples < minimumDetectionDensity) {
+    if (isDensityChecked &&
+        track.points.length / spanSamples < minimumDetectionDensity) {
       return 'sparse detections';
     }
     if (hasEarlyStall(track.points)) return 'early stall';

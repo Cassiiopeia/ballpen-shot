@@ -117,12 +117,14 @@ abstract final class FlightDotStage {
   ) {
     // 전체 경로 먼저 검사 (잘라낸 앞부분만 보면 끝 방향 기각 근거가 사라짐)
     final SelectedFlightTrack found = scanner.selectTrack();
+    // 밀도는 정리 뒤 경로로만 (긴 빈 칸 뒤 잡음 꼬리가 공 경로 밀도를 깎음, #238)
     final String? foundRejection = _findRejection(
       scanner,
       found,
       ball,
       clock,
       sourceSize,
+      isDensityChecked: false,
     );
     // 단조 진행이 깨지거나 빈 칸이 긴 뒤쪽(공 소실 뒤 잡음·흙 조각 고리·끝 꺾임)은 버리고 남은 점 수·밀도 다시 검사
     final SelectedFlightTrack selected = FlightProgressTrimmer.trim(found);
@@ -160,8 +162,9 @@ abstract final class FlightDotStage {
     SelectedFlightTrack track,
     VanishedBall ball,
     _SampleClock clock,
-    SourceSize sourceSize,
-  ) => FlightTrackCheck.findRejection(
+    SourceSize sourceSize, {
+    bool isDensityChecked = true,
+  }) => FlightTrackCheck.findRejection(
     track,
     _toScreenPoints(scanner, track, clock, sourceSize),
     ballX: ball.x / sourceSize.width,
@@ -169,6 +172,7 @@ abstract final class FlightDotStage {
     ballReferenceX: ball.x,
     ballReferenceY: ball.y,
     frameAspectRatio: sourceSize.width / sourceSize.height,
+    isDensityChecked: isDensityChecked,
   );
 
   /// 경로 점(기준 좌표) > 정규화 화면 점
