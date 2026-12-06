@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -108,8 +109,19 @@ List<double> _readFlightOpacities(WidgetTester tester) {
       .toList();
 }
 
+/// 점 1개 안내 투명도 (안내가 없으면 null)
+double? _readSinglePointHintOpacity(WidgetTester tester) {
+  final Finder hintText = find.text(EditorSinglePointHint.message);
+  if (hintText.evaluate().isEmpty) return null;
+  return tester
+      .widget<AnimatedOpacity>(
+        find.ancestor(of: hintText, matching: find.byType(AnimatedOpacity)),
+      )
+      .opacity;
+}
+
 void main() {
-  testWidgets('선 탭 선택 표: 선택, 가까운 선, 빈 곳 해제, 삭제·되돌리기, 확대 상태', (
+  testWidgets('선 탭 선택 표: 선택, 가까운 선, 빈 곳 해제, 삭제·되돌리기, 확대 상태, 점 1개 안내', (
     WidgetTester tester,
   ) async {
     await runRows(<String, FutureOr<void> Function()>{
@@ -259,6 +271,54 @@ void main() {
         await tester.tapAt(firstLine + const Offset(0, -20));
         await tester.pumpAndSettle();
         expect(readEditorState(tester).selectedFlightIndex, 0);
+      },
+      '점 1개 안내: 점이 1개가 되면 점 위에 3초, 2개가 되면 바로 사라짐': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        final FakeEditorPlayback playback = await pumpEditorLayout(
+          tester,
+          isOptionSheetOpen: false,
+          overrides: [
+            appPreferenceStoreProvider.overrideWithValue(
+              MemoryAppPreferenceStore(),
+            ),
+          ],
+        );
+        final Offset firstPoint = findViewportPosition(
+          tester,
+          const Offset(0.4, 0.4),
+        );
+        await tester.tapAt(firstPoint);
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).points, hasLength(1));
+        expect(_readSinglePointHintOpacity(tester), 1);
+        // 점보다 위에 표시
+        expect(
+          tester.getRect(find.text(EditorSinglePointHint.message)).bottom,
+          lessThan(firstPoint.dy),
+        );
+        // 2개가 되면 선이 생기므로 안내 없음
+        final EditorNotifier editorNotifier = readEditorContainer(
+          tester,
+        ).read(editorProvider.notifier);
+        editorNotifier.addOrReplacePoint(
+          playback.position.value + const Duration(milliseconds: 500),
+          const Offset(0.7, 0.6),
+        );
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).points, hasLength(2));
+        expect(_readSinglePointHintOpacity(tester), isNull);
+
+        // 다시 1개가 되면 다시 표시, 3초 뒤 사라짐
+        editorNotifier.removePoint(1);
+        await tester.pumpAndSettle();
+        expect(_readSinglePointHintOpacity(tester), 1);
+        await tester.pump(
+          EditorSinglePointHint.visibleDuration +
+              const Duration(milliseconds: 100),
+        );
+        await tester.pumpAndSettle();
+        expect(_readSinglePointHintOpacity(tester), 0);
       },
       '선 숨기기 (#245): 선 숨김, 탭으로 고르지 않음, 프레임 이동은 그대로, 다시 누르면 보임': () async {
         // 이전 행의 화면·상태를 버림
