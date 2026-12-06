@@ -1,8 +1,10 @@
 package kr.suhsaechan.ballpen_shot
 
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -112,6 +114,22 @@ class AnalysisContinuationService : Service() {
         private var isStartPending = false
         private var shouldStopAfterStart = false
 
+        /** 이 빌드 매니페스트에 서비스가 있는지 (Play 스토어 빌드는 없음, 판정 원본 build.gradle.kts isPlayStoreBundleBuild) */
+        fun isDeclared(context: Context): Boolean {
+            val component = ComponentName(context, AnalysisContinuationService::class.java)
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.getServiceInfo(component, PackageManager.ComponentInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.getServiceInfo(component, 0)
+                }
+                true
+            } catch (error: PackageManager.NameNotFoundException) {
+                false
+            }
+        }
+
         /** 시작 요청: 첫 알림 내용 > startForegroundService (앱이 앞에 있을 때만 호출) */
         fun start(context: Context, notice: AnalysisProgressNotice) {
             pendingNotice = notice
@@ -125,9 +143,10 @@ class AnalysisContinuationService : Service() {
             isStartPending = true
         }
 
-        /** 끝내기: 실행 중이면 바로, 시작 대기 중이면 포그라운드 진입 뒤 */
+        /** 끝내기: 서비스 없는 빌드는 건너뜀, 실행 중이면 바로, 시작 대기 중이면 포그라운드 진입 뒤 */
         fun stop(context: Context) {
             pendingNotice = null
+            if (!isDeclared(context)) return
             if (activeService == null && isStartPending) {
                 shouldStopAfterStart = true
                 return

@@ -56,8 +56,9 @@ class AnalysisContinuationChannel(private val activity: Activity) {
         }
     }
 
-    /** 시작 조건 2개(알림 권한, 절전 모드 아님) > 포그라운드 서비스 시작, 결과 방식 이름 */
+    /** 시작 조건 3개(서비스 있는 빌드, 알림 권한, 절전 모드 아님) > 포그라운드 서비스 시작, 결과 방식 이름 */
     private fun startContinuation(call: MethodCall): String {
+        if (!AnalysisContinuationService.isDeclared(activity)) return MODE_UNAVAILABLE
         if (readNotificationStatus() != STATUS_GRANTED) return MODE_UNAVAILABLE
         val powerManager = activity.getSystemService(PowerManager::class.java)
         if (powerManager.isPowerSaveMode) return MODE_UNAVAILABLE

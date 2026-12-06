@@ -6,7 +6,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 /// 앱 밖 이어 가기 방식 3개 (#152)
 /// continued: 앱 밖에서도 끝까지 (Android 포그라운드 서비스, iOS 26 이상 BGContinuedProcessingTask)
 /// limited: 시스템이 허락한 시간까지 (iOS 16~25 beginBackgroundTask)
-/// unavailable: 앱 안에서만 (알림 권한 없음, 저전력 모드, 시작 실패)
+/// unavailable: 앱 안에서만 (알림 권한 없음, 저전력 모드, 시작 실패, 서비스 없는 Android Play 빌드)
 enum AnalysisContinuationMode {
   continued,
   limited,
