@@ -166,9 +166,10 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       _onLoopPreviewFlightChanged,
     );
     return Listener(
-      // 화면 어디든 터치하면 자동 숨김 타이머 다시 시작
-      onPointerDown: (_) => _chromeVisibility.restartAutoHide(),
-      onPointerUp: (_) => _chromeVisibility.restartAutoHide(),
+      // 닿아 있는 동안 숨기지 않고, 손 뗀 뒤부터 자동 숨김 시간 계산
+      onPointerDown: (_) => _chromeVisibility.onTouchStarted(),
+      onPointerUp: (_) => _chromeVisibility.onTouchEnded(),
+      onPointerCancel: (_) => _chromeVisibility.onTouchEnded(),
       child: ListenableBuilder(
         listenable: _chromeVisibility,
         builder: (BuildContext context, _) {

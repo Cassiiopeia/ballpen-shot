@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트
+/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 영상 그늘
 abstract final class BsColors {
   // 바탕 (순수 검정) + 면 2단계 (단색)
   static const Color background = Color(0xff000000);

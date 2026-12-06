@@ -79,7 +79,7 @@ class _EditorTimelineBarState extends ConsumerState<EditorTimelineBar> {
             BsTypography.caption.copyWith(color: BsColors.textSecondary),
           ),
           _buildRuler(markers),
-          EditorPlaybackControls(playback: _playback, hasPlayButton: false),
+          EditorPlaybackControls(playback: _playback),
         ],
       ),
     );

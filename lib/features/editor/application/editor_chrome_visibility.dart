@@ -14,13 +14,28 @@ class EditorChromeVisibility extends ChangeNotifier {
   bool _isChromeVisible = true;
   bool _isImmersive = false;
   Timer? _hideTimer;
+  // 화면에 닿아 있는 손가락 수 (0보다 크면 스크럽·프레임 이동 중이라 숨기지 않음)
+  int _touchingPointerCount = 0;
 
   bool get isChromeVisible => _isChromeVisible && !_isImmersive;
   bool get isImmersive => _isImmersive;
 
-  /// 터치마다: 숨김 타이머 다시 시작
+  /// 손가락 닿음: 숨김 타이머 멈춤
+  void onTouchStarted() {
+    _touchingPointerCount++;
+    _hideTimer?.cancel();
+  }
+
+  /// 손가락 뗌(취소 포함): 모두 떼면 숨김 타이머 다시 시작
+  void onTouchEnded() {
+    if (_touchingPointerCount > 0) _touchingPointerCount--;
+    if (_touchingPointerCount == 0) restartAutoHide();
+  }
+
+  /// 숨김 타이머 다시 시작 (닿아 있는 동안은 손 뗄 때로 미룸)
   void restartAutoHide() {
     _hideTimer?.cancel();
+    if (_touchingPointerCount > 0) return;
     _hideTimer = Timer(hideDelay, _hideIfAllowed);
   }
 

@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림·등장·선택·삭제 배율
+/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림·등장·선택·삭제 배율, 편집 겹침 자동 숨김
 abstract final class BsMotion {
   // 눌림 효과 0.16초
   static const Duration fast = Duration(milliseconds: 160);
