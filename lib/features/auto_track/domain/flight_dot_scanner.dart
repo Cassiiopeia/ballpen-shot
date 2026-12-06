@@ -6,6 +6,7 @@ import 'flight_dot_response.dart';
 import 'flight_dot_settings.dart';
 import 'flight_dot_types.dart';
 import 'flight_feature_registration.dart';
+import 'flight_progress_trimmer.dart';
 import 'flight_search_area_planner.dart';
 import 'flight_track_selector.dart';
 import 'gray_frame.dart';
@@ -64,7 +65,10 @@ class FlightDotScanner {
     if (_trackers.every((FlightBeamTracker tracker) => tracker.isTerminated)) {
       return true;
     }
-    final List<LinkedFlightDot> best = selectTrack().points;
+    // 끝난 경로는 더 자라지 않음 > 살아 있는 경로만 보고 판단
+    final List<LinkedFlightDot> best = _pickBest(<FlightLink>[
+      for (final FlightBeamTracker tracker in _trackers) tracker.link,
+    ]).points;
     return best.isNotEmpty &&
         best.last.frameIndex + FlightDotSettings.maximumConsecutiveMisses <
             _lastScannedSample;
@@ -92,15 +96,36 @@ class FlightDotScanner {
     _evict();
   }
 
-  /// 살아 있던 모든 추적기의 경로 중 최고 점수
-  SelectedFlightTrack selectTrack() => FlightTrackSelector.pickBest(
-    <FlightLink>[
+  /// 살아 있는 경로 중 최고 점수. 놓침 상한으로 끝난 경로가 앞부분 정리 뒤 같거나 늦은 순번까지 이어지면 그 경로 (#238)
+  /// 공을 놓친 뒤 잡음 점으로 이어 간 경로만 살아남아 공 경로를 덮는 경우
+  SelectedFlightTrack selectTrack() {
+    final SelectedFlightTrack live = _pickBest(<FlightLink>[
       for (final FlightBeamTracker tracker in _trackers) tracker.link,
-    ],
-    ballX: setup.ballX,
-    ballY: setup.ballY,
-    impactFrame: setup.impactSample,
-  );
+    ]);
+    final SelectedFlightTrack retired = _pickBest(<FlightLink>[
+      for (final FlightBeamTracker tracker in _trackers) ?tracker.retiredLink,
+    ]);
+    if (retired.points.isEmpty) return live;
+    return _lastTrimmedFrame(retired) >= _lastTrimmedFrame(live)
+        ? retired
+        : live;
+  }
+
+  /// 앞부분 정리(단조 진행·연속) 뒤 마지막 순번 (빈 경로는 -1)
+  static int _lastTrimmedFrame(SelectedFlightTrack track) {
+    final List<LinkedFlightDot> points = FlightProgressTrimmer.trim(
+      track,
+    ).points;
+    return points.isEmpty ? -1 : points.last.frameIndex;
+  }
+
+  SelectedFlightTrack _pickBest(List<FlightLink> links) =>
+      FlightTrackSelector.pickBest(
+        links,
+        ballX: setup.ballX,
+        ballY: setup.ballY,
+        impactFrame: setup.impactSample,
+      );
 
   /// 순번별 기준 좌표 > 프레임 좌표 변환
   Map<int, PlaneTransform> get transforms => _camera.transforms;

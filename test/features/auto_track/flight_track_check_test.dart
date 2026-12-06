@@ -21,7 +21,10 @@ import 'package:flutter_test/flutter_test.dart';
   );
 }
 
-String? _reject(List<(int, double, double)> samples) {
+String? _reject(
+  List<(int, double, double)> samples, {
+  bool isDensityChecked = true,
+}) {
   final (SelectedFlightTrack track, List<TimedScreenPoint> points) = _track(
     samples,
   );
@@ -33,6 +36,7 @@ String? _reject(List<(int, double, double)> samples) {
     ballReferenceX: 540,
     ballReferenceY: 1600,
     frameAspectRatio: 1080 / 1920,
+    isDensityChecked: isDensityChecked,
   );
 }
 
@@ -46,16 +50,15 @@ void main() {
     );
   });
 
-  test('검출이 듬성한 경로는 기각 (나무·구름 잡음 연결)', () {
-    expect(
-      _reject(<(int, double, double)>[
-        (1, 540, 1400),
-        (8, 540, 1100),
-        (16, 540, 900),
-        (24, 540, 800),
-      ]),
-      'sparse detections',
-    );
+  test('검출이 듬성한 경로는 기각 (나무·구름 잡음 연결), 정리 전 전체 경로는 밀도 제외 (#238)', () {
+    const List<(int, double, double)> sparse = <(int, double, double)>[
+      (1, 540, 1400),
+      (8, 540, 1100),
+      (16, 540, 900),
+      (24, 540, 800),
+    ];
+    expect(_reject(sparse), 'sparse detections');
+    expect(_reject(sparse, isDensityChecked: false), isNull);
   });
 
   test('초반에 걸음 속도가 급감하면 기각 (팔·몸에 붙은 경로)', () {

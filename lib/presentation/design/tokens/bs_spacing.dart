@@ -15,8 +15,8 @@ abstract final class BsSpacing {
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
-  // 편집 화면 도크: 옵션 패널 고정 높이(탭을 바꿔도 영상 크기 유지), 아래 탭 줄 높이
-  static const double editorPanelHeight = 256;
+  // 편집 화면 도크: 옵션 패널 고정 높이(탭을 바꿔도 영상 크기 유지, 위 타임라인 띠와 함께 375x667에서 영상이 남는 높이), 아래 탭 줄 높이
+  static const double editorPanelHeight = 188;
   static const double tabBarHeight = 52;
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
@@ -32,6 +32,8 @@ abstract final class BsSizes {
   static const double playButton = 52;
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
+  // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)
+  static const double analysisMethodCardHeight = 68;
   // 프리셋 큰 미리보기 카드
   static const double presetCardWidth = 104;
   static const double presetCardHeight = 88;

@@ -231,6 +231,9 @@ class EditorNotifier extends Notifier<EditorState> {
 
   void toggleMirror() => state = state.copyWith(isMirrored: !state.isMirrored);
 
+  void toggleTrajectoryVisibility() =>
+      state = state.copyWith(isTrajectoryVisible: !state.isTrajectoryVisible);
+
   void toggleFullPath() =>
       state = state.copyWith(isFullPathVisible: !state.isFullPathVisible);
 

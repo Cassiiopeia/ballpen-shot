@@ -4,6 +4,8 @@
   "createSession": {
     "objectFields": ["device", "app", "video_meta"],
     "acceptedModes": ["quickest", "fast", "best"],
+    "acceptedKinds": ["manual", "auto_crash", "auto_failure"],
+    "defaultKind": "manual",
     "maximumRequestBytes": 65536
   },
   "postEvents": {
@@ -14,6 +16,7 @@
     "maximumVideoBytes": 314572800,
     "maximumDebugBytes": 20971520,
     "maximumNoteBytes": 1048576,
+    "videoOptionalKinds": ["auto_crash", "auto_failure"],
     "responseKeys": ["issue_url", "issue_status", "session_path", "bundle_version"],
     "resend": {
       "versionsDirectoryName": "versions",

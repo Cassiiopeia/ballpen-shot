@@ -19,7 +19,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
 /// 영상 캔버스: 비율 유지 최대 크기, 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
 /// 확대·이동과 좌우 반전은 영상과 위 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
-/// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 디버그 모드는 추적 점·예측 창 층과 분석 판단값 패널
+/// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 선 숨기기 중에는 안내선·궤적·손잡이 모두 숨김
+/// 디버그 모드는 추적 점·예측 창 층과 분석 판단값 패널
 class EditorVideoCanvas extends ConsumerStatefulWidget {
   const EditorVideoCanvas({
     super.key,
@@ -116,26 +117,45 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
       fit: StackFit.expand,
       children: <Widget>[
         widget.video,
-        _buildPausedOnlyLayer(
-          EditorTrajectoryGuideLayer(
-            canvasZoom: widget.canvasZoom,
-            position: widget.playback.position,
-          ),
-        ),
-        EditorTrajectoryLayer(
-          position: widget.playback.position,
-          isPlaying: widget.playback.isPlaying,
-          videoDuration: widget.playback.videoDuration,
-        ),
+        _buildTrajectoryLayers(),
         if (isDebugModeEnabled) const EditorDebugTrackOverlay(),
-        _buildPausedOnlyLayer(
-          EditorPointHandleLayer(
-            canvasZoom: widget.canvasZoom,
-            isPointDragging: _isPointDragging,
-            position: widget.playback.position,
-          ),
-        ),
       ],
+    );
+  }
+
+  /// 안내선 > 궤적 > 점 손잡이 (선 숨기기 중에는 바로 숨김, 상태·크기는 유지)
+  Widget _buildTrajectoryLayers() {
+    final bool isTrajectoryVisible = ref.watch(
+      editorProvider.select((EditorState state) => state.isTrajectoryVisible),
+    );
+    return Visibility(
+      visible: isTrajectoryVisible,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          _buildPausedOnlyLayer(
+            EditorTrajectoryGuideLayer(
+              canvasZoom: widget.canvasZoom,
+              position: widget.playback.position,
+            ),
+          ),
+          EditorTrajectoryLayer(
+            position: widget.playback.position,
+            isPlaying: widget.playback.isPlaying,
+            videoDuration: widget.playback.videoDuration,
+          ),
+          _buildPausedOnlyLayer(
+            EditorPointHandleLayer(
+              canvasZoom: widget.canvasZoom,
+              isPointDragging: _isPointDragging,
+              position: widget.playback.position,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

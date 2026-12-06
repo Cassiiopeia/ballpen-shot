@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_progress
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
+import 'package:ballpen_shot/core/failure/analysis_failure_callback.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 앱 수준 분석 대기열 (화면을 나갔다 들어와도 유지하려 autoDispose 아님)
@@ -260,7 +261,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
-  /// 실패 사유를 분류해 로그와 영상 상태에 함께 남김
+  /// 실패 사유를 분류해 로그와 영상 상태에 함께 남김 > 실패 알림 (테스트 빌드 자동 전송)
   void _markJobFailed(AnalysisJob job, Object error) {
     final FailureReason reason = AutoTrackFailureClassifier.classify(error);
     AppLogger.error(
@@ -275,6 +276,18 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         failureReason: reason,
       ),
     );
+    ref
+        .read(analysisFailureCallbackProvider)
+        ?.call(
+          videoPath: job.videoPath,
+          trigger: 'queueJobFailed',
+          failureReasonName: reason.name,
+          error: error,
+          queueJobs: <Map<String, Object?>>[
+            for (final AnalysisJob queuedJob in state)
+              queuedJob.toDiagnosticJson(),
+          ],
+        );
   }
 
   /// 앱 밖 실패: 실패로 남기지 않고 대기 줄 맨 앞으로 되돌려 멈춤 (앞 화면 복귀 시 재개, #247)

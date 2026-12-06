@@ -42,7 +42,10 @@ class EditorPlaybackControls extends StatelessWidget {
     );
   }
 
-  Widget _buildPlayButton() {
+  Widget _buildPlayButton() => buildPlayButton(playback);
+
+  /// 재생·정지 버튼 (접은 타임라인 띠도 같은 버튼)
+  static Widget buildPlayButton(EditorPlayback playback) {
     return ValueListenableBuilder<bool>(
       valueListenable: playback.isPlaying,
       builder: (BuildContext context, bool isPlaying, _) {
