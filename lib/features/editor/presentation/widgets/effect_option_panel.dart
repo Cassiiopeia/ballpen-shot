@@ -4,69 +4,162 @@ import 'package:ballpen_shot/features/editor/application/trajectory_style_option
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 효과 탭: 세기 3개(글로우·그림자·잔상: 끔·약하게·강하게), 켬·끔 3개(지면 페이드·페이드·공 표식)
-/// 원근은 끄는 옵션 없이 모든 스타일 상시 (#246)
-/// 두 칸씩 한 줄, 값 전체가 보이고 누르면 바로 궤적에 반영
-class EffectOptionPanel extends StatelessWidget {
+/// 효과 묶음 5개: light 빛, motion 움직임, head 머리, landing 착지, line 선
+enum EffectOptionGroup { light, motion, head, landing, line }
+
+/// 효과 탭: 묶음 칩(빛·움직임·머리·착지·선) > 고른 묶음의 조절 두 칸 한 줄
+/// 빛: 글로우·그림자, 움직임: 흐름·잔상, 머리: 머리 효과·정점, 착지: 착지 효과·페이드, 선: 선 모양·지면 페이드
+/// 묶음마다 한 줄 > 패널 높이 안에 스크롤 없이 들어감, 원근은 끄는 옵션 없이 상시 (#246), 누르면 바로 궤적에 반영
+class EffectOptionPanel extends StatefulWidget {
   const EffectOptionPanel({super.key});
 
+  @override
+  State<EffectOptionPanel> createState() => _EffectOptionPanelState();
+}
+
+class _EffectOptionPanelState extends State<EffectOptionPanel> {
   static const String _glowLabel = '글로우';
   static const String _shadowLabel = '그림자';
+  static const String _flowLabel = '흐름';
   static const String _streakLabel = '잔상';
-  static const String _groundFadeLabel = '지면 페이드';
+  static const String _headEffectLabel = '머리 효과';
+  static const String _apexLabel = '정점';
+  static const String _landingEffectLabel = '착지 효과';
   static const String _fadeOutLabel = '페이드';
-  static const String _ballMarkerLabel = '공 표식';
+  static const String _linePatternLabel = '선 모양';
+  static const String _groundFadeLabel = '지면 페이드';
+
+  EffectOptionGroup _selectedGroup = EffectOptionGroup.light;
 
   @override
   Widget build(BuildContext context) {
     return EditorOptionPanelScroll(
+      children: <Widget>[_buildGroupChips(), _buildGroupFields()],
+    );
+  }
+
+  Widget _buildGroupChips() {
+    return Wrap(
+      spacing: BsSpacing.sm,
       children: <Widget>[
-        EditorOptionPair(
-          first: _buildLevelField(
-            _glowLabel,
-            (TrajectoryStyle style) => style.glowLevel,
-            (TrajectoryStyle style, TrajectoryEffectLevel level) =>
-                style.copyWith(glowLevel: level),
+        for (final EffectOptionGroup group in EffectOptionGroup.values)
+          BsFilterChip(
+            label: _toGroupLabel(group),
+            isSelected: group == _selectedGroup,
+            onPressed: () => setState(() => _selectedGroup = group),
           ),
-          second: _buildLevelField(
-            _shadowLabel,
-            (TrajectoryStyle style) => style.shadowLevel,
-            (TrajectoryStyle style, TrajectoryEffectLevel level) =>
-                style.copyWith(shadowLevel: level),
-          ),
-        ),
-        EditorOptionPair(
-          first: _buildLevelField(
-            _streakLabel,
-            (TrajectoryStyle style) => style.streakLevel,
-            (TrajectoryStyle style, TrajectoryEffectLevel level) =>
-                style.copyWith(streakLevel: level),
-          ),
-          second: _buildToggleField(
-            _groundFadeLabel,
-            (TrajectoryStyle style) => style.isGroundFadeEnabled,
-            (TrajectoryStyle style, bool isEnabled) =>
-                style.copyWith(isGroundFadeEnabled: isEnabled),
-          ),
-        ),
-        EditorOptionPair(
-          first: _buildToggleField(
-            _fadeOutLabel,
-            (TrajectoryStyle style) => style.isFadeOutEnabled,
-            (TrajectoryStyle style, bool isEnabled) =>
-                style.copyWith(isFadeOutEnabled: isEnabled),
-            // 켬 = 착지 후 잠시 뒤 사라짐
-            enabledLabel: TrajectoryStyleOptions.fadeOutEnabledLabel,
-          ),
-          second: _buildToggleField(
-            _ballMarkerLabel,
-            (TrajectoryStyle style) => style.hasBallMarker,
-            (TrajectoryStyle style, bool isEnabled) =>
-                style.copyWith(hasBallMarker: isEnabled),
-          ),
-        ),
       ],
+    );
+  }
+
+  static String _toGroupLabel(EffectOptionGroup group) => switch (group) {
+    EffectOptionGroup.light => '빛',
+    EffectOptionGroup.motion => '움직임',
+    EffectOptionGroup.head => '머리',
+    EffectOptionGroup.landing => '착지',
+    EffectOptionGroup.line => '선',
+  };
+
+  Widget _buildGroupFields() => switch (_selectedGroup) {
+    EffectOptionGroup.light => EditorOptionPair(
+      first: _buildLevelField(
+        _glowLabel,
+        (TrajectoryStyle style) => style.glowLevel,
+        (TrajectoryStyle style, TrajectoryEffectLevel level) =>
+            style.copyWith(glowLevel: level),
+      ),
+      second: _buildLevelField(
+        _shadowLabel,
+        (TrajectoryStyle style) => style.shadowLevel,
+        (TrajectoryStyle style, TrajectoryEffectLevel level) =>
+            style.copyWith(shadowLevel: level),
+      ),
+    ),
+    EffectOptionGroup.motion => EditorOptionPair(
+      first: _buildToggleField(
+        _flowLabel,
+        (TrajectoryStyle style) => style.isFlowEnabled,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(isFlowEnabled: isEnabled),
+      ),
+      second: _buildLevelField(
+        _streakLabel,
+        (TrajectoryStyle style) => style.streakLevel,
+        (TrajectoryStyle style, TrajectoryEffectLevel level) =>
+            style.copyWith(streakLevel: level),
+      ),
+    ),
+    EffectOptionGroup.head => EditorOptionPair(
+      first: _buildEnumField<TrajectoryHeadEffect>(
+        _headEffectLabel,
+        TrajectoryHeadEffect.values,
+        TrajectoryStyleOptions.toHeadEffectLabel,
+        (TrajectoryStyle style) => style.headEffect,
+        (TrajectoryStyle style, TrajectoryHeadEffect effect) =>
+            style.copyWith(headEffect: effect),
+      ),
+      second: _buildToggleField(
+        _apexLabel,
+        (TrajectoryStyle style) => style.hasApexMarker,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(hasApexMarker: isEnabled),
+      ),
+    ),
+    EffectOptionGroup.landing => EditorOptionPair(
+      first: _buildEnumField<TrajectoryLandingEffect>(
+        _landingEffectLabel,
+        TrajectoryLandingEffect.values,
+        TrajectoryStyleOptions.toLandingEffectLabel,
+        (TrajectoryStyle style) => style.landingEffect,
+        (TrajectoryStyle style, TrajectoryLandingEffect effect) =>
+            style.copyWith(landingEffect: effect),
+      ),
+      second: _buildToggleField(
+        _fadeOutLabel,
+        (TrajectoryStyle style) => style.isFadeOutEnabled,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(isFadeOutEnabled: isEnabled),
+        // 켬 = 착지 후 잠시 뒤 사라짐
+        enabledLabel: TrajectoryStyleOptions.fadeOutEnabledLabel,
+      ),
+    ),
+    EffectOptionGroup.line => EditorOptionPair(
+      first: _buildEnumField<TrajectoryLinePattern>(
+        _linePatternLabel,
+        TrajectoryLinePattern.values,
+        TrajectoryStyleOptions.toLinePatternLabel,
+        (TrajectoryStyle style) => style.linePattern,
+        (TrajectoryStyle style, TrajectoryLinePattern pattern) =>
+            style.copyWith(linePattern: pattern),
+      ),
+      second: _buildToggleField(
+        _groundFadeLabel,
+        (TrajectoryStyle style) => style.isGroundFadeEnabled,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(isGroundFadeEnabled: isEnabled),
+      ),
+    ),
+  };
+
+  Widget _buildEnumField<T extends Enum>(
+    String label,
+    List<T> choices,
+    String Function(T choice) labelOf,
+    T Function(TrajectoryStyle style) valueOf,
+    TrajectoryStyle Function(TrajectoryStyle style, T choice) withValue,
+  ) {
+    return EditorStyleOptionField<T>(
+      label: label,
+      options: <BsSegmentOption<T>>[
+        for (final T choice in choices)
+          BsSegmentOption<T>(label: labelOf(choice), value: choice),
+      ],
+      valueOf: valueOf,
+      withValue: withValue,
     );
   }
 

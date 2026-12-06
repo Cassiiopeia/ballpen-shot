@@ -4,11 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_accent_timing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
 
-/// 움직임 스타일 미리보기: 정지 중 꼬리·페이드·잔상·공 표식을 바꾸면 타구마다 출발 > 착지(> 지우기)를 한 번 다시 그림
+/// 움직임 스타일 미리보기: 정지 중 꼬리·페이드·잔상·머리·착지·정점·흐름 효과를 바꾸면 타구마다 출발 > 착지(> 지우기)를 한 번 다시 그림
 /// 영상 시각은 그대로 두고 그리기 시각만 바꿈, 끝나면 영상 시각으로 돌아감
 class TrajectoryStylePreview extends ChangeNotifier {
   TrajectoryStylePreview({required TickerProvider tickerProvider}) {
@@ -25,7 +26,7 @@ class TrajectoryStylePreview extends ChangeNotifier {
 
   bool get isRunning => _ticker.isActive;
 
-  /// 움직임에 영향을 주는 스타일 값이 바뀌었는지 (꼬리, 페이드 아웃, 잔상, 공 표식)
+  /// 움직임에 영향을 주는 스타일 값이 바뀌었는지 (꼬리, 페이드 아웃, 잔상, 머리·착지·정점·흐름 효과)
   static bool hasMotionStyleChanged(
     TrajectoryStyle previous,
     TrajectoryStyle next,
@@ -33,9 +34,12 @@ class TrajectoryStylePreview extends ChangeNotifier {
       previous.tail != next.tail ||
       previous.isFadeOutEnabled != next.isFadeOutEnabled ||
       previous.streakLevel != next.streakLevel ||
-      previous.hasBallMarker != next.hasBallMarker;
+      previous.headEffect != next.headEffect ||
+      previous.landingEffect != next.landingEffect ||
+      previous.hasApexMarker != next.hasApexMarker ||
+      previous.isFlowEnabled != next.isFlowEnabled;
 
-  /// 미리보기 시작: 가장 긴 타구가 착지 > 꼬리 따라옴 > (페이드면) 지우기까지 끝나는 길이
+  /// 미리보기 시작: 가장 긴 타구가 착지 > 꼬리 따라옴 > (페이드면) 지우기·착지 효과·흐름 중 긴 쪽까지 끝나는 길이
   void start(List<BallFlight> flights, TrajectoryStyle style) {
     final List<Duration> flightDurations = <Duration>[
       for (final BallFlight flight in flights)
@@ -46,9 +50,22 @@ class TrajectoryStylePreview extends ChangeNotifier {
     final Duration longestFlight = flightDurations.reduce(
       (Duration first, Duration second) => first > second ? first : second,
     );
+    final Duration fadeSpan = style.isFadeOutEnabled
+        ? _fadeSpanOf(longestFlight)
+        : Duration.zero;
+    final Duration accentSpan = flights
+        .where((BallFlight flight) => !flight.curve.isEmpty)
+        .map(
+          (BallFlight flight) =>
+              TrajectoryAccentTiming.changeAfterLandingOf(flight.curve, style),
+        )
+        .fold(
+          Duration.zero,
+          (Duration first, Duration second) => first > second ? first : second,
+        );
     final Duration span =
         longestFlight * (1 + _tailCatchUpRatioOf(style.tail)) +
-        (style.isFadeOutEnabled ? _fadeSpanOf(longestFlight) : Duration.zero) +
+        (fadeSpan > accentSpan ? fadeSpan : accentSpan) +
         _endPadding;
     _duration = span > _maximumDuration ? _maximumDuration : span;
     _elapsed = Duration.zero;

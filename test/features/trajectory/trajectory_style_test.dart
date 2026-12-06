@@ -54,6 +54,31 @@ void main() {
       expect(duoStyle.peakColor, isNotNull);
       expect(TrajectoryStyle.fromJson(duoStyle.toJson()), duoStyle);
     },
+    '머리·착지·정점·흐름·선 모양(#251)이 없는 옛 저장본: 모두 끔, 옛 공 표식 켬은 공 머리, 저장 > 복원 유지': () {
+      final Map<String, Object?> legacyJson =
+          trajectoryPresets.first.style.toJson()
+            ..remove('headEffect')
+            ..remove('landingEffect')
+            ..remove('hasApexMarker')
+            ..remove('isFlowEnabled')
+            ..remove('linePattern');
+      final TrajectoryStyle legacyStyle = TrajectoryStyle.fromJson(legacyJson);
+      expect(legacyStyle, trajectoryPresets.first.style);
+      expect(
+        TrajectoryStyle.fromJson(<String, Object?>{
+          ...legacyJson,
+          'hasBallMarker': true,
+        }).headEffect,
+        TrajectoryHeadEffect.ball,
+      );
+      final TrajectoryStyle accentStyle = trajectoryPresets
+          .firstWhere((TrajectoryPreset preset) => preset.id == 'dot')
+          .style
+          .copyWith(isFlowEnabled: true);
+      expect(TrajectoryStyle.fromJson(accentStyle.toJson()), accentStyle);
+      // 옛 앱이 읽어도 머리가 보이도록 공 표식 켬을 함께 기록
+      expect(accentStyle.toJson()['hasBallMarker'], isTrue);
+    },
     '앞 3개 프리셋 id 순서 유지': () {
       expect(
         trajectoryPresets.take(3).map((TrajectoryPreset preset) => preset.id),
