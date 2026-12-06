@@ -33,7 +33,7 @@ def _write_json(path: Path, record: dict) -> None:
 def _build_data_root(tmp_path: Path) -> Path:
     day_directory = tmp_path / date.today().strftime("%Y%m%d")
     resent = day_directory / f"020924_iPhone15-4_{SESSION_ID}"
-    _write_json(resent / "session.json", {"mode": "best", "bundleReceivedAt": "2026-12-06T03:04:00+09:00"})
+    _write_json(resent / "session.json", {"mode": "best", "kind": "auto_crash", "bundleReceivedAt": "2026-12-06T03:04:00+09:00"})
     _write_json(resent / "note.json", {"memo": "여기에 지금 공이 내리꽂는게 보였잖아"})
     _write_json(resent / VERSIONS_DIRECTORY_NAME / "v1_20261206-022000" / "note.json", {"memo": "야 공의 궤적 곡선이 왜이래"})
     _write_json(resent / VERSIONS_DIRECTORY_NAME / "v1_20261206-022000" / "debug.json", {})
@@ -66,18 +66,21 @@ def test_list_script_counts_versions_and_keeps_legacy_sessions_plain(tmp_path):
     assert resent["latestMemo"] == "여기에 지금 공이 내리꽂는게 보였잖아"
     # versions/ 없는 기존 세션: 판 1, 이전 판 없음
     assert legacy["latestVersion"] == 1 and legacy["previousVersions"] == []
+    # 종류: 자동 전송 세션은 그 종류, 종류 없는 옛 세션은 manual
+    assert resent["kind"] == "auto_crash" and legacy["kind"] == "manual"
 
 
 def test_table_shows_version_lines_only_for_resent_sessions(tmp_path, capsys):
     print_session_table(_run_list_script(_build_data_root(tmp_path)))
     output_lines = capsys.readouterr().out.splitlines()
     resent_index = next(index for index, line in enumerate(output_lines) if SESSION_ID in line)
-    assert "v11" in output_lines[resent_index]
+    assert "v11" in output_lines[resent_index] and "자동:종료" in output_lines[resent_index]
     assert output_lines[resent_index + 1].strip().startswith("v1  20261206-022000  야 공의 궤적 곡선이 왜이래")
     assert output_lines[resent_index + 3].strip().endswith("(최신)")
     legacy_index = next(index for index, line in enumerate(output_lines) if LEGACY_SESSION_ID in line)
     # 재전송 없는 세션은 판 줄 없음 (다음 줄은 다른 세션 행)
-    assert "v1" in output_lines[legacy_index] and not output_lines[legacy_index + 1].startswith("    v")
+    assert "v1" in output_lines[legacy_index] and "의견" in output_lines[legacy_index]
+    assert not output_lines[legacy_index + 1].startswith("    v")
     assert format_version_lines({"previousVersions": []}) == []
 
 

@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_progress
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
+import 'package:ballpen_shot/core/failure/analysis_failure_callback.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
 /// 앱 수준 분석 대기열 (화면을 나갔다 들어와도 유지하려 autoDispose 아님)
@@ -259,7 +260,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
-  /// 실패 사유를 분류해 로그와 영상 상태에 함께 남김
+  /// 실패 사유를 분류해 로그와 영상 상태에 함께 남김 > 실패 알림 (테스트 빌드 자동 전송)
   void _markJobFailed(AnalysisJob job, Object error) {
     final FailureReason reason = AutoTrackFailureClassifier.classify(error);
     AppLogger.error(
@@ -274,6 +275,18 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         failureReason: reason,
       ),
     );
+    ref
+        .read(analysisFailureCallbackProvider)
+        ?.call(
+          videoPath: job.videoPath,
+          trigger: 'queueJobFailed',
+          failureReasonName: reason.name,
+          error: error,
+          queueJobs: <Map<String, Object?>>[
+            for (final AnalysisJob queuedJob in state)
+              queuedJob.toDiagnosticJson(),
+          ],
+        );
   }
 
   /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영 > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)

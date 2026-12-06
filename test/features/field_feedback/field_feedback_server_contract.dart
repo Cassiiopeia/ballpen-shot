@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/field_feedback/application/field_feedback_
 
 /// 현장 피드백 서버 계약 (시험 전용): 서버 시험과 같은 원본 파일을 읽어 가짜 서버가 같은 거절을 냄
 /// 원본: server/field_feedback/contract/field_feedback_contract.json (서버 쪽 tests/test_contract.py 가 서버 코드와 같은지 단언)
-/// 거절 3종: 400 invalid_field(객체 필드·mode), 413 payload_too_large(요청 바이트), 413 too_many_lines(사건 줄 수)
+/// 거절 4종: 400 invalid_field(객체 필드·mode·kind), 400 invalid_bundle(영상 없는 의견 보내기 묶음), 413 payload_too_large(요청 바이트), 413 too_many_lines(사건 줄 수)
 /// 묶음 재전송 저장 규칙: 같은 세션에 다시 보내면 서버가 이전 debug.json·note.json 을 versions/ 에 보존 (응답 bundle_version)
 class FieldFeedbackServerContract {
   FieldFeedbackServerContract._(Map<String, Object?> contractJson)
@@ -34,6 +34,15 @@ class FieldFeedbackServerContract {
   List<String> get acceptedModes =>
       (_sessionContract['acceptedModes']! as List<Object?>).cast<String>();
 
+  List<String> get acceptedKinds =>
+      (_sessionContract['acceptedKinds']! as List<Object?>).cast<String>();
+
+  String get defaultKind => _sessionContract['defaultKind']! as String;
+
+  /// 영상 없이 묶음을 받는 세션 종류 (자동 전송)
+  List<String> get videoOptionalKinds =>
+      (_bundleContract['videoOptionalKinds']! as List<Object?>).cast<String>();
+
   List<String> get sessionObjectFields =>
       (_sessionContract['objectFields']! as List<Object?>).cast<String>();
 
@@ -58,7 +67,7 @@ class FieldFeedbackServerContract {
   List<String> get versionedFileNames =>
       (_resendContract['versionedFileNames']! as List<Object?>).cast<String>();
 
-  /// 세션 생성 본문 검사 > 서버가 낼 거절 (통과면 null), 순서는 서버와 같음: 크기 > 객체 필드 > mode
+  /// 세션 생성 본문 검사 > 서버가 낼 거절 (통과면 null), 순서는 서버와 같음: 크기 > 객체 필드 > mode > kind
   FieldFeedbackRejectedException? rejectionForSessionStart(
     Map<String, Object?> sessionStart,
   ) {
@@ -80,8 +89,26 @@ class FieldFeedbackServerContract {
         'mode must be one of ${acceptedModes.join(',')}',
       );
     }
+    if (!acceptedKinds.contains(sessionStart['kind'] ?? defaultKind)) {
+      return _invalidField(
+        endpoint,
+        'kind must be one of ${acceptedKinds.join(',')}',
+      );
+    }
     return null;
   }
+
+  /// 영상 없는 묶음 검사 > 거절 (통과면 null): 자동 전송 종류만 영상 생략 가능
+  FieldFeedbackRejectedException? rejectionForMissingVideo(
+    String? sessionKind,
+  ) => videoOptionalKinds.contains(sessionKind ?? defaultKind)
+      ? null
+      : const FieldFeedbackRejectedException(
+          400,
+          FieldFeedbackEndpoint.uploadBundle,
+          errorCode: 'invalid_bundle',
+          detail: 'missing parts : video.mp4',
+        );
 
   /// 사건 묶음 검사 (앱 본문과 같은 ndjson) > 거절 (통과면 null): 크기 > 줄 수
   FieldFeedbackRejectedException? rejectionForEvents(

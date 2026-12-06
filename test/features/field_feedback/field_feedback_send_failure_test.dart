@@ -12,6 +12,7 @@ import 'package:ballpen_shot/features/field_feedback/data/http_field_feedback_se
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/table_test_runner.dart';
+import 'field_feedback_auto_report_rows.dart';
 import 'field_feedback_test_fakes.dart';
 
 FieldFeedbackRejectedException _rejected(
@@ -20,7 +21,7 @@ FieldFeedbackRejectedException _rejected(
 ) => FieldFeedbackRejectedException(statusCode, endpoint);
 
 void main() {
-  testRows('현장 피드백 보내기 실패: 거절된 세션이 뒤 세션을 막지 않음, 간격 늘려 다시 보내기, 서버 거절 사유 로그', <
+  testRows('현장 피드백 보내기 실패: 거절된 세션이 뒤 세션을 막지 않음, 간격 늘려 다시 보내기, 서버 거절 사유 로그, 자동 전송', <
     String,
     FutureOr<void> Function()
   >{
@@ -234,5 +235,6 @@ void main() {
         await localServer.close(force: true);
       }
     },
+    ...fieldFeedbackAutoReportRows,
   });
 }

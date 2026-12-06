@@ -66,6 +66,18 @@ class AnalysisJob {
         : AnalysisJobOutcome.notFound;
   }
 
+  /// 진단용 요약 (자동 전송 debug.json, 영상 경로·결과 제외): id, 상태, 샷 유무, 묶음, 단계·진행, 실패 사유, 멈춤 뒤 재시작
+  Map<String, Object?> toDiagnosticJson() => <String, Object?>{
+    'id': id,
+    'status': status.name,
+    'hasShot': shotId != null,
+    'batchNumber': batchNumber,
+    'stage': progress.stage.name,
+    'fraction': progress.fraction,
+    'failureReason': failureReason?.name,
+    'isResumedAfterPause': isResumedAfterPause,
+  };
+
   AnalysisJob copyWith({
     AnalysisJobStatus? status,
     AnalysisProgress? progress,

@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/field_feedback/application/field_feedback_
 import 'field_feedback_server_contract.dart';
 
 /// 시험용 서버: 연결 여부를 바꿀 수 있고 받은 세션·사건·묶음을 기록
-/// 요청 검증은 서버와 같은 계약 원본(FieldFeedbackServerContract)으로: 세션 객체 필드·mode·크기, 사건 크기·줄 수, 묶음 JSON 크기
+/// 요청 검증은 서버와 같은 계약 원본(FieldFeedbackServerContract)으로: 세션 객체 필드·mode·kind·크기, 사건 크기·줄 수, 묶음 JSON 크기·영상 생략 허용 종류
 class FakeFieldFeedbackServer implements FieldFeedbackServer {
   bool isOnline = true;
   // 다음 사건 보내기 1회를 이 상태 코드로 거절 (null 이면 받음)
@@ -19,6 +19,9 @@ class FakeFieldFeedbackServer implements FieldFeedbackServer {
   final List<Map<String, Object?>> createdSessions = <Map<String, Object?>>[];
   final List<Map<String, Object?>> receivedEvents = <Map<String, Object?>>[];
   final List<Map<String, Object?>> receivedNotes = <Map<String, Object?>>[];
+  // 받은 묶음 debug.json (자동 전송 내용 확인)
+  final List<Map<String, Object?>> receivedDebugJsons =
+      <Map<String, Object?>>[];
   final List<String> bundleSessionIds = <String>[];
 
   void _throwIfOffline() {
@@ -58,6 +61,10 @@ class FakeFieldFeedbackServer implements FieldFeedbackServer {
     receivedEvents.addAll(events);
   }
 
+  // 'sessionN' > createdSessions 위치
+  static int _sessionIndexOf(String sessionId) =>
+      int.parse(sessionId.substring('session'.length)) - 1;
+
   @override
   Future<FieldFeedbackBundleReceipt> uploadBundle(
     String sessionId,
@@ -71,7 +78,19 @@ class FakeFieldFeedbackServer implements FieldFeedbackServer {
           noteBytes: bundle.noteJsonBytes.length,
         );
     if (rejection != null) throw rejection;
+    if (bundle.videoPath == null) {
+      final Object? sessionKind =
+          createdSessions[_sessionIndexOf(sessionId)]['kind'];
+      final FieldFeedbackRejectedException? missingVideoRejection =
+          FieldFeedbackServerContract.shared.rejectionForMissingVideo(
+            sessionKind is String ? sessionKind : null,
+          );
+      if (missingVideoRejection != null) throw missingVideoRejection;
+    }
     onProgress(0.5);
+    receivedDebugJsons.add(
+      jsonDecode(utf8.decode(bundle.debugJsonBytes)) as Map<String, Object?>,
+    );
     bundleSessionIds.add(sessionId);
     receivedNotes.add(
       jsonDecode(utf8.decode(bundle.noteJsonBytes)) as Map<String, Object?>,

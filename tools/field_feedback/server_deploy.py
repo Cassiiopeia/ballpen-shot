@@ -20,6 +20,8 @@ LOCAL_URL_FILE = Path.home() / ".projectops" / "field_feedback_url"
 # 서버 이미지에 넣지 않는 것 (시험·캐시)
 EXCLUDED_SOURCE_NAMES = {"tests", "__pycache__", ".pytest_cache", ".venv", ".gitignore"}
 TOKEN_BYTES = 32
+# 코드 묶음 올리는 자리 (배포 계정이 쓸 수 있는 임시 폴더, 교체 단계가 풀고 지움)
+UPLOADED_ARCHIVE_PATH = "/tmp/ballpen_field_feedback_src.tar.gz"
 
 
 def _write_private_file(path: Path, content: str) -> None:
@@ -45,20 +47,25 @@ def _build_source_archive(archive_path: Path) -> None:
 
 
 def deploy_server(credential: SshCredential) -> str:
-    """폴더 준비 > 코드 업로드·풀기 > .env 호스트 > compose 빌드·기동 > 컨테이너 상태"""
+    """폴더 준비(sudo) > 코드 업로드(임시 폴더) > 코드 교체·.env 호스트(sudo) > compose 빌드·기동 > 컨테이너 상태
+    폴더 준비·교체를 sudo 로: 기존 config·src 소유자가 배포 계정과 달라 chmod·rm 이 막힘 (#230)"""
     host_name = urlparse(read_server_base_url()).hostname or ""
     server_root, data_root = shlex.quote(NAS_SERVER_ROOT), shlex.quote(NAS_DATA_ROOT)
-    run_remote(credential, f"mkdir -p {server_root}/config {data_root} && chmod 700 {server_root}/config")
+    uploaded_archive = shlex.quote(UPLOADED_ARCHIVE_PATH)
+    run_remote(
+        credential, f"mkdir -p {server_root}/config {data_root} && chmod 700 {server_root}/config", is_sudo_used=True
+    )
     with tempfile.TemporaryDirectory() as temporary_directory:
         archive_path = Path(temporary_directory) / "field_feedback_src.tar.gz"
         _build_source_archive(archive_path)
-        copy_to_nas(credential, archive_path, f"{NAS_SERVER_ROOT}/src.tar.gz")
-    # 코드 교체 (config·데이터는 건드리지 않음), compose 파일은 src 사본을 루트로 복사
+        copy_to_nas(credential, archive_path, UPLOADED_ARCHIVE_PATH)
+    # 코드 교체 (config·데이터는 건드리지 않음), compose 파일은 src 사본을 루트로 복사, 올린 묶음은 성공·실패 공통 삭제
     run_remote(
         credential,
-        f"cd {server_root} && rm -rf src && tar -xzf src.tar.gz && rm -f src.tar.gz "
-        f"&& cp src/docker-compose.yml docker-compose.yml "
+        f"cd {server_root} && rm -rf src && tar -xzf {uploaded_archive}; status=$?; rm -f {uploaded_archive}; "
+        f"[ $status -eq 0 ] && cp src/docker-compose.yml docker-compose.yml "
         f"&& printf 'FIELD_FEEDBACK_HOST=%s\\n' {shlex.quote(host_name)} > .env && chmod 600 .env",
+        is_sudo_used=True,
     )
     run_remote(credential, f"cd {server_root} && {SYNOLOGY_DOCKER} compose up -d --build", is_sudo_used=True)
     return run_remote(

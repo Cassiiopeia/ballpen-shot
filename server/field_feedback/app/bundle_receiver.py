@@ -1,5 +1,5 @@
 """묶음 업로드 수신: multipart 스트림 > 파트별 고정 파일 이름으로 바로 디스크 기록 (메모리·임시 사본 없음)
-파트 3개: video > video.mp4, debug(.json) > debug.json, note(.json) > note.json
+파트 3개: video > video.mp4, debug(.json) > debug.json, note(.json) > note.json (자동 전송 세션은 video 생략 가능)
 파트별 크기 제한, 모르는 파트·중복 파트 거부, JSON 파트는 파싱 확인, 실패 시 쓰던 파일 삭제, 재전송이면 이전 debug·note 보존"""
 from __future__ import annotations
 
@@ -67,6 +67,7 @@ async def receive_bundle(
     max_video_bytes: int,
     max_debug_bytes: int,
     max_note_bytes: int,
+    is_video_required: bool = True,
 ) -> ReceivedBundle:
     """multipart 본문 > 세션 폴더에 video.mp4·debug.json·note.json > 받은 파일 이름 목록 + 판 번호"""
     boundary = _read_boundary(content_type_header)
@@ -77,7 +78,7 @@ async def receive_bundle(
         async for chunk in body_chunks:
             await run_in_threadpool(parser.write, chunk)
         parser.finalize()
-        _require_all_parts(state)
+        _require_all_parts(state, is_video_required)
         await run_in_threadpool(_validate_json_parts, session_directory, targets)
         # 승격 직전: 지금 루트 판 > versions/ 보존 (검증을 통과한 묶음일 때만, 실패한 전송은 기존 판을 건드리지 않음)
         version_number = archive_previous_version(
@@ -152,8 +153,9 @@ def _build_callbacks(state: _ReceiveState, targets: dict[str, _PartTarget], sess
     }
 
 
-def _require_all_parts(state: _ReceiveState) -> None:
-    missing = {VIDEO_FILE_NAME, DEBUG_FILE_NAME, NOTE_FILE_NAME} - set(state.received_file_names)
+def _require_all_parts(state: _ReceiveState, is_video_required: bool) -> None:
+    required_file_names = {DEBUG_FILE_NAME, NOTE_FILE_NAME} | ({VIDEO_FILE_NAME} if is_video_required else set())
+    missing = required_file_names - set(state.received_file_names)
     if missing:
         raise BundleRejectedError(f"missing parts : {','.join(sorted(missing))}")
 
