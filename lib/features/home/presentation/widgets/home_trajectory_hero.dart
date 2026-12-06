@@ -45,7 +45,7 @@ class _HomeTrajectoryHeroState extends State<HomeTrajectoryHero>
   static final TrajectoryStyle _heroStyle = trajectoryPresets
       .firstWhere((TrajectoryPreset preset) => preset.id == _heroPresetId)
       .style
-      .copyWith(isFadeOutEnabled: true, hasBallMarker: true);
+      .copyWith(isFadeOutEnabled: true, headEffect: TrajectoryHeadEffect.ball);
 
   late final AnimationController _loopController = AnimationController(
     vsync: this,

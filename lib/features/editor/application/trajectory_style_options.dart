@@ -42,6 +42,27 @@ abstract final class TrajectoryStyleOptions {
     };
   }
 
+  static String toHeadEffectLabel(TrajectoryHeadEffect effect) =>
+      switch (effect) {
+        TrajectoryHeadEffect.none => offLabel,
+        TrajectoryHeadEffect.ball => '공',
+        TrajectoryHeadEffect.flare => '빛',
+        TrajectoryHeadEffect.sparks => '불꽃',
+      };
+
+  static String toLandingEffectLabel(TrajectoryLandingEffect effect) =>
+      switch (effect) {
+        TrajectoryLandingEffect.none => offLabel,
+        TrajectoryLandingEffect.ripple => '파동',
+        TrajectoryLandingEffect.burst => '터짐',
+      };
+
+  static String toLinePatternLabel(TrajectoryLinePattern pattern) =>
+      switch (pattern) {
+        TrajectoryLinePattern.solid => '실선',
+        TrajectoryLinePattern.dotted => '점선',
+      };
+
   /// 켬·끔 > 값 문구 (enabledLabel: 켬 대신 쓸 문구)
   static String toToggleLabel(
     bool isEnabled, {

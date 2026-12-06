@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_accent_timing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
@@ -281,19 +282,27 @@ class VideoExportPlan {
   static Duration _min(Duration first, Duration second) =>
       first <= second ? first : second;
 
-  /// 착지 뒤 선이 변하는 시간: 페이드 아웃 지우기, 꼬리가 착지점으로 따라오는 시간 중 긴 쪽
+  /// 착지 뒤 선이 변하는 시간: 페이드 아웃 지우기, 꼬리가 착지점으로 따라오는 시간, 착지 효과·흐름 중 긴 쪽
   static Duration _changeAfterLandingOf(
     Iterable<BallFlight> drawnFlights,
     TrajectoryStyle style,
     Duration fadeOutDuration,
   ) => _max(
-    style.isFadeOutEnabled ? fadeOutDuration : Duration.zero,
+    _max(
+      style.isFadeOutEnabled ? fadeOutDuration : Duration.zero,
+      _latest(
+        drawnFlights.map(
+          (BallFlight flight) => TrajectoryVisibleRange.tailCatchUpDuration(
+            flight.curve,
+            style.tail,
+          ),
+        ),
+      ),
+    ),
     _latest(
       drawnFlights.map(
-        (BallFlight flight) => TrajectoryVisibleRange.tailCatchUpDuration(
-          flight.curve,
-          style.tail,
-        ),
+        (BallFlight flight) =>
+            TrajectoryAccentTiming.changeAfterLandingOf(flight.curve, style),
       ),
     ),
   );
