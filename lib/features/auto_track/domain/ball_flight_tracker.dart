@@ -40,6 +40,7 @@ class _FlightHypothesis {
 
 /// 비행 점 연쇄 추적 (원본 flight_track.track / flight2_track.track, 다시 잡기·다듬기·씨앗 중복 제거·반경 증가는 base·m12 모두 꺼져 생략)
 /// 씨앗 2점 > 모든 가설 한 프레임씩 함께 앞으로 연장 > 가설별 뒤로 연장 > (점 수, 확률 합) 최대 연쇄
+/// > (continueThroughFrame 이 있으면) 고른 연쇄가 lastFrame 까지 살아 있을 때만 그 연쇄를 같은 규칙으로 계속 앞으로 (#233)
 abstract final class BallFlightTracker {
   // 연장 단계 예측 창 한 변 (원본 px)
   static const int trackWindowPixels = 288;
@@ -48,6 +49,7 @@ abstract final class BallFlightTracker {
 
   /// 정지 공·이탈 프레임 > 비행 점 연쇄 (3점 미만이면 빈 목록)
   /// 앞으로 연장은 한 프레임씩 모든 가설을 함께 진행 (원본 가설별 순차 연장과 같은 결과, 메모리 상한)
+  /// continueThroughFrame: 원본 범위(lastFrame)에서 고른 연쇄를 이어 갈 마지막 프레임 (원본 범위 결과·선택은 그대로)
   static Future<List<FlightChainPoint>> track(
     FlightPeakSource source, {
     required double restX,
@@ -55,6 +57,7 @@ abstract final class BallFlightTracker {
     required int impactFrame,
     required int lastFrame,
     required BallFlightTrackerSettings settings,
+    int? continueThroughFrame,
   }) async {
     final BallFlightChainExtender extender = BallFlightChainExtender(
       source: source,
@@ -81,7 +84,22 @@ abstract final class BallFlightTracker {
     for (final _FlightHypothesis hypothesis in hypotheses) {
       hypothesis.chain = await extender.extendBackward(hypothesis.chain);
     }
-    return _selectBestChain(hypotheses);
+    final _FlightHypothesis? best = _selectBestHypothesis(hypotheses);
+    if (best == null) return const <FlightChainPoint>[];
+    if (continueThroughFrame != null && continueThroughFrame > lastFrame) {
+      await _extendForwardInLockstep(
+        <_FlightHypothesis>[best],
+        BallFlightChainExtender(
+          source: source,
+          settings: settings,
+          firstFrame: impactFrame + 1,
+          lastFrame: continueThroughFrame,
+        ),
+        keepThroughFrame:
+            impactFrame + settings.searchFrames + settings.seedMaximumFrameGap,
+      );
+    }
+    return best.chain;
   }
 
   /// 씨앗 2점: 탐색 상자 안, 정지 공에서 멀어지고 방향이 이어지는 쌍 (확률 합 내림차순, 동률은 찾은 순서)
@@ -224,26 +242,27 @@ abstract final class BallFlightTracker {
     }
   }
 
-  /// 가설을 씨앗 순서로 보며 (점 수, 확률 합) 엄격히 큰 연쇄 선택 > 3점 미만이면 빈 목록
-  static List<FlightChainPoint> _selectBestChain(
+  /// 가설을 씨앗 순서로 보며 (점 수, 확률 합) 엄격히 큰 연쇄 선택 > 3점 미만이면 null
+  static _FlightHypothesis? _selectBestHypothesis(
     List<_FlightHypothesis> hypotheses,
   ) {
-    List<FlightChainPoint> bestChain = const <FlightChainPoint>[];
+    _FlightHypothesis? best;
     double bestProbabilitySum = 0;
     for (final _FlightHypothesis hypothesis in hypotheses) {
       final double probabilitySum = _probabilitySum(hypothesis.chain);
-      final bool isLonger = hypothesis.chain.length > bestChain.length;
+      final int bestLength = best?.chain.length ?? 0;
+      final bool isLonger = hypothesis.chain.length > bestLength;
       final bool isStrongerAtSameLength =
-          hypothesis.chain.length == bestChain.length &&
+          hypothesis.chain.length == bestLength &&
           probabilitySum > bestProbabilitySum;
       if (isLonger || isStrongerAtSameLength) {
-        bestChain = hypothesis.chain;
+        best = hypothesis;
         bestProbabilitySum = probabilitySum;
       }
     }
-    return bestChain.length >= minimumChainPointCount
-        ? bestChain
-        : const <FlightChainPoint>[];
+    return best != null && best.chain.length >= minimumChainPointCount
+        ? best
+        : null;
   }
 
   static double _probabilitySum(List<FlightChainPoint> chain) => chain.fold(

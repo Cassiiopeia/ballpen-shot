@@ -8,8 +8,10 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_sharp_turn_check.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_summary.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_tail_trimmer.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_continuation_tail_trimmer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 
@@ -21,6 +23,8 @@ typedef BallFlightTrack = ({
 
 /// 비행 모델 추적 (원본: m5_flight_e2e.extract_event + track_event, 가중치 fv3, 동결 설정 m12 τ0.15·놓침 8, 타일 256)
 /// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 끝 정리 > 화면 점
+/// 76 프레임까지 살아 있는 연쇄는 +180 까지 이어 감 (#233, 프레임은 필요할 때만 읽고 추론)
+/// 급꺾임 연쇄는 화면 점만 정리: 클럽 머리 원호는 비움(확정 타구면 규칙 경로 점으로 대체), 뒤쪽 급꺾임은 그 앞까지 (판정은 그대로, #233)
 abstract final class BallFlightModelStage {
   static const BallFlightTrackerSettings trackerSettings =
       BallFlightTrackerSettings.m5Frozen;
@@ -40,7 +44,7 @@ abstract final class BallFlightModelStage {
     final int first = departureFrame - BallModelSettings.flightPreFrames;
     final int last = math.min(
       reader.lastFrame,
-      departureFrame + BallModelSettings.flightHorizonFrames + 1,
+      departureFrame + BallModelSettings.flightContinuationHorizonFrames + 1,
     );
     final PixelRegion? box = _flightBox(reader, referenceRest);
     if (first < 0 || box == null) return noFlight;
@@ -58,32 +62,85 @@ abstract final class BallFlightModelStage {
       impactFrame: departureFrame,
       lastFrame: departureFrame + BallModelSettings.flightHorizonFrames,
       settings: trackerSettings,
+      continueThroughFrame:
+          departureFrame + BallModelSettings.flightContinuationHorizonFrames,
     );
     // 원본 추적기는 동결 이식이라 그대로 두고, 공을 놓친 뒤 끌려간 끝만 여기서 버림 (#226)
-    final List<FlightChainPoint> chain = FlightChainTailTrimmer.trim(
-      trackedChain,
+    // 이어 간 하강은 놓친 끝도 버림 (#233)
+    final List<FlightChainPoint> chain = FlightContinuationTailTrimmer.trim(
+      FlightChainTailTrimmer.trim(trackedChain),
+      fromFrame: departureFrame + BallModelSettings.flightHorizonFrames,
+      framePixelOf: (FlightChainPoint point) =>
+          source.toFramePixel(point.frame, point.x, point.y),
     );
     if (chain.length < trackedChain.length) {
       AppLogger.info(
         autoTrackAnalyzeLogTag,
         'flight chain : departure=$departureFrame'
         ' tail trimmed ${trackedChain.length} -> ${chain.length}'
-        ' (unreachable from recent velocity)',
+        ' (unreachable from recent velocity or lost after continuation)',
       );
     }
     return (
       screenPoints: <TimedScreenPoint>[
-        for (final FlightChainPoint point in chain)
+        for (final FlightChainPoint point in chain.take(
+          _countScreenPoints(source, chain, departureFrame),
+        ))
           source.toScreenPoint(point.frame, point.x, point.y),
       ],
+      // 판정·후보 필터는 원본 추적 범위 점만 (이어 간 하강 점이 봉우리 평균을 바꾸지 않게)
       summary: FlightChainSummary.of(<({double y, double probability})>[
         for (final FlightChainPoint point in chain)
-          (
-            y: source.toFramePixel(point.frame, point.x, point.y).y,
-            probability: point.probability,
-          ),
+          if (point.frame <=
+              departureFrame + BallModelSettings.flightHorizonFrames)
+            (
+              y: source.toFramePixel(point.frame, point.x, point.y).y,
+              probability: point.probability,
+            ),
       ]),
     );
+  }
+
+  /// 급꺾임 검사 > 화면에 그릴 앞쪽 점 수 (초반 = 클럽 머리 원호 > 0, 뒤쪽 = 꺾인 점까지), 판정 요약은 그대로
+  static int _countScreenPoints(
+    BallFlightFrameSource source,
+    List<FlightChainPoint> chain,
+    int departureFrame,
+  ) {
+    final List<FramePixelPoint> chainPixels = <FramePixelPoint>[
+      for (final FlightChainPoint point in chain)
+        _toFramePixelPoint(source, point),
+    ];
+    final bool isClubHeadArc = FlightSharpTurnCheck.isClubHeadArc(chainPixels);
+    final int screenPointCount = isClubHeadArc
+        ? 0
+        : FlightSharpTurnCheck.countPointsBeforeSharpTurn(chainPixels);
+    if (isClubHeadArc) {
+      AppLogger.info(
+        autoTrackAnalyzeLogTag,
+        'flight chain : departure=$departureFrame'
+        ' club head arc (fast early turn) > screen points dropped',
+      );
+    } else if (screenPointCount < chain.length) {
+      AppLogger.info(
+        autoTrackAnalyzeLogTag,
+        'flight chain : departure=$departureFrame'
+        ' sharp turn > screen points ${chain.length} -> $screenPointCount',
+      );
+    }
+    return screenPointCount;
+  }
+
+  static FramePixelPoint _toFramePixelPoint(
+    BallFlightFrameSource source,
+    FlightChainPoint point,
+  ) {
+    final ({double x, double y}) pixel = source.toFramePixel(
+      point.frame,
+      point.x,
+      point.y,
+    );
+    return (frame: point.frame, x: pixel.x, y: pixel.y);
   }
 
   /// 정지 공 기준 비행 영역 (원본 int 자름, 화면 안, 크기 8의 배수), 비면 null
