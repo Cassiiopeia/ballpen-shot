@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T07:34:48Z",
-    "currentVersion": "0.40.0",
+    "lastUpdated": "2026-12-06T07:54:04Z",
+    "currentVersion": "0.40.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 33
+    "totalReleases": 34
   },
   "releases": [
+    {
+      "version": "0.40.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 262,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 분석 중 앱을 나갔다 돌아와도 남은 영상이 실패로 끝나지 않고 이어서 분석해요\n  * 공을 따라 도는 먼 구도 영상에서 작은 공의 비행 선을 더 잘 따라가요\n  * 웹 버전이 다시 정상으로 배포돼요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "분석 중 앱을 나갔다 돌아와도 남은 영상이 실패로 끝나지 않고 이어서 분석해요",
+            "공을 따라 도는 먼 구도 영상에서 작은 공의 비행 선을 더 잘 따라가요",
+            "웹 버전이 다시 정상으로 배포돼요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.40.0",
       "project_type": "flutter",
