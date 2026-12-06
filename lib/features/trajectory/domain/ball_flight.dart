@@ -67,6 +67,19 @@ class BallFlight {
   bool get isExtrapolatedLandingReached =>
       extrapolatedTail?.isLandingReached ?? false;
 
+  /// 끌어 옮길 수 있는 외삽 착지 점 번호 (착지까지 닿은 꼬리의 마지막 점, 없으면 null)
+  int? get extrapolatedLandingIndex =>
+      isExtrapolatedLandingReached &&
+          points.isNotEmpty &&
+          extrapolatedTail!.isExtrapolated(points.last.time)
+      ? points.length - 1
+      : null;
+
+  /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지 점만, 나머지 꼬리는 착지 끌기로만 바뀜)
+  bool hasPointHandle(int pointIndex) =>
+      !(extrapolatedTail?.isExtrapolated(points[pointIndex].time) ?? false) ||
+      pointIndex == extrapolatedLandingIndex;
+
   /// 가상 구간 안쪽·외삽 꼬리 점을 뺀 관측 점 (정확도 지표용)
   List<TrajectoryPoint> get observedPoints =>
       virtualSpans.isEmpty && extrapolatedTail == null
@@ -94,7 +107,11 @@ class BallFlight {
   Duration? get markerTime =>
       impactTime ?? (points.isEmpty ? null : points.first.time);
 
-  BallFlight withPoints(List<TrajectoryPoint> replacedPoints) => BallFlight(
+  /// 점 교체 (replacedTail: 외삽 꼬리도 바꿀 때, null이면 그대로)
+  BallFlight withPoints(
+    List<TrajectoryPoint> replacedPoints, {
+    TrajectoryExtrapolatedTail? replacedTail,
+  }) => BallFlight(
     points: replacedPoints,
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
@@ -102,7 +119,7 @@ class BallFlight {
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
-    extrapolatedTail: extrapolatedTail,
+    extrapolatedTail: replacedTail ?? extrapolatedTail,
   );
 
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표

@@ -13,13 +13,23 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 /// 점 손잡이 그림: 속이 빈 고리(밝은 테두리 + 어두운 외곽선) + 작은 가운데 점
 /// 선택 점은 비선택보다 큰 고리·굵은 선·진한 흰색 + glow, 비선택 점은 흐린 흰 고리
 /// 드래그 중인 점은 바깥에 확대 링이 벌어짐. 크기는 배율로 나눠 화면상 일정
+/// 외삽 꼬리는 착지 점만 손잡이 (가운데 점 없는 큰 고리라 착지한 공을 가리지 않음, 처음 보일 때 맥동 1회)
 class EditorPointHandlePainter extends CustomPainter {
   EditorPointHandlePainter({
     required this.points,
     required this.selectedPointIndex,
     required this.dragEmphasis,
     required this.canvasZoom,
-  }) : super(repaint: Listenable.merge(<Listenable>[dragEmphasis, canvasZoom]));
+    required this.landingHintPulse,
+    this.landingPointIndex,
+    this.hasHandle,
+  }) : super(
+         repaint: Listenable.merge(<Listenable>[
+           dragEmphasis,
+           canvasZoom,
+           landingHintPulse,
+         ]),
+       );
 
   static final Paint _outlinePaint = Paint()..color = BsColors.handleOutline;
   static final Paint _ringPaint = Paint()..style = PaintingStyle.stroke;
@@ -32,13 +42,23 @@ class EditorPointHandlePainter extends CustomPainter {
   final Animation<double> dragEmphasis;
   final ValueListenable<CanvasZoom> canvasZoom;
 
+  // 착지 손잡이 맥동 (0: 없음, 0..1: 고리가 벌어지며 사라짐)
+  final Animation<double> landingHintPulse;
+
+  // 끌어 옮길 외삽 착지 점 번호 (null: 없음)
+  final int? landingPointIndex;
+
+  // 손잡이를 그릴 점 (null: 전부)
+  final bool Function(int pointIndex)? hasHandle;
+
   @override
   void paint(Canvas canvas, Size size) {
     // 화면 길이 > 캔버스 길이
     final double screenUnit = 1 / canvasZoom.value.scale;
     for (int pointIndex = 0; pointIndex < points.length; pointIndex++) {
       // 화면 밖 점은 손잡이를 그리지 않음 (잡을 수 없는 곳에 뜨지 않게)
-      if (!PointHandleGeometry.isInsideFrame(points[pointIndex].position)) {
+      if (!PointHandleGeometry.isInsideFrame(points[pointIndex].position) ||
+          !(hasHandle?.call(pointIndex) ?? true)) {
         continue;
       }
       final Offset center = PointHandleGeometry.toCanvasPosition(
@@ -46,19 +66,24 @@ class EditorPointHandlePainter extends CustomPainter {
         size,
       );
       final bool isSelected = pointIndex == selectedPointIndex;
+      final bool isLanding = pointIndex == landingPointIndex;
+      final bool isEmphasized = isSelected || isLanding;
       if (isSelected) _paintSelectedGlow(canvas, center, screenUnit);
+      if (isLanding) _paintLandingHintPulse(canvas, center, screenUnit);
       _paintHandle(
         canvas,
         center,
         screenUnit,
-        ringColor: isSelected ? BsColors.accent : BsColors.handleRingDim,
-        ringRadius: isSelected
+        ringColor: isEmphasized ? BsColors.accent : BsColors.handleRingDim,
+        ringRadius: isEmphasized
             ? BsSizes.selectedHandleRadius
             : BsSizes.handleRadius,
-        strokeWidth: isSelected
+        strokeWidth: isEmphasized
             ? BsSizes.selectedHandleStrokeWidth
             : BsSizes.handleStrokeWidth,
-        centerDotRadius: isSelected
+        centerDotRadius: isLanding
+            ? 0
+            : isSelected
             ? BsSizes.selectedHandleCenterDotRadius
             : BsSizes.handleCenterDotRadius,
       );
@@ -84,19 +109,41 @@ class EditorPointHandlePainter extends CustomPainter {
       ..strokeWidth =
           (strokeWidth + BsSizes.handleOutlineWidth * 2) * screenUnit;
     canvas.drawCircle(center, scaledRingRadius, _outlinePaint);
+    _ringPaint
+      ..color = ringColor
+      ..strokeWidth = strokeWidth * screenUnit;
+    canvas.drawCircle(center, scaledRingRadius, _ringPaint);
+    // 가운데 점 (반지름 0이면 속이 빈 고리만)
+    if (centerDotRadius <= 0) return;
     _outlinePaint.style = PaintingStyle.fill;
     canvas.drawCircle(
       center,
       scaledCenterDotRadius + outlineWidth,
       _outlinePaint,
     );
-
-    _ringPaint
-      ..color = ringColor
-      ..strokeWidth = strokeWidth * screenUnit;
     _centerDotPaint.color = ringColor;
-    canvas.drawCircle(center, scaledRingRadius, _ringPaint);
     canvas.drawCircle(center, scaledCenterDotRadius, _centerDotPaint);
+  }
+
+  /// 착지 손잡이 바깥으로 벌어지며 옅어지는 고리 (끌 수 있다는 힌트)
+  void _paintLandingHintPulse(Canvas canvas, Offset center, double screenUnit) {
+    final double pulse = landingHintPulse.value;
+    if (pulse <= 0 || pulse >= 1) return;
+    _ringPaint
+      ..color = BsColors.selectionRingSoft.withValues(
+        alpha: BsColors.selectionRingSoft.a * (1 - pulse),
+      )
+      ..strokeWidth = BsSizes.handleStrokeWidth * screenUnit;
+    canvas.drawCircle(
+      center,
+      lerpDouble(
+            BsSizes.selectedHandleRadius,
+            BsSizes.handleDragRingRadius,
+            pulse,
+          )! *
+          screenUnit,
+      _ringPaint,
+    );
   }
 
   /// 선택한 점 뒤 빛 번짐 (고리 바깥으로 번짐)
@@ -136,6 +183,7 @@ class EditorPointHandlePainter extends CustomPainter {
   @override
   bool shouldRepaint(EditorPointHandlePainter oldDelegate) {
     return !identical(oldDelegate.points, points) ||
-        oldDelegate.selectedPointIndex != selectedPointIndex;
+        oldDelegate.selectedPointIndex != selectedPointIndex ||
+        oldDelegate.landingPointIndex != landingPointIndex;
   }
 }

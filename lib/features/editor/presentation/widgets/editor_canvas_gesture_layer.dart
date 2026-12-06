@@ -88,6 +88,7 @@ class _EditorCanvasGestureLayerState
       points: _points,
       viewportPosition: viewportPosition,
       hitRadius: _handleHitRadius,
+      hasHandle: ref.read(editorProvider).selectedFlight?.hasPointHandle,
     );
   }
 

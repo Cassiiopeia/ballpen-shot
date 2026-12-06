@@ -45,9 +45,11 @@ class CanvasViewTransform {
     required List<TrajectoryPoint> points,
     required Offset viewportPosition,
     required double hitRadius,
+    bool Function(int pointIndex)? hasHandle,
   }) {
     return PointHandleGeometry.findNearestPointIndex(
       points: points,
+      hasHandle: hasHandle,
       canvasPosition: _flipIfMirrored(zoom.toCanvasPosition(viewportPosition)),
       canvasSize: viewportSize,
       // 캔버스 거리 = 화면 거리 / 배율

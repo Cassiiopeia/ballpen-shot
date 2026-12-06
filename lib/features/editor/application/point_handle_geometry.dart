@@ -29,16 +29,21 @@ abstract final class PointHandleGeometry {
       normalizedPosition.dy <= 1;
 
   /// 터치 위치에서 hitRadius 안의 가장 가까운 화면 안 점 번호, 없으면 null
+  /// hasHandle: 손잡이가 있는 점만 (없으면 전부, 외삽 꼬리 점 제외용)
   static int? findNearestPointIndex({
     required List<TrajectoryPoint> points,
     required Offset canvasPosition,
     required Size canvasSize,
     required double hitRadius,
+    bool Function(int pointIndex)? hasHandle,
   }) {
     int? nearestPointIndex;
     double nearestDistance = hitRadius;
     for (int pointIndex = 0; pointIndex < points.length; pointIndex++) {
-      if (!isInsideFrame(points[pointIndex].position)) continue;
+      if (!isInsideFrame(points[pointIndex].position) ||
+          !(hasHandle?.call(pointIndex) ?? true)) {
+        continue;
+      }
       final double distance =
           (toCanvasPosition(points[pointIndex].position, canvasSize) -
                   canvasPosition)
