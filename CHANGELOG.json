@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-06T09:02:23Z",
-    "currentVersion": "0.42.0",
+    "lastUpdated": "2026-12-06T12:04:09Z",
+    "currentVersion": "0.42.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 36
+    "totalReleases": 37
   },
   "releases": [
+    {
+      "version": "0.42.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-06",
+      "pr_number": 273,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 하강 끝을 못 본 타구도 착지 자리가 엉뚱하게 찍히지 않음\n  * 확실하지 않은 짧은 꼬리는 옅게 그리고 착지 표시 숨김\n  * 영상이 착지 전에 끝나면 선을 영상 끝에서 자름",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "하강 끝을 못 본 타구도 착지 자리가 엉뚱하게 찍히지 않음",
+            "확실하지 않은 짧은 꼬리는 옅게 그리고 착지 표시 숨김",
+            "영상이 착지 전에 끝나면 선을 영상 끝에서 자름"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.42.0",
       "project_type": "flutter",
