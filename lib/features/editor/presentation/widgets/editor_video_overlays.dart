@@ -29,7 +29,7 @@ Widget buildEditorChromeFade({required bool isVisible, required Widget child}) {
 
 /// 영상 위 가장자리 겹침 (판 없이 그늘 위에 아이콘·글자만, 공·선이 있는 가운데는 비움)
 /// 위: 그늘 > 위 줄 > 분석 표시·상태 알림 / 아래: 알림 > 그늘 + 타임라인 > 옵션 시트 > 도크
-/// 위 줄·타임라인은 자동 숨김(도크는 남음), 몰입 보기에서는 전부 숨김
+/// 영상을 가리는 위 줄만 자동 숨김(아래 타임라인·옵션 시트·도크는 항상), 몰입 보기에서는 전부 숨김
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
     super.key,
@@ -91,15 +91,7 @@ class EditorVideoOverlays extends StatelessWidget {
           isVisible: chromeVisibility.isChromeVisible,
           child: Stack(
             children: <Widget>[
-              const Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: BsGradients.videoTopEdge,
-                    ),
-                  ),
-                ),
-              ),
+              Positioned.fill(child: _buildEdgeShade(BsGradients.videoTopEdge)),
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   BsSpacing.screenEdge,
@@ -139,8 +131,8 @@ class EditorVideoOverlays extends StatelessWidget {
     );
   }
 
-  /// 아래 가장자리: 알림(항상) > 타임라인(자동 숨김) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)
-  /// 그늘 2겹: 타임라인부터 바닥까지(자동 숨김과 함께 사라짐), 도크 뒤(항상, 글자 읽힘)
+  /// 아래 가장자리: 알림(항상) > 타임라인(항상) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)
+  /// 그늘: 타임라인 위 흐림 구간부터 바닥까지 한 겹
   Widget _buildBottomEdge(BuildContext context) {
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     return Column(
@@ -160,33 +152,17 @@ class EditorVideoOverlays extends StatelessWidget {
         Stack(
           children: <Widget>[
             Positioned.fill(
-              child: buildEditorChromeFade(
-                isVisible: chromeVisibility.isChromeVisible,
-                child: _buildBottomShade(),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height:
-                  BsSizes.tabBarHeight +
-                  bottomInset +
-                  BsSizes.videoEdgeShadeFadeHeight,
-              child: _buildBottomShade(),
+              child: _buildEdgeShade(BsGradients.videoBottomEdge),
             ),
             Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                buildEditorChromeFade(
-                  isVisible: chromeVisibility.isChromeVisible,
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: BsSizes.videoEdgeShadeFadeHeight,
-                    ),
-                    child: EditorTimelineBar(playback: playback),
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: BsSizes.videoEdgeShadeFadeHeight,
                   ),
+                  child: EditorTimelineBar(playback: playback),
                 ),
                 EditorOptionSheet(
                   playback: playback,
@@ -204,11 +180,23 @@ class EditorVideoOverlays extends StatelessWidget {
     );
   }
 
-  /// 아래 가장자리 그늘 (누르기 통과)
-  Widget _buildBottomShade() {
-    return const IgnorePointer(
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: BsGradients.videoBottomEdge),
+  /// 가장자리 그늘 (누르기 통과): 그늘 높이에서 흐림 구간(videoEdgeShadeFadeHeight)만 투명으로 사라지고 나머지는 진하게
+  Widget _buildEdgeShade(
+    LinearGradient Function({required double fadeFraction}) toGradient,
+  ) {
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double fadeFraction = constraints.maxHeight <= 0
+              ? 1
+              : (BsSizes.videoEdgeShadeFadeHeight / constraints.maxHeight)
+                    .clamp(0, 1);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: toGradient(fadeFraction: fadeFraction),
+            ),
+          );
+        },
       ),
     );
   }

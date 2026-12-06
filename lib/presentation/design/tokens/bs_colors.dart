@@ -11,9 +11,9 @@ abstract final class BsColors {
   static const Color separatorLine = Color(0x17ffffff);
   // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)
   static const Color videoOverlayFill = Color(0x8c000000);
-  // 편집 영상 가장자리 그늘: 위 줄 뒤 검정 60%, 아래 스크럽 줄 뒤 검정 70% (가장자리 > 투명)
-  static const Color videoTopEdgeShade = Color(0x99000000);
-  static const Color videoBottomEdgeShade = Color(0xb3000000);
+  // 편집 영상 가장자리 그늘: 위 줄 뒤 검정 80%, 아래 타임라인 뒤 검정 85% (흰 영상에서도 흰 글자·눈금 읽힘)
+  static const Color videoTopEdgeShade = Color(0xcc000000);
+  static const Color videoBottomEdgeShade = Color(0xd9000000);
   // 편집 옵션 시트 바탕: 검정 82% (위 경계는 투명에서 시작, 시트 뒤 영상이 비침)
   static const Color optionSheetShade = Color(0xd1000000);
   // 격자 위 떠 있는 작업 줄 바탕: 올린 면(#161616) 88% (뒤 격자가 은은히 비침)

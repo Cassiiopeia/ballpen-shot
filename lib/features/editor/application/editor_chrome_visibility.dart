@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-/// 편집 화면 겹침 표시 상태: 위 줄·스크럽 줄 자동 숨김, 몰입 보기(모든 겹침 숨김)
+/// 편집 화면 겹침 표시 상태: 위 줄 자동 숨김(아래 타임라인·도크는 대상 아님), 몰입 보기(모든 겹침 숨김)
 /// 자동 숨김: 첫 터치 뒤부터, 손 뗀 뒤 hideDelay 지나면 (canAutoHide가 false면 그대로)
 class EditorChromeVisibility extends ChangeNotifier {
   EditorChromeVisibility({required this.hideDelay, required this.canAutoHide});

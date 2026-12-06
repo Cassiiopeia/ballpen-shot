@@ -14,7 +14,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
 /// 편집 화면 배치: 영상이 화면 전체(위 정렬, 상태 표시줄 밑까지), 위 줄·타임라인·옵션 시트·도크는 위아래 가장자리에만 겹침 (고정 영역 없음)
-/// 겹침 표시 3상태: 보임, 자동 숨김(영상 한 번 탭 > 보임), 몰입(영상 두 번 탭, 도크까지 숨김)
+/// 겹침 표시 3상태: 보임, 위 줄 자동 숨김(영상 한 번 탭 > 보임), 몰입(영상 두 번 탭, 도크까지 숨김)
 /// 영상 확대 상태 소유 (위 줄의 원래 크기 버튼과 공유), 프리셋·효과 시트가 열린 동안 타구 구간 반복
 class EditorScreenLayout extends ConsumerStatefulWidget {
   const EditorScreenLayout({
