@@ -3,9 +3,10 @@ import 'dart:io';
 
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_server.dart';
 
-/// 현장 피드백 서버 요청 검증 계약 (시험 전용): 서버 시험과 같은 원본 파일을 읽어 가짜 서버가 같은 거절을 냄
+/// 현장 피드백 서버 계약 (시험 전용): 서버 시험과 같은 원본 파일을 읽어 가짜 서버가 같은 거절을 냄
 /// 원본: server/field_feedback/contract/field_feedback_contract.json (서버 쪽 tests/test_contract.py 가 서버 코드와 같은지 단언)
 /// 거절 3종: 400 invalid_field(객체 필드·mode), 413 payload_too_large(요청 바이트), 413 too_many_lines(사건 줄 수)
+/// 묶음 재전송 저장 규칙: 같은 세션에 다시 보내면 서버가 이전 debug.json·note.json 을 versions/ 에 보존 (응답 bundle_version)
 class FieldFeedbackServerContract {
   FieldFeedbackServerContract._(Map<String, Object?> contractJson)
     : _sessionContract = contractJson['createSession']! as Map<String, Object?>,
@@ -27,6 +28,9 @@ class FieldFeedbackServerContract {
   final Map<String, Object?> _eventsContract;
   final Map<String, Object?> _bundleContract;
 
+  Map<String, Object?> get _resendContract =>
+      _bundleContract['resend']! as Map<String, Object?>;
+
   List<String> get acceptedModes =>
       (_sessionContract['acceptedModes']! as List<Object?>).cast<String>();
 
@@ -45,6 +49,14 @@ class FieldFeedbackServerContract {
   int get maximumDebugBytes => _bundleContract['maximumDebugBytes']! as int;
 
   int get maximumNoteBytes => _bundleContract['maximumNoteBytes']! as int;
+
+  /// 묶음 업로드 응답 JSON 키 전부
+  List<String> get bundleResponseKeys =>
+      (_bundleContract['responseKeys']! as List<Object?>).cast<String>();
+
+  /// 재전송마다 보존하는 파일 이름 (앱이 보내는 JSON 파트 파일 이름과 같아야 함)
+  List<String> get versionedFileNames =>
+      (_resendContract['versionedFileNames']! as List<Object?>).cast<String>();
 
   /// 세션 생성 본문 검사 > 서버가 낼 거절 (통과면 null), 순서는 서버와 같음: 크기 > 객체 필드 > mode
   FieldFeedbackRejectedException? rejectionForSessionStart(

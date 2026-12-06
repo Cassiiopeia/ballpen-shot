@@ -112,7 +112,7 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
     );
   }
 
-  /// 보내기: iOS 종료 진단 다시 읽기 > 서버 세션 확보 > 묶음 업로드(진행률) > 보냄·실패 (실패는 다시 보내기로 같은 세션에 덮어씀)
+  /// 보내기: iOS 종료 진단 다시 읽기 > 서버 세션 확보 > 묶음 업로드(진행률) > 보냄·실패 (다시 보내기는 같은 세션으로, 서버가 이전 판을 보존)
   Future<void> send({
     required String modeName,
     required AutoTrackResult? editorResult,

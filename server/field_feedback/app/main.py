@@ -1,4 +1,4 @@
-"""현장 피드백 업로드 서버: 세션 생성 > 진행 이벤트 이어 쓰기 > 묶음 업로드 > 이슈 보고
+"""현장 피드백 업로드 서버: 세션 생성 > 진행 이벤트 이어 쓰기 > 묶음 업로드(재전송은 이전 판 보존) > 이슈 보고
 테스트 빌드 앱 전용, Bearer 토큰·요청 수·크기 제한, 30일 지난 날짜 폴더 자동 삭제"""
 from __future__ import annotations
 
@@ -130,7 +130,7 @@ def create_app(
         if shutil.disk_usage(settings.data_root).free < settings.minimum_free_disk_bytes:
             raise ApiError(507, "insufficient_storage")
         try:
-            received_files = await receive_bundle(
+            received_bundle = await receive_bundle(
                 request.stream(),
                 request.headers.get("content-type", ""),
                 session_directory,
@@ -143,12 +143,13 @@ def create_app(
         except BundleRejectedError as error:
             raise ApiError(400, "invalid_bundle", str(error)[:120]) from None
         storage.mark_bundle_complete(session_directory, now_provider())
-        logger.info("[bundle] received : session %s : %s", session_id, ",".join(received_files))
+        logger.info("[bundle] received : session %s : v%d : %s", session_id, received_bundle.version_number, ",".join(received_bundle.file_names))
         issue_url, issue_status = report_bundle_issue(storage, session_directory, issue_client, now_provider())
         return {
             "issue_url": issue_url,
             "issue_status": issue_status,
             "session_path": storage.relative_session_path(session_directory),
+            "bundle_version": received_bundle.version_number,
         }
 
     return app
