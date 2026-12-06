@@ -11,6 +11,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
+import 'package:ballpen_shot/features/editor/application/active_editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -48,6 +49,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
   static const String _retrySaveLabel = BsLabels.retry;
 
   late final VideoEditorPlayback _playback;
+  late final ActiveEditorPlayback _activePlayback = ref.read(
+    activeEditorPlaybackProvider,
+  );
   bool _isSavingShot = false;
 
   @override
@@ -57,6 +61,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
       controller: widget.controller,
       tickerProvider: this,
     );
+    _activePlayback.attach(_playback);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _startAutoTrack();
       _loadVideoFramesPerSecond();
@@ -104,6 +109,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
 
   @override
   void dispose() {
+    _activePlayback.detach(_playback);
     _playback.dispose();
     widget.controller.dispose();
     super.dispose();
