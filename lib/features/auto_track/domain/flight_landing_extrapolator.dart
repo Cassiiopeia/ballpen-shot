@@ -4,23 +4,25 @@ import 'perspective_flight.dart';
 import 'perspective_flight_fitter.dart';
 import 'projective_parabola.dart';
 
-/// 착지 외삽 결과: 마지막 관측 뒤 꼬리 점(픽셀, 시간순), 착지까지 닿았는지, 맞춤 오차(내부 픽셀)
+/// 착지 외삽 결과: 마지막 관측 뒤 꼬리 점(픽셀, 시간순), 착지까지 닿았는지, 완전 신뢰인지, 맞춤 오차(내부 픽셀)
+/// 완전 신뢰 아님 = 관측 시간 비례로 짧게 자른 추정 (옅게 그림)
 typedef FlightLandingTail = ({
   List<TimedPixelPoint> points,
   bool isLandingReached,
+  bool isFullTrust,
   double fitErrorPixels,
 });
 
 /// 착지 외삽 (#249): 원근 비행 맞춤 > 신뢰도에 따라 마지막 관측 뒤 정점·하강·착지 꼬리 점
-/// 신뢰 3단계: 오차 작음(착지까지, 하강 관측 시 기준 완화) / 보통(관측 시간 비례로 짧게, 착지 표시 없음) / 큼·비현실 값(붙이지 않음)
+/// 신뢰 3단계: 오차 작음(착지까지, 하강을 일부만 봤으면 기준 강화) / 보통(관측 시간 비례로 짧게, 착지 표시 없음) / 큼·비현실 값(붙이지 않음)
 /// 땅 근처까지 내려온 관측(오르막 착지 등 평지 가정이 틀리는 경우): 짧게만 잇고 거기를 착지로 표시
 /// 꼬리 시작은 마지막 관측 점과 이어지게 차이를 서서히 줄임 (관측 위치 우선)
 abstract final class FlightLandingExtrapolator {
   // 맞춤 오차 기준 (내부 픽셀, 짧은 변 1080 기준): 이하 착지까지, 이하 짧게, 넘으면 외삽 안 함
   static const double fullTrustErrorPixels = 3;
   static const double partialTrustErrorPixels = 8;
-  // 하강까지 관측한 타구의 착지까지 기준 (꼬리가 짧고 하강 모양이 이미 정해짐)
-  static const double observedDescentFullTrustErrorPixels = 6;
+  // 하강을 일부만 보고 땅 근처는 못 본 타구의 착지까지 기준 (본 하강과 조금만 어긋나도 남은 하강 차이가 커짐)
+  static const double observedDescentFullTrustErrorPixels = 2;
   // 하강 관측 인정: 화면 최고점 뒤 관측 시간(초)·내려온 높이(짧은 변 비율)
   static const double minimumObservedDescentSeconds = 0.3;
   static const double minimumObservedDescentPerShortSide = 0.02;
@@ -43,12 +45,14 @@ abstract final class FlightLandingExtrapolator {
   // 맞춤 오차에서 빼는 가장 큰 오차 비율 (튄 점 영향 제거)
   static const double trimmedWorstFraction = 0.1;
 
-  /// observed: 맞춤에 쓴 관측 점 (시간순, 픽셀). 신뢰도가 모자라면 null
+  /// observed: 맞춤에 쓴 관측 점 (시간순, 픽셀), videoEndSeconds: 영상 끝 시각 (0 이하 = 모름)
+  /// 신뢰도가 모자라거나 영상 끝까지 남은 시간이 없으면 null
   static FlightLandingTail? extend({
     required PerspectiveFlight flight,
     required List<TimedPixelPoint> observed,
     required double frameWidth,
     required double frameHeight,
+    double videoEndSeconds = 0,
   }) {
     if (observed.isEmpty) return null;
     final double canonicalScale =
@@ -75,6 +79,15 @@ abstract final class FlightLandingExtrapolator {
       observedSpanSeconds: last.timeSeconds - flight.ballPoint.timeSeconds,
     );
     if (reach == null) return null;
+    // 영상 끝 뒤는 그리지 않음 (재생이 닿지 않는 착지는 표시하지 않음)
+    final bool isCutAtVideoEnd =
+        videoEndSeconds > 0 && videoEndSeconds < reach.endTimeSeconds;
+    final double endTimeSeconds = isCutAtVideoEnd
+        ? videoEndSeconds
+        : reach.endTimeSeconds;
+    if (endTimeSeconds <= last.timeSeconds + tailPointSpacingSeconds / 2) {
+      return null;
+    }
     final ({double x, double y})? modelAtLast = flight.positionAt(
       last.timeSeconds,
     );
@@ -83,18 +96,20 @@ abstract final class FlightLandingExtrapolator {
       flight,
       last: last,
       junctionOffset: (x: last.x - modelAtLast.x, y: last.y - modelAtLast.y),
-      endTimeSeconds: reach.endTimeSeconds,
+      endTimeSeconds: endTimeSeconds,
       frameWidth: frameWidth,
       frameHeight: frameHeight,
     );
     if (points.isEmpty) return null;
-    // 착지 표시는 완전 신뢰 + 그릴 수 있는 범위 안에서 착지 시각까지 닿은 꼬리만
+    // 착지 표시는 완전 신뢰 + 영상 안 + 그릴 수 있는 범위 안에서 착지 시각까지 닿은 꼬리만
     final bool isLandingReached =
         reach.isFullTrust &&
-        points.last.timeSeconds >= reach.endTimeSeconds - 1e-6;
+        !isCutAtVideoEnd &&
+        points.last.timeSeconds >= endTimeSeconds - 1e-6;
     return (
       points: points,
       isLandingReached: isLandingReached,
+      isFullTrust: reach.isFullTrust,
       fitErrorPixels: fitErrorPixels,
     );
   }

@@ -42,6 +42,7 @@ abstract final class FlightLandingStage {
                   candidate,
                   frameWidth: frameWidth,
                   frameHeight: frameHeight,
+                  videoDurationSeconds: trackedResult.videoDurationSeconds,
                 ),
               )
             : candidate,
@@ -64,11 +65,12 @@ abstract final class FlightLandingStage {
       candidate.extrapolatedTail == null &&
       candidate.points.length >= 2;
 
-  /// 후보 하나: 관측 점 모으기 > 맞춤 > 꼬리 (신뢰도 미달이면 그대로)
+  /// 후보 하나: 관측 점 모으기 > 맞춤 > 꼬리 (신뢰도 미달이면 그대로, 꼬리는 영상 끝까지)
   static AutoTrackCandidate extendOne(
     AutoTrackCandidate candidate, {
     required double frameWidth,
     required double frameHeight,
+    double videoDurationSeconds = 0,
   }) {
     final CameraMotionTrack? motion = candidate.cameraMotion;
     TimedPixelPoint toReferencePixels(TrajectoryPoint point) {
@@ -100,21 +102,25 @@ abstract final class FlightLandingStage {
             observed: observed,
             frameWidth: frameWidth,
             frameHeight: frameHeight,
+            videoEndSeconds: videoDurationSeconds,
           );
     _log(candidate, observed.length, flight, tail);
     if (tail == null) return candidate;
     final Duration tailStart = candidate.points.last.time;
+    final List<TrajectoryPoint> tailPoints = <TrajectoryPoint>[
+      for (final TimedPixelPoint point in tail.points)
+        _toFramePoint(point, motion, frameWidth, frameHeight),
+    ];
     return candidate.withLandingTail(
-      points: <TrajectoryPoint>[
-        ...candidate.points,
-        for (final TimedPixelPoint point in tail.points)
-          _toFramePoint(point, motion, frameWidth, frameHeight),
-      ],
+      points: <TrajectoryPoint>[...candidate.points, ...tailPoints],
       cameraMotion: motion,
       // 끝만 옅게 하던 구간(뒤에 관측 점 없음)은 꼬리가 이어지므로 뺌
+      // 완전 신뢰가 아닌 짧은 꼬리는 통째로 옅게 (끝 가상 구간이라 착지 표시 없음)
       virtualSpans: <TrajectoryVirtualSpan>[
         for (final TrajectoryVirtualSpan span in candidate.virtualSpans)
           if (span.end < tailStart) span,
+        if (!tail.isFullTrust)
+          TrajectoryVirtualSpan(start: tailStart, end: tailPoints.last.time),
       ],
       visibleUntil: candidate.visibleUntil,
       extrapolatedTail: TrajectoryExtrapolatedTail(
@@ -196,7 +202,8 @@ abstract final class FlightLandingStage {
               ' landing=${flight.landingTimeSeconds.toStringAsFixed(2)}s';
     final String outcome = tail == null
         ? 'rejected'
-        : '${tail.isLandingReached ? 'landing' : 'partial'}'
+        // landing 착지까지, cut 완전 신뢰지만 영상 끝·그릴 범위에서 끊김, partial 짧게 옅게
+        : '${tail.isLandingReached ? 'landing' : (tail.isFullTrust ? 'cut' : 'partial')}'
               ' tail=${tail.points.length}'
               ' error=${tail.fitErrorPixels.toStringAsFixed(1)}';
     AppLogger.info(

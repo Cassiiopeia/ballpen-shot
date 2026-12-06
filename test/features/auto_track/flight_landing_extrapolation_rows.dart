@@ -92,6 +92,32 @@ List<TrajectoryPoint> _toFieldPoints(List<(int, double, double)> values) =>
 AutoTrackCandidate _extendField(AutoTrackCandidate candidate) =>
     FlightLandingStage.extendOne(candidate, frameWidth: 360, frameHeight: 640);
 
+/// 단계용 합성 후보: 정답 비행 상승 1.2초, 편집 점은 관측 점 6개마다 (끝 옅은 구간 길이 선택)
+AutoTrackCandidate _buildSyntheticCandidate({
+  Duration endFadeDuration = Duration.zero,
+}) {
+  final List<TimedPixelPoint> observed = _observe(_buildTruthFlight(), 3.2);
+  final TrajectoryPoint lastPoint = _toTrajectoryPoint(observed.last);
+  return _buildObservedCandidate(
+    points: <TrajectoryPoint>[
+      _toTrajectoryPoint(_ballPoint),
+      for (int index = 5; index < observed.length; index += 6)
+        _toTrajectoryPoint(observed[index]),
+      lastPoint,
+    ],
+    launchPoints: <TrajectoryPoint>[
+      for (final TimedPixelPoint point in observed) _toTrajectoryPoint(point),
+    ],
+    virtualSpans: <TrajectoryVirtualSpan>[
+      if (endFadeDuration > Duration.zero)
+        TrajectoryVirtualSpan(
+          start: lastPoint.time - endFadeDuration,
+          end: lastPoint.time,
+        ),
+    ],
+  );
+}
+
 /// 착지 외삽 표 (#249): 원근 비행 맞춤, 신뢰도, 단계 적용, 현장 회귀 (비행 시뮬 표에 이어 실행)
 TestRows flightLandingExtrapolationRows() => <String, void Function()>{
   '상승 1.2초만 보고 맞추면 착지 시각·자리가 정답 비행과 가깝고, 꼬리가 마지막 관측 점에서 이어짐': () {
@@ -167,26 +193,11 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
     );
   },
   '단계: 관측 경로 후보 끝 옅은 구간을 빼고 꼬리 점·외삽 꼬리를 붙임, 관측 점은 그대로': () {
-    final List<TimedPixelPoint> observed = _observe(_buildTruthFlight(), 3.2);
-    final List<TrajectoryPoint> pickedPoints = <TrajectoryPoint>[
-      _toTrajectoryPoint(_ballPoint),
-      for (int index = 5; index < observed.length; index += 6)
-        _toTrajectoryPoint(observed[index]),
-      _toTrajectoryPoint(observed.last),
-    ];
-    final Duration lastTime = pickedPoints.last.time;
-    final AutoTrackCandidate candidate = _buildObservedCandidate(
-      points: pickedPoints,
-      launchPoints: <TrajectoryPoint>[
-        for (final TimedPixelPoint point in observed) _toTrajectoryPoint(point),
-      ],
-      virtualSpans: <TrajectoryVirtualSpan>[
-        TrajectoryVirtualSpan(
-          start: lastTime - const Duration(milliseconds: 100),
-          end: lastTime,
-        ),
-      ],
+    final AutoTrackCandidate candidate = _buildSyntheticCandidate(
+      endFadeDuration: const Duration(milliseconds: 100),
     );
+    final List<TrajectoryPoint> pickedPoints = candidate.points;
+    final Duration lastTime = pickedPoints.last.time;
     final AutoTrackCandidate extended = FlightLandingStage.extendOne(
       candidate,
       frameWidth: _frameWidth,
@@ -278,4 +289,69 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
             .reduce(math.min);
         expect(tail.last.position.dy - highestTailY, greaterThan(0.03));
       },
+  '영상 끝이 착지보다 먼저면 꼬리는 영상 끝에서 끝나고 착지 표시 없음, 옅게 그리지 않음': () {
+    final AutoTrackCandidate candidate = _buildSyntheticCandidate();
+    final Duration videoEnd =
+        candidate.points.last.time + const Duration(seconds: 1);
+    final AutoTrackCandidate extended = FlightLandingStage.extendOne(
+      candidate,
+      frameWidth: _frameWidth,
+      frameHeight: _frameHeight,
+      videoDurationSeconds: videoEnd.inMicroseconds / 1e6,
+    );
+    expect(extended.points.last.time, lessThanOrEqualTo(videoEnd));
+    expect(
+      extended.points.last.time,
+      greaterThan(videoEnd - const Duration(milliseconds: 10)),
+    );
+    expect(extended.extrapolatedTail!.isLandingReached, isFalse);
+    expect(extended.virtualSpans, isEmpty);
+  },
+  '현장 564cb4f2 (언덕 위 그린): 하강을 조금만 본 맞춤은 오차 3px라도 착지까지 잇지 않음, 짧은 꼬리 전체를 옅게': () {
+    final AutoTrackCandidate candidate = _buildObservedCandidate(
+      points: _toFieldPoints(<(int, double, double)>[
+        (5301, 0.6004, 0.8531), (5401, 0.6038, 0.6203), //
+        (5735, 0.6084, 0.4057), (5935, 0.6070, 0.3720), //
+        (6368, 0.6014, 0.3703), (7068, 0.5752, 0.4344), //
+      ]),
+      launchPoints: _toFieldPoints(<(int, double, double)>[
+        (5335, 0.6028, 0.7484), (5368, 0.6065, 0.6792), //
+        (5401, 0.6037, 0.6203), (5435, 0.6046, 0.5771), //
+        (5468, 0.6065, 0.5422), (5501, 0.6074, 0.5141), //
+        (5535, 0.6056, 0.4891), (5568, 0.6046, 0.4693), //
+        (5601, 0.6083, 0.4521), (5635, 0.6074, 0.4375), //
+        (5668, 0.6083, 0.4250), (5701, 0.6083, 0.4146), //
+        (5735, 0.6083, 0.4057), (5768, 0.6083, 0.3984), //
+        (5801, 0.6074, 0.3917), (5835, 0.6083, 0.3854), //
+        (5868, 0.6065, 0.3812), (5901, 0.6074, 0.3771), //
+        (5935, 0.6074, 0.3734), (5968, 0.6074, 0.3714), //
+        (6001, 0.6065, 0.3693), (6035, 0.6065, 0.3672), //
+        (6068, 0.6065, 0.3661), (6102, 0.6065, 0.3656), //
+        (6135, 0.6056, 0.3656), (6168, 0.6046, 0.3656), //
+        (6202, 0.6037, 0.3661), (6235, 0.6037, 0.3667), //
+        (6268, 0.6028, 0.3672), (6302, 0.6019, 0.3682), //
+        (6335, 0.6009, 0.3698), (6368, 0.6000, 0.3708), //
+        (6435, 0.5991, 0.3750), (6468, 0.5981, 0.3771), //
+        (6502, 0.5963, 0.3786), (6535, 0.5963, 0.3823), //
+        (6568, 0.5944, 0.3839), (6602, 0.5935, 0.3865), //
+        (6635, 0.5926, 0.3896), (6668, 0.5917, 0.3922), //
+        (6735, 0.5898, 0.3984), (6868, 0.5843, 0.4115), //
+        (6902, 0.5824, 0.4151), (6935, 0.5815, 0.4188), //
+        (7002, 0.5787, 0.4266), (7035, 0.5769, 0.4302), //
+        (7068, 0.5750, 0.4344), //
+      ]),
+    );
+    final AutoTrackCandidate extended = _extendField(candidate);
+    final Duration lastObservedTime = candidate.points.last.time;
+    expect(extended.extrapolatedTail!.isLandingReached, isFalse);
+    // 꼬리는 1초 이하, 관측 끝부터 꼬리 끝까지 끝 가상 구간(옅게)
+    expect(
+      extended.points.last.time - lastObservedTime,
+      lessThanOrEqualTo(const Duration(milliseconds: 1001)),
+    );
+    expect(extended.virtualSpans.single.start, lastObservedTime);
+    expect(extended.virtualSpans.single.end, extended.points.last.time);
+    // 예전 착지점(세로 0.66, 실제 공은 0.59 근처)까지 내려가지 않음
+    expect(extended.points.last.position.dy, lessThan(0.6));
+  },
 };
