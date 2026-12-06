@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/core/lifecycle/app_foreground_state.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -59,11 +60,16 @@ class QueueFakeAutoTrackService extends AutoTrackService {
 }
 
 /// 가짜 분석 공통 교체: 서비스·영상 소스·분석 중 표식 저장소 (표식은 앱 재시작 시험이 넘긴 저장소, 없으면 새 메모리)
+/// 앞 화면 여부는 readIsAppInForeground (없으면 항상 앞)
 List<Override> createQueueOverrides(
   QueueFakeAutoTrackService service, {
   AppPreferenceStore? markerStore,
+  bool Function()? readIsAppInForeground,
 }) => <Override>[
   isAutoTrackSupportedProvider.overrideWithValue(true),
+  isAppInForegroundProvider.overrideWithValue(
+    readIsAppInForeground ?? () => true,
+  ),
   analyzingShotMarkerStoreProvider.overrideWithValue(
     markerStore ?? MemoryAppPreferenceStore(),
   ),
