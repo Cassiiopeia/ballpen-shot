@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/features/field_feedback/application/abnormal_exit_judge.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_auto_report.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_auto_reporter.dart';
@@ -154,6 +155,34 @@ fieldFeedbackAutoReportRows = <String, FutureOr<void> Function()>{
         noteJsonBytes: utf8.encode('{}'),
       ), onProgress: (_) {}),
       throwsA(anything),
+    );
+  },
+  'Android 크래시 스택 (#281): 이메일·폴더 가림, 16KB 제한, 종료 사유 못 읽어도 유지': () {
+    final String longTrace =
+        'jvmUncaught thread=main at=1\n'
+        'java.lang.IllegalStateException: /data/user/0/app/files/a.bin owner a@b.com\n'
+        '${'\tat kr.App.run(App.kt:1)\n' * 2000}';
+    final PreviousProcessExit crashed = PreviousProcessExit.fromChannelMap(
+      <String, Object?>{
+        'reason': 'crash',
+        'rawReasonCode': 4,
+        'crashTrace': longTrace,
+      },
+    );
+    final String trace = crashed.toJson()['crashTrace']! as String;
+    expect(trace, startsWith('jvmUncaught thread=main'));
+    expect(trace, contains('<dir>/a.bin owner <email>'));
+    expect(trace, contains('\n\tat kr.App.run'));
+    expect(
+      trace.length,
+      lessThanOrEqualTo(PreviousProcessExit.maximumCrashTraceLength + 3),
+    );
+    expect(
+      PreviousProcessExit.fromChannelMap(<String, Object?>{
+        'reason': 'unknown',
+        'crashTrace': 'jvmUncaught thread=main',
+      }).crashTrace,
+      'jvmUncaught thread=main',
     );
   },
 };

@@ -20,6 +20,7 @@ class ShotAnalysis {
     this.failureReasonName,
     this.pendingFlights = const <BallFlight>[],
     this.shouldReplaceFlights = false,
+    this.hasUsedLowMemoryRetry = false,
   });
 
   /// 분석 요청 직후 (시도 0회)
@@ -45,6 +46,7 @@ class ShotAnalysis {
   static const String _failureReasonKey = 'failureReason';
   static const String _pendingFlightsKey = 'pendingFlights';
   static const String _shouldReplaceFlightsKey = 'shouldReplaceFlights';
+  static const String _hasUsedLowMemoryRetryKey = 'hasUsedLowMemoryRetry';
 
   final ShotAnalysisStatus status;
 
@@ -74,6 +76,9 @@ class ShotAnalysis {
   /// 끝나면 확인된 타구로 저장된 궤적을 교체 (보관함 다시 분석, pending일 때만 의미, 이전 저장분은 false)
   final bool shouldReplaceFlights;
 
+  /// 메모리 부족으로 거듭 꺼진 뒤 낮은 메모리 설정 마지막 시도를 이미 썼는지 (#281, pending 동안만 의미, 이전 저장분은 false)
+  final bool hasUsedLowMemoryRetry;
+
   bool get canRetry => attemptCount < maximumAttemptCount;
 
   /// 분석 도중 앱이 상한만큼 꺼졌는지 (자동 재개에서 건너뜀)
@@ -87,6 +92,7 @@ class ShotAnalysis {
     interruptedAttemptCount: interruptedAttemptCount,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
+    hasUsedLowMemoryRetry: hasUsedLowMemoryRetry,
   );
 
   /// 샷 처리와 무관한 종료(앱 업데이트·설치, 사용자 종료)로 끊긴 시도를 되돌림: 시도 횟수 -1 (0 미만 없음)
@@ -96,6 +102,10 @@ class ShotAnalysis {
   /// 분석 도중 앱이 꺼짐: 꺼진 횟수 +1
   ShotAnalysis withAttemptInterrupted() =>
       _copyWithCounts(interruptedAttemptCount: interruptedAttemptCount + 1);
+
+  /// 낮은 메모리 설정 마지막 시도 시작 표시 (한 번만)
+  ShotAnalysis withLowMemoryRetryUsed() =>
+      _copyWithCounts(hasUsedLowMemoryRetry: true);
 
   ShotAnalysis withoutPendingFlights() => ShotAnalysis(
     status: status,
@@ -127,6 +137,7 @@ class ShotAnalysis {
   ShotAnalysis _copyWithCounts({
     int? attemptCount,
     int? interruptedAttemptCount,
+    bool? hasUsedLowMemoryRetry,
   }) => ShotAnalysis(
     status: status,
     attemptCount: attemptCount ?? this.attemptCount,
@@ -140,6 +151,7 @@ class ShotAnalysis {
     failureReasonName: failureReasonName,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
+    hasUsedLowMemoryRetry: hasUsedLowMemoryRetry ?? this.hasUsedLowMemoryRetry,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -158,6 +170,7 @@ class ShotAnalysis {
       for (final BallFlight flight in pendingFlights) flight.toJson(),
     ],
     if (shouldReplaceFlights) _shouldReplaceFlightsKey: true,
+    if (hasUsedLowMemoryRetry) _hasUsedLowMemoryRetryKey: true,
   };
 
   /// JSON > 분석 기록 (객체가 아니거나 상태를 읽을 수 없으면 null = 분석 기록 없음)
@@ -197,6 +210,7 @@ class ShotAnalysis {
               flight,
       ],
       shouldReplaceFlights: json[_shouldReplaceFlightsKey] == true,
+      hasUsedLowMemoryRetry: json[_hasUsedLowMemoryRetryKey] == true,
     );
   }
 

@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage
 import 'package:ballpen_shot/features/auto_track/application/flight_descent_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/flight_gap_candidate_builder.dart';
 import 'package:ballpen_shot/features/auto_track/application/scene_cut_reader.dart';
+import 'package:ballpen_shot/features/auto_track/application/stage_time_limit.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_gap_bridger.dart';
@@ -19,12 +20,14 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.
 /// 끊긴 비행 잇기 단계 (#177, 카메라 움직임 단계 뒤, 규칙·모델 공통): 점이 있는 후보마다
 /// 장면 컷 찾기(숨김 시각) > 끝까지 상승 중이면 하강 재등장 탐색 > 카메라 움직임 다시 추정 > 투영 포물선 신뢰 판정
 /// 채택: 상승 + 가상 점(빈 구간) + 하강, 가상 구간 표시. 탈락·하강 없음: 외삽 없이 끝 0.1초만 가상 구간(옅게)
-/// 영역 읽기를 못 하는 소스는 장면 컷만 찾음
+/// 영역 읽기를 못 하는 소스는 장면 컷만 찾음. 선택 단계: 후보마다 시간 상한·읽기 실패면 그 후보는 잇기 전 결과 그대로 (#281)
 abstract final class FlightGapBridgeStage {
   // 장면 컷을 찾는 범위 (마지막 점 뒤 초): 하강 탐색 4초 + 페이드 아웃 1.8초를 덮음
   static const double sceneCutSearchSecondsAfterLastPoint = 6;
   // 하강이 없을 때 옅게 사라지는 끝 구간 길이
   static const Duration riseOnlyFadeDuration = Duration(milliseconds: 100);
+  // 후보 하나 시간 상한 (실측: iPhone 15 Pro 2~3초, SM-F766N 뒤 화면 약 16초)
+  static const Duration candidateTimeLimit = Duration(seconds: 30);
   static const String _stageName = 'flightGapBridge';
 
   static Future<AutoTrackResult> apply({
@@ -42,7 +45,7 @@ abstract final class FlightGapBridgeStage {
             ? candidate
             : await run.timeStage(
                 _stageName,
-                () => _applyOne(
+                () => _applyOneOrKeep(
                   candidate,
                   frameSource,
                   videoInfo,
@@ -60,6 +63,37 @@ abstract final class FlightGapBridgeStage {
     );
   }
 
+  /// 후보 하나 적용: 시간 상한 초과·읽기 실패면 원래 후보 그대로 (취소는 그대로 전달)
+  static Future<AutoTrackCandidate> _applyOneOrKeep(
+    AutoTrackCandidate candidate,
+    SwingFrameSource frameSource,
+    SwingVideoInfo videoInfo,
+    AutoTrackRun run,
+    Duration chunkTimeout,
+  ) async {
+    final StageTimeLimit timeLimit = StageTimeLimit(candidateTimeLimit);
+    try {
+      return await _applyOne(
+        candidate,
+        frameSource,
+        videoInfo,
+        run,
+        chunkTimeout,
+        timeLimit,
+      );
+    } on AutoTrackCancelledException {
+      rethrow;
+    } catch (error) {
+      AppLogger.warning(
+        autoTrackAnalyzeLogTag,
+        'flight gap skipped : impact=${candidate.impactTime.inMilliseconds}ms'
+        ' elapsed=${timeLimit.elapsed.inMilliseconds}ms > kept',
+        error: error,
+      );
+      return candidate;
+    }
+  }
+
   /// 후보 하나: 장면 컷 > (상승 중이면) 하강 잇기 또는 끝 옅게 > 숨김 시각
   static Future<AutoTrackCandidate> _applyOne(
     AutoTrackCandidate candidate,
@@ -67,6 +101,7 @@ abstract final class FlightGapBridgeStage {
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
     Duration chunkTimeout,
+    StageTimeLimit timeLimit,
   ) async {
     final double fps = videoInfo.framesPerSecond;
     final int lastPointFrame = _toFrame(candidate.points.last.time, fps);
@@ -80,6 +115,7 @@ abstract final class FlightGapBridgeStage {
         videoInfo.totalFrameCount - 1,
         lastPointFrame + (sceneCutSearchSecondsAfterLastPoint * fps).round(),
       ),
+      timeLimit: timeLimit,
     );
     final Duration? visibleUntil = cutFrame == null
         ? null
@@ -94,6 +130,7 @@ abstract final class FlightGapBridgeStage {
         videoInfo,
         run,
         chunkTimeout,
+        timeLimit,
         cutFrame: cutFrame,
       );
     }
@@ -118,7 +155,8 @@ abstract final class FlightGapBridgeStage {
     SwingFrameSource frameSource,
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
-    Duration chunkTimeout, {
+    Duration chunkTimeout,
+    StageTimeLimit timeLimit, {
     required int? cutFrame,
   }) async {
     final SourceSize size = await run.guard(
@@ -137,6 +175,7 @@ abstract final class FlightGapBridgeStage {
       lastReadableFrame: cutFrame == null
           ? videoInfo.totalFrameCount - 1
           : cutFrame - 1,
+      timeLimit: timeLimit,
     );
     if (descent.isEmpty) {
       _log(candidate, 'no descent > rise only fade');
@@ -158,6 +197,7 @@ abstract final class FlightGapBridgeStage {
       videoInfo,
       run,
       chunkTimeout,
+      timeLimit,
       size: size,
       cutFrame: cutFrame,
     );
@@ -170,7 +210,8 @@ abstract final class FlightGapBridgeStage {
     SwingFrameSource frameSource,
     SwingVideoInfo videoInfo,
     AutoTrackRun run,
-    Duration chunkTimeout, {
+    Duration chunkTimeout,
+    StageTimeLimit timeLimit, {
     required SourceSize size,
     required int? cutFrame,
   }) async {
@@ -189,6 +230,7 @@ abstract final class FlightGapBridgeStage {
           chunkTimeout: chunkTimeout,
         ) ??
         candidate.cameraMotion;
+    timeLimit.throwIfExceeded();
     List<TimedPixelPoint> toReference(List<TrajectoryPoint> points) =>
         <TimedPixelPoint>[
           for (final TrajectoryPoint point in points)

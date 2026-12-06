@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/stage_time_limit.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_descent_searcher.dart';
@@ -24,7 +25,7 @@ abstract final class FlightDescentReader {
   // 추적 간격 목표 (초당 프레임 수)
   static const double sampledFramesPerSecond = 30;
 
-  /// 상승 끝 프레임·x(px) > 하강 사슬 화면 px 점 (lastReadableFrame: 장면 컷 앞 마지막 프레임)
+  /// 상승 끝 프레임·x(px) > 하강 사슬 화면 px 점 (lastReadableFrame: 장면 컷 앞 마지막 프레임, 시간 상한은 묶음마다 확인)
   static Future<List<TimedPixelPoint>> findDescent({
     required SwingRegionSource regionSource,
     required SourceSize sourceSize,
@@ -34,6 +35,7 @@ abstract final class FlightDescentReader {
     required int riseEndFrame,
     required double riseEndX,
     required int lastReadableFrame,
+    StageTimeLimit? timeLimit,
   }) async {
     final double fps = videoInfo.framesPerSecond;
     final int step = math.max(1, (fps / sampledFramesPerSecond).round());
@@ -62,6 +64,7 @@ abstract final class FlightDescentReader {
         chunkTimeout,
       ),
       run,
+      timeLimit,
       lastSample: lastSample,
       longSide: longSide,
     );
@@ -101,7 +104,8 @@ abstract final class FlightDescentReader {
   /// 순번 1..lastSample 을 묶음(앞뒤 비교 여유 포함)으로 읽어 별도 isolate에서 후보 점 (읽기가 모자라면 거기까지)
   static Future<Map<int, List<DescentDot>>> _collectDots(
     Future<List<RegionFrame>> Function(List<int> samples) read,
-    AutoTrackRun run, {
+    AutoTrackRun run,
+    StageTimeLimit? timeLimit, {
     required int lastSample,
     required double longSide,
   }) async {
@@ -115,6 +119,7 @@ abstract final class FlightDescentReader {
       ];
       final List<RegionFrame> frames = await read(samples);
       run.throwIfCancelled();
+      timeLimit?.throwIfExceeded();
       if (frames.length != samples.length) break;
       dotsBySample.addAll(
         await tracedCompute(_findChunkDots, (

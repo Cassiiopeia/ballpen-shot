@@ -66,7 +66,7 @@ class AutoTrackService {
   }) async {
     final MemoryBudgetController? budget = memoryBudgetController;
     if (budget != null) {
-      await budget.beginAnalysis();
+      await budget.beginAnalysis(isLowMemoryRetry: run.isLowMemoryRetry);
       run.useMemoryBudget(() => budget.currentSettings);
     }
     try {
@@ -215,20 +215,34 @@ class AutoTrackService {
       run: run,
       chunkTimeout: chunkTimeout,
     );
-    // 장면 컷 뒤 숨김 + 시야 밖으로 나간 공을 하강과 잇기 (#177)
-    final AutoTrackResult bridgedResult = await FlightGapBridgeStage.apply(
-      trackedResult: motionResult,
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      run: run,
-      chunkTimeout: chunkTimeout,
-    );
+    // 장면 컷 뒤 숨김 + 시야 밖으로 나간 공을 하강과 잇기 (#177, 메모리 부족 재시도면 건너뜀 #281)
+    final AutoTrackResult bridgedResult = run.isLowMemoryRetry
+        ? _skipOptionalStage(motionResult, 'flightGapBridge')
+        : await FlightGapBridgeStage.apply(
+            trackedResult: motionResult,
+            frameSource: frameSource,
+            videoInfo: videoInfo,
+            run: run,
+            chunkTimeout: chunkTimeout,
+          );
     // 관측이 끝난 뒤 정점·하강·착지를 원근 비행 맞춤으로 잇기 (#249)
     return FlightLandingStage.apply(
       trackedResult: bridgedResult,
       videoInfo: videoInfo,
       run: run,
     );
+  }
+
+  /// 선택 단계 건너뜀 기록 > 결과 그대로
+  static AutoTrackResult _skipOptionalStage(
+    AutoTrackResult trackedResult,
+    String stageName,
+  ) {
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'optional stage skipped : stage=$stageName reason=lowMemoryRetry',
+    );
+    return trackedResult;
   }
 
   /// 학습 모델 경로 (적용 불가·실패면 null, 실패는 로그 후 규칙 방식으로 물러남, 취소는 그대로 전달)

@@ -44,7 +44,14 @@ abstract final class AutoTrackFailureClassifier {
 
 /// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고(줄지 않음, 작업 구간 단위), 남은 시간 추정, 단계별 소요 시간, 시간 제한 걸린 대기
 class AutoTrackRun {
-  AutoTrackRun({this.onProgress, this.onProgressEstimate});
+  AutoTrackRun({
+    this.onProgress,
+    this.onProgressEstimate,
+    this.isLowMemoryRetry = false,
+  });
+
+  /// 직전 실행이 메모리 부족으로 거듭 꺼져 다시 하는 마지막 시도 (#281): 메모리 예산 low 로 시작, 선택 단계(끊긴 비행 잇기) 끔
+  final bool isLowMemoryRetry;
 
   // 단계와 전체 진행률(0..1) 보고
   final void Function(AutoTrackStage stage, double progress)? onProgress;

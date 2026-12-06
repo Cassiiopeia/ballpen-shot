@@ -96,8 +96,8 @@ class MemoryBudgetController {
     _reader.listenMemoryWarnings(onMemoryWarning);
   }
 
-  /// 분석 시작: 첫 분석이면 예산 읽어 등급 선택(최근 경고 있으면 한 단계 낮춤) + 주기 재확인 시작
-  Future<void> beginAnalysis() async {
+  /// 분석 시작: 첫 분석이면 예산 읽어 등급 선택(최근 경고 있으면 한 단계 낮춤, 메모리 부족 재시도면 low) + 주기 재확인 시작
+  Future<void> beginAnalysis({bool isLowMemoryRetry = false}) async {
     _activeAnalysisCount++;
     if (_activeAnalysisCount > 1) return;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
@@ -106,7 +106,9 @@ class MemoryBudgetController {
       budgetMegabytes,
     );
     final bool hasRecentWarning = _hasRecentWarning();
-    final MemoryBudgetTier startTier = hasRecentWarning
+    final MemoryBudgetTier startTier = isLowMemoryRetry
+        ? MemoryBudgetTier.low
+        : hasRecentWarning
         ? selectedTier.lowerTier
         : selectedTier;
     final MemoryBudgetTier previousTier = _currentTier;
@@ -116,7 +118,11 @@ class MemoryBudgetController {
           ..addTierChange(
             from: previousTier,
             to: startTier,
-            reason: hasRecentWarning ? 'recentWarning' : 'analysisStart',
+            reason: isLowMemoryRetry
+                ? 'lowMemoryRetry'
+                : hasRecentWarning
+                ? 'recentWarning'
+                : 'analysisStart',
             budgetMegabytes: budgetMegabytes,
           );
     AppLogger.info(

@@ -24,7 +24,7 @@ final interruptedAnalysisResumeDelayProvider = Provider<Duration>(
 
 /// 끝나지 않은 분석 재예약: 대기열에 작업이 없는데 pending 인 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷)을 다시 대기열에 넣거나 실패로 기록
 /// 순서(앱 실행당 한 번): 직전 종료가 샷 처리와 무관하면 시도 되돌림 > 분석 중 표식이 남았으면 그 샷의 꺼진 횟수 +1·재개 지연 (#203)
-/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 꺼진 횟수 상한이면 건너뛰고 실패, 시도 상한이면 실패 기록·알림
+/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 꺼진 횟수 상한이면 건너뛰고 실패(직전 종료가 메모리 부족이면 낮은 메모리 설정으로 한 번 더, #281), 시도 상한이면 실패 기록·알림
 class OrphanedAnalysisResumer {
   OrphanedAnalysisResumer(
     this._ref, {
@@ -144,7 +144,17 @@ class OrphanedAnalysisResumer {
     int skippedCount = 0;
     for (final Shot shot in _orderInterruptedShotsLast(_findOrphanedShots())) {
       final ShotAnalysis analysis = shot.analysis!;
-      if (analysis.hasRepeatedInterruptions) {
+      if (_canStartLowMemoryRetry(analysis, previousExit)) {
+        requeuedCount++;
+        await _recorder.recordLowMemoryRetryUsed(shot.id);
+        AppLogger.warning(
+          _logTag,
+          'repeated low memory exits > low memory retry : shot=${shot.id}'
+          ' interrupted=${analysis.interruptedAttemptCount}'
+          ' attempts=${analysis.attemptCount}',
+        );
+        _enqueueShot(shot.withAnalysisLowMemoryRetryUsed());
+      } else if (analysis.hasRepeatedInterruptions) {
         skippedCount++;
         await _failShot(
           shot,
@@ -175,6 +185,16 @@ class OrphanedAnalysisResumer {
       ' skipped=$skippedCount',
     );
   }
+
+  /// 꺼진 횟수 상한 + 직전 종료가 메모리 부족 + 낮은 메모리 마지막 시도를 아직 안 씀 (시도 상한 전)
+  static bool _canStartLowMemoryRetry(
+    ShotAnalysis analysis,
+    PreviousProcessExit previousExit,
+  ) =>
+      analysis.hasRepeatedInterruptions &&
+      previousExit.reason == PreviousProcessExitReason.lowMemory &&
+      !analysis.hasUsedLowMemoryRetry &&
+      analysis.canRetry;
 
   /// 자동 재개 포기 > 실패 기록·알림 (보관함에서 다시 분석 가능)
   Future<void> _failShot(

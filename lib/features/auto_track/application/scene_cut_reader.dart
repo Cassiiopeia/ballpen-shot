@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/stage_time_limit.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/scene_cut_detector.dart';
@@ -13,7 +14,7 @@ abstract final class SceneCutReader {
   // 한 번에 읽는 프레임 수
   static const int chunkFrameCount = 16;
 
-  /// firstFrame 뒤 ~ lastFrame 안 새 장면 첫 프레임 번호 (없으면 null)
+  /// firstFrame 뒤 ~ lastFrame 안 새 장면 첫 프레임 번호 (없으면 null, 시간 상한은 묶음마다 확인)
   static Future<int?> findCutFrameOrNull({
     required SwingFrameSource frameSource,
     required SwingVideoInfo videoInfo,
@@ -21,6 +22,7 @@ abstract final class SceneCutReader {
     required Duration chunkTimeout,
     required int firstFrame,
     required int lastFrame,
+    StageTimeLimit? timeLimit,
   }) async {
     if (lastFrame <= firstFrame) return null;
     final int stride = math.max(
@@ -47,6 +49,7 @@ abstract final class SceneCutReader {
         chunkTimeout,
       );
       run.throwIfCancelled();
+      timeLimit?.throwIfExceeded();
       final List<GrayFrame> compared = <GrayFrame>[?previous, ...frames];
       final int? cutPosition = SceneCutDetector.findFirstCut(
         compared,

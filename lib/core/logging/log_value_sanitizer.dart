@@ -12,6 +12,10 @@ abstract final class LogValueSanitizer {
   static final RegExp _controlCharacterPattern = RegExp(r'[\x00-\x1F\x7F]');
   // 제어문자와 ASCII 범위 밖 문자 (한글 파일명 등 개인 정보가 될 수 있는 값)
   static final RegExp _unsafeCharacterPattern = RegExp(r'[^\x20-\x7E]');
+  // 위와 같되 줄바꿈·탭은 허용 (여러 줄 스택)
+  static final RegExp _unsafeMultilineCharacterPattern = RegExp(
+    r'[^\x20-\x7E\n\t]',
+  );
 
   /// 값 > 한 줄 안전 문자열
   static String sanitize(Object? value) {
@@ -30,6 +34,17 @@ abstract final class LogValueSanitizer {
         .replaceAll(_emailPattern, '<email>')
         .replaceAll(_directoryPattern, '<dir>/')
         .replaceAll(_controlCharacterPattern, ' ');
+    return cleaned.length <= maximumLength
+        ? cleaned
+        : '${cleaned.substring(0, maximumLength)}...';
+  }
+
+  /// 여러 줄 진단값(크래시 스택): 줄바꿈 유지, 이메일·폴더 경로 가림, 그 외 제어문자·비ASCII 치환, 길이 제한
+  static String sanitizeMultiline(Object? value, {required int maximumLength}) {
+    final String cleaned = '$value'
+        .replaceAll(_emailPattern, '<email>')
+        .replaceAll(_directoryPattern, '<dir>/')
+        .replaceAll(_unsafeMultilineCharacterPattern, '?');
     return cleaned.length <= maximumLength
         ? cleaned
         : '${cleaned.substring(0, maximumLength)}...';

@@ -236,6 +236,7 @@ class BackgroundAnalysisCoordinator {
           _readLibrary()?.resolveFilePath(shot.videoRelativePath) ??
           shot.videoRelativePath,
       shouldRunNext: shouldRunNext,
+      isLowMemoryRetry: shot.analysis?.hasUsedLowMemoryRetry ?? false,
     );
   }
 

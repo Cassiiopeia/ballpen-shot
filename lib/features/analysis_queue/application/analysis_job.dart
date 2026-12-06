@@ -25,6 +25,7 @@ class AnalysisJob {
     this.methodSettings,
     this.failureReason,
     this.isResumedAfterPause = false,
+    this.isLowMemoryRetry = false,
   });
 
   final int id;
@@ -44,6 +45,8 @@ class AnalysisJob {
   final FailureReason? failureReason;
   // 앱 밖에서 이어 가지 못해 멈췄다 다시 시작한 작업 (시도 횟수를 다시 세지 않음, #152)
   final bool isResumedAfterPause;
+  // 메모리 부족으로 거듭 꺼진 샷의 마지막 시도 (#281): 낮은 메모리 설정, 선택 단계 끔
+  final bool isLowMemoryRetry;
 
   bool get isActive =>
       status == AnalysisJobStatus.waiting ||
@@ -97,6 +100,7 @@ class AnalysisJob {
       methodSettings: methodSettings ?? this.methodSettings,
       failureReason: failureReason ?? this.failureReason,
       isResumedAfterPause: isResumedAfterPause ?? this.isResumedAfterPause,
+      isLowMemoryRetry: isLowMemoryRetry,
     );
   }
 }
