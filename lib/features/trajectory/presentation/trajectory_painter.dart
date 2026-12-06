@@ -29,6 +29,7 @@ class TrajectoryPainter extends CustomPainter {
     this.cameraMotion,
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
+    this.sampleCameraDistances,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
@@ -41,6 +42,7 @@ class TrajectoryPainter extends CustomPainter {
       cameraMotion = null,
       virtualSpans = const <TrajectoryVirtualSpan>[],
       visibleUntil = null,
+      sampleCameraDistances = null,
       isFullPathVisible =
           style.tail == TrajectoryTail.full &&
           style.streakLevel == TrajectoryEffectLevel.off,
@@ -53,6 +55,7 @@ class TrajectoryPainter extends CustomPainter {
     required this.style,
     this.cameraMotion,
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
+    this.sampleCameraDistances,
   }) : visibleUntil = null,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
@@ -102,6 +105,10 @@ class TrajectoryPainter extends CustomPainter {
   // 옅게 그릴 가상 구간 (#177), 이 시각부터 숨김 (null = 끝까지)
   final List<TrajectoryVirtualSpan> virtualSpans;
   final Duration? visibleUntil;
+
+  // 원근 입력: curve.samples와 같은 순서의 표본별 카메라 거리 (물리 궤적 3D 투영, 단위 무관)
+  // null 또는 길이가 다르면 화면 경로 길이로 거리 추정 (TrajectoryDepth)
+  final List<double>? sampleCameraDistances;
 
   final double _referenceWidthPixels;
   final TrajectoryStrokeRenderer _strokeRenderer;
@@ -166,6 +173,7 @@ class TrajectoryPainter extends CustomPainter {
         size: size,
         startProgress: segment.start,
         endProgress: segment.end,
+        cameraDistances: sampleCameraDistances,
       );
       _strokeRenderer.draw(
         canvas,
@@ -228,6 +236,7 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.style != style ||
       oldDelegate.cameraMotion != cameraMotion ||
       oldDelegate.visibleUntil != visibleUntil ||
+      !identical(oldDelegate.sampleCameraDistances, sampleCameraDistances) ||
       !listEquals(oldDelegate.virtualSpans, virtualSpans) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }
