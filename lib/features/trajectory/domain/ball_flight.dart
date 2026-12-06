@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
@@ -19,6 +20,7 @@ class BallFlight {
     this.cameraMotion,
     List<TrajectoryVirtualSpan> virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
+    this.extrapolatedTail,
   }) : virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
        points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
@@ -35,6 +37,7 @@ class BallFlight {
   static const String _cameraMotionKey = 'cameraMotion';
   static const String _virtualSpansKey = 'virtualSpans';
   static const String _visibleUntilKey = 'visibleUntilMicroseconds';
+  static const String _extrapolatedTailKey = 'extrapolatedTail';
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -57,14 +60,24 @@ class BallFlight {
   /// 이 시각부터 선·임팩트 점을 숨김 (#177 장면 컷, null = 끝까지)
   final Duration? visibleUntil;
 
-  /// 가상 구간 안쪽 점을 뺀 관측 점 (정확도 지표용)
-  List<TrajectoryPoint> get observedPoints => virtualSpans.isEmpty
+  /// 물리 외삽 꼬리 (#249, null = 외삽 없음)
+  final TrajectoryExtrapolatedTail? extrapolatedTail;
+
+  /// 외삽 꼬리가 착지까지 닿았는지 (착지 자리 표시)
+  bool get isExtrapolatedLandingReached =>
+      extrapolatedTail?.isLandingReached ?? false;
+
+  /// 가상 구간 안쪽·외삽 꼬리 점을 뺀 관측 점 (정확도 지표용)
+  List<TrajectoryPoint> get observedPoints =>
+      virtualSpans.isEmpty && extrapolatedTail == null
       ? points
       : <TrajectoryPoint>[
           for (final TrajectoryPoint point in points)
             if (!virtualSpans.any(
-              (TrajectoryVirtualSpan span) => span.isStrictlyInside(point.time),
-            ))
+                  (TrajectoryVirtualSpan span) =>
+                      span.isStrictlyInside(point.time),
+                ) &&
+                !(extrapolatedTail?.isExtrapolated(point.time) ?? false))
               point,
         ];
 
@@ -89,6 +102,7 @@ class BallFlight {
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
+    extrapolatedTail: extrapolatedTail,
   );
 
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표
@@ -134,6 +148,8 @@ class BallFlight {
       ],
     if (visibleUntil case final Duration until)
       _visibleUntilKey: until.inMicroseconds,
+    if (extrapolatedTail case final TrajectoryExtrapolatedTail tail)
+      _extrapolatedTailKey: tail.toJson(),
     pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
@@ -161,6 +177,9 @@ class BallFlight {
       visibleUntil: visibleUntilValue is num && visibleUntilValue.isFinite
           ? Duration(microseconds: visibleUntilValue.round())
           : null,
+      extrapolatedTail: TrajectoryExtrapolatedTail.fromJson(
+        json[_extrapolatedTailKey],
+      ),
     );
   }
 
@@ -173,6 +192,7 @@ class BallFlight {
           other.isObservedTrack == isObservedTrack &&
           other.cameraMotion == cameraMotion &&
           other.visibleUntil == visibleUntil &&
+          other.extrapolatedTail == extrapolatedTail &&
           listEquals(other.virtualSpans, virtualSpans) &&
           listEquals(other.points, points);
 
@@ -183,6 +203,7 @@ class BallFlight {
     isObservedTrack,
     cameraMotion,
     visibleUntil,
+    extrapolatedTail,
     Object.hashAll(virtualSpans),
     Object.hashAll(points),
   );

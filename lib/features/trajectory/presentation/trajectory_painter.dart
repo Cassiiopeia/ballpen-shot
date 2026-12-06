@@ -15,7 +15,7 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible
 import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 
 /// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간(꼬리·페이드 아웃, TrajectoryVisibleRange) > 선 그리기
-/// 가상 구간(#177)은 같은 선을 옅게, 하강까지 이은 궤적은 착지 자리 흰 원, 숨김 시각(장면 컷) 뒤는 그리지 않음
+/// 가상 구간(#177)은 같은 선을 옅게, 하강까지 이은·착지까지 외삽한(#249) 궤적은 착지 자리 흰 원, 숨김 시각(장면 컷) 뒤는 그리지 않음
 /// 화면 밖 곡선(시야 위로 나간 꼭대기)은 캔버스 경계에서 잘림
 /// 시각 변화는 repaint로 다시 그림, 표본(카메라 움직임 없으면 곡선 표본 그대로)과 size가 같으면 화면 좌표 재사용
 class TrajectoryPainter extends CustomPainter {
@@ -29,6 +29,7 @@ class TrajectoryPainter extends CustomPainter {
     this.cameraMotion,
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
+    this.isExtrapolatedLandingReached = false,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
@@ -41,6 +42,7 @@ class TrajectoryPainter extends CustomPainter {
       cameraMotion = null,
       virtualSpans = const <TrajectoryVirtualSpan>[],
       visibleUntil = null,
+      isExtrapolatedLandingReached = false,
       isFullPathVisible =
           style.tail == TrajectoryTail.full &&
           style.streakLevel == TrajectoryEffectLevel.off,
@@ -53,6 +55,7 @@ class TrajectoryPainter extends CustomPainter {
     required this.style,
     this.cameraMotion,
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
+    this.isExtrapolatedLandingReached = false,
   }) : visibleUntil = null,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
@@ -102,6 +105,9 @@ class TrajectoryPainter extends CustomPainter {
   // 옅게 그릴 가상 구간 (#177), 이 시각부터 숨김 (null = 끝까지)
   final List<TrajectoryVirtualSpan> virtualSpans;
   final Duration? visibleUntil;
+
+  // 물리 외삽 꼬리가 착지까지 닿음 (#249, 끝에 착지 자리 표시)
+  final bool isExtrapolatedLandingReached;
 
   final double _referenceWidthPixels;
   final TrajectoryStrokeRenderer _strokeRenderer;
@@ -176,12 +182,13 @@ class TrajectoryPainter extends CustomPainter {
         isHeadDrawn: isHeadSegment,
       );
     }
-    // 착지 자리: 머리가 끝까지 온 뒤 (하강까지 이은 궤적만)
+    // 착지 자리: 머리가 끝까지 온 뒤 (하강까지 이은 궤적, 착지까지 외삽한 궤적)
     if (endProgress >= 1 &&
-        TrajectoryVirtualSegments.hasLandingMarker(
-          curve: curve,
-          virtualSpans: virtualSpans,
-        )) {
+        (isExtrapolatedLandingReached ||
+            TrajectoryVirtualSegments.hasLandingMarker(
+              curve: curve,
+              virtualSpans: virtualSpans,
+            ))) {
       _landingMarker.draw(
         canvas,
         center: _visiblePath.screenSamples.last,
@@ -228,6 +235,8 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.style != style ||
       oldDelegate.cameraMotion != cameraMotion ||
       oldDelegate.visibleUntil != visibleUntil ||
+      oldDelegate.isExtrapolatedLandingReached !=
+          isExtrapolatedLandingReached ||
       !listEquals(oldDelegate.virtualSpans, virtualSpans) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }

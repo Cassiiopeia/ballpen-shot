@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage
 import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/flight_gap_bridge_stage.dart';
+import 'package:ballpen_shot/features/auto_track/application/flight_landing_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/foot_region_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/model_flight_fallback.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
@@ -128,7 +129,7 @@ class AutoTrackService {
     }
   }
 
-  /// 전체 분석: 영상 정보 > 소리 > 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 결과 조립
+  /// 전체 분석: 영상 정보 > 소리 > 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 궤적 조립
   Future<AutoTrackResult> _analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
@@ -180,6 +181,27 @@ class AutoTrackService {
             ),
           );
     run.throwIfCancelled();
+    final AutoTrackResult autoTrackResult = await _buildTrajectories(
+      candidates: candidates,
+      frameSource: frameSource,
+      videoInfo: videoInfo,
+      run: run,
+      diagnostics: diagnostics,
+    );
+    run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
+    run.report(AutoTrackStage.buildingTrajectory, 1);
+    AutoTrackResultLogger.log(autoTrackResult);
+    return autoTrackResult;
+  }
+
+  /// 궤적 조립: 결과 조립 > 카메라 움직임 > 끊긴 비행 잇기 > 착지 외삽
+  Future<AutoTrackResult> _buildTrajectories({
+    required List<ImpactCandidate> candidates,
+    required SwingFrameSource frameSource,
+    required SwingVideoInfo videoInfo,
+    required AutoTrackRun run,
+    required AnalysisDiagnosticsRecorder diagnostics,
+  }) async {
     // 궤적 있는 후보에 임팩트 프레임 기준 카메라 움직임 붙이기 (#135)
     final AutoTrackResult motionResult = await CameraMotionStage.attach(
       trackedResult: AutoTrackResultBuilder.build(
@@ -194,17 +216,19 @@ class AutoTrackService {
       chunkTimeout: chunkTimeout,
     );
     // 장면 컷 뒤 숨김 + 시야 밖으로 나간 공을 하강과 잇기 (#177)
-    final AutoTrackResult autoTrackResult = await FlightGapBridgeStage.apply(
+    final AutoTrackResult bridgedResult = await FlightGapBridgeStage.apply(
       trackedResult: motionResult,
       frameSource: frameSource,
       videoInfo: videoInfo,
       run: run,
       chunkTimeout: chunkTimeout,
     );
-    run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
-    run.report(AutoTrackStage.buildingTrajectory, 1);
-    AutoTrackResultLogger.log(autoTrackResult);
-    return autoTrackResult;
+    // 관측이 끝난 뒤 정점·하강·착지를 원근 비행 맞춤으로 잇기 (#249)
+    return FlightLandingStage.apply(
+      trackedResult: bridgedResult,
+      videoInfo: videoInfo,
+      run: run,
+    );
   }
 
   /// 학습 모델 경로 (적용 불가·실패면 null, 실패는 로그 후 규칙 방식으로 물러남, 취소는 그대로 전달)

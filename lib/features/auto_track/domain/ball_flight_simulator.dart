@@ -32,15 +32,16 @@ abstract final class BallFlightSimulator {
   // 분당 회전수 > 초당 라디안
   static const double radiansPerSecondPerRpm = 2 * math.pi / 60;
 
+  /// sideLiftRatio: 옆 휨 힘 / 양력 (진행 방향 수직 수평, + 오른쪽, 0 = 휨 없음)
+  /// integrationStepSeconds·flightSecondsLimit: 맞춤 반복처럼 거친 간격·짧은 구간만 필요할 때 조정
   static List<FlightSample> simulate({
     required SpaceVector startPosition,
     required SpaceVector startVelocity,
     required double backspinRpm,
+    double sideLiftRatio = 0,
+    double integrationStepSeconds = stepSeconds,
+    double flightSecondsLimit = maximumFlightSeconds,
   }) {
-    const double crossSectionArea =
-        math.pi * ballRadiusMeters * ballRadiusMeters;
-    const double aerodynamicFactor =
-        0.5 * airDensity * crossSectionArea / ballMassKilograms;
     double right = startPosition.right;
     double up = startPosition.up;
     double forward = startPosition.forward;
@@ -52,50 +53,21 @@ abstract final class BallFlightSimulator {
     final List<FlightSample> samples = <FlightSample>[
       (elapsedSeconds: 0, position: startPosition),
     ];
-    while (elapsedSeconds < maximumFlightSeconds) {
-      final double speed = math.sqrt(
-        velocityRight * velocityRight +
-            velocityUp * velocityUp +
-            velocityForward * velocityForward,
+    while (elapsedSeconds < flightSecondsLimit) {
+      final SpaceVector acceleration = _accelerationOf(
+        (right: velocityRight, up: velocityUp, forward: velocityForward),
+        spinRadiansPerSecond:
+            startSpin * math.exp(-elapsedSeconds / spinDecaySeconds),
+        sideLiftRatio: sideLiftRatio,
       );
-      final double safeSpeed = math.max(speed, 1e-6);
-      final double spin =
-          startSpin * math.exp(-elapsedSeconds / spinDecaySeconds);
-      final double spinRatio = spin * ballRadiusMeters / safeSpeed;
-      final double dragCoefficient =
-          dragBase +
-          dragSpinLinear * spinRatio +
-          dragSpinSquare * spinRatio * spinRatio;
-      final double liftCoefficient = math.min(
-        liftFactor * math.pow(spinRatio, liftExponent),
-        maximumLiftCoefficient,
-      );
-      // 양력 방향: 진행 방향에 수직인 위쪽 성분
-      double liftRight = -velocityRight * velocityUp / (safeSpeed * safeSpeed);
-      double liftUp = 1 - velocityUp * velocityUp / (safeSpeed * safeSpeed);
-      double liftForward =
-          -velocityForward * velocityUp / (safeSpeed * safeSpeed);
-      final double liftLength = math.max(
-        math.sqrt(
-          liftRight * liftRight + liftUp * liftUp + liftForward * liftForward,
-        ),
-        1e-9,
-      );
-      liftRight /= liftLength;
-      liftUp /= liftLength;
-      liftForward /= liftLength;
-      final double drag = aerodynamicFactor * dragCoefficient * speed;
-      final double lift = aerodynamicFactor * liftCoefficient * speed * speed;
-      velocityRight += (-drag * velocityRight + lift * liftRight) * stepSeconds;
-      velocityUp +=
-          (-drag * velocityUp + lift * liftUp - gravityMetersPerSecondSquared) *
-          stepSeconds;
-      velocityForward +=
-          (-drag * velocityForward + lift * liftForward) * stepSeconds;
-      right += velocityRight * stepSeconds;
-      up += velocityUp * stepSeconds;
-      forward += velocityForward * stepSeconds;
-      elapsedSeconds += stepSeconds;
+      final double step = integrationStepSeconds;
+      velocityRight += acceleration.right * step;
+      velocityUp += acceleration.up * step;
+      velocityForward += acceleration.forward * step;
+      right += velocityRight * step;
+      up += velocityUp * step;
+      forward += velocityForward * step;
+      elapsedSeconds += step;
       samples.add((
         elapsedSeconds: elapsedSeconds,
         position: (right: right, up: up, forward: forward),
@@ -103,5 +75,77 @@ abstract final class BallFlightSimulator {
       if (up < startPosition.up && velocityUp < 0) break;
     }
     return samples;
+  }
+
+  /// 속도·회전 > 가속도 (항력 + 백스핀 양력 + 옆 휨 + 중력)
+  static SpaceVector _accelerationOf(
+    SpaceVector velocity, {
+    required double spinRadiansPerSecond,
+    required double sideLiftRatio,
+  }) {
+    const double crossSectionArea =
+        math.pi * ballRadiusMeters * ballRadiusMeters;
+    const double aerodynamicFactor =
+        0.5 * airDensity * crossSectionArea / ballMassKilograms;
+    final double speed = math.sqrt(
+      velocity.right * velocity.right +
+          velocity.up * velocity.up +
+          velocity.forward * velocity.forward,
+    );
+    final double safeSpeed = math.max(speed, 1e-6);
+    final double spinRatio =
+        spinRadiansPerSecond * ballRadiusMeters / safeSpeed;
+    final double dragCoefficient =
+        dragBase +
+        dragSpinLinear * spinRatio +
+        dragSpinSquare * spinRatio * spinRatio;
+    final double liftCoefficient = math.min(
+      liftFactor * math.pow(spinRatio, liftExponent),
+      maximumLiftCoefficient,
+    );
+    final SpaceVector liftDirection = _liftDirection(velocity, safeSpeed);
+    final double drag = aerodynamicFactor * dragCoefficient * speed;
+    final double lift = aerodynamicFactor * liftCoefficient * speed * speed;
+    // 옆 휨 방향: 수평 진행 방향을 오른쪽으로 90도 돌린 단위 벡터
+    final double horizontalSpeed = math.max(
+      math.sqrt(
+        velocity.right * velocity.right + velocity.forward * velocity.forward,
+      ),
+      1e-9,
+    );
+    final double side = lift * sideLiftRatio;
+    return (
+      right:
+          -drag * velocity.right +
+          lift * liftDirection.right +
+          side * (velocity.forward / horizontalSpeed),
+      up:
+          -drag * velocity.up +
+          lift * liftDirection.up -
+          gravityMetersPerSecondSquared,
+      forward:
+          -drag * velocity.forward +
+          lift * liftDirection.forward +
+          side * (-velocity.right / horizontalSpeed),
+    );
+  }
+
+  /// 양력 방향 단위 벡터: 진행 방향에 수직인 위쪽 성분
+  static SpaceVector _liftDirection(SpaceVector velocity, double safeSpeed) {
+    final double speedSquared = safeSpeed * safeSpeed;
+    final double liftRight = -velocity.right * velocity.up / speedSquared;
+    final double liftUp = 1 - velocity.up * velocity.up / speedSquared;
+    final double liftForward = -velocity.forward * velocity.up / speedSquared;
+    final double liftLength = math.max(
+      math.sqrt(
+        liftRight * liftRight + liftUp * liftUp + liftForward * liftForward,
+      ),
+      1e-9,
+    );
+    return (
+      right: liftRight / liftLength,
+      up: liftUp / liftLength,
+      forward: liftForward / liftLength,
+    );
   }
 }

@@ -137,6 +137,8 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                       curve: flight.curve,
                       cameraMotion: flight.cameraMotion,
                       virtualSpans: flight.virtualSpans,
+                      isExtrapolatedLandingReached:
+                          flight.isExtrapolatedLandingReached,
                       visibleUntil: flight.visibleUntil,
                       style: style,
                       readPosition: () =>

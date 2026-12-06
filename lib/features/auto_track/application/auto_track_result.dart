@@ -2,6 +2,7 @@ import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/shot_shape.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
@@ -27,6 +28,7 @@ class AutoTrackCandidate {
     this.cameraMotion,
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
+    this.extrapolatedTail,
   });
 
   final Duration impactTime;
@@ -58,6 +60,8 @@ class AutoTrackCandidate {
   final List<TrajectoryVirtualSpan> virtualSpans;
   // 이 시각부터 선·임팩트 점 숨김 (#177 장면 컷, null = 끝까지)
   final Duration? visibleUntil;
+  // 물리 외삽 꼬리 (#249): 이 시각 뒤 points는 원근 비행 맞춤으로 이은 점 (null = 외삽 없음)
+  final TrajectoryExtrapolatedTail? extrapolatedTail;
 
   /// 카메라 움직임만 붙인 후보 (나머지 값은 그대로)
   AutoTrackCandidate withCameraMotion(CameraMotionTrack? motion) =>
@@ -68,12 +72,27 @@ class AutoTrackCandidate {
         visibleUntil: visibleUntil,
       );
 
-  /// 끊긴 비행 잇기·장면 컷 결과로 점·카메라 움직임·가상 구간·숨김 시각을 바꾼 후보 (진단값은 그대로)
+  /// 끊긴 비행 잇기·장면 컷 결과로 점·카메라 움직임·가상 구간·숨김 시각을 바꾼 후보 (진단값·외삽 꼬리는 그대로)
   AutoTrackCandidate withFlightGapBridge({
     required List<TrajectoryPoint> points,
     required CameraMotionTrack? cameraMotion,
     required List<TrajectoryVirtualSpan> virtualSpans,
     required Duration? visibleUntil,
+  }) => withLandingTail(
+    points: points,
+    cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
+    extrapolatedTail: extrapolatedTail,
+  );
+
+  /// 착지 외삽 결과로 점·가상 구간·외삽 꼬리까지 바꾼 후보 (진단값은 그대로)
+  AutoTrackCandidate withLandingTail({
+    required List<TrajectoryPoint> points,
+    required CameraMotionTrack? cameraMotion,
+    required List<TrajectoryVirtualSpan> virtualSpans,
+    required Duration? visibleUntil,
+    required TrajectoryExtrapolatedTail? extrapolatedTail,
   }) => AutoTrackCandidate(
     impactTime: impactTime,
     confidence: confidence,
@@ -94,6 +113,7 @@ class AutoTrackCandidate {
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
+    extrapolatedTail: extrapolatedTail,
   );
 }
 
