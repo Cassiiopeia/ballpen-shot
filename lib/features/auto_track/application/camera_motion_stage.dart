@@ -157,10 +157,13 @@ abstract final class CameraMotionStage {
         fps,
       ),
     );
-    final GrayFrame reference = (await run.guard(
+    GrayFrame reference = (await run.guard(
       source.readSceneFrames(<int>[referenceIndex], videoInfo),
       chunkTimeout,
     )).single;
+    final int frameWidth = reference.width, frameHeight = reference.height;
+    // 맞춤 기준 포즈 (임팩트 기준 > 맞춤 기준, 겹침이 줄면 묶음 안에서 바뀜)
+    CameraPose referencePose = CameraMotionEstimator.identityPose;
     final List<TimedCameraPose> poses = <TimedCameraPose>[];
     CameraPose estimatorPose = CameraMotionEstimator.identityPose;
     CameraPoseLinkState linkState = CameraPoseLinker.initialState;
@@ -183,6 +186,7 @@ abstract final class CameraMotionStage {
         CameraMotionChunk.estimate,
         CameraMotionChunkInput(
           reference: reference,
+          referencePose: referencePose,
           estimatorPose: estimatorPose,
           linkState: linkState,
           failureCount: failureCount,
@@ -194,6 +198,8 @@ abstract final class CameraMotionStage {
         if (pose == null) continue;
         poses.add((time: _toTime(chunkIndices[position], fps), pose: pose));
       }
+      reference = output.reference;
+      referencePose = output.referencePose;
       estimatorPose = output.estimatorPose;
       linkState = output.linkState;
       failureCount = output.failureCount;
@@ -209,8 +215,8 @@ abstract final class CameraMotionStage {
     return CameraMotionTrackBuilder.build(
       referenceTime: _toTime(referenceIndex, fps),
       poses: poses,
-      frameWidth: reference.width,
-      frameHeight: reference.height,
+      frameWidth: frameWidth,
+      frameHeight: frameHeight,
     );
   }
 

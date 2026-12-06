@@ -24,4 +24,6 @@ abstract final class CameraMotionSettings {
   static const double maximumStepScaleChange = 0.15;
   // 화면 밖에서 들어온 화소가 이 비율을 넘는 타일은 제외
   static const double maximumOutsideRatio = 0.05;
+  // 맞춤 기준 화면이 프레임 안에 남은 비율 하한 (아래면 그 프레임으로 맞춤 기준 교체, #238)
+  static const double minimumReferenceOverlapRatio = 0.9;
 }
