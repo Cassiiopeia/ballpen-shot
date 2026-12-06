@@ -30,6 +30,7 @@ class TrajectoryPainter extends CustomPainter {
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
     this.isExtrapolatedLandingReached = false,
+    this.sampleCameraDistances,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
@@ -43,6 +44,7 @@ class TrajectoryPainter extends CustomPainter {
       virtualSpans = const <TrajectoryVirtualSpan>[],
       visibleUntil = null,
       isExtrapolatedLandingReached = false,
+      sampleCameraDistances = null,
       isFullPathVisible =
           style.tail == TrajectoryTail.full &&
           style.streakLevel == TrajectoryEffectLevel.off,
@@ -56,6 +58,7 @@ class TrajectoryPainter extends CustomPainter {
     this.cameraMotion,
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.isExtrapolatedLandingReached = false,
+    this.sampleCameraDistances,
   }) : visibleUntil = null,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
@@ -108,6 +111,10 @@ class TrajectoryPainter extends CustomPainter {
 
   // 물리 외삽 꼬리가 착지까지 닿음 (#249, 끝에 착지 자리 표시)
   final bool isExtrapolatedLandingReached;
+
+  // 원근 입력: curve.samples와 같은 순서의 표본별 카메라 거리 (물리 궤적 3D 투영, 단위 무관)
+  // null 또는 길이가 다르면 화면 경로 길이로 거리 추정 (TrajectoryDepth)
+  final List<double>? sampleCameraDistances;
 
   final double _referenceWidthPixels;
   final TrajectoryStrokeRenderer _strokeRenderer;
@@ -172,6 +179,7 @@ class TrajectoryPainter extends CustomPainter {
         size: size,
         startProgress: segment.start,
         endProgress: segment.end,
+        cameraDistances: sampleCameraDistances,
       );
       _strokeRenderer.draw(
         canvas,
@@ -237,6 +245,7 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.visibleUntil != visibleUntil ||
       oldDelegate.isExtrapolatedLandingReached !=
           isExtrapolatedLandingReached ||
+      !identical(oldDelegate.sampleCameraDistances, sampleCameraDistances) ||
       !listEquals(oldDelegate.virtualSpans, virtualSpans) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }

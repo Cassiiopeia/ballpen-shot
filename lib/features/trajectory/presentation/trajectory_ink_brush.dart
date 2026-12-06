@@ -1,20 +1,19 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_depth.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_chalk_texture.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ground_fade_mask.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ink_colors.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_peak_color_paths.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_ribbon_path.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
 
 /// 잉크 색조: base 스타일 색, brightCore 흰색을 섞은 심지, shadow 그림자 검정
 enum TrajectoryInkTone { base, brightCore, shadow }
 
-/// 잉크 붓: 보이는 구간을 스타일의 색, 굵기 변화, 원근, 선 끝 모양으로 그림
-/// 굵기와 색이 일정하면 Path 한 번, 구간별로 다르면 선분을 겹쳐 이음매 제거
-/// 지면 페이드는 층을 닫기 전 finishLayer에서 출발 구간을 지워 적용
+/// 잉크 붓: 보이는 구간을 스타일의 색, 원근(상시), 꼬리 굵기, 선 끝 모양으로 그림
+/// 굵기가 변하는 선을 외곽선 하나(가변 폭 띠)로 채움 > 조각 이음매·계단·끝 떨림 없음, 색이 변하면 색 구간별 띠
+/// 항상 불투명 색으로 그림 (반투명 질감은 호출부 층 불투명도로), 지면 페이드는 층을 닫기 전 finishLayer에서 적용
 class TrajectoryInkBrush {
   TrajectoryInkBrush(this.style)
     : _baseColors = TrajectoryInkColors.buildSteps(style),
@@ -36,11 +35,6 @@ class TrajectoryInkBrush {
   // 원근으로 가늘어진 선의 최소 굵기 (논리 픽셀)
   static const double _minimumDepthWidthPixels = 1.2;
 
-  // 굵기·색이 바뀌는 선 조각 길이 (논리 픽셀): 짧을수록 굵기 변화가 매끄러움
-  static const double _pieceLengthPixels = 4;
-  // 한 번에 그리는 선 조각 수 상한 (긴 선은 조각을 길게)
-  static const int _maximumPieceCount = 480;
-
   final TrajectoryStyle style;
 
   // 진행률별 색 표: 색조별 (단색이면 1단계)
@@ -48,24 +42,17 @@ class TrajectoryInkBrush {
   final List<Color> _brightCoreColors;
   final List<Color> _shadowColors;
   final TrajectoryGroundFadeMask _groundFadeMask = TrajectoryGroundFadeMask();
-  // 높이 기준 2색 머리 끝 원
-  final Paint _headDotPaint = Paint();
-  final Paint _inkPaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeJoin = StrokeJoin.round;
+  final TrajectoryRibbonPath _ribbonPath = TrajectoryRibbonPath();
+  final Paint _inkPaint = Paint()..style = PaintingStyle.fill;
 
-  bool get _hasDepth => style.depthLevel != TrajectoryEffectLevel.off;
+  // 띠 입력 버퍼: 중심점, 표본 인덱스, 굵기 (같은 순서)
+  final List<Offset> _ribbonCenters = <Offset>[];
+  final List<double> _ribbonSampleIndexes = <double>[];
+  final List<double> _ribbonWidths = <double>[];
 
   // 지면 페이드 대상: 볼펜, 형광펜 (분필은 펜 자국 그대로 시작)
   bool get _hasGroundFade =>
       style.isGroundFadeEnabled && style.texture != TrajectoryTexture.chalk;
-
-  // 굵기와 색이 경로 전체에서 일정한지 여부
-  bool get isUniform =>
-      style.lineEnd == TrajectoryLineEnd.round &&
-      style.gradientEndColor == null &&
-      style.texture != TrajectoryTexture.chalk &&
-      !_hasDepth;
 
   /// 지면 페이드(출발 구간 지우기) 때문에 별도 층이 필요한지 여부
   bool shouldDrawInSeparateLayer(TrajectoryVisiblePath visiblePath) =>
@@ -75,101 +62,164 @@ class TrajectoryInkBrush {
   Color colorAt(double pathProgress) =>
       TrajectoryInkColors.pick(_baseColors, pathProgress.clamp(0.0, 1.0));
 
-  /// 원근을 반영한 굵기 (최소 굵기 보장, 원래 굵기보다 굵어지지 않음)
-  /// 출발점이 가장 굵고 경로 길이를 따라 끊김 없이 가늘어짐 (길이 비율 제곱: 출발 쪽 기울기 0 > 지면 페이드 구간에서 갑자기 얇아지지 않음)
+  /// 원근을 반영한 굵기 (최소 굵기 보장, 원래 굵기보다 굵어지지 않음, 배율은 TrajectoryDepth)
   double depthWidthAt(
     TrajectoryVisiblePath visiblePath,
     double sampleIndex,
     double strokeWidthPixels,
-  ) {
-    if (!_hasDepth) {
-      return strokeWidthPixels;
-    }
-    return math.max(
-      strokeWidthPixels *
-          TrajectoryDepth.widthFactorAt(
-            style.depthLevel,
-            math.pow(_lengthProgressOf(visiblePath, sampleIndex), 2).toDouble(),
-          ),
-      math.min(strokeWidthPixels, _minimumDepthWidthPixels),
-    );
-  }
+  ) => math.max(
+    strokeWidthPixels * visiblePath.depthWidthFactorAt(sampleIndex),
+    math.min(strokeWidthPixels, _minimumDepthWidthPixels),
+  );
 
-  /// 표본 인덱스 > 출발점부터 잰 길이 비율 (0..1, 화면에서 균일하게 가늘어지게)
-  double _lengthProgressOf(
-    TrajectoryVisiblePath visiblePath,
-    double sampleIndex,
-  ) {
-    final lengths = visiblePath.cumulativeLengthsPixels;
-    final totalLengthPixels = lengths.isEmpty ? 0.0 : lengths.last;
-    if (totalLengthPixels <= 0) {
-      return 0;
-    }
-    return visiblePath.lengthPixelsAt(sampleIndex) / totalLengthPixels;
-  }
-
-  /// 보이는 구간 그리기 (opacity는 굵기와 색이 일정한 경우에만 1 미만 허용)
+  /// 보이는 구간 그리기: 가변 폭 띠(원근·꼬리·분필 굵기)를 색 구간별 외곽선으로 채움
   /// shouldDrawInSeparateLayer가 true면 층 안에서 호출하고 끝에 finishLayer 호출
   void draw(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath, {
     required double strokeWidthPixels,
     TrajectoryInkTone tone = TrajectoryInkTone.base,
-    double opacity = 1,
   }) {
     final colors = switch (tone) {
       TrajectoryInkTone.base => _baseColors,
       TrajectoryInkTone.brightCore => _brightCoreColors,
       TrajectoryInkTone.shadow => _shadowColors,
     };
-    _inkPaint.strokeCap = style.texture == TrajectoryTexture.highlighter
-        ? StrokeCap.square
-        : StrokeCap.round;
     final peakColor = style.peakColor;
-    if (peakColor != null && tone == TrajectoryInkTone.base) {
-      _drawPeakColorPaths(canvas, visiblePath, strokeWidthPixels, peakColor);
+    final isPeakColorSplit =
+        peakColor != null && tone == TrajectoryInkTone.base;
+    _collectRibbonPoints(
+      visiblePath,
+      strokeWidthPixels,
+      splitSampleIndex: isPeakColorSplit
+          ? visiblePath.peakColorSplitSampleIndex
+          : null,
+    );
+    _inkPaint.blendMode = BlendMode.srcOver;
+    if (isPeakColorSplit) {
+      // 높이 기준 2색: 전환 지점 앞 color, 뒤 peakColor
+      final splitSampleIndex = visiblePath.peakColorSplitSampleIndex;
+      _drawColorBands(canvas, <Color>[
+        style.color,
+        peakColor,
+      ], (sampleIndex) => sampleIndex < splitSampleIndex ? 0 : 1);
       return;
     }
-    if (isUniform) {
-      final color = colors.first;
-      _drawUniformPath(
-        canvas,
-        visiblePath,
-        strokeWidthPixels,
-        opacity < 1 ? color.withValues(alpha: color.a * opacity) : color,
-      );
+    if (colors.length == 1) {
+      _fillBand(canvas, 0, _ribbonCenters.length - 1, colors.first);
       return;
     }
-    _drawVaryingSegments(canvas, visiblePath, strokeWidthPixels, colors);
+    _drawColorBands(
+      canvas,
+      colors,
+      (sampleIndex) =>
+          (visiblePath.pathProgressAt(sampleIndex).clamp(0.0, 1.0) *
+                  (colors.length - 1))
+              .round(),
+    );
   }
 
-  /// 높이 기준 2색: 전환 지점 앞은 color, 뒤는 peakColor를 Path 하나씩 그림
-  /// 뒤 구간은 시작을 평평하게 잘라 전환 지점에서 칼같이 바뀜, 머리 끝만 원으로 둥글게
-  /// 뒤 구간을 나중에 그려 앞 구간의 둥근 끝을 덮음 (반투명 겹침 자국 없음)
-  void _drawPeakColorPaths(
-    Canvas canvas,
+  /// 띠 입력: 보이는 점·표본 인덱스·굵기 (2색 전환 지점이 구간 안이면 그 점을 끼워 넣음)
+  void _collectRibbonPoints(
+    TrajectoryVisiblePath visiblePath,
+    double strokeWidthPixels, {
+    double? splitSampleIndex,
+  }) {
+    _ribbonCenters.clear();
+    _ribbonSampleIndexes.clear();
+    _ribbonWidths.clear();
+    final sampleIndexes = visiblePath.sampleIndexes;
+    for (var index = 0; index < visiblePath.points.length; index++) {
+      final sampleIndex = sampleIndexes[index];
+      if (splitSampleIndex != null &&
+          index > 0 &&
+          sampleIndexes[index - 1] < splitSampleIndex &&
+          splitSampleIndex < sampleIndex) {
+        _addRibbonPoint(
+          visiblePath,
+          strokeWidthPixels,
+          visiblePath.pointAtSampleIndex(splitSampleIndex),
+          splitSampleIndex,
+        );
+      }
+      _addRibbonPoint(
+        visiblePath,
+        strokeWidthPixels,
+        visiblePath.points[index],
+        sampleIndex,
+      );
+    }
+  }
+
+  void _addRibbonPoint(
     TrajectoryVisiblePath visiblePath,
     double strokeWidthPixels,
-    Color peakColor,
+    Offset center,
+    double sampleIndex,
   ) {
-    final splitPaths = TrajectoryPeakColorPaths.split(visiblePath);
-    _inkPaint
-      ..blendMode = BlendMode.srcOver
-      ..strokeWidth = strokeWidthPixels;
-    if (splitPaths.beforePath != null) {
-      _inkPaint.color = style.color;
-      canvas.drawPath(splitPaths.beforePath!, _inkPaint);
+    _ribbonCenters.add(center);
+    _ribbonSampleIndexes.add(sampleIndex);
+    _ribbonWidths.add(_widthAt(visiblePath, strokeWidthPixels, sampleIndex));
+  }
+
+  /// 같은 색 선분끼리 묶어 띠 하나씩 채움 (앞 구간은 다음 점까지 늘려 뒤 구간 아래에 깔음 > 경계 틈 없음)
+  void _drawColorBands(
+    Canvas canvas,
+    List<Color> colors,
+    int Function(double sampleIndex) colorIndexOf,
+  ) {
+    final lastPointIndex = _ribbonCenters.length - 1;
+    if (lastPointIndex == 0) {
+      _fillBand(canvas, 0, 0, colors[colorIndexOf(_ribbonSampleIndexes[0])]);
+      return;
     }
-    if (splitPaths.afterPath != null) {
-      _inkPaint
-        ..color = peakColor
-        ..strokeCap = StrokeCap.butt;
-      canvas.drawPath(splitPaths.afterPath!, _inkPaint);
-      canvas.drawCircle(
-        visiblePath.head,
-        strokeWidthPixels / 2,
-        _headDotPaint..color = peakColor,
+    var bandStartIndex = 0;
+    var bandColorIndex = colorIndexOf(_segmentMiddleSampleIndex(0));
+    for (var segmentIndex = 1; segmentIndex < lastPointIndex; segmentIndex++) {
+      final colorIndex = colorIndexOf(_segmentMiddleSampleIndex(segmentIndex));
+      if (colorIndex == bandColorIndex) continue;
+      _fillBand(
+        canvas,
+        bandStartIndex,
+        segmentIndex + 1,
+        colors[bandColorIndex],
+        isEndCapped: false,
       );
+      bandStartIndex = segmentIndex;
+      bandColorIndex = colorIndex;
+    }
+    _fillBand(canvas, bandStartIndex, lastPointIndex, colors[bandColorIndex]);
+  }
+
+  double _segmentMiddleSampleIndex(int segmentIndex) =>
+      (_ribbonSampleIndexes[segmentIndex] +
+          _ribbonSampleIndexes[segmentIndex + 1]) /
+      2;
+
+  /// 띠 점 구간 [startIndex, endIndex]를 한 색 외곽선으로 채움, 안쪽이 접힌 급커브 점은 원으로 메움
+  /// 끝 모양: 보이는 구간 양 끝만 선 끝(형광펜 평평, 그 외 둥글게), 색 구간 경계는 잘린 끝
+  void _fillBand(
+    Canvas canvas,
+    int startIndex,
+    int endIndex,
+    Color color, {
+    bool isEndCapped = true,
+  }) {
+    final lineCap = style.texture == TrajectoryTexture.highlighter
+        ? TrajectoryRibbonCap.square
+        : TrajectoryRibbonCap.round;
+    final path = _ribbonPath.build(
+      centers: _ribbonCenters.sublist(startIndex, endIndex + 1),
+      widths: _ribbonWidths.sublist(startIndex, endIndex + 1),
+      startCap: startIndex == 0 ? lineCap : TrajectoryRibbonCap.butt,
+      endCap: isEndCapped && endIndex == _ribbonCenters.length - 1
+          ? lineCap
+          : TrajectoryRibbonCap.butt,
+    );
+    _inkPaint.color = color;
+    canvas.drawPath(path, _inkPaint);
+    for (final (center, width) in _ribbonPath.foldPoints) {
+      canvas.drawCircle(center, width / 2, _inkPaint);
     }
   }
 
@@ -192,120 +242,30 @@ class TrajectoryInkBrush {
   bool _isGroundFadeVisible(TrajectoryVisiblePath visiblePath) =>
       _hasGroundFade && visiblePath.isGroundFadeZoneVisible;
 
-  void _drawUniformPath(
-    Canvas canvas,
+  /// 점 굵기: 원근 > tapered 꼬리 > 분필 굵기 흔들림 순서로 적용
+  double _widthAt(
     TrajectoryVisiblePath visiblePath,
     double strokeWidthPixels,
-    Color color,
+    double sampleIndex,
   ) {
-    _inkPaint
-      ..blendMode = BlendMode.srcOver
-      ..color = color
-      ..strokeWidth = strokeWidthPixels;
-    canvas.drawPath(visiblePath.path, _inkPaint);
-  }
-
-  /// 짧은 조각마다 굵기와 색을 정해 그림 (둥근 끝이 겹쳐 이음매 없음, 긴 선분도 나눠 굵기가 계단 없이 변함)
-  void _drawVaryingSegments(
-    Canvas canvas,
-    TrajectoryVisiblePath visiblePath,
-    double strokeWidthPixels,
-    List<Color> colors,
-  ) {
-    final points = visiblePath.points;
-    final sampleIndexes = visiblePath.sampleIndexes;
-    final visibleLengthPixels =
-        visiblePath.lengthPixelsAt(sampleIndexes.last) -
-        visiblePath.lengthPixelsAt(sampleIndexes.first);
-    final pieceLengthPixels = math.max(
-      _pieceLengthPixels,
-      visibleLengthPixels / _maximumPieceCount,
-    );
-    _inkPaint.blendMode = BlendMode.srcOver;
-    for (var pointIndex = 0; pointIndex < points.length - 1; pointIndex++) {
-      final segmentStart = points[pointIndex];
-      final segmentEnd = points[pointIndex + 1];
-      final pieceCount = math.max(
-        1,
-        ((segmentEnd - segmentStart).distance / pieceLengthPixels).ceil(),
-      );
-      for (var pieceIndex = 0; pieceIndex < pieceCount; pieceIndex++) {
-        _drawPiece(
-          canvas,
-          visiblePath,
-          strokeWidthPixels,
-          colors,
-          pointIndex,
-          pieceIndex / pieceCount,
-          (pieceIndex + 1) / pieceCount,
-        );
-      }
-    }
-  }
-
-  /// 선분(pointIndex > 다음 점)의 비율 구간 하나를 그 가운데 굵기·색으로 그림
-  void _drawPiece(
-    Canvas canvas,
-    TrajectoryVisiblePath visiblePath,
-    double strokeWidthPixels,
-    List<Color> colors,
-    int pointIndex,
-    double startRatio,
-    double endRatio,
-  ) {
-    final points = visiblePath.points;
-    final sampleIndexes = visiblePath.sampleIndexes;
-    final startSampleIndex = sampleIndexes[pointIndex];
-    final sampleSpan = sampleIndexes[pointIndex + 1] - startSampleIndex;
-    final pieceStartSampleIndex = startSampleIndex + sampleSpan * startRatio;
-    final pieceEndSampleIndex = startSampleIndex + sampleSpan * endRatio;
-    final pieceMiddleSampleIndex =
-        (pieceStartSampleIndex + pieceEndSampleIndex) / 2;
-    _inkPaint
-      ..color = TrajectoryInkColors.pick(
-        colors,
-        visiblePath.pathProgressAt(pieceMiddleSampleIndex),
-      )
-      ..strokeWidth = _segmentWidthAt(
-        visiblePath,
-        strokeWidthPixels,
-        pieceMiddleSampleIndex,
-        pieceStartSampleIndex,
-        pieceEndSampleIndex,
-      );
-    canvas.drawLine(
-      Offset.lerp(points[pointIndex], points[pointIndex + 1], startRatio)!,
-      Offset.lerp(points[pointIndex], points[pointIndex + 1], endRatio)!,
-      _inkPaint,
-    );
-  }
-
-  /// 선분 굵기: 원근 > tapered 꼬리 > 분필 굵기 흔들림 순서로 적용
-  double _segmentWidthAt(
-    TrajectoryVisiblePath visiblePath,
-    double strokeWidthPixels,
-    double segmentMiddleSampleIndex,
-    double segmentStartSampleIndex,
-    double segmentEndSampleIndex,
-  ) {
-    var widthPixels = depthWidthAt(
-      visiblePath,
-      segmentMiddleSampleIndex,
-      strokeWidthPixels,
-    );
+    var widthPixels = depthWidthAt(visiblePath, sampleIndex, strokeWidthPixels);
     final tailSampleIndex = visiblePath.sampleIndexes.first;
     final visibleSampleRange = visiblePath.sampleIndexes.last - tailSampleIndex;
     if (style.lineEnd == TrajectoryLineEnd.tapered && visibleSampleRange > 0) {
       final headwardFraction =
-          (segmentEndSampleIndex - tailSampleIndex) / visibleSampleRange;
+          (sampleIndex - tailSampleIndex) / visibleSampleRange;
       widthPixels *=
           _taperedTailWidthFactor +
           (1 - _taperedTailWidthFactor) * headwardFraction;
     }
     if (style.texture == TrajectoryTexture.chalk) {
-      widthPixels *= TrajectoryChalkTexture.widthFactorAt(
-        segmentStartSampleIndex.floor(),
-      );
+      // 표본 사이 보간: 머리가 표본을 지날 때 굵기가 튀지 않음
+      final lowerSampleIndex = sampleIndex.floor();
+      widthPixels *= lerpDouble(
+        TrajectoryChalkTexture.widthFactorAt(lowerSampleIndex),
+        TrajectoryChalkTexture.widthFactorAt(lowerSampleIndex + 1),
+        sampleIndex - lowerSampleIndex,
+      )!;
     }
     return widthPixels;
   }
