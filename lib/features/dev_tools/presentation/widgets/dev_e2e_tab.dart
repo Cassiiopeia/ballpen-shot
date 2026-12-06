@@ -1,12 +1,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/dev_tools/application/dev_e2e_actions.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_e2e_inputs.dart';
+import 'package:ballpen_shot/features/dev_tools/application/dev_screen_name_report.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
+import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_playback_position_section.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_toggle_row.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_section.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
@@ -19,7 +23,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// E2E 탭: 입력 영상 폴더 목록에서 바로 열기, 보관함 비우기, 예시 샷 채우기, 분석 결과 강제, 애니메이션 끄기
+/// E2E 탭: 입력 영상 열기, 보관함 비우기, 예시 샷 채우기, 분석 결과 강제, 재생 위치 지정, 애니메이션 끄기, 화면 이름 복사
 /// 영상은 simctl·adb push 로 앱 문서 폴더/e2e_inputs 에 넣음 (파일 선택 창 없음)
 class DevE2eTab extends ConsumerStatefulWidget {
   const DevE2eTab({super.key, required this.navigatorKey});
@@ -35,6 +39,8 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
   // 분석 결과 강제 선택지: 타구 수(0 끔), 첫 타구 시각(초)
   static const List<int> _forcedFlightCountChoices = <int>[0, 1, 2, 3];
   static const List<int> _forcedImpactSecondChoices = <int>[2, 5, 8];
+  // 시트가 내려가 아래 화면이 Semantics 에 다시 드러날 때까지 기다리는 시간 (시트 닫힘 애니메이션보다 길게)
+  static const Duration _sheetCloseWait = Duration(milliseconds: 600);
 
   String? _message;
 
@@ -89,6 +95,18 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
     );
   }
 
+  /// 시트 닫기 > 아래 화면의 조작 요소 이름 목록 복사 (결과 요약은 로그, 시트가 닫혀 안내 줄 없음)
+  Future<void> _copyScreenNames() async {
+    Navigator.of(context).pop();
+    await Future<void>.delayed(_sheetCloseWait);
+    final String report = await DevScreenNameReport.buildFromCurrentScreen();
+    await Clipboard.setData(ClipboardData(text: report));
+    AppLogger.info(
+      'dev e2e',
+      'screen names copied : ${report.split('\n').first}',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<List<File>> inputFiles = ref.watch(
@@ -130,6 +148,7 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
           ],
         ),
         ..._buildForcedResultSection(simulation),
+        DevPlaybackPositionSection(onMessage: _showMessage),
         DevToolsSection(
           title: '화면',
           children: <Widget>[
@@ -142,6 +161,12 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
                     (DevSimulation current) =>
                         current.copyWith(isAnimationDisabled: isOn),
                   ),
+            ),
+            BsPillButton(
+              label: '화면 이름 복사',
+              icon: Icons.label_outline_rounded,
+              isExpanded: true,
+              onPressed: _copyScreenNames,
             ),
           ],
         ),

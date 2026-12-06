@@ -1,0 +1,5 @@
+# 버튼처럼 누르는 위젯(onTap)만 대상, 좌표로 받는 캔버스 탭(onTapUp·Listener)은 Semantics 이름 대상 아님
+description=화면 코드에서 이름 없이 누르는 위젯 직접 사용 금지 (Semantics 이름이 필수인 BsPressable 계열 사용, Maestro·접근성 조작 대상, #89)
+paths=lib/features/
+extensions=.dart
+pattern=(?<![A-Za-z_])(InkWell|InkResponse|IconButton|TextButton|ElevatedButton|OutlinedButton|FilledButton|CupertinoButton|FloatingActionButton)\(|(?<![A-Za-z_])GestureDetector\([^;]*?\bonTap\s*:
