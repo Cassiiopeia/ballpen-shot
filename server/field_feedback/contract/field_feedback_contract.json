@@ -1,5 +1,5 @@
 {
-  "description": "현장 피드백 서버 요청 검증 계약 (단일 원본): 서버 시험(tests/test_contract.py)이 app/main.py·settings.py 와 같은지, 앱 시험의 가짜 서버가 이 값으로 같은 검증을 하는지 단언",
+  "description": "현장 피드백 서버 요청 검증·묶음 재전송 저장 계약 (단일 원본): 서버 시험(tests/test_contract.py)이 app/main.py·settings.py·app/bundle_versions.py 와 같은지, 앱 시험의 가짜 서버가 이 값으로 같은 검증을 하는지 단언",
   "errorResponseKeys": ["error", "detail"],
   "createSession": {
     "objectFields": ["device", "app", "video_meta"],
@@ -13,6 +13,11 @@
   "uploadBundle": {
     "maximumVideoBytes": 314572800,
     "maximumDebugBytes": 20971520,
-    "maximumNoteBytes": 1048576
+    "maximumNoteBytes": 1048576,
+    "responseKeys": ["issue_url", "issue_status", "session_path", "bundle_version"],
+    "resend": {
+      "versionsDirectoryName": "versions",
+      "versionedFileNames": ["debug.json", "note.json"]
+    }
   }
 }

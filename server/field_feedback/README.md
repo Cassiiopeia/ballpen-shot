@@ -14,11 +14,12 @@
 | `GET /v1/health` | 토큰 없이 상태 확인 | `{"status":"ok"}` |
 | `POST /v1/sessions` | JSON `{device, app, video_meta, mode}` (64KB 이하, mode = quickest·fast·best) | 201 `{session_id, session_path}` |
 | `POST /v1/sessions/{id}/events` | ndjson (1MB·1000줄 이하, 줄마다 JSON 객체) > `events.ndjson` 에 이어 씀 | `{accepted}` |
-| `POST /v1/sessions/{id}/bundle` | multipart 파트 `video`(300MB 이하), `debug`(20MB), `note`(1MB). 다시 보내면 덮어씀 | `{issue_url, issue_status, session_path}` |
+| `POST /v1/sessions/{id}/bundle` | multipart 파트 `video`(300MB 이하), `debug`(20MB), `note`(1MB). 다시 보내면 최신 판으로 바뀌고 이전 debug·note 는 `versions/` 에 보존 | `{issue_url, issue_status, session_path, bundle_version}` |
 
 - 인증: `Authorization: Bearer <토큰>` (health 제외)
 - 오류 형태: `{"error": 코드, "detail": 설명}`. 400 입력 오류, 401 토큰, 404 세션 없음, 413 크기 초과, 429 요청 과다(`Retry-After`), 507 디스크 부족
 - `issue_status`: `created` 새 이슈, `exists` 이미 만든 이슈(다시 보내기), `disabled` 서버 이슈 생성 꺼짐, `failed` 생성 실패(묶음은 저장됨)
+- `bundle_version`: 이 묶음의 판 번호 (첫 전송 1, 내용이 다른 재전송마다 +1, 바이트까지 같은 재전송은 그대로)
 - 필드 이름 상세(권장 키): `app/issue_body.py` 가 읽는 키와 같다. camelCase·snake_case 모두 읽는다
 
 ## 저장 구조
@@ -31,8 +32,14 @@
   debug.json     전체 디버그 데이터
   note.json      메모·시점 목록
   issue.json     이슈 생성 표시 (서버·에이전트 도구 공통, 중복 생성 방지)
+  versions/      같은 세션 재전송 시 이전 판 (재전송 전에는 없음)
+    v1_20261206-022000/{debug.json, note.json}   v<판 번호>_<그 판을 받은 시각>
 ```
 
+- 루트의 `debug.json`·`note.json` 은 항상 최신 판 (버전 보존 이전 폴더와 같은 구조). 영상은 세션당 1개라 최신만 남긴다 (300MB 중복 보관 안 함)
+- 재전송이 오면 새 묶음 검증 통과 후, 루트에 있던 판을 `versions/v<번호>_<받은 시각>/` 로 복사하고 새 판으로 교체한다. 검증에 실패한 전송은 기존 판을 건드리지 않는다
+- 이전 판 번호는 `versions/` 폴더 번호 기준이고 최신 번호 = 가장 큰 보존 번호 + 1. 버전 보존 이전에 받은 폴더는 첫 재전송 때 기존 파일이 v1 이 된다 (시각은 `session.json` 의 `bundleReceivedAt`)
+- 저장 규칙의 원본: `contract/field_feedback_contract.json` 의 `uploadBundle.resend` (서버 시험과 앱 시험이 같은 값을 확인)
 - 세션 id 는 서버가 발급한 16자 소문자 hex 만 받는다. 파일 이름은 고정이고 업로드 파일 이름은 무시한다
 - 보관: 날짜 폴더 이름 기준 30일 지나면 자동 삭제 (시작 즉시 1회, 이후 6시간마다). 전체 삭제는 `field-feedback/` 폴더 하나만 지우면 끝
 

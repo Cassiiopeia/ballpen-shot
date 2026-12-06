@@ -1,6 +1,6 @@
 """묶음 업로드 수신: multipart 스트림 > 파트별 고정 파일 이름으로 바로 디스크 기록 (메모리·임시 사본 없음)
 파트 3개: video > video.mp4, debug(.json) > debug.json, note(.json) > note.json
-파트별 크기 제한, 모르는 파트·중복 파트 거부, JSON 파트는 파싱 확인, 실패 시 쓰던 파일 삭제"""
+파트별 크기 제한, 모르는 파트·중복 파트 거부, JSON 파트는 파싱 확인, 실패 시 쓰던 파일 삭제, 재전송이면 이전 debug·note 보존"""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,7 @@ from typing import BinaryIO
 from python_multipart.multipart import MultipartParser, parse_options_header
 from starlette.concurrency import run_in_threadpool
 
+from app.bundle_versions import VERSIONED_FILE_NAMES, archive_previous_version
 from app.session_storage import DEBUG_FILE_NAME, NOTE_FILE_NAME, VIDEO_FILE_NAME
 
 
@@ -21,6 +22,13 @@ class BundleRejectedError(Exception):
 
 class BundleTooLargeError(Exception):
     """파트 크기 초과 (413)"""
+
+
+@dataclass(frozen=True)
+class ReceivedBundle:
+    file_names: list[str]
+    # 이 묶음의 판 번호 (첫 전송 1, 내용이 다른 재전송마다 +1)
+    version_number: int
 
 
 @dataclass
@@ -59,8 +67,8 @@ async def receive_bundle(
     max_video_bytes: int,
     max_debug_bytes: int,
     max_note_bytes: int,
-) -> list[str]:
-    """multipart 본문 > 세션 폴더에 video.mp4·debug.json·note.json > 받은 파일 이름 목록"""
+) -> ReceivedBundle:
+    """multipart 본문 > 세션 폴더에 video.mp4·debug.json·note.json > 받은 파일 이름 목록 + 판 번호"""
     boundary = _read_boundary(content_type_header)
     targets = _part_targets(max_video_bytes, max_debug_bytes, max_note_bytes)
     state = _ReceiveState()
@@ -71,8 +79,12 @@ async def receive_bundle(
         parser.finalize()
         _require_all_parts(state)
         await run_in_threadpool(_validate_json_parts, session_directory, targets)
+        # 승격 직전: 지금 루트 판 > versions/ 보존 (검증을 통과한 묶음일 때만, 실패한 전송은 기존 판을 건드리지 않음)
+        version_number = archive_previous_version(
+            session_directory, {name: _partial_path(session_directory, name) for name in VERSIONED_FILE_NAMES}
+        )
         _promote_partial_files(session_directory, state.received_file_names)
-        return state.received_file_names
+        return ReceivedBundle(state.received_file_names, version_number)
     finally:
         # 실패 경로: 열린 파일 닫기 + 남은 .part 삭제 (성공·실패 공통)
         if state.output_file is not None:
@@ -157,6 +169,6 @@ def _validate_json_parts(session_directory: Path, targets: dict[str, _PartTarget
 
 
 def _promote_partial_files(session_directory: Path, file_names: list[str]) -> None:
-    """.part > 최종 이름 (다시 보내기면 덮어씀)"""
+    """.part > 최종 이름 (루트 파일은 항상 최신 판, 이전 판은 승격 직전에 보존됨)"""
     for file_name in file_names:
         _partial_path(session_directory, file_name).replace(session_directory / file_name)

@@ -36,8 +36,8 @@ def settings(tmp_path: Path) -> Settings:
     )
 
 
-def build_client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings, now_provider=lambda: FIXED_NOW, is_retention_thread_started=False))
+def build_client(settings: Settings, now_provider=lambda: FIXED_NOW) -> TestClient:
+    return TestClient(create_app(settings, now_provider=now_provider, is_retention_thread_started=False))
 
 
 @pytest.fixture
