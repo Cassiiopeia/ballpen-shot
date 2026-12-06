@@ -29,14 +29,6 @@ abstract final class BsGlow {
     BoxShadow(color: _white55, blurRadius: 10),
   ];
 
-  // 재생 버튼 숨쉬기: 0 0 18 흰 16% <-> 0 0 30 흰 34%
-  static const List<BoxShadow> playButtonRest = <BoxShadow>[
-    BoxShadow(color: _white16, blurRadius: 18),
-  ];
-  static const List<BoxShadow> playButtonPeak = <BoxShadow>[
-    BoxShadow(color: Color(0x57ffffff), blurRadius: 30),
-  ];
-
   // 탭 표시 선 빛 번짐: 0 0 10 흰 60%
   static const List<BoxShadow> tabIndicator = <BoxShadow>[
     BoxShadow(color: Color(0x99ffffff), blurRadius: 10),

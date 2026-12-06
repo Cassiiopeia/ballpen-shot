@@ -72,7 +72,7 @@ class _DevAnalysisTabState extends ConsumerState<DevAnalysisTab> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         DevToolsSection(
-          title: '디버그 오버레이',
+          title: '영상 위 표시',
           children: <Widget>[
             DevToggleRow(
               label: '분석 판단값 표시',
@@ -109,7 +109,7 @@ class _DevAnalysisTabState extends ConsumerState<DevAnalysisTab> {
               onPressed: _reanalyzeCurrentVideo,
             ),
             BsPillButton(
-              label: '진단 JSON 공유',
+              label: '진단 JSON 공유하기',
               icon: Icons.ios_share_rounded,
               isExpanded: true,
               onPressed: _shareDiagnosticJson,
