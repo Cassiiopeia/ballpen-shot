@@ -168,6 +168,7 @@ abstract final class FlightDotStage {
     ballY: ball.y / sourceSize.height,
     ballReferenceX: ball.x,
     ballReferenceY: ball.y,
+    frameAspectRatio: sourceSize.width / sourceSize.height,
   );
 
   /// 경로 점(기준 좌표) > 정규화 화면 점

@@ -32,6 +32,7 @@ String? _reject(List<(int, double, double)> samples) {
     ballY: 1600 / 1920,
     ballReferenceX: 540,
     ballReferenceY: 1600,
+    frameAspectRatio: 1080 / 1920,
   );
 }
 
@@ -96,6 +97,28 @@ void main() {
           (10 + step, 500 - 20.0 * step, 1000 - 20.0 * step),
       ]),
       isNull,
+    );
+  });
+
+  test('사람에 가려 늦게 잡힌 왼쪽 발사: 정규화 46도지만 원본 px 30도면 채택 (#233)', () {
+    // 공 (540, 1600) > 첫 점 (160, 940): 정규화 dx 0.35·dy 0.34, px dx 380·dy 660
+    expect(
+      _reject(<(int, double, double)>[
+        for (int step = 0; step < 8; step++)
+          (9 + step, 160 - 4.0 * step, 940 - 8.0 * step),
+      ]),
+      isNull,
+    );
+  });
+
+  test('원본 px 로도 45도를 넘는 옆 발사는 기각', () {
+    // 공 > 첫 점 px dx 400·dy 300 (53도), 정규화 67도
+    expect(
+      _reject(<(int, double, double)>[
+        for (int step = 0; step < 8; step++)
+          (2 + step, 140 - 30.0 * step, 1300 - 22.0 * step),
+      ]),
+      contains('deg from up'),
     );
   });
 }

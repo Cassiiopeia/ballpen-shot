@@ -6,7 +6,7 @@ import 'impact_candidate.dart';
 import 'launch_direction_prior.dart';
 
 /// 비행 점 경로를 선으로 그려도 되는지: 틀린 선은 선 없음보다 나빠 확실한 경로만 채택
-/// 조건 7개: 점 수, 검출 밀도, 초반 급정지 없음, 디봇 아님, 경로 점수, 출발 방향 일치, 발사 방향(위쪽 원뿔, 화면 후보 확정 판정과 같은 정규화 좌표)
+/// 조건 7개: 점 수, 검출 밀도, 초반 급정지 없음, 디봇 아님, 경로 점수, 출발 방향 일치, 발사 방향(위쪽 원뿔, 정규화 또는 원본 px 각도)
 abstract final class FlightTrackCheck {
   // 최소 점 수 (관측 점 3개 이상이면 선)
   static const int minimumPointCount = 3;
@@ -30,6 +30,7 @@ abstract final class FlightTrackCheck {
     required double ballY,
     required double ballReferenceX,
     required double ballReferenceY,
+    required double frameAspectRatio,
   }) {
     if (points.length < minimumPointCount) return 'too few points';
     final int spanSamples =
@@ -51,6 +52,7 @@ abstract final class FlightTrackCheck {
       ballX: ballX,
       ballY: ballY,
       points: points,
+      frameAspectRatio: frameAspectRatio,
     );
   }
 

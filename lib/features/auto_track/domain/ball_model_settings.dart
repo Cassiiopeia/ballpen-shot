@@ -56,6 +56,9 @@ abstract final class BallModelSettings {
 
   // 비행 추적: 이탈 뒤 추적 끝·앞 저장 프레임 수, 기준 프레임 = 이탈 + 이 값 (m5_flight_config.json, 버전 fv3_m12_tile256)
   static const int flightHorizonFrames = 75;
+  // 하강 이어 추적 끝 (이탈 뒤 프레임, #233): 75프레임까지 살아 있는 연쇄만 같은 규칙으로 이어 감 (30fps 6초, 정점 뒤 착지까지)
+  // 판정·후보 필터(연쇄 요약)는 원본 75프레임 안 점만 씀
+  static const int flightContinuationHorizonFrames = 180;
   static const int flightPreFrames = 3;
   static const int flightReferenceOffset = -2;
   // 비행 영역: 정지 공 기준 가로·세로 범위 (원본 px)
