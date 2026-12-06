@@ -33,8 +33,7 @@ abstract final class BsSizes {
   static const double rulerFramePixels = 4;
   // 재생 탭: 속도 선택 최대 폭
   static const double speedControlWidth = 168;
-  // 재생 버튼 지름, 프레임 이동 버튼 크기
-  static const double playButton = 52;
+  // 프레임 이동 버튼 크기
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
   // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)

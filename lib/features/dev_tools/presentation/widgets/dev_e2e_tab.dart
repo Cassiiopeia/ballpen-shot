@@ -16,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// E2E 탭: 입력 영상 폴더 목록에서 바로 열기, 보관함 비우기, 예시 샷 채우기, 분석 결과 강제, 애니메이션 끄기
@@ -67,7 +68,7 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
       title: '보관함을 비울까요?',
       message: '저장된 샷과 영상 사본이 모두 삭제돼요.',
       confirmLabel: '비우기',
-      cancelLabel: '취소',
+      cancelLabel: BsLabels.cancel,
       isDestructive: true,
     );
     if (!isConfirmed) return;

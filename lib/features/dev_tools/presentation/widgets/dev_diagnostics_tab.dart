@@ -129,7 +129,7 @@ class _DevDiagnosticsTabState extends ConsumerState<DevDiagnosticsTab> {
             const SizedBox(width: BsSpacing.sm),
             Expanded(
               child: BsPillButton(
-                label: '파일 공유',
+                label: '파일 공유하기',
                 icon: Icons.ios_share_rounded,
                 isExpanded: true,
                 onPressed: _shareLogFile,

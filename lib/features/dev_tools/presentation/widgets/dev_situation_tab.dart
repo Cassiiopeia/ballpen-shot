@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_s
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 상황 흉내 탭: 처음 실행, 저장 실패, 분석 실패, 느린 기기
+/// 상황 흉내 탭: 처음 실행, 샷 저장 실패, 분석 실패, 느린 기기
 /// 값은 메모리에만 있어 앱을 다시 켜면 해제, 켜져 있으면 플로팅 버튼에 점 표시
 class DevSituationTab extends ConsumerWidget {
   const DevSituationTab({super.key});
@@ -29,7 +29,7 @@ class DevSituationTab extends ConsumerWidget {
           ),
         ),
         DevToggleRow(
-          label: '저장 실패',
+          label: '샷 저장 실패',
           isOn: simulation.isSaveFailureSimulated,
           onChanged: (bool isOn) => update(
             (DevSimulation current) =>
