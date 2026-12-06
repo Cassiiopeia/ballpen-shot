@@ -1,4 +1,4 @@
-"""요청 검증 계약 시험: contract/field_feedback_contract.json(앱 가짜 서버와 공유) <-> 서버 상수·기본 설정·실제 응답"""
+"""요청 검증·재전송 저장 계약 시험: contract/field_feedback_contract.json(앱 가짜 서버와 공유) <-> 서버 상수·기본 설정·실제 응답"""
 from __future__ import annotations
 
 import json
@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.bundle_versions import VERSIONED_FILE_NAMES, VERSIONS_DIRECTORY_NAME
 from app.main import ACCEPTED_MODES
 from app.settings import Settings
 from tests.conftest import SESSION_PAYLOAD
@@ -15,6 +16,7 @@ CONTRACT = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
 SESSION_CONTRACT = CONTRACT["createSession"]
 EVENTS_CONTRACT = CONTRACT["postEvents"]
 BUNDLE_CONTRACT = CONTRACT["uploadBundle"]
+RESEND_CONTRACT = BUNDLE_CONTRACT["resend"]
 
 
 def _default_settings() -> Settings:
@@ -72,3 +74,26 @@ def test_events_over_contract_lines_is_413(client, auth_headers):
     lines_at_limit = "\n".join('{"t":0}' for _ in range(EVENTS_CONTRACT["maximumLinesPerRequest"]))
     response = client.post(f"/v1/sessions/{session_id}/events", content=lines_at_limit, headers=auth_headers)
     assert response.json() == {"accepted": EVENTS_CONTRACT["maximumLinesPerRequest"]}
+
+
+def test_resend_contract_matches_version_storage_constants():
+    assert VERSIONS_DIRECTORY_NAME == RESEND_CONTRACT["versionsDirectoryName"]
+    assert list(VERSIONED_FILE_NAMES) == RESEND_CONTRACT["versionedFileNames"]
+
+
+def test_bundle_response_has_exactly_contract_keys_and_resend_keeps_previous_files(client, auth_headers, settings):
+    created = client.post("/v1/sessions", json=SESSION_PAYLOAD, headers=auth_headers).json()
+    session_directory = settings.data_root / created["session_path"]
+    memos = ("첫 메모", "다시 보낸 메모")
+    for memo in memos:
+        files = {
+            "video": ("v.mov", b"\x00\x00\x00\x18ftypmp42", "video/mp4"),
+            "debug": ("debug.json", json.dumps({"memo": memo}).encode(), "application/json"),
+            "note": ("note.json", json.dumps({"memo": memo}).encode(), "application/json"),
+        }
+        response = client.post(f"/v1/sessions/{created['session_id']}/bundle", files=files, headers=auth_headers)
+        assert response.status_code == 200
+        assert sorted(response.json()) == sorted(BUNDLE_CONTRACT["responseKeys"])
+    # 계약의 보존 규칙: 이전 판의 파일 이름 전부가 versions/ 폴더에 있음
+    (version_folder,) = (session_directory / RESEND_CONTRACT["versionsDirectoryName"]).iterdir()
+    assert sorted(path.name for path in version_folder.iterdir()) == sorted(RESEND_CONTRACT["versionedFileNames"])

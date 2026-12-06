@@ -1,4 +1,4 @@
-"""NAS 세션 명령: 목록, 받기, 진행 이벤트 따라 읽기, 이슈 대체 생성(에이전트 PAT)"""
+"""NAS 세션 명령: 목록(재전송 판 표시), 받기(최신 기본, 이전 판 선택), 진행 이벤트 따라 읽기, 이슈 대체 생성(에이전트 PAT)"""
 from __future__ import annotations
 
 import json
@@ -13,8 +13,9 @@ from pathlib import Path
 from nas_access import NAS_DATA_ROOT, SshCredential, copy_from_nas, run_remote, stream_remote
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-# 이슈 제목·본문은 서버 코드와 같은 원본 사용
+# 이슈 제목·본문, 재전송 판 폴더 규칙은 서버 코드와 같은 원본 사용
 sys.path.insert(0, str(REPOSITORY_ROOT / "server" / "field_feedback"))
+from app.bundle_versions import VERSION_FOLDER_PATTERN, VERSIONED_FILE_NAMES, VERSIONS_DIRECTORY_NAME  # noqa: E402
 from app.issue_reporter import build_issue_for_session_directory  # noqa: E402
 
 SESSION_ID_PATTERN = re.compile(r"^[0-9a-f]{16}$")
@@ -24,11 +25,22 @@ GITHUB_OWNER, GITHUB_REPOSITORY = "Cassiiopeia", "ballpen-shot"
 ISSUE_LABEL = "현장 피드백"
 PROJECTOPS_CLI = Path.home() / ".projectops" / "bin" / "projectops_cli.py"
 
-# NAS 쪽 목록 스크립트: 세션마다 경로·묶음 도착·이슈·이벤트 수·마지막 이벤트·영상 크기 > JSON 한 줄
+# NAS 쪽 목록 스크립트: 세션마다 경로·묶음 도착·이슈·이벤트 수·마지막 이벤트·영상 크기·재전송 판 > JSON 한 줄
+# 인자: 데이터 루트, 일수, 이전 판 폴더 이름(versions), 이전 판 폴더 이름 형식 (서버 app/bundle_versions.py 와 같은 값을 넘김)
 _REMOTE_LIST_SCRIPT = r"""
-import json, os, sys, datetime
-root, days = sys.argv[1], int(sys.argv[2])
+import json, os, re, sys, datetime
+root, days, versions_name, version_pattern = sys.argv[1], int(sys.argv[2]), sys.argv[3], re.compile(sys.argv[4])
 cutoff = (datetime.date.today() - datetime.timedelta(days=days)).strftime('%Y%m%d')
+def memo_of(note_path):
+    try:
+        return str(json.load(open(note_path)).get('memo') or '')[:40]
+    except Exception:
+        return ''
+def received_label(received_at):
+    try:
+        return datetime.datetime.fromisoformat(received_at).strftime('%Y%m%d-%H%M%S')
+    except Exception:
+        return None
 rows = []
 for day in sorted(os.listdir(root)) if os.path.isdir(root) else []:
     if not (day.isdigit() and len(day) == 8 and day >= cutoff):
@@ -48,26 +60,55 @@ for day in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         except Exception:
             last_type = '?'
         video = os.path.join(path, 'video.mp4')
+        versions_path = os.path.join(path, versions_name)
+        previous = []
+        for folder in os.listdir(versions_path) if os.path.isdir(versions_path) else []:
+            matched = version_pattern.match(folder)
+            if matched:
+                previous.append({'version': int(matched.group(1)), 'receivedAt': matched.group(2),
+                                 'memo': memo_of(os.path.join(versions_path, folder, 'note.json'))})
+        previous.sort(key=lambda version: version['version'])
+        has_bundle = bool(session.get('bundleReceivedAt'))
         rows.append({'path': day + '/' + name, 'sessionId': name[-16:], 'mode': session.get('mode'),
-                     'bundle': bool(session.get('bundleReceivedAt')), 'issue': issue.get('issueUrl'),
+                     'bundle': has_bundle, 'issue': issue.get('issueUrl'),
                      'events': len(lines), 'lastEvent': last_type,
-                     'videoMb': round(os.path.getsize(video) / 1048576, 1) if os.path.exists(video) else None})
+                     'videoMb': round(os.path.getsize(video) / 1048576, 1) if os.path.exists(video) else None,
+                     'latestVersion': (previous[-1]['version'] if previous else 0) + 1 if has_bundle else None,
+                     'latestReceivedAt': received_label(session.get('bundleReceivedAt')),
+                     'latestMemo': memo_of(os.path.join(path, 'note.json')),
+                     'previousVersions': previous})
 print(json.dumps(rows))
 """
 
 
 def list_sessions(credential: SshCredential, days: int) -> list[dict]:
-    output = run_remote(credential, f"python3 -c {shlex.quote(_REMOTE_LIST_SCRIPT)} {shlex.quote(NAS_DATA_ROOT)} {days}")
+    output = run_remote(
+        credential,
+        f"python3 -c {shlex.quote(_REMOTE_LIST_SCRIPT)} {shlex.quote(NAS_DATA_ROOT)} {days} "
+        f"{shlex.quote(VERSIONS_DIRECTORY_NAME)} {shlex.quote(VERSION_FOLDER_PATTERN.pattern)}",
+    )
     return json.loads(output or "[]")
 
 
 def print_session_table(sessions: list[dict]) -> None:
-    print(f"{'경로':<48} {'방식':<8} {'묶음':<4} {'이벤트':>6} {'마지막':<10} {'영상MB':>7}  이슈")
+    print(f"{'경로':<48} {'방식':<8} {'묶음':<4} {'판':>3} {'이벤트':>6} {'마지막':<10} {'영상MB':>7}  이슈")
     for row in sessions:
+        latest_version = f"v{row['latestVersion']}" if row.get("latestVersion") else "-"
         print(
-            f"{row['path']:<48} {str(row['mode']):<8} {'O' if row['bundle'] else '-':<4} {row['events']:>6} "
+            f"{row['path']:<48} {str(row['mode']):<8} {'O' if row['bundle'] else '-':<4} {latest_version:>3} {row['events']:>6} "
             f"{str(row['lastEvent']):<10} {'-' if row['videoMb'] is None else row['videoMb']:>7}  {row['issue'] or '-'}"
         )
+        for line in format_version_lines(row):
+            print(line)
+
+
+def format_version_lines(row: dict) -> list[str]:
+    """재전송된 세션만: 판마다 한 줄 (번호, 받은 시각, 메모 앞부분), 마지막이 최신"""
+    if not row.get("previousVersions"):
+        return []
+    lines = [f"    v{version['version']}  {version['receivedAt']}  {version['memo']}" for version in row["previousVersions"]]
+    lines.append(f"    v{row['latestVersion']}  {row.get('latestReceivedAt') or '-'}  {row.get('latestMemo', '')}  (최신)")
+    return lines
 
 
 def resolve_session_path(credential: SshCredential, session_id: str) -> str:
@@ -80,16 +121,81 @@ def resolve_session_path(credential: SshCredential, session_id: str) -> str:
     return output[0]
 
 
-def fetch_session(credential: SshCredential, session_id: str, destination_root: Path, is_video_included: bool) -> Path:
-    """세션 파일 받기 > 로컬 폴더 (있는 파일만)"""
+def parse_archived_version_folders(folder_names: list[str]) -> dict[int, str]:
+    """versions/ 안 폴더 이름 목록 > {판 번호: 폴더 이름} (이름 형식 밖은 무시)"""
+    archived: dict[int, str] = {}
+    for folder_name in folder_names:
+        matched = VERSION_FOLDER_PATTERN.fullmatch(folder_name)
+        if matched:
+            archived[int(matched.group(1))] = folder_name
+    return archived
+
+
+def select_archived_versions_to_fetch(
+    archived_folders: dict[int, str], requested_version: int | None, is_every_version_included: bool
+) -> list[int]:
+    """받을 이전 판 번호: 전부 / 지정한 1개 / 없음 (최신 판은 세션 루트라 항상 받음, 없는 판 번호는 종료)"""
+    latest_version = max(archived_folders, default=0) + 1
+    if is_every_version_included:
+        return sorted(archived_folders)
+    if requested_version is None or requested_version == latest_version:
+        return []
+    if requested_version not in archived_folders:
+        raise SystemExit(f"version not found: v{requested_version} (available: v1..v{latest_version})")
+    return [requested_version]
+
+
+def fetch_session(
+    credential: SshCredential,
+    session_id: str,
+    destination_root: Path,
+    is_video_included: bool,
+    requested_version: int | None = None,
+    is_every_version_included: bool = False,
+) -> Path:
+    """세션 파일 받기 > 로컬 폴더 (있는 파일만): 루트 = 최신 판, 이전 판은 지정했을 때만 versions/<폴더>/ 로"""
     relative_path = resolve_session_path(credential, session_id)
     remote_directory = f"{NAS_DATA_ROOT}/{relative_path}"
     existing = run_remote(credential, f"ls {shlex.quote(remote_directory)}").split()
+    archived_folders = _list_archived_version_folders(credential, remote_directory, existing)
+    versions_to_fetch = select_archived_versions_to_fetch(archived_folders, requested_version, is_every_version_included)
     wanted = [name for name in (*SMALL_SESSION_FILES, "video.mp4") if name in existing and (is_video_included or name != "video.mp4")]
     local_directory = destination_root / relative_path.replace("/", "_")
     copy_from_nas(credential, [f"{remote_directory}/{name}" for name in wanted], local_directory)
+    for version_number in versions_to_fetch:
+        _fetch_archived_version(credential, remote_directory, archived_folders[version_number], local_directory)
     (local_directory / ".nas_path").write_text(relative_path, encoding="utf-8")
+    _print_version_summary(archived_folders, versions_to_fetch)
     return local_directory
+
+
+def _list_archived_version_folders(credential: SshCredential, remote_directory: str, existing_names: list[str]) -> dict[int, str]:
+    if VERSIONS_DIRECTORY_NAME not in existing_names:
+        return {}
+    versions_directory = shlex.quote(f"{remote_directory}/{VERSIONS_DIRECTORY_NAME}")
+    return parse_archived_version_folders(run_remote(credential, f"ls {versions_directory}").split())
+
+
+def _fetch_archived_version(credential: SshCredential, remote_directory: str, folder_name: str, local_directory: Path) -> None:
+    remote_version_directory = f"{remote_directory}/{VERSIONS_DIRECTORY_NAME}/{folder_name}"
+    existing = run_remote(credential, f"ls {shlex.quote(remote_version_directory)}").split()
+    copy_from_nas(
+        credential,
+        [f"{remote_version_directory}/{name}" for name in VERSIONED_FILE_NAMES if name in existing],
+        local_directory / VERSIONS_DIRECTORY_NAME / folder_name,
+    )
+
+
+def _print_version_summary(archived_folders: dict[int, str], fetched_versions: list[int]) -> None:
+    """재전송된 세션이면 판 구성을 알림 (표준 오류, 표준 출력은 받은 경로만 유지)"""
+    if not archived_folders:
+        return
+    latest_version = max(archived_folders) + 1
+    previous = ", ".join(f"v{number}{'*' if number in fetched_versions else ''}" for number in sorted(archived_folders))
+    print(
+        f"versions: latest v{latest_version} (session root), previous {previous} (* fetched; use --version N or --all-versions)",
+        file=sys.stderr,
+    )
 
 
 def _describe_event(event: dict) -> str:

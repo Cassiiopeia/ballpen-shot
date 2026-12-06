@@ -30,14 +30,17 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="ballpen-shot field feedback tool")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    list_command = commands.add_parser("list", help="NAS 세션 목록")
+    list_command = commands.add_parser("list", help="NAS 세션 목록 (재전송된 세션은 판별 한 줄씩 함께 표시)")
     list_command.add_argument("--days", type=int, default=DEFAULT_LIST_DAYS)
     list_command.add_argument("--json", action="store_true", help="JSON 출력")
 
-    fetch_command = commands.add_parser("fetch", help="세션 파일 받기")
+    fetch_command = commands.add_parser("fetch", help="세션 파일 받기 (기본: 최신 판, 재전송된 세션의 이전 판은 선택)")
     fetch_command.add_argument("session_id")
     fetch_command.add_argument("--dest", type=Path, default=DEFAULT_FETCH_ROOT)
     fetch_command.add_argument("--without-video", action="store_true")
+    version_selection = fetch_command.add_mutually_exclusive_group()
+    version_selection.add_argument("--version", type=int, help="이전 판 번호 1개도 받기 (versions/ 아래, list 의 v1, v2 ...)")
+    version_selection.add_argument("--all-versions", action="store_true", help="이전 판 전부 받기")
 
     tail_command = commands.add_parser("tail", help="진행 이벤트 보기")
     tail_command.add_argument("session_id")
@@ -79,7 +82,9 @@ def main() -> None:
         sessions = list_sessions(credential, arguments.days)
         print(json.dumps(sessions, ensure_ascii=False, indent=1)) if arguments.json else print_session_table(sessions)
     elif arguments.command == "fetch":
-        print(fetch_session(credential, arguments.session_id, arguments.dest, not arguments.without_video))
+        print(fetch_session(
+            credential, arguments.session_id, arguments.dest, not arguments.without_video, arguments.version, arguments.all_versions
+        ))
     elif arguments.command == "tail":
         tail_events(credential, arguments.session_id, arguments.follow)
     elif arguments.command == "create-issues":

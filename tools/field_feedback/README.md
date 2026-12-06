@@ -16,10 +16,12 @@ NAS 에 올라온 현장 피드백 세션을 보고, 받고, PC 에서 같은 �
 ```bash
 T=tools/field_feedback/field_feedback.py
 
-python3 $T list [--days 7] [--json]          # 세션 목록: 경로, 방식, 묶음 도착, 이벤트 수, 마지막 이벤트, 영상 크기, 이슈
+python3 $T list [--days 7] [--json]          # 세션 목록: 경로, 방식, 묶음 도착, 판(v1, v2 ...), 이벤트 수, 마지막 이벤트, 영상 크기, 이슈
+                                              # 재전송된 세션은 판마다 한 줄 더 (번호, 받은 시각, 메모 앞부분, 마지막이 최신)
 python3 $T tail <세션id> [--follow]           # 진행 이벤트 보기 (--follow: 분석 중 세션을 Ctrl-C 까지 따라 읽기)
-python3 $T fetch <세션id> [--dest DIR] [--without-video]
-                                              # 세션 파일 받기 > /tmp/ballpen_field_feedback/<날짜>_<시각>_<기기>_<id>/
+python3 $T fetch <세션id> [--dest DIR] [--without-video] [--version N | --all-versions]
+                                              # 세션 파일 받기 > /tmp/ballpen_field_feedback/<날짜>_<시각>_<기기>_<id>/ (루트 = 최신 판)
+                                              # 재전송된 세션의 이전 판은 --version N(1개) / --all-versions 일 때 <받은 폴더>/versions/v<N>_<시각>/ 에 debug.json·note.json
 python3 $T reanalyze <받은 폴더> [--commit SHA] [--threads N]
                                               # 세션의 app.commit·mode 그대로 PC AOT 하네스 재분석 > pc_result.json + 비교표
 python3 $T compare <받은 폴더>                 # debug.json <-> pc_result.json 비교표만

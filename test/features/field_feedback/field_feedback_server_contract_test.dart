@@ -1,9 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_session.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_draft_notifier.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_live_sender.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_outbox_delivery.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_feedback_providers.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_server.dart';
+import 'package:ballpen_shot/features/field_feedback/data/http_field_feedback_server.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/table_test_runner.dart';
@@ -117,6 +125,101 @@ void main() {
       expect(
         await _rejectionOf(server.postEvents('session1', eventsOf(lineLimit))),
         isNull,
+      );
+    },
+    '앱 묶음 업로드: JSON 파트 파일 이름 = 서버가 재전송마다 보존하는 파일(계약), 서버 계약 응답(bundle_version 포함)을 읽음':
+        () async {
+          // 계약 키 전부를 담은 응답 (값은 시험용)
+          final Map<String, Object?> contractResponse = <String, Object?>{
+            'issue_url': 'https://example.invalid/issues/1',
+            'issue_status': 'exists',
+            'session_path': '20261206/020924_test_0123456789abcdef',
+            'bundle_version': 2,
+          };
+          expect(
+            contractResponse.keys.toSet(),
+            _contract.bundleResponseKeys.toSet(),
+          );
+          final Directory workDirectory = Directory.systemTemp.createTempSync(
+            'field_feedback_resend_',
+          );
+          final HttpServer localServer = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          final List<String> sentJsonPartFileNames = <String>[];
+          localServer.listen((HttpRequest request) async {
+            final String body = utf8.decode(
+              await request.expand((List<int> chunk) => chunk).toList(),
+              allowMalformed: true,
+            );
+            sentJsonPartFileNames.addAll(
+              RegExp(
+                r'name="(?:debug|note)"; filename="([^"]+)"',
+              ).allMatches(body).map((Match match) => match.group(1)!),
+            );
+            request.response
+              ..statusCode = 200
+              ..headers.contentType = ContentType.json
+              ..write(jsonEncode(contractResponse));
+            await request.response.close();
+          });
+          try {
+            final File videoFile = File('${workDirectory.path}/swing.mp4')
+              ..writeAsBytesSync(<int>[0, 0, 0, 24, 102, 116, 121, 112]);
+            final FieldFeedbackBundleReceipt receipt =
+                await HttpFieldFeedbackServer(
+                  baseUrl: 'http://127.0.0.1:${localServer.port}/',
+                  token: 'test-token',
+                ).uploadBundle('0123456789abcdef', (
+                  videoPath: videoFile.path,
+                  debugJsonBytes: utf8.encode('{"totalMs":1}'),
+                  noteJsonBytes: utf8.encode('{"memo":"다시 보냄"}'),
+                ), onProgress: (double sentFraction) {});
+            expect(sentJsonPartFileNames, _contract.versionedFileNames);
+            expect(receipt.issueUrl, 'https://example.invalid/issues/1');
+            expect(receipt.issueStatus, 'exists');
+          } finally {
+            await localServer.close(force: true);
+            workDirectory.deleteSync(recursive: true);
+          }
+        },
+    '같은 영상을 다른 메모로 다시 보내면 새 서버 세션 없이 같은 세션에 묶음 2번 (이전 판 보존은 서버 몫)': () async {
+      final FakeFieldFeedbackServer server = FakeFieldFeedbackServer();
+      final FieldFeedbackLiveSender sender = FieldFeedbackLiveSender(
+        recorder: FieldDebugRecorder(),
+        server: server,
+        outboxStore: MemoryFieldFeedbackOutboxStore(),
+        metaReader: FakeFieldFeedbackMetaReader(),
+      );
+      final ProviderContainer container = ProviderContainer(
+        overrides: [
+          fieldFeedbackServicesProvider.overrideWithValue((
+            sender: sender,
+            server: server,
+          )),
+        ],
+      );
+      addTearDown(container.dispose);
+      final FieldFeedbackDraftNotifier draft = container.read(
+        fieldFeedbackDraftProvider.notifier,
+      );
+      for (final String memo in <String>['곡선이 삐뚤빼뚤', '내리꽂는 공이 안 잡힘']) {
+        // 보낸 초안은 시트를 다시 열면 새로 시작 (같은 영상)
+        draft
+          ..openFor('/videos/swing.mp4')
+          ..updateMemo(memo);
+        await draft.send(modeName: 'fast', editorResult: null);
+        expect(
+          container.read(fieldFeedbackDraftProvider).status,
+          FieldFeedbackSendStatus.sent,
+        );
+      }
+      expect(server.createdSessions, hasLength(1));
+      expect(server.bundleSessionIds, <String>['session1', 'session1']);
+      expect(
+        server.receivedNotes.map((Map<String, Object?> note) => note['memo']),
+        <Object?>['곡선이 삐뚤빼뚤', '내리꽂는 공이 안 잡힘'],
       );
     },
   });
