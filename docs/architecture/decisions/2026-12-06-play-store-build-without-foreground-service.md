@@ -1,8 +1,8 @@
 # 결정 기록: Play 스토어 빌드에서 앱 밖 분석 포그라운드 서비스를 뺀다 (#269)
 
 - 날짜: 2026-12-06
-- 상태: 채택 (시연 영상 준비 전까지)
-- 관련: #152 (앱 밖 분석), #269
+- 상태: 종료 (#278에서 Play 스토어 빌드에 포그라운드 서비스 복원)
+- 관련: #152 (앱 밖 분석), #269, #278
 
 ## 배경
 
@@ -19,8 +19,14 @@
    - 남는 점: 긴 분석 때 알림 권한 시트·설정 "분석 완료 알림" 줄은 Play 빌드에도 보임 (후속 판단)
 5. iOS, Firebase APK 는 그대로
 
-## 다시 넣는 절차
+## 다시 넣는 절차 (#278에서 1~3 완료)
 
 1. `build.gradle.kts` 의 `isPlayStoreBundleBuild` 선언과 `sourceSets` 덧씌움 블록 삭제
 2. `android/app/src/playStoreBundle/` 폴더 삭제 (`isDeclared` 가드는 그대로 둬도 됨)
 3. Play Console 앱 콘텐츠 > 포그라운드 서비스 권한 선언 + 시연 영상 제출
+
+## 복원 결과 (#278)
+
+- 시연 영상 준비 > 위 절차 1~3 적용, 모든 Android 빌드(AAB, APK)가 같은 매니페스트로 앱 밖 분석
+- `isDeclared` 가드 유지: 다시 뺄 일이 생기면 덧씌움 매니페스트만 되살리면 런타임은 그대로 앱 안 분석으로 진행
+- 다시 빼야 하면 #269 커밋(326f0cb)의 `build.gradle.kts` 판정·`sourceSets` 블록과 `src/playStoreBundle/AndroidManifest.xml` 을 되살림

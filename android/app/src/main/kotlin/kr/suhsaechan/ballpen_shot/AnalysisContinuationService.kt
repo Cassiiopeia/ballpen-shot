@@ -114,7 +114,7 @@ class AnalysisContinuationService : Service() {
         private var isStartPending = false
         private var shouldStopAfterStart = false
 
-        /** 이 빌드 매니페스트에 서비스가 있는지 (Play 스토어 빌드는 없음, 판정 원본 build.gradle.kts isPlayStoreBundleBuild) */
+        /** 이 빌드 매니페스트에 서비스가 있는지 (지금은 모든 빌드에 있음, 덧씌움 매니페스트로 빼는 빌드 대비 가드) */
         fun isDeclared(context: Context): Boolean {
             val component = ComponentName(context, AnalysisContinuationService::class.java)
             return try {

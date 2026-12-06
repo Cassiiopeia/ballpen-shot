@@ -14,9 +14,6 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-// Play 스토어 빌드 판정 원본 (#269): AAB 작업(flutter build appbundle > bundleRelease) = Play, APK(Firebase 테스트·배포) = 아님
-val isPlayStoreBundleBuild = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
-
 
 android {
 
@@ -60,11 +57,6 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
         }
-    }
-
-    // Play 스토어 빌드만 앱 밖 분석 포그라운드 서비스 제외 (#269, 다시 넣기: 이 블록과 src/playStoreBundle 삭제)
-    if (isPlayStoreBundleBuild) {
-        sourceSets.getByName("release").manifest.srcFile("src/playStoreBundle/AndroidManifest.xml")
     }
 }
 
