@@ -18,7 +18,7 @@ abstract final class BsSizes {
   // 편집 옵션 시트: 높이는 내용만큼, 최대 높이(넘으면 스크롤), 화면 높이 대비 최대 비율
   static const double editorPanelMaxHeight = 188;
   static const double optionSheetMaxScreenFraction = 0.35;
-  // 편집 영상 위 얇은 스크럽 줄 높이, 가장자리 그늘이 투명으로 사라지는 구간
+  // 편집 영상 위 얇은 스크럽 줄 높이, 아래 가장자리 그늘이 투명으로 사라지는 구간
   static const double scrubStripHeight = 44;
   static const double videoEdgeShadeFadeHeight = 28;
   // 아래 탭 줄 높이

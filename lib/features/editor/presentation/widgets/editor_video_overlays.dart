@@ -27,8 +27,8 @@ Widget buildEditorChromeFade({required bool isVisible, required Widget child}) {
   );
 }
 
-/// 영상 위 가장자리 겹침 (판 없이 그늘 위에 아이콘·글자만, 공·선이 있는 가운데는 비움)
-/// 위: 그늘 > 위 줄 > 분석 표시·상태 알림 / 아래: 알림 > 그늘 + 타임라인 > 옵션 시트 > 도크
+/// 영상 위 가장자리 겹침 (판 없이 아이콘·글자만, 공·선이 있는 가운데는 비움)
+/// 위: 위 줄(그늘 없음, 버튼마다 반투명 바탕) > 분석 표시·상태 알림 / 아래: 알림 > 그늘 + 타임라인 > 옵션 시트 > 도크
 /// 영상을 가리는 위 줄만 자동 숨김(아래 타임라인·옵션 시트·도크는 항상), 몰입 보기에서는 전부 숨김
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
@@ -81,7 +81,7 @@ class EditorVideoOverlays extends StatelessWidget {
     );
   }
 
-  /// 위 가장자리: 그늘(누르기 통과) 위 위 줄(자동 숨김) > 분석 표시·상태 알림(항상)
+  /// 위 가장자리: 위 줄(자동 숨김) > 분석 표시·상태 알림(항상)
   Widget _buildTopEdge(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -89,27 +89,22 @@ class EditorVideoOverlays extends StatelessWidget {
       children: <Widget>[
         buildEditorChromeFade(
           isVisible: chromeVisibility.isChromeVisible,
-          child: Stack(
-            children: <Widget>[
-              Positioned.fill(child: _buildEdgeShade(BsGradients.videoTopEdge)),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  BsSpacing.screenEdge,
-                  MediaQuery.paddingOf(context).top + BsSpacing.sm,
-                  BsSpacing.screenEdge,
-                  BsSizes.videoEdgeShadeFadeHeight,
-                ),
-                child: EditorTopBar(
-                  onClosePressed: onClosePressed,
-                  canvasZoom: canvasZoom,
-                  onResetZoomPressed: onResetZoomPressed,
-                  onDonePressed: onDonePressed,
-                  onExportPressed: onExportPressed,
-                  isSavingShot: isSavingShot,
-                  testBuildAction: testBuildAction,
-                ),
-              ),
-            ],
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              BsSpacing.screenEdge,
+              MediaQuery.paddingOf(context).top + BsSpacing.sm,
+              BsSpacing.screenEdge,
+              BsSpacing.sm,
+            ),
+            child: EditorTopBar(
+              onClosePressed: onClosePressed,
+              canvasZoom: canvasZoom,
+              onResetZoomPressed: onResetZoomPressed,
+              onDonePressed: onDonePressed,
+              onExportPressed: onExportPressed,
+              isSavingShot: isSavingShot,
+              testBuildAction: testBuildAction,
+            ),
           ),
         ),
         Padding(
@@ -151,9 +146,7 @@ class EditorVideoOverlays extends StatelessWidget {
         ),
         Stack(
           children: <Widget>[
-            Positioned.fill(
-              child: _buildEdgeShade(BsGradients.videoBottomEdge),
-            ),
+            Positioned.fill(child: _buildBottomEdgeShade()),
             Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,10 +173,8 @@ class EditorVideoOverlays extends StatelessWidget {
     );
   }
 
-  /// 가장자리 그늘 (누르기 통과): 그늘 높이에서 흐림 구간(videoEdgeShadeFadeHeight)만 투명으로 사라지고 나머지는 진하게
-  Widget _buildEdgeShade(
-    LinearGradient Function({required double fadeFraction}) toGradient,
-  ) {
+  /// 아래 가장자리 그늘 (누르기 통과): 그늘 높이에서 흐림 구간(videoEdgeShadeFadeHeight)만 투명으로 사라지고 나머지는 진하게
+  Widget _buildBottomEdgeShade() {
     return IgnorePointer(
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
@@ -193,7 +184,7 @@ class EditorVideoOverlays extends StatelessWidget {
                     .clamp(0, 1);
           return DecoratedBox(
             decoration: BoxDecoration(
-              gradient: toGradient(fadeFraction: fadeFraction),
+              gradient: BsGradients.videoBottomEdge(fadeFraction: fadeFraction),
             ),
           );
         },
