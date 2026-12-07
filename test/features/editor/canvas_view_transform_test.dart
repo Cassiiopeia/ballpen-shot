@@ -77,6 +77,36 @@ void main() {
         const Offset(0, 1),
       );
     },
+    '착지 손잡이(#312): 영상 밖·아래 판 뒤 착지만 보이는 영역 안으로, 다른 점과 보이는 착지는 그대로': () {
+      const List<TrajectoryPoint> points = <TrajectoryPoint>[
+        TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.5)),
+        TrajectoryPoint(time: Duration(seconds: 1), position: Offset(1.3, 1.4)),
+      ];
+      List<TrajectoryPoint> toHandlePoints(double visibleBottom) =>
+          _buildTransform().toHandlePoints(
+            points,
+            landingIndex: 1,
+            visibleBottom: visibleBottom,
+            edgeMarginPixels: 20,
+          );
+      // 뷰포트 200x400, 판 위 가장자리 300 > 착지 (180, 280)
+      final Offset landing = toHandlePoints(300).last.position;
+      expect(landing.dx, closeTo(0.9, 1e-9));
+      expect(landing.dy, closeTo(0.7, 1e-9));
+      expect(toHandlePoints(300).first, points.first);
+      const List<TrajectoryPoint> visiblePoints = <TrajectoryPoint>[
+        TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.5)),
+      ];
+      expect(
+        _buildTransform().toHandlePoints(
+          visiblePoints,
+          landingIndex: 0,
+          visibleBottom: 300,
+          edgeMarginPixels: 20,
+        ),
+        same(visiblePoints),
+      );
+    },
     '손잡이 판정 반경은 확대해도 화면 거리 기준': () {
       const List<TrajectoryPoint> points = <TrajectoryPoint>[
         TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.5)),

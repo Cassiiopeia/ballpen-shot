@@ -68,18 +68,16 @@ class BallFlight {
   bool get isExtrapolatedLandingReached =>
       extrapolatedTail?.isLandingReached ?? false;
 
-  /// 끌어 옮길 수 있는 외삽 착지 점 번호 (착지까지 닿은 꼬리의 마지막 점, 없으면 null)
-  int? get extrapolatedLandingIndex =>
-      isExtrapolatedLandingReached &&
-          points.isNotEmpty &&
-          extrapolatedTail!.isExtrapolated(points.last.time)
-      ? points.length - 1
-      : null;
+  /// 끌어 옮길 수 있는 착지 점 번호: 선 끝 점 (점 2개 이상인 타구 전부, 없으면 null)
+  int? get landingIndex => points.length >= 2 ? points.length - 1 : null;
+
+  /// 편집에서 착지를 옮긴 타구 (옮기기 전 착지 힌트 대상)
+  bool get isLandingMoved => extrapolatedTail?.isLandingMoved ?? false;
 
   /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지 점만, 나머지 꼬리는 착지 끌기로만 바뀜)
   bool hasPointHandle(int pointIndex) =>
       !(extrapolatedTail?.isExtrapolated(points[pointIndex].time) ?? false) ||
-      pointIndex == extrapolatedLandingIndex;
+      pointIndex == landingIndex;
 
   /// 가상 구간 안쪽·외삽 꼬리 점을 뺀 관측 점 (정확도 지표용)
   List<TrajectoryPoint> get observedPoints =>
@@ -104,14 +102,15 @@ class BallFlight {
     isSmoothFollowing: isObservedTrack,
   );
 
-  /// 끝을 착지로 볼 수 있는지 (착지 효과 대상, 직접 찍은 끝은 착지로 봄)
+  /// 끝을 착지로 볼 수 있는지 (착지 효과 대상, 직접 찍은 끝·편집에서 옮긴 착지는 착지로 봄)
   /// 아닌 경우 2가지: 착지까지 못 닿고 자른 외삽 꼬리, 끝이 가상 구간(관측 없이 옅게 이은 끝)
   bool get isLandingEnd =>
-      (extrapolatedTail?.isLandingReached ?? true) &&
-      !TrajectoryVirtualSegments.isEndVirtual(
-        curve: curve,
-        virtualSpans: virtualSpans,
-      );
+      isLandingMoved ||
+      ((extrapolatedTail?.isLandingReached ?? true) &&
+          !TrajectoryVirtualSegments.isEndVirtual(
+            curve: curve,
+            virtualSpans: virtualSpans,
+          ));
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
   Duration? get markerTime =>

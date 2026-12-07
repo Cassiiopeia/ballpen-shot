@@ -29,6 +29,7 @@ class EditorVideoCanvas extends ConsumerStatefulWidget {
     required this.video,
     required this.videoAspectRatio,
     required this.canvasZoom,
+    required this.bottomPanelTop,
     this.shouldInterceptTap,
     this.onEmptySpaceTapped,
   });
@@ -37,6 +38,8 @@ class EditorVideoCanvas extends ConsumerStatefulWidget {
   final Widget video;
   final double videoAspectRatio;
   final ValueNotifier<CanvasZoom> canvasZoom;
+  // 아래 유리 판 위 가장자리 y (영상 캔버스 기준, 착지 손잡이를 판 위로 당김)
+  final ValueListenable<double> bottomPanelTop;
   // 제스처 층으로 그대로 전달 (EditorCanvasGestureLayer 참고)
   final bool Function()? shouldInterceptTap;
   final bool Function(Offset viewportPosition)? onEmptySpaceTapped;
@@ -87,6 +90,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                   playback: widget.playback,
                   canvasZoom: widget.canvasZoom,
                   isPointDragging: _isPointDragging,
+                  bottomPanelTop: widget.bottomPanelTop,
                   shouldInterceptTap: widget.shouldInterceptTap,
                   onEmptySpaceTapped: widget.onEmptySpaceTapped,
                 ),
@@ -167,6 +171,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
               canvasZoom: widget.canvasZoom,
               isPointDragging: _isPointDragging,
               position: widget.playback.position,
+              bottomPanelTop: widget.bottomPanelTop,
             ),
           ),
         ],

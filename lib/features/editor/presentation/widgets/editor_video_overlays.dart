@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_tr
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_size_reporter.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
@@ -32,6 +33,7 @@ Widget buildEditorChromeFade({required bool isVisible, required Widget child}) {
 /// 영상 위 가장자리 겹침 (판 없이 아이콘·글자만, 공·선이 있는 가운데는 비움)
 /// 위: 위 줄(그늘 없음, 버튼마다 반투명 바탕) > 분석 표시·상태 알림 / 아래: 알림 > 유리 판(타임라인 > 옵션 시트 > 도크)
 /// 영상을 가리는 위 줄만 자동 숨김(아래 타임라인·옵션 시트·도크는 항상), 몰입 보기에서는 전부 숨김
+/// 유리 판 위 가장자리 y(화면 기준)를 바뀔 때마다 알림 (판 뒤에 숨는 착지 손잡이를 위로 당기는 데 씀)
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
     super.key,
@@ -40,6 +42,7 @@ class EditorVideoOverlays extends StatelessWidget {
     required this.canvasZoom,
     required this.onResetZoomPressed,
     required this.onClosePressed,
+    required this.onBottomPanelTopChanged,
     this.onDonePressed,
     this.onExportPressed,
     this.isSavingShot = false,
@@ -51,6 +54,8 @@ class EditorVideoOverlays extends StatelessWidget {
   final ValueNotifier<CanvasZoom> canvasZoom;
   final VoidCallback onResetZoomPressed;
   final VoidCallback onClosePressed;
+  // 유리 판 위 가장자리 y (화면 기준)
+  final ValueChanged<double> onBottomPanelTopChanged;
   final VoidCallback? onDonePressed;
   final VoidCallback? onExportPressed;
   final bool isSavingShot;
@@ -58,6 +63,13 @@ class EditorVideoOverlays extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          _buildEdges(context, constraints.maxHeight),
+    );
+  }
+
+  Widget _buildEdges(BuildContext context, double stageHeight) {
     final bool isImmersive = chromeVisibility.isImmersive;
     return Stack(
       children: <Widget>[
@@ -76,7 +88,7 @@ class EditorVideoOverlays extends StatelessWidget {
           bottom: 0,
           child: buildEditorChromeFade(
             isVisible: !isImmersive,
-            child: _buildBottomEdge(context),
+            child: _buildBottomEdge(context, stageHeight),
           ),
         ),
       ],
@@ -129,7 +141,7 @@ class EditorVideoOverlays extends StatelessWidget {
   }
 
   /// 아래 가장자리: 알림(항상) > 유리 판[타임라인(항상) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)]
-  Widget _buildBottomEdge(BuildContext context) {
+  Widget _buildBottomEdge(BuildContext context, double stageHeight) {
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -147,29 +159,40 @@ class EditorVideoOverlays extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(top: BsSizes.editorBottomPanelTopGap),
-          child: BsGlassPanel(
-            canUseBlur: !_isLowMemoryDevice(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: BsSpacing.sm),
-                  child: EditorTimelineBar(playback: playback),
-                ),
-                EditorOptionSheet(
-                  playback: playback,
-                  canSaveDefaultStyle: onDonePressed != null,
-                ),
-                Padding(
-                  padding: EdgeInsets.only(bottom: bottomInset),
-                  child: const EditorDock(),
-                ),
-              ],
-            ),
+          child: EditorSizeReporter(
+            // 화면 높이가 바뀌면 새로 재어 알림
+            key: ValueKey<double>(stageHeight),
+            onSizeChanged: (Size panelSize) =>
+                onBottomPanelTopChanged(stageHeight - panelSize.height),
+            child: _buildBottomPanel(bottomInset),
           ),
         ),
       ],
+    );
+  }
+
+  /// 유리 판: 타임라인(항상) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)
+  Widget _buildBottomPanel(double bottomInset) {
+    return BsGlassPanel(
+      canUseBlur: !_isLowMemoryDevice(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.only(top: BsSpacing.sm),
+            child: EditorTimelineBar(playback: playback),
+          ),
+          EditorOptionSheet(
+            playback: playback,
+            canSaveDefaultStyle: onDonePressed != null,
+          ),
+          Padding(
+            padding: EdgeInsets.only(bottom: bottomInset),
+            child: const EditorDock(),
+          ),
+        ],
+      ),
     );
   }
 

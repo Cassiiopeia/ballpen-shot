@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auto_track/application/auto_track_notifier.dart';
 import '../../trajectory/domain/ball_flight.dart';
-import '../../trajectory/domain/trajectory_extrapolated_tail.dart';
 import '../../trajectory/domain/trajectory_landing_bend.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
@@ -20,7 +19,7 @@ final editorProvider =
       EditorNotifier.new,
     );
 
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제, 스타일, 탭 선택, 되돌리기
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·착지 옮기기, 스타일, 탭 선택, 되돌리기
 class EditorNotifier extends Notifier<EditorState> {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
@@ -32,6 +31,9 @@ class EditorNotifier extends Notifier<EditorState> {
 
   /// 자동 감지 타구의 원래 모습 ("자동 결과로 복원" 기준)
   final AutoFlightBaseline autoBaseline = AutoFlightBaseline();
+
+  // 착지 끌기 시작 때 타구 (끌기 중 매번 이 모습에서 다시 계산, 착지 끌기가 아니면 null)
+  BallFlight? _landingDragBaseFlight;
 
   @override
   EditorState build() {
@@ -160,24 +162,29 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 선택한 타구의 점을 자동 감지 때 모습으로 되돌림 (바뀐 곳이 없으면 그대로)
+  /// 선택한 타구를 자동 감지 때 모습(점·외삽 꼬리)으로 되돌림 (편집에서 붙인 착지 꼬리도 걷어 냄, 점이 그대로면 그대로)
   void restoreSelectedFlightToAuto() {
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight == null) return;
     final BallFlight? original = autoBaseline.originalIfEdited(selectedFlight);
     if (original == null) return;
     _recordUndoSnapshot();
-    _replaceSelectedFlightPoints(
-      original.points,
-      selectedPointIndex: null,
-      replacedTail: original.extrapolatedTail,
+    state = state.copyWith(
+      flights: _flightsWithSelected(original),
+      selectedPointIndex: () => null,
+      canUndo: true,
+      canRedo: false,
     );
   }
 
-  /// 드래그 시작: 되돌리기 기록 1회 + 선택
+  /// 드래그 시작: 되돌리기 기록 1회 + 선택 (착지 점이면 끌기 전 타구 기억)
   void beginPointDrag(int index) {
     if (!_isValidPointIndex(index)) return;
     _recordUndoSnapshot();
+    final BallFlight? selectedFlight = state.selectedFlight;
+    _landingDragBaseFlight = index == selectedFlight?.landingIndex
+        ? selectedFlight
+        : null;
     state = state.copyWith(
       selectedPointIndex: () => index,
       canUndo: true,
@@ -186,8 +193,13 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 드래그 중 위치 갱신: displayTime(없으면 점 시각) 화면 좌표 > 저장 좌표 (되돌리기 기록 없음)
-  /// 외삽 착지 점이면 그 점만이 아니라 꼬리 전체를 휘어 이음 (#249)
-  void movePoint(int index, Offset framePosition, {Duration? displayTime}) {
+  /// 착지 점이면 그 점만이 아니라 꼬리를 휘거나 붙여 이음 (#249, #312), latestLandingTime: 착지 시각 상한(영상 끝)
+  void movePoint(
+    int index,
+    Offset framePosition, {
+    Duration? displayTime,
+    Duration? latestLandingTime,
+  }) {
     if (!_isValidPointIndex(index)) return;
     final nextPoints = List.of(state.points);
     final Duration pointTime = nextPoints[index].time;
@@ -197,11 +209,12 @@ class EditorNotifier extends Notifier<EditorState> {
     );
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight != null &&
-        index == selectedFlight.extrapolatedLandingIndex) {
-      state = state.copyWith(
-        flights: _flightsWithSelected(
-          TrajectoryLandingBend.moveLanding(selectedFlight, storedPosition),
-        ),
+        (_landingDragBaseFlight != null ||
+            index == selectedFlight.landingIndex)) {
+      _moveSelectedLanding(
+        _landingDragBaseFlight ?? selectedFlight,
+        storedPosition,
+        latestLandingTime: latestLandingTime,
       );
       return;
     }
@@ -210,6 +223,47 @@ class EditorNotifier extends Notifier<EditorState> {
       position: storedPosition,
     );
     state = state.copyWith(flights: _flightsWithSelectedPoints(nextPoints));
+  }
+
+  /// 드래그 끝: 착지 끌기 기억 해제
+  void endPointDrag() => _landingDragBaseFlight = null;
+
+  /// 선택한 타구의 착지를 누른 자리로 (빈 곳 탭, 되돌리기 1회) > 점 선택 해제
+  void placeSelectedLanding(
+    Offset framePosition, {
+    required Duration displayTime,
+    Duration? latestLandingTime,
+  }) {
+    final BallFlight? selectedFlight = state.selectedFlight;
+    if (selectedFlight?.landingIndex == null) return;
+    _recordUndoSnapshot();
+    _moveSelectedLanding(
+      selectedFlight!,
+      state.toStoredPosition(framePosition, displayTime),
+      latestLandingTime: latestLandingTime,
+    );
+    state = state.copyWith(
+      selectedPointIndex: () => null,
+      canUndo: true,
+      canRedo: false,
+    );
+  }
+
+  /// 기준 타구의 착지를 저장 좌표로 옮겨 선택한 타구 교체 (점이 붙으면 선택도 새 착지로)
+  void _moveSelectedLanding(
+    BallFlight baseFlight,
+    Offset storedLanding, {
+    Duration? latestLandingTime,
+  }) {
+    final BallFlight movedFlight = TrajectoryLandingBend.moveLanding(
+      baseFlight,
+      storedLanding,
+      latestLandingTime: latestLandingTime,
+    );
+    state = state.copyWith(
+      flights: _flightsWithSelected(movedFlight),
+      selectedPointIndex: () => movedFlight.landingIndex,
+    );
   }
 
   void removePoint(int index) {
@@ -294,17 +348,12 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 선택한 타구의 점만 바꾼 타구 목록 (선택한 타구가 없으면 새 타구를 맨 뒤에 추가)
-  List<BallFlight> _flightsWithSelectedPoints(
-    List<TrajectoryPoint> points, {
-    TrajectoryExtrapolatedTail? replacedTail,
-  }) {
+  List<BallFlight> _flightsWithSelectedPoints(List<TrajectoryPoint> points) {
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight == null) {
       return [...state.flights, BallFlight(points: points)];
     }
-    return _flightsWithSelected(
-      selectedFlight.withPoints(points, replacedTail: replacedTail),
-    );
+    return _flightsWithSelected(selectedFlight.withPoints(points));
   }
 
   /// 선택한 타구를 replacedFlight로 바꾼 타구 목록
@@ -319,10 +368,9 @@ class EditorNotifier extends Notifier<EditorState> {
   void _replaceSelectedFlightPoints(
     List<TrajectoryPoint> points, {
     required int? selectedPointIndex,
-    TrajectoryExtrapolatedTail? replacedTail,
   }) {
     state = state.copyWith(
-      flights: _flightsWithSelectedPoints(points, replacedTail: replacedTail),
+      flights: _flightsWithSelectedPoints(points),
       selectedFlightIndex: () =>
           state.selectedFlightIndex ?? state.flights.length,
       selectedPointIndex: () => selectedPointIndex,

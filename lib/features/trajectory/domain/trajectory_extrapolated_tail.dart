@@ -21,14 +21,15 @@ class TrajectoryExtrapolatedTail {
   // 꼬리가 지면 착지까지 닿음 (짧게 자른 꼬리는 false)
   final bool isLandingReached;
 
-  // 편집에서 착지 손잡이를 끌어 꼬리를 휜 상태 (키 없는 이전 저장본은 false)
+  // 편집에서 착지 손잡이를 끌어 꼬리를 휘거나 붙인 상태 (키 없는 이전 저장본은 false)
   final bool isLandingMoved;
 
   bool isExtrapolated(Duration time) => time > start;
 
+  /// 편집에서 옮긴 착지 (사용자가 정한 끝이라 착지까지 닿은 꼬리로 봄)
   TrajectoryExtrapolatedTail withLandingMoved() => TrajectoryExtrapolatedTail(
     start: start,
-    isLandingReached: isLandingReached,
+    isLandingReached: true,
     isLandingMoved: true,
   );
 

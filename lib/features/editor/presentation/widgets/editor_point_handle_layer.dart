@@ -13,18 +13,21 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 /// 점 손잡이 층: 선택한 타구의 점마다 고리 손잡이 표시 (선택 없으면 없음), 드래그 중 확대 링
 /// 터치는 EditorCanvasGestureLayer가 받음. 확대해도 화면상 크기 일정
 /// 카메라 움직임이 있는 타구는 지금 재생 시각 프레임의 화면 좌표에 표시 (#135)
-/// 외삽 꼬리는 착지 손잡이만, 타구마다 처음 보일 때 맥동 2회 (옮긴 착지·동작 줄이기는 생략, #249)
+/// 선 끝 점은 착지 손잡이 (외삽 꼬리는 착지 손잡이만), 타구마다 처음 보일 때 맥동 2회 (옮긴 착지·동작 줄이기는 생략, #249, #312)
 class EditorPointHandleLayer extends ConsumerStatefulWidget {
   const EditorPointHandleLayer({
     super.key,
     required this.canvasZoom,
     required this.isPointDragging,
     required this.position,
+    required this.bottomPanelTop,
   });
 
   final ValueListenable<CanvasZoom> canvasZoom;
   final ValueListenable<bool> isPointDragging;
   final ValueListenable<Duration> position;
+  // 아래 유리 판 위 가장자리 y (뷰포트 기준, 착지 손잡이를 판 위로 당김)
+  final ValueListenable<double> bottomPanelTop;
 
   @override
   ConsumerState<EditorPointHandleLayer> createState() =>
@@ -81,10 +84,10 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
     }
   }
 
-  /// 옮기지 않은 외삽 착지가 처음 보이면 맥동 (타구마다 한 번)
+  /// 옮기지 않은 착지가 처음 보이면 맥동 (타구마다 한 번)
   void _startLandingHintIfFirstShown(BallFlight? flight) {
-    if (flight?.extrapolatedLandingIndex == null ||
-        flight!.extrapolatedTail!.isLandingMoved ||
+    if (flight?.landingIndex == null ||
+        flight!.isLandingMoved ||
         BsMotion.isReduced(context) ||
         !_landingHintShownImpactTimes.add(flight.impactTime)) {
       return;
@@ -94,9 +97,14 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
 
   @override
   Widget build(BuildContext context) {
-    final (BallFlight? flight, int? selectedPointIndex) = ref.watch(
+    final (
+      BallFlight? flight,
+      int? selectedPointIndex,
+      bool isMirrored,
+    ) = ref.watch(
       editorProvider.select(
-        (EditorState state) => (state.selectedFlight, state.selectedPointIndex),
+        (EditorState state) =>
+            (state.selectedFlight, state.selectedPointIndex, state.isMirrored),
       ),
     );
     _startLandingHintIfFirstShown(flight);
@@ -105,6 +113,7 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
         flight,
         flight?.points ?? const <TrajectoryPoint>[],
         selectedPointIndex,
+        isMirrored,
       );
     }
     return ValueListenableBuilder<Duration>(
@@ -114,6 +123,7 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
             flight,
             flight!.pointsInFrameAt(time),
             selectedPointIndex,
+            isMirrored,
           ),
     );
   }
@@ -122,6 +132,7 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
     BallFlight? flight,
     List<TrajectoryPoint> points,
     int? selectedPointIndex,
+    bool isMirrored,
   ) {
     return RepaintBoundary(
       child: CustomPaint(
@@ -132,7 +143,9 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
           dragEmphasis: _dragEmphasis,
           canvasZoom: widget.canvasZoom,
           landingHintPulse: _landingHintController,
-          landingPointIndex: flight?.extrapolatedLandingIndex,
+          bottomPanelTop: widget.bottomPanelTop,
+          isMirrored: isMirrored,
+          landingPointIndex: flight?.landingIndex,
           hasHandle: flight?.hasPointHandle,
         ),
       ),

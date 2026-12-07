@@ -56,6 +56,10 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
   final ValueNotifier<CanvasZoom> _canvasZoom = ValueNotifier<CanvasZoom>(
     CanvasZoom.identity,
   );
+  // 아래 유리 판 위 가장자리 y (화면 기준 = 위 정렬 영상 기준, 재기 전에는 무한대)
+  final ValueNotifier<double> _bottomPanelTop = ValueNotifier<double>(
+    double.infinity,
+  );
   late final AnimationController _zoomResetController;
   CanvasZoom _zoomResetStart = CanvasZoom.identity;
   late final EditorChromeVisibility _chromeVisibility;
@@ -88,6 +92,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
     _chromeVisibility.dispose();
     _zoomResetController.dispose();
     _canvasZoom.dispose();
+    _bottomPanelTop.dispose();
     super.dispose();
   }
 
@@ -189,6 +194,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
             video: widget.video,
             videoAspectRatio: widget.videoAspectRatio,
             canvasZoom: _canvasZoom,
+            bottomPanelTop: _bottomPanelTop,
             shouldInterceptTap: _shouldInterceptVideoTap,
             onEmptySpaceTapped: _tryUseEmptyVideoSpaceTap,
           ),
@@ -199,6 +205,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
           canvasZoom: _canvasZoom,
           onResetZoomPressed: _onResetZoomPressed,
           onClosePressed: widget.onClosePressed,
+          onBottomPanelTopChanged: (double top) => _bottomPanelTop.value = top,
           onDonePressed: widget.onDonePressed,
           onExportPressed: widget.onExportPressed,
           isSavingShot: widget.isSavingShot,
