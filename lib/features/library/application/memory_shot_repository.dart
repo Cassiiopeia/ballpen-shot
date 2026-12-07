@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 메모리 저장소: 파일 없이 색인만 보관 (테스트, 저장할 수 없는 웹)
+/// 메모리 저장소: 파일 없이 색인·분석 판단값만 보관 (테스트, 저장할 수 없는 웹)
 class MemoryShotRepository implements ShotRepository {
   MemoryShotRepository({
     ShotLibraryIndex initialIndex = ShotLibraryIndex.empty,
@@ -18,6 +18,8 @@ class MemoryShotRepository implements ShotRepository {
   final DateTime Function() _readNow;
   ShotLibraryIndex _index;
   int _createdShotCount = 0;
+  final Map<String, Map<String, Object?>> _judgementJsonByShotId =
+      <String, Map<String, Object?>>{};
 
   @override
   String? get storageRootPath => null;
@@ -65,6 +67,9 @@ class MemoryShotRepository implements ShotRepository {
 
   @override
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) async {
+    _judgementJsonByShotId.removeWhere(
+      (String shotId, _) => shotIds.contains(shotId),
+    );
     return _index = _index.withoutShots(shotIds);
   }
 
@@ -72,6 +77,16 @@ class MemoryShotRepository implements ShotRepository {
   Future<ShotLibraryIndex> saveDefaultStyle(TrajectoryStyle style) async {
     return _index = _index.withDefaultStyle(style);
   }
+
+  @override
+  Future<void> saveAnalysisJudgement(
+    String shotId,
+    Map<String, Object?> judgementJson,
+  ) async => _judgementJsonByShotId[shotId] = judgementJson;
+
+  @override
+  Future<Map<String, Object?>?> loadAnalysisJudgement(String shotId) async =>
+      _judgementJsonByShotId[shotId];
 
   Shot _requireShot(String shotId) {
     final Shot? shot = _index.findShot(shotId);

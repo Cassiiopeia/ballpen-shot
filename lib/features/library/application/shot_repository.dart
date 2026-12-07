@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 /// 최신 샷 > 바꾼 샷 (now는 저장소 시계)
 typedef ShotChange = Shot Function(Shot latestShot, DateTime now);
 
-/// 샷 저장소 계약: 색인 읽기, 샷 만들기·갱신·즐겨찾기·삭제, 기본 스타일 저장
+/// 샷 저장소 계약: 색인 읽기, 샷 만들기·갱신·즐겨찾기·삭제, 기본 스타일 저장, 샷별 분석 판단값 저장·읽기
 /// 바꾸는 작업은 모두 바뀐 뒤의 색인을 돌려줌
 abstract class ShotRepository {
   /// 상대 경로의 기준 폴더 (loadIndex 이후 유효, 파일이 없는 저장소는 null)
@@ -31,8 +31,17 @@ abstract class ShotRepository {
     required bool isFavorite,
   });
 
-  /// 색인에서 제거 > 영상 사본·미리보기 파일 삭제
+  /// 색인에서 제거 > 영상 사본·미리보기·분석 판단값 파일 삭제
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds);
 
   Future<ShotLibraryIndex> saveDefaultStyle(TrajectoryStyle style);
+
+  /// 샷의 최근 분석 판단값 JSON 교체 (색인과 별개 파일, 형식은 auto_track AnalysisJudgement)
+  Future<void> saveAnalysisJudgement(
+    String shotId,
+    Map<String, Object?> judgementJson,
+  );
+
+  /// 샷의 분석 판단값 JSON (저장한 적 없거나 읽을 수 없으면 null)
+  Future<Map<String, Object?>?> loadAnalysisJudgement(String shotId);
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -11,8 +12,8 @@ final shotAnalysisRecorderProvider = Provider<ShotAnalysisRecorder>(
   ShotAnalysisRecorder.new,
 );
 
-/// 샷 분석 기록 변경: 요청, 시작, 시작 되돌리기, 도중 꺼짐, 끝, 실패, 지우기, 적용 대기 타구 버리기
-/// 모두 편집 저장과 같은 저장 경로(최신 샷에 적용)를 거침, 삭제된 샷은 건너뜀
+/// 샷 분석 기록 변경: 요청, 시작, 시작 되돌리기, 도중 꺼짐, 끝, 실패, 지우기, 적용 대기 타구 버리기, 판단값 저장
+/// 판단값 외에는 편집 저장과 같은 저장 경로(최신 샷에 적용)를 거침, 삭제된 샷은 건너뜀
 class ShotAnalysisRecorder {
   const ShotAnalysisRecorder(this._ref);
 
@@ -101,6 +102,25 @@ class ShotAnalysisRecorder {
         analysis: () => latestShot.analysis?.withoutPendingFlights(),
       ),
     );
+  }
+
+  /// 분석 판단값 파일 교체 (#69): 저장 실패는 경고 로그만 (분석 기록·결과에 영향 없음)
+  Future<void> recordJudgement(
+    String shotId,
+    Map<String, Object?> judgementJson,
+  ) async {
+    if (_findShot(shotId) == null) return;
+    try {
+      await _ref
+          .read(shotRepositoryProvider)
+          .saveAnalysisJudgement(shotId, judgementJson);
+    } catch (error) {
+      AppLogger.warning(
+        'shot analysis judgement',
+        'save failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+    }
   }
 
   Shot? _findShot(String shotId) =>

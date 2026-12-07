@@ -121,10 +121,10 @@ class AutoTrackService {
       diagnostics.finishSuccess(autoTrackResult);
       return autoTrackResult;
     } on AutoTrackCancelledException {
-      diagnostics.finishWithoutResult('cancelled');
+      diagnostics.finishCancelled();
       rethrow;
     } catch (error) {
-      diagnostics.finishWithoutResult('failed', error: error);
+      diagnostics.finishFailed(error);
       rethrow;
     }
   }

@@ -176,9 +176,9 @@ abstract final class TrajectorySanityChecker {
     );
     return <String>[
       if (horizontalReversals > maximumHorizontalReversalCount)
-        'horizontal direction reversed $horizontalReversals times',
+        'horizontal ${TrajectorySanityReport.directionReversedMarker} $horizontalReversals times',
       if (verticalReversals > maximumVerticalReversalCount)
-        'vertical direction reversed $verticalReversals times',
+        'vertical ${TrajectorySanityReport.directionReversedMarker} $verticalReversals times',
     ];
   }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_judgement_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_judgement.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
@@ -51,6 +53,10 @@ class AnalysisJob {
   bool get isActive =>
       status == AnalysisJobStatus.waiting ||
       status == AnalysisJobStatus.analyzing;
+
+  /// 끝남·실패 작업의 판단값 (분석이 끝날 때 남긴 같은 영상의 가장 최근 기록, 그 외 상태는 null)
+  AnalysisJudgement? get analysisJudgement =>
+      isActive ? null : AnalysisJudgementLog.findLatestFor(videoPath);
 
   /// 파일 이름 (경로 구분자 뒤)
   String get fileName => videoPath.split(RegExp(r'[\\/]')).last;

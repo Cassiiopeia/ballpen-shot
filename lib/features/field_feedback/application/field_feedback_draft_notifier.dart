@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_judgement_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_bundle_builder.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_providers.dart';
@@ -10,7 +11,6 @@ import 'package:ballpen_shot/features/field_feedback/application/field_feedback_
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
-import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 
 /// 보내기 상태: editing 작성 중, sending 올리는 중, sent 보냄, failed 실패(다시 보내기)
 enum FieldFeedbackSendStatus { editing, sending, sent, failed }
@@ -128,6 +128,8 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
     );
     try {
       await ref.read(previousProcessReportProvider)?.refreshIosDiagnostics();
+      final Map<String, Object?>? analysisJudgement =
+          await _readAnalysisJudgement(videoPath);
       final String sessionId = await services.sender.ensureServerSessionFor(
         videoPath: videoPath,
         modeName: modeName,
@@ -135,7 +137,7 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
       final FieldFeedbackBundleReceipt receipt = await services.server
           .uploadBundle(
             sessionId,
-            _buildBundle(videoPath, services, editorResult),
+            _buildBundle(videoPath, services, editorResult, analysisJudgement),
             onProgress: (double sentFraction) =>
                 state = state.copyWith(sentFraction: sentFraction),
           );
@@ -159,13 +161,15 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
     String videoPath,
     FieldFeedbackServices services,
     AutoTrackResult? editorResult,
+    Map<String, Object?>? analysisJudgement,
   ) => (
     videoPath: videoPath,
     debugJsonBytes: FieldFeedbackBundleBuilder.buildDebugJsonBytes(
       session: services.sender.findSessionFor(videoPath),
       editorResult: editorResult,
       createdAt: DateTime.now(),
-      shotAnalysis: _findShotAnalysis(videoPath),
+      shotAnalysis: _findShot(videoPath)?.analysis,
+      analysisJudgement: analysisJudgement,
       previousProcess: ref.read(previousProcessReportProvider)?.toJson(),
       lastAnalysis: services.sender.latestSession?.toLastAnalysisJson(
         savedAt: DateTime.now(),
@@ -177,13 +181,29 @@ class FieldFeedbackDraftNotifier extends Notifier<FieldFeedbackDraft> {
     ),
   );
 
-  /// 이 영상의 보관함 샷 분석 기록 (영상 경로가 같은 샷, 없으면 null)
-  ShotAnalysis? _findShotAnalysis(String videoPath) {
+  /// 이 영상의 판단값 JSON: 이 프로세스의 최근 판단값 > 샷 폴더 파일 (읽기 실패는 null, 보내기는 계속)
+  Future<Map<String, Object?>?> _readAnalysisJudgement(String videoPath) async {
+    final Map<String, Object?>? recentJudgement =
+        AnalysisJudgementLog.findLatestFor(videoPath)?.toJson();
+    final String? shotId = _findShot(videoPath)?.id;
+    if (recentJudgement != null || shotId == null) return recentJudgement;
+    try {
+      return await ref
+          .read(shotRepositoryProvider)
+          .loadAnalysisJudgement(shotId);
+    } catch (error) {
+      AppLogger.warning(_logTag, 'judgement read failed', error: error);
+      return null;
+    }
+  }
+
+  /// 이 영상의 보관함 샷 (영상 경로가 같은 샷, 없으면 null)
+  Shot? _findShot(String videoPath) {
     final ShotLibraryState? library = ref.read(shotLibraryProvider).value;
     if (library == null) return null;
     for (final Shot shot in library.shots) {
       if (library.resolveFilePath(shot.videoRelativePath) == videoPath) {
-        return shot.analysis;
+        return shot;
       }
     }
     return null;
