@@ -9,7 +9,10 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_favorite_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_surface.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
@@ -87,18 +90,28 @@ class EditorTopBar extends ConsumerWidget {
   }
 
   /// 완료 버튼(보조): 저장 중에는 같은 자리에서 진행 표시
+  /// 위 줄 뒤에 그늘이 없어 아이콘 버튼과 같은 영상 위 반투명 바탕을 깔아 밝은 영상에서도 읽힘
   Widget _buildDoneButton() {
     return AnimatedSwitcher(
       duration: BsMotion.fast,
       child: isSavingShot
-          ? const SizedBox.square(
-              dimension: BsSizes.iconButton,
-              child: Center(child: BsProgressSpinner()),
+          ? const BsSurface(
+              key: ValueKey<String>('savingShot'),
+              isCircle: true,
+              style: BsSurfaceStyle.videoOverlay,
+              child: SizedBox.square(
+                dimension: BsSizes.iconButton,
+                child: Center(child: BsProgressSpinner()),
+              ),
             )
-          : BsPillButton(
-              label: _doneLabel,
-              isCompact: true,
-              onPressed: onDonePressed,
+          : BsSurface(
+              radius: BsRadius.pill,
+              style: BsSurfaceStyle.videoOverlay,
+              child: BsPillButton(
+                label: _doneLabel,
+                isCompact: true,
+                onPressed: onDonePressed,
+              ),
             ),
     );
   }
