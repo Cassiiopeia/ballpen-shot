@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/point_handle_geometry.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -13,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 /// 점 손잡이 그림: 속이 빈 고리(밝은 테두리 + 어두운 외곽선) + 작은 가운데 점
 /// 선택 점은 비선택보다 큰 고리·굵은 선·진한 흰색 + glow, 비선택 점은 흐린 흰 고리
 /// 드래그 중인 점은 바깥에 확대 링이 벌어짐. 크기는 배율로 나눠 화면상 일정
-/// 외삽 꼬리는 착지 점만 손잡이 (가운데 점 없는 큰 고리라 착지한 공을 가리지 않음, 처음 보일 때 맥동 1회)
+/// 선 끝 점은 착지 손잡이 (가운데 점 없는 큰 고리, 처음 보일 때 맥동, 영상 밖·아래 판 뒤면 보이는 영역 안쪽에), 외삽 꼬리는 착지 점만 (#312)
 class EditorPointHandlePainter extends CustomPainter {
   EditorPointHandlePainter({
     required this.points,
@@ -21,6 +22,8 @@ class EditorPointHandlePainter extends CustomPainter {
     required this.dragEmphasis,
     required this.canvasZoom,
     required this.landingHintPulse,
+    required this.bottomPanelTop,
+    required this.isMirrored,
     this.landingPointIndex,
     this.hasHandle,
   }) : super(
@@ -28,6 +31,7 @@ class EditorPointHandlePainter extends CustomPainter {
            dragEmphasis,
            canvasZoom,
            landingHintPulse,
+           bottomPanelTop,
          ]),
        );
 
@@ -45,7 +49,11 @@ class EditorPointHandlePainter extends CustomPainter {
   // 착지 손잡이 맥동 (0: 없음, 0..1: 고리가 벌어지며 사라짐)
   final Animation<double> landingHintPulse;
 
-  // 끌어 옮길 외삽 착지 점 번호 (null: 없음)
+  // 아래 유리 판 위 가장자리 y (뷰포트 기준)
+  final ValueListenable<double> bottomPanelTop;
+  final bool isMirrored;
+
+  // 끌어 옮길 착지 점 번호 (null: 없음)
   final int? landingPointIndex;
 
   // 손잡이를 그릴 점 (null: 전부)
@@ -55,14 +63,28 @@ class EditorPointHandlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // 화면 길이 > 캔버스 길이
     final double screenUnit = 1 / canvasZoom.value.scale;
-    for (int pointIndex = 0; pointIndex < points.length; pointIndex++) {
+    // 캔버스 크기 = 확대 전 뷰포트 크기
+    final List<TrajectoryPoint> handlePoints =
+        CanvasViewTransform(
+          viewportSize: size,
+          zoom: canvasZoom.value,
+          isMirrored: isMirrored,
+        ).toHandlePoints(
+          points,
+          landingIndex: landingPointIndex,
+          visibleBottom: bottomPanelTop.value,
+          edgeMarginPixels: BsSizes.touchTarget / 2,
+        );
+    for (int pointIndex = 0; pointIndex < handlePoints.length; pointIndex++) {
       // 화면 밖 점은 손잡이를 그리지 않음 (잡을 수 없는 곳에 뜨지 않게)
-      if (!PointHandleGeometry.isInsideFrame(points[pointIndex].position) ||
+      if (!PointHandleGeometry.isInsideFrame(
+            handlePoints[pointIndex].position,
+          ) ||
           !(hasHandle?.call(pointIndex) ?? true)) {
         continue;
       }
       final Offset center = PointHandleGeometry.toCanvasPosition(
-        points[pointIndex].position,
+        handlePoints[pointIndex].position,
         size,
       );
       final bool isSelected = pointIndex == selectedPointIndex;
@@ -184,6 +206,7 @@ class EditorPointHandlePainter extends CustomPainter {
   bool shouldRepaint(EditorPointHandlePainter oldDelegate) {
     return !identical(oldDelegate.points, points) ||
         oldDelegate.selectedPointIndex != selectedPointIndex ||
-        oldDelegate.landingPointIndex != landingPointIndex;
+        oldDelegate.landingPointIndex != landingPointIndex ||
+        oldDelegate.isMirrored != isMirrored;
   }
 }

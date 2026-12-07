@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,10 +14,12 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_removal_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점), 손잡이 끌기(점 이동), 두 손가락(확대·이동)
+/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기), 손잡이 끌기(점 이동), 두 손가락(확대·이동)
+/// 착지 손잡이는 영상 밖·아래 판 뒤에 있어도 보이는 영역 안 자리에서 잡힘 (#312)
 /// 길게 누르기: 선 위 > 타구 선택, 손잡이 위 > 점 삭제, 빈 곳 > 선택한 타구에 점 추가
 /// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
 class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
@@ -25,6 +28,7 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
     required this.playback,
     required this.canvasZoom,
     required this.isPointDragging,
+    required this.bottomPanelTop,
     this.shouldInterceptTap,
     this.onEmptySpaceTapped,
   });
@@ -34,6 +38,8 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
 
   // 손잡이 층의 확대 링 표시용
   final ValueNotifier<bool> isPointDragging;
+  // 아래 유리 판 위 가장자리 y (뷰포트 기준)
+  final ValueListenable<double> bottomPanelTop;
 
   // 한 번 탭을 편집 대신 화면이 먼저 쓰는지 (예: 숨긴 겹침 보이기), true면 편집 안 함
   final bool Function()? shouldInterceptTap;
@@ -70,10 +76,17 @@ class _EditorCanvasGestureLayerState
       !widget.playback.isPlaying.value &&
       ref.read(editorProvider).isTrajectoryVisible;
 
-  // 선택한 타구의 점 (지금 프레임의 화면 좌표: 손잡이가 그려진 자리)
-  List<TrajectoryPoint> get _points =>
-      ref.read(editorProvider).selectedFlight?.pointsInFrameAt(_displayTime) ??
-      const <TrajectoryPoint>[];
+  // 선택한 타구의 손잡이 자리 (지금 프레임의 화면 좌표, 착지는 보이는 영역 안으로 당긴 자리)
+  List<TrajectoryPoint> get _points {
+    final BallFlight? flight = ref.read(editorProvider).selectedFlight;
+    if (flight == null) return const <TrajectoryPoint>[];
+    return _viewTransform.toHandlePoints(
+      flight.pointsInFrameAt(_displayTime),
+      landingIndex: flight.landingIndex,
+      visibleBottom: widget.bottomPanelTop.value,
+      edgeMarginPixels: _handleHitRadius,
+    );
+  }
 
   CanvasViewTransform get _viewTransform => CanvasViewTransform(
     viewportSize: _viewportSize,
@@ -120,7 +133,7 @@ class _EditorCanvasGestureLayerState
     );
   }
 
-  /// 화면이 먼저 쓰는 탭 > 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기) > 선택 해제
+  /// 화면이 먼저 쓰는 탭 > 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점·착지 옮기기(착지 선택 중) 또는 화면 우선(시트 닫기) > 선택 해제
   void _onTapUp(TapUpDetails details) {
     if (widget.shouldInterceptTap?.call() ?? false) return;
     if (!_canEditPoints) {
@@ -140,8 +153,8 @@ class _EditorCanvasGestureLayerState
     }
     final CanvasEmptySpaceAction emptySpaceAction =
         CanvasEmptySpaceAction.resolveTap(ref.read(editorProvider));
-    // 첫 점 찍기는 편집이 우선, 그 외(선택 해제·없음)는 화면 우선
-    if (emptySpaceAction != CanvasEmptySpaceAction.addPoint &&
+    // 첫 점 찍기·착지 옮기기는 편집이 우선, 그 외(선택 해제·없음)는 화면 우선
+    if (!emptySpaceAction.isEditFirst &&
         (widget.onEmptySpaceTapped?.call(details.localPosition) ?? false)) {
       return;
     }
@@ -150,6 +163,12 @@ class _EditorCanvasGestureLayerState
         _editorNotifier.selectFlight(null);
       case CanvasEmptySpaceAction.addPoint:
         _addPointAt(details.localPosition);
+      case CanvasEmptySpaceAction.moveLanding:
+        _editorNotifier.placeSelectedLanding(
+          _viewTransform.toNormalizedPosition(details.localPosition),
+          displayTime: _displayTime,
+          latestLandingTime: widget.playback.videoDuration,
+        );
       case CanvasEmptySpaceAction.none:
         return;
     }
@@ -216,6 +235,7 @@ class _EditorCanvasGestureLayerState
             details.localFocalPoint + _grabOffset,
           ),
           displayTime: _displayTime,
+          latestLandingTime: widget.playback.videoDuration,
         );
       case CanvasGestureMode.transformCanvas:
         widget.canvasZoom.value = widget.canvasZoom.value.transformedBy(
@@ -231,6 +251,9 @@ class _EditorCanvasGestureLayerState
   void _onScaleEnd(ScaleEndDetails details) {
     if (_gestureMode == CanvasGestureMode.transformCanvas) {
       widget.canvasZoom.value = widget.canvasZoom.value.settled();
+    }
+    if (_gestureMode == CanvasGestureMode.movePoint) {
+      _editorNotifier.endPointDrag();
     }
     _gestureMode = CanvasGestureMode.none;
     _pressedPointIndex = null;

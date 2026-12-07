@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/features/editor/application/canvas_empty_space_action.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -93,7 +94,7 @@ void main() {
         ),
       ]);
       final BallFlight original = readState().selectedFlight!;
-      expect(original.extrapolatedLandingIndex, 6);
+      expect(original.landingIndex, 6);
       expect(original.hasPointHandle(4), isFalse);
       notifier.beginPointDrag(6);
       notifier.movePoint(6, const Offset(0.5, 0.7));
@@ -117,6 +118,102 @@ void main() {
       notifier.undo();
       expect(readState().selectedFlight, original);
     },
+    '착지 끌기(#312): 꼬리 없는 관측 타구는 끝 뒤에 착지 꼬리를 붙이고 관측 점은 그대로, 원래대로 복원은 꼬리까지 걷어 냄':
+        () {
+          resetFixture();
+          // 관측 0~0.6초 오르는 중에 끊김 (외삽 꼬리 없음)
+          final List<TrajectoryPoint> points = <TrajectoryPoint>[
+            for (int step = 0; step <= 3; step++)
+              TrajectoryPoint(
+                time: Duration(milliseconds: step * 200),
+                position: Offset(0.2 + step * 0.05, 0.7 - step * 0.08),
+              ),
+          ];
+          notifier.addFlights(<BallFlight>[
+            BallFlight(
+              points: points,
+              impactTime: Duration.zero,
+              isObservedTrack: true,
+            ),
+          ]);
+          final BallFlight original = readState().selectedFlight!;
+          expect(original.landingIndex, 3);
+          notifier.beginPointDrag(3);
+          notifier.movePoint(
+            3,
+            const Offset(0.7, 0.8),
+            latestLandingTime: const Duration(seconds: 5),
+          );
+          notifier.movePoint(
+            3,
+            const Offset(0.75, 0.85),
+            latestLandingTime: const Duration(seconds: 5),
+          );
+          notifier.endPointDrag();
+
+          final BallFlight moved = readState().selectedFlight!;
+          expect(moved.points.take(4), points);
+          expect(moved.points.last.position, const Offset(0.75, 0.85));
+          expect(moved.extrapolatedTail!.start, points.last.time);
+          expect(moved.isLandingMoved && moved.isLandingEnd, isTrue);
+          expect(moved.hasPointHandle(3), isTrue);
+          expect(readState().selectedPointIndex, moved.landingIndex);
+          notifier.restoreSelectedFlightToAuto();
+          expect(readState().selectedFlight, original);
+        },
+    '착지 옮기기(#312): 못 닿은 꼬리는 휘어 착지로 표시, 직접 찍은 끝은 점만 옮김, 착지 선택 중 빈 곳 탭은 그 자리로':
+        () {
+          resetFixture();
+          notifier.addFlights(<BallFlight>[
+            BallFlight(
+              points: <TrajectoryPoint>[
+                for (int step = 0; step <= 4; step++)
+                  TrajectoryPoint(
+                    time: Duration(milliseconds: step * 500),
+                    position: Offset(0.2 + step * 0.1, 0.6 - step * 0.05),
+                  ),
+              ],
+              impactTime: Duration.zero,
+              isObservedTrack: true,
+              extrapolatedTail: const TrajectoryExtrapolatedTail(
+                start: Duration(seconds: 1),
+                isLandingReached: false,
+              ),
+            ),
+          ]);
+          expect(readState().selectedFlight!.isLandingEnd, isFalse);
+          notifier.movePoint(4, const Offset(0.6, 0.9));
+          final BallFlight bent = readState().selectedFlight!;
+          expect(bent.points.last.position.dx, closeTo(0.6, 1e-9));
+      expect(bent.points.last.position.dy, closeTo(0.9, 1e-9));
+          expect(
+            bent.isExtrapolatedLandingReached && bent.isLandingEnd,
+            isTrue,
+          );
+
+          // 직접 찍은 타구: 끝 점이 착지, 끌면 그 점만
+          resetFixture();
+          notifier.addOrReplacePoint(Duration.zero, const Offset(0.2, 0.8));
+          notifier.addOrReplacePoint(
+            const Duration(seconds: 1),
+            const Offset(0.4, 0.3),
+          );
+          notifier.movePoint(1, const Offset(0.5, 0.35));
+          expect(readState().selectedFlight!.extrapolatedTail, isNull);
+          expect(readState().points.last.position, const Offset(0.5, 0.35));
+          expect(
+            CanvasEmptySpaceAction.resolveTap(readState()),
+            CanvasEmptySpaceAction.moveLanding,
+          );
+          notifier.placeSelectedLanding(
+            const Offset(0.6, 0.7),
+            displayTime: Duration.zero,
+          );
+          expect(readState().points.last.position, const Offset(0.6, 0.7));
+          expect(readState().selectedPointIndex, isNull);
+          notifier.undo();
+          expect(readState().points.last.position, const Offset(0.5, 0.35));
+        },
     '삭제와 되돌리기, 다시 실행': () {
       resetFixture();
       notifier.addOrReplacePoint(Duration.zero, const Offset(0.2, 0.2));

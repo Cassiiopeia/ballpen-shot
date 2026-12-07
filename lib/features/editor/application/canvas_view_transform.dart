@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -38,6 +39,51 @@ class CanvasViewTransform {
         PointHandleGeometry.toCanvasPosition(normalizedPosition, viewportSize),
       ),
     );
+  }
+
+  /// 손잡이 자리 점 목록: 착지 점만 보이는 영역 안으로 당김 (영상 밖·아래 판 뒤 착지도 잡을 수 있게, #312)
+  /// visibleBottom: 아래 판이 시작하는 뷰포트 y, edgeMarginPixels: 가장자리·판에서 띄울 화면 거리
+  List<TrajectoryPoint> toHandlePoints(
+    List<TrajectoryPoint> points, {
+    required int? landingIndex,
+    required double visibleBottom,
+    required double edgeMarginPixels,
+  }) {
+    if (landingIndex == null || landingIndex >= points.length) return points;
+    final TrajectoryPoint landing = points[landingIndex];
+    final Offset visiblePosition = _toVisiblePosition(
+      landing.position,
+      visibleBottom: visibleBottom,
+      edgeMarginPixels: edgeMarginPixels,
+    );
+    if (visiblePosition == landing.position) return points;
+    return <TrajectoryPoint>[
+      ...points.take(landingIndex),
+      TrajectoryPoint(time: landing.time, position: visiblePosition),
+      ...points.skip(landingIndex + 1),
+    ];
+  }
+
+  /// 정규화 좌표 > 보이는 영역(뷰포트 안, 아래 판 위) 안쪽으로 당긴 정규화 좌표 (영역이 너무 작으면 그대로)
+  Offset _toVisiblePosition(
+    Offset normalizedPosition, {
+    required double visibleBottom,
+    required double edgeMarginPixels,
+  }) {
+    final Offset viewportPosition = toViewportPosition(normalizedPosition);
+    final double rightLimit = viewportSize.width - edgeMarginPixels;
+    final double bottomLimit =
+        math.min(viewportSize.height, visibleBottom) - edgeMarginPixels;
+    if (rightLimit < edgeMarginPixels || bottomLimit < edgeMarginPixels) {
+      return normalizedPosition;
+    }
+    final Offset visiblePosition = Offset(
+      clampDouble(viewportPosition.dx, edgeMarginPixels, rightLimit),
+      clampDouble(viewportPosition.dy, edgeMarginPixels, bottomLimit),
+    );
+    return visiblePosition == viewportPosition
+        ? normalizedPosition
+        : toNormalizedPosition(visiblePosition);
   }
 
   /// 터치 위치에서 화면 기준 hitRadius 안의 가장 가까운 점 번호, 없으면 null
