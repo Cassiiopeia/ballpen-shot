@@ -23,6 +23,8 @@ MODEL_PYTHON = os.environ.get(
     str(Path.home() / "Desktop/Programming/project/ballpen-shot-fixtures/roi_prototype/.venv/bin/python"),
 )
 HARNESS_TEST_SOURCES = ("test/features/auto_track/ffmpeg_swing_source.dart", "test/features/auto_track/python_ball_model_runtime.dart")
+# 평가 도구 소스: 커밋이 아니라 현재 작업 트리에서 복사 (옛 커밋에도 같은 검사 적용, 진입점이 쓸 때만 컴파일됨)
+HARNESS_TOOL_SOURCES = ("tool/eval/trajectory_head_speed_check.dart", "tool/eval/trajectory_head_speed_report.dart")
 # 앱 import > 하네스 shim import
 IMPORT_REPLACEMENTS = (
     ("import 'dart:ui';", "import 'package:ballpen_shot/aot_ui.dart';"),
@@ -38,7 +40,7 @@ def _run(command: list[str], **options) -> None:
     subprocess.run(command, check=True, **options)
 
 
-def _export_source(commit: str) -> Path:
+def export_source(commit: str) -> Path:
     """세션 커밋 > lib·하네스 시험 소스·모델 (git archive, 작업 트리·worktree 안 건드림)"""
     source_directory = CACHE_ROOT / f"source_{commit}"
     if (source_directory / "lib").is_dir():
@@ -52,10 +54,10 @@ def _export_source(commit: str) -> Path:
     return source_directory
 
 
-def _prepare_harness(commit: str, source_directory: Path) -> Path:
-    """하네스 사본 > lib 동기화(import 치환) > dart compile exe (커밋별 1회)"""
-    harness_directory = CACHE_ROOT / f"harness_{commit}"
-    executable = harness_directory / "reanalyze"
+def prepare_harness(commit: str, source_directory: Path, entry: str = "reanalyze") -> Path:
+    """하네스 사본 > lib 동기화(import 치환) > dart compile exe bin/<entry>.dart (커밋·진입점별 1회)"""
+    harness_directory = CACHE_ROOT / f"harness_{commit}_{entry}"
+    executable = harness_directory / entry
     if executable.is_file():
         return executable
     shutil.rmtree(harness_directory, ignore_errors=True)
@@ -65,6 +67,8 @@ def _prepare_harness(commit: str, source_directory: Path) -> Path:
     (library_directory / "harness").mkdir()
     for relative_path in HARNESS_TEST_SOURCES:
         shutil.copy(source_directory / relative_path, library_directory / "harness" / Path(relative_path).name)
+    for relative_path in HARNESS_TOOL_SOURCES:
+        shutil.copy(REPOSITORY_ROOT / relative_path, library_directory / "harness" / Path(relative_path).name)
     for shim_file in (harness_directory / "shim").glob("*.dart"):
         shutil.copy(shim_file, library_directory / shim_file.name)
     for dart_file in library_directory.rglob("*.dart"):
@@ -75,7 +79,7 @@ def _prepare_harness(commit: str, source_directory: Path) -> Path:
         if replaced != text:
             dart_file.write_text(replaced, encoding="utf-8")
     _run(["dart", "pub", "get", "--offline"], cwd=harness_directory, stdout=subprocess.DEVNULL)
-    _run(["dart", "compile", "exe", "bin/reanalyze.dart", "-o", str(executable)], cwd=harness_directory, stdout=subprocess.DEVNULL)
+    _run(["dart", "compile", "exe", f"bin/{entry}.dart", "-o", str(executable)], cwd=harness_directory, stdout=subprocess.DEVNULL)
     return executable
 
 
@@ -89,12 +93,17 @@ def reanalyze_session(session_directory: Path, commit_override: str | None, thre
     video_path = session_directory / "video.mp4"
     if not video_path.is_file():
         raise SystemExit("video.mp4 missing; fetch without --without-video")
-    source_directory = _export_source(commit)
-    executable = _prepare_harness(commit, source_directory)
+    source_directory = export_source(commit)
+    executable = prepare_harness(commit, source_directory)
     output_path = session_directory / "pc_result.json"
-    model_server = f"{MODEL_PYTHON} -I -B {HARNESS_TEMPLATE / 'ort_server.py'} {source_directory / 'assets/models'} {thread_count}"
+    model_server = build_model_server_command(source_directory, thread_count)
     _run([str(executable), str(video_path), mode, str(output_path)], env={**os.environ, "MODEL_SERVER": model_server})
     return output_path
+
+
+def build_model_server_command(source_directory: Path, thread_count: int) -> str:
+    """모델 서버 명령 (하네스 MODEL_SERVER 환경변수 값, 커밋의 assets/models)"""
+    return f"{MODEL_PYTHON} -I -B {HARNESS_TEMPLATE / 'ort_server.py'} {source_directory / 'assets/models'} {thread_count}"
 
 
 def _impact_milliseconds(shot: dict[str, Any]) -> float | None:
