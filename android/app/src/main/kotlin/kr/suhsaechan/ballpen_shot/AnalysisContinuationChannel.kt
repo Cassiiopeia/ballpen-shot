@@ -56,20 +56,25 @@ class AnalysisContinuationChannel(private val activity: Activity) {
         }
     }
 
-    /** 시작 조건 3개(서비스 있는 빌드, 알림 권한, 절전 모드 아님) > 포그라운드 서비스 시작, 결과 방식 이름 */
-    private fun startContinuation(call: MethodCall): String {
-        if (!AnalysisContinuationService.isDeclared(activity)) return MODE_UNAVAILABLE
-        if (readNotificationStatus() != STATUS_GRANTED) return MODE_UNAVAILABLE
+    /**
+     * 시작 조건 3개(서비스 있는 빌드, 알림 권한, 절전 모드 아님) > 포그라운드 서비스 시작
+     * 결과 {mode: 방식 이름, reason: 못 이어 가는 사유 (#281, 이어 가면 null)}, 사유 이름은 Dart AnalysisContinuationStartResult 와 같음
+     */
+    private fun startContinuation(call: MethodCall): Map<String, String?> {
+        if (!AnalysisContinuationService.isDeclared(activity)) return unavailable("serviceNotDeclared")
+        if (readNotificationStatus() != STATUS_GRANTED) return unavailable("notificationNotGranted")
         val powerManager = activity.getSystemService(PowerManager::class.java)
-        if (powerManager.isPowerSaveMode) return MODE_UNAVAILABLE
+        if (powerManager.isPowerSaveMode) return unavailable("powerSaveMode")
         return try {
             AnalysisContinuationService.start(activity, readNotice(call))
-            MODE_CONTINUED
+            mapOf(RESULT_MODE to MODE_CONTINUED, RESULT_REASON to null)
         } catch (error: RuntimeException) {
             // Android 12 이상 뒤에서 시작 금지 등
-            MODE_UNAVAILABLE
+            unavailable("startRejected:${error.javaClass.simpleName}")
         }
     }
+
+    private fun unavailable(reason: String) = mapOf(RESULT_MODE to MODE_UNAVAILABLE, RESULT_REASON to reason)
 
     /** 알림 상태: 켜짐 granted, Android 13 이상 미허용 notDetermined(요청 기록으로 Dart가 나눔), 12 이하 꺼짐 denied */
     private fun readNotificationStatus(): String {
@@ -119,6 +124,9 @@ class AnalysisContinuationChannel(private val activity: Activity) {
         // Dart AnalysisContinuationEvent 이름
         const val EVENT_CANCEL_REQUESTED = "cancelRequested"
         const val EVENT_CONTINUATION_ENDED = "continuationEnded"
+        // 시작 결과 키 (Dart method_channel_analysis_continuation_platform.dart 와 같음)
+        private const val RESULT_MODE = "mode"
+        private const val RESULT_REASON = "reason"
         // Dart AnalysisContinuationMode 이름
         private const val MODE_CONTINUED = "continued"
         private const val MODE_UNAVAILABLE = "unavailable"
@@ -131,10 +139,10 @@ class AnalysisContinuationChannel(private val activity: Activity) {
         // 엔진에 붙은 채널 (서비스가 Dart로 사건을 보낼 곳, 엔진이 없으면 null)
         private var activeChannel: MethodChannel? = null
 
-        /** 서비스 > Dart 사건 (메인 스레드에서 보냄) */
-        fun notifyDart(eventName: String) {
+        /** 서비스 > Dart 사건 + 사유 (메인 스레드에서 보냄, 사유 없으면 null) */
+        fun notifyDart(eventName: String, reason: String? = null) {
             Handler(Looper.getMainLooper()).post {
-                activeChannel?.invokeMethod(eventName, null)
+                activeChannel?.invokeMethod(eventName, reason)
             }
         }
     }

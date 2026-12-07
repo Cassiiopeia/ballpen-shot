@@ -57,15 +57,32 @@ class PreviousProcessReport {
 
   /// debug.json previousProcess: 종료 사유(iOS 는 추정 포함) + 직전 프로세스 앱 로그 + 최근 분석 요약 (끝이 null 이면 분석 중 끊김)
   Map<String, Object?> toJson() => <String, Object?>{
-    ...switch (_iosDiagnostics) {
-      final Map<Object?, Object?> diagnostics =>
-        IosPreviousExitEstimator.toPreviousProcessJson(
-          versionExit: _exit,
-          diagnostics: diagnostics,
-        ),
-      null => _exit.toJson(),
-    },
+    ..._exitJson,
     'appLog': _appLogLines,
     'lastAnalysis': _lastAnalysis,
+  };
+
+  /// 끊긴 현장 세션 마감 사건용 짧은 종료 사유 (#281): 분류·시스템 코드·종료 시각 (설명·스택 제외)
+  Map<String, Object?> toExitSummaryJson() {
+    final Map<String, Object?> exitJson = _exitJson;
+    return <String, Object?>{
+      for (final String key in _exitSummaryKeys) key: exitJson[key],
+    };
+  }
+
+  static const List<String> _exitSummaryKeys = <String>[
+    'exitReason',
+    'rawReasonCode',
+    'exitedAt',
+  ];
+
+  // 종료 사유 부분 (iOS 진단이 있으면 추정)
+  Map<String, Object?> get _exitJson => switch (_iosDiagnostics) {
+    final Map<Object?, Object?> diagnostics =>
+      IosPreviousExitEstimator.toPreviousProcessJson(
+        versionExit: _exit,
+        diagnostics: diagnostics,
+      ),
+    null => _exit.toJson(),
   };
 }

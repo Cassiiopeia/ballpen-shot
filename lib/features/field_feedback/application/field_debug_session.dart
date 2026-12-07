@@ -3,6 +3,14 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/field_feedback/application/analysis_work_metrics.dart';
 
+/// 실시간 사건 전달: 세션, 작은 사건, 바로 보낼지 (단계 바뀜·멈춤·끝)
+typedef FieldDebugLiveEventSink =
+    void Function(
+      FieldDebugSession session,
+      Map<String, Object?> liveEvent, {
+      required bool isUrgent,
+    });
+
 /// 분석 한 번의 현장 디버그 기록: 시작 정보, 전체 사건(시각 ms 포함), 단계 구간, 단계 내부 지표, 끝 결과, 실패 진단
 /// 사건 목록은 상한까지만 (넘은 수는 droppedEventCount)
 class FieldDebugSession {
@@ -51,6 +59,8 @@ class FieldDebugSession {
   String? lastLifecycleStateName;
   // 실패 순간 앱 상태 (실패로 끝나지 않았으면 null)
   AppLifecycleSnapshot? failureAppState;
+  // 앱 밖 이어 가기 {mode: continued·limited·unavailable, reason: 못 이어 가는 사유} (#281, 모르면 null)
+  Map<String, Object?>? continuation;
 
   bool get isFinished => outcome != null;
 
@@ -97,7 +107,7 @@ class FieldDebugSession {
           );
   }
 
-  /// 실패 진단 (#247): 실패 순간 앞·뒤 화면, 마지막 앱 상태 전환, 최근 디코더 메모
+  /// 실패 진단 (#247): 실패 순간 앞·뒤 화면, 마지막 앱 상태 전환, 최근 디코더 메모, 앱 밖 이어 가기 (#281)
   Map<String, Object?> get failureDiagnosticsJson => <String, Object?>{
     'appStateAtFailure': switch (failureAppState) {
       final AppLifecycleSnapshot appState => <String, Object?>{
@@ -108,6 +118,7 @@ class FieldDebugSession {
     },
     'lastLifecycleState': lastLifecycleStateName,
     'decoderNotes': decoderNotes,
+    'continuation': continuation,
   };
 
   /// 시작 뒤 ms > 기기 시각 (ISO 8601)

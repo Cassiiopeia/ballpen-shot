@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
@@ -38,11 +39,14 @@ final analysisContinuationSessionProvider =
 
 /// 앱 밖 분석 (#152): 분석 묶음 동안 네이티브 이어 가기 시작·갱신·끝내기, 이어 갈 수 없으면 앱을 나갈 때 대기열 멈춤
 /// 앱에 돌아오면 멈춘 샷부터 다시, 묶음이 앱 밖에서 끝나면 완료 알림(알림 권한 있을 때만), 알림의 취소 버튼은 모두 취소
-/// 끝난 샷 결과는 대기열 > 보관함 저장 경로가 샷마다 저장(체크포인트)
+/// 끝난 샷 결과는 대기열 > 보관함 저장 경로가 샷마다 저장(체크포인트), 방식이 바뀔 때마다 사유와 함께 알림 (#281)
 class AnalysisContinuationSession {
   AnalysisContinuationSession(this._ref);
 
   static const String _logTag = 'analysis continuation';
+  // 이어 가기를 끝낸 사유 (네이티브가 사유를 주지 않은 시스템 끝냄, 묶음 끝)
+  static const String _systemEndedReason = 'systemEnded';
+  static const String _batchEndedReason = 'batchEnded';
 
   final Ref _ref;
   AnalysisContinuationMode _mode = AnalysisContinuationMode.unavailable;
@@ -97,8 +101,8 @@ class AnalysisContinuationSession {
           _onProgressChanged(progress),
     );
     final AnalysisContinuationPlatform platform = _platform;
-    final StreamSubscription<AnalysisContinuationEvent> eventSubscription =
-        platform.events.listen(_onPlatformEvent);
+    final StreamSubscription<AnalysisContinuationNativeEvent>
+    eventSubscription = platform.events.listen(_onPlatformEvent);
     _ref.onDispose(() {
       unawaited(eventSubscription.cancel());
       if (_mode.isRunning) unawaited(platform.stop());
@@ -141,13 +145,20 @@ class AnalysisContinuationSession {
   Future<void> _startContinuation() async {
     _isStarting = true;
     try {
-      final AnalysisContinuationMode mode = await _platform.start(_progress);
-      AppLogger.info(_logTag, 'started : mode=${mode.name}');
+      final AnalysisContinuationStartResult startResult = await _platform.start(
+        _progress,
+      );
+      final AnalysisContinuationMode mode = startResult.mode;
+      AppLogger.info(
+        _logTag,
+        'started : mode=${mode.name} reason=${startResult.unavailableReason}',
+      );
       if (!_progress.hasActiveJob) {
         if (mode.isRunning) await _platform.stop();
         return;
       }
       _mode = mode;
+      _notifyModeChanged(mode, startResult.unavailableReason);
       if (mode.isRunning) {
         await _platform.update(_progress);
       } else if (!_isAppInForeground) {
@@ -162,7 +173,10 @@ class AnalysisContinuationSession {
   Future<void> _finishBatch(AnalysisContinuationProgress progress) async {
     final bool didRun = _mode.isRunning;
     _mode = AnalysisContinuationMode.unavailable;
-    if (didRun) await _platform.stop();
+    if (didRun) {
+      _notifyModeChanged(_mode, _batchEndedReason);
+      await _platform.stop();
+    }
     if (_isAppInForeground || !progress.hasEndedJob) return;
     final AppPermissionStatus notificationStatus = await _ref
         .read(notificationAccessProvider)
@@ -180,15 +194,27 @@ class AnalysisContinuationSession {
   }
 
   /// 네이티브 사건: 취소 버튼은 진행 중 분석 모두 취소, 이어 가기 끝남은 앱이 뒤에 있으면 멈춤
-  void _onPlatformEvent(AnalysisContinuationEvent event) {
-    switch (event) {
+  void _onPlatformEvent(AnalysisContinuationNativeEvent event) {
+    switch (event.type) {
       case AnalysisContinuationEvent.cancelRequested:
         _ref.read(backgroundAnalysisCoordinatorProvider).cancelAllAnalyses();
       case AnalysisContinuationEvent.continuationEnded:
         _mode = AnalysisContinuationMode.unavailable;
+        _notifyModeChanged(_mode, event.reason ?? _systemEndedReason);
         if (!_isAppInForeground && _progress.hasActiveJob) _pauseQueue();
     }
   }
+
+  /// 방식 바뀜 > 진단 받는 쪽 (현장 피드백 빌드만, 이어 가면 사유 없음)
+  void _notifyModeChanged(
+    AnalysisContinuationMode mode,
+    String? unavailableReason,
+  ) => _ref
+      .read(analysisContinuationChangedCallbackProvider)
+      ?.call(
+        modeName: mode.name,
+        unavailableReason: mode.isRunning ? null : unavailableReason,
+      );
 
   void _pauseQueue() {
     AppLogger.info(_logTag, 'queue paused outside app');
