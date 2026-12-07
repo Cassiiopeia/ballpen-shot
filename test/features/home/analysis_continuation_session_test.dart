@@ -12,6 +12,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
 import 'package:ballpen_shot/features/home/application/analysis_continuation_session.dart';
 import 'package:ballpen_shot/features/home/application/analysis_notification_prompt.dart';
+import 'package:ballpen_shot/features/home/application/beta_open_notice_service.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:flutter/widgets.dart';
@@ -279,6 +280,20 @@ void main() {
           );
           expect(notificationAccess.requestCount, 0);
         }
+      },
+      '베타 오픈 공지: 본 기록 없을 때 한 번, 닫히면 기다리던 안내 진행': () async {
+        final MemoryAppPreferenceStore store = MemoryAppPreferenceStore();
+        final BetaOpenNoticeService notice = BetaOpenNoticeService(
+          preferenceStore: store,
+        );
+        expect(await notice.tryStartShowing(), isTrue);
+        final Future<void> otherPromptStart = notice.waitUntilClosed();
+        notice.markClosed();
+        await otherPromptStart;
+        expect(
+          await BetaOpenNoticeService(preferenceStore: store).tryStartShowing(),
+          isFalse,
+        );
       },
     },
   );
