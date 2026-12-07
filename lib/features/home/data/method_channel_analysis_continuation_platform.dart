@@ -20,24 +20,40 @@ class MethodChannelAnalysisContinuationPlatform
     NativeChannelNames.analysisContinuation,
   );
 
-  final StreamController<AnalysisContinuationEvent> _eventController =
-      StreamController<AnalysisContinuationEvent>.broadcast();
+  // 채널 실패로 방식을 못 받았을 때 사유
+  static const String _channelFailedReason = 'channelFailed';
+
+  final StreamController<AnalysisContinuationNativeEvent> _eventController =
+      StreamController<AnalysisContinuationNativeEvent>.broadcast();
 
   @override
-  Stream<AnalysisContinuationEvent> get events => _eventController.stream;
+  Stream<AnalysisContinuationNativeEvent> get events => _eventController.stream;
 
+  /// 시작 응답: Android 는 {mode, reason}, iOS 는 방식 이름만 (모르는 모양·채널 실패는 unavailable)
   @override
-  Future<AnalysisContinuationMode> start(
+  Future<AnalysisContinuationStartResult> start(
     AnalysisContinuationProgress progress,
   ) async {
-    final String? modeName = await _invoke<String>(
+    final Object? response = await _invoke<Object>(
       'startContinuation',
       _toArguments(progress),
     );
-    return AnalysisContinuationMode.values
-            .where((AnalysisContinuationMode mode) => mode.name == modeName)
-            .firstOrNull ??
-        AnalysisContinuationMode.unavailable;
+    if (response == null) {
+      return (
+        mode: AnalysisContinuationMode.unavailable,
+        unavailableReason: _channelFailedReason,
+      );
+    }
+    final Object? modeName = response is Map ? response['mode'] : response;
+    final Object? reason = response is Map ? response['reason'] : null;
+    return (
+      mode:
+          AnalysisContinuationMode.values
+              .where((AnalysisContinuationMode mode) => mode.name == modeName)
+              .firstOrNull ??
+          AnalysisContinuationMode.unavailable,
+      unavailableReason: reason is String ? reason : null,
+    );
   }
 
   @override
@@ -63,13 +79,19 @@ class MethodChannelAnalysisContinuationPlatform
         'cancelLabel': AnalysisContinuationTexts.cancelAction,
       };
 
-  /// 네이티브 > Dart 사건 (모르는 메서드는 무시)
+  /// 네이티브 > Dart 사건 + 사유 인자 (모르는 메서드는 무시)
   Future<void> _onNativeCall(MethodCall call) async {
     final AnalysisContinuationEvent? event = AnalysisContinuationEvent.values
         .where((AnalysisContinuationEvent value) => value.name == call.method)
         .firstOrNull;
-    AppLogger.info(_logTag, 'native event : ${call.method}');
-    if (event != null) _eventController.add(event);
+    final Object? reason = call.arguments;
+    AppLogger.info(_logTag, 'native event : ${call.method} reason=$reason');
+    if (event != null) {
+      _eventController.add((
+        type: event,
+        reason: reason is String ? reason : null,
+      ));
+    }
   }
 
   /// 채널 호출 (실패하면 기록만 하고 null > 앱 안에서만 진행)

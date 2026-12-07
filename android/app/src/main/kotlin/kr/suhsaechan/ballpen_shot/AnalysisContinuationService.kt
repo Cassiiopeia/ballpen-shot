@@ -31,7 +31,7 @@ class AnalysisContinuationService : Service() {
         return START_NOT_STICKY
     }
 
-    /** 포그라운드 시작 (실패하면 Dart에 이어 가기 끝남을 알리고 서비스 종료) */
+    /** 포그라운드 시작 (실패하면 Dart에 이어 가기 끝남과 예외 이름을 알리고 서비스 종료) */
     private fun startInForeground(intent: Intent?) {
         val notice = pendingNotice ?: AnalysisProgressNotice("", "", 0, "")
         val notification = AnalysisNotifications.buildProgress(this, notice)
@@ -44,7 +44,10 @@ class AnalysisContinuationService : Service() {
         } catch (error: RuntimeException) {
             isStartPending = false
             shouldStopAfterStart = false
-            AnalysisContinuationChannel.notifyDart(AnalysisContinuationChannel.EVENT_CONTINUATION_ENDED)
+            AnalysisContinuationChannel.notifyDart(
+                AnalysisContinuationChannel.EVENT_CONTINUATION_ENDED,
+                "startForegroundFailed:${error.javaClass.simpleName}",
+            )
             stopSelf()
             return
         }
@@ -77,7 +80,7 @@ class AnalysisContinuationService : Service() {
 
     // Android 15 이상 시간 제한 도달 (mediaProcessing·dataSync 공통 6시간)
     override fun onTimeout(startId: Int, fgsType: Int) {
-        AnalysisContinuationChannel.notifyDart(AnalysisContinuationChannel.EVENT_CONTINUATION_ENDED)
+        AnalysisContinuationChannel.notifyDart(AnalysisContinuationChannel.EVENT_CONTINUATION_ENDED, "timeout")
         stopSelf()
     }
 

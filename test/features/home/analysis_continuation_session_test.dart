@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
@@ -28,14 +29,21 @@ void main() {
   late FakeAnalysisContinuationPlatform platform;
   late FakeNotificationAccess notificationAccess;
   late MemoryAppPreferenceStore preferenceStore;
+  // 진단 받는 쪽에 간 방식 바뀜 '방식:사유' (#281)
+  final List<String> continuationChanges = <String>[];
 
   /// 샷 2개를 넣은 컨테이너 (세션 구독, 이어 가기 방식·알림 권한 지정)
   Future<(ProviderContainer, List<Shot>)> createWithTwoShots({
     AnalysisContinuationMode startMode = AnalysisContinuationMode.continued,
     AppPermissionStatus notificationStatus = AppPermissionStatus.granted,
+    String? startUnavailableReason,
   }) async {
     harness.reset();
-    platform = FakeAnalysisContinuationPlatform(startMode: startMode);
+    continuationChanges.clear();
+    platform = FakeAnalysisContinuationPlatform(
+      startMode: startMode,
+      startUnavailableReason: startUnavailableReason,
+    );
     notificationAccess = FakeNotificationAccess(status: notificationStatus);
     preferenceStore = MemoryAppPreferenceStore();
     final ProviderContainer container = await harness.createContainer(
@@ -44,6 +52,10 @@ void main() {
         analysisContinuationPlatformProvider.overrideWithValue(platform),
         notificationAccessProvider.overrideWithValue(notificationAccess),
         appPreferenceStoreProvider.overrideWithValue(preferenceStore),
+        analysisContinuationChangedCallbackProvider.overrideWithValue(
+          ({required String modeName, String? unavailableReason}) =>
+              continuationChanges.add('$modeName:$unavailableReason'),
+        ),
       ],
     );
     container.read(analysisContinuationSessionProvider);
@@ -86,6 +98,10 @@ void main() {
       // 앱이 앞이면 완료 알림 대신 분석 줄
       expect(platform.completionTitles, isEmpty);
       expect(readSession(container).mode, AnalysisContinuationMode.unavailable);
+      expect(continuationChanges, <String>[
+        'continued:null',
+        'unavailable:batchEnded',
+      ]);
     },
     '이어 갈 수 없으면 앱을 나갈 때 멈추고, 돌아오면 끝나지 않은 샷부터 다시 (끝난 샷·시도 횟수 유지)': () async {
       final (
@@ -93,7 +109,11 @@ void main() {
         List<Shot> shots,
       ) = await createWithTwoShots(
         startMode: AnalysisContinuationMode.unavailable,
+        startUnavailableReason: 'notificationNotGranted',
       );
+      expect(continuationChanges, <String>[
+        'unavailable:notificationNotGranted',
+      ]);
       harness.service.complete(
         0,
         createTestResult(confirmedTimes: const <double>[1]),
@@ -135,9 +155,16 @@ void main() {
       readSession(container).handleAppLifecycleState(AppLifecycleState.paused);
       expect(container.read(analysisQueueProvider.notifier).isPaused, isFalse);
 
-      platform.emit(AnalysisContinuationEvent.continuationEnded);
+      platform.emit(
+        AnalysisContinuationEvent.continuationEnded,
+        reason: 'timeout',
+      );
       await settleBackgroundWork();
       expect(container.read(analysisQueueProvider.notifier).isPaused, isTrue);
+      expect(continuationChanges, <String>[
+        'limited:null',
+        'unavailable:timeout',
+      ]);
 
       readSession(container).handleAppLifecycleState(AppLifecycleState.resumed);
       await settleBackgroundWork();

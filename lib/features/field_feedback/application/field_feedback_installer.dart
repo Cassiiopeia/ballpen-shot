@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/core/failure/analysis_failure_callback.dart';
+import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
@@ -113,10 +114,12 @@ List<Override> installFieldFeedback(FieldFeedbackConfig config) {
       }
     },
   );
-  unawaited(sender.start());
-  // 직전 로그·분석 요약을 넘겨받은 뒤에 지금 것 저장 시작 (덮어쓰기 전에)
+  // 직전 로그·분석 요약을 넘겨받은 뒤에 지금 것 저장 시작 (덮어쓰기 전에), 끊긴 세션 마감에 직전 종료 사유를 붙이려고 전송도 그 뒤 (#281)
   unawaited(
     previousProcessReport.load().whenComplete(() {
+      unawaited(
+        sender.start(previousExit: previousProcessReport.toExitSummaryJson()),
+      );
       appLogPersister.start();
       lastAnalysisPersister.start();
       isPreviousProcessLoaded = true;
@@ -131,6 +134,10 @@ List<Override> installFieldFeedback(FieldFeedbackConfig config) {
   );
   return <Override>[
     previousProcessReportProvider.overrideWithValue(previousProcessReport),
+    // 앱 밖 이어 가기 방식·못 이어 가는 사유 기록 (#281)
+    analysisContinuationChangedCallbackProvider.overrideWithValue(
+      recorder.recordContinuation,
+    ),
     // 상한 실패 세션의 방식: 지금 설정 방식 (서버는 quickest·fast·best 만 받음)
     retryExhaustedCallbackProvider.overrideWith(
       (Ref ref) =>

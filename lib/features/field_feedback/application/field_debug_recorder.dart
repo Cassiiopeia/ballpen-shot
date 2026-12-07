@@ -4,18 +4,11 @@ import 'package:ballpen_shot/core/lifecycle/app_foreground_state.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_event_fields.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_debug_recent_sessions.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_session.dart';
 
-/// 실시간 사건 전달: 세션, 작은 사건, 바로 보낼지 (단계 바뀜·멈춤·끝)
-typedef FieldDebugLiveEventSink =
-    void Function(
-      FieldDebugSession session,
-      Map<String, Object?> liveEvent, {
-      required bool isUrgent,
-    });
-
 /// 현장 디버그 기록기 (테스트 빌드 전용): 분석 계측 사건을 지금 세션에 모으고, 작은 실시간 사건을 내보냄
-/// 단계 시작·끝, 진행 신호 전부, 작업 시간, 메모 줄, 앱 상태 전환, 30초 이상 진행 없음(stall), 끝 결과(실패면 앱 상태·디코더 메모 포함)
+/// 단계 시작·끝, 진행 신호 전부, 작업 시간, 메모 줄, 앱 상태 전환, 앱 밖 이어 가기 바뀜, 30초 이상 진행 없음(stall), 끝 결과(실패면 앱 상태·디코더 메모 포함)
 /// 분석 결과는 바꾸지 않음 (기록만)
 class FieldDebugRecorder implements AnalysisTraceListener {
   FieldDebugRecorder({
@@ -28,16 +21,16 @@ class FieldDebugRecorder implements AnalysisTraceListener {
 
   // 진행 신호가 이 시간 이상 없으면 멈춤 사건 (같은 멈춤은 한 번만)
   static const int stallThresholdMilliseconds = 30000;
-  // 묶음 업로드 때 찾을 수 있게 남기는 최근 세션 수
-  static const int recentSessionCapacity = 5;
 
   FieldDebugLiveEventSink? _onLiveEvent;
   final DateTime Function() _readNow;
   final AppLifecycleSnapshot Function() _readAppState;
-  final List<FieldDebugSession> _recentSessions = <FieldDebugSession>[];
+  final FieldDebugRecentSessions _recentSessions = FieldDebugRecentSessions();
   final List<String> _openStageNames = <String>[];
   final Set<String> _seenStageNames = <String>{};
   FieldDebugSession? _currentSession;
+  // 최근 앱 밖 이어 가기 {mode, reason} (분석 전에 바뀐 값도 다음 세션 시작에 붙임, 모르면 null)
+  Map<String, Object?>? _latestContinuation;
   AnalysisTraceProgress? _lastProgress;
   int _lastProgressElapsedMilliseconds = 0;
   bool _isStallReported = false;
@@ -48,7 +41,7 @@ class FieldDebugRecorder implements AnalysisTraceListener {
   /// 진행 중인 세션 (없으면 null)
   FieldDebugSession? get currentSession => _currentSession;
 
-  /// 분석 시작: 끝나지 않은 이전 세션은 abandoned 로 닫고 새 세션
+  /// 분석 시작: 끝나지 않은 이전 세션은 abandoned 로 닫고 새 세션 (최근 앱 밖 이어 가기를 start 사건에 붙임)
   FieldDebugSession beginAnalysis({
     required String videoPath,
     required String modeName,
@@ -70,27 +63,29 @@ class FieldDebugRecorder implements AnalysisTraceListener {
       modeName: modeName,
       startedAt: startedAt,
     );
-    _currentSession = session;
+    _currentSession = session..continuation = _latestContinuation;
     _openStageNames.clear();
     _seenStageNames.clear();
     _lastProgress = null;
     _lastProgressElapsedMilliseconds = 0;
     _isStallReported = false;
-    _remember(session);
-    _emit(session, session.addEvent('start'), isUrgent: true);
+    _recentSessions.add(session);
+    _emit(
+      session,
+      session.addEvent('start', <String, Object?>{
+        'continuation': _latestContinuation,
+      }),
+      isUrgent: true,
+    );
     return session;
   }
 
   /// 가장 최근에 시작한 세션 (영상 무관, 없으면 null)
-  FieldDebugSession? get latestSession => _recentSessions.lastOrNull;
+  FieldDebugSession? get latestSession => _recentSessions.latest;
 
   /// 같은 영상의 최근 세션 (없으면 null)
-  FieldDebugSession? findRecentSession(String videoPath) {
-    for (final FieldDebugSession session in _recentSessions.reversed) {
-      if (session.videoPath == videoPath) return session;
-    }
-    return null;
-  }
+  FieldDebugSession? findRecentSession(String videoPath) =>
+      _recentSessions.findByVideoPath(videoPath);
 
   @override
   void onStageStarted(String stageName) {
@@ -180,33 +175,51 @@ class FieldDebugRecorder implements AnalysisTraceListener {
     );
     _emit(
       session,
-      session.addEvent(FieldDebugEventFields.finishEventTypeOf(outcome.outcome), <String, Object?>{
-        'outcome': outcome.outcome,
-        'error': session.errorText,
-        'stackTrace': session.stackTraceText,
-        'summaryLines': outcome.summaryLines,
-        'stageMilliseconds': session.stageMilliseconds,
-        'metrics': session.metrics.toSummaryJson(),
-        ...session.failureDiagnosticsJson,
-      }),
+      session.addEvent(
+        FieldDebugEventFields.finishEventTypeOf(outcome.outcome),
+        <String, Object?>{
+          'outcome': outcome.outcome,
+          'error': session.errorText,
+          'stackTrace': session.stackTraceText,
+          'summaryLines': outcome.summaryLines,
+          'stageMilliseconds': session.stageMilliseconds,
+          'metrics': session.metrics.toSummaryJson(),
+          ...session.failureDiagnosticsJson,
+        },
+      ),
       isUrgent: true,
     );
   }
 
   /// 앱 상태 전환 (resumed, inactive, paused, hidden, detached): 분석 중일 때만 기록, 마지막 상태는 세션에 보관
-  /// paused > background, resumed > foreground, 그 외는 app_lifecycle
   void recordLifecycle(String stateName) {
     final FieldDebugSession? session = _activeSession;
     if (session == null) return;
     session.lastLifecycleStateName = stateName;
-    final String eventType = switch (stateName) {
-      'paused' => 'background',
-      'resumed' => 'foreground',
-      _ => 'app_lifecycle',
-    };
     _emit(
       session,
-      session.addEvent(eventType, <String, Object?>{'state': stateName}),
+      session.addEvent(
+        FieldDebugEventFields.lifecycleEventTypeOf(stateName),
+        <String, Object?>{'state': stateName},
+      ),
+      isUrgent: true,
+    );
+  }
+
+  /// 앱 밖 이어 가기 바뀜 (#281): 최근 값 보관 > 분석 중이면 세션에 남기고 continuation 사건
+  void recordContinuation({
+    required String modeName,
+    String? unavailableReason,
+  }) {
+    final Map<String, Object?> continuation =
+        FieldDebugEventFields.describeContinuation(modeName, unavailableReason);
+    _latestContinuation = continuation;
+    final FieldDebugSession? session = _activeSession;
+    if (session == null) return;
+    session.continuation = continuation;
+    _emit(
+      session,
+      session.addEvent('continuation', continuation),
       isUrgent: true,
     );
   }
@@ -239,7 +252,8 @@ class FieldDebugRecorder implements AnalysisTraceListener {
         .addEvent('stall', <String, Object?>{
           'silentMs': silentMilliseconds,
           'openStages': List<String>.of(_openStageNames),
-          if (progress != null) ...FieldDebugEventFields.describeProgress(progress),
+          if (progress != null)
+            ...FieldDebugEventFields.describeProgress(progress),
         });
     session.stalls.add(stallEvent);
     _emit(session, stallEvent, isUrgent: true);
@@ -268,13 +282,6 @@ class FieldDebugRecorder implements AnalysisTraceListener {
   String get _currentStageName => _openStageNames.isNotEmpty
       ? _openStageNames.last
       : _lastProgress?.stageName ?? 'unknown';
-
-  void _remember(FieldDebugSession session) {
-    _recentSessions.add(session);
-    while (_recentSessions.length > recentSessionCapacity) {
-      _recentSessions.removeAt(0);
-    }
-  }
 
   void _emit(
     FieldDebugSession session,

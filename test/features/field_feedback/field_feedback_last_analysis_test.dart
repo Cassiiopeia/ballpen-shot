@@ -149,7 +149,7 @@ void main() {
       expect(frameReader['isSequentialDecoderUsed'], isFalse);
       expect(frameReader['fallbackCount'], 1);
     },
-    '실패 진단(#247): 실패 순간 뒤 화면·마지막 앱 상태·디코더 메모만 골라 fail 사건과 최근 분석 요약에 남김': () {
+    '실패 진단(#247, #281): 실패 순간 뒤 화면·마지막 앱 상태·디코더 메모·앱 밖 이어 가기를 fail 사건과 최근 분석 요약에 남김': () {
       final List<Map<String, Object?>> liveEvents = <Map<String, Object?>>[];
       final FieldDebugRecorder recorder = FieldDebugRecorder(
         onLiveEvent:
@@ -159,8 +159,14 @@ void main() {
       );
       const String decoderNote =
           '${AnalysisTrace.frameReaderNotePrefix}thumbnail fallback : read_failed';
+      // 분석 전에 받은 이어 가기는 start 사건에, 분석 중 바뀜은 continuation 사건에
       recorder
+        ..recordContinuation(modeName: 'continued')
         ..beginAnalysis(videoPath: '/videos/swing.mp4', modeName: 'best')
+        ..recordContinuation(
+          modeName: 'unavailable',
+          unavailableReason: 'startForegroundFailed:IllegalStateException',
+        )
         ..recordLifecycle('paused')
         ..onNoted('video : fps=30.00')
         ..onNoted(decoderNote)
@@ -171,8 +177,18 @@ void main() {
           stackTrace: null,
           analysisResult: null,
         ));
+      expect(liveEvents.first['continuation'], <String, Object?>{
+        'mode': 'continued',
+        'reason': null,
+      });
+      const Map<String, Object?> endedContinuation = <String, Object?>{
+        'mode': 'unavailable',
+        'reason': 'startForegroundFailed:IllegalStateException',
+      };
+      expect(liveEvents[1], containsPair('type', 'continuation'));
       final Map<String, Object?> failEvent = liveEvents.last;
       expect(failEvent['type'], 'fail');
+      expect(failEvent['continuation'], endedContinuation);
       expect(failEvent['appStateAtFailure'], <String, Object?>{
         'isForeground': false,
         'state': 'paused',

@@ -45,18 +45,22 @@ class FieldFeedbackLiveSender {
   Timer? _progressTimer;
 
   /// 앱 시작: 지난번에 못 보낸 세션을 읽어 다시 보냄(마감 없이 끊긴 세션은 취소로 마감) + 진행 시계 시작
-  Future<void> start() async {
+  /// previousExit: 직전 프로세스 종료 사유 {exitReason, rawReasonCode, exitedAt} (#281, 끊긴 세션 마감 사건에 붙임, 모르면 null)
+  Future<void> start({Map<String, Object?>? previousExit}) async {
     _progressTimer ??= Timer.periodic(progressInterval, (_) => _onTick());
     for (final FieldFeedbackOutboxEntry entry
         in await _delivery.loadSavedEntries()) {
-      _closeInterruptedEntry(entry);
+      _closeInterruptedEntry(entry, previousExit);
     }
     await flush();
   }
 
-  /// 지난 실행에서 마감 사건 없이 끊긴 세션: 취소 사건(process_ended) 한 건을 붙여 다시 보냄
+  /// 지난 실행에서 마감 사건 없이 끊긴 세션: 취소 사건(process_ended + 직전 종료 사유) 한 건을 붙여 다시 보냄
   /// 강제 종료·시스템 종료는 앱이 마감을 못 보내므로 다음 실행에서 대신 마감
-  void _closeInterruptedEntry(FieldFeedbackOutboxEntry entry) {
+  void _closeInterruptedEntry(
+    FieldFeedbackOutboxEntry entry,
+    Map<String, Object?>? previousExit,
+  ) {
     const Set<String> terminalEventTypes = <String>{'finish', 'fail', 'cancel'};
     int lastElapsedMilliseconds = 0;
     for (final Map<String, Object?> event in entry.pendingEvents) {
@@ -71,6 +75,7 @@ class FieldFeedbackLiveSender {
       'type': 'cancel',
       'outcome': 'abandoned',
       'reason': 'process_ended',
+      'previousExit': previousExit,
       'at': DateTime.now().toIso8601String(),
     });
   }

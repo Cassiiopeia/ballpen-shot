@@ -15,9 +15,22 @@ enum AnalysisContinuationMode {
   bool get isRunning => this != AnalysisContinuationMode.unavailable;
 }
 
+/// 이어 가기 시작 결과: 방식 + 못 이어 가는 사유 (#281, 이어 가거나 사유를 주지 않는 플랫폼이면 null)
+/// Android 사유: serviceNotDeclared, notificationNotGranted, powerSaveMode, startRejected:{예외 이름}, 채널 실패 channelFailed
+typedef AnalysisContinuationStartResult = ({
+  AnalysisContinuationMode mode,
+  String? unavailableReason,
+});
+
 /// 네이티브가 보내는 사건 2개
 /// cancelRequested: 진행 알림의 취소 버튼, continuationEnded: 시스템이 이어 가기를 끝냄(시간 만료, 시스템 진행 화면에서 중단)
 enum AnalysisContinuationEvent { cancelRequested, continuationEnded }
+
+/// 네이티브 사건 + 사유 (#281): continuationEnded 의 Android 사유 startForegroundFailed:{예외 이름}·timeout, 없으면 null
+typedef AnalysisContinuationNativeEvent = ({
+  AnalysisContinuationEvent type,
+  String? reason,
+});
 
 /// 지금 묶음의 앱 밖 진행: 몇 번째/전체, 전체 진행률(%), 끝난·실패 수
 /// 같은 %면 같은 값이라 알림 갱신이 % 단위로만 일어남
@@ -108,10 +121,12 @@ abstract final class AnalysisContinuationTexts {
 
 /// 앱 밖 이어 가기 네이티브 연결: 시작·진행 갱신·끝내기, 완료 알림, 네이티브 사건
 abstract interface class AnalysisContinuationPlatform {
-  Stream<AnalysisContinuationEvent> get events;
+  Stream<AnalysisContinuationNativeEvent> get events;
 
-  /// 앱 밖 이어 가기 시작 (앱이 앞에 있을 때만 호출), 실제로 쓸 수 있는 방식을 돌려줌
-  Future<AnalysisContinuationMode> start(AnalysisContinuationProgress progress);
+  /// 앱 밖 이어 가기 시작 (앱이 앞에 있을 때만 호출), 실제로 쓸 수 있는 방식과 못 쓰는 사유를 돌려줌
+  Future<AnalysisContinuationStartResult> start(
+    AnalysisContinuationProgress progress,
+  );
 
   Future<void> update(AnalysisContinuationProgress progress);
 
