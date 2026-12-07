@@ -22,8 +22,11 @@ abstract final class TrajectoryHeadSpeedCheck {
   static const double noticeableSpeedPixelsPerFrame = 1;
   // 이음매로 볼 거리: 외삽 시작·가상 구간 경계 앞뒤 프레임 수
   static const int seamFrameMargin = 2;
-  // 발사 직후로 볼 이동 수 (임팩트 프레임부터)
-  static const int launchMoveCount = 3;
+  // 발사 직후 제외 이동 수 (임팩트 프레임부터, 판정에서 뺌): 멀어지는 공 화면 이동 ∝ 1/거리
+  // > m번째 인접비 = (m+1+e)/(m-1+e), e > -1 (발사가 임팩트 프레임 안) > m >= (r+1)/(r-1)+1 이면 r 이하
+  // 잡음 없는 원근 비행 27,033편(30~240fps) 최대 위반 이동 5 (#133)
+  static final int launchMoveCount =
+      ((suddenChangeRatio + 1) / (suddenChangeRatio - 1)).ceil() + 1;
   static const double _shortSideReferencePixels = 1080;
 
   /// 타구 > 프레임별 머리 속도와 판정 (점 2개 미만·곡선이 한 시각이면 프레임 0개 보고)
@@ -173,7 +176,8 @@ abstract final class TrajectoryHeadSpeedCheck {
     return events;
   }
 
-  /// 발사 > 화면 최고점 사이에서 그때까지 최저 속도보다 상한 넘게 빨라진 곳 (최저점 갱신 전까지 1회만 셈)
+  /// 발사 직후 뒤 > 화면 최고점 사이에서 그때까지 최저 속도보다 상한 넘게 빨라진 곳 (최저점 갱신 전까지 1회만 셈)
+  /// 발사 직후는 최저 속도 기준에서도 뺌 (발사가 프레임 끝이면 첫 이동이 짧아 이후 재가속을 가림)
   static List<HeadSpeedEvent> _findReaccelerations(
     List<double> speeds,
     int apexFrameIndex,
@@ -183,7 +187,7 @@ abstract final class TrajectoryHeadSpeedCheck {
     final int lastSpeedIndex = math.min(apexFrameIndex - 1, speeds.length - 1);
     double slowestSpeed = double.infinity;
     bool isReportedSinceSlowest = false;
-    for (int index = 0; index <= lastSpeedIndex; index++) {
+    for (int index = launchMoveCount; index <= lastSpeedIndex; index++) {
       final double speed = speeds[index];
       if (speed < slowestSpeed) {
         slowestSpeed = speed;
