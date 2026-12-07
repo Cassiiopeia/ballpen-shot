@@ -144,8 +144,8 @@ void main() {
         // 손잡이는 선택한 타구의 점만
         expect(_readHandlePoints(tester), readEditorState(tester).points);
         expect(_readHandlePoints(tester), hasLength(2));
-        // 선을 눌러도 영상 위치는 그대로 (이동은 [이 타구로 이동]으로)
-        expect(find.text('타구 1 · 0:01'), findsOneWidget);
+        // 타구 줄에 선택한 타구 표시 (영상 위치 이동은 [이 타구로 이동] 아이콘으로)
+        expect(find.text('타구 1/2'), findsOneWidget);
       },
       '선이 겹치면 더 가까운 선: 위 선 쪽을 누르면 타구 1, 아래 선 쪽이면 타구 2': () async {
         // 이전 행의 화면·상태를 버림
@@ -207,7 +207,7 @@ void main() {
         await _pumpTwoFlights(tester);
         await _tapFirstFlight(tester);
 
-        await tester.tap(find.text('삭제'));
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded));
         await tester.pumpAndSettle();
         expect(readEditorState(tester).flights, hasLength(1));
         expect(
@@ -225,7 +225,7 @@ void main() {
         expect(find.text('타구 1을 삭제했어요'), findsNothing);
 
         // 다시 지우고 4초를 넘기면 알림이 사라짐 (타구는 그대로 지워진 채)
-        await tester.tap(find.text('삭제'));
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded));
         await tester.pumpAndSettle();
         expect(find.text('타구 1을 삭제했어요'), findsOneWidget);
         await tester.pump(

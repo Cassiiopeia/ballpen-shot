@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,12 +11,12 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/color_option_p
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/effect_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/preset_option_panel.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_gradients.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 옵션 시트: 탭을 눌렀을 때만 아래에서 올라와 영상 위에 겹침 (영상 크기는 그대로)
-/// 바탕은 위 경계가 흐린 반투명 그라데이션, 높이는 패널 높이 + 흐림 구간 (화면 35% 이하)
+/// 바탕은 흐림 구간 없는 반투명 검정, 높이는 내용만큼 (editorPanelMaxHeight·화면 35% 중 작은 값까지, 넘으면 패널 안 스크롤)
 class EditorOptionSheet extends ConsumerWidget {
   const EditorOptionSheet({
     super.key,
@@ -53,37 +55,50 @@ class EditorOptionSheet extends ConsumerWidget {
   }
 
   Widget _buildSheet(BuildContext context, EditorTab selectedTab) {
-    final double maximumHeight =
-        MediaQuery.sizeOf(context).height *
-        BsSizes.optionSheetMaxScreenFraction;
-    final double sheetHeight =
-        (BsSizes.editorPanelHeight + BsSizes.optionSheetFadeHeight).clamp(
-          0,
-          maximumHeight,
-        );
-    return DecoratedBox(
+    final Duration duration = BsMotion.resolve(context, BsMotion.normal);
+    final Widget panels = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: math.min(
+          BsSizes.editorPanelMaxHeight,
+          MediaQuery.sizeOf(context).height *
+              BsSizes.optionSheetMaxScreenFraction,
+        ),
+      ),
+      child: AnimatedSwitcher(
+        duration: duration,
+        switchInCurve: BsMotion.curve,
+        switchOutCurve: BsMotion.curve,
+        transitionBuilder: _buildPanelTransition,
+        layoutBuilder: _layoutPanels,
+        child: KeyedSubtree(
+          key: ValueKey<EditorTab>(selectedTab),
+          child: _buildPanel(selectedTab),
+        ),
+      ),
+    );
+    return ColoredBox(
       key: const ValueKey<String>('optionSheet'),
-      decoration: BoxDecoration(
-        gradient: BsGradients.optionSheet(
-          fadeFraction: BsSizes.optionSheetFadeHeight / sheetHeight,
-        ),
-      ),
-      child: SizedBox(
-        height: sheetHeight,
-        child: Padding(
-          padding: const EdgeInsets.only(top: BsSizes.optionSheetFadeHeight),
-          child: AnimatedSwitcher(
-            duration: BsMotion.resolve(context, BsMotion.normal),
-            switchInCurve: BsMotion.curve,
-            switchOutCurve: BsMotion.curve,
-            transitionBuilder: _buildPanelTransition,
-            child: KeyedSubtree(
-              key: ValueKey<EditorTab>(selectedTab),
-              child: _buildPanel(selectedTab),
+      color: BsColors.optionSheetShade,
+      // 동작 줄이기(시간 0)면 바로 바뀜 (AnimatedSize는 시간 0에서 배치 오류)
+      child: duration == Duration.zero
+          ? panels
+          : AnimatedSize(
+              duration: duration,
+              curve: BsMotion.curve,
+              alignment: Alignment.topCenter,
+              child: panels,
             ),
-          ),
-        ),
-      ),
+    );
+  }
+
+  /// 탭 전환 중 나가는 패널·들어오는 패널을 위 기준으로 겹침 (높이 차이는 AnimatedSize가 맞춤)
+  static Widget _layoutPanels(
+    Widget? currentPanel,
+    List<Widget> previousPanels,
+  ) {
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: <Widget>[...previousPanels, ?currentPanel],
     );
   }
 
@@ -93,7 +108,7 @@ class EditorOptionSheet extends ConsumerWidget {
           playback.videoDuration.inMilliseconds /
           Duration.millisecondsPerSecond,
     ),
-    EditorTab.playback => EditorPlaybackPanel(playback: playback),
+    EditorTab.playback => const EditorPlaybackPanel(),
     EditorTab.preset => PresetOptionPanel(
       canSaveDefaultStyle: canSaveDefaultStyle,
     ),

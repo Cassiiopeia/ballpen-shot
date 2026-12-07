@@ -39,6 +39,32 @@ void _expectNoLayoutException(WidgetTester tester, String reason) {
   expect(tester.takeException(), isNull, reason: reason);
 }
 
+// 옵션 시트에서 스크롤 없이 다 보여야 하는 탭 (프리셋·효과는 큰 글자에서 시트 최대 높이를 넘어 스크롤)
+const Set<EditorTab> _tabsShownWithoutScroll = <EditorTab>{
+  EditorTab.playback,
+  EditorTab.color,
+};
+
+/// 옵션 시트 안 세로 스크롤이 내용을 가리지 않는지 (스크롤 영역은 잘라도 넘침 예외가 없음, #300)
+void _expectOptionSheetNotClipped(WidgetTester tester, EditorTab tab) {
+  final Finder verticalScrollables = find.descendant(
+    of: find.byKey(const ValueKey<String>('optionSheet')),
+    matching: find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  );
+  for (final ScrollableState scrollable in tester.stateList<ScrollableState>(
+    verticalScrollables,
+  )) {
+    expect(
+      scrollable.position.maxScrollExtent,
+      0,
+      reason: '옵션 시트 ${tab.name} 탭 내용이 잘림',
+    );
+  }
+}
+
 BallFlight _createFlight(int impactSeconds, {bool isAuto = true}) => BallFlight(
   impactTime: isAuto ? Duration(seconds: impactSeconds) : null,
   points: <TrajectoryPoint>[
@@ -287,7 +313,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('편집 화면: 모든 탭, 타구 선택, 삭제 알림, 접은 타임라인·선 숨기기·큰 화면', (
+  testWidgets('편집 화면: 모든 탭, 타구 선택, 옵션 시트 잘림, 삭제 알림, 접은 타임라인·선 숨기기·큰 화면', (
     WidgetTester tester,
   ) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
@@ -325,6 +351,9 @@ void main() {
       for (final EditorTab tab in EditorTab.values) {
         await selectEditorTab(tester, tab);
         _expectNoLayoutException(tester, '편집 탭 ${tab.name} (타구 선택)');
+        if (_tabsShownWithoutScroll.contains(tab)) {
+          _expectOptionSheetNotClipped(tester, tab);
+        }
       }
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
       notifier.removeSelectedFlight();

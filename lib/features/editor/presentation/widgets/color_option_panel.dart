@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +13,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 색상 탭: 색 견본 10개(2줄) > 그라데이션 켬·끔
+/// 색상 탭: 색 견본 10개(5개씩 2줄) 옆에 그라데이션 켬·끔, 폭이 모자라면 그라데이션을 견본 아래 줄로
 /// 색을 바꾸면 중계 2색(정점 색)은 해제
 class ColorOptionPanel extends ConsumerWidget {
   const ColorOptionPanel({super.key});
@@ -24,44 +26,84 @@ class ColorOptionPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return EditorOptionPanelScroll(
       children: <Widget>[
-        _buildSwatchRows(ref),
-        EditorOptionPair(first: _buildGradientField()),
+        LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) {
+            final double spareWidth =
+                constraints.maxWidth -
+                BsSizes.touchTarget * _swatchesPerRow -
+                BsSpacing.md -
+                BsSizes.gradientFieldMinWidth;
+            if (spareWidth < 0) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _buildSwatchRows(ref),
+                  const SizedBox(height: BsSpacing.sm),
+                  EditorOptionPair(first: _buildGradientField()),
+                ],
+              );
+            }
+            // 견본 사이 틈은 남는 폭만큼 (최대 sm), 나머지 폭은 그라데이션 칸
+            final double swatchGap = math.min(
+              spareWidth / (_swatchesPerRow - 1),
+              BsSpacing.sm,
+            );
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                _buildSwatchRows(ref, swatchGap: swatchGap),
+                const SizedBox(width: BsSpacing.md),
+                Expanded(child: _buildGradientField()),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildSwatchRows(WidgetRef ref) {
+  /// 견본 2줄: swatchGap이 있으면 그 틈으로 붙여 놓고, 없으면 폭 전체에 고르게 펼침
+  Widget _buildSwatchRows(WidgetRef ref, {double? swatchGap}) {
     final Color selectedColor = ref.watch(
       editorProvider.select((EditorState state) => state.style.color),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     const List<Color> palette = BsColors.trajectoryPalette;
+    Widget buildSwatch(int colorIndex) {
+      return BsColorSwatch(
+        color: palette[colorIndex],
+        semanticLabel: BsColors.trajectoryPaletteNames[colorIndex],
+        isSelected: palette[colorIndex] == selectedColor,
+        onPressed: () => editorNotifier.updateStyle(
+          (TrajectoryStyle style) => TrajectoryStyleOptions.withColor(
+            style,
+            palette[colorIndex],
+            palette,
+          ),
+        ),
+      );
+    }
+
     Widget buildRow(int startIndex) {
       return Row(
+        mainAxisSize: swatchGap == null ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           for (
             int colorIndex = startIndex;
             colorIndex < startIndex + _swatchesPerRow;
             colorIndex++
-          )
-            BsColorSwatch(
-              color: palette[colorIndex],
-              semanticLabel: BsColors.trajectoryPaletteNames[colorIndex],
-              isSelected: palette[colorIndex] == selectedColor,
-              onPressed: () => editorNotifier.updateStyle(
-                (TrajectoryStyle style) => TrajectoryStyleOptions.withColor(
-                  style,
-                  palette[colorIndex],
-                  palette,
-                ),
-              ),
-            ),
+          ) ...<Widget>[
+            if (swatchGap != null && colorIndex > startIndex)
+              SizedBox(width: swatchGap),
+            buildSwatch(colorIndex),
+          ],
         ],
       );
     }
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         buildRow(0),
         const SizedBox(height: BsSpacing.xs),

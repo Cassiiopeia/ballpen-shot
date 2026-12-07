@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_action_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_navigator.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -22,8 +23,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 재생 탭 아래 한 줄: 지금 할 수 있는 일만 보여 주고 주 버튼은 하나
-/// 상황 5가지: 궤적 없음(점 찍기), 선택 안 함(새 타구), 타구 선택(동작 줄), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
+/// 타구 줄 (영상 아래, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나
+/// 상황 5가지: 궤적 없음(점 찍기), 선택 안 함(타구 이동 + 새 타구), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
 class EditorContextRow extends ConsumerWidget {
   const EditorContextRow({super.key, required this.playback});
@@ -33,7 +34,6 @@ class EditorContextRow extends ConsumerWidget {
   static const String _noTrajectoryHint = '공이 맞는 장면에서 멈추고\n점을 찍어 궤적을 만들어요';
   static const String _playingHint = '멈추면 점을 찍을 수 있어요';
   static const String _candidateHint = '이 장면에서 공이 출발한 것 같아요';
-  static const String _noFlightSelectedHint = '선이나 눈금을 눌러 타구 고르기';
   static const String addPointLabel = '점 찍기';
   static const String addFlightLabel = '새 타구';
   static const String previousPointLabel = '이전 점';
@@ -117,12 +117,25 @@ class EditorContextRow extends ConsumerWidget {
     );
   }
 
-  /// 안내 문구 > 새 타구 (타구는 있는데 아무것도 선택하지 않은 상태)
+  /// 타구 이동 > (빈 공간) > 새 타구 (타구는 있는데 아무것도 선택하지 않은 상태)
   Widget _buildNoFlightSelectedRow(EditorNotifier editorNotifier) {
-    return _buildLine(<Widget>[
-      _buildHint(_noFlightSelectedHint),
-      _buildButton(addFlightLabel, editorNotifier.addEmptyFlight),
-    ]);
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: EditorFlightNavigator(playback: playback),
+          ),
+        ),
+        Padding(
+          // 오른쪽 끝을 다른 상황 줄과 같은 화면 가장자리 여백에 맞춤
+          padding: const EdgeInsets.only(right: BsSpacing.sm),
+          child: BsRiseIn(
+            child: _buildButton(addFlightLabel, editorNotifier.addEmptyFlight),
+          ),
+        ),
+      ],
+    );
   }
 
   /// 이전 점, 다음 점, 닫기(X) > (빈 공간) > 점 삭제(주 버튼)

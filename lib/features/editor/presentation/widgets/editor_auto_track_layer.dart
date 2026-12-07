@@ -15,7 +15,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_recorder
 
 /// 자동 감지 결과를 편집기에 연결: 결과 알약 표시, 확인된 타구를 타구별 궤적으로 추가 (분석 중·대기·실패 표시는 EditorAnalysisIndicator)
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
-/// 후보는 스크러버에서 눌러 장면을 본 뒤 재생 탭 아래 한 줄에서 궤적을 만듦
+/// 후보는 스크러버에서 눌러 장면을 본 뒤 영상 아래 타구 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
 class EditorAutoTrackLayer extends ConsumerStatefulWidget {
   const EditorAutoTrackLayer({super.key, required this.playback});

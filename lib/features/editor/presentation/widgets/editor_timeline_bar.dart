@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_timeline_markers.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_navigator.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_controls.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_scrubber.dart';
@@ -16,7 +16,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 영상 아래 가장자리 타임라인 (모든 탭 공통, 판 없이 그늘 위에 겹침): 타구 이동 > (펼침) 프레임·눈금자·±1·±10 > 스크럽 줄
+/// 영상 아래 가장자리 타임라인 (모든 탭 공통, 판 없이 그늘 위에 겹침): 타구 줄(상황별) > (펼침) 프레임·눈금자·±1·±10 > 스크럽 줄
 /// 스크럽 줄 44: 재생 · 시간 · 스크러버(타구 요점 점·후보 고리) · 선 숨기기 · 펼치기
 class EditorTimelineBar extends ConsumerStatefulWidget {
   const EditorTimelineBar({super.key, required this.playback});
@@ -52,10 +52,7 @@ class _EditorTimelineBarState extends ConsumerState<EditorTimelineBar> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: EditorFlightNavigator(playback: _playback),
-          ),
+          EditorContextRow(playback: _playback),
           if (_isExpanded) _buildExpanded(markers),
           _buildScrubStrip(markers),
         ],
