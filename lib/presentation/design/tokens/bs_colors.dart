@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 영상 그늘
+/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면
 abstract final class BsColors {
   // 바탕 (순수 검정) + 면 2단계 (단색)
   static const Color background = Color(0xff000000);
@@ -11,10 +11,8 @@ abstract final class BsColors {
   static const Color separatorLine = Color(0x17ffffff);
   // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)
   static const Color videoOverlayFill = Color(0x8c000000);
-  // 편집 영상 아래 가장자리 그늘: 타임라인 뒤 검정 85% (흰 영상에서도 흰 글자·눈금 읽힘)
-  static const Color videoBottomEdgeShade = Color(0xd9000000);
-  // 편집 옵션 시트 바탕: 검정 82% (흐림 구간 없음, 시트 뒤 영상이 비침)
-  static const Color optionSheetShade = Color(0xd1000000);
+  // 유리 면 위 가장자리 반사광: 흰색 18%
+  static const Color glassEdgeHighlight = Color(0x2effffff);
   // 격자 위 떠 있는 작업 줄 바탕: 올린 면(#161616) 88% (뒤 격자가 은은히 비침)
   static const Color floatingBarFill = Color(0xe0161616);
 
