@@ -6,8 +6,8 @@
 lib/
   core/                 앱 공통 (features 모름)
   presentation/design/  디자인 시스템 (features 모름)
-    tokens/             색 BsColors, 유리 BsGlassStyle, 간격·크기 BsSpacing/BsSizes, 반경, 글자, 움직임
-    components/         Bs* 컴포넌트 (BsGlassSurface, BsGlassPanel, BsGlassEdge, showBsBottomSheet, showBsConfirmDialog ...)
+    tokens/             색 BsColors, 유리 판 BsGlass, 간격·크기 BsSpacing/BsSizes, 반경, 글자, 움직임
+    components/         Bs* 컴포넌트 (BsSurface, BsGlassPanel, showBsBottomSheet, showBsConfirmDialog ...)
     theme/              buildBsTheme
   features/<기능>/      presentation > application > domain / data
 ```
@@ -16,8 +16,9 @@ lib/
 
 ## 유리 디자인
 
-- 원본은 `BsGlassStyle` 한 곳 (채움 위/아래, 테두리, 상단 반사광, 블러, 그림자). `dark`·`light` 함께 정의, 앱은 다크 고정이라 `dark`만 사용.
-- 유리 표현은 `BsGlassSurface`(패널·버튼·카드), 사진 카드 덧그림은 `BsGlassEdge`. 화면에서 BackdropFilter·BoxShadow를 직접 쓰지 않음.
+- 면은 기본 단색 (`BsSurface`, #79). 유리는 편집 화면 아래 판(타임라인, 옵션 시트, 탭 줄) 한 곳만 `BsGlassPanel` (#309).
+- `BsGlassPanel`: 뒤 화면 흐림 > 채도 1.5배·밝기 0.135배 + 위 가장자리 1px 반사광. 값은 `BsGlass` 토큰. 고대비 설정, 메모리 낮은 기기(메모리 예산 등급 low)는 불투명 판.
+- 뒤 흐림(BackdropFilter)은 `bs_glass_panel.dart` 밖에서 쓰지 않음 (규칙 `no-direct-backdrop-filter`). 화면에서 BoxShadow를 직접 쓰지 않음.
 - 제목 위계: `headline`(패널·대화상자 제목) > `sectionTitle`(묶음 제목, 날짜 머리글) > `body`·`label`·`caption`.
 - 확인 대화상자: 취소와 확인 한 쌍, 강조는 하나만 (위험 동작은 확인이 경고색, 아니면 강조색).
 
@@ -39,8 +40,11 @@ lib/
 - 그림자는 유리 바깥에만 그림: 투명한 유리 아래로 비쳐 탁해지는 문제.
 - 반사광 그라데이션은 같은 색의 투명으로 사라짐: 검은 투명으로 보간하면 회색 띠가 생김.
 - 하단 시트 `showBsBottomSheet`를 추가: 규칙이 `showModalBottomSheet`를 막으므로 대체 진입점이 필요(현재 사용 화면 없음).
+- 유리 판은 Flutter 공식 흐림으로 구현 (#309): 비공식 패키지 liquid_glass_widgets는 전 버전이 Flutter 3.41 전용 API(`setImageSampler`의 `filterQuality`)를 써서 레포 Flutter 3.38.9(로컬·CI)에서 컴파일 불가.
+- 유리 판 밝기 0.135배 (#309): 흰 영상 위에서도 보조 글자 대비 4.5 이상 (결과 #222222에서 4.6).
 
 ## 알려진 한계
 
-- 라이트 테마 화면은 없음 (`BsGlassStyle.light`는 정의·테스트만).
+- 라이트 테마 화면은 없음.
+- iOS 투명도 줄이기 설정은 Flutter 3.38이 알려 주지 않아 유리 판 대체 조건에 없음 (고대비만 반영).
 - 기능 코드의 아이콘은 Material `Icons.*`를 그대로 사용 (아이콘 래퍼 없음).

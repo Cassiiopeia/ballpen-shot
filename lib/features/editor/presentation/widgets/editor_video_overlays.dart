@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
+import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_chrome_visibility.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
@@ -11,7 +13,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_gradients.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -28,7 +30,7 @@ Widget buildEditorChromeFade({required bool isVisible, required Widget child}) {
 }
 
 /// 영상 위 가장자리 겹침 (판 없이 아이콘·글자만, 공·선이 있는 가운데는 비움)
-/// 위: 위 줄(그늘 없음, 버튼마다 반투명 바탕) > 분석 표시·상태 알림 / 아래: 알림 > 그늘 + 타임라인 > 옵션 시트 > 도크
+/// 위: 위 줄(그늘 없음, 버튼마다 반투명 바탕) > 분석 표시·상태 알림 / 아래: 알림 > 유리 판(타임라인 > 옵션 시트 > 도크)
 /// 영상을 가리는 위 줄만 자동 숨김(아래 타임라인·옵션 시트·도크는 항상), 몰입 보기에서는 전부 숨김
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
@@ -126,8 +128,7 @@ class EditorVideoOverlays extends StatelessWidget {
     );
   }
 
-  /// 아래 가장자리: 알림(항상) > 타임라인(항상) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)
-  /// 그늘: 타임라인 위 흐림 구간부터 바닥까지 한 겹
+  /// 아래 가장자리: 알림(항상) > 유리 판[타임라인(항상) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)]
   Widget _buildBottomEdge(BuildContext context) {
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     return Column(
@@ -144,17 +145,16 @@ class EditorVideoOverlays extends StatelessWidget {
             ],
           ),
         ),
-        Stack(
-          children: <Widget>[
-            Positioned.fill(child: _buildBottomEdgeShade()),
-            Column(
+        Padding(
+          padding: const EdgeInsets.only(top: BsSizes.editorBottomPanelTopGap),
+          child: BsGlassPanel(
+            canUseBlur: !_isLowMemoryDevice(),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Padding(
-                  padding: const EdgeInsets.only(
-                    top: BsSizes.videoEdgeShadeFadeHeight,
-                  ),
+                  padding: const EdgeInsets.only(top: BsSpacing.sm),
                   child: EditorTimelineBar(playback: playback),
                 ),
                 EditorOptionSheet(
@@ -167,28 +167,13 @@ class EditorVideoOverlays extends StatelessWidget {
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ],
     );
   }
 
-  /// 아래 가장자리 그늘 (누르기 통과): 그늘 높이에서 흐림 구간(videoEdgeShadeFadeHeight)만 투명으로 사라지고 나머지는 진하게
-  Widget _buildBottomEdgeShade() {
-    return IgnorePointer(
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double fadeFraction = constraints.maxHeight <= 0
-              ? 1
-              : (BsSizes.videoEdgeShadeFadeHeight / constraints.maxHeight)
-                    .clamp(0, 1);
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: BsGradients.videoBottomEdge(fadeFraction: fadeFraction),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  /// 메모리 낮은 기기: 메모리 예산 등급 low (분석 시작·메모리 경고 때 바뀜, 다음 다시 그릴 때 반영) > 흐림 대신 불투명 판
+  static bool _isLowMemoryDevice() =>
+      MemoryBudgetController.shared.currentTier == MemoryBudgetTier.low;
 }

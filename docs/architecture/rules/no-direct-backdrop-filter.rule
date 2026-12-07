@@ -1,0 +1,5 @@
+description=뒤 화면 흐림 직접 사용 금지 (유리 판은 디자인 시스템 BsGlassPanel 한 곳, #309)
+paths=lib/
+extensions=.dart
+exclude=lib/presentation/design/components/bs_glass_panel.dart
+pattern=\bBackdropFilter\(

@@ -11,12 +11,11 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/color_option_p
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/effect_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/preset_option_panel.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 옵션 시트: 탭을 눌렀을 때만 아래에서 올라와 영상 위에 겹침 (영상 크기는 그대로)
-/// 바탕은 흐림 구간 없는 반투명 검정, 높이는 내용만큼 (editorPanelMaxHeight·화면 35% 중 작은 값까지, 넘으면 패널 안 스크롤)
+/// 바탕 없음 (뒤 유리 판이 바탕), 높이는 내용만큼 (editorPanelMaxHeight·화면 35% 중 작은 값까지, 넘으면 패널 안 스크롤)
 class EditorOptionSheet extends ConsumerWidget {
   const EditorOptionSheet({
     super.key,
@@ -76,9 +75,8 @@ class EditorOptionSheet extends ConsumerWidget {
         ),
       ),
     );
-    return ColoredBox(
+    return KeyedSubtree(
       key: const ValueKey<String>('optionSheet'),
-      color: BsColors.optionSheetShade,
       // 동작 줄이기(시간 0)면 바로 바뀜 (AnimatedSize는 시간 0에서 배치 오류)
       child: duration == Duration.zero
           ? panels
