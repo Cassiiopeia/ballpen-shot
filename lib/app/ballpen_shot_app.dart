@@ -4,9 +4,10 @@ import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_host.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/beta_open_notice_host.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 
-/// 앱 뿌리: 다크 테마 고정, 첫 화면 HomePage
+/// 앱 뿌리: 다크 테마 고정, 첫 화면 HomePage (위에 베타 오픈 공지 한 번)
 /// 개발자 도구는 개발 도구 가능 빌드(상수)에서만 감쌈
 class BallpenShotApp extends StatefulWidget {
   const BallpenShotApp({super.key});
@@ -32,7 +33,7 @@ class _BallpenShotAppState extends State<BallpenShotApp> {
             ? DevToolsHost(navigatorKey: _navigatorKey, child: app)
             : app;
       },
-      home: const HomePage(),
+      home: const BetaOpenNoticeHost(child: HomePage()),
     );
   }
 }
