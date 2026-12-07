@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_result.d
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/harness/ffmpeg_swing_source.dart';
 import 'package:ballpen_shot/harness/python_ball_model_runtime.dart';
 
@@ -22,15 +23,16 @@ Map<String, Object?> _describeShot(AutoTrackCandidate candidate) => <String, Obj
 Future<void> main(List<String> arguments) async {
   final String videoPath = arguments[0];
   final AnalysisAccuracyMode mode = AnalysisAccuracyMode.values.byName(arguments[1]);
+  final AnalysisMethodSettings methodSettings = AnalysisMethodSettings.fromPreset(mode);
   final String outputPath = arguments[2];
 
   // 모델 실행기: quickest 는 규칙 분석만 (앱과 같음)
-  final PythonBallModelRuntime? runtime = mode.isBallModelUsed
+  final PythonBallModelRuntime? runtime = methodSettings.isBallModelUsed
       ? await PythonBallModelRuntime.start(Platform.environment['MODEL_SERVER']!)
       : null;
   final FfmpegSwingSource source = await FfmpegSwingSource.open(videoPath);
   final Stopwatch watch = Stopwatch()..start();
-  final AutoTrackResult analysisResult = await AutoTrackService(ballModelRuntime: runtime, accuracyMode: mode).analyze(
+  final AutoTrackResult analysisResult = await AutoTrackService(ballModelRuntime: runtime, methodSettings: methodSettings).analyze(
     frameSource: source,
     audioSource: source,
     run: AutoTrackRun(),

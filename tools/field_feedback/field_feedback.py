@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """볼펜샷 현장 피드백 에이전트 도구
-명령: list, fetch, tail, create-issues, reanalyze, compare, deploy-server, rotate-token
+명령: list, fetch, tail, create-issues, reanalyze, compare, head-speed, deploy-server, rotate-token
 NAS 접속은 projectops 저장 자격(기본 synology-chan4760), 주소·비밀번호는 출력하지 않음"""
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from head_speed_batch import build_summary, read_video_paths, resolve_commit, run_batch  # noqa: E402
 from nas_access import load_ssh_credential  # noqa: E402
 from reanalysis import build_comparison_table, reanalyze_session  # noqa: E402
 from server_deploy import deploy_server, rotate_app_token  # noqa: E402
@@ -58,6 +59,17 @@ def _build_parser() -> argparse.ArgumentParser:
     compare_command = commands.add_parser("compare", help="debug.json <-> pc_result.json 비교표만")
     compare_command.add_argument("session_directory", type=Path)
 
+    head_speed_command = commands.add_parser("head-speed", help="영상 목록 선 머리 화면 속도 검사 (#133) > 영상별 JSON + summary.md")
+    head_speed_command.add_argument("videos", nargs="*", help="영상 경로 (목록 파일과 함께 써도 됨)")
+    head_speed_command.add_argument("--list", type=Path, help="영상 목록 파일 (한 줄 한 영상)")
+    head_speed_command.add_argument("--video-root", type=Path, help="목록의 상대 경로 기준 폴더")
+    head_speed_command.add_argument("--commit", help="분석 코드 커밋 (기본 HEAD)")
+    head_speed_command.add_argument("--mode", default="fast", choices=("quickest", "fast", "best"))
+    head_speed_command.add_argument("--output", type=Path, required=True, help="결과 폴더 (레포 밖, 같은 폴더면 이어 하기)")
+    head_speed_command.add_argument("--jobs", type=int, default=3, help="동시 영상 수")
+    head_speed_command.add_argument("--threads", type=int, default=4, help="영상당 ORT 스레드 수")
+    head_speed_command.add_argument("--summary-only", action="store_true", help="실행 없이 결과 폴더 요약만 다시 씀")
+
     commands.add_parser("deploy-server", help="server/field_feedback 을 NAS 에 배포 (compose 빌드·기동)")
     token_command = commands.add_parser("rotate-token", help="앱 토큰 새로 발급 (~/.projectops/field_feedback_token)")
     token_command.add_argument("--keep-previous", action="store_true", help="이전 토큰도 유지 (교체 기간)")
@@ -70,12 +82,24 @@ def _print_comparison(session_directory: Path) -> None:
     print(build_comparison_table(app_debug, pc_result))
 
 
+def _run_head_speed(arguments: argparse.Namespace) -> None:
+    commit = resolve_commit(arguments.commit)
+    if arguments.summary_only:
+        print(build_summary(arguments.output, commit, arguments.mode))
+        return
+    video_paths = read_video_paths(arguments.list, arguments.video_root, arguments.videos)
+    run_batch(video_paths, commit, arguments.mode, arguments.output, arguments.jobs, arguments.threads)
+
+
 def main() -> None:
     arguments = _build_parser().parse_args()
     if arguments.command in ("reanalyze", "compare"):
         if arguments.command == "reanalyze":
             print(f"pc result: {reanalyze_session(arguments.session_directory, arguments.commit, arguments.threads)}")
         _print_comparison(arguments.session_directory)
+        return
+    if arguments.command == "head-speed":
+        _run_head_speed(arguments)
         return
     credential = load_ssh_credential()
     if arguments.command == "list":
