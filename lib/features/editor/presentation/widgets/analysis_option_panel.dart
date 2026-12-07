@@ -46,6 +46,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
         vertical: BsSpacing.md,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _buildHeader(),
@@ -54,7 +55,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
             referenceVideoSeconds: videoDurationSeconds,
             onCustomSettingsPressed: () => _showCustomSettingsSheet(context),
           ),
-          const Spacer(),
+          const SizedBox(height: BsSpacing.sm),
           _buildFooter(ref),
         ],
       ),

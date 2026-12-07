@@ -46,7 +46,7 @@
 - 종결은 `~요`체. 알림은 `~했어요`, 실패는 `~하지 못했어요`
 - 개수는 `N개` (`타구 3개`, `후보 12개`, `샷 2개`)
 - 사용자 화면에 영문·개발용 표기를 쓰지 않는다. 예외는 테스트 빌드 전용 개발자 도구(`JSON`, `E2E`)와 의견 메일 본문의 진단 정보
-- 같은 뜻의 아이콘은 하나: 효과 = `auto_awesome`, 자동 결과 = `auto_fix_high`, 영상 저장 = `download`, 공유 = `ios_share`, 대기 = `schedule`, 실패 = `error_outline`, 다시 분석 = `refresh`, 삭제 = `delete_outline`
+- 같은 뜻의 아이콘은 하나: 효과 = `auto_awesome`, 자동 결과 = `auto_fix_high`, 영상 저장 = `download`, 공유 = `ios_share`, 대기 = `schedule`, 실패 = `error_outline`, 다시 분석 = `refresh`, 삭제 = `delete_outline`, 이 타구로 이동 = `gps_fixed`
 - 터치 영역은 44pt 이상 (그림이 작으면 투명 영역으로 확보)
 
 ## 점검 테스트

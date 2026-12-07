@@ -15,10 +15,9 @@ abstract final class BsSpacing {
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
-  // 편집 옵션 시트: 패널 높이, 화면 높이 대비 최대 비율, 위 경계 흐림 구간
-  static const double editorPanelHeight = 188;
+  // 편집 옵션 시트: 높이는 내용만큼, 최대 높이(넘으면 스크롤), 화면 높이 대비 최대 비율
+  static const double editorPanelMaxHeight = 188;
   static const double optionSheetMaxScreenFraction = 0.35;
-  static const double optionSheetFadeHeight = 24;
   // 편집 영상 위 얇은 스크럽 줄 높이, 가장자리 그늘이 투명으로 사라지는 구간
   static const double scrubStripHeight = 44;
   static const double videoEdgeShadeFadeHeight = 28;
@@ -31,8 +30,10 @@ abstract final class BsSizes {
   // 눈금자 높이, 프레임 하나가 차지하는 가로 길이
   static const double rulerHeight = 44;
   static const double rulerFramePixels = 4;
-  // 재생 탭: 속도 선택 최대 폭
+  // 재생 탭: 속도 선택 기본 폭 (남는 폭은 보기 칩과 반씩)
   static const double speedControlWidth = 168;
+  // 색상 탭: 견본 옆 그라데이션 칸 최소 폭 (모자라면 견본 아래 줄로)
+  static const double gradientFieldMinWidth = 96;
   // 프레임 이동 버튼 크기
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;

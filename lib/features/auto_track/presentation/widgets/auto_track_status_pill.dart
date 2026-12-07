@@ -4,7 +4,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_state.da
 import 'package:ballpen_shot/presentation/design/components/bs_status_pill.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 자동 감지 결과 알약: 자동 궤적 적용, 결과 알림 (분석 중·대기·실패는 편집 화면 분석 상태 카드, 후보로 궤적 만들기는 재생 탭 아래 한 줄)
+/// 자동 감지 결과 알약: 자동 궤적 적용, 결과 알림 (분석 중·대기·실패는 편집 화면 분석 상태 카드, 후보로 궤적 만들기는 영상 아래 타구 줄)
 class AutoTrackStatusPill extends StatelessWidget {
   const AutoTrackStatusPill({
     super.key,

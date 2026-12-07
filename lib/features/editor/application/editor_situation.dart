@@ -1,8 +1,8 @@
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 
-/// 재생 탭 아래 한 줄이 바뀌는 상황 5가지
-/// noTrajectory 궤적 없음, noFlightSelected 타구는 있으나 선택 안 함, trajectorySelected 타구 선택(동작 줄),
+/// 영상 아래 타구 줄이 바뀌는 상황 5가지
+/// noTrajectory 궤적 없음, noFlightSelected 타구는 있으나 선택 안 함, trajectorySelected 타구 선택(동작 아이콘),
 /// editingPoint 점 편집 중, candidateSelected 후보 장면 선택
 enum EditorSituation {
   noTrajectory,
