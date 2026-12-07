@@ -314,13 +314,13 @@ class SequentialDecoderSwingSource
       _logTag,
       'sequential decoder failed in background > thumbnail path until foreground : $reason',
     );
-    AnalysisTrace.noted('frame reader : background pause : $reason');
+    AnalysisTrace.noted('${AnalysisTrace.frameReaderNotePrefix}background pause : $reason');
   }
 
   void _resumeAfterBackground() {
     _isPausedWhileInBackground = false;
     AppLogger.info(_logTag, 'app in foreground > sequential decoder resumed');
-    AnalysisTrace.noted('frame reader : sequential decoder resumed');
+    AnalysisTrace.noted('${AnalysisTrace.frameReaderNotePrefix}sequential decoder resumed');
   }
 
   /// 대체 전환 1회: 분석 로그·계측에 사유를 남기고 보관 화소·네이티브 세션 정리
@@ -333,7 +333,7 @@ class SequentialDecoderSwingSource
       'sequential decoder failed > thumbnail path : $reason',
     );
     AnalysisTrace.counted(fallbackCounterName);
-    AnalysisTrace.noted('frame reader : thumbnail fallback : $reason');
+    AnalysisTrace.noted('${AnalysisTrace.frameReaderNotePrefix}thumbnail fallback : $reason');
     _pixelStore.clear();
     unawaited(_pixelStore.frameReader.releaseVideo());
   }

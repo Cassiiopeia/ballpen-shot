@@ -1,0 +1,22 @@
+import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
+
+/// 현장 디버그 사건 값 만들기 (서버 계약 이름): 진행 신호 필드, 끝 사건 종류
+abstract final class FieldDebugEventFields {
+  /// 진행 신호 > 사건 필드 (단계, 진행률 소수 4자리, 남은 시간, 작업량)
+  static Map<String, Object?> describeProgress(
+    AnalysisTraceProgress progress,
+  ) => <String, Object?>{
+    'stage': progress.stageName,
+    'progress': double.parse(progress.fraction.toStringAsFixed(4)),
+    'etaMs': progress.remainingMilliseconds,
+    'completedUnits': progress.completedUnits,
+    'plannedUnits': progress.plannedUnits,
+  };
+
+  /// 끝 사건 종류: success > finish, failed > fail, 그 외(취소) > cancel
+  static String finishEventTypeOf(String outcome) => switch (outcome) {
+    'success' => 'finish',
+    'failed' => 'fail',
+    _ => 'cancel',
+  };
+}

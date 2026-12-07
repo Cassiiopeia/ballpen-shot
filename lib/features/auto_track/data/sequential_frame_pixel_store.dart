@@ -106,6 +106,6 @@ class SequentialFramePixelStore {
   void _noteSequentialUseOnce() {
     if (_hasNotedSequentialUse) return;
     _hasNotedSequentialUse = true;
-    AnalysisTrace.noted('frame reader : sequential decoder');
+    AnalysisTrace.noted('${AnalysisTrace.frameReaderNotePrefix}sequential decoder');
   }
 }
