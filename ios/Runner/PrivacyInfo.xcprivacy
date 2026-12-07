@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Runner 앱 코드(ios/Runner/*.swift) 개인정보 매니페스트: 추적 없음, 수집 없음, 사유 필요 API 1종 (플러그인·Flutter 는 각자 매니페스트) -->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<!-- 스토어 빌드는 기기 밖으로 보내는 데이터 없음 (의견 보내기는 사용자 메일 앱으로 직접 전송) -->
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<!-- UserDefaults: ProcessExitChannel.swift 직전 종료 기록 processExit.* (CA92.1 이 앱 안에서만 읽고 씀) -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
