@@ -1,3 +1,5 @@
+import 'package:ballpen_shot/features/auto_track/domain/perspective_flight.dart';
+import 'package:ballpen_shot/features/auto_track/domain/perspective_flight_fitter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -63,6 +65,32 @@ TrajectoryHeadSpeedReport _measureHeadSpeed(
   );
 }
 
+/// 잡음 없는 원근 비행 (카메라 가까이, 낮은 탄도, 발사가 임팩트 프레임 끝) > 프레임마다 점 2.5초
+List<(double, double, double)> _sampleCloseCameraFlight() {
+  const double width = 360, height = 640, impactSeconds = 2, fps = 30;
+  final PerspectiveFlight truth = PerspectiveFlight(
+    ballPoint: (timeSeconds: impactSeconds, x: 200, y: 560),
+    launchTimeSeconds: impactSeconds + 0.99 / fps,
+    speedMetersPerSecond: 40,
+    elevationRadians: 0.12,
+    headingRadians: 0,
+    backspinRpm: 5000,
+    sideLiftRatio: 0,
+    horizonY: height * 0.2,
+    focalLengthPixels: width,
+    cameraHeightMeters: PerspectiveFlightFitter.cameraHeightMeters,
+    frameWidth: width,
+  );
+  return <(double, double, double)>[
+    for (int frame = 0; frame < fps * 2.5; frame++)
+      if (impactSeconds + frame / fps case final double seconds)
+        if (seconds < truth.launchTimeSeconds)
+          (seconds, 200 / width, 560 / height)
+        else if (truth.positionAt(seconds) case (:final x, :final y))
+          (seconds, x / width, y / height),
+  ];
+}
+
 void main() {
   testRows(
     '평가 도구 표: 결과 md 회귀 판정, 선 머리 속도 급변·이음매·화면 밖 재진입 (#133)',
@@ -106,6 +134,16 @@ void main() {
           report.suddenChanges.map((HeadSpeedEvent event) => event.location),
           contains(HeadSpeedEventLocation.seam),
         );
+      },
+      '잡음 없는 원근 비행: 발사 직후 6이동 안 급변만 있고 판정 대상 0건': () {
+        final TrajectoryHeadSpeedReport report = _measureHeadSpeed(
+          _sampleCloseCameraFlight(),
+        );
+        expect(
+          report.suddenChanges.map((HeadSpeedEvent event) => event.speedIndex),
+          contains(TrajectoryHeadSpeedCheck.launchMoveCount - 1),
+        );
+        expect(report.hasViolation, isFalse);
       },
       '화면 위로 나갔다 다시 들어옴: 재진입 판정': () {
         final TrajectoryHeadSpeedReport report = _measureHeadSpeed(

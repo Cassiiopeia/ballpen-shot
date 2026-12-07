@@ -45,8 +45,9 @@ python3 $T rotate-token [--keep-previous]     # 앱 토큰 교체 > ~/.projectop
 
 - 진입점 `aot_harness/bin/head_speed.dart`: 커밋 lib 로 분석 > 타구마다 편집기와 같은 `BallFlight` > 프레임마다 머리 위치(카메라 움직임 반영, 짧은 변 1080 기준 px)
 - 판정 기준 원본: `tool/eval/trajectory_head_speed_check.dart` (작업 트리에서 복사, flutter test 표 `test/tool/eval_report_test.dart` 와 공용)
-  - 급변: 인접 프레임 속도비 > 1.5 (두 프레임 모두 1px 미만이면 제외), 재가속: 발사 > 화면 최고점 사이 최저 속도 대비 > 1.5
-  - 위치: launch(임팩트 뒤 3번째 이동까지), seam(외삽 시작·가상 구간 경계 앞뒤 2프레임), virtualSpan, extrapolatedTail, observed
+  - 급변: 인접 프레임 속도비 > 1.5 (두 프레임 모두 1px 미만이면 제외), 재가속: 발사 직후 뒤 > 화면 최고점 사이 최저 속도 대비 > 1.5
+  - 위치: launch(임팩트 뒤 6번째 이동까지, 기록만 하고 합격 판정에서 뺌), seam(외삽 시작·가상 구간 경계 앞뒤 2프레임), virtualSpan, extrapolatedTail, observed
+  - 발사 직후 6이동 근거: 멀어지는 공의 인접비 상한 (r+1)/(r-1)+1, 잡음 없는 원근 비행 합성 30~240fps 최대 위반 이동 5
 - 결과는 레포 밖 fixtures `results/head_speed/` 아래에 둔다
 
 - 세션 커밋이 로컬에 없으면 `git fetch origin` 후 다시 실행

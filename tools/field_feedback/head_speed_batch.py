@@ -69,6 +69,11 @@ def _format_events(events: list[dict[str, Any]]) -> str:
     )
 
 
+def _format_judged_events(events: list[dict[str, Any]]) -> str:
+    """판정 대상 이벤트만 (발사 직후 제외), 없으면 -"""
+    return _format_events([event for event in events if event["isJudged"]]) or "-"
+
+
 def _count_by_location(events: list[dict[str, Any]]) -> str:
     """위치별 건수 (launch 3, seam 1 ...)"""
     counts: dict[str, int] = {}
@@ -84,7 +89,10 @@ def build_summary(output_directory: Path, commit: str, mode: str) -> str:
     drawn = [(result, shot) for result, shot in shots if shot["headSpeed"]["frameCount"] >= 2]
     sudden = [event for _, shot in drawn for event in shot["headSpeed"]["suddenChanges"]]
     reaccelerations = [event for _, shot in drawn for event in shot["headSpeed"]["reaccelerations"]]
-    violating = [(result, shot) for result, shot in drawn if shot["headSpeed"]["suddenChanges"] or shot["headSpeed"]["reaccelerations"]]
+    # 합격 판정: Dart 판정값(isJudged, hasViolation) 그대로 (발사 직후 제외 기준은 Dart 한 곳)
+    judged_sudden = [event for event in sudden if event["isJudged"]]
+    judged_reaccelerations = [event for event in reaccelerations if event["isJudged"]]
+    violating = [(result, shot) for result, shot in drawn if shot["headSpeed"]["hasViolation"]]
     reentries = [(result, shot) for result, shot in drawn if shot["headSpeed"]["hasOffscreenReentry"]]
     lines = [
         f"# 선 머리 화면 속도 검사 (커밋 {commit}, {mode})",
@@ -95,9 +103,10 @@ def build_summary(output_directory: Path, commit: str, mode: str) -> str:
         f"| 타구 (확정 / 후보) | {sum(1 for _, s in shots if s['tier'] == 'confirmed')} / {sum(1 for _, s in shots if s['tier'] == 'possible')} |",
         f"| 선이 움직이는 타구 (프레임 2개 이상) | {len(drawn)} |",
         f"| 외삽 꼬리 있는 타구 | {sum(1 for _, s in drawn if s['tailStartMs'] is not None)} |",
-        f"| 급변 (인접 프레임 속도비 > 1.5) | {len(sudden)} ({_count_by_location(sudden)}) |",
-        f"| 감속 구간 재가속 (최저 대비 > 1.5) | {len(reaccelerations)} ({_count_by_location(reaccelerations)}) |",
-        f"| 위반 타구 | {len(violating)} |",
+        f"| 급변 (인접 프레임 속도비 > 1.5) 전체 | {len(sudden)} ({_count_by_location(sudden)}) |",
+        f"| 급변 판정 대상 (발사 직후 제외) | {len(judged_sudden)} ({_count_by_location(judged_sudden)}) |",
+        f"| 감속 구간 재가속 (발사 직후 뒤 최저 대비 > 1.5) | {len(judged_reaccelerations)} ({_count_by_location(judged_reaccelerations)}) |",
+        f"| 위반 타구 (판정 대상 1건 이상) | {len(violating)} |",
         f"| 화면 밖 재진입 타구 | {len(reentries)} |",
         "",
         "## 위반 타구",
@@ -109,7 +118,7 @@ def build_summary(output_directory: Path, commit: str, mode: str) -> str:
         tail = "-" if shot["tailStartMs"] is None else f"{shot['tailStartMs'] / 1000:.2f}s~"
         lines.append(
             f"| {result['video']} | {shot['tier']} | {shot['impactMs'] / 1000:.2f}s | {tail} | "
-            f"{_format_events(shot['headSpeed']['suddenChanges']) or '-'} | {_format_events(shot['headSpeed']['reaccelerations']) or '-'} |"
+            f"{_format_judged_events(shot['headSpeed']['suddenChanges'])} | {_format_judged_events(shot['headSpeed']['reaccelerations'])} |"
         )
     if len(violating) > MAX_LISTED_SHOTS:
         lines.append(f"\n(나머지 {len(violating) - MAX_LISTED_SHOTS}건은 영상별 JSON)")

@@ -25,6 +25,9 @@ class HeadSpeedEvent {
   final double previousSpeed;
   final double speed;
   final HeadSpeedEventLocation location;
+
+  // 발사 직후는 기록만 하고 합격 판정에서 뺌
+  bool get isJudged => location != HeadSpeedEventLocation.launch;
 }
 
 /// 타구 한 개 검사 결과
@@ -50,8 +53,11 @@ class TrajectoryHeadSpeedReport {
   final int offscreenFrameCount;
   final bool hasOffscreenReentry;
 
-  bool get hasViolation =>
-      suddenChanges.isNotEmpty || reaccelerations.isNotEmpty;
+  // 합격 판정 대상: 발사 직후(물리 감속) 밖 급변·재가속 (#133)
+  bool get hasViolation => <HeadSpeedEvent>[
+    ...suddenChanges,
+    ...reaccelerations,
+  ].any((HeadSpeedEvent event) => event.isJudged);
 
   /// 이동 번호 > 그 이동이 끝나는 영상 시각(초)
   double toEventSeconds(HeadSpeedEvent event) =>
@@ -71,6 +77,7 @@ class TrajectoryHeadSpeedReport {
     'reaccelerations': <Map<String, Object?>>[
       for (final HeadSpeedEvent event in reaccelerations) _eventJson(event),
     ],
+    'hasViolation': hasViolation,
     'offscreenFrameCount': offscreenFrameCount,
     'hasOffscreenReentry': hasOffscreenReentry,
     'speeds': <double>[
@@ -87,5 +94,6 @@ class TrajectoryHeadSpeedReport {
     'from': double.parse(event.previousSpeed.toStringAsFixed(2)),
     'to': double.parse(event.speed.toStringAsFixed(2)),
     'location': event.location.name,
+    'isJudged': event.isJudged,
   };
 }
