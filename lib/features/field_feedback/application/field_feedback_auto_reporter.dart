@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_judgement_log.dart';
 import 'package:ballpen_shot/features/field_feedback/application/abnormal_exit_judge.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_session.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_auto_report.dart';
@@ -173,6 +174,9 @@ class FieldFeedbackAutoReporter {
         session: session,
         editorResult: null,
         createdAt: now,
+        analysisJudgement: videoPath == null
+            ? null
+            : AnalysisJudgementLog.findLatestFor(videoPath)?.toJson(),
         previousProcess: _readPreviousProcess(),
         lastAnalysis: _readLatestAnalysisSummary(),
         autoReport: <String, Object?>{

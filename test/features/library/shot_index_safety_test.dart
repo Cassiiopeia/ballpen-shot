@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/shot_analysis_judgement_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -173,6 +174,34 @@ void main() {
           hasLength(4),
         );
         expect((await createRepository().loadIndex()).shots, hasLength(4));
+      },
+      '분석 판단값 파일(#69): 색인 밖에 저장, 재시작 뒤 읽기, 깨진 파일은 없음, 샷 삭제 때 함께 삭제': () async {
+        await resetFixture();
+        final FileShotRepository repository = createRepository();
+        final String shotId = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single.id;
+        final File judgementFile = resolveFile(
+          '${FileShotRepository.shotsDirectoryName}/${ShotAnalysisJudgementFile.fileNameFor(shotId)}',
+        );
+        expect(await repository.loadAnalysisJudgement(shotId), isNull);
+
+        await repository.saveAnalysisJudgement(shotId, <String, Object?>{
+          'outcome': 'success',
+        });
+        expect(
+          await createRepository().loadAnalysisJudgement(shotId),
+          <String, Object?>{'outcome': 'success'},
+        );
+        expect(await readIndexFile().readAsString(), isNot(contains('outcome')));
+
+        await judgementFile.writeAsString('{broken');
+        expect(await createRepository().loadAnalysisJudgement(shotId), isNull);
+
+        await repository.deleteShots(<String>{shotId});
+        expect(await judgementFile.exists(), isFalse);
       },
     },
   );

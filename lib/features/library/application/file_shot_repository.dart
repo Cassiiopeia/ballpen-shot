@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/library/application/shot_analysis_judgement_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
@@ -14,7 +15,7 @@ import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
-/// 파일 저장소: 문서 폴더 아래 shots/ 에 영상 사본·미리보기·색인 보관
+/// 파일 저장소: 문서 폴더 아래 shots/ 에 영상 사본·미리보기·색인·분석 판단값 보관
 /// 모든 작업은 한 줄로 세워 순서대로 실행
 class FileShotRepository implements ShotRepository {
   FileShotRepository({
@@ -150,6 +151,23 @@ class FileShotRepository implements ShotRepository {
     return _runInOrder(() => _replaceIndex(_index.withDefaultStyle(style)));
   }
 
+  @override
+  Future<void> saveAnalysisJudgement(
+    String shotId,
+    Map<String, Object?> judgementJson,
+  ) => _runInOrder(
+    () => ShotAnalysisJudgementFile.write(
+      _analysisJudgementFileOf(shotId),
+      judgementJson,
+    ),
+  );
+
+  @override
+  Future<Map<String, Object?>?> loadAnalysisJudgement(String shotId) =>
+      _runInOrder(
+        () => ShotAnalysisJudgementFile.read(_analysisJudgementFileOf(shotId)),
+      );
+
   /// 앞선 작업이 끝난 뒤 실행 (앞선 작업의 실패는 이어받지 않음)
   Future<T> _runInOrder<T>(Future<T> Function() operation) {
     final Future<T> operationResult = _lastOperation.then((_) async {
@@ -220,11 +238,12 @@ class FileShotRepository implements ShotRepository {
     }
   }
 
-  /// 영상 사본·미리보기 삭제 (이미 없거나 지울 수 없어도 계속)
+  /// 영상 사본·미리보기·분석 판단값 삭제 (이미 없거나 지울 수 없어도 계속)
   Future<void> _deleteShotFiles(Shot shot) async {
     final List<String> relativePaths = <String>[
       shot.videoRelativePath,
       ?shot.thumbnailRelativePath,
+      _analysisJudgementRelativePath(shot.id),
     ];
     for (final String relativePath in relativePaths) {
       try {
@@ -239,6 +258,13 @@ class FileShotRepository implements ShotRepository {
       }
     }
   }
+
+  // 분석 판단값: shots/{id}.analysis.json
+  String _analysisJudgementRelativePath(String shotId) =>
+      '$shotsDirectoryName/${ShotAnalysisJudgementFile.fileNameFor(shotId)}';
+
+  File _analysisJudgementFileOf(String shotId) =>
+      File(_toAbsolutePath(_analysisJudgementRelativePath(shotId)));
 
   String _toAbsolutePath(String relativePath) =>
       '$_storageRootPath/$relativePath';

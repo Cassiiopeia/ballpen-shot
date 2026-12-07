@@ -46,6 +46,15 @@ class TrajectorySanityReport {
     );
   }
 
+  // 방향 꺾임 이상 문구 표식: "horizontal direction reversed 2 times" (TrajectorySanityChecker 가 이 표식으로 문구를 만듦)
+  static const String directionReversedMarker = 'direction reversed';
+
+  /// 방향 판정 이상만 (좌우·위아래 꺾임)
+  List<String> get directionIssueDescriptions => <String>[
+    for (final String issue in issueDescriptions)
+      if (issue.contains(directionReversedMarker)) issue,
+  ];
+
   bool get isDemoted => demotionReason != null;
   bool get hasIssue => issueDescriptions.isNotEmpty;
 }

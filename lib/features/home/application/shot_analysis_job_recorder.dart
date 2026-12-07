@@ -1,0 +1,65 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+
+/// 대기열 작업 상태 > 샷 분석 기록: 시작, 끝(타구·요약·방식·걸린 시간 + 판단값 파일), 실패(사유 + 판단값 파일)
+class ShotAnalysisJobRecorder {
+  const ShotAnalysisJobRecorder(this._ref);
+
+  final Ref _ref;
+
+  ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
+
+  /// 시작(시도 +1, 멈췄다 다시 시작은 제외) / 끝 / 실패 반영, 끝·실패는 판단값도 저장 (#69)
+  Future<void> recordJobStatus(String shotId, AnalysisJob job) async {
+    final autoTrackResult = job.autoTrackResult;
+    switch (job.status) {
+      case AnalysisJobStatus.waiting:
+        return;
+      case AnalysisJobStatus.analyzing:
+        if (job.isResumedAfterPause) return;
+        await _recorder.recordStarted(shotId);
+      case AnalysisJobStatus.finished:
+        if (autoTrackResult == null) return;
+        await _recorder.recordFinished(
+          shotId,
+          confirmedFlights: AutoTrackFlightMapper.toFlights(
+            autoTrackResult.confirmedShots,
+          ),
+          possibleShotCount: autoTrackResult.possibleShots.length,
+          methodKey: job.methodSettings?.resultKey,
+          elapsedMilliseconds: autoTrackResult.stageMilliseconds['total'],
+        );
+        _noticePendingResult(shotId);
+        await _recordJudgement(shotId, job);
+      case AnalysisJobStatus.failed:
+        await _recorder.recordFailed(
+          shotId,
+          job.failureReason ?? FailureReason.unknown,
+        );
+        await _recordJudgement(shotId, job);
+    }
+  }
+
+  /// 그 작업의 판단값을 샷 폴더 파일로 (판단값이 없으면 건너뜀)
+  Future<void> _recordJudgement(String shotId, AnalysisJob job) async {
+    final judgement = job.analysisJudgement;
+    if (judgement == null) return;
+    await _recorder.recordJudgement(shotId, judgement.toJson());
+  }
+
+  /// 저장한 선이 있어 결과가 적용 대기로 남은 샷 > 보관함 알림 (칸 강조)
+  void _noticePendingResult(String shotId) {
+    final Shot? shot = _ref.read(shotLibraryProvider).value?.findShot(shotId);
+    if (shot?.analysis?.pendingFlights.isEmpty ?? true) return;
+    _ref
+        .read(libraryNoticeProvider.notifier)
+        .showAnalysisFinishedWithPending(shotId);
+  }
+}

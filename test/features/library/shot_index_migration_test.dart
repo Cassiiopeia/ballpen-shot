@@ -1,5 +1,10 @@
 import 'dart:convert';
 
+import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_judgement_formatter.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_judgement.dart';
+import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/auto_track/domain/trajectory_sanity_report.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
@@ -101,6 +106,79 @@ void main() {
       expect(
         () => ShotLibraryIndex.fromJson(<Object?>[]),
         throwsFormatException,
+      );
+    },
+    '분석 판단값(#69): 왕복 그대로, 옛 판·깨진 후보 견딤, 방향 따로, 긴 이상에도 판정 줄 유지': () {
+      final String longIssue = 'speed jump ${'x' * 320}';
+      final AnalysisCandidateJudgement
+      candidate = AnalysisCandidateJudgement.fromCandidate(
+        ImpactCandidate(
+          timeSeconds: 3.5,
+          confidence: 0.82,
+          kind: ImpactCandidateKind.ballLaunch,
+          trajectorySanity: TrajectorySanityReport(
+            points: const <TimedScreenPoint>[],
+            correctedPointCount: 2,
+            issueDescriptions: <String>[
+              'horizontal ${TrajectorySanityReport.directionReversedMarker} 2 times',
+              longIssue,
+            ],
+            correctionNotes: const <String>[],
+            demotionReason: 'lateral deviation',
+          ),
+        ),
+        decision: 'demoted to possible (trajectory sanity)',
+        framesPerSecond: 30,
+      );
+      final AnalysisJudgement judgement = AnalysisJudgement(
+        videoFileName: 'shot_1.mp4',
+        recordedAt: createdAt,
+        outcome: AnalysisJudgementOutcome.success,
+        contextLines: const <String>['sound : transients=2'],
+        candidates: <AnalysisCandidateJudgement>[candidate],
+        stageMilliseconds: const <String, int>{'total': 1200},
+        confirmedShotCount: 0,
+        possibleShotCount: 1,
+      );
+      final AnalysisJudgement rewritten = AnalysisJudgement.fromJson(
+        _roundTripJson(judgement.toJson()),
+      )!;
+      expect(rewritten.toJson(), judgement.toJson());
+      expect(rewritten.candidates.single.frameIndex, 105);
+      expect(rewritten.candidates.single.directionIssues, <String>[
+        'horizontal direction reversed 2 times',
+      ]);
+      expect(rewritten.soundLine, 'sound : transients=2');
+
+      // 옛 판·모르는 값: 후보 필드가 빠지면 기본값, 시각 없는 후보는 버림, 끝 상태를 모르면 판단값 없음
+      final AnalysisJudgement? legacy = AnalysisJudgement.fromJson(
+        <String, Object?>{
+          'judgedAt': createdAt.toIso8601String(),
+          'outcome': 'failed',
+          'candidates': <Object?>[
+            <String, Object?>{'timeSeconds': 1, 'sanityStatus': 'future'},
+            <String, Object?>{'kind': 'ballLaunch'},
+          ],
+        },
+      );
+      expect(legacy!.candidates.single.decision, 'unknown');
+      expect(
+        legacy.candidates.single.sanityStatus,
+        CandidateSanityStatus.notChecked,
+      );
+      expect(
+        AnalysisJudgement.fromJson(<String, Object?>{'outcome': 'paused'}),
+        isNull,
+      );
+
+      // 요약 줄 300자 제한: 이상 줄만 잘리고 판정 줄은 그대로
+      DiagnosticSummaryLog.clearForTest();
+      DiagnosticSummaryLog.record(
+        AnalysisJudgementFormatter.toSummaryLines(judgement),
+      );
+      expect(
+        DiagnosticSummaryLog.recentSummaries().single.split('\n'),
+        contains('  decision : demoted to possible (trajectory sanity)'),
       );
     },
   });

@@ -2,16 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
-import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/home/application/orphaned_analysis_resumer.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
-import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
+import 'package:ballpen_shot/features/home/application/shot_analysis_job_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -46,6 +44,10 @@ class BackgroundAnalysisCoordinator {
     _ref,
     enqueueShot: _enqueueShot,
     hasRequestInFlight: () => _requestsInFlightCount > 0,
+  );
+
+  late final ShotAnalysisJobRecorder _jobRecorder = ShotAnalysisJobRecorder(
+    _ref,
   );
 
   AnalysisQueueNotifier get _queue => _ref.read(analysisQueueProvider.notifier);
@@ -253,46 +255,8 @@ class BackgroundAnalysisCoordinator {
           ?.where((AnalysisJob previous) => previous.id == job.id)
           .firstOrNull;
       if (previousJob?.status == job.status) continue;
-      unawaited(_recordJobStatus(shotId, job));
+      unawaited(_jobRecorder.recordJobStatus(shotId, job));
     }
-  }
-
-  /// 작업 상태 > 분석 기록: 시작(시도 +1, 멈췄다 다시 시작은 제외), 끝(타구·요약·방식·걸린 시간), 실패(사유)
-  Future<void> _recordJobStatus(String shotId, AnalysisJob job) async {
-    final autoTrackResult = job.autoTrackResult;
-    switch (job.status) {
-      case AnalysisJobStatus.waiting:
-        return;
-      case AnalysisJobStatus.analyzing:
-        if (job.isResumedAfterPause) return;
-        await _recorder.recordStarted(shotId);
-      case AnalysisJobStatus.finished:
-        if (autoTrackResult == null) return;
-        await _recorder.recordFinished(
-          shotId,
-          confirmedFlights: AutoTrackFlightMapper.toFlights(
-            autoTrackResult.confirmedShots,
-          ),
-          possibleShotCount: autoTrackResult.possibleShots.length,
-          methodKey: job.methodSettings?.resultKey,
-          elapsedMilliseconds: autoTrackResult.stageMilliseconds['total'],
-        );
-        _noticePendingResult(shotId);
-      case AnalysisJobStatus.failed:
-        await _recorder.recordFailed(
-          shotId,
-          job.failureReason ?? FailureReason.unknown,
-        );
-    }
-  }
-
-  /// 저장한 선이 있어 결과가 적용 대기로 남은 샷 > 보관함 알림 (칸 강조)
-  void _noticePendingResult(String shotId) {
-    final Shot? shot = _ref.read(shotLibraryProvider).value?.findShot(shotId);
-    if (shot?.analysis?.pendingFlights.isEmpty ?? true) return;
-    _ref
-        .read(libraryNoticeProvider.notifier)
-        .showAnalysisFinishedWithPending(shotId);
   }
 
   void _publishProgress(List<AnalysisJob> jobs) {

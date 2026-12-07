@@ -11,7 +11,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.
 /// 피드백 시점 하나: 영상 재생 위치 + 짧은 메모
 typedef FieldFeedbackMoment = ({Duration position, String memo});
 
-/// 묶음 업로드 JSON 만들기: debug.json(분석 기록 + 최근 분석 요약 + 샷 분석 기록 + 직전 프로세스 + 화면의 결과 + 앱 로그), note.json(전체 메모 + 시점 목록)
+/// 묶음 업로드 JSON 만들기: debug.json(분석 기록 + 최근 분석 요약 + 샷 분석 기록·판단값 + 직전 프로세스 + 화면의 결과 + 앱 로그), note.json(전체 메모 + 시점 목록)
 /// 서버 요약이 읽는 키(stageMilliseconds, totalMs, stalls, error, result.confirmedShots·possibleShots)는 맨 위에 둠
 abstract final class FieldFeedbackBundleBuilder {
   // debug.json 형식 판 (모양이 바뀌면 올림)
@@ -24,6 +24,7 @@ abstract final class FieldFeedbackBundleBuilder {
     required AutoTrackResult? editorResult,
     required DateTime createdAt,
     ShotAnalysis? shotAnalysis,
+    Map<String, Object?>? analysisJudgement,
     Map<String, Object?>? previousProcess,
     Map<String, Object?>? lastAnalysis,
   }) => utf8.encode(
@@ -33,6 +34,7 @@ abstract final class FieldFeedbackBundleBuilder {
         editorResult: editorResult,
         createdAt: createdAt,
         shotAnalysis: shotAnalysis,
+        analysisJudgement: analysisJudgement,
         previousProcess: previousProcess,
         lastAnalysis: lastAnalysis,
       ),
@@ -45,6 +47,7 @@ abstract final class FieldFeedbackBundleBuilder {
     required AutoTrackResult? editorResult,
     required DateTime createdAt,
     ShotAnalysis? shotAnalysis,
+    Map<String, Object?>? analysisJudgement,
     Map<String, Object?>? previousProcess,
     Map<String, Object?>? lastAnalysis,
     Map<String, Object?>? autoReport,
@@ -69,6 +72,8 @@ abstract final class FieldFeedbackBundleBuilder {
       // 이 프로세스의 가장 최근 분석 요약 (피드백 영상과 다른 영상일 수 있음, 프레임 읽기 지표 포함)
       'lastAnalysis': lastAnalysis,
       'shotAnalysis': describeShotAnalysis(shotAnalysis),
+      // 이 영상의 최근 판단값 (AnalysisJudgement JSON, 샷이면 앱 재시작 뒤에도 파일에서, #69)
+      'analysisJudgement': analysisJudgement,
       'previousProcess': previousProcess,
       'appLog': AppLogger.recentLines(maximumCount: appLogLineCount),
       'diagnosticSummaries': DiagnosticSummaryLog.recentSummaries(),

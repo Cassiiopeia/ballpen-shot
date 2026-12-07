@@ -71,6 +71,17 @@ class DevSimulatingShotRepository implements ShotRepository {
     return _inner.saveDefaultStyle(style);
   }
 
+  // 분석 판단값은 진단 기록이라 흉내와 무관하게 그대로 위임
+  @override
+  Future<void> saveAnalysisJudgement(
+    String shotId,
+    Map<String, Object?> judgementJson,
+  ) => _inner.saveAnalysisJudgement(shotId, judgementJson);
+
+  @override
+  Future<Map<String, Object?>?> loadAnalysisJudgement(String shotId) =>
+      _inner.loadAnalysisJudgement(shotId);
+
   void _throwIfSaveFailureSimulated() {
     if (_readSimulation().isSaveFailureSimulated) {
       throw StateError('simulated save failure (dev tools)');
