@@ -40,6 +40,9 @@ abstract interface class AnalysisTraceListener {
 abstract final class AnalysisTrace {
   static AnalysisTraceListener? listener;
 
+  // 프레임 읽기(디코더) 메모 줄 머리글: "frame reader : thumbnail fallback : 사유" (현장 피드백이 이 머리글로 디코더 기록을 골라냄)
+  static const String frameReaderNotePrefix = 'frame reader : ';
+
   static bool get isListening => listener != null;
 
   static void stageStarted(String stageName) => _notify(

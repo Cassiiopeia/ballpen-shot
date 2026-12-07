@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/application/analysis_work_metrics.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_recorder.dart';
@@ -147,6 +148,52 @@ void main() {
       );
       expect(frameReader['isSequentialDecoderUsed'], isFalse);
       expect(frameReader['fallbackCount'], 1);
+    },
+    '실패 진단(#247): 실패 순간 뒤 화면·마지막 앱 상태·디코더 메모만 골라 fail 사건과 최근 분석 요약에 남김': () {
+      final List<Map<String, Object?>> liveEvents = <Map<String, Object?>>[];
+      final FieldDebugRecorder recorder = FieldDebugRecorder(
+        onLiveEvent:
+            (_, Map<String, Object?> liveEvent, {required bool isUrgent}) =>
+                liveEvents.add(liveEvent),
+        readAppState: () => (isForeground: false, stateName: 'paused'),
+      );
+      const String decoderNote =
+          '${AnalysisTrace.frameReaderNotePrefix}thumbnail fallback : read_failed';
+      recorder
+        ..beginAnalysis(videoPath: '/videos/swing.mp4', modeName: 'best')
+        ..recordLifecycle('paused')
+        ..onNoted('video : fps=30.00')
+        ..onNoted(decoderNote)
+        ..onAnalysisFinished((
+          outcome: 'failed',
+          summaryLines: const <String>[],
+          error: StateError('Operation Interrupted'),
+          stackTrace: null,
+          analysisResult: null,
+        ));
+      final Map<String, Object?> failEvent = liveEvents.last;
+      expect(failEvent['type'], 'fail');
+      expect(failEvent['appStateAtFailure'], <String, Object?>{
+        'isForeground': false,
+        'state': 'paused',
+      });
+      expect(failEvent['decoderNotes'], <String>[decoderNote]);
+      final Map<String, Object?> lastAnalysis = recorder.latestSession!
+          .toLastAnalysisJson(savedAt: DateTime(2026));
+      expect(lastAnalysis['lastLifecycleState'], 'paused');
+      expect(lastAnalysis['decoderNotes'], <String>[decoderNote]);
+
+      // 성공은 실패 순간 앱 상태를 남기지 않음
+      recorder
+        ..beginAnalysis(videoPath: '/videos/next.mp4', modeName: 'best')
+        ..onAnalysisFinished((
+          outcome: 'success',
+          summaryLines: const <String>[],
+          error: null,
+          stackTrace: null,
+          analysisResult: null,
+        ));
+      expect(liveEvents.last['appStateAtFailure'], isNull);
     },
   });
 }

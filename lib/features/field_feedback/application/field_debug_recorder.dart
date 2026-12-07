@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:ballpen_shot/core/lifecycle/app_foreground_state.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
+import 'package:ballpen_shot/features/field_feedback/application/field_debug_event_fields.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_debug_session.dart';
 
 /// 실시간 사건 전달: 세션, 작은 사건, 바로 보낼지 (단계 바뀜·멈춤·끝)
@@ -13,14 +15,16 @@ typedef FieldDebugLiveEventSink =
     });
 
 /// 현장 디버그 기록기 (테스트 빌드 전용): 분석 계측 사건을 지금 세션에 모으고, 작은 실시간 사건을 내보냄
-/// 단계 시작·끝, 진행 신호 전부, 작업 시간, 메모 줄, 앱 상태 전환, 30초 이상 진행 없음(stall), 끝 결과
+/// 단계 시작·끝, 진행 신호 전부, 작업 시간, 메모 줄, 앱 상태 전환, 30초 이상 진행 없음(stall), 끝 결과(실패면 앱 상태·디코더 메모 포함)
 /// 분석 결과는 바꾸지 않음 (기록만)
 class FieldDebugRecorder implements AnalysisTraceListener {
   FieldDebugRecorder({
     FieldDebugLiveEventSink? onLiveEvent,
     DateTime Function() readNow = DateTime.now,
+    AppLifecycleSnapshot Function() readAppState = readAppLifecycleSnapshot,
   }) : _onLiveEvent = onLiveEvent,
-       _readNow = readNow;
+       _readNow = readNow,
+       _readAppState = readAppState;
 
   // 진행 신호가 이 시간 이상 없으면 멈춤 사건 (같은 멈춤은 한 번만)
   static const int stallThresholdMilliseconds = 30000;
@@ -29,6 +33,7 @@ class FieldDebugRecorder implements AnalysisTraceListener {
 
   FieldDebugLiveEventSink? _onLiveEvent;
   final DateTime Function() _readNow;
+  final AppLifecycleSnapshot Function() _readAppState;
   final List<FieldDebugSession> _recentSessions = <FieldDebugSession>[];
   final List<String> _openStageNames = <String>[];
   final Set<String> _seenStageNames = <String>{};
@@ -122,7 +127,7 @@ class FieldDebugRecorder implements AnalysisTraceListener {
     _isStallReported = false;
     final Map<String, Object?> event = session.addEvent(
       'progress',
-      _describeProgress(progress),
+      FieldDebugEventFields.describeProgress(progress),
     );
     if (previous == null || previous.stageName != progress.stageName) {
       _emit(session, event, isUrgent: true);
@@ -171,26 +176,29 @@ class FieldDebugRecorder implements AnalysisTraceListener {
         final AutoTrackResult analysisResult => analysisResult,
         _ => null,
       },
+      appState: outcome.outcome == 'failed' ? _readAppState() : null,
     );
     _emit(
       session,
-      session.addEvent(_finishEventTypeOf(outcome.outcome), <String, Object?>{
+      session.addEvent(FieldDebugEventFields.finishEventTypeOf(outcome.outcome), <String, Object?>{
         'outcome': outcome.outcome,
         'error': session.errorText,
         'stackTrace': session.stackTraceText,
         'summaryLines': outcome.summaryLines,
         'stageMilliseconds': session.stageMilliseconds,
         'metrics': session.metrics.toSummaryJson(),
+        ...session.failureDiagnosticsJson,
       }),
       isUrgent: true,
     );
   }
 
-  /// 앱 상태 전환 (resumed, inactive, paused, hidden, detached): 분석 중일 때만 기록
+  /// 앱 상태 전환 (resumed, inactive, paused, hidden, detached): 분석 중일 때만 기록, 마지막 상태는 세션에 보관
   /// paused > background, resumed > foreground, 그 외는 app_lifecycle
   void recordLifecycle(String stateName) {
     final FieldDebugSession? session = _activeSession;
     if (session == null) return;
+    session.lastLifecycleStateName = stateName;
     final String eventType = switch (stateName) {
       'paused' => 'background',
       'resumed' => 'foreground',
@@ -231,7 +239,7 @@ class FieldDebugRecorder implements AnalysisTraceListener {
         .addEvent('stall', <String, Object?>{
           'silentMs': silentMilliseconds,
           'openStages': List<String>.of(_openStageNames),
-          if (progress != null) ..._describeProgress(progress),
+          if (progress != null) ...FieldDebugEventFields.describeProgress(progress),
         });
     session.stalls.add(stallEvent);
     _emit(session, stallEvent, isUrgent: true);
@@ -247,7 +255,7 @@ class FieldDebugRecorder implements AnalysisTraceListener {
       'type': 'progress',
       'snapshot': true,
       'openStages': List<String>.of(_openStageNames),
-      if (progress != null) ..._describeProgress(progress),
+      if (progress != null) ...FieldDebugEventFields.describeProgress(progress),
     };
   }
 
@@ -260,23 +268,6 @@ class FieldDebugRecorder implements AnalysisTraceListener {
   String get _currentStageName => _openStageNames.isNotEmpty
       ? _openStageNames.last
       : _lastProgress?.stageName ?? 'unknown';
-
-  static Map<String, Object?> _describeProgress(
-    AnalysisTraceProgress progress,
-  ) => <String, Object?>{
-    'stage': progress.stageName,
-    'progress': double.parse(progress.fraction.toStringAsFixed(4)),
-    'etaMs': progress.remainingMilliseconds,
-    'completedUnits': progress.completedUnits,
-    'plannedUnits': progress.plannedUnits,
-  };
-
-  // 끝 사건 종류 (서버 계약): success > finish, failed > fail, 그 외(취소) > cancel
-  static String _finishEventTypeOf(String outcome) => switch (outcome) {
-    'success' => 'finish',
-    'failed' => 'fail',
-    _ => 'cancel',
-  };
 
   void _remember(FieldDebugSession session) {
     _recentSessions.add(session);
