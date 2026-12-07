@@ -1,14 +1,48 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-07T02:10:51Z",
-    "currentVersion": "0.45.0",
+    "lastUpdated": "2026-12-07T07:05:31Z",
+    "currentVersion": "0.46.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 40
+    "totalReleases": 41
   },
   "releases": [
+    {
+      "version": "0.46.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-07",
+      "pr_number": 307,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 베타 오픈 기간 동안 모든 기능 무료 공지를 처음 켤 때 한 번 보여 줘요\n\n* **버그 수정**\n  * 편집 재생 탭에서 보기 옵션이 잘려 보이던 문제를 고쳤어요\n  * 편집 색상 탭 아래쪽이 살짝 잘리던 문제를 고쳤어요\n\n* **개선**\n  * 편집 화면 아래 영역을 줄여 영상이 더 크게 보여요\n  * 타구 이동과 타구 동작을 한 줄로 합쳐 더 간단해졌어요\n  * 재생 속도·좌우 반전·전체 궤적을 한 줄에서 바로 고를 수 있어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "베타 오픈 기간 동안 모든 기능 무료 공지를 처음 켤 때 한 번 보여 줘요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "편집 재생 탭에서 보기 옵션이 잘려 보이던 문제를 고쳤어요",
+            "편집 색상 탭 아래쪽이 살짝 잘리던 문제를 고쳤어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "편집 화면 아래 영역을 줄여 영상이 더 크게 보여요",
+            "타구 이동과 타구 동작을 한 줄로 합쳐 더 간단해졌어요",
+            "재생 속도·좌우 반전·전체 궤적을 한 줄에서 바로 고를 수 있어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.45.0",
       "project_type": "flutter",
