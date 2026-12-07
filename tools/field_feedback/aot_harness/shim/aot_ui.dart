@@ -1,4 +1,4 @@
-// AOT 하네스용 dart:ui 대체: 분석 경로가 쓰는 Offset 만 (dart:ui 와 같은 double 연산)
+// AOT 하네스용 dart:ui 대체: 분석 경로·평가 도구가 쓰는 Offset, Size, clampDouble, lerpDouble (dart:ui 와 같은 double 연산)
 import 'dart:math' as math;
 
 class Offset {
@@ -33,6 +33,20 @@ class Offset {
   int get hashCode => Object.hash(dx, dy);
   @override
   String toString() => 'Offset(${dx.toStringAsFixed(1)}, ${dy.toStringAsFixed(1)})';
+}
+
+class Size {
+  const Size(this.width, this.height);
+  final double width;
+  final double height;
+  bool get isEmpty => width <= 0.0 || height <= 0.0;
+}
+
+double clampDouble(double x, double min, double max) {
+  if (x < min) return min;
+  if (x > max) return max;
+  if (x.isNaN) return max;
+  return x;
 }
 
 double? lerpDouble(num? a, num? b, double t) {
