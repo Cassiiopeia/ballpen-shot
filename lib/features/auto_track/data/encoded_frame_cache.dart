@@ -21,7 +21,7 @@ class EncodedFrameCache {
   static const String thumbnailReadWorkName = 'nativeFrameRead';
   static const String sequentialReadWorkName = 'sequentialFrameRead';
 
-  // 네이티브 호출 한 번에 묶는 최대 프레임 수 (요청 + 예고된 뒤 프레임, 메모리 예산 등급이 바뀌면 다음 묶음부터 반영 #223)
+  // 예고된 뒤 프레임을 더 묶는 상한 (요청 프레임은 상한 없이 모두 묶음, 메모리 예산 등급이 바뀌면 다음 묶음부터 반영 #223)
   int maximumBatchFrames;
   // 보관 인코딩 바이트 상한 (넘으면 오래 안 쓴 프레임부터 버림, 줄어들면 다음 보관 때 정리)
   int maximumStoredBytes;

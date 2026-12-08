@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:ballpen_shot/features/auto_track/data/encoded_frame_decoder.dart';
+import 'package:ballpen_shot/features/auto_track/data/native_sequential_frame_reader.dart';
 import 'package:ballpen_shot/features/auto_track/data/region_plane_converter.dart';
 import 'package:ballpen_shot/features/auto_track/data/sequential_decoder_swing_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/sequential_frame_pixel_store.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/model_input_builder.dart';
@@ -76,6 +80,52 @@ void main() {
       await source.readGrayFrames(<int>[5, 4], syntheticVideoInfo);
       expect(calls, hasLength(callCount));
     },
+    '큰 영역을 여러 장 읽어도 채널 응답 하나는 16MiB 이하로 나눠 받고, 순서·값은 같으며 동시 읽기가 섞이지 않음 (#375)':
+        () async {
+          final List<({int left, List<int> frames, int replyBytes})> calls =
+              installSizedNative();
+          final SequentialFramePixelStore store = SequentialFramePixelStore(
+            const NativeSequentialFrameReader('/videos/swing.mp4'),
+          );
+          // 현장 종료 때 영역 크기: 906x1080 RGB (장당 약 2.8MiB)
+          SequentialFrameRequest requestAt(int left) => (
+            cacheKey: 'rgb:$left',
+            outputWidth: 1920,
+            outputHeight: 1080,
+            pixelFormat: NativeFramePixelFormat.rgb,
+            cropRegion: PixelRegion(
+              left: left,
+              top: 0,
+              width: 906,
+              height: 1080,
+            ),
+            batchFrames: 12,
+            storedBytes: 16 * 1024 * 1024,
+            maximumDecoderSessionCount: 2,
+          );
+          final List<int> firstFrames = List<int>.generate(13, (int i) => i);
+          final List<int> secondFrames = List<int>.generate(
+            7,
+            (int i) => 30 + i,
+          );
+          final results = await Future.wait(
+            <Future<({SequentialFrameShape shape, List<Uint8List> pixels})>>[
+              store.read(requestAt(0), firstFrames, syntheticVideoInfo),
+              store.read(requestAt(2), secondFrames, syntheticVideoInfo),
+            ],
+          );
+          expect(
+            calls.map((call) => call.replyBytes),
+            everyElement(lessThanOrEqualTo(16 * 1024 * 1024)),
+          );
+          expect(results[0].pixels.map((Uint8List p) => p.first), firstFrames);
+          expect(results[1].pixels.map((Uint8List p) => p.first), secondFrames);
+          // 앞 읽기의 나눈 호출이 모두 끝난 뒤 다음 읽기 (디코더가 왕복 이동하지 않게)
+          expect(calls.expand((call) => call.frames), <int>[
+            ...firstFrames,
+            ...secondFrames,
+          ]);
+        },
     '영역이 화면 밖이면 자르지 않은 전체를 받아 썸네일 경로 자르기와 같은 결과(밖은 같은 범위 오류)': () async {
       installFakeSequentialNative();
       final SequentialDecoderSwingSource source = createSequentialSource(
