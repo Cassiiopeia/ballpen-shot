@@ -1,0 +1,4 @@
+description=pro_video_editor 는 third_party 사본만 사용 (pub 배포판은 겹침 층 전부를 메모리에 올려 저장 중 종료, #372)
+paths=pubspec.yaml
+extensions=.yaml
+pattern=^  pro_video_editor:[ \t]*[\^0-9]

@@ -16,7 +16,9 @@ dependencies:
   path_provider: ^2.1.6
   fc_native_video_thumbnail: ^2.2.0
   # Flutter 3.38에서 쓸 수 있는 마지막 버전 (2.3.0부터 3.44 이상 필요)
-  pro_video_editor: 2.2.4
+  # 2.2.4 사본: 겹침 층을 보이는 시각에만 디코드하도록 수정 (#372, third_party/README.md)
+  pro_video_editor:
+    path: third_party/pro_video_editor
   url_launcher: ^6.3.2
   package_info_plus: ^10.2.2
   gal: ^2.3.3
