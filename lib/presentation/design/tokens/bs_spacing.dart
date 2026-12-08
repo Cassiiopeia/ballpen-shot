@@ -120,9 +120,13 @@ abstract final class BsSizes {
   static const double loupeAimHalfExtent = 16;
   static const double loupeAimArmLength = 7;
   static const double loupeAimWidth = 1.5;
-  // 점 손잡이: 어두운 외곽선 굵기, 선택 안 한 점 반지름
+  // 점 손잡이: 괄호 어두운 외곽선 굵기, 선택 안 한 점 반지름·테두리 (굵은 선 위에서도 보이게), 누름 반경
   static const double handleOutlineWidth = 1;
-  static const double handleDotRadius = 2.5;
+  static const double handleDotRadius = 4;
+  static const double handleDotOutlineWidth = 2;
+  static const double handleHitRadius = 28;
+  // 점 위 삭제(X) 버튼 중심을 점에서 띄우는 거리
+  static const double pointRemoveBadgeClearance = 52;
   // 화면 가장자리에 붙는 도구 손잡이 폭 (테스트 빌드 개발자 도구)
   static const double edgeTabWidth = 24;
   // 편집 안내선 굵기

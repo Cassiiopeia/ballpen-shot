@@ -11,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_focus_brackets.da
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 점 손잡이 그림: 선택 점은 초점 괄호(가운데 비움), 선택 안 한 점은 아주 작은 옅은 점
+/// 점 손잡이 그림: 선택 점은 초점 괄호(가운데 비움), 선택 안 한 점은 어두운 테두리를 두른 흰 점
 /// 선 끝 점은 착지 손잡이 (옅은 괄호, 처음 보일 때 맥동, 영상 밖·아래 판 뒤면 보이는 영역 안쪽에), 외삽 꼬리는 착지 점만 (#312)
 /// 끄는 동안에는 끄는 점의 괄호만 넓게 벌어지고 나머지 점은 숨김 (#362). 크기는 배율로 나눠 화면상 일정
 class EditorPointHandlePainter extends CustomPainter {
@@ -137,15 +137,15 @@ class EditorPointHandlePainter extends CustomPainter {
     );
   }
 
-  /// 선택 안 한 점: 작은 점 (어두운 외곽선 먼저)
+  /// 선택 안 한 점: 흰 점 (어두운 외곽선 먼저)
   void _paintDot(Canvas canvas, Offset center, double screenUnit) {
     _dotPaint.color = BsColors.handleOutline;
     canvas.drawCircle(
       center,
-      (BsSizes.handleDotRadius + BsSizes.handleOutlineWidth) * screenUnit,
+      (BsSizes.handleDotRadius + BsSizes.handleDotOutlineWidth) * screenUnit,
       _dotPaint,
     );
-    _dotPaint.color = BsColors.handleDim;
+    _dotPaint.color = BsColors.selectionRing;
     canvas.drawCircle(center, BsSizes.handleDotRadius * screenUnit, _dotPaint);
   }
 

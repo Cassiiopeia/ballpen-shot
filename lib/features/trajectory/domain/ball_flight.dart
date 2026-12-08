@@ -92,6 +92,10 @@ class BallFlight {
   /// 편집에서 예측 꼬리(착지·꼭대기)를 고친 타구 (자동 예측이 덮지 않음, 옮기기 전 착지 힌트 대상)
   bool get isLandingMoved => extrapolatedTail?.isLandingMoved ?? false;
 
+  /// 사용자가 예측 구간을 지운 타구 (#371)
+  bool get isPredictionRemoved =>
+      extrapolatedTail?.isPredictionRemoved ?? false;
+
   /// 끌어 고칠 수 있는 예측 꼬리 모양 점 번호 (#326): 꼬리 안 화면 최고점, 꼬리가 내려가기만 하면 꼬리 가운데
   /// 꼬리 점이 3개 미만(착지 말고 고를 안쪽 점 없음)이면 null
   int? get tailShapeIndex {
@@ -138,37 +142,55 @@ class BallFlight {
     points,
     isOutlierRejectionEnabled: impactTime != null,
     isPathFollowing: isPathFollowing,
-    isSmoothFollowing: isObservedTrack,
+    // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
+    isSmoothFollowing: isObservedTrack || _hasHandShapedTail,
   );
+
+  bool get _hasHandShapedTail =>
+      isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
 
   /// 끝을 착지로 볼 수 있는지 (착지 자리·착지 효과 대상, 관측·예측 구분 없음)
   /// 아닌 경우 1가지: 영상 끝·장면 컷·화면 밖 범위에서 착지 전에 자른 외삽 꼬리
   bool get isLandingEnd => extrapolatedTail?.isLandingReached ?? true;
 
-  /// 자동 예측 꼬리를 걷어 낸 타구 (#326, 사용자가 고친 꼬리·꼬리 없음은 그대로)
+  /// 자동 예측 꼬리를 걷어 낸 타구 (#326, 사용자가 고치거나 지운 꼬리·꼬리 없음은 그대로)
   /// 꼬리 점과 꼬리 시작 뒤에 걸친 가상 구간을 뺌 (다시 예측하거나 뒤에 점을 이어 찍을 때)
   BallFlight withoutAutoTail() {
     final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
-    if (tail == null || tail.isLandingMoved) return this;
-    return BallFlight(
+    if (tail == null || tail.isLandingMoved || tail.isPredictionRemoved) {
+      return this;
+    }
+    return withPrediction(
       points: <TrajectoryPoint>[
         for (final TrajectoryPoint point in points)
           if (!tail.isExtrapolated(point.time)) point,
       ],
-      impactTime: impactTime,
-      isPathFollowing: isPathFollowing,
-      isObservedTrack: isObservedTrack,
-      cameraMotion: cameraMotion,
       virtualSpans: <TrajectoryVirtualSpan>[
         for (final TrajectoryVirtualSpan span in virtualSpans)
           if (span.end <= tail.start) span,
       ],
-      visibleUntil: visibleUntil,
-      targetPosition: targetPosition,
-      targetDistance: targetDistance,
-      carryDistance: carryDistance,
+      tail: null,
     );
   }
+
+  /// 점·가상 구간·외삽 꼬리를 함께 교체 (tail null = 꼬리 없음)
+  BallFlight withPrediction({
+    required List<TrajectoryPoint> points,
+    required List<TrajectoryVirtualSpan> virtualSpans,
+    required TrajectoryExtrapolatedTail? tail,
+  }) => BallFlight(
+    points: points,
+    impactTime: impactTime,
+    isPathFollowing: isPathFollowing,
+    isObservedTrack: isObservedTrack,
+    cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
+    extrapolatedTail: tail,
+    targetPosition: targetPosition,
+    targetDistance: targetDistance,
+    carryDistance: carryDistance,
+  );
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
   Duration? get markerTime =>

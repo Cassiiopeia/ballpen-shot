@@ -6,8 +6,8 @@ import '../../auto_track/application/auto_track_notifier.dart';
 import '../../library/domain/shot_content.dart';
 import '../../shot_overlay/domain/shot_overlay.dart';
 import '../../trajectory/domain/ball_flight.dart';
-import '../../trajectory/domain/trajectory_landing_bend.dart';
 import '../../trajectory/domain/trajectory_point.dart';
+import '../../trajectory/domain/trajectory_prediction_removal.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
@@ -240,7 +240,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   }
 
   /// 드래그 중 위치 갱신: displayTime(없으면 점 시각) 화면 좌표 > 저장 좌표 (되돌리기 기록 없음)
-  /// 착지 점이면 그 점만이 아니라 꼬리를 휘거나 붙여 이음 (#249, #312), 꼬리 모양 점이면 꼬리 안쪽을 휨 (#326)
+  /// 착지 점이면 그 점만이 아니라 꼬리를 다시 그리거나 붙여 이음 (#249, #312), 꼬리 모양 점이면 정점을 옮김 (#326)
   /// latestLandingTime: 착지 시각 상한(영상 끝)
   void movePoint(
     int index,
@@ -267,8 +267,10 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
           index == state.selectedFlight?.landingIndex;
       state = state.copyWith(
         flights: _flightsWithSelected(movedTailFlight),
-        selectedPointIndex: () =>
-            isLandingPoint ? movedTailFlight.landingIndex : index,
+        // 꼬리 모양 점은 다시 그린 꼬리의 정점으로 따라감
+        selectedPointIndex: () => isLandingPoint
+            ? movedTailFlight.landingIndex
+            : movedTailFlight.tailShapeIndex ?? index,
       );
       return;
     }
@@ -282,52 +284,25 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   /// 드래그 끝: 꼬리 끌기 기억 해제
   void endPointDrag() => _tailDrag.end();
 
-  /// 선택한 타구의 착지를 누른 자리로 (빈 곳 탭, 되돌리기 1회) > 점 선택 해제
-  void placeSelectedLanding(
-    Offset framePosition, {
-    required Duration displayTime,
-    Duration? latestLandingTime,
-  }) {
-    final BallFlight? selectedFlight = state.selectedFlight;
-    if (selectedFlight?.landingIndex == null) return;
-    _recordUndoSnapshot();
-    _moveSelectedLanding(
-      selectedFlight!,
-      state.toStoredPosition(framePosition, displayTime),
-      latestLandingTime: latestLandingTime,
-    );
-    state = state.copyWith(
-      selectedPointIndex: () => null,
-      canUndo: true,
-      canRedo: false,
-    );
-  }
-
-  /// 기준 타구의 착지를 저장 좌표로 옮겨 선택한 타구 교체 (점이 붙으면 선택도 새 착지로)
-  void _moveSelectedLanding(
-    BallFlight baseFlight,
-    Offset storedLanding, {
-    Duration? latestLandingTime,
-  }) {
-    final BallFlight movedFlight = TrajectoryLandingBend.moveLanding(
-      baseFlight,
-      storedLanding,
-      latestLandingTime: latestLandingTime,
-    );
-    state = state.copyWith(
-      flights: _flightsWithSelected(movedFlight),
-      selectedPointIndex: () => movedFlight.landingIndex,
-    );
-  }
-
+  /// 점 삭제 (되돌리기 1회), 예측 점이면 예측 구간 전체 (#371)
   void removePoint(int index) {
     if (!_isValidPointIndex(index)) return;
     _recordUndoSnapshot();
+    final BallFlight? flight = state.selectedFlight;
+    if (flight != null &&
+        TrajectoryPredictionRemoval.isPredictionPoint(flight, index)) {
+      _replaceSelectedFlight(TrajectoryPredictionRemoval.remove(flight));
+      return;
+    }
     _replaceSelectedFlightPoints(
       List.of(state.points)..removeAt(index),
       selectedPointIndex: null,
     );
   }
+
+  /// 점 위 삭제(X) 표시 (길게 누른 점, 선택·타구가 바뀌면 사라짐)
+  void showPointRemoveBadge() =>
+      state = state.copyWith(isPointRemoveBadgeShown: true);
 
   void selectPoint(int? index) {
     if (index != null && !_isValidPointIndex(index)) return;
@@ -456,6 +431,16 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
       for (final flight in state.flights)
         identical(flight, selectedFlight) ? replacedFlight : flight,
     ];
+  }
+
+  /// 선택한 타구 교체 > 점 선택 해제
+  void _replaceSelectedFlight(BallFlight replacedFlight) {
+    state = state.copyWith(
+      flights: _flightsWithSelected(replacedFlight),
+      selectedPointIndex: () => null,
+      canUndo: true,
+      canRedo: false,
+    );
   }
 
   void _replaceSelectedFlightPoints(

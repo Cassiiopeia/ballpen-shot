@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_remove_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_size_reporter.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
@@ -22,7 +23,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
-/// 영상 캔버스: 영상 영역 안에 비율 유지 최대 크기(가운데), 영상 > 안내선 > 궤적 > 점 손잡이 > 끌기 확대경 순서로 겹침
+/// 영상 캔버스: 영상 영역 안에 비율 유지 최대 크기(가운데), 영상 > 안내선 > 궤적 > 점 손잡이 > 끌기 확대경 > 점 삭제(X) 순서로 겹침
 /// 끌기 확대경은 영상만 확대 (선·손잡이 제외), 웹은 영상 요소를 두 번 그릴 수 없어 없음
 /// 확대·이동과 좌우 반전은 영상과 위 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
 /// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 선 숨기기 중에는 안내선·궤적·손잡이 모두 숨김
@@ -65,6 +66,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
         applyCompletedFlight: (BallFlight before, BallFlight after) => ref
             .read(editorProvider.notifier)
             .applyCompletedFlight(before, after),
+        isEditingByHand: () => widget.isPointDragging.value,
       );
 
   @override
@@ -117,7 +119,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
     );
   }
 
-  /// 뷰포트: 변환한 영상 층 > 안내 > 확대경 > 제스처 층 (영상 틀 밖은 잘라냄)
+  /// 뷰포트: 변환한 영상 층 > 안내 > 확대경 > 제스처 층 > 점 삭제(X) (영상 틀 밖은 잘라냄)
   Widget _buildViewport(bool isMirrored, bool isDebugModeEnabled) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(BsRadius.sm),
@@ -155,6 +157,11 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
               dragFocalPoint: _dragFocalPoint,
               onEmptySpaceTapped: widget.onEmptySpaceTapped,
             ),
+          ),
+          EditorPointRemoveBadge(
+            playback: widget.playback,
+            canvasZoom: widget.canvasZoom,
+            isPointDragging: widget.isPointDragging,
           ),
           if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),
         ],

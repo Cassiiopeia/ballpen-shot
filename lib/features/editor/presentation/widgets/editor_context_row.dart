@@ -16,6 +16,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_action_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_navigator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -165,7 +166,10 @@ class EditorContextRow extends ConsumerWidget {
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
       ),
       Expanded(
-        child: _buildPointPosition(editorState.points, selectedPointIndex),
+        child: _buildPointPosition(
+          editorState.selectedFlight!,
+          selectedPointIndex,
+        ),
       ),
       BsIconButton(
         icon: Icons.close_rounded,
@@ -178,6 +182,7 @@ class EditorContextRow extends ConsumerWidget {
         () => removePointWithNotice(
           editorNotifier: editorNotifier,
           noticeNotifier: noticeNotifier,
+          editorState: editorState,
           pointIndex: selectedPointIndex,
         ),
         isPrimary: true,
@@ -185,9 +190,11 @@ class EditorContextRow extends ConsumerWidget {
     ]);
   }
 
-  /// 점 번호 '4/8', 처음·정점·끝이면 아래 줄에 역할
-  Widget _buildPointPosition(List<TrajectoryPoint> points, int pointIndex) {
+  /// 점 번호 '4/8' (손잡이 있는 점 기준), 처음·정점·끝이면 아래 줄에 역할
+  Widget _buildPointPosition(BallFlight flight, int pointIndex) {
+    final List<TrajectoryPoint> points = flight.points;
     if (pointIndex >= points.length) return const SizedBox.shrink();
+    final List<int> handleIndexes = PointNavigation.toHandleIndexes(flight);
     final String? role = PointNavigation.toRoleLabel(points, pointIndex);
     // 좁은 화면·큰 글자에서는 남는 폭에 맞춰 줄임
     return FittedBox(
@@ -195,7 +202,10 @@ class EditorContextRow extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text('${pointIndex + 1}/${points.length}', style: BsTypography.label),
+          Text(
+            '${handleIndexes.indexOf(pointIndex) + 1}/${handleIndexes.length}',
+            style: BsTypography.label,
+          ),
           if (role != null)
             Text(
               role,
@@ -244,7 +254,7 @@ class EditorContextRow extends ConsumerWidget {
     final int steppedIndex = PointNavigation.toSteppedIndex(
       selectedPointIndex,
       step,
-      editorState.points.length,
+      PointNavigation.toHandleIndexes(editorState.selectedFlight!),
     );
     editorNotifier.selectPoint(steppedIndex);
     playback.seekTo(editorState.points[steppedIndex].time);
