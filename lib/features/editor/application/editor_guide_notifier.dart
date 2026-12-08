@@ -16,9 +16,20 @@ final editorGuideProvider =
 
 /// 끝내거나 건너뛰면 저장해 다시 뜨지 않음, 그 전에 나가면 다음에 처음부터
 class EditorGuideNotifier extends Notifier<EditorGuideStep?> {
-  // preferences.json: 편집 처음 안내를 끝냈는지 (true 끝냄, 지우면 다시 보임)
+  // preferences.json: 편집 처음 안내를 끝냈는지 (true 끝냄, false·없음이면 다시 보임)
   static const String hasFinishedPreferenceKey = 'hasFinishedEditorGuide';
   static const String _logTag = 'editor guide';
+
+  /// 처음 안내 다시 보기 (설정): 끝냄 표시 해제 > 다음 편집 화면에서 처음부터, 저장 실패면 false
+  static Future<bool> tryRequestReplay(AppPreferenceStore store) async {
+    try {
+      await store.writeBool(hasFinishedPreferenceKey, isEnabled: false);
+      return true;
+    } catch (error) {
+      _logFailure('reset', FailureReasonClassifier.classify(error), error);
+      return false;
+    }
+  }
 
   @override
   EditorGuideStep? build() {
@@ -61,7 +72,7 @@ class EditorGuideNotifier extends Notifier<EditorGuideStep?> {
     }
   }
 
-  void _logFailure(String action, FailureReason reason, Object error) =>
+  static void _logFailure(String action, FailureReason reason, Object error) =>
       AppLogger.warning(
         _logTag,
         '$action failed : reason=${reason.name}',

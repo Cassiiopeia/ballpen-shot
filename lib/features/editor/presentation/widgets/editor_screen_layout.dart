@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
@@ -20,7 +21,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 편집 화면 배치: 위 줄 > 영상 영역 > 아래 판(타임라인·옵션 시트·도크), 위 줄과 판은 영상을 덮지 않음
+/// 편집 화면 배치: 위 줄 > 영상 영역 > 분석 표시·처음 안내(있을 때) > 아래 판(타임라인·옵션 시트·도크), 영상 밖 요소는 영상을 덮지 않음
 /// 영상 확대 상태 소유 (원래 크기 버튼·두 번 탭과 공유), 프리셋·효과 시트가 열린 동안 타구 구간 반복
 class EditorScreenLayout extends ConsumerStatefulWidget {
   const EditorScreenLayout({
@@ -175,6 +176,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       children: <Widget>[
         _buildTopBar(context),
         Expanded(child: _buildVideoArea()),
+        const EditorAnalysisIndicator(),
         EditorGuideCard(playback: widget.playback),
         ..._buildBottom(),
       ],
@@ -201,9 +203,9 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
     return Padding(
       padding: EdgeInsets.fromLTRB(
         BsSpacing.screenEdge,
-        MediaQuery.paddingOf(context).top + BsSpacing.sm,
+        MediaQuery.paddingOf(context).top + BsSpacing.xs,
         BsSpacing.screenEdge,
-        BsSpacing.sm,
+        BsSpacing.xs,
       ),
       child: EditorTopBar(
         onClosePressed: widget.onClosePressed,

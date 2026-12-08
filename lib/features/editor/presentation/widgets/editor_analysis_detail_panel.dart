@@ -54,26 +54,31 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
           AutoTrackStatusLabels.toActivityLine(progress.stage),
           style: BsTypography.label,
         ),
-        const SizedBox(height: BsSpacing.xs),
-        _AnalysisTimeLine(
-          progress: progress,
-          remainingJobCount: state.remainingJobCount,
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _AnalysisTimeLine(
+                progress: progress,
+                remainingJobCount: state.remainingJobCount,
+              ),
+            ),
+            _buildCancelButton(),
+          ],
         ),
-        _buildActionRow(<Widget>[_buildCancelButton()]),
       ],
     );
   }
 
   Widget _buildWaiting(int waitingAheadCount) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       children: <Widget>[
-        Text(
-          AutoTrackStatusLabels.formatWaitingAhead(waitingAheadCount),
-          style: BsTypography.sectionTitle,
+        Expanded(
+          child: Text(
+            AutoTrackStatusLabels.formatWaitingAhead(waitingAheadCount),
+            style: BsTypography.sectionTitle,
+          ),
         ),
-        _buildActionRow(<Widget>[_buildCancelButton()]),
+        _buildCancelButton(),
       ],
     );
   }

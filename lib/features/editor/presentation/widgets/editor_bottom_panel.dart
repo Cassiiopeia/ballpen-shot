@@ -30,7 +30,7 @@ class EditorBottomPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(top: BsSpacing.sm),
+            padding: const EdgeInsets.only(top: BsSpacing.xs),
             child: EditorTimelineBar(playback: playback),
           ),
           EditorOptionSheet(
