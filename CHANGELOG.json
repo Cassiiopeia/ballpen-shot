@@ -1,14 +1,52 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T11:35:30Z",
-    "currentVersion": "0.49.0",
+    "lastUpdated": "2026-12-08T14:56:54Z",
+    "currentVersion": "0.50.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 44
+    "totalReleases": 45
   },
   "releases": [
+    {
+      "version": "0.50.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 370,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 갤러리·사진 앱에서 영상을 바로 공유해 열기\n  * 영상에 스코어 표시 넣기\n  * 비거리 숫자와 비행 시간 표시\n  * 편집 화면 처음 사용 안내\n\n* **버그 수정**\n  * 좁은 화면에서 편집 버튼이 넘치던 문제\n  * 점을 길게 누르면 지워지던 동작 제거\n\n* **개선**\n  * 전체 화면 디자인 새 단장\n  * 설정에서 저장 공간 정리와 기본값 선택\n  * 점 확대경과 점 손잡이 개선\n  * 영상 저장·공유를 한 번에 실행",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "갤러리·사진 앱에서 영상을 바로 공유해 열기",
+            "영상에 스코어 표시 넣기",
+            "비거리 숫자와 비행 시간 표시",
+            "편집 화면 처음 사용 안내"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "좁은 화면에서 편집 버튼이 넘치던 문제",
+            "점을 길게 누르면 지워지던 동작 제거"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "전체 화면 디자인 새 단장",
+            "설정에서 저장 공간 정리와 기본값 선택",
+            "점 확대경과 점 손잡이 개선",
+            "영상 저장·공유를 한 번에 실행"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.49.0",
       "project_type": "flutter",
