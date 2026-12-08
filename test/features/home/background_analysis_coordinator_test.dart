@@ -3,6 +3,8 @@ import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
+import 'package:ballpen_shot/features/home/application/shared_video_batch.dart';
+import 'package:ballpen_shot/features/home/application/shared_video_delivery.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -23,127 +25,151 @@ import 'background_analysis_test_harness.dart';
 void main() {
   final BackgroundAnalysisHarness harness = BackgroundAnalysisHarness();
 
-  testRows(
-    '배경 분석 저장 표: 샷 먼저 생성, 완료 저장, 못 찾음·실패, 편집기 닫힘',
-    <String, FutureOr<void> Function()>{
-      '영상을 넣으면 궤적 없는 샷이 먼저 생기고 분석이 시작되며 시도 횟수가 기록됨': () async {
-        harness.reset();
-        final ProviderContainer container = await harness.createContainer();
-        final Shot shot = await harness.importVideo(container);
+  testRows('배경 분석 저장 표: 샷 먼저 생성, 완료 저장, 못 찾음·실패, 편집기 닫힘', <
+    String,
+    FutureOr<void> Function()
+  >{
+    '영상을 넣으면 궤적 없는 샷이 먼저 생기고 분석이 시작되며 시도 횟수가 기록됨': () async {
+      harness.reset();
+      final ProviderContainer container = await harness.createContainer();
+      final Shot shot = await harness.importVideo(container);
 
-        final Shot saved = harness.readShot(container, shot.id);
-        expect(saved.content.flights, isEmpty);
-        expect(saved.content.style, trajectoryPresets.first.style);
-        expect(saved.videoAspectRatio, 0.5);
-        expect(saved.analysis!.status, ShotAnalysisStatus.pending);
-        expect(saved.analysis!.attemptCount, 1);
-        expect(harness.readJobs(container).single.shotId, shot.id);
-        expect(
-          harness.readJobs(container).single.status,
-          AnalysisJobStatus.analyzing,
-        );
-        expect(
-          container.read(shotAnalysisProgressProvider)[shot.id],
-          const ShotAnalysisProgress.analyzing(0),
-        );
-      },
-      '분석이 끝나면 열지 않아도 확인된 타구가 샷에 저장되고 요약이 남음': () async {
-        harness.reset();
-        final ProviderContainer container = await harness.createContainer();
-        final Shot shot = await harness.importVideo(container);
-
-        harness.now = DateTime(2026, 12, 2, 10, 3);
-        harness.service.complete(
-          0,
-          createTestResult(
-            confirmedTimes: const <double>[1, 4],
-            possibleTimes: const <double>[7],
-          ),
-        );
-        await settleBackgroundWork();
-
-        final Shot saved = harness.readShot(container, shot.id);
-        expect(saved.content.flights, hasLength(2));
-        expect(
-          saved.content.flights.first.impactTime,
-          const Duration(seconds: 1),
-        );
-        expect(saved.content.style, trajectoryPresets.first.style);
-        expect(saved.analysis!.status, ShotAnalysisStatus.finished);
-        expect(saved.analysis!.confirmedShotCount, 2);
-        expect(saved.analysis!.possibleShotCount, 1);
-        expect(saved.analysis!.completedAt, harness.now);
-        expect(saved.analysis!.pendingFlights, isEmpty);
-        expect(container.read(shotAnalysisProgressProvider), isEmpty);
-      },
-      '타구를 못 찾거나 실패해도 영상은 궤적 없는 샷으로 남고 사유가 기록됨': () async {
-        harness.reset();
-        final ProviderContainer container = await harness.createContainer();
-        final Shot notFoundShot = await harness.importVideo(container);
-        final Shot failedShot = await harness.importVideo(container);
-
-        harness.service.complete(0, createTestResult());
-        await settleBackgroundWork();
-        harness.service.fail(1, const AutoTrackFailedException('read failed'));
-        await settleBackgroundWork();
-
-        final Shot notFound = harness.readShot(container, notFoundShot.id);
-        expect(notFound.content.flights, isEmpty);
-        expect(notFound.analysis!.status, ShotAnalysisStatus.finished);
-        expect(notFound.analysis!.confirmedShotCount, 0);
-
-        final Shot failed = harness.readShot(container, failedShot.id);
-        expect(failed.content.flights, isEmpty);
-        expect(failed.analysis!.status, ShotAnalysisStatus.failed);
-        expect(
-          failed.analysis!.failureReasonName,
-          FailureReason.incompleteOperation.name,
-        );
-        expect(failed.analysis!.completedAt, isNotNull);
-      },
-      '편집기가 구독을 끊어도(닫아도) 작업은 끝나고 저장됨': () async {
-        harness.reset();
-        final ProviderContainer container = await harness.createContainer();
-        final Shot shot = await harness.importVideo(container);
-        final EditorAnalysisLink link = harness
-            .readCoordinator(container)
-            .createEditorLink(shot.id)!;
-
-        final List<EditorAnalysisPhase> phases = <EditorAnalysisPhase>[];
-        final ProviderSubscription<EditorAnalysisSnapshot> editorSubscription =
-            container.listen(
-              link.snapshot,
-              (_, EditorAnalysisSnapshot snapshot) =>
-                  phases.add(snapshot.phase),
-              fireImmediately: true,
-            );
-        harness.service.report(0, AutoTrackStage.confirmingImpact, 0.4);
-        expect(container.read(link.snapshot).progress.fraction, 0.4);
-        expect(
-          container.read(link.snapshot).progress.stage,
-          AutoTrackStage.confirmingImpact,
-        );
-        editorSubscription.close();
-
-        harness.service.complete(
-          0,
-          createTestResult(confirmedTimes: const <double>[2]),
-        );
-        await settleBackgroundWork();
-
-        expect(phases, everyElement(EditorAnalysisPhase.analyzing));
-        expect(
-          harness.readShot(container, shot.id).content.flights,
-          hasLength(1),
-        );
-        expect(
-          container.read(link.snapshot).phase,
-          EditorAnalysisPhase.finished,
-        );
-        expect(container.read(link.snapshot).autoTrackResult, isNotNull);
-      },
+      final Shot saved = harness.readShot(container, shot.id);
+      expect(saved.content.flights, isEmpty);
+      expect(saved.content.style, trajectoryPresets.first.style);
+      expect(saved.videoAspectRatio, 0.5);
+      expect(saved.analysis!.status, ShotAnalysisStatus.pending);
+      expect(saved.analysis!.attemptCount, 1);
+      expect(harness.readJobs(container).single.shotId, shot.id);
+      expect(
+        harness.readJobs(container).single.status,
+        AnalysisJobStatus.analyzing,
+      );
+      expect(
+        container.read(shotAnalysisProgressProvider)[shot.id],
+        const ShotAnalysisProgress.analyzing(0),
+      );
     },
-  );
+    '분석이 끝나면 열지 않아도 확인된 타구가 샷에 저장되고 요약이 남음': () async {
+      harness.reset();
+      final ProviderContainer container = await harness.createContainer();
+      final Shot shot = await harness.importVideo(container);
+
+      harness.now = DateTime(2026, 12, 2, 10, 3);
+      harness.service.complete(
+        0,
+        createTestResult(
+          confirmedTimes: const <double>[1, 4],
+          possibleTimes: const <double>[7],
+        ),
+      );
+      await settleBackgroundWork();
+
+      final Shot saved = harness.readShot(container, shot.id);
+      expect(saved.content.flights, hasLength(2));
+      expect(
+        saved.content.flights.first.impactTime,
+        const Duration(seconds: 1),
+      );
+      expect(saved.content.style, trajectoryPresets.first.style);
+      expect(saved.analysis!.status, ShotAnalysisStatus.finished);
+      expect(saved.analysis!.confirmedShotCount, 2);
+      expect(saved.analysis!.possibleShotCount, 1);
+      expect(saved.analysis!.completedAt, harness.now);
+      expect(saved.analysis!.pendingFlights, isEmpty);
+      expect(container.read(shotAnalysisProgressProvider), isEmpty);
+    },
+    '타구를 못 찾거나 실패해도 영상은 궤적 없는 샷으로 남고 사유가 기록됨': () async {
+      harness.reset();
+      final ProviderContainer container = await harness.createContainer();
+      final Shot notFoundShot = await harness.importVideo(container);
+      final Shot failedShot = await harness.importVideo(container);
+
+      harness.service.complete(0, createTestResult());
+      await settleBackgroundWork();
+      harness.service.fail(1, const AutoTrackFailedException('read failed'));
+      await settleBackgroundWork();
+
+      final Shot notFound = harness.readShot(container, notFoundShot.id);
+      expect(notFound.content.flights, isEmpty);
+      expect(notFound.analysis!.status, ShotAnalysisStatus.finished);
+      expect(notFound.analysis!.confirmedShotCount, 0);
+
+      final Shot failed = harness.readShot(container, failedShot.id);
+      expect(failed.content.flights, isEmpty);
+      expect(failed.analysis!.status, ShotAnalysisStatus.failed);
+      expect(
+        failed.analysis!.failureReasonName,
+        FailureReason.incompleteOperation.name,
+      );
+      expect(failed.analysis!.completedAt, isNotNull);
+    },
+    '편집기가 구독을 끊어도(닫아도) 작업은 끝나고 저장됨': () async {
+      harness.reset();
+      final ProviderContainer container = await harness.createContainer();
+      final Shot shot = await harness.importVideo(container);
+      final EditorAnalysisLink link = harness
+          .readCoordinator(container)
+          .createEditorLink(shot.id)!;
+
+      final List<EditorAnalysisPhase> phases = <EditorAnalysisPhase>[];
+      final ProviderSubscription<EditorAnalysisSnapshot> editorSubscription =
+          container.listen(
+            link.snapshot,
+            (_, EditorAnalysisSnapshot snapshot) => phases.add(snapshot.phase),
+            fireImmediately: true,
+          );
+      harness.service.report(0, AutoTrackStage.confirmingImpact, 0.4);
+      expect(container.read(link.snapshot).progress.fraction, 0.4);
+      expect(
+        container.read(link.snapshot).progress.stage,
+        AutoTrackStage.confirmingImpact,
+      );
+      editorSubscription.close();
+
+      harness.service.complete(
+        0,
+        createTestResult(confirmedTimes: const <double>[2]),
+      );
+      await settleBackgroundWork();
+
+      expect(phases, everyElement(EditorAnalysisPhase.analyzing));
+      expect(
+        harness.readShot(container, shot.id).content.flights,
+        hasLength(1),
+      );
+      expect(container.read(link.snapshot).phase, EditorAnalysisPhase.finished);
+      expect(container.read(link.snapshot).autoTrackResult, isNotNull);
+    },
+    '공유받은 영상: 네이티브 응답 해석·안내 한 줄, 저장 안 한 편집·영상 저장 중이면 보관함에만 담음 (#332)': () {
+      final SharedVideoBatch batch = SharedVideoBatch.fromMap(
+        <Object?, Object?>{
+          'videoPaths': <Object?>['/cache/a.mp4'],
+          'rejectedCount': 1,
+        },
+      );
+      expect(batch.videoPaths, <String>['/cache/a.mp4']);
+      expect(batch.problemMessage, '일부 영상은 가져오지 못했어요');
+      expect(
+        const SharedVideoBatch(rejectedCount: 1).problemMessage,
+        '영상만 가져올 수 있어요',
+      );
+      SharedVideoDelivery resolve({
+        bool isHomeInFront = false,
+        bool hasUnsavedEdit = false,
+        bool isExportRunning = false,
+      }) => SharedVideoDelivery.resolve(
+        isHomeInFront: isHomeInFront,
+        isOpeningVideo: false,
+        hasUnsavedEdit: hasUnsavedEdit,
+        isExportRunning: isExportRunning,
+      );
+      expect(resolve(isHomeInFront: true), SharedVideoDelivery.open);
+      expect(resolve(), SharedVideoDelivery.closeScreensThenOpen);
+      expect(resolve(hasUnsavedEdit: true), SharedVideoDelivery.addToLibrary);
+      expect(resolve(isExportRunning: true), SharedVideoDelivery.addToLibrary);
+    },
+  });
 
   testRows(
     '사용자 편집 보존 표: 먼저 편집한 샷, 분석 뒤 편집, 보관함 다시 분석, 삭제 대기',

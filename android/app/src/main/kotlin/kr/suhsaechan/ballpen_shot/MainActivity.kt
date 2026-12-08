@@ -11,11 +11,20 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var analysisContinuationChannel: AnalysisContinuationChannel? = null
     private var memoryBudgetChannel: MemoryBudgetChannel? = null
+    private var sharedVideoChannel: SharedVideoChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // JVM 미처리 예외 스택 기록 (#281, 엔진·플러그인 시작 전에 설치)
         UncaughtCrashRecorder.install(this)
         super.onCreate(savedInstanceState)
+        // 공유로 처음 켜진 경우 (#332, 화면 복원이면 이미 받은 인텐트라 제외)
+        if (savedInstanceState == null) sharedVideoChannel?.receive(intent)
+    }
+
+    // 켜져 있는 앱에 공유한 경우 (#332)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        sharedVideoChannel?.receive(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -40,6 +49,10 @@ class MainActivity : FlutterActivity() {
         memoryBudgetChannel = MemoryBudgetChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
+        // 공유받은 영상 채널 (#332)
+        sharedVideoChannel = SharedVideoChannel(this).also {
+            it.register(flutterEngine.dartExecutor.binaryMessenger)
+        }
         // 앱 밖 분석 채널 (#152)
         analysisContinuationChannel = AnalysisContinuationChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
@@ -52,6 +65,8 @@ class MainActivity : FlutterActivity() {
         analysisContinuationChannel = null
         memoryBudgetChannel?.unregister()
         memoryBudgetChannel = null
+        sharedVideoChannel?.unregister()
+        sharedVideoChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
