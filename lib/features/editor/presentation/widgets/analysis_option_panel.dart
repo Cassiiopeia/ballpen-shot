@@ -9,16 +9,20 @@ import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_la
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_custom_settings_section.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_method_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
+import 'package:ballpen_shot/features/editor/application/editor_impact_pick_actions.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 분석 탭: 머리 줄(분석 방식 · 지금 영상 기준) > 방식 카드 4개 가로 한 줄 > 지난 분석 결과 + 자동 분석 버튼
+/// 분석 탭: 머리 줄(분석 방식 · 지금 영상 기준) > 방식 카드 4개 가로 한 줄 > 지난 분석 결과 + 타격 순간 고르기(글자) + 자동 분석 버튼
 /// 직접 설정 3항목은 시트에서 고름 (패널은 스크롤 없이 한 화면), 자동 분석 버튼은 대기·분석 중에는 누를 수 없음
 class AnalysisOptionPanel extends ConsumerWidget {
   const AnalysisOptionPanel({super.key, required this.videoDurationSeconds});
@@ -80,7 +84,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 지난 분석 결과 한 줄(분석 대기·진행 중이면 숨김) | 자동 분석 버튼(분석할 영상이 있을 때만)
+  /// 지난 분석 결과 한 줄(분석 대기·진행 중이면 숨김) | 타격 순간 고르기 + 자동 분석 버튼(분석할 영상이 있을 때만)
   Widget _buildFooter(WidgetRef ref) {
     final bool canAnalyze = ref.watch(
       autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
@@ -101,10 +105,33 @@ class AnalysisOptionPanel extends ConsumerWidget {
                 ),
         ),
         if (canAnalyze) ...<Widget>[
-          const SizedBox(width: BsSpacing.md),
+          const SizedBox(width: BsSpacing.sm),
+          _buildPickImpactButton(ref),
+          const SizedBox(width: BsSpacing.xs),
           _buildAnalyzeButton(ref),
         ],
       ],
+    );
+  }
+
+  /// 타격 순간 고르기 (#313): 시트를 닫고 필름에서 고름 (분석 중에는 누를 수 없음)
+  Widget _buildPickImpactButton(WidgetRef ref) {
+    final bool isAnalyzing = ref.watch(
+      autoTrackProvider.select(
+        (AutoTrackState state) => state.status == AutoTrackStatus.analyzing,
+      ),
+    );
+    return BsPillButton(
+      label: BsLabels.pickImpactMoment,
+      isTextOnly: true,
+      isCompact: true,
+      onPressed: isAnalyzing
+          ? null
+          : () => startImpactPicking(
+              editorNotifier: ref.read(editorProvider.notifier),
+              autoTrackNotifier: ref.read(autoTrackProvider.notifier),
+              impactPickNotifier: ref.read(impactPickProvider.notifier),
+            ),
     );
   }
 

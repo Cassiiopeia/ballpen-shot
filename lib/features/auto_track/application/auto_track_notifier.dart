@@ -52,6 +52,7 @@ final autoTrackProvider =
     );
 
 /// 자동 감지 진행 관리: 시작·취소·다시 분석, 결과를 확인된 타구와 후보로 상태에 반영, 적용 표시
+/// 고른 타격 순간 분석 (#313): 그 앞뒤만 편집 화면 안에서, 앞선 후보는 그대로 두고 결과 타구를 덧붙임
 class AutoTrackNotifier extends Notifier<AutoTrackState> {
   // 알림 한 줄을 보여 주는 시간
   static const Duration noticeDuration = Duration(milliseconds: 2500);
@@ -73,7 +74,17 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
   }
 
   /// 분석 시작 (진행 중이던 분석은 취소). 지원하지 않는 환경이면 아무것도 하지 않음
-  Future<void> start(String videoPath) async {
+  Future<void> start(String videoPath) => _start(videoPath);
+
+  /// 고른 타격 순간 앞뒤만 분석 (#313, 분석할 영상이 지정돼 있을 때만)
+  Future<void> startAtPickedImpact(Duration pickedImpactTime) async {
+    final String? videoPath = _videoPath;
+    if (videoPath == null) return;
+    await _start(videoPath, pickedImpactTime: pickedImpactTime);
+  }
+
+  /// 분석 실행: 진행 표시 > 결과·실패 반영 (고른 타격 순간이면 실패도 못 찾음으로 > 점 찍기로 이어짐)
+  Future<void> _start(String videoPath, {Duration? pickedImpactTime}) async {
     if (!ref.read(isAutoTrackSupportedProvider)) return;
     _videoPath = videoPath;
     _run?.cancel();
@@ -91,13 +102,10 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     _run = run;
     AppLogger.info(
       _logTag,
-      'started : ${LogValueSanitizer.describeVideoFile(videoPath)}',
+      'started : ${LogValueSanitizer.describeVideoFile(videoPath)}'
+      '${pickedImpactTime == null ? '' : ' picked=${pickedImpactTime.inMilliseconds}ms'}',
     );
-    state = AutoTrackState(
-      status: AutoTrackStatus.analyzing,
-      progress: AnalysisProgress.startedNow(),
-      canAnalyze: true,
-    );
+    state = _analyzingState(pickedImpactTime);
     try {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         videoPath,
@@ -108,14 +116,20 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
         audioSource: sources.audioSource,
         run: run,
         videoFileName: LogValueSanitizer.fileNameOf(videoPath),
+        pickedImpactTime: pickedImpactTime,
       );
       if (run.isCancelled || !identical(_run, run)) return;
-      unawaited(
-        ref
-            .read(analysisSpeedRecordProvider.notifier)
-            .recordFinishedAnalysis(service, autoTrackResult),
-      );
-      _showResult(autoTrackResult);
+      // 기기 속도 기록은 영상 전체 분석만 (고른 순간 분석은 창 하나라 짧음)
+      if (pickedImpactTime == null) {
+        unawaited(
+          ref
+              .read(analysisSpeedRecordProvider.notifier)
+              .recordFinishedAnalysis(service, autoTrackResult),
+        );
+        _showResult(autoTrackResult);
+      } else {
+        _showPickedResult(autoTrackResult);
+      }
     } on AutoTrackCancelledException {
       // 취소는 조용히 끝냄 (기록만)
       AppLogger.info(_logTag, 'cancelled');
@@ -123,6 +137,10 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       if (run.isCancelled || !identical(_run, run)) return;
       final FailureReason reason = AutoTrackFailureClassifier.classify(error);
       AppLogger.error(_logTag, 'failed : reason=${reason.name}', error: error);
+      if (pickedImpactTime != null) {
+        _finishWithNotice(AutoTrackNotice.notFound);
+        return;
+      }
       _showFailure(reason);
       ref
           .read(analysisFailureCallbackProvider)
@@ -145,6 +163,29 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     _showResult(autoTrackResult);
   }
 
+  /// 분석 시작 상태 (고른 타격 순간이면 앞선 자동 분석의 후보·추적 기록은 그대로)
+  AutoTrackState _analyzingState(Duration? pickedImpactTime) {
+    final bool isPicked = pickedImpactTime != null;
+    return AutoTrackState(
+      status: AutoTrackStatus.analyzing,
+      progress: AnalysisProgress.startedNow(),
+      canAnalyze: true,
+      possibleShots: isPicked
+          ? state.possibleShots
+          : const <AutoTrackCandidate>[],
+      flightTraces: isPicked ? state.flightTraces : const <FlightTrace>[],
+      pickedImpactTime: pickedImpactTime,
+    );
+  }
+
+  /// 분석 끝 알림 지우기 (타격 순간 고르기 안내가 같은 내용을 대신할 때)
+  void clearNotice() {
+    _noticeTimer?.cancel();
+    if (state.notice != AutoTrackNotice.none) {
+      state = state.copyWith(notice: AutoTrackNotice.none);
+    }
+  }
+
   /// 화면 밖(분석 대기열) 분석의 대기·진행 표시 (화면 안에서 돌던 분석은 취소)
   /// waitingAheadCount가 있으면 아직 시작 전
   void showExternalProgress(
@@ -162,6 +203,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       remainingJobCount: remainingJobCount,
       confirmedShots: const <AutoTrackCandidate>[],
       notice: AutoTrackNotice.none,
+      pickedImpactTime: () => null,
     );
   }
 
@@ -198,8 +240,15 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     );
   }
 
-  /// 확인된 타구를 편집기에 올린 뒤 호출: 적용 대기 해제 + 알림
+  /// 확인된 타구를 편집기에 올린 뒤 호출: 적용 대기 해제 + 알림 (고른 타격 순간이면 찾은 점 수)
   void markApplied() {
+    if (state.pickedImpactTime != null) {
+      _finishWithNotice(
+        AutoTrackNotice.pickedPointsFound,
+        noticeCount: state.confirmedShots.first.points.length,
+      );
+      return;
+    }
     _finishWithNotice(
       AutoTrackNotice.shotsApplied,
       noticeCount: state.confirmedShots.length,
@@ -260,6 +309,35 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     } else {
       _finishWithNotice(AutoTrackNotice.notFound);
     }
+  }
+
+  /// 고른 타격 순간 결과 > 상태: 확인된 타구(없으면 그 창 후보를 사용자 지정으로 확인)는 적용 대기, 둘 다 없으면 못 찾음
+  /// 앞선 자동 분석의 후보는 그대로, 추적 기록은 덧붙임
+  void _showPickedResult(AutoTrackResult autoTrackResult) {
+    final List<AutoTrackCandidate> pickedShots =
+        autoTrackResult.confirmedShots.isNotEmpty
+        ? autoTrackResult.confirmedShots
+        : autoTrackResult.possibleShots;
+    AppLogger.info(
+      _logTag,
+      'picked finished : confirmed=${autoTrackResult.confirmedShots.length}'
+      ' possible=${autoTrackResult.possibleShots.length}',
+    );
+    state = state.copyWith(
+      flightTraces: <FlightTrace>[
+        ...state.flightTraces,
+        for (final AutoTrackCandidate candidate in pickedShots)
+          ?candidate.flightTrace,
+      ],
+    );
+    if (pickedShots.isEmpty) {
+      _finishWithNotice(AutoTrackNotice.notFound);
+      return;
+    }
+    state = state.copyWith(
+      status: AutoTrackStatus.awaitingApply,
+      confirmedShots: pickedShots,
+    );
   }
 
   /// 실패: 다시 분석하거나 닫을 때까지 사유 표시 유지

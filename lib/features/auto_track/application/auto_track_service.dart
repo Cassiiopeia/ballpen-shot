@@ -27,10 +27,12 @@ import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
+import 'package:ballpen_shot/features/auto_track/domain/picked_impact_times.dart';
 
 /// 자동 감지 실행: 소리 분석 > (모델 실행기가 있으면) 학습 모델 경로 > 규칙 방식: 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate) > 장면 컷·끊긴 비행 잇기(#177)
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
 /// 학습 모델 경로를 쓸 수 없거나 실패하면 로그를 남기고 규칙 방식으로 물러남 (#148), 모델 확정 타구의 비행 점이 0개면 규칙 발사 점으로 대체 (#177)
+/// 고른 타격 순간이 있으면 (#313) 소리 대신 그 시각 앞뒤 창만 분석, 저해상도 전체 탐색은 하지 않음 (잔존 확인·판정·궤적 조립은 같음)
 class AutoTrackService {
   const AutoTrackService({
     this.ballModelRuntime,
@@ -58,11 +60,13 @@ class AutoTrackService {
 
   /// 분석 실행 + 내부 판단값 요약 기록 (성공·실패·취소 공통)
   /// 메모리 예산이 있으면 시작 시 등급 선택 > 분석 중 등급 값 사용, 끝나면(성공·실패·취소 공통) 소스 자원 반환 + 주기 재확인 멈춤
+  /// pickedImpactTime: 사용자가 고른 타격 순간 (영상 시간축, null 이면 영상 전체 자동 분석)
   Future<AutoTrackResult> analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
     String videoFileName = 'unknown',
+    Duration? pickedImpactTime,
   }) async {
     final MemoryBudgetController? budget = memoryBudgetController;
     if (budget != null) {
@@ -75,6 +79,7 @@ class AutoTrackService {
         audioSource: audioSource,
         run: run,
         videoFileName: videoFileName,
+        pickedImpactTime: pickedImpactTime,
       );
     } finally {
       await _releaseSourceResources(frameSource, audioSource);
@@ -107,6 +112,7 @@ class AutoTrackService {
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
     required String videoFileName,
+    required Duration? pickedImpactTime,
   }) async {
     final AnalysisDiagnosticsRecorder diagnostics = AnalysisDiagnosticsRecorder(
       videoFileName: videoFileName,
@@ -117,6 +123,7 @@ class AutoTrackService {
         audioSource: audioSource,
         run: run,
         diagnostics: diagnostics,
+        pickedImpactTime: pickedImpactTime,
       );
       diagnostics.finishSuccess(autoTrackResult);
       return autoTrackResult;
@@ -129,12 +136,13 @@ class AutoTrackService {
     }
   }
 
-  /// 전체 분석: 영상 정보 > 소리 > 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 궤적 조립
+  /// 전체 분석: 영상 정보 > 소리(고른 타격 순간이면 그 시각) > 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 궤적 조립
   Future<AutoTrackResult> _analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
     required AnalysisDiagnosticsRecorder diagnostics,
+    required Duration? pickedImpactTime,
   }) async {
     final Stopwatch totalWatch = Stopwatch()..start();
     final SwingVideoInfo videoInfo = await _readVideoInfo(
@@ -146,11 +154,16 @@ class AutoTrackService {
       framesPerSecond: videoInfo.framesPerSecond,
       durationSeconds: videoInfo.durationSeconds,
     );
-    final SoundAnalysis sound = await SoundAnalysisStage.analyze(
-      audioSource,
-      run,
-      diagnostics,
-    );
+    final SoundAnalysis sound = pickedImpactTime == null
+        ? await SoundAnalysisStage.analyze(audioSource, run, diagnostics)
+        : SoundAnalysisStage.pickImpact(
+            pickedVideoSeconds:
+                pickedImpactTime.inMicroseconds /
+                Duration.microsecondsPerSecond,
+            videoStartSeconds: videoInfo.videoStartSeconds,
+            run: run,
+            diagnostics: diagnostics,
+          );
     // 학습 모델 결과가 있으면 그것이 판정 (타구 0개면 발밑 영역 판정만 추가), 없으면 규칙 방식
     final List<ImpactCandidate>? modelCandidates =
         await _analyzeWithModelOrNull(frameSource, videoInfo, sound, run);
@@ -162,6 +175,7 @@ class AutoTrackService {
             sound: sound,
             run: run,
             diagnostics: diagnostics,
+            pickedImpactTime: pickedImpactTime,
           )
         // 비행 점 0개 확정 타구는 규칙 발밑 영역 판정의 발사 점으로 대체 (#177)
         : await ModelFlightFallback.fillEmptyFlights(
@@ -280,6 +294,7 @@ class AutoTrackService {
   }
 
   /// 규칙 방식: 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색으로 대체
+  /// 고른 타격 순간: 발밑 영역을 읽는 소스는 그 창 결과가 전부, 못 읽는 소스는 전체 탐색 뒤 고른 시각 앞뒤만
   Future<List<ImpactCandidate>> _analyzeByRules({
     required SwingFrameSource frameSource,
     required SwingVideoInfo videoInfo,
@@ -287,6 +302,7 @@ class AutoTrackService {
     required SoundAnalysis sound,
     required AutoTrackRun run,
     required AnalysisDiagnosticsRecorder diagnostics,
+    required Duration? pickedImpactTime,
   }) async {
     final List<ImpactCandidate> footCandidates = await FootRegionStage.analyze(
       frameSource: frameSource,
@@ -297,8 +313,11 @@ class AutoTrackService {
       diagnostics: diagnostics,
       chunkTimeout: chunkTimeout,
     );
-    if (footCandidates.isNotEmpty) return footCandidates;
-    return _analyzeWholeFrames(
+    if (footCandidates.isNotEmpty ||
+        (pickedImpactTime != null && frameSource is SwingRegionSource)) {
+      return footCandidates;
+    }
+    final List<ImpactCandidate> wholeCandidates = await _analyzeWholeFrames(
       frameSource: frameSource,
       videoInfo: videoInfo,
       settings: settings,
@@ -306,6 +325,17 @@ class AutoTrackService {
       run: run,
       diagnostics: diagnostics,
     );
+    if (pickedImpactTime == null) return wholeCandidates;
+    final double pickedSeconds =
+        pickedImpactTime.inMicroseconds / Duration.microsecondsPerSecond;
+    return <ImpactCandidate>[
+      for (final ImpactCandidate candidate in wholeCandidates)
+        if (PickedImpactTimes.isWithinPickedRange(
+          candidate.timeSeconds,
+          pickedSeconds,
+        ))
+          candidate,
+    ];
   }
 
   /// 영상 정보 읽기 (프레임 0장이면 실패)

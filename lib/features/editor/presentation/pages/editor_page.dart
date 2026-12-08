@@ -140,8 +140,11 @@ class _EditorPageState extends ConsumerState<EditorPage>
   void _noticeAnalysisContinuing() {
     final EditorSession session = ref.read(editorSessionProvider);
     final String? shotId = session.shotId;
+    // 고른 타격 순간 분석은 편집 화면 안이라 닫으면 멈춤
+    final AutoTrackState autoTrackState = ref.read(autoTrackProvider);
     final bool isAnalyzing =
-        ref.read(autoTrackProvider).status == AutoTrackStatus.analyzing;
+        autoTrackState.status == AutoTrackStatus.analyzing &&
+        !autoTrackState.isAnalyzingPickedImpact;
     if (shotId == null || session.analysisLink == null || !isAnalyzing) return;
     ref
         .read(libraryNoticeProvider.notifier)

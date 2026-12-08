@@ -8,8 +8,14 @@ import 'package:ballpen_shot/features/auto_track/domain/flight_trace.dart';
 /// 자동 감지 진행 단계: idle 없음, analyzing 분석 중, awaitingApply 확인된 타구 적용 대기, failed 실패(다시 분석 전까지 유지)
 enum AutoTrackStatus { idle, analyzing, awaitingApply, failed }
 
-/// 잠깐 보여 주는 알림: none 없음, shotsApplied 타구 궤적을 만듦, possiblesMarked 후보만 표시함, notFound 못 찾음
-enum AutoTrackNotice { none, shotsApplied, possiblesMarked, notFound }
+/// 잠깐 보여 주는 알림: none 없음, shotsApplied 타구 궤적을 만듦, pickedPointsFound 고른 타격 순간에서 점을 찾음, possiblesMarked 후보만 표시함, notFound 못 찾음
+enum AutoTrackNotice {
+  none,
+  shotsApplied,
+  pickedPointsFound,
+  possiblesMarked,
+  notFound,
+}
 
 /// 자동 감지 화면 상태: 단계, 진행률, 확인된 타구, 후보, 알림
 @immutable
@@ -27,6 +33,7 @@ class AutoTrackState {
     this.noticeCount = 0,
     this.canAnalyze = false,
     this.flightTraces = const <FlightTrace>[],
+    this.pickedImpactTime,
   });
 
   final AutoTrackStatus status;
@@ -51,6 +58,12 @@ class AutoTrackState {
   final bool canAnalyze;
   // 마지막 분석의 타구·후보별 추적 기록 (디버그 표시, 새 분석을 시작하면 비움)
   final List<FlightTrace> flightTraces;
+  // 고른 타격 순간 분석이면 그 시각 (#313, 분석 중·결과까지 유지, 전체 분석·대기열 표시면 null)
+  final Duration? pickedImpactTime;
+
+  /// 고른 타격 순간 앞뒤를 분석하는 중 (편집 화면 안, 닫으면 멈춤)
+  bool get isAnalyzingPickedImpact =>
+      status == AutoTrackStatus.analyzing && pickedImpactTime != null;
 
   /// 자동 감지가 분석 중이거나 결과(확정·후보)를 쥐고 있어 수동 안내가 필요 없는 상태
   bool get hasAutomaticGuidance =>
@@ -78,6 +91,7 @@ class AutoTrackState {
     int? noticeCount,
     bool? canAnalyze,
     List<FlightTrace>? flightTraces,
+    Duration? Function()? pickedImpactTime,
   }) {
     return AutoTrackState(
       status: status ?? this.status,
@@ -98,6 +112,9 @@ class AutoTrackState {
       noticeCount: noticeCount ?? this.noticeCount,
       canAnalyze: canAnalyze ?? this.canAnalyze,
       flightTraces: flightTraces ?? this.flightTraces,
+      pickedImpactTime: pickedImpactTime != null
+          ? pickedImpactTime()
+          : this.pickedImpactTime,
     );
   }
 }

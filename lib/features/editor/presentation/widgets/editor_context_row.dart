@@ -10,10 +10,12 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_removal_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_situation.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_action_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_navigator.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -24,7 +26,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 타구 줄 (영상 아래, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나
-/// 상황 5가지: 궤적 없음(점 찍기), 선택 안 함(타구 이동 + 새 타구), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
+/// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동 + 새 타구), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
+/// 타격 순간 고르기·고른 순간 분석 중·점 이어 찍기는 EditorImpactPickRow (#313)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
 class EditorContextRow extends ConsumerWidget {
   const EditorContextRow({super.key, required this.playback});
@@ -32,7 +35,7 @@ class EditorContextRow extends ConsumerWidget {
   final EditorPlayback playback;
 
   static const String _noTrajectoryHint = '공이 맞는 장면에서 멈추고\n점을 찍어 궤적을 만들어요';
-  static const String _playingHint = '멈추면 점을 찍을 수 있어요';
+  static const String playingHint = '멈추면 점을 찍을 수 있어요';
   static const String _candidateHint = '이 장면에서 공이 출발한 것 같아요';
   static const String addPointLabel = '점 찍기';
   static const String addFlightLabel = '새 타구';
@@ -54,6 +57,7 @@ class EditorContextRow extends ConsumerWidget {
     final EditorSituation situation = resolveEditorSituation(
       editorState: editorState,
       autoTrackState: autoTrackState,
+      impactPickState: ref.watch(impactPickProvider),
     );
     return SizedBox(
       height: BsSizes.touchTarget,
@@ -75,7 +79,10 @@ class EditorContextRow extends ConsumerWidget {
   ) {
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     return switch (situation) {
-      EditorSituation.noTrajectory => _buildNoTrajectoryRow(editorNotifier),
+      EditorSituation.noTrajectory =>
+        _canPickImpact(autoTrackState)
+            ? EditorImpactPickRow(playback: playback, situation: situation)
+            : _buildNoTrajectoryRow(editorNotifier),
       EditorSituation.noFlightSelected => _buildNoFlightSelectedRow(
         editorNotifier,
       ),
@@ -92,8 +99,19 @@ class EditorContextRow extends ConsumerWidget {
         ref.read(autoTrackProvider.notifier),
         autoTrackState,
       ),
+      EditorSituation.pickingImpact ||
+      EditorSituation.analyzingPickedImpact ||
+      EditorSituation.placingPoints => EditorImpactPickRow(
+        playback: playback,
+        situation: situation,
+      ),
     };
   }
+
+  /// 타격 순간 고르기를 쓸 수 있는지: 분석할 영상이 있고 자동 분석 중이 아님
+  static bool _canPickImpact(AutoTrackState autoTrackState) =>
+      autoTrackState.canAnalyze &&
+      autoTrackState.status != AutoTrackStatus.analyzing;
 
   /// 안내 문구 > 점 찍기 (재생 중에는 문구만)
   Widget _buildNoTrajectoryRow(EditorNotifier editorNotifier) {
@@ -101,7 +119,7 @@ class EditorContextRow extends ConsumerWidget {
       valueListenable: playback.isPlaying,
       builder: (BuildContext context, bool isPlaying, _) {
         return _buildLine(<Widget>[
-          _buildHint(isPlaying ? _playingHint : _noTrajectoryHint),
+          _buildHint(isPlaying ? playingHint : _noTrajectoryHint),
           if (!isPlaying)
             BsPillButton(
               label: addPointLabel,

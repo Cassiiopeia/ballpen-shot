@@ -28,6 +28,10 @@ abstract final class BsSizes {
   static const double tabIndicatorHeight = 2;
   static const double iconButton = 44;
   static const double swatch = 36;
+  // 필름 줄 (#313): 썸네일 칸 하나의 가로·세로, 가운데 재생 위치 선 굵기
+  static const double filmCellWidth = 24;
+  static const double filmHeight = 30;
+  static const double filmPlayheadWidth = 3;
   // 눈금자 높이, 프레임 하나가 차지하는 가로 길이
   static const double rulerHeight = 44;
   static const double rulerFramePixels = 4;

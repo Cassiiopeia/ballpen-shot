@@ -9,7 +9,10 @@ import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_scrubber.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_status_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -55,162 +58,243 @@ Future<(FakeAutoTrackService, FakeEditorPlayback)> _pumpAnalyzingEditor(
 }
 
 void main() {
-  testWidgets('자동 결과 적용 표: 확인된 타구 일괄 적용, 직접 찍은 점 보존, 후보로 궤적 만들기', (
-    WidgetTester tester,
-  ) async {
-    await runRows(<String, FutureOr<void> Function()>{
-      '확인된 타구는 한 번에 모두 적용, 되돌리기 한 번으로 취소': () async {
-        // 이전 행의 화면·상태를 버림
-        await tester.pumpWidget(const SizedBox());
-        final (FakeAutoTrackService service, FakeEditorPlayback playback) =
-            await _pumpAnalyzingEditor(tester);
-        service.complete(
-          createTestResult(confirmedTimes: const <double>[1, 3]),
-        );
-        await tester.pumpAndSettle();
+  testWidgets(
+    '자동 결과 적용 표: 확인된 타구 일괄 적용, 직접 찍은 점 보존, 후보로 궤적 만들기, 못 찾으면 타격 순간 고르기',
+    (WidgetTester tester) async {
+      await runRows(<String, FutureOr<void> Function()>{
+        '확인된 타구는 한 번에 모두 적용, 되돌리기 한 번으로 취소': () async {
+          // 이전 행의 화면·상태를 버림
+          await tester.pumpWidget(const SizedBox());
+          final (FakeAutoTrackService service, FakeEditorPlayback playback) =
+              await _pumpAnalyzingEditor(tester);
+          service.complete(
+            createTestResult(confirmedTimes: const <double>[1, 3]),
+          );
+          await tester.pumpAndSettle();
 
-        EditorState state = readEditorState(tester);
-        expect(state.flights, hasLength(2));
-        // 자동 적용은 타구를 선택하지 않음 (손잡이 없음, 선을 눌러 고름)
-        expect(state.selectedFlightIndex, isNull);
-        expect(playback.position.value, const Duration(seconds: 1));
-        expect(find.text('타구 2개를 찾았어요'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          EditorState state = readEditorState(tester);
+          expect(state.flights, hasLength(2));
+          // 자동 적용은 타구를 선택하지 않음 (손잡이 없음, 선을 눌러 고름)
+          expect(state.selectedFlightIndex, isNull);
+          expect(playback.position.value, const Duration(seconds: 1));
+          expect(find.text('타구 2개를 찾았어요'), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        readEditorContainer(tester).read(editorProvider.notifier).undo();
-        await tester.pump();
-        state = readEditorState(tester);
-        expect(state.flights, isEmpty);
-        expect(state.canUndo, isFalse);
+          readEditorContainer(tester).read(editorProvider.notifier).undo();
+          await tester.pump();
+          state = readEditorState(tester);
+          expect(state.flights, isEmpty);
+          expect(state.canUndo, isFalse);
 
-        await tester.pump(AutoTrackNotifier.noticeDuration);
-        await tester.pumpAndSettle();
-        expect(find.byType(BsStatusPill), findsNothing);
-      },
-      '이미 점을 찍었으면 덮어쓰지 않고 적용 알약으로 물어봄': () async {
-        // 이전 행의 화면·상태를 버림
-        await tester.pumpWidget(const SizedBox());
-        final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
-          tester,
-        );
-        await tester.tapAt(
-          findViewportPosition(tester, const Offset(0.4, 0.3)),
-        );
-        // 분석 표시 고리가 계속 돌아 settle 대신 시간만 넘김
-        await tester.pump(const Duration(milliseconds: 500));
-        service.complete(
-          createTestResult(confirmedTimes: const <double>[1, 3]),
-        );
-        await tester.pumpAndSettle();
+          await tester.pump(AutoTrackNotifier.noticeDuration);
+          await tester.pumpAndSettle();
+          expect(find.byType(BsStatusPill), findsNothing);
+        },
+        '이미 점을 찍었으면 덮어쓰지 않고 적용 알약으로 물어봄': () async {
+          // 이전 행의 화면·상태를 버림
+          await tester.pumpWidget(const SizedBox());
+          final (FakeAutoTrackService service, _) = await _pumpAnalyzingEditor(
+            tester,
+          );
+          await tester.tapAt(
+            findViewportPosition(tester, const Offset(0.4, 0.3)),
+          );
+          // 분석 표시 고리가 계속 돌아 settle 대신 시간만 넘김
+          await tester.pump(const Duration(milliseconds: 500));
+          service.complete(
+            createTestResult(confirmedTimes: const <double>[1, 3]),
+          );
+          await tester.pumpAndSettle();
 
-        expect(readEditorState(tester).flights, hasLength(1));
-        expect(find.text('자동 궤적 적용'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          expect(readEditorState(tester).flights, hasLength(1));
+          expect(find.text('자동 궤적 적용'), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        await tester.tap(find.text('자동 궤적 적용'));
-        await tester.pumpAndSettle();
-        final EditorState state = readEditorState(tester);
-        expect(state.flights, hasLength(3));
-        // 직접 찍은 점은 그대로
-        expect(
-          state.flights
-              .where((flight) => flight.impactTime == null)
-              .single
-              .points,
-          hasLength(1),
-        );
-        await tester.pump(AutoTrackNotifier.noticeDuration);
-      },
-      '후보는 스크러버 눈금으로 두고, 눌러서 궤적 만들기': () async {
-        // 이전 행의 화면·상태를 버림
-        await tester.pumpWidget(const SizedBox());
-        final (FakeAutoTrackService service, FakeEditorPlayback playback) =
-            await _pumpAnalyzingEditor(tester);
-        service.complete(createTestResult(possibleTimes: const <double>[2]));
-        await tester.pumpAndSettle();
-        expect(find.text('임팩트 후보 1개를 표시했어요'), findsOneWidget);
-        expect(readEditorState(tester).flights, isEmpty);
-        await tester.pump(AutoTrackNotifier.noticeDuration);
-        await tester.pumpAndSettle();
+          await tester.tap(find.text('자동 궤적 적용'));
+          await tester.pumpAndSettle();
+          final EditorState state = readEditorState(tester);
+          expect(state.flights, hasLength(3));
+          // 직접 찍은 점은 그대로
+          expect(
+            state.flights
+                .where((flight) => flight.impactTime == null)
+                .single
+                .points,
+            hasLength(1),
+          );
+          await tester.pump(AutoTrackNotifier.noticeDuration);
+        },
+        '후보만 찾으면 첫 후보 장면을 바로 열어 궤적 만들기 (#313)': () async {
+          // 이전 행의 화면·상태를 버림
+          await tester.pumpWidget(const SizedBox());
+          final (FakeAutoTrackService service, FakeEditorPlayback playback) =
+              await _pumpAnalyzingEditor(tester);
+          service.complete(createTestResult(possibleTimes: const <double>[2]));
+          await tester.pumpAndSettle();
+          expect(find.text('임팩트 후보 1개를 표시했어요'), findsOneWidget);
+          expect(readEditorState(tester).flights, isEmpty);
+          // 상황 ④ 바로: 그 장면으로 이동 + 안내 문구 + 궤적 만들기, 상단 알림은 후보 장면 수
+          expect(playback.position.value, const Duration(seconds: 2));
+          expect(find.text('이 장면에서 공이 출발한 것 같아요'), findsOneWidget);
+          expect(find.text('후보 1개'), findsOneWidget);
+          await tester.pump(AutoTrackNotifier.noticeDuration);
+          await tester.pumpAndSettle();
 
-        // 4초 영상의 2초 = 스크러버 가운데
-        final Rect scrubberRect = tester.getRect(find.byType(BsScrubber));
-        await tester.tapAt(scrubberRect.center);
-        await tester.pumpAndSettle();
-        expect(playback.position.value, const Duration(seconds: 2));
-        // 상황 ④: 안내 문구 + 궤적 만들기, 상단 알림은 후보 장면 수
-        expect(find.text('이 장면에서 공이 출발한 것 같아요'), findsOneWidget);
-        expect(find.text('궤적 만들기'), findsOneWidget);
-        expect(find.text('후보 1개'), findsOneWidget);
+          await tester.tap(find.text('궤적 만들기'));
+          await tester.pumpAndSettle();
+          expect(readEditorState(tester).flights, hasLength(1));
+          final AutoTrackState autoTrackState = readEditorContainer(
+            tester,
+          ).read(autoTrackProvider);
+          expect(autoTrackState.possibleShots, isEmpty);
+          expect(find.text('궤적 만들기'), findsNothing);
+        },
+        '못 찾음 > 바로 타격 순간 고르기 > 여기서 분석 > 찾은 타구 선택, 고른 순간도 못 찾으면 점 이어 찍기 (#313)':
+            () async {
+              // 이전 행의 화면·상태를 버림
+              await tester.pumpWidget(const SizedBox());
+              final (
+                FakeAutoTrackService service,
+                FakeEditorPlayback playback,
+              ) = await _pumpAnalyzingEditor(
+                tester,
+              );
+              service.complete(createTestResult());
+              await tester.pumpAndSettle();
+              // 막다른 알림 대신 고르기 줄 + 필름 양옆 프레임 이동
+              expect(
+                find.text(EditorImpactPickRow.notFoundPickHint),
+                findsOneWidget,
+              );
+              expect(find.text('임팩트를 찾지 못했어요'), findsNothing);
+              await tester.tap(
+                find.bySemanticsLabel(EditorTimelineBar.nextFrameLabel),
+              );
+              await tester.pumpAndSettle();
+              final Duration pickedTime = playback.position.value;
+              expect(pickedTime, greaterThan(Duration.zero));
 
-        await tester.tap(find.text('궤적 만들기'));
-        await tester.pumpAndSettle();
-        expect(readEditorState(tester).flights, hasLength(1));
-        final AutoTrackState autoTrackState = readEditorContainer(
-          tester,
-        ).read(autoTrackProvider);
-        expect(autoTrackState.possibleShots, isEmpty);
-        expect(find.text('궤적 만들기'), findsNothing);
-      },
-      '분석 표시: 영상 가운데 대신 작은 알약(진행률), 눌러 펼치면 단계·취소, 진행률은 앞으로만, 실패는 펼친 채 다시 분석 (#167)':
-          () async {
-            // 이전 행의 화면·상태를 버림
-            await tester.pumpWidget(const SizedBox());
-            final (FakeAutoTrackService service, _) =
-                await _pumpAnalyzingEditor(tester);
-            Future<void> pumpFrames() =>
-                tester.pump(const Duration(milliseconds: 400));
-            await pumpFrames();
-            // 접힌 알약: 단계 카드·취소 버튼은 숨김
-            // 화면 밖 분석 연결 없음(편집 화면 안 분석) > 닫으면 멈춤 안내 (#215)
-            expect(find.text('분석 0% · 닫으면 분석이 멈춰요'), findsOneWidget);
-            expect(find.text('분석 취소'), findsNothing);
-            await tester.tap(find.textContaining('분석 0%'));
-            await pumpFrames();
-            expect(
-              find.text(
-                AutoTrackStatusLabels.toActivityLine(
-                  AutoTrackStage.readingSound,
+              await tester.tap(find.text(EditorImpactPickRow.analyzeHereLabel));
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(service.lastPickedImpactTime, pickedTime);
+              // 진행은 타구 줄에서 (위 분석 알약 없음)
+              expect(find.textContaining('닫으면 분석이 멈춰요'), findsNothing);
+              service.complete(
+                createTestResult(confirmedTimes: const <double>[1]),
+              );
+              await tester.pumpAndSettle();
+              EditorState state = readEditorState(tester);
+              expect(state.flights, hasLength(1));
+              expect(state.selectedFlightIndex, 0);
+              expect(find.text('점 3개 찾았어요'), findsOneWidget);
+              await tester.pump(AutoTrackNotifier.noticeDuration);
+              await tester.pumpAndSettle();
+
+              readEditorContainer(
+                tester,
+              ).read(editorProvider.notifier).selectFlight(null);
+              await tester.pumpAndSettle();
+              readEditorContainer(tester).read(editorProvider.notifier).undo();
+              await tester.pumpAndSettle();
+              await tester.tap(find.text(BsLabels.pickImpactMoment));
+              await tester.pumpAndSettle();
+              await tester.tap(find.text(EditorImpactPickRow.analyzeHereLabel));
+              await tester.pump(const Duration(milliseconds: 400));
+              service.complete(createTestResult());
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(
+                find.textContaining(EditorImpactPickRow.placingHint),
+                findsOneWidget,
+              );
+              final Duration placingStart = playback.position.value;
+              await tester.tapAt(
+                findViewportPosition(tester, const Offset(0.5, 0.4)),
+              );
+              await tester.pump(const Duration(milliseconds: 400));
+              state = readEditorState(tester);
+              expect(state.points, hasLength(1));
+              expect(state.selectedPointIndex, isNull);
+              expect(
+                playback.position.value,
+                placingStart + ImpactPickNotifier.placingStep,
+              );
+              await tester.tapAt(
+                findViewportPosition(tester, const Offset(0.5, 0.3)),
+              );
+              await tester.pump(const Duration(milliseconds: 400));
+              expect(readEditorState(tester).points, hasLength(2));
+              await tester.tap(
+                find.text(EditorImpactPickRow.finishPlacingLabel),
+              );
+              await tester.pump(AutoTrackNotifier.noticeDuration);
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+            },
+        '분석 표시: 영상 가운데 대신 작은 알약(진행률), 눌러 펼치면 단계·취소, 진행률은 앞으로만, 실패는 펼친 채 다시 분석 (#167)':
+            () async {
+              // 이전 행의 화면·상태를 버림
+              await tester.pumpWidget(const SizedBox());
+              final (FakeAutoTrackService service, _) =
+                  await _pumpAnalyzingEditor(tester);
+              Future<void> pumpFrames() =>
+                  tester.pump(const Duration(milliseconds: 400));
+              await pumpFrames();
+              // 접힌 알약: 단계 카드·취소 버튼은 숨김
+              // 화면 밖 분석 연결 없음(편집 화면 안 분석) > 닫으면 멈춤 안내 (#215)
+              expect(find.text('분석 0% · 닫으면 분석이 멈춰요'), findsOneWidget);
+              expect(find.text('분석 취소'), findsNothing);
+              await tester.tap(find.textContaining('분석 0%'));
+              await pumpFrames();
+              expect(
+                find.text(
+                  AutoTrackStatusLabels.toActivityLine(
+                    AutoTrackStage.readingSound,
+                  ),
                 ),
-              ),
-              findsOneWidget,
-            );
-            expect(find.text('분석 취소'), findsOneWidget);
+                findsOneWidget,
+              );
+              expect(find.text('분석 취소'), findsOneWidget);
 
-            service.report(AutoTrackStage.confirmingImpact, 0.7);
-            await pumpFrames();
-            // 분석 경로가 물러나 낮은 값이 와도 표시는 그대로
-            service.report(AutoTrackStage.findingBall, 0.3);
-            await pumpFrames();
-            expect(find.textContaining('분석 70%'), findsOneWidget);
-            expect(
-              find.text(
-                AutoTrackStatusLabels.toActivityLine(
-                  AutoTrackStage.confirmingImpact,
+              service.report(AutoTrackStage.confirmingImpact, 0.7);
+              await pumpFrames();
+              // 분석 경로가 물러나 낮은 값이 와도 표시는 그대로
+              service.report(AutoTrackStage.findingBall, 0.3);
+              await pumpFrames();
+              expect(find.textContaining('분석 70%'), findsOneWidget);
+              expect(
+                find.text(
+                  AutoTrackStatusLabels.toActivityLine(
+                    AutoTrackStage.confirmingImpact,
+                  ),
                 ),
-              ),
-              findsOneWidget,
-            );
+                findsOneWidget,
+              );
 
-            service.fail(TimeoutException('read'));
-            await pumpFrames();
-            expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
-            // 실패는 저절로 사라지지 않음
-            await tester.pump(AutoTrackNotifier.noticeDuration);
-            expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+              service.fail(TimeoutException('read'));
+              await pumpFrames();
+              expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
+              // 실패 카드와 함께 타구 줄은 바로 타격 순간 고르기 (#313)
+              expect(find.text(EditorImpactPickRow.pickHint), findsOneWidget);
+              // 실패는 저절로 사라지지 않음
+              await tester.pump(AutoTrackNotifier.noticeDuration);
+              expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
 
-            final AutoTrackRun failedRun = service.lastRun!;
-            await tester.tap(find.text('다시 분석'));
-            await tester.pump();
-            expect(service.lastRun, isNot(same(failedRun)));
-            await pumpFrames();
-            expect(find.textContaining('분석 0%'), findsOneWidget);
-            expect(tester.takeException(), isNull);
-            readEditorContainer(
-              tester,
-            ).read(autoTrackProvider.notifier).cancel();
-            await tester.pumpAndSettle();
-          },
-    });
-  });
+              final AutoTrackRun failedRun = service.lastRun!;
+              await tester.tap(find.text('다시 분석'));
+              await tester.pump();
+              expect(service.lastRun, isNot(same(failedRun)));
+              await pumpFrames();
+              expect(find.textContaining('분석 0%'), findsOneWidget);
+              // 다시 분석하면 고르기는 끝
+              expect(find.text(EditorImpactPickRow.pickHint), findsNothing);
+              expect(tester.takeException(), isNull);
+              readEditorContainer(
+                tester,
+              ).read(autoTrackProvider.notifier).cancel();
+              await tester.pumpAndSettle();
+            },
+      });
+    },
+  );
 }

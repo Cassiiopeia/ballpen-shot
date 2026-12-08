@@ -6,7 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
 /// 눈금자·스크러버에 표시할 시각 모음: 선택한 타구의 점(•), 타구별 임팩트(◆), 임팩트 후보(○)
 /// 눈금 순서는 표시 시각이 있는 타구만 (flightIndices[눈금 번호] = 타구 번호)
-/// 타구 요점: 타구마다 임팩트·정점·착지 시각 (스크럽 줄 점, 누르면 그 시각으로 이동)
+/// 타구 요점: 타구마다 임팩트·정점·착지 시각 (스크럽 줄 점, 누르면 그 시각으로 이동), 타구 구간: 임팩트 ~ 착지 (필름 띠)
 class EditorTimelineMarkers {
   const EditorTimelineMarkers({
     required this.pointTimes,
@@ -19,6 +19,7 @@ class EditorTimelineMarkers {
     required this.selectedPossibleIndex,
     this.flightKeyTimes = const <Duration>[],
     this.flightKeyFlightIndices = const <int>[],
+    this.flightSpans = const <(Duration, Duration)>[],
   });
 
   /// 편집·분석 상태 > 표시 시각
@@ -65,6 +66,12 @@ class EditorTimelineMarkers {
       flightKeyFlightIndices: <int>[
         for (final (int flightIndex, _) in flightKeyMoments) flightIndex,
       ],
+      flightSpans: <(Duration, Duration)>[
+        for (final int flightIndex in flightIndices)
+          if (_toKeyTimes(flights[flightIndex]) case final List<Duration> keys
+              when keys.length > 1)
+            (keys.first, keys.last),
+      ],
     );
   }
 
@@ -80,6 +87,8 @@ class EditorTimelineMarkers {
   // 타구 요점 시각과 그 점이 속한 타구 번호 (같은 순서)
   final List<Duration> flightKeyTimes;
   final List<int> flightKeyFlightIndices;
+  // 타구마다 임팩트 ~ 착지 (요점이 2개 이상인 타구만)
+  final List<(Duration, Duration)> flightSpans;
 
   /// 타구 1개 > 요점 시각 (임팩트, 정점: 화면에서 가장 높은 점, 착지: 마지막 점), 같은 시각은 하나로
   static List<Duration> _toKeyTimes(BallFlight flight) {

@@ -50,6 +50,7 @@ class DevSimulatingAutoTrackService implements AutoTrackService {
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
     String videoFileName = 'unknown',
+    Duration? pickedImpactTime,
   }) async {
     final DevSimulation simulation = _readSimulation();
     if (simulation.isSlowAnalysisSimulated) {
@@ -72,6 +73,7 @@ class DevSimulatingAutoTrackService implements AutoTrackService {
       audioSource: audioSource,
       run: run,
       videoFileName: videoFileName,
+      pickedImpactTime: pickedImpactTime,
     );
   }
 
