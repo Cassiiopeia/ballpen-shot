@@ -25,7 +25,7 @@ Future<bool> showBsConfirmDialog({
     barrierDismissible: true,
     barrierLabel: cancelLabel ?? confirmLabel,
     barrierColor: BsColors.scrim,
-    transitionDuration: BsMotion.normal,
+    transitionDuration: BsMotion.resolve(context, BsMotion.normal),
     pageBuilder: (BuildContext dialogContext, _, _) => BsConfirmDialog(
       title: title,
       confirmLabel: confirmLabel,
