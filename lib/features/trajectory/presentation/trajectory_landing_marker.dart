@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 
-/// 착지 자리 표시 (#177): 끊긴 비행을 이은 궤적의 끝에 작은 흰 원 (어두운 외곽선으로 밝은 배경에서도 구분)
+/// 착지 자리 표시 (#177, #326): 끝이 착지인 선의 끝에 작은 흰 원, 관측·예측 공통 (어두운 외곽선으로 밝은 배경에서도 구분)
 class TrajectoryLandingMarker {
   // 원 반지름: 선 굵기 대비 배율, 최소(논리 픽셀)
   static const double _radiusRatio = 0.9;

@@ -6,7 +6,6 @@ import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_segments.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 타구 하나의 궤적: 시간순 점 목록과 임팩트 시각. 한 영상에 여러 개 있을 수 있음
@@ -55,7 +54,7 @@ class BallFlight {
   /// 카메라 움직임 (null: 고정 카메라·분석 전·정합 실패 = 화면 고정)
   final CameraMotionTrack? cameraMotion;
 
-  /// 추정으로 이은 가상 구간 (#177, 옅게 그림, 없으면 빈 목록 = 전부 관측)
+  /// 추정으로 이은 가상 구간 (#177, 관측 점 구분용이고 그리기는 관측과 같음, 없으면 빈 목록 = 전부 관측)
   final List<TrajectoryVirtualSpan> virtualSpans;
 
   /// 이 시각부터 선·임팩트 점을 숨김 (#177 장면 컷, null = 끝까지)
@@ -64,20 +63,37 @@ class BallFlight {
   /// 물리 외삽 꼬리 (#249, null = 외삽 없음)
   final TrajectoryExtrapolatedTail? extrapolatedTail;
 
-  /// 외삽 꼬리가 착지까지 닿았는지 (착지 자리 표시)
-  bool get isExtrapolatedLandingReached =>
-      extrapolatedTail?.isLandingReached ?? false;
-
   /// 끌어 옮길 수 있는 착지 점 번호: 선 끝 점 (점 2개 이상인 타구 전부, 없으면 null)
   int? get landingIndex => points.length >= 2 ? points.length - 1 : null;
 
-  /// 편집에서 착지를 옮긴 타구 (옮기기 전 착지 힌트 대상)
+  /// 편집에서 예측 꼬리(착지·꼭대기)를 고친 타구 (자동 예측이 덮지 않음, 옮기기 전 착지 힌트 대상)
   bool get isLandingMoved => extrapolatedTail?.isLandingMoved ?? false;
 
-  /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지 점만, 나머지 꼬리는 착지 끌기로만 바뀜)
+  /// 끌어 고칠 수 있는 예측 꼬리 모양 점 번호 (#326): 꼬리 안 화면 최고점, 꼬리가 내려가기만 하면 꼬리 가운데
+  /// 꼬리 점이 3개 미만(착지 말고 고를 안쪽 점 없음)이면 null
+  int? get tailShapeIndex {
+    final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
+    if (tail == null) return null;
+    final int firstTailIndex = points.indexWhere(
+      (TrajectoryPoint point) => tail.isExtrapolated(point.time),
+    );
+    if (firstTailIndex < 0 || points.length - firstTailIndex < 3) return null;
+    int highestIndex = firstTailIndex;
+    for (int index = firstTailIndex; index < points.length - 1; index++) {
+      if (points[index].position.dy < points[highestIndex].position.dy) {
+        highestIndex = index;
+      }
+    }
+    return highestIndex > firstTailIndex
+        ? highestIndex
+        : (firstTailIndex + points.length - 1) ~/ 2;
+  }
+
+  /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지·꼬리 모양 점만, 나머지 꼬리는 그 두 점 끌기로만 바뀜)
   bool hasPointHandle(int pointIndex) =>
       !(extrapolatedTail?.isExtrapolated(points[pointIndex].time) ?? false) ||
-      pointIndex == landingIndex;
+      pointIndex == landingIndex ||
+      pointIndex == tailShapeIndex;
 
   /// 가상 구간 안쪽·외삽 꼬리 점을 뺀 관측 점 (정확도 지표용)
   List<TrajectoryPoint> get observedPoints =>
@@ -102,15 +118,31 @@ class BallFlight {
     isSmoothFollowing: isObservedTrack,
   );
 
-  /// 끝을 착지로 볼 수 있는지 (착지 효과 대상, 직접 찍은 끝·편집에서 옮긴 착지는 착지로 봄)
-  /// 아닌 경우 2가지: 착지까지 못 닿고 자른 외삽 꼬리, 끝이 가상 구간(관측 없이 옅게 이은 끝)
-  bool get isLandingEnd =>
-      isLandingMoved ||
-      ((extrapolatedTail?.isLandingReached ?? true) &&
-          !TrajectoryVirtualSegments.isEndVirtual(
-            curve: curve,
-            virtualSpans: virtualSpans,
-          ));
+  /// 끝을 착지로 볼 수 있는지 (착지 자리·착지 효과 대상, 관측·예측 구분 없음)
+  /// 아닌 경우 1가지: 영상 끝·장면 컷·화면 밖 범위에서 착지 전에 자른 외삽 꼬리
+  bool get isLandingEnd => extrapolatedTail?.isLandingReached ?? true;
+
+  /// 자동 예측 꼬리를 걷어 낸 타구 (#326, 사용자가 고친 꼬리·꼬리 없음은 그대로)
+  /// 꼬리 점과 꼬리 시작 뒤에 걸친 가상 구간을 뺌 (다시 예측하거나 뒤에 점을 이어 찍을 때)
+  BallFlight withoutAutoTail() {
+    final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
+    if (tail == null || tail.isLandingMoved) return this;
+    return BallFlight(
+      points: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in points)
+          if (!tail.isExtrapolated(point.time)) point,
+      ],
+      impactTime: impactTime,
+      isPathFollowing: isPathFollowing,
+      isObservedTrack: isObservedTrack,
+      cameraMotion: cameraMotion,
+      virtualSpans: <TrajectoryVirtualSpan>[
+        for (final TrajectoryVirtualSpan span in virtualSpans)
+          if (span.end <= tail.start) span,
+      ],
+      visibleUntil: visibleUntil,
+    );
+  }
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
   Duration? get markerTime =>

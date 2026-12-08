@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
 /// 자동 감지 타구의 원래 모습: 임팩트 시각별로 기억해 두었다가 "자동 결과로 복원"에 씀
-/// 기억 시점 2곳: 편집을 연 때(그때 모습이 기준), 자동 감지·후보 타구가 추가된 때
+/// 기억 시점 3곳: 편집을 연 때(그때 모습이 기준), 자동 감지·후보 타구가 추가된 때, 착지 자동 완성이 붙은 때
 class AutoFlightBaseline {
   final Map<Duration, BallFlight> _flightByImpactTime =
       <Duration, BallFlight>{};
@@ -33,4 +33,12 @@ class AutoFlightBaseline {
   }
 
   bool isEdited(BallFlight flight) => originalIfEdited(flight) != null;
+
+  /// 기억한 원래 모습이 before와 같으면 after로 바꿔 기억 (#326 자동 착지 완성도 자동 결과)
+  void replaceIfUnchanged(BallFlight before, BallFlight after) {
+    final BallFlight? original = of(before);
+    if (original != null && listEquals(original.points, before.points)) {
+      remember(<BallFlight>[after]);
+    }
+  }
 }

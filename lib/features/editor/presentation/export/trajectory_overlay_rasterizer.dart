@@ -45,8 +45,6 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
       TrajectoryPainter(
         curve: flight.curve,
         cameraMotion: flight.cameraMotion,
-        virtualSpans: flight.virtualSpans,
-        isExtrapolatedLandingReached: flight.isExtrapolatedLandingReached,
         isLandingEnd: flight.isLandingEnd,
         visibleUntil: flight.visibleUntil,
         style: style,

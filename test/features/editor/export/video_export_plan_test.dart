@@ -84,36 +84,40 @@ void main() {
           const Duration(milliseconds: 2400),
         );
         expect(ripplePlan.slots.last.endTime, _videoDuration);
-        // 끝이 착지가 아니면 착지 효과 없음 (착지 전에 자른 외삽 꼬리, 옅게 이은 끝)
+        // 끝이 착지가 아니면 착지 효과 없음 (착지 전에 자른 외삽 꼬리), 끝이 가상 구간이어도 착지 효과 (#326)
         final BallFlight testFlight = createTestFlight();
-        for (final BallFlight notLandingFlight in <BallFlight>[
-          testFlight.withPoints(
-            testFlight.points,
-            replacedTail: const TrajectoryExtrapolatedTail(
-              start: Duration(milliseconds: 1250),
-              isLandingReached: false,
-            ),
-          ),
-          BallFlight(
-            points: testFlight.points,
-            virtualSpans: const <TrajectoryVirtualSpan>[
-              TrajectoryVirtualSpan(
-                start: Duration(milliseconds: 1250),
-                end: Duration(milliseconds: 1500),
+        for (final (BallFlight flight, Duration lastStart)
+            in <(BallFlight, Duration)>[
+              (
+                testFlight.withPoints(
+                  testFlight.points,
+                  replacedTail: const TrajectoryExtrapolatedTail(
+                    start: Duration(milliseconds: 1250),
+                    isLandingReached: false,
+                  ),
+                ),
+                const Duration(milliseconds: 1500),
               ),
-            ],
-          ),
-        ]) {
-          final VideoExportPlan cutTailPlan = _buildPlan(
-            flights: <BallFlight>[notLandingFlight],
+              (
+                BallFlight(
+                  points: testFlight.points,
+                  virtualSpans: const <TrajectoryVirtualSpan>[
+                    TrajectoryVirtualSpan(
+                      start: Duration(milliseconds: 1250),
+                      end: Duration(milliseconds: 1500),
+                    ),
+                  ],
+                ),
+                const Duration(milliseconds: 2400),
+              ),
+            ]) {
+          final VideoExportPlan plan = _buildPlan(
+            flights: <BallFlight>[flight],
             style: holdingStyle.copyWith(
               landingEffect: TrajectoryLandingEffect.ripple,
             ),
           );
-          expect(
-            cutTailPlan.slots.last.startTime,
-            const Duration(milliseconds: 1500),
-          );
+          expect(plan.slots.last.startTime, lastStart);
         }
         final VideoExportPlan flowPlan = _buildPlan(
           style: holdingStyle.copyWith(isFlowEnabled: true),

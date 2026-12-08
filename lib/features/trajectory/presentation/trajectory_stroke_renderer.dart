@@ -37,9 +37,6 @@ class TrajectoryStrokeRenderer {
   // 점선 간격 (선 굵기 대비)
   static const double _dotSpacingRatio = 2.1;
 
-  // 전체 층 경계 여유 (선 굵기 대비 배율, 넓은 글로우와 후광이 잘리지 않는 크기)
-  static const double _layerBoundsInflationRatio = 8;
-
   static const Color _white = Color.from(alpha: 1, red: 1, green: 1, blue: 1);
 
   final TrajectoryStyle style;
@@ -50,7 +47,6 @@ class TrajectoryStrokeRenderer {
   final TrajectoryBallMarker _ballMarker = TrajectoryBallMarker();
   final TrajectoryHeadAccent _headAccent = TrajectoryHeadAccent();
 
-  final Paint _fadeLayerPaint = Paint();
   final Paint _coreLayerPaint = Paint();
   final Paint _opaqueLayerPaint = Paint();
   final Paint _chalkHolePaint = Paint()
@@ -67,45 +63,28 @@ class TrajectoryStrokeRenderer {
   /// 경로 진행률(0..1) > 그 위치의 스타일 색 (불투명)
   Color colorAt(double pathProgress) => _inkBrush.colorAt(pathProgress);
 
-  /// 보이는 구간 그리기. strokeWidthPixels는 화면 기준 굵기, opacity는 전체 불투명도
-  /// streakLengthPixels는 머리 뒤 속도 잔상 길이 (0이면 잔상 없음), isHeadDrawn이 false면 공 표식 없음 (가상 구간 앞 조각)
+  /// 보이는 구간 그리기. strokeWidthPixels는 화면 기준 굵기, streakLengthPixels는 머리 뒤 속도 잔상 길이 (0이면 잔상 없음)
   /// flyingHead: 머리가 날아가는 중일 때 곡선과 영상 시각 (null이면 빛·불꽃 머리 없음)
   void draw(
     Canvas canvas,
     TrajectoryVisiblePath visiblePath, {
     required double strokeWidthPixels,
-    required double opacity,
     double streakLengthPixels = 0,
-    bool isHeadDrawn = true,
     ({TrajectoryCurve curve, Duration time})? flyingHead,
   }) {
     final inkWidthPixels =
         strokeWidthPixels * (_isHighlighter ? _highlighterWidthFactor : 1);
     _preparePaints(inkWidthPixels);
-    final layerBounds = visiblePath.bounds.inflate(
-      inkWidthPixels * _layerBoundsInflationRatio,
-    );
-
-    final hasFadeLayer = opacity < 1;
-    if (hasFadeLayer) {
-      _fadeLayerPaint.color = _white.withValues(alpha: opacity);
-      canvas.saveLayer(layerBounds, _fadeLayerPaint);
-    }
     _effectLayers.drawShadow(canvas, visiblePath, inkWidthPixels);
     _effectLayers.drawGlow(canvas, visiblePath, inkWidthPixels);
     _drawCore(canvas, visiblePath, inkWidthPixels);
-    if (isHeadDrawn) {
-      _drawHead(
-        canvas,
-        visiblePath,
-        inkWidthPixels,
-        streakLengthPixels,
-        flyingHead,
-      );
-    }
-    if (hasFadeLayer) {
-      canvas.restore();
-    }
+    _drawHead(
+      canvas,
+      visiblePath,
+      inkWidthPixels,
+      streakLengthPixels,
+      flyingHead,
+    );
   }
 
   /// 굵기에 따라 달라지는 필터·Paint 값·점선 간격 갱신 (굵기 변경 시에만)
