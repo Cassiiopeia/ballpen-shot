@@ -98,6 +98,20 @@ void main() {
           isLandingReached: true,
         ),
       );
+      // 예측 삭제 표시(#371) 왕복, 키 없는 이전 저장본은 false
+      final BallFlight predictionRemoved = BallFlight(
+        points: testTrajectoryPoints,
+        extrapolatedTail: const TrajectoryExtrapolatedTail(
+          start: Duration(milliseconds: 3800),
+          isLandingReached: false,
+          isPredictionRemoved: true,
+        ),
+      );
+      expect(
+        BallFlight.fromJson(_roundTripJson(predictionRemoved.toJson())),
+        predictionRemoved,
+      );
+      expect(bridgedFlight.isPredictionRemoved, isFalse);
       final BallFlight legacy = BallFlight.fromJson(
         _roundTripJson(flight.toJson()),
       )!;

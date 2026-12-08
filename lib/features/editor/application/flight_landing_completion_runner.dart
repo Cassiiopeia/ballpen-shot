@@ -9,6 +9,7 @@ class FlightLandingCompletionRunner {
   FlightLandingCompletionRunner({
     required this.readFlights,
     required this.applyCompletedFlight,
+    required this.isEditingByHand,
   });
 
   // 목록이 바뀐 뒤 맞춤 시작까지 기다림 (점 이어 찍기 중 탭마다 맞추지 않게)
@@ -16,6 +17,8 @@ class FlightLandingCompletionRunner {
 
   final List<BallFlight> Function() readFlights;
   final void Function(BallFlight before, BallFlight after) applyCompletedFlight;
+  // 점 끄는 중 (끝날 때까지 맞춤을 미룸, #371)
+  final bool Function() isEditingByHand;
 
   // 맞춘 타구 > 완성한 타구 (null = 붙일 꼬리 없음 또는 이미 완성한 타구)
   final Map<BallFlight, BallFlight?> _completedFlightByFlight =
@@ -24,7 +27,7 @@ class FlightLandingCompletionRunner {
   Timer? _settleTimer;
   bool _isDisposed = false;
 
-  /// 목록 > 기억한 결과는 바로 교체, 새 대상은 기다렸다가 맞춤
+  /// 목록 > 기억한 결과는 바로 교체, 새 대상은 기다렸다가(점 끌기 중이면 끝난 뒤) 맞춤
   void requestCompletion(
     List<BallFlight> flights, {
     required double videoAspectRatio,
@@ -43,16 +46,23 @@ class FlightLandingCompletionRunner {
       hasNewTarget = true;
     }
     if (!hasNewTarget) return;
-    _settleTimer?.cancel();
-    _settleTimer = Timer(
-      settleDelay,
-      () => _completeShownFlights(videoAspectRatio),
-    );
+    _scheduleCompletion(videoAspectRatio);
   }
 
   void dispose() {
     _isDisposed = true;
     _settleTimer?.cancel();
+  }
+
+  void _scheduleCompletion(double videoAspectRatio) {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(settleDelay, () {
+      if (isEditingByHand()) {
+        _scheduleCompletion(videoAspectRatio);
+        return;
+      }
+      _completeShownFlights(videoAspectRatio);
+    });
   }
 
   /// 기다린 뒤 지금 목록의 새 대상마다 맞춤 (같은 타구 동시 맞춤 없음)

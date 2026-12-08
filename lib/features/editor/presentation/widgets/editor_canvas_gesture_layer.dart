@@ -26,9 +26,9 @@ typedef EmptyVideoTapHandler =
       required bool canTogglePlayback,
     });
 
-/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기·재생과 정지), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동), 확대 안 한 빈 곳 좌우 밀기(프레임 넘기기)
+/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·재생과 정지), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동), 확대 안 한 빈 곳 좌우 밀기(프레임 넘기기)
 /// 착지 손잡이는 영상 밖에 있어도 뷰포트 안 자리에서 잡힘 (#312)
-/// 길게 누르기: 손잡이 위 > 점 선택 + 확대경, 이어서 끌기 (삭제는 타구 줄 점 삭제 버튼만), 선 위 > 타구 선택, 빈 곳 > 선택한 타구에 점 추가
+/// 길게 누르기: 손잡이 위 > 점 선택 + 확대경, 이어서 끌기 (옮기지 않으면 점 위 X, #371), 선 위 > 타구 선택, 빈 곳 > 선택한 타구에 점 추가
 /// 점 끌기는 손을 모두 떼거나 취소되거나 앱이 비활성이 되면 끝 (확대경이 남지 않게, #362)
 /// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
 class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
@@ -58,8 +58,8 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
 
 class _EditorCanvasGestureLayerState
     extends ConsumerState<EditorCanvasGestureLayer> {
-  // 손잡이 판정 반경 (터치 대상 절반, 화면 거리)
-  static const double _handleHitRadius = BsSizes.touchTarget / 2;
+  // 손잡이 판정 반경 (화면 거리, 확대해도 일정)
+  static const double _handleHitRadius = BsSizes.handleHitRadius;
   // 선 판정 반경: 손가락 반경 (화면 거리, 확대해도 일정)
   static const double _flightHitRadius = 24;
   // 길게 누른 채 이 거리 안의 흔들림은 옮기지 않음
@@ -233,7 +233,7 @@ class _EditorCanvasGestureLayerState
     );
   }
 
-  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점·착지 옮기기(착지 선택 중) 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
+  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
   void _onTapUp(TapUpDetails details) {
     if (!_canEditPoints) {
       widget.onEmptySpaceTapped?.call(
@@ -260,8 +260,8 @@ class _EditorCanvasGestureLayerState
           ref.read(editorProvider),
           isPlacingPoints: ref.read(impactPickProvider).isPlacingPoints,
         );
-    // 첫 점 찍기·착지 옮기기는 편집이 우선, 그 외(선택 해제·없음)는 화면 우선
-    if (!emptySpaceAction.isEditFirst &&
+    // 점 찍기는 편집이 우선, 그 외(선택 해제·없음)는 화면 우선
+    if (emptySpaceAction != CanvasEmptySpaceAction.addPoint &&
         (widget.onEmptySpaceTapped?.call(
               details.localPosition,
               _viewportSize,
@@ -276,24 +276,20 @@ class _EditorCanvasGestureLayerState
         _editorNotifier.selectFlight(null);
       case CanvasEmptySpaceAction.addPoint:
         _addPointAt(details.localPosition);
-      case CanvasEmptySpaceAction.moveLanding:
-        _editorNotifier.placeSelectedLanding(
-          _viewTransform.toNormalizedPosition(details.localPosition),
-          displayTime: _displayTime,
-          latestLandingTime: widget.playback.videoDuration,
-        );
       case CanvasEmptySpaceAction.none:
         return;
     }
   }
 
-  /// 손잡이 길게 누르기: 끌기 시작 + 햅틱 / 선 길게 누르기: 타구 선택 + 햅틱 / 빈 곳 길게 누르기: 점 추가
+  /// 손잡이 길게 누르기: 끌기 시작 + 햅틱, 옮기지 않으면 점 위 X / 선 길게 누르기: 타구 선택 + 햅틱 / 빈 곳 길게 누르기: 점 추가
   void _onLongPressStart(LongPressStartDetails details) {
     if (!_canEditPoints) return;
     final int? pressedPointIndex = _pressedPointIndex;
     if (pressedPointIndex != null) {
       _heldPointIndex = pressedPointIndex;
       _startPointDrag(pressedPointIndex, details.localPosition);
+      // X는 손을 떼면 보임 (끌면 선택이 갱신되며 사라짐)
+      if (!_isTargetEditing) _editorNotifier.showPointRemoveBadge();
       HapticFeedback.selectionClick();
       return;
     }

@@ -27,6 +27,7 @@ class EditorState {
     this.selectedTab = EditorTab.preset,
     this.isOptionSheetOpen = false,
     this.selectedPointIndex,
+    this.isPointRemoveBadgeShown = false,
     this.isMirrored = false,
     this.isFullPathVisible = false,
     this.isTrajectoryVisible = true,
@@ -67,6 +68,9 @@ class EditorState {
 
   /// 선택한 타구 안의 점 위치
   final int? selectedPointIndex;
+
+  /// 선택한 점 위 삭제(X) 표시 (길게 누른 점, #371)
+  final bool isPointRemoveBadgeShown;
   final bool isMirrored;
   final bool isFullPathVisible;
 
@@ -146,6 +150,7 @@ class EditorState {
     EditorTab? selectedTab,
     bool? isOptionSheetOpen,
     int? Function()? selectedPointIndex,
+    bool? isPointRemoveBadgeShown,
     bool? isMirrored,
     bool? isFullPathVisible,
     bool? isTrajectoryVisible,
@@ -169,6 +174,13 @@ class EditorState {
       selectedPointIndex: selectedPointIndex != null
           ? selectedPointIndex()
           : this.selectedPointIndex,
+      // 타구·선택이 바뀌는 변경에서는 삭제 표시를 내림
+      isPointRemoveBadgeShown:
+          isPointRemoveBadgeShown ??
+          (flights == null &&
+              selectedFlightIndex == null &&
+              selectedPointIndex == null &&
+              this.isPointRemoveBadgeShown),
       isMirrored: isMirrored ?? this.isMirrored,
       isFullPathVisible: isFullPathVisible ?? this.isFullPathVisible,
       isTrajectoryVisible: isTrajectoryVisible ?? this.isTrajectoryVisible,

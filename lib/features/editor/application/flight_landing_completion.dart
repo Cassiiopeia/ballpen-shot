@@ -19,7 +19,7 @@ typedef _CompletionRequest = ({
 });
 
 /// 편집 타구 착지 자동 완성 (#326): 공중에서 끝난 타구 > 저장 좌표를 픽셀로 > 맞춤(별도 isolate) > 착지까지 외삽 꼬리 붙인 타구
-/// 대상 아님: 땅볼 선, 사용자가 고친 꼬리, 이미 착지까지 닿은 꼬리, 관측 점 부족. 관측 점·저장 형식은 그대로 (꼬리는 외삽 꼬리로 표시)
+/// 대상 아님: 땅볼 선, 사용자가 고치거나 지운 꼬리, 이미 착지까지 닿은 꼬리, 관측 점 부족. 관측 점·저장 형식은 그대로 (꼬리는 외삽 꼬리로 표시)
 /// 꼬리 끝: 영상 끝 뒤도 착지까지 (마지막 프레임에서 마저 그림, TrajectoryOverrun), 장면 컷에서 자름, 화면 크기 -1~2배 밖에서 자름
 abstract final class FlightLandingCompletion {
   // 픽셀로 옮길 때 화면 짧은 변 (맞춤은 짧은 변 기준으로 다시 맞춤이라 값 자체는 상관없음)
@@ -29,6 +29,7 @@ abstract final class FlightLandingCompletion {
   static bool isEligible(BallFlight flight) =>
       !flight.isPathFollowing &&
       !flight.isLandingMoved &&
+      !flight.isPredictionRemoved &&
       !(flight.extrapolatedTail?.isLandingReached ?? false) &&
       flight.withoutAutoTail().observedPoints.length >
           FlightLandingCompleter.minimumObservedPointCount;

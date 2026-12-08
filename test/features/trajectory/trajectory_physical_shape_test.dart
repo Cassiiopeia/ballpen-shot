@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_simulator.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
@@ -124,7 +127,105 @@ void main() {
     return points;
   }
 
+  // 오르던 관측 5점 + 자동 예측 꼬리(정점 y 0.2) 타구
+  BallFlight predictedFlight() {
+    final List<TrajectoryPoint> observed = <TrajectoryPoint>[
+      for (int step = 0; step <= 4; step++)
+        pointAt(step * 100, 0.4 + step * 0.015, 0.85 - step * 0.08),
+    ];
+    return BallFlight(
+      points: <TrajectoryPoint>[
+        ...observed,
+        for (int step = 5; step <= 34; step++)
+          pointAt(
+            step * 100,
+            0.4 + step * 0.015,
+            0.2 + 0.33 * math.pow((step - 14) / 10, 2),
+          ),
+      ],
+      impactTime: Duration.zero,
+      isObservedTrack: true,
+      extrapolatedTail: const TrajectoryExtrapolatedTail(
+        start: Duration(milliseconds: 400),
+        isLandingReached: true,
+      ),
+    );
+  }
+
+  /// 꼬리(시작 점 포함)의 방향 전환 횟수, 위 > 아래 순서 확인
+  int countVerticalTurns(List<Offset> positions) {
+    int turnCount = 0;
+    for (int index = 2; index < positions.length; index++) {
+      final double before = positions[index - 1].dy - positions[index - 2].dy;
+      final double after = positions[index].dy - positions[index - 1].dy;
+      if (before * after < 0) {
+        expect(before, lessThan(0));
+        turnCount++;
+      }
+    }
+    return turnCount;
+  }
+
   testRows('공다운 모양 표: 정점 1개, 루프 없음, 필드 모양, 물리 비행 일관', <String, void Function()>{
+    '착지를 어디로 끌어도(#371) 관측 점 그대로, 정점 1개, 바늘 꺾임 없음, 내려올수록 빨라짐': () {
+      final BallFlight base = predictedFlight();
+      const Map<String, Offset> landings = <String, Offset>{
+        '발밑': Offset(0.45, 0.97),
+        '화면 위쪽': Offset(0.7, 0.04),
+        '시작 반대편': Offset(0.05, 0.7),
+        '오르는 선 옆': Offset(0.5, 0.55),
+        '시작 바로 아래': Offset(0.46, 0.9),
+        '화면 오른쪽 끝': Offset(0.99, 0.6),
+      };
+      for (final MapEntry<String, Offset> landing in landings.entries) {
+        final BallFlight moved = TrajectoryLandingBend.moveLanding(
+          base,
+          landing.value,
+        );
+        expect(moved.points.take(5), base.points.take(5), reason: landing.key);
+        expect(
+          (moved.points.last.position - landing.value).distance,
+          lessThan(1e-9),
+          reason: landing.key,
+        );
+        final List<Offset> tail = <Offset>[
+          for (final TrajectoryPoint point in moved.points.skip(4))
+            point.position,
+        ];
+        expect(countVerticalTurns(tail), 1, reason: landing.key);
+        // 점 사이 방향 변화 100도 미만 (바늘 끝은 180도에 가까움)
+        for (int index = 2; index < tail.length; index++) {
+          final Offset before = tail[index - 1] - tail[index - 2];
+          final Offset after = tail[index] - tail[index - 1];
+          double turn = (after.direction - before.direction).abs();
+          if (turn > math.pi) turn = 2 * math.pi - turn;
+          expect(
+            turn,
+            lessThan(math.pi * 5 / 9),
+            reason: '${landing.key} $index',
+          );
+        }
+        // 좌우는 되돌아가더라도 한 번
+        int horizontalTurnCount = 0;
+        for (int index = 2; index < tail.length; index++) {
+          if ((tail[index - 1].dx - tail[index - 2].dx) *
+                  (tail[index].dx - tail[index - 1].dx) <
+              -1e-12) {
+            horizontalTurnCount++;
+          }
+        }
+        expect(horizontalTurnCount, lessThanOrEqualTo(1), reason: landing.key);
+        // 마지막 구간 세로 속도 > 정점 바로 뒤
+        final int apex = tail.indexOf(
+          tail.reduce((Offset a, Offset b) => a.dy < b.dy ? a : b),
+        );
+        expect(
+          tail.last.dy - tail[tail.length - 2].dy,
+          greaterThan(tail[apex + 1].dy - tail[apex].dy),
+          reason: landing.key,
+        );
+      }
+    },
     '좌우 방향 반전 없음, 정점은 최대 1개이고 오른 뒤 내려옴': () {
       for (final points in cases) {
         final sweep = sweepCurve(TrajectoryCurve.fromPoints(points));

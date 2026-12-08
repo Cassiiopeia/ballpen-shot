@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 
-/// 예측 꼬리 끌기 (#249, #312, #326): 착지 점 > 꼬리 휨·붙임, 꼬리 모양 점 > 꼬리 안쪽 휨
+/// 예측 꼬리 끌기 (#249, #312, #326): 착지 점 > 꼬리 다시 그림·붙임, 꼬리 모양 점 > 정점 옮김
 /// 끌기 시작 때 타구와 점을 기억해 끌기 중 매번 그 모습에서 다시 계산 (꼬리 점 끌기가 아니면 기억 없음)
 class EditorTailDrag {
   BallFlight? _baseFlight;
