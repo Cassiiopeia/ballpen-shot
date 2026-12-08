@@ -24,6 +24,9 @@ abstract final class BsMotion {
   static const Duration flightReveal = Duration(milliseconds: 700);
   // 분석 진행 표시 고리 한 바퀴 회전 시간 (분석이 돌고 있음을 보여 주는 움직임)
   static const Duration activityRotation = Duration(milliseconds: 1600);
+  // 뼈대 화면 맥동: 옅어지는 데 걸리는 시간 (돌아오는 시간도 같음)
+  static const Duration skeletonPulse = Duration(milliseconds: 900);
+  static const double skeletonMinimumOpacity = 0.5;
   // 끌기 선택 자동 스크롤 박자 (약 60fps)
   static const Duration dragAutoScrollTick = Duration(milliseconds: 16);
 

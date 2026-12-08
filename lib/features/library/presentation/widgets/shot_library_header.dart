@@ -30,7 +30,7 @@ class ShotLibraryHeader extends StatelessWidget {
   // 선택 모드가 아닐 때 "선택" 앞에 놓는 위젯 (설정 버튼 등)
   final Widget trailing;
 
-  static const String _title = '보관함';
+  static const String title = '보관함';
   static const String _selectLabel = '선택';
   // 선택 모드 끝내기 (고른 샷은 그대로 두고 나감)
   static const String finishSelectionLabel = '완료';
@@ -63,7 +63,7 @@ class ShotLibraryHeader extends StatelessWidget {
                   )
                 : _buildTitleRow(
                     key: const ValueKey<bool>(false),
-                    title: _title,
+                    title: ShotLibraryHeader.title,
                     actionLabel: _selectLabel,
                     onActionPressed: onSelectPressed,
                     leadingAction: trailing,

@@ -26,12 +26,12 @@ import 'package:ballpen_shot/features/library/application/shot_library_service.d
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_deletion_toast_layer.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_skeleton.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -355,7 +355,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: KeyedSubtree(
         key: ValueKey<_HomeBody>(homeBody),
         child: switch (homeBody) {
-          _HomeBody.loading => const Center(child: BsProgressSpinner()),
+          _HomeBody.loading => const ShotLibrarySkeleton(),
           _HomeBody.start => HomeStartView(
             analysisBar: _buildAnalysisBar(),
             pickVideoAction: _buildPickVideoAction(isFloating: false),
