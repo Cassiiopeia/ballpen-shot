@@ -8,7 +8,7 @@ import 'package:ballpen_shot/features/home/application/shared_video_batch.dart';
 import 'package:ballpen_shot/features/home/application/shared_video_inbox.dart';
 
 /// 네이티브 채널 기반 공유 영상함 (#332)
-/// 메서드·키 이름은 android SharedVideoChannel.kt 와 같아야 함
+/// 메서드·키 이름은 android SharedVideoChannel.kt, ios SharedVideoChannel.swift 와 같아야 함
 class MethodChannelSharedVideoInbox implements SharedVideoInbox {
   MethodChannelSharedVideoInbox() {
     _channel.setMethodCallHandler((MethodCall call) async {

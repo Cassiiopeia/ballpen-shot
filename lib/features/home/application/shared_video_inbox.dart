@@ -20,9 +20,12 @@ abstract interface class SharedVideoInbox {
   Future<SharedVideoInboxState> takeState();
 }
 
-/// 공유 받기를 지원하는 환경인지 (Android 만, iOS 는 Share Extension 서명 준비 후)
+/// 공유 받기를 지원하는 환경인지
 final isSharedVideoSupportedProvider = Provider<bool>(
-  (Ref ref) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+  (Ref ref) =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS),
 );
 
 final sharedVideoInboxProvider = Provider<SharedVideoInbox>(
