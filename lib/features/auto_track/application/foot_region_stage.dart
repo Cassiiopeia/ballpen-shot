@@ -123,6 +123,7 @@ abstract final class FootRegionStage {
               sourceHeight: size.height,
               framesPerSecond: reader.videoInfo.framesPerSecond,
             ),
+            workName: 'footLocate',
           ),
       ]),
     );
@@ -167,6 +168,7 @@ abstract final class FootRegionStage {
       frames: await reader.readRegionFrames(region),
       framesPerSecond: reader.videoInfo.framesPerSecond,
     ),
+    workName: 'footVanishedBall',
   );
 }
 

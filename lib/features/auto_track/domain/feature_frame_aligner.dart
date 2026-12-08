@@ -119,15 +119,19 @@ abstract final class FeatureFrameAligner {
       return 0;
     }
     final double partX = x - left, partY = y - top;
-    double at(int column, int row) =>
-        column < 0 || row < 0 || column >= frame.width || row >= frame.height
-        ? 0
-        : frame.pixels[row * frame.width + column].toDouble();
     final double interpolated =
-        (at(left, top) * (1 - partX) + at(left + 1, top) * partX) *
+        (_pixelAt(frame, left, top) * (1 - partX) +
+                _pixelAt(frame, left + 1, top) * partX) *
             (1 - partY) +
-        (at(left, top + 1) * (1 - partX) + at(left + 1, top + 1) * partX) *
+        (_pixelAt(frame, left, top + 1) * (1 - partX) +
+                _pixelAt(frame, left + 1, top + 1) * partX) *
             partY;
     return interpolated.round().clamp(0, 255);
   }
+
+  /// 화소 밝기 (화면 밖은 0)
+  static double _pixelAt(GrayFrame frame, int column, int row) =>
+      column < 0 || row < 0 || column >= frame.width || row >= frame.height
+      ? 0
+      : frame.pixels[row * frame.width + column].toDouble();
 }

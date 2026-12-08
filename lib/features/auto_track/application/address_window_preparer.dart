@@ -87,7 +87,7 @@ class AddressWindowPreparer {
       transforms: await tracedCompute(AddressWindowRegistration.register, (
         motionFrames: await reader.readMotionFrames(frames),
         motionScale: BallModelReader.motionScale,
-      )),
+      ), workName: 'addressRegister'),
     );
   }
 

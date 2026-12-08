@@ -78,6 +78,7 @@ abstract final class VanishedBallStage {
               videoDurationSeconds: videoInfo.durationSeconds,
             ),
           ),
+          workName: 'vanishedBall',
         ),
       );
       candidates.add(

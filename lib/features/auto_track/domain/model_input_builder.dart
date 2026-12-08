@@ -136,6 +136,7 @@ abstract final class ModelInputBuilder {
 }
 
 /// 영상 프레임 좌표 > 영역 화소 이중선형 표본 (범위 밖 이웃은 0)
+/// 소수부가 1/32 단위라 가중치 곱·합이 실수로도 오차 없음 > 정수 가중치(합 1024)로 같은 값을 계산 (#320)
 class _Sampler {
   _Sampler(RgbPlane plane)
     : _rgb = plane.rgb,
@@ -145,8 +146,13 @@ class _Sampler {
       _top = plane.top.toDouble();
 
   static const double _steps = ModelInputBuilder._interpolationSteps;
-  // 1/32 곱 = 32 나누기 (2의 거듭제곱이라 비트 동일)
-  static const double _stepSize = 1 / _steps;
+  // 1/32 단위 정수 좌표 > 화소 (>> 5), 소수부 (& 31)
+  static const int _stepShift = 5;
+  static const int _stepMask = 31;
+  static const int _stepCount = 32;
+  // 가중치 합 1024 (32 x 32): 반올림 더하기 512, 나누기 >> 10
+  static const int _weightShift = 10;
+  static const int _roundingHalf = 512;
 
   final Uint8List _rgb;
   final int _width;
@@ -155,31 +161,36 @@ class _Sampler {
   final double _top;
 
   void writeTo(Uint8List target, int offset, double frameX, double frameY) {
-    final double scaledX = ((frameX - _left) * _steps).roundToDouble();
-    final double scaledY = ((frameY - _top) * _steps).roundToDouble();
-    final double unscaledX = scaledX * _stepSize;
-    final double unscaledY = scaledY * _stepSize;
-    final int column = unscaledX.floor();
-    final int row = unscaledY.floor();
-    final double fractionX = unscaledX - column;
-    final double fractionY = unscaledY - row;
-    final double restX = 1 - fractionX, restY = 1 - fractionY;
+    final int scaledX = ((frameX - _left) * _steps).round();
+    final int scaledY = ((frameY - _top) * _steps).round();
+    final int column = scaledX >> _stepShift;
+    final int row = scaledY >> _stepShift;
+    final int fractionX = scaledX & _stepMask;
+    final int fractionY = scaledY & _stepMask;
+    final int restX = _stepCount - fractionX, restY = _stepCount - fractionY;
+    final int topLeftWeight = restX * restY;
+    final int topRightWeight = fractionX * restY;
+    final int bottomLeftWeight = restX * fractionY;
+    final int bottomRightWeight = fractionX * fractionY;
     // 네 이웃이 모두 영역 안이면 바로 읽기, 아니면 밖 이웃 0 (같은 보간식)
     final bool isInside =
         column >= 0 && row >= 0 && column + 1 < _width && row + 1 < _height;
     final int topLeft = (row * _width + column) * 3;
     final int bottomLeft = topLeft + _width * 3;
     for (int channel = 0; channel < 3; channel++) {
-      final double interpolated = isInside
-          ? _rgb[topLeft + channel] * restX * restY +
-                _rgb[topLeft + 3 + channel] * fractionX * restY +
-                _rgb[bottomLeft + channel] * restX * fractionY +
-                _rgb[bottomLeft + 3 + channel] * fractionX * fractionY
-          : _at(column, row, channel) * restX * restY +
-                _at(column + 1, row, channel) * fractionX * restY +
-                _at(column, row + 1, channel) * restX * fractionY +
-                _at(column + 1, row + 1, channel) * fractionX * fractionY;
-      target[offset + channel] = math.min(255, interpolated.round());
+      final int weightedSum = isInside
+          ? _rgb[topLeft + channel] * topLeftWeight +
+                _rgb[topLeft + 3 + channel] * topRightWeight +
+                _rgb[bottomLeft + channel] * bottomLeftWeight +
+                _rgb[bottomLeft + 3 + channel] * bottomRightWeight
+          : _at(column, row, channel) * topLeftWeight +
+                _at(column + 1, row, channel) * topRightWeight +
+                _at(column, row + 1, channel) * bottomLeftWeight +
+                _at(column + 1, row + 1, channel) * bottomRightWeight;
+      target[offset + channel] = math.min(
+        255,
+        (weightedSum + _roundingHalf) >> _weightShift,
+      );
     }
   }
 

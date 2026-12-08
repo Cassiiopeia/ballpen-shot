@@ -175,7 +175,7 @@ class BallFlightFrameSource implements FlightPeakSource {
       sources: await reader.readColorFrames(chunk, _readArea),
       box: box,
       readArea: _readArea,
-    ));
+    ), workName: 'flightAlign');
   }
 
   static PixelRegion _expand(PixelRegion box, BallModelReader reader) {

@@ -5,8 +5,8 @@ import 'ball_flight_tracker.dart';
 import 'heatmap_inference_planner.dart';
 import 'heatmap_plane.dart';
 
-/// 비행 추적용 히트맵: 프레임마다 256px 타일 단위로 필요한 곳만 추론해 드문드문 저장 (원본 m5_flight_tiles.TiledPeaks, 크기는 m5_flight2 tile256)
-/// 빠진 타일 외곽 + 여유 40px 상자 추론(2행 x 2열 타일 묶음마다, 최대 640x640) > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
+/// 비행 추적용 히트맵: 프레임마다 160px 타일 단위로 필요한 곳만 추론해 드문드문 저장 (원본 m5_flight_tiles.TiledPeaks)
+/// 빠진 타일 외곽 + 여유 40px 상자 추론(3행 x 3열 타일 묶음마다, 최대 640x640) > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
 class TiledHeatmapCanvas implements FlightPeakSource {
   TiledHeatmapCanvas({
     required int regionWidth,
@@ -107,7 +107,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     );
   }
 
-  /// 범위를 덮는 빠진 타일 계산: 추론 계획(2x2 타일 묶음, #205) > 계획마다 1회 추론 > 빠진 타일만 저장
+  /// 범위를 덮는 빠진 타일 계산: 추론 계획(640x640 이하 타일 묶음, #205) > 계획마다 1회 추론 > 빠진 타일만 저장
   Future<void> _ensureTiles(int frame, _PixelSpan span) async {
     final List<(int, int)> missingTiles = _findMissingTiles(frame, span);
     if (missingTiles.isEmpty) return;

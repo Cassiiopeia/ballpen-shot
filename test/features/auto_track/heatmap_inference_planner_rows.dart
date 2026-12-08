@@ -46,7 +46,7 @@ TiledHeatmapCanvas _canvasOf(_PositionHeatmap heatmap) => TiledHeatmapCanvas(
   inferBox: heatmap.inferBox,
 );
 
-// 추론 상자 한 변 상한 (2 타일 + 여유 40px x 2 > 64 단위)
+// 추론 상자 한 변 상한 (타일 묶음 + 여유 40px x 2 > 64 단위)
 const int _maximumBoxSide = 640;
 
 /// 상자가 640x640 이하
@@ -68,32 +68,50 @@ void _expectTileInsideWithHalo(HeatmapInferenceBox box, (int, int) tile) {
   expect(box.right >= (tileRight + halo).clamp(0, _regionWidth), isTrue);
 }
 
-/// 추론 상자 상한 (#205): 2x2 타일 묶음은 1회 그대로, 넘으면 2x2 묶음으로 나누고 타일 값·봉우리는 같음
+/// 타일 범위: 영역 px 상자 [left, top, right, bottom] 을 덮는 (행, 열) 전부
+List<(int, int)> _tilesCovering(List<double> box) {
+  const int tileSize = HeatmapInferencePlanner.tileSize;
+  return <(int, int)>[
+    for (int row = box[1] ~/ tileSize; row <= box[3] ~/ tileSize; row++)
+      for (
+        int column = box[0] ~/ tileSize;
+        column <= box[2] ~/ tileSize;
+        column++
+      )
+        (row, column),
+  ];
+}
+
+/// 추론 상자 상한 (#205): 상한 안 타일 묶음은 1회 그대로, 넘으면 묶음으로 나누고 타일 값·봉우리는 같음
+/// 연장 단계 창 1개는 상자 1회 (#320)
 TestRows heatmapInferencePlannerRows() {
   const HeatmapInferencePlanner planner = HeatmapInferencePlanner(
     width: _regionWidth,
     height: _regionHeight,
   );
+  const int blockTiles = HeatmapInferencePlanner.maximumTileRowsPerInference;
   return <String, Future<void> Function()>{
-    '추론 계획: 2x2 타일 묶음은 상자 1개 (연장 단계 그대로)': () async {
+    '추론 계획: 상한 안 타일 묶음은 상자 1개': () async {
       final List<(int, int)> tiles = <(int, int)>[
-        (3, 1),
-        (3, 2),
-        (4, 1),
-        (4, 2),
+        for (int row = 3; row < 3 + blockTiles; row++)
+          for (int column = 1; column < 1 + blockTiles; column++) (row, column),
       ];
       final List<HeatmapInferencePlan> plans = planner.plan(tiles);
       expect(plans, hasLength(1));
       expect(plans.single.tiles, tiles);
       expect(plans.single.box, planner.boxOf(tiles));
     },
-    '추론 계획: 씨앗 상자 타일(6행 x 3열)은 640x640 이하 상자 6개, 타일 빠짐·겹침 없음': () async {
-      final List<(int, int)> tiles = <(int, int)>[
-        for (int row = 1; row <= 6; row++)
-          for (int column = 1; column <= 3; column++) (row, column),
-      ];
+    '캔버스: 연장 단계 288px 창 (봉우리 반경 포함 294px) 은 상한 안 상자 1회': () async {
+      final _PositionHeatmap heatmap = _PositionHeatmap();
+      await _canvasOf(heatmap).findPeaksInBox(6, 401, 603, 689, 891);
+      expect(heatmap.requestedBoxes, hasLength(1));
+      final (int, int, int, int) box = heatmap.requestedBoxes.single;
+      _expectBoxWithinLimit(box.$3, box.$4);
+    },
+    '추론 계획: 씨앗 탐색 상자 타일은 640x640 이하 상자 여러 개, 타일 빠짐·겹침 없음': () async {
+      final List<(int, int)> tiles = _tilesCovering(_seedSearchBox);
       final List<HeatmapInferencePlan> plans = planner.plan(tiles);
-      expect(plans, hasLength(6));
+      expect(plans.length, greaterThan(1));
       final List<(int, int)> planned = <(int, int)>[];
       for (final HeatmapInferencePlan plan in plans) {
         _expectBoxWithinLimit(
@@ -108,16 +126,18 @@ TestRows heatmapInferencePlannerRows() {
       expect(planned.toSet(), tiles.toSet());
       expect(planned, hasLength(tiles.length));
     },
-    '추론 계획: 넓은 한 행은 열 2개씩 묶음': () async {
+    '추론 계획: 넓은 한 행은 상한 열 수씩 묶음': () async {
+      // 상한 열 수 x 4 타일 너비 영역 > 묶음 4개
+      const int columnCount = blockTiles * 4;
       const HeatmapInferencePlanner widePlanner = HeatmapInferencePlanner(
-        width: 4096,
+        width: columnCount * HeatmapInferencePlanner.tileSize,
         height: 512,
       );
       final List<(int, int)> tiles = <(int, int)>[
-        for (int column = 0; column < 16; column++) (0, column),
+        for (int column = 0; column < columnCount; column++) (0, column),
       ];
       final List<HeatmapInferencePlan> plans = widePlanner.plan(tiles);
-      expect(plans, hasLength(8));
+      expect(plans, hasLength(4));
       for (final HeatmapInferencePlan plan in plans) {
         _expectBoxWithinLimit(
           plan.box.bottom - plan.box.top,
