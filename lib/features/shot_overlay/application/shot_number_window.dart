@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -32,16 +33,7 @@ class ShotNumberWindow {
   int get flightIndex => visibility.flightIndex;
 
   /// 시각 > 불투명도 (0 숨김)
-  double opacityAt(Duration time) {
-    final double opacity = visibility.opacityAt(time);
-    if (isCountingEnabled) return opacity;
-    // 페이드 없이: 출발 시각부터 바로 보임
-    final Duration? start = visibility.start;
-    final Duration? end = visibility.end;
-    final bool isInside =
-        (start == null || time >= start) && (end == null || time <= end);
-    return isInside ? 1 : 0;
-  }
+  double opacityAt(Duration time) => visibility.opacityAt(time);
 
   /// 시각 > 올라간 비율 (0..1)
   double progressAt(Duration time) {
@@ -54,10 +46,10 @@ class ShotNumberWindow {
   /// 최종 값이 보이지 않는 시각이면 보이는 시각, 이미 보이면 null
   Duration? revealTimeFor(Duration time) {
     if (time >= countEnd && visibility.opacityAt(time) >= 1) return null;
-    final Duration revealTime = countEnd + ShotMarkerWindow.fadeDuration;
+    final Duration revealTime = countEnd + OverlayFadeWindow.fadeDuration;
     final Duration? end = visibility.end;
     if (end == null) return revealTime;
-    final Duration latest = end - ShotMarkerWindow.fadeDuration;
+    final Duration latest = end - OverlayFadeWindow.fadeDuration;
     return revealTime < latest ? revealTime : latest;
   }
 
@@ -110,6 +102,7 @@ class ShotNumberWindow {
             start: start == Duration.zero ? null : start,
             end: end,
             isSceneFollowing: marker.isSceneFollowing,
+            isFadeEnabled: isCountingEnabled,
           ),
           countStart: countStart,
           countEnd: countEnd,

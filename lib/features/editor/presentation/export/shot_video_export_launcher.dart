@@ -37,7 +37,7 @@ Future<void> showShotVideoExportSheet(
       videoAspectRatio: videoAspectRatio,
       sourceVideo: sourceVideo,
       content: readContent(),
-      isNumberCountingEnabled: !BsMotion.isReduced(context),
+      isOverlayMotionEnabled: !BsMotion.isReduced(context),
     ),
   );
 }
@@ -49,7 +49,7 @@ void _startExport(
   required double videoAspectRatio,
   required ExportSourceVideoInfo sourceVideo,
   required ShotContent content,
-  required bool isNumberCountingEnabled,
+  required bool isOverlayMotionEnabled,
 }) {
   final VideoExportOptions options = ref.read(videoExportOptionsProvider);
   unawaited(
@@ -66,7 +66,7 @@ void _startExport(
             options: options,
             isMirrored: content.isMirrored,
             overlay: content.overlay,
-            isNumberCountingEnabled: isNumberCountingEnabled,
+            isOverlayMotionEnabled: isOverlayMotionEnabled,
           ),
           TrajectoryOverlayRasterizer(
             flights: content.flights,
@@ -75,7 +75,8 @@ void _startExport(
             markers: content.overlay.markers,
             distanceUnit: ref.read(distanceUnitProvider),
             numbers: content.overlay.numbers,
-            isNumberCountingEnabled: isNumberCountingEnabled,
+            scorecard: content.overlay.scorecard,
+            isOverlayMotionEnabled: isOverlayMotionEnabled,
           ),
         ),
   );

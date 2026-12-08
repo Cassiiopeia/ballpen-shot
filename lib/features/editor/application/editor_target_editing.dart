@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_point_editing.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
@@ -47,7 +48,7 @@ abstract final class EditorTargetEditing {
     }
     final ShotMarkerWindow? window = _windowOf(state, flightIndex);
     if (window == null || window.isVisibleAt(time)) return null;
-    return (window.start ?? Duration.zero) + ShotMarkerWindow.fadeDuration;
+    return (window.start ?? Duration.zero) + OverlayFadeWindow.fadeDuration;
   }
 
   /// 타깃 끌기 중: displayTime 프레임 화면 좌표(화면 안으로 제한) > 대상 타구 저장 좌표 (되돌리기는 끌기 시작에 1회)

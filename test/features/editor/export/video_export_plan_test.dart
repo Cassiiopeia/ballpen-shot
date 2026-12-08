@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
@@ -22,9 +23,11 @@ VideoExportPlan _buildPlan({
   bool isFullPathVisible = false,
   double videoFramesPerSecond = 30,
   List<ShotNumberWindow> numberWindows = const <ShotNumberWindow>[],
+  OverlayFadeWindow? scorecardWindow,
 }) {
   return VideoExportPlan.build(
     numberWindows: numberWindows,
+    scorecardWindow: scorecardWindow,
     flights: flights ?? <BallFlight>[createTestFlight()],
     style: style,
     isFullPathVisible: isFullPathVisible,
@@ -165,6 +168,23 @@ void main() {
           ShotNumberWindow.windowsOf(<BallFlight>[cutFlight], numbers),
           isEmpty,
         );
+      },
+      '스코어 표시(#322): 궤적 없이도 계획, 영상 전체는 한 장, 줄인 구간은 페이드만 프레임마다': () {
+        final VideoExportPlan whole = _buildPlan(
+          flights: <BallFlight>[],
+          scorecardWindow: const OverlayFadeWindow(),
+        );
+        expect(whole.slots.single.endTime, _videoDuration);
+        final VideoExportPlan limited = _buildPlan(
+          flights: <BallFlight>[],
+          scorecardWindow: const OverlayFadeWindow(
+            start: Duration(seconds: 1),
+            end: Duration(seconds: 3),
+          ),
+        );
+        expect(limited.slots.first.startTime, const Duration(seconds: 1));
+        expect(limited.slots.last.endTime, const Duration(seconds: 3));
+        expect(limited.slots.length, closeTo(17, 2));
       },
       '전체 경로 고정이면 영상 전체에 같은 그림 한 장': () {
         final VideoExportPlan plan = _buildPlan(isFullPathVisible: true);
