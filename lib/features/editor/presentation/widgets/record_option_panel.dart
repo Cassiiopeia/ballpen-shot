@@ -1,0 +1,244 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_marker_option_field.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/record_distance_option_pair.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_step_button.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+
+/// 기록 묶음 5개: shape 모양, size 크기, label 라벨, distance 거리, tee 타석
+enum RecordOptionGroup { shape, size, label, distance, tee }
+
+/// 기록 탭: 묶음 칩(모양·크기·라벨·거리·타석) > 고른 묶음 조절 한 줄 (효과 탭과 같은 틀)
+/// 모양: 타깃 6종, 크기: −/+ 단계·착지에 맞추기, 라벨: 종류·모양, 거리: 입력 시트·단위, 타석: 켬끔
+/// 바꾸면 바로 영상 위 표식에 반영 (되돌리기 1회), 지금 시각에 표식이 숨어 있으면 보이는 시각으로 이동
+class RecordOptionPanel extends ConsumerStatefulWidget {
+  const RecordOptionPanel({super.key, required this.playback});
+
+  final EditorPlayback playback;
+
+  @override
+  ConsumerState<RecordOptionPanel> createState() => _RecordOptionPanelState();
+}
+
+class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
+  static const String _shapeLabel = '타깃 모양';
+  static const String _sizeLabel = '크기';
+  static const String _positionLabel = '자리';
+  static const String _snapToLandingLabel = '착지에 맞추기';
+  static const String _labelKindLabel = '라벨';
+  static const String _labelStyleLabel = '라벨 모양';
+  static const String _distanceLabel = '거리';
+  static const String _teeLabel = '타석';
+  static const String _sizeDownLabel = '−';
+  static const String _sizeUpLabel = '+';
+  static const String _sizeDownSemanticLabel = '표식 작게';
+  static const String _sizeUpSemanticLabel = '표식 크게';
+
+  RecordOptionGroup _selectedGroup = RecordOptionGroup.shape;
+
+  @override
+  void initState() {
+    super.initState();
+    // 탭을 열 때 표식이 숨은 시각이면 보이는 시각으로
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealMarkers());
+  }
+
+  /// 표식이 지금 시각에 숨어 있으면 보이는 구간 시작으로 이동
+  void _revealMarkers() {
+    if (!mounted) return;
+    final Duration? revealTime = EditorTargetEditing.revealTimeFor(
+      ref.read(editorProvider),
+      widget.playback.position.value,
+    );
+    if (revealTime != null) widget.playback.seekTo(revealTime);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return EditorOptionPanelScroll(
+      children: <Widget>[_buildGroupChips(), _buildGroupFields()],
+    );
+  }
+
+  Widget _buildGroupChips() {
+    return Wrap(
+      spacing: BsSpacing.sm,
+      children: <Widget>[
+        for (final RecordOptionGroup group in RecordOptionGroup.values)
+          BsFilterChip(
+            label: _toGroupLabel(group),
+            isSelected: group == _selectedGroup,
+            onPressed: () => setState(() => _selectedGroup = group),
+          ),
+      ],
+    );
+  }
+
+  static String _toGroupLabel(RecordOptionGroup group) => switch (group) {
+    RecordOptionGroup.shape => '모양',
+    RecordOptionGroup.size => _sizeLabel,
+    RecordOptionGroup.label => _labelKindLabel,
+    RecordOptionGroup.distance => _distanceLabel,
+    RecordOptionGroup.tee => _teeLabel,
+  };
+
+  Widget _buildGroupFields() => switch (_selectedGroup) {
+    RecordOptionGroup.shape => _buildEnumField<TargetMarkerShape>(
+      _shapeLabel,
+      TargetMarkerShape.values,
+      ShotMarkerTexts.toShapeLabel,
+      (ShotMarkerSettings markers) => markers.targetShape,
+      (ShotMarkerSettings markers, TargetMarkerShape shape) =>
+          markers.copyWith(targetShape: shape),
+    ),
+    RecordOptionGroup.size => EditorOptionPair(
+      first: _buildSizeField(),
+      second: _buildSnapToLandingField(),
+    ),
+    RecordOptionGroup.label => EditorOptionPair(
+      first: _buildEnumField<TargetMarkerLabel>(
+        _labelKindLabel,
+        TargetMarkerLabel.values,
+        ShotMarkerTexts.toLabelKindLabel,
+        (ShotMarkerSettings markers) => markers.targetLabel,
+        (ShotMarkerSettings markers, TargetMarkerLabel label) =>
+            markers.copyWith(targetLabel: label),
+      ),
+      second: _buildEnumField<TargetLabelStyle>(
+        _labelStyleLabel,
+        TargetLabelStyle.values,
+        ShotMarkerTexts.toLabelStyleLabel,
+        (ShotMarkerSettings markers) => markers.targetLabelStyle,
+        (ShotMarkerSettings markers, TargetLabelStyle style) =>
+            markers.copyWith(targetLabelStyle: style),
+      ),
+    ),
+    RecordOptionGroup.distance => RecordDistanceOptionPair(
+      onDistanceChanged: _revealMarkers,
+    ),
+    RecordOptionGroup.tee => EditorOptionPair(
+      first: EditorMarkerOptionField<bool>(
+        label: _teeLabel,
+        options: EditorStyleOptionField.toggleOptions(),
+        valueOf: (ShotMarkerSettings markers) => markers.isTeeVisible,
+        withValue: (ShotMarkerSettings markers, bool isVisible) =>
+            markers.copyWith(isTeeVisible: isVisible),
+        onSelected: (_) => _revealMarkers(),
+      ),
+    ),
+  };
+
+  Widget _buildEnumField<T extends Enum>(
+    String label,
+    List<T> choices,
+    String Function(T choice) labelOf,
+    T Function(ShotMarkerSettings markers) valueOf,
+    ShotMarkerSettings Function(ShotMarkerSettings markers, T choice) withValue,
+  ) {
+    return EditorMarkerOptionField<T>(
+      label: label,
+      options: <BsSegmentOption<T>>[
+        for (final T choice in choices)
+          BsSegmentOption<T>(label: labelOf(choice), value: choice),
+      ],
+      valueOf: valueOf,
+      withValue: withValue,
+      onSelected: (_) => _revealMarkers(),
+    );
+  }
+
+  /// 크기: − 100% + (sizePercentStep씩, 범위 끝이면 그쪽 버튼 꺼짐)
+  Widget _buildSizeField() {
+    final int sizePercent = ref.watch(
+      editorProvider.select(
+        (EditorState state) => state.overlay.markers.sizePercent,
+      ),
+    );
+    void changeSize(int stepDirection) {
+      ref
+          .read(editorProvider.notifier)
+          .updateOverlay(
+            (ShotOverlay overlay) => overlay.copyWith(
+              markers: overlay.markers.copyWith(
+                sizePercent:
+                    sizePercent +
+                    stepDirection * ShotMarkerSettings.sizePercentStep,
+              ),
+            ),
+          );
+    }
+
+    return EditorOptionField(
+      label: _sizeLabel,
+      child: Row(
+        children: <Widget>[
+          BsStepButton(
+            label: _sizeDownLabel,
+            semanticLabel: _sizeDownSemanticLabel,
+            onPressed: sizePercent > ShotMarkerSettings.minimumSizePercent
+                ? () => changeSize(-1)
+                : null,
+          ),
+          Expanded(
+            child: Text(
+              '$sizePercent%',
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: BsTypography.label.copyWith(color: BsColors.textPrimary),
+            ),
+          ),
+          BsStepButton(
+            label: _sizeUpLabel,
+            semanticLabel: _sizeUpSemanticLabel,
+            onPressed: sizePercent < ShotMarkerSettings.maximumSizePercent
+                ? () => changeSize(1)
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 자리: 끌어 옮긴 타깃을 착지 점으로 되돌림 (옮긴 적 없으면 꺼짐)
+  Widget _buildSnapToLandingField() {
+    final bool hasMovedTarget = ref.watch(
+      editorProvider.select(
+        (EditorState state) => switch (state.targetFlightIndex) {
+          final int flightIndex =>
+            state.flights[flightIndex].targetPosition != null,
+          null => false,
+        },
+      ),
+    );
+    return EditorOptionField(
+      label: _positionLabel,
+      child: BsPillButton(
+        label: _snapToLandingLabel,
+        isCompact: true,
+        isDense: true,
+        isExpanded: true,
+        onPressed: hasMovedTarget
+            ? () => EditorTargetEditing.resetTargetToLanding(
+                ref.read(editorProvider.notifier),
+                ref.read(editorProvider),
+              )
+            : null,
+      ),
+    );
+  }
+}

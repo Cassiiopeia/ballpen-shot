@@ -73,7 +73,13 @@ class ShotMarkerPainter extends CustomPainter {
             ..color = BsColors.sceneMarkerStroke.withValues(alpha: opacity),
         );
       }
-      _drawFlightMarkers(canvas, size, flights[window.flightIndex], time, scale);
+      _drawFlightMarkers(
+        canvas,
+        size,
+        flights[window.flightIndex],
+        time,
+        scale,
+      );
       if (isFaded) canvas.restore();
     }
     canvas.restore();

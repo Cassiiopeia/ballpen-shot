@@ -39,7 +39,6 @@ class OverlayFrameSlot {
 /// 내보내기 계획: 궤적·표식이 움직이는 구간만 일정 간격으로 나눈 겹침 그림 구간 목록 (OverlaySlotBuilder)
 /// 구간 3종류: 움직임 구간(간격마다 한 장), 마지막 점 이후 유지 구간(페이드 아웃 꺼짐), 전체 경로 고정 구간
 /// 카메라 움직임이 있는 타구는 그 표본 구간 동안 선이 장면을 따라 움직이므로 움직임 구간에 포함 (#135)
-/// 표식(타석·타깃)이 켜져 있으면 보이는 구간을 더함: 장면을 따르는 표본 구간·페이드는 움직임, 나머지는 한 장
 /// 영상 끝을 넘는 궤적은 마지막 프레임을 lastFrameHoldDuration만큼 늘려 붙인 구간까지 계획에 포함 (#84)
 @immutable
 class VideoExportPlan {
@@ -128,7 +127,10 @@ class VideoExportPlan {
     final List<OverlayFrameSlot> slots = OverlaySlotBuilder.build(
       spans: <OverlayChangeSpan>[
         if (isFullPathVisible)
-          ..._fullPathSpans(cameraSpan: cameraSpan, totalDuration: totalDuration)
+          ..._fullPathSpans(
+            cameraSpan: cameraSpan,
+            totalDuration: totalDuration,
+          )
         else
           ..._lineSpans(
             drawnFlights: drawnFlights,
@@ -138,6 +140,7 @@ class VideoExportPlan {
             fadeOutDuration: fadeOutDuration,
             cameraSpan: cameraSpan,
           ),
+        // 표식 보이는 구간 (장면을 따르는 표본 구간·페이드는 움직임, 나머지는 한 장)
         for (final ShotMarkerWindow window in markerWindows)
           ...window.toChangeSpans(totalDuration),
       ],
@@ -146,7 +149,10 @@ class VideoExportPlan {
       overrun: overrun,
     );
     if (slots.isEmpty) return const VideoExportPlan._(<OverlayFrameSlot>[]);
-    return VideoExportPlan._(slots, lastFrameHoldDuration: overrun.holdDuration);
+    return VideoExportPlan._(
+      slots,
+      lastFrameHoldDuration: overrun.holdDuration,
+    );
   }
 
   /// 선이 그려지는 구간: 첫 타구 시작 > 착지 뒤 변화 끝까지 움직임, 끝 모습이 남으면 영상 끝까지 그 모습

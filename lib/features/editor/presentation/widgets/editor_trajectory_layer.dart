@@ -22,7 +22,6 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 /// 재생 시각과 재생 여부 변화는 위젯 재빌드 없이 다시 그리기만
 /// 영상 끝을 넘는 궤적은 끝 프레임에 멈춘 채 마저 그림 (TrajectoryDrawClock)
 /// 정지 중 꼬리·페이드 등 움직임 스타일을 바꾸면 한 번 다시 그려 보여 줌 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
-/// 궤적 아래에 표식(타석·타깃) 한 층: 영상 저장과 같은 ShotMarkerPainter, 같은 그리기 시계
 class EditorTrajectoryLayer extends ConsumerStatefulWidget {
   const EditorTrajectoryLayer({
     super.key,
@@ -166,7 +165,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     );
   }
 
-  /// 표식 층: 궤적 아래 (선이 표식을 지나가도록), 꺼져 있으면 빈 칸
+  /// 표식 층: 궤적 아래 (선이 표식을 지나가도록), 영상 저장과 같은 ShotMarkerPainter, 꺼져 있으면 빈 칸
   Widget _buildMarkerLayer(List<BallFlight> flights) {
     final (ShotMarkerSettings markers, bool isMirrored) = ref.watch(
       editorProvider.select(

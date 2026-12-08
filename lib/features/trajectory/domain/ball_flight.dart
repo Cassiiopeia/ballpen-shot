@@ -80,7 +80,8 @@ class BallFlight {
   /// 타깃 자리 (저장 좌표): 옮긴 자리, 없으면 착지 점 (착지 점도 없으면 null)
   Offset? get targetStoredPosition {
     final int? landing = landingIndex;
-    return targetPosition ?? (landing == null ? null : points[landing].position);
+    return targetPosition ??
+        (landing == null ? null : points[landing].position);
   }
 
   /// 편집에서 예측 꼬리(착지·꼭대기)를 고친 타구 (자동 예측이 덮지 않음, 옮기기 전 착지 힌트 대상)

@@ -32,7 +32,8 @@ class ShotOverlay {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is ShotOverlay && other.markers == markers;
+      identical(this, other) ||
+      other is ShotOverlay && other.markers == markers;
 
   @override
   int get hashCode => markers.hashCode;

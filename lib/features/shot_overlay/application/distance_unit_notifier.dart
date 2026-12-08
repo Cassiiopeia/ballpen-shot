@@ -5,9 +5,10 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 
-final distanceUnitProvider = NotifierProvider<DistanceUnitNotifier, DistanceUnit>(
-  DistanceUnitNotifier.new,
-);
+final distanceUnitProvider =
+    NotifierProvider<DistanceUnitNotifier, DistanceUnit>(
+      DistanceUnitNotifier.new,
+    );
 
 /// 거리를 보여 줄 단위 (앱 한 설정, 기본 미터): 저장값 불러오기, 바꾸면 바로 저장
 /// 입력한 거리는 입력 단위 그대로 저장하고 보여 줄 때만 이 단위로 바꿈

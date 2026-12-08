@@ -21,13 +21,14 @@ abstract final class OverlaySlotBuilder {
           ),
     ];
     final List<OverlayChangeSpan> movingSpans = _mergeMovingSpans(visibleSpans);
-    final List<OverlayFrameSlot> slots = <OverlayFrameSlot>[
-      ..._buildStaticSlots(visibleSpans, movingSpans, overrun),
-      ..._buildMovingSlots(movingSpans, videoFramesPerSecond, overrun),
-    ]..sort(
-        (OverlayFrameSlot first, OverlayFrameSlot second) =>
-            first.startTime.compareTo(second.startTime),
-      );
+    final List<OverlayFrameSlot> slots =
+        <OverlayFrameSlot>[
+          ..._buildStaticSlots(visibleSpans, movingSpans, overrun),
+          ..._buildMovingSlots(movingSpans, videoFramesPerSecond, overrun),
+        ]..sort(
+          (OverlayFrameSlot first, OverlayFrameSlot second) =>
+              first.startTime.compareTo(second.startTime),
+        );
     return slots;
   }
 
@@ -65,16 +66,18 @@ abstract final class OverlaySlotBuilder {
     List<OverlayChangeSpan> movingSpans,
     TrajectoryOverrun overrun,
   ) {
-    final List<Duration> boundaries =
-        <Duration>{
-          for (final OverlayChangeSpan span in visibleSpans) ...<Duration>[
-            span.start,
-            span.end,
-          ],
-        }.toList()
-          ..sort();
+    final List<Duration> boundaries = <Duration>{
+      for (final OverlayChangeSpan span in visibleSpans) ...<Duration>[
+        span.start,
+        span.end,
+      ],
+    }.toList()..sort();
     final List<OverlayFrameSlot> slots = <OverlayFrameSlot>[];
-    for (int boundaryIndex = 1; boundaryIndex < boundaries.length; boundaryIndex++) {
+    for (
+      int boundaryIndex = 1;
+      boundaryIndex < boundaries.length;
+      boundaryIndex++
+    ) {
       final Duration pieceStart = boundaries[boundaryIndex - 1];
       final Duration pieceEnd = boundaries[boundaryIndex];
       final bool isMovingPiece = movingSpans.any(
@@ -137,7 +140,8 @@ abstract final class OverlaySlotBuilder {
             endTime: _min(startTime + interval, span.end),
             // 구간 가운데 시각: 보이는 동안의 평균 모습 (영상 끝 뒤 구간은 그리기 시각으로 변환)
             sampleTime: overrun.toDrawTime(
-              startTime + (_min(startTime + interval, span.end) - startTime) ~/ 2,
+              startTime +
+                  (_min(startTime + interval, span.end) - startTime) ~/ 2,
             ),
           ),
     ];

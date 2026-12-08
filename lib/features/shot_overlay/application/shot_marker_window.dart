@@ -91,9 +91,8 @@ class ShotMarkerWindow {
           for (final (int flightIndex, BallFlight flight) in flights.indexed)
             if (flight.points.isNotEmpty) flightIndex,
         ]..sort(
-          (int first, int second) => flights[first].markerTime!.compareTo(
-            flights[second].markerTime!,
-          ),
+          (int first, int second) =>
+              flights[first].markerTime!.compareTo(flights[second].markerTime!),
         );
     final List<ShotMarkerWindow> windows = <ShotMarkerWindow>[];
     for (final (int order, int flightIndex) in orderedIndexes.indexed) {

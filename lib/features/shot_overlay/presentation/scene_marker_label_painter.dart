@@ -45,10 +45,7 @@ class SceneMarkerLabelPainter {
     } else {
       _textPainter.paint(
         canvas,
-        bottomCenter.translate(
-          -_textPainter.width / 2,
-          -_textPainter.height,
-        ),
+        bottomCenter.translate(-_textPainter.width / 2, -_textPainter.height),
       );
     }
     canvas.restore();
@@ -82,10 +79,7 @@ class SceneMarkerLabelPainter {
       _textPainter.height + _bubbleVerticalPadding * textScale * 2,
     );
     final Rect bubble = Rect.fromCenter(
-      center: bottomCenter.translate(
-        0,
-        -tailHeight - bubbleSize.height / 2,
-      ),
+      center: bottomCenter.translate(0, -tailHeight - bubbleSize.height / 2),
       width: bubbleSize.width,
       height: bubbleSize.height,
     );

@@ -19,7 +19,10 @@ abstract final class EditorTargetEditing {
       state.targetFlightIndex != null;
 
   /// time 프레임의 타깃 손잡이 점 (쓰지 않거나 그 시각에 표식이 숨어 있으면 빈 목록)
-  static List<TrajectoryPoint> handlePointsAt(EditorState state, Duration time) {
+  static List<TrajectoryPoint> handlePointsAt(
+    EditorState state,
+    Duration time,
+  ) {
     if (!isActive(state)) return const <TrajectoryPoint>[];
     final int flightIndex = state.targetFlightIndex!;
     final BallFlight flight = state.flights[flightIndex];
