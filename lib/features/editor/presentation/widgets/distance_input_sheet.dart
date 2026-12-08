@@ -11,30 +11,35 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
-/// 타깃 거리 입력 시트 (기록 탭): 보여 주는 단위로 숫자 입력 > 확인, 비우고 확인하면 거리 지움
-class TargetDistanceSheet extends StatefulWidget {
-  const TargetDistanceSheet({
+/// 거리 입력 시트 (기록 탭 타깃 거리·비거리): 보여 주는 단위로 숫자 입력 > 확인, 비우고 확인하면 거리 지움
+class DistanceInputSheet extends StatefulWidget {
+  const DistanceInputSheet({
     super.key,
+    required this.title,
     required this.distance,
     required this.displayUnit,
   });
 
+  final String title;
   final FlightDistance? distance;
   final DistanceUnit displayUnit;
 
-  static const String title = '타깃 거리';
   static const String confirmLabel = '확인';
 
   /// 시트 결과: 그냥 닫으면 null, 확인이면 (distance: 입력 거리, 비웠으면 null)
   static Future<({FlightDistance? distance})?> show({
     required BuildContext context,
+    required String title,
     required FlightDistance? distance,
     required DistanceUnit displayUnit,
   }) {
     return showBsBottomSheet<({FlightDistance? distance})>(
       context: context,
-      builder: (BuildContext sheetContext) =>
-          TargetDistanceSheet(distance: distance, displayUnit: displayUnit),
+      builder: (BuildContext sheetContext) => DistanceInputSheet(
+        title: title,
+        distance: distance,
+        displayUnit: displayUnit,
+      ),
     );
   }
 
@@ -53,10 +58,10 @@ class TargetDistanceSheet extends StatefulWidget {
   }
 
   @override
-  State<TargetDistanceSheet> createState() => _TargetDistanceSheetState();
+  State<DistanceInputSheet> createState() => _DistanceInputSheetState();
 }
 
-class _TargetDistanceSheetState extends State<TargetDistanceSheet> {
+class _DistanceInputSheetState extends State<DistanceInputSheet> {
   // 숫자·소수점만 (최대 4자리 + 소수 1자리)
   static final TextInputFormatter _distanceInputFormatter =
       FilteringTextInputFormatter.allow(RegExp(r'^\d{0,4}(\.\d?)?'));
@@ -84,7 +89,7 @@ class _TargetDistanceSheetState extends State<TargetDistanceSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const BsSheetTitle(TargetDistanceSheet.title),
+          BsSheetTitle(widget.title),
           const SizedBox(height: BsSpacing.lg),
           BsTextInputField(
             controller: _controller,
@@ -99,7 +104,7 @@ class _TargetDistanceSheetState extends State<TargetDistanceSheet> {
             valueListenable: _controller,
             builder: (BuildContext context, TextEditingValue inputValue, _) {
               final ({FlightDistance? distance})? parsedInput =
-                  TargetDistanceSheet.parseInput(
+                  DistanceInputSheet.parseInput(
                     inputValue.text,
                     widget.displayUnit,
                   );
@@ -115,7 +120,7 @@ class _TargetDistanceSheetState extends State<TargetDistanceSheet> {
                   const SizedBox(width: BsSpacing.md),
                   Expanded(
                     child: BsPillButton(
-                      label: TargetDistanceSheet.confirmLabel,
+                      label: DistanceInputSheet.confirmLabel,
                       isPrimary: true,
                       isExpanded: true,
                       onPressed: parsedInput == null

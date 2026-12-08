@@ -5,15 +5,18 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_painter.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_number_painter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 
-/// 겹침 그림 만들기: 편집 화면과 같은 painter로 재생 시각의 표식·궤적을 투명 PNG로 저장 (카메라 움직임도 같은 시각 기준)
-/// 표식(ShotMarkerPainter) 아래 > 타구마다 궤적 painter를 겹쳐 그림, 좌우 반전이면 그림을 미리 뒤집음 (라벨 글자는 바로)
+/// 겹침 그림 만들기: 편집 화면과 같은 painter로 재생 시각의 표식·궤적·수치를 투명 PNG로 저장 (카메라 움직임도 같은 시각 기준)
+/// 표식(ShotMarkerPainter) 아래 > 타구마다 궤적 painter > 수치(ShotNumberPainter) 맨 위, 좌우 반전이면 그림을 미리 뒤집음 (라벨 글자는 바로)
 class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
   TrajectoryOverlayRasterizer({
     required this.flights,
@@ -21,7 +24,14 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
     required this.isFullPathVisible,
     this.markers = ShotMarkerSettings.hidden,
     this.distanceUnit = DistanceUnit.meter,
-  }) : _markerWindows = ShotMarkerWindow.windowsOf(flights);
+    ShotNumberSettings numbers = ShotNumberSettings.hidden,
+    bool isNumberCountingEnabled = true,
+  }) : _markerWindows = ShotMarkerWindow.windowsOf(flights),
+       _numberWindows = ShotNumberWindow.windowsOf(
+         flights,
+         numbers,
+         isCountingEnabled: isNumberCountingEnabled,
+       );
 
   final List<BallFlight> flights;
   final TrajectoryStyle style;
@@ -30,6 +40,7 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
   // 거리 라벨 단위 (저장 시작 때 설정값)
   final DistanceUnit distanceUnit;
   final List<ShotMarkerWindow> _markerWindows;
+  final List<ShotNumberWindow> _numberWindows;
 
   @override
   Future<void> rasterizeToFile({
@@ -71,6 +82,14 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
         repaint: Listenable.merge(const <Listenable>[]),
       ).paint(canvas, size);
     }
+    ShotNumberPainter(
+      flights: flights,
+      windows: _numberWindows,
+      markers: markers,
+      readPosition: () => sampleTime,
+      isMirrored: isMirrored,
+      distanceUnit: distanceUnit,
+    ).paint(canvas, size);
     final ui.Picture picture = recorder.endRecording();
     final ui.Image image = await picture.toImage(widthPixels, heightPixels);
     try {

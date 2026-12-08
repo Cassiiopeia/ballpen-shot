@@ -51,6 +51,15 @@ class SceneMarkerLabelPainter {
     canvas.restore();
   }
 
+  /// 표식 꼭대기 위로 라벨이 차지하는 높이
+  double heightOf(String text, TargetLabelStyle style, double textScale) {
+    _layoutText(text, style, textScale);
+    final double bubbleHeight = style == TargetLabelStyle.bubble
+        ? (_bubbleVerticalPadding * 2 + _bubbleTailHeight) * textScale
+        : 0;
+    return _markerGap * textScale + _textPainter.height + bubbleHeight;
+  }
+
   void _layoutText(String text, TargetLabelStyle style, double textScale) {
     _textPainter
       ..text = TextSpan(
