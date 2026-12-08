@@ -88,11 +88,16 @@ class BsSegmentedControl<T> extends StatelessWidget {
       child: Container(
         height: BsSizes.chipHeight,
         alignment: Alignment.center,
-        child: Text(
-          option.label,
-          maxLines: 1,
-          style: BsTypography.label.copyWith(
-            color: isSelected ? BsColors.onAccent : BsColors.textPrimary,
+        // 칸 폭이 모자라면 글자를 줄여 옆 칸 글자와 붙지 않게
+        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            option.label,
+            maxLines: 1,
+            style: BsTypography.label.copyWith(
+              color: isSelected ? BsColors.onAccent : BsColors.textPrimary,
+            ),
           ),
         ),
       ),
