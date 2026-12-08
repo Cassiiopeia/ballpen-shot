@@ -34,7 +34,7 @@ abstract final class BsSizes {
   static const double filmPlayheadWidth = 3;
   // 색상 탭: 견본 옆 그라데이션 칸 최소 폭 (모자라면 견본 아래 줄로)
   static const double gradientFieldMinWidth = 96;
-  // 프레임 이동 버튼 크기
+  // 단계 조절 버튼 크기
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
   // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)

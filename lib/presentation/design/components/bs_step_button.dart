@@ -8,7 +8,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 import 'bs_surface.dart';
 
-/// 프레임 이동 버튼: 1px 선 사각 버튼 안에 숫자 (예: -10, +1)
+/// 단계 조절 버튼: 1px 선 사각 버튼 안에 짧은 글자 (표식 크기 줄이기·키우기)
 class BsStepButton extends StatelessWidget {
   const BsStepButton({
     super.key,
