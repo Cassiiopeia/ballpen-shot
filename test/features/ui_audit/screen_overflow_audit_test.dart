@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_list_sheet.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -31,6 +31,8 @@ import '../library/shot_test_factory.dart';
 
 // 가장 좁은 화면(375x667) x 큰 글자(1.3배)에서 주요 화면의 넘침(overflow)·예외·44pt 미만 터치 대상이 없는지
 const Size _screenSize = Size(375, 667);
+// 좁은 Android 화면 (편집 위 줄 넘침 확인)
+const Size _narrowScreenSize = Size(360, 800);
 // 큰 화면 (iPhone Pro Max급)
 const Size _largeScreenSize = Size(440, 956);
 // 시스템 글자 크기를 크게 키운 경우
@@ -42,10 +44,7 @@ void _expectNoLayoutException(WidgetTester tester, String reason) {
 }
 
 // 옵션 시트에서 스크롤 없이 다 보여야 하는 탭 (프리셋·효과는 큰 글자에서 시트 최대 높이를 넘어 스크롤)
-const Set<EditorTab> _tabsShownWithoutScroll = <EditorTab>{
-  EditorTab.playback,
-  EditorTab.color,
-};
+const Set<EditorTab> _tabsShownWithoutScroll = <EditorTab>{EditorTab.color};
 
 /// 옵션 시트 안 세로 스크롤이 내용을 가리지 않는지 (스크롤 영역은 잘라도 넘침 예외가 없음, #300)
 void _expectOptionSheetNotClipped(WidgetTester tester, EditorTab tab) {
@@ -315,7 +314,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('편집 화면: 모든 탭, 타구 선택, 옵션 시트 잘림, 삭제 알림, 접은 타임라인·선 숨기기·큰 화면', (
+  testWidgets('편집 화면: 모든 탭, 타구 선택, 옵션 시트 잘림, 삭제 알림, 선 숨기기·위 줄 가득(360폭)·큰 화면', (
     WidgetTester tester,
   ) async {
     final SemanticsHandle semantics = tester.ensureSemantics();
@@ -362,13 +361,14 @@ void main() {
       await tester.pumpAndSettle();
       _expectNoLayoutException(tester, '편집 타구 삭제 직후');
     }
-    // 타임라인: 선 숨기기·펼친 상태, 큰 화면(440x956)까지
-    for (final Size screenSize in <Size>[_screenSize, _largeScreenSize]) {
+    // 위 줄 가득 + 선 숨기기: 360x800, 큰 화면(440x956)까지
+    for (final Size screenSize in <Size>[_narrowScreenSize, _largeScreenSize]) {
       await tester.pumpWidget(const SizedBox());
       await pumpEditorLayout(
         tester,
         screenSize: screenSize,
         textScaleFactor: _largeTextScaleFactor,
+        hasAllTopBarActions: true,
         overrides: [
           appPreferenceStoreProvider.overrideWithValue(
             MemoryAppPreferenceStore(),
@@ -376,16 +376,15 @@ void main() {
         ],
       );
       await tester.tap(
-        find.bySemanticsLabel(EditorTimelineBar.hideTrajectoryLabel),
+        find.bySemanticsLabel(EditorPlaybackRow.hideTrajectoryLabel),
       );
-      await tester.tap(find.bySemanticsLabel(EditorTimelineBar.expandLabel));
       await tester.pumpAndSettle();
       for (final EditorTab tab in EditorTab.values) {
         await selectEditorTab(tester, tab);
-        _expectNoLayoutException(tester, '펼친 타임라인 ${tab.name} $screenSize');
+        _expectNoLayoutException(tester, '위 줄 가득 ${tab.name} $screenSize');
       }
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-      // 타격 순간 고르기 (#313): 분석할 영상이 있는 궤적 없음 줄 > 고르기 줄 (이전·다음 프레임)
+      // 타격 순간 고르기 (#313): 분석할 영상이 있는 궤적 없음 줄 > 고르기 줄
       final ProviderContainer container = readEditorContainer(tester);
       container.read(autoTrackProvider.notifier).prepare('video.mp4');
       container.read(editorProvider.notifier).closeOptionSheet();

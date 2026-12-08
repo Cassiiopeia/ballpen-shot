@@ -45,10 +45,6 @@ abstract final class BsColors {
   static const Color filmCellPlaceholder = Color(0xff262626);
   static const Color filmFlightBand = Color(0x4dffffff);
   static const Color filmCellDivider = Color(0x66000000);
-  // 눈금자: 작은 눈금 35%, 큰 눈금 70%, 초 숫자는 어두운 회색
-  static const Color rulerTick = Color(0x59ffffff);
-  static const Color rulerTickMajor = Color(0xb3ffffff);
-  static const Color rulerLabel = textDisabled;
 
   // 편집 안내선 (정지 상태에서 곡선 전체를 얇게 표시)
   static const Color guideLine = Color(0x80ffffff);

@@ -11,7 +11,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_status_pill.dart';
 import 'package:flutter/material.dart';
@@ -161,14 +161,14 @@ void main() {
               );
               service.complete(createTestResult());
               await tester.pumpAndSettle();
-              // 막다른 알림 대신 고르기 줄 + 필름 양옆 프레임 이동
+              // 막다른 알림 대신 고르기 줄 + 재생 줄 프레임 이동
               expect(
                 find.text(EditorImpactPickRow.notFoundPickHint),
                 findsOneWidget,
               );
               expect(find.text('임팩트를 찾지 못했어요'), findsNothing);
               await tester.tap(
-                find.bySemanticsLabel(EditorTimelineBar.nextFrameLabel),
+                find.bySemanticsLabel(EditorPlaybackRow.nextFrameLabel),
               );
               await tester.pumpAndSettle();
               final Duration pickedTime = playback.position.value;

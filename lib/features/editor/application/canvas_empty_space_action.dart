@@ -7,7 +7,7 @@ enum CanvasEmptySpaceAction {
   addPoint,
   moveLanding;
 
-  /// 화면이 먼저 쓰는 빈 곳 탭(두 번 탭 몰입·시트 닫기)보다 편집이 앞서는지: 점 추가, 착지 옮기기
+  /// 화면이 먼저 쓰는 빈 곳 탭(두 번 탭 확대·시트 닫기)보다 편집이 앞서는지: 점 추가, 착지 옮기기
   bool get isEditFirst => this == addPoint || this == moveLanding;
 
   /// 빈 곳 짧게 누르기

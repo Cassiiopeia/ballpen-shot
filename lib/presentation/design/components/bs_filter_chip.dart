@@ -25,20 +25,6 @@ class BsFilterChip extends StatelessWidget {
   // 부모 폭을 가득 채우고 글자는 가운데 (켬·끔 칩을 같은 폭으로 나눌 때)
   final bool isExpanded;
 
-  /// 아이콘 없는 칩이 글자를 줄이지 않는 최소 폭 (글자 + 좌우 여백 + 테두리, 글자 배율 반영)
-  static double measureMinimumWidth(String label, TextScaler textScaler) {
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: label, style: BsTypography.label),
-      textDirection: TextDirection.ltr,
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-    final double width =
-        painter.width + (BsSpacing.lg + BsSizes.borderWidth) * 2;
-    painter.dispose();
-    return width;
-  }
-
   @override
   Widget build(BuildContext context) {
     final IconData? icon = this.icon;

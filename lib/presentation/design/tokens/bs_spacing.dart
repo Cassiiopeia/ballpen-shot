@@ -18,10 +18,10 @@ abstract final class BsSizes {
   // 편집 옵션 시트: 높이는 내용만큼, 최대 높이(넘으면 스크롤), 화면 높이 대비 최대 비율
   static const double editorPanelMaxHeight = 188;
   static const double optionSheetMaxScreenFraction = 0.35;
-  // 편집 영상 위 얇은 스크럽 줄 높이
+  // 편집 아래 판 필름 줄·재생 줄 높이
   static const double scrubStripHeight = 44;
-  // 편집 아래 유리 면 위쪽 비움 (유리 면 밖, 안쪽 위 여백 BsSpacing.sm과 합쳐 28)
-  static const double editorBottomPanelTopGap = 20;
+  // 편집 영상 좌우 밀기: 프레임 한 장을 넘기는 화면 거리
+  static const double frameSwipePixels = 10;
   // 아래 탭 줄 높이
   static const double tabBarHeight = 52;
   // 탭 선택 표시 선 굵기
@@ -32,11 +32,6 @@ abstract final class BsSizes {
   static const double filmCellWidth = 24;
   static const double filmHeight = 30;
   static const double filmPlayheadWidth = 3;
-  // 눈금자 높이, 프레임 하나가 차지하는 가로 길이
-  static const double rulerHeight = 44;
-  static const double rulerFramePixels = 4;
-  // 재생 탭: 속도 선택 기본 폭 (남는 폭은 보기 칩과 반씩)
-  static const double speedControlWidth = 168;
   // 색상 탭: 견본 옆 그라데이션 칸 최소 폭 (모자라면 견본 아래 줄로)
   static const double gradientFieldMinWidth = 96;
   // 프레임 이동 버튼 크기

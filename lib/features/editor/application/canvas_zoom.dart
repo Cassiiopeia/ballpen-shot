@@ -12,11 +12,13 @@ class CanvasZoom {
 
   static const double minimumScale = 1;
   static const double maximumScale = 5;
+  // 빈 곳 두 번 누르기 확대 배율
+  static const double doubleTapScale = 2;
 
   // 손을 뗐을 때 이 배율 미만이면 원래 크기로 맞춤
   static const double snapToIdentityScale = 1.05;
 
-  // 영상 가장자리를 뷰포트 안쪽으로 끌어올 수 있는 최대 비율 (도구 줄에 가린 부분을 옮겨서 조작)
+  // 영상 가장자리를 뷰포트 안쪽으로 끌어올 수 있는 최대 비율 (가장자리 점을 안쪽으로 옮겨 조작)
   static const double _maximumEdgeInsetFraction = 0.5;
 
   final double scale;
@@ -60,6 +62,20 @@ class CanvasZoom {
       ),
     );
   }
+
+  /// 두 번 누르기: 확대 상태 > 원래 크기, 원래 크기 > 누른 곳 기준 2배
+  CanvasZoom toggledAt(Offset focalPoint, Size viewportSize) => isZoomed
+      ? identity
+      : transformedBy(
+          focalPoint: focalPoint,
+          scaleFactor: doubleTapScale,
+          focalPointDelta: Offset.zero,
+          viewportSize: viewportSize,
+        );
+
+  /// 뷰포트 크기가 바뀜(옵션 시트 열기·닫기) > 같은 장면이 보이게 이동만 비율로
+  CanvasZoom resizedBy(double sizeRatio) =>
+      CanvasZoom(scale: scale, translation: translation * sizeRatio);
 
   /// 손을 뗀 뒤 상태: 거의 1배면 원래 크기
   CanvasZoom settled() => scale < snapToIdentityScale ? identity : this;

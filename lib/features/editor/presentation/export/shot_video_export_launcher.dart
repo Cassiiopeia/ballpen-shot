@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_not
 
 /// 샷 영상 저장 시트 열기 (편집 화면·보관함 공통): 옵션 시트 > 저장 > 그 시점의 편집 내용·옵션으로 내보내기 시작
 /// readContent는 저장을 누를 때 읽음 (편집 화면은 지금 편집 중인 내용, 보관함은 저장된 내용)
+/// canChooseMirror: 편집 화면만 true (좌우 반전은 편집 내용에 속함)
 Future<void> showShotVideoExportSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -21,12 +22,14 @@ Future<void> showShotVideoExportSheet(
   required double videoAspectRatio,
   required ExportSourceVideoInfo sourceVideo,
   required ShotContent Function() readContent,
+  bool canChooseMirror = false,
 }) {
   return showEditorExportSheet(
     context,
     ref,
     sourceVideoBytes: sourceVideo.fileBytes,
     sourceShortSidePixels: sourceVideo.shortSidePixels,
+    canChooseMirror: canChooseMirror,
     onSavePressed: () => _startExport(
       ref,
       sourceVideoPath: sourceVideoPath,

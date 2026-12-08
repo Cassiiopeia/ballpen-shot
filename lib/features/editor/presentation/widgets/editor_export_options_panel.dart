@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
@@ -10,15 +13,19 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속, 저장 후 동작을 칩 줄로 고름
+/// 편집 화면에서 열면 좌우 반전 줄 추가 (편집 내용에 속해 저장된 샷 목록에서는 없음)
 /// 궤적을 빼면 궤적 표시 방식 줄은 숨김 (고를 의미가 없음)
 class EditorExportOptionsPanel extends ConsumerWidget {
-  const EditorExportOptionsPanel({super.key});
+  const EditorExportOptionsPanel({super.key, this.canChooseMirror = false});
+
+  final bool canChooseMirror;
 
   static const String resolutionTitle = '해상도';
   static const String trajectoryTitle = '궤적';
   static const String displayTitle = '궤적 표시';
   static const String speedTitle = '배속';
   static const String afterActionTitle = '저장 후';
+  static const String mirrorTitle = '좌우 반전';
 
   static const Map<ExportResolution, String> resolutionLabels =
       <ExportResolution, String>{
@@ -102,6 +109,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
             ),
           ),
         ),
+        if (canChooseMirror) _buildMirrorGroup(ref),
         _OptionGroup(
           title: afterActionTitle,
           isLast: true,
@@ -115,6 +123,27 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMirrorGroup(WidgetRef ref) {
+    final bool isMirrored = ref.watch(
+      editorProvider.select((EditorState state) => state.isMirrored),
+    );
+    return _OptionGroup(
+      title: mirrorTitle,
+      chips: _buildChoiceChips<bool>(
+        labels: const <bool, String>{
+          false: TrajectoryStyleOptions.offLabel,
+          true: TrajectoryStyleOptions.onLabel,
+        },
+        selected: isMirrored,
+        onSelected: (bool isChosen) {
+          if (isChosen != isMirrored) {
+            ref.read(editorProvider.notifier).toggleMirror();
+          }
+        },
+      ),
     );
   }
 

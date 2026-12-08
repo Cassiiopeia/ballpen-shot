@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_layout.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -10,13 +11,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_editor_playback.dart';
 
-/// 편집 화면 배치를 가짜 재생 조작과 단색 영상으로 띄움 (기본: 재생 탭 시트를 연 상태, 패널 조작 시험용)
+/// 편집 화면 배치를 가짜 재생 조작과 단색 영상으로 띄움 (기본: 색상 탭 시트를 연 상태, 패널 조작 시험용)
 Future<FakeEditorPlayback> pumpEditorLayout(
   WidgetTester tester, {
   Size screenSize = const Size(375, 667),
   List<Override> overrides = const <Override>[],
   double textScaleFactor = 1,
   bool isOptionSheetOpen = true,
+  // true: 위 줄에 완료·영상 저장·테스트 빌드 버튼까지 (가장 붐비는 상태)
+  bool hasAllTopBarActions = false,
 }) async {
   tester.view.physicalSize = screenSize;
   tester.view.devicePixelRatio = 1;
@@ -41,6 +44,11 @@ Future<FakeEditorPlayback> pumpEditorLayout(
             video: const ColoredBox(color: Colors.blueGrey),
             videoAspectRatio: 9 / 16,
             onClosePressed: () {},
+            onDonePressed: hasAllTopBarActions ? () {} : null,
+            onExportPressed: hasAllTopBarActions ? () {} : null,
+            testBuildAction: hasAllTopBarActions
+                ? const SizedBox.square(dimension: BsSizes.iconButton)
+                : null,
           ),
         ),
       ),
@@ -49,7 +57,7 @@ Future<FakeEditorPlayback> pumpEditorLayout(
   if (isOptionSheetOpen) {
     readEditorContainer(
       tester,
-    ).read(editorProvider.notifier).selectTab(EditorTab.playback);
+    ).read(editorProvider.notifier).selectTab(EditorTab.color);
     await tester.pump();
   }
   return playback;
@@ -77,7 +85,7 @@ Offset findViewportPosition(WidgetTester tester, Offset viewportFraction) {
       );
 }
 
-/// 아래 탭 선택 (재생 탭이 아닌 패널의 옵션을 쓰는 시험용)
+/// 아래 탭 선택 (색상 탭이 아닌 패널의 옵션을 쓰는 시험용)
 Future<void> selectEditorTab(WidgetTester tester, EditorTab tab) async {
   readEditorContainer(tester).read(editorProvider.notifier).selectTab(tab);
   await tester.pumpAndSettle();

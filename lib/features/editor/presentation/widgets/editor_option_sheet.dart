@@ -8,14 +8,13 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/analysis_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/color_option_panel.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/effect_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/preset_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/record_option_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 옵션 시트: 탭을 눌렀을 때만 아래에서 올라와 영상 위에 겹침 (영상 크기는 그대로)
+/// 옵션 시트: 탭을 눌렀을 때만 아래 판 안에서 올라옴 (그만큼 영상 영역이 줄어 영상을 덮지 않음)
 /// 바탕 없음 (뒤 유리 판이 바탕), 높이는 내용만큼 (editorPanelMaxHeight·화면 35% 중 작은 값까지, 넘으면 패널 안 스크롤)
 class EditorOptionSheet extends ConsumerWidget {
   const EditorOptionSheet({
@@ -107,7 +106,6 @@ class EditorOptionSheet extends ConsumerWidget {
           playback.videoDuration.inMilliseconds /
           Duration.millisecondsPerSecond,
     ),
-    EditorTab.playback => const EditorPlaybackPanel(),
     EditorTab.preset => PresetOptionPanel(
       canSaveDefaultStyle: canSaveDefaultStyle,
     ),

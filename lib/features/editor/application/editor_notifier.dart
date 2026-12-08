@@ -57,10 +57,10 @@ class EditorNotifier extends Notifier<EditorState> {
       isMirrored: session.content.isMirrored,
       overlay: session.content.overlay,
       savedContent: session.content,
-      // 기본은 재생 탭(시트 닫힘), 분석 결과 없거나 실패한 대상은 분석 탭 시트를 열어 둠 (분석 못 하는 웹 제외)
+      // 기본은 프리셋 탭(시트 닫힘), 분석 결과 없거나 실패한 대상은 분석 탭 시트를 열어 둠 (분석 못 하는 웹 제외)
       selectedTab: shouldOpenAnalysisTab
           ? EditorTab.analysis
-          : EditorTab.playback,
+          : EditorTab.preset,
       isOptionSheetOpen: shouldOpenAnalysisTab,
     );
   }
@@ -407,6 +407,12 @@ class EditorNotifier extends Notifier<EditorState> {
     if (!playbackSpeeds.contains(speed)) return;
     state = state.copyWith(playbackSpeed: speed);
   }
+
+  /// 속도 버튼: 누를 때마다 한 단계 느리게 (1x > 0.5x > 0.25x > 1x)
+  void cyclePlaybackSpeed() => setPlaybackSpeed(
+    playbackSpeeds[(playbackSpeeds.indexOf(state.playbackSpeed) - 1) %
+        playbackSpeeds.length],
+  );
 
   void undo() {
     final EditorEditSnapshot? snapshot = _undoHistory.takeUndo(_takeSnapshot());

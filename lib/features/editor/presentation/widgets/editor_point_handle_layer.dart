@@ -21,14 +21,11 @@ class EditorPointHandleLayer extends ConsumerStatefulWidget {
     required this.canvasZoom,
     required this.isPointDragging,
     required this.position,
-    required this.bottomPanelTop,
   });
 
   final ValueListenable<CanvasZoom> canvasZoom;
   final ValueListenable<bool> isPointDragging;
   final ValueListenable<Duration> position;
-  // 아래 유리 판 위 가장자리 y (뷰포트 기준, 착지 손잡이를 판 위로 당김)
-  final ValueListenable<double> bottomPanelTop;
 
   @override
   ConsumerState<EditorPointHandleLayer> createState() =>
@@ -151,7 +148,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
               dragEmphasis: _dragEmphasis,
               canvasZoom: widget.canvasZoom,
               landingHintPulse: _landingHintController,
-              bottomPanelTop: widget.bottomPanelTop,
               isMirrored: editorState.isMirrored,
               landingPointIndex: handlePoints.isEmpty ? null : 0,
             ),
@@ -176,7 +172,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
           dragEmphasis: _dragEmphasis,
           canvasZoom: widget.canvasZoom,
           landingHintPulse: _landingHintController,
-          bottomPanelTop: widget.bottomPanelTop,
           isMirrored: isMirrored,
           landingPointIndex: flight?.landingIndex,
           hasHandle: flight?.hasPointHandle,

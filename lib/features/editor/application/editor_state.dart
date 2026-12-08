@@ -11,8 +11,8 @@ import '../../trajectory/domain/trajectory_style.dart';
 import 'trajectory_point_editing.dart';
 
 /// 편집 탭: 영상 아래 탭 줄 순서와 동일
-/// analysis 분석 방식·자동 분석, playback 속도·반전·전체 궤적·점 편집, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, record 기록(타깃·타석) (영상 저장은 위 줄)
-enum EditorTab { analysis, playback, preset, color, effect, record }
+/// analysis 분석 방식·자동 분석, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, record 기록(타깃·타석) (영상 저장은 위 줄)
+enum EditorTab { analysis, preset, color, effect, record }
 
 /// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 부가 요소(표식), 선택 탭, 재생 옵션
 /// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일·부가 요소는 모든 타구가 공유
@@ -24,7 +24,7 @@ class EditorState {
     this.style = TrajectoryStyle.fallback,
     this.selectedPresetId,
     this.overlay = ShotOverlay.none,
-    this.selectedTab = EditorTab.playback,
+    this.selectedTab = EditorTab.preset,
     this.isOptionSheetOpen = false,
     this.selectedPointIndex,
     this.isMirrored = false,
