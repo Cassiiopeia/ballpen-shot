@@ -19,9 +19,10 @@ class LastAnalysisOutcomeNotifier extends Notifier<LastAnalysisOutcome?> {
     return ref.watch(editorSessionProvider).lastAnalysisOutcome;
   }
 
-  /// 분석 중 > 끝: 실패, 적용 대기(타구), 후보 알림, 못 찾음 알림만 반영
+  /// 분석 중 > 끝: 실패, 적용 대기(타구), 후보 알림, 못 찾음 알림만 반영 (고른 타격 순간 분석은 영상 전체 결과가 아니라 제외)
   void _onAutoTrackChanged(AutoTrackState? previous, AutoTrackState next) {
     if (previous?.status != AutoTrackStatus.analyzing) return;
+    if (previous?.pickedImpactTime != null) return;
     final LastAnalysisOutcome? finishedOutcome = switch (next.status) {
       AutoTrackStatus.failed => LastAnalysisOutcome.failed,
       AutoTrackStatus.awaitingApply => LastAnalysisOutcome(
@@ -34,7 +35,9 @@ class LastAnalysisOutcomeNotifier extends Notifier<LastAnalysisOutcome?> {
           count: next.noticeCount,
         ),
         AutoTrackNotice.notFound => LastAnalysisOutcome.notFound,
-        AutoTrackNotice.none || AutoTrackNotice.shotsApplied => null,
+        AutoTrackNotice.none ||
+        AutoTrackNotice.shotsApplied ||
+        AutoTrackNotice.pickedPointsFound => null,
       },
       AutoTrackStatus.analyzing => null,
     };

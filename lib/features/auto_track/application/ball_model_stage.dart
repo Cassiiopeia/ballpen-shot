@@ -25,11 +25,13 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_features.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_window.dart';
+import 'package:ballpen_shot/features/auto_track/domain/picked_impact_times.dart';
 
 /// 학습 모델 경로 (#148, M5 동결 m5_best_v2 규칙 D): 타구음 후보 > 소리 점수(모델 A)
 /// 최고 정확도: 영상 전체 구간 사건(잔존 20초) + 소리 0.5 이상 창 사건 > 구간 사건 비행 추적 > 판정 > 확정 창 사건 비행 추적
 /// 빠르게: 소리 0.5 이상 창 사건 > 이탈 뒤 2초 잔존 확인 > 판정 > 확정 사건 비행 추적
 /// 판정: R + 소리 확정, R + 비행 필터 통과(소리 없음) 후보, 나머지 버림 > 감지 후보
+/// 고른 타격 순간 (#313): 고른 시각 앞뒤 창만 빠르게 모음 (소리 점수 대신 고정 점수, 잔존 확인·판정은 같음)
 /// 적용할 수 없으면 null (컬러 영역을 못 읽는 소스, 무음, 타구음 후보 없음) > 호출자가 규칙 방식으로 분석
 abstract final class BallModelStage {
   // 진행률 구간 끝 (단계 시간 비율에 맞춤, #166), 나머지는 카메라 움직임
@@ -79,8 +81,9 @@ abstract final class BallModelStage {
     final List<double> soundTimes = ImpactWindow.rankSoundTimes(
       sound.impactSounds,
     );
+    // 고른 타격 순간은 소리 표본 없이 진행 (#313)
     if (frameSource is! SwingColorRegionSource ||
-        audio == null ||
+        (audio == null && !sound.isPickedImpact) ||
         soundTimes.isEmpty) {
       AppLogger.info(
         autoTrackAnalyzeLogTag,
@@ -105,10 +108,11 @@ abstract final class BallModelStage {
     );
     final List<double> soundScores = await run.timeStage(
       'modelSound',
-      () => _scoreSounds(runtime, audio, soundTimes),
+      () => _scoreSoundsOrPicked(runtime, audio, soundTimes),
     );
-    // 찾는 범위: 영상 전체 > 최고 정확도 모음, 타격음 주변 > 빠르게 모음 (규칙은 실행기 없이 규칙 경로라 여기 오지 않음)
-    final bool isBestMode = methodSettings.isWholeVideoSearched;
+    // 찾는 범위: 영상 전체 > 최고 정확도 모음, 타격음 주변·고른 타격 순간 > 빠르게 모음 (규칙은 실행기 없이 규칙 경로라 여기 오지 않음)
+    final bool isBestMode =
+        methodSettings.isWholeVideoSearched && !sound.isPickedImpact;
     final double restBallCheckSeconds =
         methodSettings.restBallCheckLength.seconds;
     final List<BallModelShot> shots = isBestMode
@@ -203,6 +207,20 @@ abstract final class BallModelStage {
       );
     }
     return pool.values.toList();
+  }
+
+  /// 후보 시각 > 소리 점수: 소리 표본이 있으면 모델 A, 고른 타격 순간이면 고정 점수
+  static Future<List<double>> _scoreSoundsOrPicked(
+    BallModelRuntime runtime,
+    AudioSamples? audio,
+    List<double> soundTimes,
+  ) async {
+    if (audio == null) {
+      return <double>[
+        for (final double _ in soundTimes) PickedImpactTimes.pickedSoundScore,
+      ];
+    }
+    return _scoreSounds(runtime, audio, soundTimes);
   }
 
   /// 후보 시각(소리 시간축)마다 log-mel > 모델 A 점수 (신호 변환은 별도 isolate)

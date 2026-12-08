@@ -68,6 +68,8 @@ class FakeAutoTrackService extends AutoTrackService {
 
   Completer<AutoTrackResult>? _pending;
   AutoTrackRun? lastRun;
+  // 마지막 분석의 고른 타격 순간 (영상 전체 분석이면 null)
+  Duration? lastPickedImpactTime;
 
   @override
   Future<AutoTrackResult> analyze({
@@ -75,8 +77,10 @@ class FakeAutoTrackService extends AutoTrackService {
     required SwingAudioSource audioSource,
     required AutoTrackRun run,
     String videoFileName = 'unknown',
+    Duration? pickedImpactTime,
   }) {
     lastRun = run;
+    lastPickedImpactTime = pickedImpactTime;
     _pending = Completer<AutoTrackResult>();
     return _pending!.future;
   }

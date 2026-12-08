@@ -7,16 +7,20 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_state.da
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/auto_track_status_pill.dart';
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
+import 'package:ballpen_shot/features/editor/application/editor_impact_pick_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 
 /// 자동 감지 결과를 편집기에 연결: 결과 알약 표시, 확인된 타구를 타구별 궤적으로 추가 (분석 중·대기·실패 표시는 EditorAnalysisIndicator)
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 영상 아래 타구 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
+/// 자동 분석이 끝났는데 궤적이 없으면 다음 할 일로 바로 (#313): 못 찾음·실패 > 타격 순간 고르기, 후보만 > 첫 후보 장면
+/// 고른 순간 결과: 찾음 > 바로 적용·선택 + 점 수 알림, 못 찾음 > 그 순간에서 점 이어 찍기
 class EditorAutoTrackLayer extends ConsumerStatefulWidget {
   const EditorAutoTrackLayer({super.key, required this.playback});
 
@@ -128,16 +132,87 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref.read(editorNoticeProvider.notifier).showFlightTapHintOnce();
   }
 
+  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 임팩트 시각 > 점 수 알림 > 고르기 끝
+  void _applyPickedShots() {
+    final List<AutoTrackCandidate> shots = ref
+        .read(autoTrackProvider)
+        .confirmedShots;
+    if (shots.isEmpty) return;
+    ref
+        .read(editorProvider.notifier)
+        .addFlights(AutoTrackFlightMapper.toFlights(shots));
+    widget.playback.seekTo(shots.first.impactTime);
+    _autoTrackNotifier.markApplied();
+    ref.read(impactPickProvider.notifier).finish();
+  }
+
+  /// 분석 끝 > 다음 할 일 (실패로 바뀜, 못 찾음·후보 알림이 새로 뜸, 화면 밖 결과 포함)
+  void _onAnalysisOutcomeChanged(AutoTrackState previous, AutoTrackState next) {
+    final bool hasNewNotice = previous.notice != next.notice;
+    final bool hasNewFailure =
+        previous.status != AutoTrackStatus.failed &&
+        next.status == AutoTrackStatus.failed;
+    if (!hasNewNotice && !hasNewFailure) return;
+    final Duration? pickedTime = next.pickedImpactTime;
+    if (pickedTime != null) {
+      if (next.notice == AutoTrackNotice.notFound) {
+        _startPlacingPoints(pickedTime);
+      }
+      return;
+    }
+    if (ref.read(editorProvider).hasAnyPoint) return;
+    if (hasNewFailure &&
+        !ImpactPickNotifier.isVideoUnreadable(next.failureReason)) {
+      _startPicking(ImpactPickEntry.afterAutoFailed);
+    } else if (next.notice == AutoTrackNotice.notFound) {
+      _autoTrackNotifier.clearNotice();
+      _startPicking(ImpactPickEntry.afterAutoNotFound);
+    } else if (next.notice == AutoTrackNotice.possiblesMarked &&
+        next.possibleShots.isNotEmpty) {
+      _autoTrackNotifier.selectPossible(0);
+      widget.playback.seekTo(next.possibleShots.first.impactTime);
+    }
+  }
+
+  void _startPicking(ImpactPickEntry entry) => startImpactPicking(
+    editorNotifier: ref.read(editorProvider.notifier),
+    autoTrackNotifier: _autoTrackNotifier,
+    impactPickNotifier: ref.read(impactPickProvider.notifier),
+    entry: entry,
+  );
+
+  /// 고른 순간에서도 못 찾음: 빈 새 타구 선택 > 고른 시각으로 > 점 이어 찍기
+  void _startPlacingPoints(Duration pickedTime) {
+    ref.read(editorProvider.notifier).addEmptyFlight();
+    widget.playback.seekTo(pickedTime);
+    ref.read(impactPickProvider.notifier).startPlacingPoints();
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AutoTrackStatus>(
       autoTrackProvider.select((AutoTrackState state) => state.status),
       (_, AutoTrackStatus status) {
         if (status != AutoTrackStatus.awaitingApply) return;
+        if (ref.read(autoTrackProvider).pickedImpactTime != null) {
+          _applyPickedShots();
+          return;
+        }
         if (ref.read(editorProvider).hasAnyPoint) return;
         _applyConfirmedShots();
       },
     );
+    ref.listen<AutoTrackState>(autoTrackProvider, (
+      AutoTrackState? previous,
+      AutoTrackState next,
+    ) {
+      // 영상 전체 분석을 다시 시작하면 고르기·점 이어 찍기는 끝
+      if (next.status == AutoTrackStatus.analyzing &&
+          next.pickedImpactTime == null) {
+        ref.read(impactPickProvider.notifier).finish();
+      }
+      if (previous != null) _onAnalysisOutcomeChanged(previous, next);
+    });
     return AutoTrackStatusPill(
       state: ref.watch(autoTrackProvider),
       onApplyPressed: _applyConfirmedShots,

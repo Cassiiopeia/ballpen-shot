@@ -21,6 +21,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 /// 편집 화면 분석 표시: 영상 왼쪽 위 작은 알약(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 아래로 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
 /// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채 나타남), 영상 가운데는 가리지 않음
+/// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
 
@@ -35,6 +36,9 @@ class _EditorAnalysisIndicatorState
 
   static bool _isVisibleStatus(AutoTrackStatus status) =>
       status == AutoTrackStatus.analyzing || status == AutoTrackStatus.failed;
+
+  static bool _isVisible(AutoTrackState state) =>
+      _isVisibleStatus(state.status) && !state.isAnalyzingPickedImpact;
 
   void _onPillPressed() {
     BsHaptics.light();
@@ -80,7 +84,7 @@ class _EditorAnalysisIndicatorState
       duration: BsMotion.resolve(context, BsMotion.normal),
       switchInCurve: BsMotion.curve,
       switchOutCurve: BsMotion.curve,
-      child: _isVisibleStatus(state.status)
+      child: _isVisible(state)
           ? _buildIndicator(state)
           : const SizedBox.shrink(),
     );

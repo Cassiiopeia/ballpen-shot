@@ -11,14 +11,20 @@ enum CanvasEmptySpaceAction {
   bool get isEditFirst => this == addPoint || this == moveLanding;
 
   /// 빈 곳 짧게 누르기
-  /// 착지 점 선택 중 > 착지를 그 자리로, 점 있는 타구 선택 중 > 선택 해제, 선택 없고 타구도 없음 또는 빈 타구 선택 중 > 점 추가, 그 외(타구는 있는데 선택 안 함) > 없음
-  static CanvasEmptySpaceAction resolveTap(EditorState editorState) {
+  /// 착지 점 선택 중 > 착지를 그 자리로, 점 이어 찍기 중(#313) 타구 선택 > 점 추가, 점 있는 타구 선택 중 > 선택 해제, 선택 없고 타구도 없음 또는 빈 타구 선택 중 > 점 추가, 그 외(타구는 있는데 선택 안 함) > 없음
+  static CanvasEmptySpaceAction resolveTap(
+    EditorState editorState, {
+    bool isPlacingPoints = false,
+  }) {
     final int? landingIndex = editorState.selectedFlight?.landingIndex;
     if (landingIndex != null &&
         editorState.selectedPointIndex == landingIndex) {
       return CanvasEmptySpaceAction.moveLanding;
     }
     final bool isFlightSelected = editorState.selectedFlight != null;
+    if (isFlightSelected && isPlacingPoints) {
+      return CanvasEmptySpaceAction.addPoint;
+    }
     if (isFlightSelected && editorState.points.isNotEmpty) {
       return CanvasEmptySpaceAction.deselectFlight;
     }

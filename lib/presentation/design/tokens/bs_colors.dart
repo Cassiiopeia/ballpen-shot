@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면
+/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
 abstract final class BsColors {
   // 바탕 (순수 검정) + 면 2단계 (단색)
   static const Color background = Color(0xff000000);
@@ -41,6 +41,10 @@ abstract final class BsColors {
   // 눈금 표시: 선택 안 된 것은 흰색 55% / 40%, 선택된 것은 흰색 + glow
   static const Color markerDim = Color(0x8cffffff);
   static const Color dotDim = Color(0x66ffffff);
+  // 필름 줄 (#313): 썸네일 읽기 전 칸, 타구 구간 띠 흰색 30%, 칸 경계선
+  static const Color filmCellPlaceholder = Color(0xff262626);
+  static const Color filmFlightBand = Color(0x4dffffff);
+  static const Color filmCellDivider = Color(0x66000000);
   // 눈금자: 작은 눈금 35%, 큰 눈금 70%, 초 숫자는 어두운 회색
   static const Color rulerTick = Color(0x59ffffff);
   static const Color rulerTickMajor = Color(0xb3ffffff);

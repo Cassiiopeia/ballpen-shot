@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_removal_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -138,7 +139,11 @@ class _EditorCanvasGestureLayerState
 
   /// 화면이 먼저 쓰는 탭 > 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점·착지 옮기기(착지 선택 중) 또는 화면 우선(시트 닫기) > 선택 해제
   void _onTapUp(TapUpDetails details) {
-    if (widget.shouldInterceptTap?.call() ?? false) return;
+    // 점 이어 찍기 중에는 탭마다 점 (숨은 겹침 보이기에 탭을 쓰지 않음, #313)
+    final bool isPlacingPoints = ref.read(impactPickProvider).isPlacingPoints;
+    if (!isPlacingPoints && (widget.shouldInterceptTap?.call() ?? false)) {
+      return;
+    }
     if (!_canEditPoints) {
       widget.onEmptySpaceTapped?.call(details.localPosition);
       return;
@@ -155,7 +160,10 @@ class _EditorCanvasGestureLayerState
       return;
     }
     final CanvasEmptySpaceAction emptySpaceAction =
-        CanvasEmptySpaceAction.resolveTap(ref.read(editorProvider));
+        CanvasEmptySpaceAction.resolveTap(
+          ref.read(editorProvider),
+          isPlacingPoints: isPlacingPoints,
+        );
     // 첫 점 찍기·착지 옮기기는 편집이 우선, 그 외(선택 해제·없음)는 화면 우선
     if (!emptySpaceAction.isEditFirst &&
         (widget.onEmptySpaceTapped?.call(details.localPosition) ?? false)) {
@@ -204,12 +212,19 @@ class _EditorCanvasGestureLayerState
     }
   }
 
-  /// 현재 시각에 터치 위치로 점 추가
+  /// 현재 시각에 터치 위치로 점 추가 (점 이어 찍기 중이면 선택 없이 다음 장면으로, #313)
   void _addPointAt(Offset viewportPosition) {
+    final Duration pointTime = _displayTime;
     _editorNotifier.addOrReplacePoint(
-      _displayTime,
+      pointTime,
       _viewTransform.toNormalizedPosition(viewportPosition),
     );
+    if (!ref.read(impactPickProvider).isPlacingPoints) return;
+    _editorNotifier.selectPoint(null);
+    final Duration nextTime = pointTime + ImpactPickNotifier.placingStep;
+    if (nextTime <= widget.playback.videoDuration) {
+      widget.playback.seekTo(nextTime);
+    }
   }
 
   /// 끌기 시작 (손가락 수가 바뀌면 끝 > 시작이 다시 옴)

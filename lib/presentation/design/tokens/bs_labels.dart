@@ -9,6 +9,8 @@ abstract final class BsLabels {
   static const String cancelAnalysis = '분석 취소';
   // 샷을 분석 대기열에 다시 넣는 버튼 (편집 화면 분석 표시, 분석 목록, 보관함 선택 모드)
   static const String reanalyze = '다시 분석';
+  // 필름에서 공이 맞기 직전을 골라 그 앞뒤만 분석 (편집 타구 줄, 분석 탭, #313)
+  static const String pickImpactMoment = '타격 순간 고르기';
   // 같은 동작을 다시 하는 버튼 (편집 저장 실패 확인, 영상 저장 실패·취소 화면)
   static const String retry = '다시 시도';
   // 설정 행 이름과 의견 화면 제목

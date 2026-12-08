@@ -18,6 +18,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -382,6 +384,16 @@ void main() {
         await selectEditorTab(tester, tab);
         _expectNoLayoutException(tester, '펼친 타임라인 ${tab.name} $screenSize');
       }
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      // 타격 순간 고르기 (#313): 분석할 영상이 있는 궤적 없음 줄 > 고르기 줄 (이전·다음 프레임)
+      final ProviderContainer container = readEditorContainer(tester);
+      container.read(autoTrackProvider.notifier).prepare('video.mp4');
+      container.read(editorProvider.notifier).closeOptionSheet();
+      await tester.pumpAndSettle();
+      _expectNoLayoutException(tester, '타격 순간 고르기 버튼 $screenSize');
+      container.read(impactPickProvider.notifier).startPicking();
+      await tester.pumpAndSettle();
+      _expectNoLayoutException(tester, '타격 순간 고르기 줄 $screenSize');
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
     }
 

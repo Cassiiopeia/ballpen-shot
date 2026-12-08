@@ -152,25 +152,58 @@ void main() {
     },
   );
 
-  testRows('타구 3번: 모두 확인하고 시간순', <String, FutureOr<void> Function()>{
-    '한 영상에 타구 3번: 3개 모두 확인하고 시간순으로 돌려줌': () async {
-      const SyntheticSwingScene scene = SyntheticSwingScene(
-        durationSeconds: 9,
-        impactTimes: <double>[2.0, 4.5, 7.0],
-      );
-      final AutoTrackResult result = await _analyze(scene);
-      final List<int> frames = _confirmedFrames(result);
-      expect(frames, hasLength(3));
-      for (final (int shotIndex, double impactTime)
-          in scene.impactTimes.indexed) {
-        expect(
-          (frames[shotIndex] - scene.impactFrame(impactTime)).abs(),
-          lessThanOrEqualTo(1),
+  testRows(
+    '타구 3번: 모두 확인하고 시간순, 고른 타격 순간은 그 타구만',
+    <String, FutureOr<void> Function()>{
+      '한 영상에 타구 3번: 3개 모두 확인하고 시간순으로 돌려줌': () async {
+        const SyntheticSwingScene scene = SyntheticSwingScene(
+          durationSeconds: 9,
+          impactTimes: <double>[2.0, 4.5, 7.0],
         );
-      }
-      for (final AutoTrackCandidate shot in result.confirmedShots) {
-        expect(shot.hasTrajectoryDraft, isTrue);
-      }
+        final AutoTrackResult threeShotResult = await _analyze(scene);
+        final List<int> frames = _confirmedFrames(threeShotResult);
+        expect(frames, hasLength(3));
+        for (final (int shotIndex, double impactTime)
+            in scene.impactTimes.indexed) {
+          expect(
+            (frames[shotIndex] - scene.impactFrame(impactTime)).abs(),
+            lessThanOrEqualTo(1),
+          );
+        }
+        for (final AutoTrackCandidate shot in threeShotResult.confirmedShots) {
+          expect(shot.hasTrajectoryDraft, isTrue);
+        }
+      },
+      '고른 타격 순간(맞기 0.1초 전, 무음): 그 타구 1개만, 공이 남는 연습 스윙 순간은 타구 아님 (#313)':
+          () async {
+            const SyntheticSwingScene scene = SyntheticSwingScene(
+              durationSeconds: 9,
+              impactTimes: <double>[2.0, 4.5],
+              practiceTimes: <double>[7.0],
+              hasAudio: false,
+            );
+            Future<AutoTrackResult> analyzePicked(double pickedSeconds) {
+              final SyntheticSwingSource source = SyntheticSwingSource(scene);
+              return const AutoTrackService().analyze(
+                frameSource: source,
+                audioSource: source,
+                run: AutoTrackRun(),
+                pickedImpactTime: Duration(
+                  milliseconds: (pickedSeconds * 1000).round(),
+                ),
+              );
+            }
+
+            final AutoTrackResult picked = await analyzePicked(4.4);
+            expect(picked.confirmedShots, hasLength(1));
+            expect(
+              (_confirmedFrames(picked).single - scene.impactFrame(4.5)).abs(),
+              lessThanOrEqualTo(1),
+            );
+            expect(picked.confirmedShots.single.hasTrajectoryDraft, isTrue);
+            final AutoTrackResult practice = await analyzePicked(6.9);
+            expect(practice.confirmedShots, isEmpty);
+          },
     },
-  });
+  );
 }
