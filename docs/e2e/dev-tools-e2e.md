@@ -19,7 +19,6 @@
    - iOS 시뮬레이터: `xcrun simctl get_app_container booted <번들ID> data` 아래 `Documents/e2e_inputs/` 로 복사 (번들 ID 는 `ios/Runner.xcodeproj` 기준)
    - Android: `adb push 영상.mp4 /data/data/<패키지>/app_flutter/e2e_inputs/` (디버그·`run-as` 가능한 빌드)
 2. 앱 실행 (`/pro-launch` 사용). 왼쪽 위 아래쪽에 렌치 버튼이 보이는지 확인
-   - 새로 설치한 앱(또는 본 기록 없는 앱)은 처음 켤 때 `베타 오픈` 공지가 뜬다. `확인`을 누르면 다시 뜨지 않음. 렌치 버튼은 공지 위에 있어 공지를 닫지 않아도 도구를 쓸 수 있음
 3. 버튼 > `E2E` 탭 > `입력 영상` 목록에서 영상 누르기 > 샷으로 저장되고 편집 화면이 열림
 4. 분석이 끝날 때까지 기다림 (진행 상태는 편집 화면 표시)
 5. 버튼 > `분석` 탭 > `마지막 분석 판단값` 확인 > `판단값 복사`
