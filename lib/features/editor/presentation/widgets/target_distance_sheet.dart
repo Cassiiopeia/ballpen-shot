@@ -5,11 +5,11 @@ import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_text_input_field.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 타깃 거리 입력 시트 (기록 탭): 보여 주는 단위로 숫자 입력 > 확인, 비우고 확인하면 거리 지움
 class TargetDistanceSheet extends StatefulWidget {
@@ -84,15 +84,12 @@ class _TargetDistanceSheetState extends State<TargetDistanceSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text(
-            TargetDistanceSheet.title,
-            style: BsTypography.sectionTitle,
-          ),
+          const BsSheetTitle(TargetDistanceSheet.title),
           const SizedBox(height: BsSpacing.lg),
           BsTextInputField(
             controller: _controller,
             hint: ShotMarkerTexts.toUnitSymbol(widget.displayUnit),
-            style: BsSurfaceStyle.outlined,
+            style: BsSurfaceStyle.raised,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: <TextInputFormatter>[_distanceInputFormatter],
             isAutofocused: true,

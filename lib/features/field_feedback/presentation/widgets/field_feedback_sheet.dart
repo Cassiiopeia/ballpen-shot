@@ -107,7 +107,7 @@ class _FieldFeedbackSheetState extends ConsumerState<FieldFeedbackSheet> {
           hint: FieldFeedbackSheet.memoHint,
           minimumLines: FieldFeedbackSheet.memoMinimumLines,
           maximumLines: FieldFeedbackSheet.memoMaximumLines,
-          style: BsSurfaceStyle.outlined,
+          style: BsSurfaceStyle.raised,
           isEnabled: isEditable,
           onChanged: notifier.updateMemo,
         ),

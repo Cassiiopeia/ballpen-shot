@@ -7,7 +7,9 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_job_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -42,7 +44,7 @@ Future<void> showAnalysisQueueSheet(
   );
 }
 
-/// 분석 목록: 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 지금 묶음 작업 줄들 (실시간 갱신)
+/// 분석 목록: 마스코트 > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 지금 묶음 작업 줄들 (실시간 갱신)
 /// 편집 열기는 시트를 닫은 뒤 실행, 볼 것이 없어지면 시트를 닫음
 class AnalysisQueueSheet extends ConsumerWidget {
   const AnalysisQueueSheet({super.key, required this.rowSource});
@@ -70,6 +72,13 @@ class AnalysisQueueSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        // 낮은 화면에서는 그림이 줄어듦
+        Flexible(
+          child: BsIllustration(
+            kind: _illustrationOf(summary),
+            size: BsSizes.sheetIllustration,
+          ),
+        ),
         _buildHeader(ref, summary),
         const SizedBox(height: BsSpacing.sm),
         ConstrainedBox(
@@ -91,10 +100,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
                     Navigator.of(context).pop();
                     rowSource.onOpenPressed(job);
                   },
-                  onRetryPressed: () {
-                    BsHaptics.light();
-                    rowSource.onRetryPressed(job);
-                  },
+                  onRetryPressed: () => rowSource.onRetryPressed(job),
                   onCancelPressed: () {
                     BsHaptics.light();
                     rowSource.onCancelPressed(job);
@@ -107,31 +113,33 @@ class AnalysisQueueSheet extends ConsumerWidget {
     );
   }
 
+  /// 진행 중 = 찾는 공, 다 끝남 = 기뻐하는 공, 실패가 있으면 시무룩한 공
+  static BsIllustrationKind _illustrationOf(AnalysisQueueSummary summary) {
+    if (summary.hasActiveJob) return BsIllustrationKind.analysisSearching;
+    return summary.failedCount > 0
+        ? BsIllustrationKind.taskFailed
+        : BsIllustrationKind.taskSucceeded;
+  }
+
   /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
   Widget _buildHeader(WidgetRef ref, AnalysisQueueSummary summary) {
-    return SizedBox(
-      height: BsSizes.touchTarget,
-      child: Row(
-        children: <Widget>[
-          const Expanded(child: Text(title, style: BsTypography.headline)),
-          if (summary.hasActiveJob)
-            Text(
+    return BsSheetTitle(
+      title,
+      trailing: summary.hasActiveJob
+          ? Text(
               AnalysisStatusLabels.formatEndedCount(summary),
               style: BsTypography.label.copyWith(
                 color: BsColors.textSecondary,
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             )
-          else
-            BsPillButton(
+          : BsPillButton(
               label: dismissAllLabel,
               isCompact: true,
               onPressed: ref
                   .read(analysisQueueProvider.notifier)
                   .dismissEndedJobs,
             ),
-        ],
-      ),
     );
   }
 }

@@ -153,7 +153,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
 
   Future<bool> _saveShot() async {
     final EditorSession session = ref.read(editorSessionProvider);
-    final ShotContent content = ref.read(editorProvider).currentContent;
+    final ShotContent content = ref
+        .read(editorProvider.notifier)
+        .contentToSave(shouldLeaveOutDrafts: session.analysisLink != null);
     try {
       await ref
           .read(shotLibraryProvider.notifier)

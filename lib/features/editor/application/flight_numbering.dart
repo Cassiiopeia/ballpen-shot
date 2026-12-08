@@ -1,6 +1,6 @@
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
-/// 타구 번호: 스크러버 눈금·동작 줄·알림이 같은 번호를 씀 (1부터, 표시 시각이 있는 타구만 시간순)
+/// 타구 번호: 타구 목록 시트·삭제 알림이 같은 번호를 씀 (1부터, 표시 시각이 있는 타구만 시간순)
 abstract final class FlightNumbering {
   /// 타구 번호(1부터), 표시 시각이 없는 빈 타구면 null
   static int? numberOf(List<BallFlight> flights, int flightIndex) {

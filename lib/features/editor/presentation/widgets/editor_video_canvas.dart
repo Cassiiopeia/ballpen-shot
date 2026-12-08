@@ -119,7 +119,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
   /// 뷰포트: 변환한 영상 층 > 안내·확대경 > 제스처 층 (영상 틀 밖은 잘라냄)
   Widget _buildViewport(bool isMirrored, bool isDebugModeEnabled) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(BsRadius.md),
+      borderRadius: BorderRadius.circular(BsRadius.sm),
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[

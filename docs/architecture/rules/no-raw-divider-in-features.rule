@@ -1,0 +1,4 @@
+description=화면 코드에서 구분선 직접 그리기 금지 (판 안 줄 구분은 BsCardGroup, 판 밖에는 선 없음)
+paths=lib/features/
+extensions=.dart
+pattern=\b(?:Divider|VerticalDivider)\(

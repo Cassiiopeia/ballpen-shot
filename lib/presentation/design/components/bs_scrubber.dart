@@ -53,7 +53,7 @@ class BsScrubber extends StatefulWidget {
   final int? selectedHintIndex;
   final ValueChanged<int>? onHintMarkerPressed;
   final String semanticLabel;
-  // 터치 영역 높이 (눈금자 아래처럼 좁게 쓸 때 줄임)
+  // 터치 영역 높이
   final double height;
 
   @override

@@ -143,6 +143,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
         progress: AnalysisProgress.notStarted,
+        draftShots: const <AutoTrackCandidate>[],
         isResumedAfterPause: true,
       ),
     );
@@ -216,11 +217,24 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     ];
   }
 
-  /// 영상 하나의 분석 실행: 진행률을 그 영상 상태에 반영 (현재 실행일 때만, 앞으로만)
+  /// 영상 하나의 분석 실행: 진행률(앞으로만)·초안 타구를 그 영상 상태에 반영 (현재 실행일 때만)
   AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
       isLowMemoryRetry: job.isLowMemoryRetry,
+      onDraftShot: (AutoTrackCandidate draftShot) {
+        if (identical(_currentRun, run)) {
+          _updateJob(
+            job.id,
+            (AnalysisJob current) => current.copyWith(
+              draftShots: <AutoTrackCandidate>[
+                ...current.draftShots,
+                draftShot,
+              ],
+            ),
+          );
+        }
+      },
       onProgressEstimate: (AutoTrackProgressEstimate estimate) {
         if (identical(_currentRun, run)) {
           _updateJob(
@@ -308,6 +322,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
         progress: AnalysisProgress.notStarted,
+        draftShots: const <AutoTrackCandidate>[],
         isResumedAfterPause: true,
       ),
     );

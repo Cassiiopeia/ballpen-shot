@@ -11,6 +11,8 @@ import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
+import 'editor_draft_shot_actions.dart';
+import 'editor_draft_shot_sync.dart';
 import 'editor_session.dart';
 import 'editor_state.dart';
 import 'editor_tail_drag.dart';
@@ -22,8 +24,8 @@ final editorProvider =
       EditorNotifier.new,
     );
 
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 스타일, 부가 요소, 탭 선택, 되돌리기
-class EditorNotifier extends Notifier<EditorState> {
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 분석 초안 타구, 스타일, 부가 요소, 탭 선택, 되돌리기
+class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
 
@@ -38,6 +40,12 @@ class EditorNotifier extends Notifier<EditorState> {
   final EditorTailDrag _tailDrag = EditorTailDrag();
 
   @override
+  late final EditorDraftShotSync draftShotSync = EditorDraftShotSync(
+    autoBaseline: autoBaseline,
+    undoHistory: _undoHistory,
+  );
+
+  @override
   EditorState build() {
     _undoHistory.clear();
     return _createInitialState(ref.watch(editorSessionProvider));
@@ -45,6 +53,7 @@ class EditorNotifier extends Notifier<EditorState> {
 
   /// 세션의 편집 내용으로 시작 (그 내용이 변경 여부 비교 기준, 타구는 아무것도 선택하지 않음)
   EditorState _createInitialState(EditorSession session) {
+    draftShotSync.clear();
     autoBaseline
       ..clear()
       ..remember(session.content.flights);
@@ -130,6 +139,7 @@ class EditorNotifier extends Notifier<EditorState> {
 
   /// 타구 여러 개를 한 번에 추가 (자동 감지 결과 적용): 되돌리기 기록 1회
   /// 점이 없는 기존 타구는 버리고, 전체를 임팩트 시각순으로 정렬 (shouldSelectAdded면 추가한 첫 타구를 선택)
+  @override
   void addFlights(
     List<BallFlight> addedFlights, {
     bool shouldSelectAdded = true,
@@ -137,16 +147,11 @@ class EditorNotifier extends Notifier<EditorState> {
     if (addedFlights.isEmpty) return;
     _recordUndoSnapshot();
     autoBaseline.remember(addedFlights);
-    final nextFlights =
-        [
-          for (final flight in state.flights)
-            if (flight.points.isNotEmpty) flight,
-          ...addedFlights,
-        ]..sort(
-          (first, second) => (first.markerTime ?? Duration.zero).compareTo(
-            second.markerTime ?? Duration.zero,
-          ),
-        );
+    final nextFlights = EditorDraftShotSync.sortByMarkerTime([
+      for (final flight in state.flights)
+        if (flight.points.isNotEmpty) flight,
+      ...addedFlights,
+    ]);
     state = state.copyWith(
       flights: nextFlights,
       selectedFlightIndex: () =>
@@ -172,6 +177,7 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 타구 선택 (null이면 선택 해제)
+  @override
   void selectFlight(int? flightIndex) {
     if (flightIndex != null &&
         (flightIndex < 0 || flightIndex >= state.flights.length)) {

@@ -1,0 +1,4 @@
+description=AnimatedSize 직접 사용 금지 (동작 줄이기에서 assert, BsAnimatedSize 사용)
+paths=lib/features/
+extensions=.dart
+pattern=\bAnimatedSize\(

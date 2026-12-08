@@ -6,7 +6,11 @@ abstract final class BsSpacing {
   static const double md = 12;
   static const double lg = 16;
   static const double xl = 24;
+  // 구역 사이 (앞 판 > 다음 구역 이름)
   static const double xxl = 32;
+  static const double huge = 40;
+  // 판 안쪽 여백. screenEdge 와 합친 36 이 화면의 두 번째 글 시작선
+  static const double cardInset = 20;
   // 화면 좌우 가장자리 여백 (아래 떠 있는 요소의 좌우·아래 여백도 같음)
   static const double screenEdge = 16;
   // 아래 떠 있는 요소끼리 쌓을 때 사이 (분석 줄 > 영상 고르기, 삭제 알림)
@@ -27,6 +31,20 @@ abstract final class BsSizes {
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
   static const double iconButton = 44;
+  // 상단 바 원형 버튼 지름
+  static const double circleButton = 48;
+  // 목록 줄 최소 높이: 이름만 / 설명 있음
+  static const double listRowMinHeight = 56;
+  static const double describedRowMinHeight = 68;
+  // 목록 줄 아이콘 한 변
+  static const double rowIcon = 24;
+  // 시트 손잡이 가로·세로
+  static const double sheetHandleWidth = 40;
+  static const double sheetHandleHeight = 4;
+  // 토글 가로·세로, 손잡이 둘레 여백
+  static const double switchWidth = 56;
+  static const double switchHeight = 32;
+  static const double switchThumbInset = 4;
   static const double swatch = 36;
   // 필름 줄 (#313): 썸네일 칸 하나의 가로·세로, 가운데 재생 위치 선 굵기
   static const double filmCellWidth = 24;
@@ -34,7 +52,7 @@ abstract final class BsSizes {
   static const double filmPlayheadWidth = 3;
   // 색상 탭: 견본 옆 그라데이션 칸 최소 폭 (모자라면 견본 아래 줄로)
   static const double gradientFieldMinWidth = 96;
-  // 프레임 이동 버튼 크기
+  // 단계 조절 버튼 크기
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
   // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)
@@ -43,7 +61,9 @@ abstract final class BsSizes {
   static const double presetCardWidth = 104;
   static const double presetCardHeight = 88;
   // 아래에서 올라오며 등장하는 거리
-  static const double riseInDistance = 6;
+  static const double riseInDistance = 8;
+  // 시트 내용이 튕기며 자리 잡는 거리
+  static const double sheetSettleDistance = 24;
   // 선택한 점 손잡이: 큰 고리 반지름, 고리 굵기, 가운데 점 반지름
   static const double selectedHandleRadius = 14;
   static const double selectedHandleStrokeWidth = 3;
@@ -57,7 +77,10 @@ abstract final class BsSizes {
   // 자동 스크롤 구간 맨 끝에서의 한 박자 이동 거리
   static const double dragAutoScrollMaximumStep = 16;
 
-  static const double pillButtonHeight = 48;
+  // 화면·시트의 주 행동 버튼 높이
+  static const double buttonHeight = 56;
+  // 줄 안 버튼 높이
+  static const double rowButtonHeight = 40;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
   static const double floatingBarHeight = 56;
   // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
@@ -68,8 +91,8 @@ abstract final class BsSizes {
   static const double analysisPanelMaxWidth = 300;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
-  // 작은 알약 버튼·거르기 칩 높이
-  static const double compactPillHeight = 36;
+  // 거르기·고르기 칩 높이
+  static const double chipHeight = 36;
   // 격자 칸 선택 표시 지름
   static const double selectionMark = 22;
   static const double selectionMarkStrokeWidth = 2;
@@ -102,6 +125,8 @@ abstract final class BsSizes {
   static const double queueListMaxHeight = 300;
   // 진행 표시 원 선 굵기
   static const double progressStrokeWidth = 2.5;
-  // 권한 시트 그림 한 변
-  static const double permissionIllustration = 112;
+  // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
+  static const double sheetIllustration = 144;
+  static const double emptyIllustration = 180;
+  static const double heroIllustration = 320;
 }

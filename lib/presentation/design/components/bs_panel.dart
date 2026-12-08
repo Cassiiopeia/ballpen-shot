@@ -4,13 +4,13 @@ import '../tokens/bs_radius.dart';
 import '../tokens/bs_surface_style.dart';
 import 'bs_surface.dart';
 
-/// 패널: BsSurface + 안쪽 여백
+/// 판: BsSurface + 안쪽 여백
 class BsPanel extends StatelessWidget {
   const BsPanel({
     super.key,
     required this.child,
     this.padding,
-    this.radius = BsRadius.lg,
+    this.radius = BsRadius.card,
     this.style = BsSurfaceStyle.panel,
   });
 

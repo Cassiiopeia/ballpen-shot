@@ -19,7 +19,7 @@ class DevTextBlock extends StatelessWidget {
     final String? text = this.text;
     final bool isEmpty = text == null || text.isEmpty;
     return BsPanel(
-      radius: BsRadius.md,
+      radius: BsRadius.inner,
       padding: const EdgeInsets.all(BsSpacing.md),
       child: SelectableText(
         isEmpty ? emptyText : text,

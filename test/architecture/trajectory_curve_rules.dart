@@ -27,8 +27,6 @@ const Set<String> _curveBuilderPaths = <String>{
   'lib/features/auto_track/application/observed_track_point_picker.dart',
   // 정적 미리보기용 고정 포물선
   'lib/features/trajectory/presentation/trajectory_painter.dart',
-  // 시작 화면 장식용 고정 곡선
-  'lib/features/home/presentation/widgets/home_trajectory_hero.dart',
 };
 
 /// 궤적 곡선 규칙 행

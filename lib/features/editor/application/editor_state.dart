@@ -62,7 +62,7 @@ class EditorState {
 
   final EditorTab selectedTab;
 
-  /// 선택 탭의 옵션 시트 열림 (닫혀 있으면 영상 위에 아무것도 겹치지 않음)
+  /// 선택 탭의 옵션 시트 열림 (열리면 그만큼 영상 영역이 줄어듦)
   final bool isOptionSheetOpen;
 
   /// 선택한 타구 안의 점 위치

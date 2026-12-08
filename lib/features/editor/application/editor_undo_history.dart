@@ -45,6 +45,18 @@ class EditorUndoHistory<Snapshot> {
     return _redoStack.removeLast();
   }
 
+  /// 편집이 아닌 변화(분석 초안 타구)를 쌓인 기록에도 반영
+  void rewrite(Snapshot Function(Snapshot snapshot) change) {
+    for (final List<Snapshot> stack in <List<Snapshot>>[
+      _undoStack,
+      _redoStack,
+    ]) {
+      for (int index = 0; index < stack.length; index++) {
+        stack[index] = change(stack[index]);
+      }
+    }
+  }
+
   void clear() {
     _undoStack.clear();
     _redoStack.clear();

@@ -48,6 +48,12 @@ abstract final class AutoTrackStatusLabels {
   }) =>
       '$pillLabel · ${isContinuedAfterClose ? continuesAfterCloseLabel : stopsOnCloseLabel}';
 
+  /// 초안 타구가 있는 접힌 알약 (#314): 찾는 중 "타구 1개 찾음 · 계속 찾는 중 41%", 다듬는 중 "타구 2개 · 다듬는 중 92%"
+  static String formatDraftPill(int draftCount, AnalysisProgress progress) =>
+      progress.stage == AutoTrackStage.buildingTrajectory
+      ? '타구 $draftCount개 · 다듬는 중 ${formatPercent(progress)}'
+      : '타구 $draftCount개 찾음 · 계속 찾는 중 ${formatPercent(progress)}';
+
   static String formatPercent(AnalysisProgress progress) =>
       PercentLabelFormatter.format(progress.fraction);
 

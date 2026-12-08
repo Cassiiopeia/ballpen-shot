@@ -368,8 +368,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄), 누르면 예약된 삭제 먼저 실행
   Widget _buildSettingsButton() {
     return BsIconButton(
-      icon: Icons.settings_rounded,
+      icon: Icons.settings_outlined,
       semanticLabel: _settingsLabel,
+      isOutlinedCircle: true,
       onPressed: () {
         _commitPendingDeletion();
         Navigator.of(context).push(

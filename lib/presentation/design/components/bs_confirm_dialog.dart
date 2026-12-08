@@ -1,11 +1,13 @@
+import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_motion.dart';
-import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
+import '../tokens/bs_surface_style.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_fade_scale_route.dart';
+import 'bs_headline.dart';
 import 'bs_panel.dart';
 import 'bs_pill_button.dart';
 
@@ -36,7 +38,7 @@ Future<bool> showBsConfirmDialog({
   return isConfirmed ?? false;
 }
 
-/// 확인 대화상자: 단색 패널 안 제목 + 선택 본문 + 위아래 버튼 둘 (취소 문구가 없으면 확인 하나)
+/// 확인 대화상자: 단색 판 안 제목 + 선택 본문 + 위아래 버튼 둘 (취소 문구가 없으면 확인 하나)
 /// 눈에 띄는 버튼은 하나: 위험 동작은 취소가 주 버튼, 확인은 붉은 글자만 / 아니면 확인이 주 버튼, 취소는 회색 글자
 class BsConfirmDialog extends StatelessWidget {
   const BsConfirmDialog({
@@ -67,34 +69,33 @@ class BsConfirmDialog extends StatelessWidget {
               namesRoute: true,
               explicitChildNodes: true,
               label: title,
-              child: BsPanel(
-                radius: BsRadius.dialog,
-                padding: const EdgeInsets.all(BsSpacing.xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: BsTypography.headline,
-                    ),
-                    if (message != null) ...<Widget>[
-                      const SizedBox(height: BsSpacing.sm),
-                      Text(
-                        message!,
-                        textAlign: TextAlign.center,
-                        style: BsTypography.body.copyWith(
-                          color: BsColors.textSecondary,
+              child: Material(
+                type: MaterialType.transparency,
+                child: BsPanel(
+                  style: const BsSurfaceStyle(fillColor: BsColors.sheet),
+                  padding: const EdgeInsets.all(BsSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      BsHeadline(title),
+                      if (message != null) ...<Widget>[
+                        const SizedBox(height: BsSpacing.sm),
+                        Text(
+                          message!,
+                          textAlign: TextAlign.center,
+                          style: BsTypography.body.copyWith(
+                            color: BsColors.textSecondary,
+                          ),
                         ),
+                      ],
+                      const SizedBox(height: BsSpacing.xl),
+                      _ConfirmDialogButtons(
+                        cancelLabel: cancelLabel,
+                        confirmLabel: confirmLabel,
+                        isDestructive: isDestructive,
                       ),
                     ],
-                    const SizedBox(height: BsSpacing.xl),
-                    _ConfirmDialogButtons(
-                      cancelLabel: cancelLabel,
-                      confirmLabel: confirmLabel,
-                      isDestructive: isDestructive,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_drag_selection.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -11,12 +12,12 @@ import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_grid.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_header.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_selection_action_bar.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_empty_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_floating_action_switcher.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 분석 줄·주 버튼
 /// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·영상 저장·삭제 (분석 줄 숨김)
@@ -248,13 +249,17 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     );
   }
 
-  /// 거른 결과가 없을 때 가운데 한 줄 (샷 자체가 없으면 시작 화면이 대신 보임)
+  /// 거른 결과가 없을 때 가운데 빈 상태 (샷 자체가 없으면 시작 화면이 대신 보임)
   Widget _buildEmptyFilterMessage() {
-    return Center(
-      key: const ValueKey<bool>(false),
-      child: Text(
-        _noFavoritesMessage,
-        style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+    return const Padding(
+      key: ValueKey<bool>(false),
+      // 아래 떠 있는 버튼을 뺀 영역의 가운데
+      padding: EdgeInsets.only(bottom: BsSizes.floatingBarHeight),
+      child: Center(
+        child: BsEmptyState(
+          illustration: BsIllustrationKind.favoritesEmpty,
+          title: _noFavoritesMessage,
+        ),
       ),
     );
   }
@@ -297,9 +302,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        AnimatedSize(
-          duration: BsMotion.resolve(context, BsMotion.normal),
-          curve: BsMotion.curve,
+        BsAnimatedSize(
           alignment: Alignment.bottomCenter,
           child: _isSelecting
               ? const SizedBox(width: double.infinity)

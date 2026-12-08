@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -77,19 +78,11 @@ class EditorOptionSheet extends ConsumerWidget {
     );
     return KeyedSubtree(
       key: const ValueKey<String>('optionSheet'),
-      // 동작 줄이기(시간 0)면 바로 바뀜 (AnimatedSize는 시간 0에서 배치 오류)
-      child: duration == Duration.zero
-          ? panels
-          : AnimatedSize(
-              duration: duration,
-              curve: BsMotion.curve,
-              alignment: Alignment.topCenter,
-              child: panels,
-            ),
+      child: BsAnimatedSize(alignment: Alignment.topCenter, child: panels),
     );
   }
 
-  /// 탭 전환 중 나가는 패널·들어오는 패널을 위 기준으로 겹침 (높이 차이는 AnimatedSize가 맞춤)
+  /// 탭 전환 중 나가는 패널·들어오는 패널을 위 기준으로 겹침 (높이 차이는 BsAnimatedSize가 맞춤)
   static Widget _layoutPanels(
     Widget? currentPanel,
     List<Widget> previousPanels,
