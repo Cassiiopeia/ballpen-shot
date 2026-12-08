@@ -17,7 +17,7 @@ abstract final class BsLabels {
   static const String sendFeedback = '의견 보내기';
   // 직전 편집 취소 (편집 화면 위 줄, 삭제 알림)
   static const String undo = '되돌리기';
-  // 저장한 영상 전달 방법 (저장 후 동작 선택지, 완료 화면 버튼)
+  // 저장한 영상 전달 방법 (저장 시트 옵션·완료 화면 버튼, 설정 권한 줄)
   static const String saveToGallery = '갤러리에 저장';
   static const String share = '공유하기';
   // 이 앱의 시스템 설정 화면으로 이동 (권한 시트, 설정 권한 묶음)

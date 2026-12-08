@@ -18,7 +18,7 @@ enum VideoExportDeliveryNotice {
   shareFailed,
 }
 
-/// 내보내기 상태: 단계, 진행률(0..1), 완료한 영상 경로, 실패 사유, 전달 알림
+/// 내보내기 상태: 단계, 진행률(0..1), 완료한 영상 경로, 실패 사유, 전달 알림, 갤러리 저장 여부
 @immutable
 class VideoExportState {
   const VideoExportState({
@@ -28,6 +28,7 @@ class VideoExportState {
     this.outputVideoPath,
     this.failureReason,
     this.deliveryNotice = VideoExportDeliveryNotice.none,
+    this.isSavedToGallery = false,
   });
 
   final VideoExportStatus status;
@@ -38,6 +39,8 @@ class VideoExportState {
   // failed일 때만
   final FailureReason? failureReason;
   final VideoExportDeliveryNotice deliveryNotice;
+  // 이 결과를 갤러리에 담은 적이 있음 (공유로 알림이 바뀌어도 유지, 중복 저장 방지)
+  final bool isSavedToGallery;
 
   bool get isRunning => status == VideoExportStatus.running;
 
@@ -48,6 +51,7 @@ class VideoExportState {
     outputVideoPath: outputVideoPath,
     failureReason: failureReason,
     deliveryNotice: deliveryNotice,
+    isSavedToGallery: isSavedToGallery,
   );
 
   VideoExportState withStage(VideoExportStage stage) => VideoExportState(
@@ -57,6 +61,7 @@ class VideoExportState {
     outputVideoPath: outputVideoPath,
     failureReason: failureReason,
     deliveryNotice: deliveryNotice,
+    isSavedToGallery: isSavedToGallery,
   );
 
   VideoExportState withDeliveryNotice(VideoExportDeliveryNotice notice) =>
@@ -67,5 +72,8 @@ class VideoExportState {
         outputVideoPath: outputVideoPath,
         failureReason: failureReason,
         deliveryNotice: notice,
+        isSavedToGallery:
+            isSavedToGallery ||
+            notice == VideoExportDeliveryNotice.savedToGallery,
       );
 }
