@@ -11,7 +11,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 분석 목록 한 줄: 그림 > 제목 + 상태 한 줄 > 동작 하나
-/// 대기·분석 중 = 분석 취소, 실패 = [다시 분석](사유는 상태 줄), 끝남 = 줄 전체가 편집 열기
+/// 대기·분석 중 = 분석 취소, 실패 = [다시 분석](사유는 상태 줄), 끝남 = 열기 화살표
+/// 줄 누름 = 편집 열기 (끝났거나 저장된 샷이 있는 줄)
 class AnalysisJobRow extends StatelessWidget {
   const AnalysisJobRow({
     super.key,
@@ -52,10 +53,13 @@ class AnalysisJobRow extends StatelessWidget {
         ],
       ),
     );
+    // 샷이 있으면 분석 중·대기·실패도 편집 가능 (편집 화면이 분석을 이어 보여 줌)
+    final bool canOpen =
+        job.status == AnalysisJobStatus.finished || job.shotId != null;
     return Row(
       children: <Widget>[
         Expanded(
-          child: job.status == AnalysisJobStatus.finished
+          child: canOpen
               ? BsPressable(
                   semanticLabel: '$title 편집',
                   onPressed: onOpenPressed,
