@@ -27,6 +27,7 @@ class HomePickVideoAction extends StatelessWidget {
   final bool isFloating;
 
   static const String _pickVideoLabel = '영상 고르기';
+  static const String _openingMessage = '영상 여는 중';
   static const String _openFailedMessage = '영상을 열 수 없어요. 다른 영상을 골라 주세요.';
 
   @override
@@ -70,7 +71,15 @@ class HomePickVideoAction extends StatelessWidget {
       child: AnimatedSwitcher(
         duration: BsMotion.fast,
         child: isOpeningVideo
-            ? const BsProgressSpinner()
+            ? const Row(
+                key: ValueKey<String>('openingVideo'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  BsProgressSpinner(),
+                  SizedBox(width: BsSpacing.sm),
+                  Text(_openingMessage, style: BsTypography.label),
+                ],
+              )
             : BsPillButton(
                 label: _pickVideoLabel,
                 icon: Icons.video_library_rounded,

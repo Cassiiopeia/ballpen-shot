@@ -34,6 +34,7 @@ class EditorContextRow extends ConsumerWidget {
 
   final EditorPlayback playback;
 
+  static const String _analyzingHint = '분석이 끝나면 선이 그려져요';
   static const String _noTrajectoryHint = '공이 맞는 장면에서 멈추고\n점을 찍어 궤적을 만들어요';
   static const String playingHint = '멈추면 점을 찍을 수 있어요';
   static const String _candidateHint = '이 장면에서 공이 출발한 것 같아요';
@@ -81,7 +82,10 @@ class EditorContextRow extends ConsumerWidget {
       EditorSituation.noTrajectory =>
         _canPickImpact(autoTrackState)
             ? EditorImpactPickRow(playback: playback, situation: situation)
-            : _buildNoTrajectoryRow(editorNotifier),
+            : _buildNoTrajectoryRow(
+                editorNotifier,
+                isAnalyzing: autoTrackState.status == AutoTrackStatus.analyzing,
+              ),
       EditorSituation.noFlightSelected => Align(
         alignment: Alignment.centerLeft,
         child: EditorFlightNavigator(playback: playback),
@@ -113,13 +117,20 @@ class EditorContextRow extends ConsumerWidget {
       autoTrackState.canAnalyze &&
       autoTrackState.status != AutoTrackStatus.analyzing;
 
-  /// 안내 문구 > 점 찍기 (재생 중에는 문구만)
-  Widget _buildNoTrajectoryRow(EditorNotifier editorNotifier) {
+  /// 안내 문구(분석 중에는 기다림 안내) > 점 찍기 (재생 중에는 문구만)
+  Widget _buildNoTrajectoryRow(
+    EditorNotifier editorNotifier, {
+    required bool isAnalyzing,
+  }) {
     return ValueListenableBuilder<bool>(
       valueListenable: playback.isPlaying,
       builder: (BuildContext context, bool isPlaying, _) {
         return _buildLine(<Widget>[
-          _buildHint(isPlaying ? playingHint : _noTrajectoryHint),
+          _buildHint(
+            isPlaying
+                ? playingHint
+                : (isAnalyzing ? _analyzingHint : _noTrajectoryHint),
+          ),
           if (!isPlaying)
             BsPillButton(
               label: addPointLabel,

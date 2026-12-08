@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_texts.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
@@ -84,7 +85,7 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
     );
   }
 
-  /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 한 줄
+  /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 그림과 한 줄
   Widget _buildVideoSection(Shot shot) {
     final ShotVideoInfo? savedVideoInfo = shot.videoInfo;
     if (savedVideoInfo != null) {
@@ -111,9 +112,18 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
             child: Center(child: BsProgressSpinner()),
           );
         }
-        return Text(
-          ShotVideoInfoTexts.readFailedMessage,
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+        return Column(
+          children: <Widget>[
+            const BsIllustration(
+              kind: BsIllustrationKind.taskFailed,
+              size: BsSizes.sheetIllustration,
+            ),
+            Text(
+              ShotVideoInfoTexts.readFailedMessage,
+              textAlign: TextAlign.center,
+              style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+            ),
+          ],
         );
       },
     );

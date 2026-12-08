@@ -1,33 +1,63 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 보낼 진단 정보 미리보기: 제목 + 실제로 첨부될 텍스트 전체
-class FeedbackDiagnosticsPreview extends StatelessWidget {
+/// 보낼 진단 정보: 접힌 줄 "함께 보내는 내용", 누르면 실제로 첨부될 텍스트 전체를 펼침
+class FeedbackDiagnosticsPreview extends StatefulWidget {
   const FeedbackDiagnosticsPreview({super.key, required this.previewText});
 
   final String previewText;
 
-  static const String _title = '함께 보내는 내용';
+  static const String title = '함께 보내는 내용';
+
+  @override
+  State<FeedbackDiagnosticsPreview> createState() =>
+      _FeedbackDiagnosticsPreviewState();
+}
+
+class _FeedbackDiagnosticsPreviewState
+    extends State<FeedbackDiagnosticsPreview> {
+  bool _isExpanded = false;
 
   @override
   Widget build(BuildContext context) {
-    return BsPanel(
-      padding: const EdgeInsets.all(BsSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Text(_title, style: BsTypography.label),
-          const SizedBox(height: BsSpacing.sm),
-          Text(
-            previewText,
-            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-          ),
-        ],
-      ),
+    return BsCardGroup(
+      // 접힌 동안 구분선이 남지 않게 줄과 본문을 한 칸으로
+      children: <Widget>[
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BsListRow(
+              title: FeedbackDiagnosticsPreview.title,
+              onPressed: () => setState(() => _isExpanded = !_isExpanded),
+              trailing: Icon(
+                _isExpanded
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                color: BsColors.textSecondary,
+              ),
+            ),
+            BsAnimatedSize(
+              child: _isExpanded
+                  ? Padding(
+                      padding: const EdgeInsets.all(BsSpacing.lg),
+                      child: Text(
+                        widget.previewText,
+                        style: BsTypography.caption.copyWith(
+                          color: BsColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

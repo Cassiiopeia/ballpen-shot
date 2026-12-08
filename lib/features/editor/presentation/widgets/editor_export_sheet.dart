@@ -116,7 +116,7 @@ class EditorExportSheet extends ConsumerWidget {
     );
   }
 
-  /// 옵션: 제목 + 예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 가운데 제목
+  /// 옵션: 제목 + 예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
   List<Widget> _buildHeader(WidgetRef ref, VideoExportState state) {
     final VideoExportStatus status = state.status;
     if (status == VideoExportStatus.idle) {
@@ -138,7 +138,9 @@ class EditorExportSheet extends ConsumerWidget {
       VideoExportStatus.completed => BsIllustrationKind.taskSucceeded,
       VideoExportStatus.failed ||
       VideoExportStatus.cancelled => BsIllustrationKind.taskFailed,
-      VideoExportStatus.idle || VideoExportStatus.running => null,
+      // 만드는 동안은 날아가는 공
+      VideoExportStatus.running => BsIllustrationKind.homeFlight,
+      VideoExportStatus.idle => null,
     };
     return <Widget>[
       if (illustration != null) ...<Widget>[
