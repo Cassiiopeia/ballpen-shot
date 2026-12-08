@@ -6,7 +6,6 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_state.da
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -14,8 +13,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 영상 위 상태 알림: 점 편집 중 '점 4 / 8 · 정점', 후보 장면이 있으면 '후보 2개' (재생 중에는 없음)
-/// 상태가 바뀌면 페이드 (우선순위: 점 편집 > 후보 장면)
+/// 영상 위 상태 알림: 후보 장면이 있으면 '후보 2개' (재생 중·점 편집 중에는 없음), 상태가 바뀌면 페이드
 class EditorStatusBadge extends ConsumerWidget {
   const EditorStatusBadge({super.key, required this.playback});
 
@@ -23,7 +21,11 @@ class EditorStatusBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final EditorState editorState = ref.watch(editorProvider);
+    final bool isEditingPoint = ref.watch(
+      editorProvider.select(
+        (EditorState state) => state.selectedPointIndex != null,
+      ),
+    );
     final int possibleCount = ref.watch(
       autoTrackProvider.select(
         (AutoTrackState state) => state.possibleShots.length,
@@ -32,7 +34,9 @@ class EditorStatusBadge extends ConsumerWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: playback.isPlaying,
       builder: (BuildContext context, bool isPlaying, _) {
-        final String? label = _toLabel(editorState, isPlaying, possibleCount);
+        final String? label = isPlaying || isEditingPoint || possibleCount == 0
+            ? null
+            : '후보 $possibleCount개';
         return IgnorePointer(
           child: AnimatedSwitcher(
             duration: BsMotion.resolve(context, BsMotion.slow),
@@ -57,21 +61,5 @@ class EditorStatusBadge extends ConsumerWidget {
       ),
       child: Text(label, maxLines: 1, style: BsTypography.label),
     );
-  }
-
-  /// 상태 > 알림 문구 (표시할 것이 없으면 null)
-  String? _toLabel(EditorState editorState, bool isPlaying, int possibleCount) {
-    if (isPlaying) return null;
-    final int? pointIndex = editorState.selectedPointIndex;
-    if (pointIndex != null && pointIndex < editorState.points.length) {
-      final String? role = PointNavigation.toRoleLabel(
-        editorState.points,
-        pointIndex,
-      );
-      final String position =
-          '점 ${pointIndex + 1} / ${editorState.points.length}';
-      return role == null ? position : '$position · $role';
-    }
-    return possibleCount > 0 ? '후보 $possibleCount개' : null;
   }
 }

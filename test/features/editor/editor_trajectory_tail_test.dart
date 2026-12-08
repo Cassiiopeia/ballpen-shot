@@ -75,6 +75,7 @@ void main() {
                     position: position,
                     isPlaying: isPlaying,
                     videoDuration: const Duration(seconds: 5),
+                    isPointDragging: ValueNotifier<bool>(false),
                   ),
                 ),
               ),

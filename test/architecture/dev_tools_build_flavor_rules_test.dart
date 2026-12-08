@@ -9,7 +9,7 @@ import 'architecture_test_support.dart';
 // 개발자 도구 코드(lib/features/dev_tools/)를 import 해도 되는 바깥 파일 (이유 포함)
 // 각 파일은 AppBuildFlavor.canUseDevTools 상수 판정 안에서만 참조해야 함 (스토어 빌드에서 코드가 빠지게)
 const Set<String> _devToolsImportAllowedPaths = <String>{
-  // MaterialApp.builder 에서 플로팅 버튼 덮개를 한 번 감쌈
+  // MaterialApp.builder 에서 가장자리 손잡이 덮개를 한 번 감쌈
   'lib/app/ballpen_shot_app.dart',
   // 저장소·분석 서비스에 상황 흉내 덮개를 씌우는 provider 교체 (앱 조립 지점)
   'lib/main.dart',

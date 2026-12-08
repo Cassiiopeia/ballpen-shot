@@ -5,12 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
-/// 개발자 도구 덮개: 끌어서 옮기는 플로팅 버튼 > 도구 시트
+/// 개발자 도구 덮개: 화면 좌우 가장자리에 붙는 작은 손잡이(끌어서 높이·쪽 바꿈) > 도구 시트
+/// 가장자리에만 두어 영상·영상 위 버튼을 가리지 않음 (#362)
 /// MaterialApp.builder 에서 한 번만 감쌈, 보이지 않는 조건이면 child 그대로 (isVisible 기본값은 빌드 판정)
 class DevToolsHost extends ConsumerStatefulWidget {
   const DevToolsHost({
@@ -32,12 +36,11 @@ class DevToolsHost extends ConsumerStatefulWidget {
 }
 
 class _DevToolsHostState extends ConsumerState<DevToolsHost> {
-  // 처음 위치: 왼쪽, 편집 화면 조작을 가리지 않는 위쪽 영상 영역 아래 (화면 높이 대비)
+  // 처음 높이: 화면 높이 대비
   static const double _initialTopFraction = 0.22;
-  // 켜진 흉내 표시 점 크기
-  static const double _activeDotSize = BsSpacing.sm;
 
-  Offset? _buttonOffset;
+  double? _buttonTop;
+  bool _isOnRightEdge = false;
   bool _isSheetOpen = false;
 
   Future<void> _openSheet() async {
@@ -52,20 +55,16 @@ class _DevToolsHostState extends ConsumerState<DevToolsHost> {
     if (mounted) setState(() => _isSheetOpen = false);
   }
 
-  /// 끌기: 안전 영역 안쪽 화면 안으로만
-  void _moveButton(Offset delta, Size screenSize, EdgeInsets safePadding) {
-    final Offset current = _buttonOffset ?? Offset.zero;
+  /// 끌기: 높이는 안전 영역 안, 좌우는 손가락이 있는 쪽 가장자리
+  void _moveButton(DragUpdateDetails details, MediaQueryData mediaQuery) {
     setState(() {
-      _buttonOffset = Offset(
-        (current.dx + delta.dx).clamp(
-          safePadding.left,
-          screenSize.width - safePadding.right - BsSizes.touchTarget,
-        ),
-        (current.dy + delta.dy).clamp(
-          safePadding.top,
-          screenSize.height - safePadding.bottom - BsSizes.touchTarget,
-        ),
+      _buttonTop = ((_buttonTop ?? 0) + details.delta.dy).clamp(
+        mediaQuery.padding.top,
+        mediaQuery.size.height -
+            mediaQuery.padding.bottom -
+            BsSizes.touchTarget,
       );
+      _isOnRightEdge = details.globalPosition.dx > mediaQuery.size.width / 2;
     });
   }
 
@@ -73,23 +72,19 @@ class _DevToolsHostState extends ConsumerState<DevToolsHost> {
   Widget build(BuildContext context) {
     if (!widget.isVisible) return widget.child;
     final MediaQueryData mediaQuery = MediaQuery.of(context);
-    final Offset buttonOffset = _buttonOffset ??= Offset(
-      mediaQuery.padding.left + BsSpacing.screenEdge,
-      mediaQuery.size.height * _initialTopFraction,
-    );
+    final double buttonTop = _buttonTop ??=
+        mediaQuery.size.height * _initialTopFraction;
     return Stack(
       children: <Widget>[
         widget.child,
         if (!_isSheetOpen)
           Positioned(
-            left: buttonOffset.dx,
-            top: buttonOffset.dy,
+            left: _isOnRightEdge ? null : 0,
+            right: _isOnRightEdge ? 0 : null,
+            top: buttonTop,
             child: GestureDetector(
-              onPanUpdate: (DragUpdateDetails details) => _moveButton(
-                details.delta,
-                mediaQuery.size,
-                mediaQuery.padding,
-              ),
+              onPanUpdate: (DragUpdateDetails details) =>
+                  _moveButton(details, mediaQuery),
               child: _buildButton(),
             ),
           ),
@@ -103,29 +98,35 @@ class _DevToolsHostState extends ConsumerState<DevToolsHost> {
         (DevSimulation simulation) => simulation.hasActiveSimulation,
       ),
     );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        BsIconButton(
-          icon: Icons.build_rounded,
-          semanticLabel: DevToolsHost.buttonSemanticLabel,
-          isSelected: hasActiveSimulation,
-          onPressed: _openSheet,
-        ),
-        if (hasActiveSimulation)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: Container(
-              width: _activeDotSize,
-              height: _activeDotSize,
-              decoration: const BoxDecoration(
-                color: BsColors.danger,
-                shape: BoxShape.circle,
+    final Alignment edge = _isOnRightEdge
+        ? Alignment.centerRight
+        : Alignment.centerLeft;
+    return BsPressable(
+      semanticLabel: DevToolsHost.buttonSemanticLabel,
+      isSelected: hasActiveSimulation,
+      onPressed: _openSheet,
+      child: SizedBox.square(
+        dimension: BsSizes.touchTarget,
+        child: Align(
+          alignment: edge,
+          child: BsPanel(
+            style: BsSurfaceStyle.videoOverlay,
+            radius: BsRadius.sm,
+            child: SizedBox(
+              width: BsSizes.edgeTabWidth,
+              height: BsSizes.touchTarget,
+              child: Icon(
+                Icons.build_rounded,
+                size: BsSizes.iconSmall,
+                // 상황 흉내가 켜져 있으면 빨강
+                color: hasActiveSimulation
+                    ? BsColors.danger
+                    : BsColors.textSecondary,
               ),
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }

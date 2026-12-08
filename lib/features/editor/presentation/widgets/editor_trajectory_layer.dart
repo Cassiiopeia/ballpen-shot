@@ -34,8 +34,11 @@ class EditorTrajectoryLayer extends ConsumerStatefulWidget {
     required this.position,
     required this.isPlaying,
     required this.videoDuration,
+    required this.isPointDragging,
   });
 
+  // 점 끄는 중: 착지 자리 원을 숨겨 손가락 밑을 비움
+  final ValueListenable<bool> isPointDragging;
   final ValueListenable<Duration> position;
   final ValueListenable<bool> isPlaying;
   final Duration videoDuration;
@@ -143,32 +146,50 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                       ? 1
                       : BsOpacity.dimmedFlight,
                   duration: BsMotion.resolve(context, BsMotion.fast),
-                  child: CustomPaint(
-                    painter: TrajectoryPainter(
-                      curve: flight.curve,
-                      cameraMotion: flight.cameraMotion,
-                      isLandingEnd: flight.isLandingEnd,
-                      visibleUntil: flight.visibleUntil,
-                      style: style,
-                      readPosition: () =>
-                          _stylePreview.drawTimeOf(flight, _drawClock.value),
-                      isFullPathVisible: isFullPathVisible,
-                      readIsPlaying: () =>
-                          widget.isPlaying.value ||
-                          _drawClock.isTailRunning ||
-                          _stylePreview.isRunning,
-                      repaint: Listenable.merge(<Listenable>[
-                        _drawClock,
-                        widget.isPlaying,
-                        _stylePreview,
-                      ]),
-                    ),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: widget.isPointDragging,
+                    builder: (BuildContext context, bool isDragging, _) =>
+                        _buildFlightPaint(
+                          flight,
+                          style,
+                          isFullPathVisible: isFullPathVisible,
+                          isLandingMarkerShown:
+                              flight.isLandingEnd && !isDragging,
+                        ),
                   ),
                 ),
             _buildNumberLayer(flights),
             _buildScorecardLayer(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFlightPaint(
+    BallFlight flight,
+    TrajectoryStyle style, {
+    required bool isFullPathVisible,
+    required bool isLandingMarkerShown,
+  }) {
+    return CustomPaint(
+      painter: TrajectoryPainter(
+        curve: flight.curve,
+        cameraMotion: flight.cameraMotion,
+        isLandingEnd: isLandingMarkerShown,
+        visibleUntil: flight.visibleUntil,
+        style: style,
+        readPosition: () => _stylePreview.drawTimeOf(flight, _drawClock.value),
+        isFullPathVisible: isFullPathVisible,
+        readIsPlaying: () =>
+            widget.isPlaying.value ||
+            _drawClock.isTailRunning ||
+            _stylePreview.isRunning,
+        repaint: Listenable.merge(<Listenable>[
+          _drawClock,
+          widget.isPlaying,
+          _stylePreview,
+        ]),
       ),
     );
   }
