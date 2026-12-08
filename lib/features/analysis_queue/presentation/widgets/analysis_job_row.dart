@@ -103,7 +103,6 @@ class AnalysisJobRow extends StatelessWidget {
         icon: Icons.refresh_rounded,
         isCompact: true,
         isDense: true,
-        isPrimary: true,
         onPressed: onRetryPressed,
       ),
       AnalysisJobStatus.finished => const SizedBox.square(

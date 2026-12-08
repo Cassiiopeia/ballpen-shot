@@ -62,9 +62,11 @@ class AnalysisQueueBar extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    // 진행 막대는 문구 줄 전체 폭
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       _buildTexts(title, detail),
-                      const SizedBox(height: BsSpacing.xs),
+                      const SizedBox(height: BsSpacing.sm),
                       // 진행 중: 묶음 전체 진행률(영상이 바뀌어도 앞으로만), 끝남: 가득(실패가 있으면 위험 색)
                       BsLinearProgress(
                         progress: summary.hasActiveJob

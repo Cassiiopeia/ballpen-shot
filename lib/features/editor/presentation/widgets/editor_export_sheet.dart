@@ -123,9 +123,9 @@ class EditorExportSheet extends ConsumerWidget {
       ];
     }
     final BsIllustrationKind? illustration = switch (status) {
-      VideoExportStatus.completed => BsIllustrationKind.exportSuccess,
+      VideoExportStatus.completed => BsIllustrationKind.taskSucceeded,
       VideoExportStatus.failed ||
-      VideoExportStatus.cancelled => BsIllustrationKind.exportFailure,
+      VideoExportStatus.cancelled => BsIllustrationKind.taskFailed,
       VideoExportStatus.idle || VideoExportStatus.running => null,
     };
     return <Widget>[
