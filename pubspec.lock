@@ -611,10 +611,9 @@ packages:
   pro_video_editor:
     dependency: "direct main"
     description:
-      name: pro_video_editor
-      sha256: e032a3e28a7dc06a170c252a2d88dee8a723a683d23322945e6a80ce0c64616d
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/pro_video_editor"
+      relative: true
+    source: path
     version: "2.2.4"
   pub_semver:
     dependency: transitive

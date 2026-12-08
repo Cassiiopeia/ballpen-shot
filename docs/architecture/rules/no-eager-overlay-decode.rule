@@ -1,0 +1,4 @@
+description=영상 저장 겹침 층을 미리 디코드해 층마다 들고 있기 금지 (층 수만큼 메모리가 늘어 저장 중 종료, #372. 그 시각의 층만 디코드)
+paths=third_party/pro_video_editor/android/src/,third_party/pro_video_editor/darwin/
+extensions=.kt,.swift
+pattern=createStaticBitmapOverlay\(|frames = \[CIImage\(cgImage:
