@@ -26,7 +26,7 @@ class MemoryBudgetTierSettings {
   final int flightPrefetchChunkCount;
   // 발밑 영역을 동시에 읽고 판정하는 구간 수 (구간당 원본 영역 프레임 약 100MB)
   final int concurrentFootRegionCount;
-  // 순차 디코더 한 번 호출 프레임 수: 분석 크기 회색, 원본 크기
+  // 순차 디코더 한 묶음 프레임 수: 분석 크기 회색, 원본 크기 (채널 호출은 응답 바이트 상한으로 더 나눔)
   final int sequentialScaledBatchFrames;
   final int sequentialSourceBatchFrames;
   // 순차 디코더 화소 캐시 상한 (bytes): 분석 크기 회색, 원본 크기

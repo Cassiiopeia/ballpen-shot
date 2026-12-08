@@ -123,6 +123,41 @@ List<Map<Object?, Object?>> installFakeSequentialNative({
   return calls;
 }
 
+/// 원본 크기 응답 대역: 영역 크기 화소를 프레임 번호 값으로 채움, 호출마다 (영역 left, 프레임 번호들, 응답 화소 바이트) 기록
+List<({int left, List<int> frames, int replyBytes})> installSizedNative() {
+  final List<({int left, List<int> frames, int replyBytes})> calls =
+      <({int left, List<int> frames, int replyBytes})>[];
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(_channel, (MethodCall call) async {
+        final Map<Object?, Object?> arguments =
+            call.arguments as Map<Object?, Object?>;
+        final Map<Object?, Object?> crop =
+            arguments['cropRegion']! as Map<Object?, Object?>;
+        final int frameBytes =
+            (crop['width']! as int) * (crop['height']! as int) * 3;
+        final List<int> frames = <int>[
+          for (final Object? time
+              in arguments['timestampsMicroseconds']! as List<Object?>)
+            (time! as int) * 30 ~/ 1000000,
+        ];
+        calls.add((
+          left: crop['left']! as int,
+          frames: frames,
+          replyBytes: frameBytes * frames.length,
+        ));
+        return <String, Object?>{
+          'width': arguments['outputWidth'],
+          'height': arguments['outputHeight'],
+          'isCropped': true,
+          'frames': <Uint8List>[
+            for (final int frame in frames)
+              Uint8List(frameBytes)..fillRange(0, frameBytes, frame),
+          ],
+        };
+      });
+  return calls;
+}
+
 /// 썸네일 경로 대역: 읽은 횟수만 세고 빈 프레임
 class CountingThumbnailSource implements SwingVideoFileSource {
   int grayReadCount = 0;
