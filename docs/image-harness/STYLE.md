@@ -18,6 +18,11 @@
 - Output: transparent background, subject centered, fills about 80% of the square, readable on pure black
 - One character per image. 캐릭터는 빈 상태·시트 머리·완료·실패 자리에만 쓰고 목록 줄과 버튼에는 쓰지 않는다
 
+## 앱 안 장면 (설정의 선 미리보기 `assets/illustrations/ball_course.webp`)
+- 캐릭터와 같은 말랑한 3D, 조명 동일. 불투명 16:9, 1024x576 WebP
+- 해 진 골프장: 남색(#0B1220) 빈 하늘, 낮은 지평선, 어두운 초록 언덕. 선이 그려지는 하늘에는 아무것도 두지 않는다
+- 골퍼 마스코트는 왼쪽 아래(폭 9~24%), 깃발은 오른쪽(폭 약 87%)
+
 ## Never
 - Text, letters, numbers, logos, watermarks, signatures, frames
 - Drawing with code (SVG, PIL, canvas). Images come from the image model only
