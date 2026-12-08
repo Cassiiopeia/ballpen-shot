@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import '../../library/domain/shot_content.dart';
+import '../../shot_overlay/domain/shot_overlay.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_curve.dart';
 import '../../trajectory/domain/trajectory_point.dart';
@@ -10,11 +11,11 @@ import '../../trajectory/domain/trajectory_style.dart';
 import 'trajectory_point_editing.dart';
 
 /// 편집 탭: 영상 아래 탭 줄 순서와 동일
-/// analysis 분석 방식·자동 분석, playback 속도·반전·전체 궤적·점 편집, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과 (영상 저장은 위 줄)
-enum EditorTab { analysis, playback, preset, color, effect }
+/// analysis 분석 방식·자동 분석, playback 속도·반전·전체 궤적·점 편집, preset 프리셋과 선(두께·꼬리·선 끝), color 색, effect 효과, record 기록(타깃·타석) (영상 저장은 위 줄)
+enum EditorTab { analysis, playback, preset, color, effect, record }
 
-/// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 선택 탭, 재생 옵션
-/// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일은 모든 타구가 공유
+/// 편집 화면 상태: 타구별 궤적과 선택한 타구, 스타일, 부가 요소(표식), 선택 탭, 재생 옵션
+/// 점 추가·이동·삭제는 선택한 타구에 적용, 스타일·부가 요소는 모든 타구가 공유
 @immutable
 class EditorState {
   EditorState({
@@ -22,6 +23,7 @@ class EditorState {
     this.selectedFlightIndex,
     this.style = TrajectoryStyle.fallback,
     this.selectedPresetId,
+    this.overlay = ShotOverlay.none,
     this.selectedTab = EditorTab.playback,
     this.isOptionSheetOpen = false,
     this.selectedPointIndex,
@@ -40,6 +42,7 @@ class EditorState {
              style: style,
              selectedPresetId: selectedPresetId,
              isMirrored: isMirrored,
+             overlay: overlay,
            );
 
   static final BallFlight _noFlight = BallFlight();
@@ -53,6 +56,9 @@ class EditorState {
 
   /// 스타일을 직접 바꾸면 null
   final String? selectedPresetId;
+
+  /// 영상 위 부가 요소 (표식 설정, 프리셋·기본 스타일과 별개)
+  final ShotOverlay overlay;
 
   final EditorTab selectedTab;
 
@@ -83,6 +89,18 @@ class EditorState {
         : null;
   }
 
+  /// 타깃 자리·거리를 고치는 타구: 선택한 타구, 없거나 착지 점이 없으면 착지 점 있는 첫 타구 (없으면 null)
+  int? get targetFlightIndex {
+    final int? flightIndex = selectedFlightIndex;
+    if (flightIndex != null && selectedFlight?.landingIndex != null) {
+      return flightIndex;
+    }
+    final int firstIndex = flights.indexWhere(
+      (BallFlight flight) => flight.landingIndex != null,
+    );
+    return firstIndex < 0 ? null : firstIndex;
+  }
+
   /// 선택한 타구의 점 (시간순, 타구가 없으면 빈 목록)
   List<TrajectoryPoint> get points => (selectedFlight ?? _noFlight).points;
 
@@ -107,9 +125,10 @@ class EditorState {
     style: style,
     selectedPresetId: selectedPresetId,
     isMirrored: isMirrored,
+    overlay: overlay,
   );
 
-  /// 편집 시작 이후 궤적·스타일·좌우 반전이 바뀌었는지
+  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소가 바뀌었는지
   bool get hasUnsavedChanges => !currentContent.hasSameEditAs(savedContent);
 
   static List<BallFlight> _withoutEmptyFlights(List<BallFlight> flights) =>
@@ -123,6 +142,7 @@ class EditorState {
     int? Function()? selectedFlightIndex,
     TrajectoryStyle? style,
     String? Function()? selectedPresetId,
+    ShotOverlay? overlay,
     EditorTab? selectedTab,
     bool? isOptionSheetOpen,
     int? Function()? selectedPointIndex,
@@ -143,6 +163,7 @@ class EditorState {
       selectedPresetId: selectedPresetId != null
           ? selectedPresetId()
           : this.selectedPresetId,
+      overlay: overlay ?? this.overlay,
       selectedTab: selectedTab ?? this.selectedTab,
       isOptionSheetOpen: isOptionSheetOpen ?? this.isOptionSheetOpen,
       selectedPointIndex: selectedPointIndex != null

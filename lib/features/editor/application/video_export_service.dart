@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_plan.dart'
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 
 /// 영상 내보내기: 계획 > 겹침 그림 파일 만들기 > 영상 합성 > 임시 그림 정리
 /// 진행률은 겹침 그림 만들기가 앞 20%, 합성이 나머지 80%
@@ -40,6 +41,9 @@ class VideoExportService {
         videoFramesPerSecond: request.videoFramesPerSecond,
         fadeOutDuration: _fadeOutDuration,
         playbackSpeedFactor: request.options.playbackSpeed.factor,
+        markerWindows: request.overlay.markers.hasVisibleMarker
+            ? ShotMarkerWindow.windowsOf(request.flights)
+            : const <ShotMarkerWindow>[],
       );
 
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException

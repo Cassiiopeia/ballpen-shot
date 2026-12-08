@@ -6,6 +6,10 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_draw_clock.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_style_preview.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_painter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -18,6 +22,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 /// 재생 시각과 재생 여부 변화는 위젯 재빌드 없이 다시 그리기만
 /// 영상 끝을 넘는 궤적은 끝 프레임에 멈춘 채 마저 그림 (TrajectoryDrawClock)
 /// 정지 중 꼬리·페이드 등 움직임 스타일을 바꾸면 한 번 다시 그려 보여 줌 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
+/// 궤적 아래에 표식(타석·타깃) 한 층: 영상 저장과 같은 ShotMarkerPainter, 같은 그리기 시계
 class EditorTrajectoryLayer extends ConsumerStatefulWidget {
   const EditorTrajectoryLayer({
     super.key,
@@ -123,6 +128,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
+            _buildMarkerLayer(flights),
             for (final (int flightIndex, BallFlight flight) in flights.indexed)
               if (flight.points.isNotEmpty)
                 AnimatedOpacity(
@@ -156,6 +162,27 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                 ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 표식 층: 궤적 아래 (선이 표식을 지나가도록), 꺼져 있으면 빈 칸
+  Widget _buildMarkerLayer(List<BallFlight> flights) {
+    final (ShotMarkerSettings markers, bool isMirrored) = ref.watch(
+      editorProvider.select(
+        (EditorState state) => (state.overlay.markers, state.isMirrored),
+      ),
+    );
+    if (!markers.hasVisibleMarker) return const SizedBox.shrink();
+    return CustomPaint(
+      painter: ShotMarkerPainter(
+        flights: flights,
+        markers: markers,
+        windows: ShotMarkerWindow.windowsOf(flights),
+        readPosition: () => _drawClock.value,
+        isMirrored: isMirrored,
+        distanceUnit: ref.watch(distanceUnitProvider),
+        repaint: _drawClock,
       ),
     );
   }

@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_request.da
 import 'package:ballpen_shot/features/editor/presentation/export/trajectory_overlay_rasterizer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
 
 /// 샷 영상 저장 시트 열기 (편집 화면·보관함 공통): 옵션 시트 > 저장 > 그 시점의 편집 내용·옵션으로 내보내기 시작
 /// readContent는 저장을 누를 때 읽음 (편집 화면은 지금 편집 중인 내용, 보관함은 저장된 내용)
@@ -58,11 +59,14 @@ void _startExport(
             style: content.style,
             options: options,
             isMirrored: content.isMirrored,
+            overlay: content.overlay,
           ),
           TrajectoryOverlayRasterizer(
             flights: content.flights,
             style: content.style,
             isFullPathVisible: options.isFullPathVisible,
+            markers: content.overlay.markers,
+            distanceUnit: ref.read(distanceUnitProvider),
           ),
         ),
   );
