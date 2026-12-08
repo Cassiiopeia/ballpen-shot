@@ -7,7 +7,6 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
-import 'package:ballpen_shot/features/home/application/beta_open_notice_service.dart';
 import 'package:ballpen_shot/features/home/application/shared_video_batch.dart';
 import 'package:ballpen_shot/features/home/application/shared_video_delivery.dart';
 import 'package:ballpen_shot/features/home/application/shared_video_inbox.dart';
@@ -129,9 +128,8 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
     unawaited(widget.onOpenRequested(batch.videoPaths));
   }
 
-  /// 켠 직후: 베타 공지가 닫히고 보관함을 읽은 뒤 (읽기 전에는 샷을 만들 수 없음)
+  /// 켠 직후: 보관함을 읽은 뒤 (읽기 전에는 샷을 만들 수 없음)
   Future<void> _waitUntilReady() async {
-    await ref.read(betaOpenNoticeServiceProvider).waitUntilClosed();
     if (!mounted || !ref.read(isShotLibrarySupportedProvider)) return;
     try {
       await ref.read(shotLibraryProvider.future);
