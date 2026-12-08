@@ -29,6 +29,8 @@ abstract final class FlightGapBridgeStage {
   // 후보 하나 시간 상한 (실측: iPhone 15 Pro 2~3초, SM-F766N 뒤 화면 약 16초)
   static const Duration candidateTimeLimit = Duration(seconds: 30);
   static const String _stageName = 'flightGapBridge';
+  // 진행률 중 이 단계의 구간 끝 (시작은 카메라 움직임 끝)
+  static const double progressEnd = 0.97;
 
   static Future<AutoTrackResult> apply({
     required AutoTrackResult trackedResult,
@@ -37,23 +39,40 @@ abstract final class FlightGapBridgeStage {
     required AutoTrackRun run,
     required Duration chunkTimeout,
   }) async {
+    final int candidateCount =
+        trackedResult.confirmedShots.length +
+        trackedResult.possibleShots.length;
+    int doneCount = 0;
     Future<List<AutoTrackCandidate>> applyAll(
       List<AutoTrackCandidate> candidates,
-    ) async => <AutoTrackCandidate>[
-      for (final AutoTrackCandidate candidate in candidates)
-        candidate.points.isEmpty
-            ? candidate
-            : await run.timeStage(
-                _stageName,
-                () => _applyOneOrKeep(
-                  candidate,
-                  frameSource,
-                  videoInfo,
-                  run,
-                  chunkTimeout,
+    ) async {
+      final List<AutoTrackCandidate> applied = <AutoTrackCandidate>[];
+      for (final AutoTrackCandidate candidate in candidates) {
+        applied.add(
+          candidate.points.isEmpty
+              ? candidate
+              : await run.timeStage(
+                  _stageName,
+                  () => _applyOneOrKeep(
+                    candidate,
+                    frameSource,
+                    videoInfo,
+                    run,
+                    chunkTimeout,
+                  ),
                 ),
-              ),
-    ];
+        );
+        run.report(
+          AutoTrackStage.buildingTrajectory,
+          CameraMotionStage.progressEnd +
+              (progressEnd - CameraMotionStage.progressEnd) *
+                  ++doneCount /
+                  candidateCount,
+        );
+      }
+      return applied;
+    }
+
     return AutoTrackResult(
       confirmedShots: await applyAll(trackedResult.confirmedShots),
       possibleShots: await applyAll(trackedResult.possibleShots),

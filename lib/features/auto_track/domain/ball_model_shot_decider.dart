@@ -61,6 +61,23 @@ abstract final class BallModelShotDecider {
     return verdicts;
   }
 
+  /// 소리 점수 높은 창부터 모으는 중에 판정이 끝난 확정 사건 (#314, 비행 추적 전 사건만)
+  /// 판정은 순위가 더 높은 사건에만 좌우됨 > 남은 창보다 소리 점수가 높으면 확정이 바뀌지 않음
+  /// highestRemainingSoundScore: 남은 창의 최고 소리 점수 (null = 남은 창 없음), 같은 점수는 정지 점수로 순위가 갈려 제외
+  static Set<BallModelEvent> findSettledConfirmed(
+    List<BallModelEvent> events, {
+    required double? highestRemainingSoundScore,
+  }) {
+    final Map<BallModelEvent, BallModelVerdict> verdicts = decide(events);
+    return <BallModelEvent>{
+      for (final BallModelEvent event in events)
+        if (verdicts[event] == BallModelVerdict.confirmed &&
+            (highestRemainingSoundScore == null ||
+                event.soundScore > highestRemainingSoundScore))
+          event,
+    };
+  }
+
   /// 큰 순: 소리 있음 > 비행 있음 > 소리 점수 > 정지 점수
   static int _compareRank(BallModelEvent first, BallModelEvent second) {
     if (first.hasSound != second.hasSound) return first.hasSound ? -1 : 1;
@@ -69,10 +86,12 @@ abstract final class BallModelShotDecider {
     return bySound != 0 ? bySound : second.restScore.compareTo(first.restScore);
   }
 
-  static bool _isApartFromAll(BallModelEvent event, List<BallModelEvent> kept) =>
-      kept.every(
-        (BallModelEvent other) =>
-            (event.departureFrame - other.departureFrame).abs() >
-            BallModelSettings.sameSwingFrames,
-      );
+  static bool _isApartFromAll(
+    BallModelEvent event,
+    List<BallModelEvent> kept,
+  ) => kept.every(
+    (BallModelEvent other) =>
+        (event.departureFrame - other.departureFrame).abs() >
+        BallModelSettings.sameSwingFrames,
+  );
 }

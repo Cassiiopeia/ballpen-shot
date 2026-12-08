@@ -121,6 +121,34 @@ TestRows ballModelDecisionRows() {
       expect(verdicts[flightNearConfirmed], BallModelVerdict.rejected);
       expect(verdicts[shortFlight], BallModelVerdict.rejected);
     },
+    '점수순 처리 중 정해진 확정은 전체 판정의 확정과 같고, 같은 점수가 남았으면 정하지 않음 (#314)': () {
+      // 소리 점수 높은 순: 같은 스윙 2개, 같은 점수 2개(정지 점수로 순위가 갈림)
+      final List<BallModelEvent> ordered = <BallModelEvent>[
+        _event(100, 0.99, 0),
+        _event(108, 0.95, 0),
+        _event(400, 0.8, 0),
+        _event(405, 0.8, 0),
+        _event(900, 0.6, 0),
+      ];
+      final Map<BallModelEvent, BallModelVerdict> verdicts =
+          BallModelShotDecider.decide(ordered);
+      final Set<BallModelEvent> settled = <BallModelEvent>{};
+      for (int count = 1; count <= ordered.length; count++) {
+        settled.addAll(
+          BallModelShotDecider.findSettledConfirmed(
+            ordered.sublist(0, count),
+            highestRemainingSoundScore: count < ordered.length
+                ? ordered[count].soundScore
+                : null,
+          ),
+        );
+        if (count == 3) expect(settled, <BallModelEvent>{ordered.first});
+      }
+      expect(settled, <BallModelEvent>{
+        for (final BallModelEvent event in ordered)
+          if (verdicts[event] == BallModelVerdict.confirmed) event,
+      });
+    },
     '구간·잔존 (sweep.tile_starts, sweep_eval.merge, is_rest_ball_remaining 원본 값)':
         () {
           expect(RestBallPersistence.sweepTileStarts(300), <int>[

@@ -20,6 +20,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 편집 화면 분석 표시: 영상 왼쪽 위 작은 알약(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 아래로 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
+/// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
 /// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채 나타남), 영상 가운데는 가리지 않음
 /// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
@@ -213,13 +214,19 @@ class _EditorAnalysisIndicatorState
     return BsActivityRing(progress: state.progress.fraction);
   }
 
-  /// 실패는 그대로, 대기·분석 중은 닫기 동작을 붙임
+  /// 실패는 그대로, 초안 타구가 있으면 찾은 수, 그 외 대기·분석 중은 닫기 동작을 붙임
   static String _toPillLabel(
     AutoTrackState state, {
     required bool isContinuedAfterClose,
   }) {
     if (state.status == AutoTrackStatus.failed) {
       return AutoTrackStatusLabels.failedPillLabel;
+    }
+    if (state.draftShots.isNotEmpty && state.waitingAheadCount == null) {
+      return AutoTrackStatusLabels.formatDraftPill(
+        state.draftShots.length,
+        state.progress,
+      );
     }
     return AutoTrackStatusLabels.withCloseBehavior(
       state.waitingAheadCount != null

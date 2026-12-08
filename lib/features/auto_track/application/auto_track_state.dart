@@ -17,7 +17,7 @@ enum AutoTrackNotice {
   notFound,
 }
 
-/// 자동 감지 화면 상태: 단계, 진행률, 확인된 타구, 후보, 알림
+/// 자동 감지 화면 상태: 단계, 진행률, 초안 타구, 확인된 타구, 후보, 알림
 @immutable
 class AutoTrackState {
   const AutoTrackState({
@@ -26,6 +26,7 @@ class AutoTrackState {
     this.waitingAheadCount,
     this.remainingJobCount = 0,
     this.failureReason,
+    this.draftShots = const <AutoTrackCandidate>[],
     this.confirmedShots = const <AutoTrackCandidate>[],
     this.possibleShots = const <AutoTrackCandidate>[],
     this.selectedPossibleIndex,
@@ -45,6 +46,8 @@ class AutoTrackState {
   final int remainingJobCount;
   // failed일 때만
   final FailureReason? failureReason;
+  // 분석 중에 먼저 나온 확정 타구 (#314, analyzing일 때만 뜻이 있음)
+  final List<AutoTrackCandidate> draftShots;
   // 적용을 기다리는 확인된 타구 (awaitingApply일 때만)
   final List<AutoTrackCandidate> confirmedShots;
   // 스크러버에 표시해 두는 후보 (시간순)
@@ -84,6 +87,7 @@ class AutoTrackState {
     int? Function()? waitingAheadCount,
     int? remainingJobCount,
     FailureReason? Function()? failureReason,
+    List<AutoTrackCandidate>? draftShots,
     List<AutoTrackCandidate>? confirmedShots,
     List<AutoTrackCandidate>? possibleShots,
     int? Function()? selectedPossibleIndex,
@@ -103,6 +107,7 @@ class AutoTrackState {
       failureReason: failureReason != null
           ? failureReason()
           : this.failureReason,
+      draftShots: draftShots ?? this.draftShots,
       confirmedShots: confirmedShots ?? this.confirmedShots,
       possibleShots: possibleShots ?? this.possibleShots,
       selectedPossibleIndex: selectedPossibleIndex != null
