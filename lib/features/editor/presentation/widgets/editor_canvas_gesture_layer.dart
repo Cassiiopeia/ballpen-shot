@@ -8,10 +8,8 @@ import 'package:ballpen_shot/features/editor/application/canvas_empty_space_acti
 import 'package:ballpen_shot/features/editor/application/canvas_gesture_mode.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
-import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
-import 'package:ballpen_shot/features/editor/application/editor_removal_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/application/frame_swipe_scrubber.dart';
@@ -30,7 +28,7 @@ typedef EmptyVideoTapHandler =
 
 /// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기·재생과 정지), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동), 확대 안 한 빈 곳 좌우 밀기(프레임 넘기기)
 /// 착지 손잡이는 영상 밖에 있어도 뷰포트 안 자리에서 잡힘 (#312)
-/// 길게 누르기: 선 위 > 타구 선택, 손잡이 위 > 점 삭제, 빈 곳 > 선택한 타구에 점 추가
+/// 길게 누르기: 손잡이 위 > 점 선택 + 확대경, 이어서 끌기 (삭제는 타구 줄 점 삭제 버튼만), 선 위 > 타구 선택, 빈 곳 > 선택한 타구에 점 추가
 /// 점 끌기는 손을 모두 떼거나 취소되거나 앱이 비활성이 되면 끝 (확대경이 남지 않게, #362)
 /// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
 class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
@@ -64,12 +62,18 @@ class _EditorCanvasGestureLayerState
   static const double _handleHitRadius = BsSizes.touchTarget / 2;
   // 선 판정 반경: 손가락 반경 (화면 거리, 확대해도 일정)
   static const double _flightHitRadius = 24;
+  // 길게 누른 채 이 거리 안의 흔들림은 옮기지 않음
+  static const double _holdJitterPixels = 4;
 
   Size _viewportSize = Size.zero;
   int _activePointerCount = 0;
   // 첫 손가락이 닿은 순간의 손잡이 (없으면 null)
   int? _pressedPointIndex;
   int? _draggingPointIndex;
+  // 끌기 시작 상태(되돌리기 기록)를 남겼는지: 처음 옮길 때 한 번
+  bool _hasRecordedPointDrag = false;
+  // 길게 누르고 아직 옮기지 않은 손잡이
+  int? _heldPointIndex;
   // 닿은 위치에서 손잡이 중심까지 (드래그 시작 시 점이 튀지 않게 유지)
   Offset _grabOffset = Offset.zero;
   CanvasGestureMode _gestureMode = CanvasGestureMode.none;
@@ -91,7 +95,7 @@ class _EditorCanvasGestureLayerState
       !widget.playback.isPlaying.value &&
       ref.read(editorProvider).isTrajectoryVisible;
 
-  // 기록 탭 타깃 손잡이: 끌기만 (탭·길게 누르기로 점 선택·삭제 안 함)
+  // 기록 탭 타깃 손잡이: 끌기만 (점 선택 없음)
   bool get _isTargetEditing =>
       EditorTargetEditing.isActive(ref.read(editorProvider));
 
@@ -149,7 +153,11 @@ class _EditorCanvasGestureLayerState
   void _onPointerDown(PointerDownEvent event) {
     _activePointerCount++;
     if (_activePointerCount == 1) _hasUsedMultiplePointers = false;
-    if (_activePointerCount > 1) _hasUsedMultiplePointers = true;
+    if (_activePointerCount > 1) {
+      _hasUsedMultiplePointers = true;
+      // 길게 눌러 끄는 중에는 두 번째 손가락이 끌기를 끝내지 않아 여기서 끝냄
+      _finishPointDrag();
+    }
     _pressedPointIndex = _activePointerCount == 1
         ? _findPointIndexAt(event.localPosition)
         : null;
@@ -163,6 +171,45 @@ class _EditorCanvasGestureLayerState
   void _onPointerReleased(PointerEvent event) {
     _activePointerCount = math.max(0, _activePointerCount - 1);
     if (_activePointerCount == 0) _finishPointDrag();
+  }
+
+  /// 점 끌기 시작 (바로 끌기·길게 누르기 공통): 점 선택 > 끌기 표시·확대경
+  void _startPointDrag(int pointIndex, Offset viewportPosition) {
+    _gestureMode = CanvasGestureMode.movePoint;
+    _draggingPointIndex = pointIndex;
+    _hasRecordedPointDrag = false;
+    if (!_isTargetEditing) _editorNotifier.selectPoint(pointIndex);
+    widget.isPointDragging.value = true;
+    widget.dragFocalPoint.value = viewportPosition + _grabOffset;
+  }
+
+  /// 끄는 점을 손가락 위치로 (처음 옮길 때 되돌리기 기록)
+  void _dragPointTo(Offset viewportPosition) {
+    final Offset draggedPosition = viewportPosition + _grabOffset;
+    widget.dragFocalPoint.value = draggedPosition;
+    if (!_hasRecordedPointDrag) {
+      _hasRecordedPointDrag = true;
+      if (_isTargetEditing) {
+        _editorNotifier.recordUndoPoint();
+      } else {
+        _editorNotifier.beginPointDrag(_draggingPointIndex!);
+      }
+    }
+    if (_isTargetEditing) {
+      EditorTargetEditing.moveTarget(
+        _editorNotifier,
+        ref.read(editorProvider),
+        _viewTransform.toNormalizedPosition(draggedPosition),
+        displayTime: _displayTime,
+      );
+      return;
+    }
+    _editorNotifier.movePoint(
+      _draggingPointIndex!,
+      _viewTransform.toNormalizedPosition(draggedPosition),
+      displayTime: _displayTime,
+      latestLandingTime: widget.playback.videoDuration,
+    );
   }
 
   /// 점 끌기 끝 (끄는 중이 아니면 아무 일 없음): 확대경·끌기 표시 해제 > 꼬리 끌기 상태 정리
@@ -240,18 +287,14 @@ class _EditorCanvasGestureLayerState
     }
   }
 
-  /// 손잡이 길게 누르기: 점 삭제(되돌리기 알림) / 선 길게 누르기: 타구 선택 + 햅틱 / 빈 곳 길게 누르기: 점 추가
+  /// 손잡이 길게 누르기: 끌기 시작 + 햅틱 / 선 길게 누르기: 타구 선택 + 햅틱 / 빈 곳 길게 누르기: 점 추가
   void _onLongPressStart(LongPressStartDetails details) {
     if (!_canEditPoints) return;
-    final int? pressedPointIndex = _findPointIndexAt(details.localPosition);
-    if (pressedPointIndex != null && _isTargetEditing) return;
+    final int? pressedPointIndex = _pressedPointIndex;
     if (pressedPointIndex != null) {
-      removePointWithNotice(
-        editorNotifier: _editorNotifier,
-        noticeNotifier: ref.read(editorNoticeProvider.notifier),
-        pointIndex: pressedPointIndex,
-      );
-      HapticFeedback.mediumImpact();
+      _heldPointIndex = pressedPointIndex;
+      _startPointDrag(pressedPointIndex, details.localPosition);
+      HapticFeedback.selectionClick();
       return;
     }
     final int? pressedFlightIndex = _findFlightIndexAt(details.localPosition);
@@ -265,6 +308,26 @@ class _EditorCanvasGestureLayerState
         CanvasEmptySpaceAction.addPoint) {
       _addPointAt(details.localPosition);
       HapticFeedback.selectionClick();
+    }
+  }
+
+  void _onLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
+    if (_gestureMode != CanvasGestureMode.movePoint) return;
+    if (_heldPointIndex != null &&
+        details.offsetFromOrigin.distance < _holdJitterPixels) {
+      return;
+    }
+    _heldPointIndex = null;
+    _dragPointTo(details.localPosition);
+  }
+
+  /// 옮기지 않고 뗌: 탭과 같이 그 점의 시각으로 이동
+  void _onLongPressEnd(LongPressEndDetails details) {
+    final int? heldPointIndex = _heldPointIndex;
+    _heldPointIndex = null;
+    if (heldPointIndex == null || _isTargetEditing) return;
+    if (heldPointIndex < _points.length) {
+      widget.playback.seekTo(_points[heldPointIndex].time);
     }
   }
 
@@ -295,14 +358,7 @@ class _EditorCanvasGestureLayerState
     _previousGestureScale = 1;
     if (_gestureMode == CanvasGestureMode.scrubFrames) _frameScrubber.start();
     if (_gestureMode != CanvasGestureMode.movePoint) return;
-    _draggingPointIndex = pressedPointIndex;
-    if (_isTargetEditing) {
-      _editorNotifier.recordUndoPoint();
-    } else {
-      _editorNotifier.beginPointDrag(pressedPointIndex!);
-    }
-    widget.isPointDragging.value = true;
-    widget.dragFocalPoint.value = details.localFocalPoint + _grabOffset;
+    _startPointDrag(pressedPointIndex!, details.localFocalPoint);
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
@@ -312,23 +368,7 @@ class _EditorCanvasGestureLayerState
       case CanvasGestureMode.scrubFrames:
         _frameScrubber.dragBy(details.focalPointDelta.dx);
       case CanvasGestureMode.movePoint:
-        final Offset draggedPosition = details.localFocalPoint + _grabOffset;
-        widget.dragFocalPoint.value = draggedPosition;
-        if (_isTargetEditing) {
-          EditorTargetEditing.moveTarget(
-            _editorNotifier,
-            ref.read(editorProvider),
-            _viewTransform.toNormalizedPosition(draggedPosition),
-            displayTime: _displayTime,
-          );
-          return;
-        }
-        _editorNotifier.movePoint(
-          _draggingPointIndex!,
-          _viewTransform.toNormalizedPosition(draggedPosition),
-          displayTime: _displayTime,
-          latestLandingTime: widget.playback.videoDuration,
-        );
+        _dragPointTo(details.localFocalPoint);
       case CanvasGestureMode.transformCanvas:
         widget.canvasZoom.value = widget.canvasZoom.value.transformedBy(
           focalPoint: details.localFocalPoint,
@@ -362,6 +402,8 @@ class _EditorCanvasGestureLayerState
             behavior: HitTestBehavior.opaque,
             onTapUp: _onTapUp,
             onLongPressStart: _onLongPressStart,
+            onLongPressMoveUpdate: _onLongPressMoveUpdate,
+            onLongPressEnd: _onLongPressEnd,
             onScaleStart: _onScaleStart,
             onScaleUpdate: _onScaleUpdate,
             onScaleEnd: _onScaleEnd,

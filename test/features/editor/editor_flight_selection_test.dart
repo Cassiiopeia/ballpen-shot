@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -288,6 +289,50 @@ void main() {
         );
         await interrupted.up();
         await tester.pumpAndSettle();
+      },
+      '점 길게 누르기 (#362): 지우지 않고 선택 + 확대경, 이어서 끌기, 옮기지 않으면 되돌리기 기록 없음': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        await _pumpTwoFlights(tester);
+        await _tapFirstFlight(tester);
+        final List<TrajectoryPoint> before = readEditorState(tester).points;
+        final Offset firstPoint = findViewportPosition(
+          tester,
+          before.first.position,
+        );
+        Future<TestGesture> holdFirstPoint() async {
+          final TestGesture gesture = await tester.startGesture(firstPoint);
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 100),
+          );
+          await tester.pumpAndSettle();
+          expect(readEditorState(tester).selectedPointIndex, 0);
+          expect(_isLoupeShown(tester), isTrue);
+          return gesture;
+        }
+
+        final TestGesture stillHold = await holdFirstPoint();
+        await stillHold.up();
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).points, before);
+        expect(_isLoupeShown(tester), isFalse);
+
+        // 바로 끌기 판정 거리보다 짧게 옮겨도 따라옴
+        final TestGesture holdAndDrag = await holdFirstPoint();
+        await holdAndDrag.moveBy(const Offset(0, -12));
+        await tester.pump();
+        await holdAndDrag.up();
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).points, hasLength(before.length));
+        expect(
+          readEditorState(tester).points.first.position.dy,
+          lessThan(before.first.position.dy),
+        );
+        expect(_isLoupeShown(tester), isFalse);
+
+        readEditorContainer(tester).read(editorProvider.notifier).undo();
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).flights.first.points, before);
       },
       '확대 상태에서도 선 판정은 화면 거리 24 기준': () async {
         // 이전 행의 화면·상태를 버림
