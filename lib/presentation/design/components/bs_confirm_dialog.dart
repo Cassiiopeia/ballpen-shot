@@ -7,6 +7,7 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_fade_scale_route.dart';
+import 'bs_headline.dart';
 import 'bs_panel.dart';
 import 'bs_pill_button.dart';
 
@@ -76,11 +77,7 @@ class BsConfirmDialog extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: BsTypography.headline,
-                      ),
+                      BsHeadline(title),
                       if (message != null) ...<Widget>[
                         const SizedBox(height: BsSpacing.sm),
                         Text(

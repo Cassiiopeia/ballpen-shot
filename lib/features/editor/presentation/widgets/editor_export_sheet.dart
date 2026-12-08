@@ -3,15 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
-import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -41,7 +43,7 @@ Future<void> showEditorExportSheet(
   await notifier.reset();
 }
 
-/// 영상 저장 시트 내용: 옵션(요약 줄 + 저장) / 만드는 중(단계·진행률·취소) / 완료(보관함 저장·공유) / 실패·취소(다시 시도)
+/// 영상 저장 시트 내용: 옵션(예상 크기 + 저장) / 만드는 중(단계·진행률·취소) / 완료(보관함 저장·공유) / 실패·취소(다시 시도)
 class EditorExportSheet extends ConsumerWidget {
   const EditorExportSheet({
     super.key,
@@ -95,16 +97,50 @@ class EditorExportSheet extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            _titleOf(state.status),
-            textAlign: TextAlign.center,
-            style: BsTypography.headline,
-          ),
+          ..._buildHeader(ref, state.status),
           const SizedBox(height: BsSpacing.lg),
           ..._buildBody(context, ref, state),
         ],
       ),
     );
+  }
+
+  /// 옵션: 제목 + 예상 크기 / 결과: 마스코트 + 가운데 제목 / 만드는 중: 가운데 제목
+  List<Widget> _buildHeader(WidgetRef ref, VideoExportStatus status) {
+    if (status == VideoExportStatus.idle) {
+      return <Widget>[
+        BsSheetTitle(
+          optionsTitle,
+          trailing: Text(
+            EditorExportTexts.describeEstimatedSize(
+              ref.watch(videoExportOptionsProvider),
+              sourceVideoBytes,
+              sourceShortSidePixels,
+            ),
+            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+          ),
+        ),
+      ];
+    }
+    final BsIllustrationKind? illustration = switch (status) {
+      VideoExportStatus.completed => BsIllustrationKind.exportSuccess,
+      VideoExportStatus.failed ||
+      VideoExportStatus.cancelled => BsIllustrationKind.exportFailure,
+      VideoExportStatus.idle || VideoExportStatus.running => null,
+    };
+    return <Widget>[
+      if (illustration != null) ...<Widget>[
+        // 낮은 화면에서는 그림이 줄어듦
+        Flexible(
+          child: BsIllustration(
+            kind: illustration,
+            size: BsSizes.sheetIllustration,
+          ),
+        ),
+        const SizedBox(height: BsSpacing.md),
+      ],
+      BsHeadline(_titleOf(status)),
+    ];
   }
 
   static String _titleOf(VideoExportStatus status) => switch (status) {
@@ -122,7 +158,7 @@ class EditorExportSheet extends ConsumerWidget {
   ) {
     final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
     return switch (state.status) {
-      VideoExportStatus.idle => _buildOptions(context, ref),
+      VideoExportStatus.idle => _buildOptions(context),
       VideoExportStatus.running => <Widget>[
         _buildProgress(state.progress),
         const SizedBox(height: BsSpacing.sm),
@@ -162,24 +198,17 @@ class EditorExportSheet extends ConsumerWidget {
     };
   }
 
-  /// 옵션 칩 줄 + 선택 결과 요약 줄 + 닫기·저장 (옵션이 길면 칩 줄만 스크롤)
-  List<Widget> _buildOptions(BuildContext context, WidgetRef ref) {
-    final VideoExportOptions options = ref.watch(videoExportOptionsProvider);
+  /// 옵션 칩 줄 + 닫기·저장 (옵션이 길면 칩 줄만 스크롤)
+  List<Widget> _buildOptions(BuildContext context) {
     return <Widget>[
       Flexible(
         child: SingleChildScrollView(
-          child: EditorExportOptionsPanel(canChooseMirror: canChooseMirror),
+          // 칩 줄은 제목과 같은 왼쪽 시작선
+          child: SizedBox(
+            width: double.infinity,
+            child: EditorExportOptionsPanel(canChooseMirror: canChooseMirror),
+          ),
         ),
-      ),
-      const SizedBox(height: BsSpacing.lg),
-      Text(
-        EditorExportTexts.describeOptions(
-          options,
-          sourceVideoBytes,
-          sourceShortSidePixels,
-        ),
-        textAlign: TextAlign.center,
-        style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
       ),
       const SizedBox(height: BsSpacing.lg),
       Row(
