@@ -23,7 +23,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 기록 탭: 묶음 칩 한 줄(스코어·비거리·모양·크기·라벨·거리·타석, 넘치면 옆으로 밀기) > 고른 묶음 조절 한 줄 (효과 탭과 같은 틀)
+/// 기록 탭: 묶음 칩 한 줄(스코어·비거리·모양·크기·라벨·거리·타석, 큰 글자로 넘치면 옆으로 밀기) > 고른 묶음 조절 한 줄 (효과 탭과 같은 틀)
 /// 스코어: 입력 시트·보이는 구간, 모양: 타깃 6종, 크기: −/+ 단계·착지에 맞추기, 라벨: 종류·모양, 거리: 입력 시트·단위, 타석: 켬끔, 비거리: 입력 시트·비행 시간 켬끔·단위
 /// 바꾸면 바로 영상 위 표식에 반영 (되돌리기 1회), 지금 시각에 표식이 숨어 있으면 보이는 시각으로 이동
 class RecordOptionPanel extends ConsumerStatefulWidget {
@@ -89,6 +89,7 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
           for (final RecordOptionGroup group in RecordOptionGroup.values)
             BsFilterChip(
               label: _toGroupLabel(group),
+              isDense: true,
               isSelected: group == selectedGroup,
               onPressed: () =>
                   ref.read(recordOptionGroupProvider.notifier).select(group),

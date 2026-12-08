@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
@@ -172,12 +173,25 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       children: <Widget>[
         _buildTopBar(context),
         Expanded(child: _buildVideoArea()),
-        EditorBottomPanel(
+        ..._buildBottom(),
+      ],
+    );
+  }
+
+  /// 아래 자리: 평소에는 아래 판, 입력 시트가 가리는 동안에는 가린 높이만큼 비워 영상을 위로
+  /// 아래 판은 숨겨 두고 유지 (시트를 연 줄의 상태 보존)
+  List<Widget> _buildBottom() {
+    final double coveredHeight = ref.watch(editorSheetCoverageProvider);
+    return <Widget>[
+      SizedBox(height: coveredHeight),
+      Offstage(
+        offstage: coveredHeight > 0,
+        child: EditorBottomPanel(
           playback: widget.playback,
           canSaveDefaultStyle: widget.onDonePressed != null,
         ),
-      ],
-    );
+      ),
+    ];
   }
 
   Widget _buildTopBar(BuildContext context) {

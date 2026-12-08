@@ -17,6 +17,7 @@ class BsFilterChip extends StatelessWidget {
     required this.isSelected,
     required this.onPressed,
     this.isExpanded = false,
+    this.isDense = false,
   });
 
   static const double _horizontalPadding = BsSpacing.md + BsSpacing.xxs;
@@ -27,6 +28,8 @@ class BsFilterChip extends StatelessWidget {
   final VoidCallback onPressed;
   // 부모 폭을 가득 채우고 글자는 가운데 (켬·끔 칩을 같은 폭으로 나눌 때)
   final bool isExpanded;
+  // 좌우 여백을 줄임 (칩이 많은 줄을 옆으로 밀지 않고 한눈에)
+  final bool isDense;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,9 @@ class BsFilterChip extends StatelessWidget {
         duration: BsMotion.resolve(context, BsMotion.fast),
         curve: BsMotion.curve,
         height: BsSizes.chipHeight,
-        padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
+        padding: EdgeInsets.symmetric(
+          horizontal: isDense ? BsSpacing.sm : _horizontalPadding,
+        ),
         decoration: BoxDecoration(
           color: isSelected ? BsColors.accent : BsColors.raised,
           borderRadius: BorderRadius.circular(BsRadius.pill),
