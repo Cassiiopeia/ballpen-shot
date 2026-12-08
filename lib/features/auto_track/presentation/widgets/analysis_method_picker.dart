@@ -148,17 +148,20 @@ class AnalysisMethodCard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Text(
-              toDisplayLabel(label),
-              maxLines: _labelMaxLines,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              // 두 줄 이름 + 예상 시간이 카드 높이에 들어가게 줄 간격을 좁힘
-              style: BsTypography.label.copyWith(
-                height: _labelLineHeight,
-                color: isSelected
-                    ? BsColors.textPrimary
-                    : BsColors.textSecondary,
+            // 큰 글자·좁은 화면에서는 줄임표 대신 글자를 줄임
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                toDisplayLabel(label),
+                maxLines: _labelMaxLines,
+                textAlign: TextAlign.center,
+                // 두 줄 이름 + 예상 시간이 카드 높이에 들어가게 줄 간격을 좁힘
+                style: BsTypography.label.copyWith(
+                  height: _labelLineHeight,
+                  color: isSelected
+                      ? BsColors.textPrimary
+                      : BsColors.textSecondary,
+                ),
               ),
             ),
             Text(

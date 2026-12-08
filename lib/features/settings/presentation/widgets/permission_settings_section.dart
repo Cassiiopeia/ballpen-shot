@@ -106,16 +106,20 @@ class _PermissionSettingsSectionState
     required AppPermissionStatus? status,
     required String notRequestedLabel,
   }) {
+    final String? statusLabel = status == null
+        ? null
+        : PermissionSettingsSection.statusLabelOf(
+            status,
+            notRequestedLabel: notRequestedLabel,
+          );
+    final bool isDenied = status == AppPermissionStatus.denied;
     return BsListRow(
       icon: icon,
       title: title,
-      valueText: status == null
-          ? null
-          : PermissionSettingsSection.statusLabelOf(
-              status,
-              notRequestedLabel: notRequestedLabel,
-            ),
-      trailing: status == AppPermissionStatus.denied
+      // 버튼이 붙는 줄은 상태를 이름 아래에 (좁은 화면에서 이름이 꺾이지 않게)
+      description: isDenied ? statusLabel : null,
+      valueText: isDenied ? null : statusLabel,
+      trailing: isDenied
           ? BsPillButton(
               label: BsLabels.openSettings,
               isCompact: true,

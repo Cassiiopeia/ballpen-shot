@@ -96,7 +96,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
         children: <Widget>[
           FeedbackMessageField(controller: _messageController),
-          const SizedBox(height: BsSpacing.lg),
+          const SizedBox(height: BsSpacing.md),
           FeedbackDiagnosticsToggle(
             isChecked: _shouldIncludeDiagnostics,
             onChanged: (bool isChecked) =>
@@ -121,21 +121,23 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           const SizedBox(height: BsSpacing.lg),
         ],
       ),
-      bottomAction: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: BsSpacing.sm,
-        runSpacing: BsSpacing.sm,
+      bottomAction: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          BsPillButton(
-            label: _copyLabel,
-            icon: Icons.copy_rounded,
-            onPressed: canSubmit ? () => _onCopyPressed(body) : null,
-          ),
           BsPillButton(
             label: _sendLabel,
             icon: Icons.send_rounded,
             isPrimary: true,
+            isExpanded: true,
             onPressed: canSubmit ? () => _onSendPressed(body) : null,
+          ),
+          const SizedBox(height: BsSpacing.sm),
+          BsPillButton(
+            label: _copyLabel,
+            icon: Icons.copy_rounded,
+            isTextOnly: true,
+            isExpanded: true,
+            onPressed: canSubmit ? () => _onCopyPressed(body) : null,
           ),
         ],
       ),
