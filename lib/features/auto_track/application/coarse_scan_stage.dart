@@ -74,6 +74,7 @@ abstract final class CoarseScanStage {
             startShiftX: alignedFrames.isEmpty ? 0 : alignedFrames.last.shiftX,
             startShiftY: alignedFrames.isEmpty ? 0 : alignedFrames.last.shiftY,
           ),
+          workName: 'coarseScan',
         ),
       );
       alignedFrames.addAll(chunkResult.alignedFrames);
@@ -132,6 +133,7 @@ abstract final class CoarseScanStage {
           settings: settings,
           totalFrameCount: videoInfo.totalFrameCount,
         ),
+        workName: 'coarseAnalyze',
       ),
     );
     AppLogger.info(

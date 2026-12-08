@@ -130,7 +130,7 @@ abstract final class FlightDescentReader {
             for (final RegionFrame frame in frames) frame.brightness,
           ],
           longSide: longSide,
-        )),
+        ), workName: 'descentDots'),
       );
     }
     return dotsBySample;

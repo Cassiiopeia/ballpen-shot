@@ -150,13 +150,7 @@ abstract final class CameraMotionStage {
   ) async {
     final double fps = videoInfo.framesPerSecond;
     final int referenceIndex = _toFrameIndex(candidate.impactTime, fps);
-    final int lastIndex = math.min(
-      videoInfo.totalFrameCount - 1,
-      _toFrameIndex(
-        candidate.points.last.time + TrajectoryFadeOut.duration,
-        fps,
-      ),
-    );
+    final int lastIndex = _toLastFrameIndex(candidate, videoInfo);
     GrayFrame reference = (await run.guard(
       source.readSceneFrames(<int>[referenceIndex], videoInfo),
       chunkTimeout,
@@ -192,6 +186,7 @@ abstract final class CameraMotionStage {
           failureCount: failureCount,
           frames: frames,
         ),
+        workName: 'cameraMotion',
       );
       run.throwIfCancelled();
       for (final (int position, CameraPose? pose) in output.poses.indexed) {
@@ -219,6 +214,18 @@ abstract final class CameraMotionStage {
       frameHeight: frameHeight,
     );
   }
+
+  /// 추정 끝 프레임: 마지막 점 + 페이드 아웃 (영상 끝까지)
+  static int _toLastFrameIndex(
+    AutoTrackCandidate candidate,
+    SwingVideoInfo videoInfo,
+  ) => math.min(
+    videoInfo.totalFrameCount - 1,
+    _toFrameIndex(
+      candidate.points.last.time + TrajectoryFadeOut.duration,
+      videoInfo.framesPerSecond,
+    ),
+  );
 
   /// 묶음 시작 프레임 > 간격마다 읽을 프레임 (마지막 프레임까지, 묶음 크기 상한)
   static List<int> _toChunkIndices(int chunkStart, int lastIndex) => <int>[

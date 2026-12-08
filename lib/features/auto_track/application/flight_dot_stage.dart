@@ -103,7 +103,7 @@ abstract final class FlightDotStage {
               blue: samples[position] <= lastBlueSample ? frame.blue : null,
             ),
         ],
-      ));
+      ), workName: 'flightDots');
     }
     return scanner;
   }

@@ -452,6 +452,7 @@ class AutoTrackService {
               settings: settings,
               videoDurationSeconds: videoInfo.durationSeconds,
             ),
+            workName: 'denseAnalyze',
           ),
         ),
       );

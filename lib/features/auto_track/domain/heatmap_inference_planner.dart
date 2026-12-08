@@ -9,21 +9,24 @@ typedef HeatmapInferencePlan = ({
   List<(int, int)> tiles,
 });
 
-/// 빠진 타일 > 추론 상자 계획: 첫 빠진 타일 기준 2행 x 2열 묶음 > 묶음마다 타일 외곽 + 여유 > 64 단위 상자 (최대 640x640, #205)
+/// 빠진 타일 > 추론 상자 계획: 첫 빠진 타일 기준 3행 x 3열 묶음 > 묶음마다 타일 외곽 + 여유 > 64 단위 상자 (최대 640x640, #205)
 /// 상자마다 여유 40px(모델 문맥 32 + 8)를 두므로 나눠 추론해도 타일 값은 한 상자 추론과 같음
 class HeatmapInferencePlanner {
   const HeatmapInferencePlanner({required this.width, required this.height});
 
-  // 타일 한 변 (px, 8 배수, m5_flight2.TILE_CORE_PIXELS)
-  static const int tileSize = 256;
+  // 타일 한 변 (px, 8 배수): 튜닝 영상 10개 비행 추론 화소가 가장 적은 크기 (256 대비 -12%, #320)
+  static const int tileSize = 160;
   // 타일 계산 여유 (px, 8 배수, flight2_cost 문맥 32 + 8)
   static const int haloPixels = 40;
   // 추론 상자 크기 단위 (px, 입력 모양 종류 줄이기)
   static const int shapeUnit = 64;
-  // 추론 1회 타일 묶음 상한: 2행 x 2열 > 상자 최대 640x640 (연장 단계에서 가장 많이 쓰는 모양, 씨앗 탐색 상자 약 1600x896 을 나눔)
-  // ORT 메모리 영역은 가장 큰 입력 모양만큼 커지고 줄지 않아 연장 단계 수준에 묶음 (#205, 640x896 보다 최고치 130~350MB 낮음)
-  static const int maximumTileRowsPerInference = 2;
-  static const int maximumTileColumnsPerInference = 2;
+  // 추론 상자 한 변 상한 (px): ORT 메모리 영역은 가장 큰 입력 모양만큼 커지고 줄지 않아 연장 단계 수준에 묶음 (#205, 640x896 보다 최고치 130~350MB 낮음)
+  static const int maximumBoxSide = 640;
+  // 추론 1회 타일 묶음 상한: 타일 외곽 + 여유 x 2 가 상한 안 (160px 타일 3행 x 3열 > 560 > 576x576, 씨앗 탐색 상자 약 1600x896 을 나눔)
+  static const int maximumTileRowsPerInference =
+      (maximumBoxSide - 2 * haloPixels) ~/ tileSize;
+  static const int maximumTileColumnsPerInference =
+      maximumTileRowsPerInference;
 
   // 영역 크기 (8 배수 내림, px)
   final int width;

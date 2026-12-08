@@ -100,7 +100,7 @@ class AlignedBandChunks {
             sources: sources,
             transforms: transforms.sublist(start, end),
             band: band,
-          )).then(
+          ), workName: 'bandAlign').then(
             (List<RgbPlane> halves) => _completeOnce(completer, halves),
             onError: (Object error, StackTrace stackTrace) =>
                 _failOnce(completer, error, stackTrace),

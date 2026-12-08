@@ -32,7 +32,11 @@ abstract final class SoundAnalysisStage {
         ? const <SoundTransient>[]
         : await run.timeStage(
             'soundAnalysis',
-            () => tracedCompute(_findImpactSounds, audio),
+            () => tracedCompute(
+              _findImpactSounds,
+              audio,
+              workName: 'impactSound',
+            ),
           );
     final List<SoundTransient> soundTransients = <SoundTransient>[
       for (final SoundTransient transient in impactSounds)

@@ -101,7 +101,7 @@ abstract final class FlightLandingStage {
     return _attachTail(
       candidate,
       input,
-      await tracedCompute(_fitFlight, input.fitRequest),
+      await tracedCompute(_fitFlight, input.fitRequest, workName: 'landingFit'),
       videoDurationSeconds: videoDurationSeconds,
     );
   }
