@@ -18,6 +18,8 @@ import os
   private var memoryBudgetChannel: MemoryBudgetChannel?
   // 직전 프로세스 종료 정보 채널 (#224)
   private var processExitChannel: ProcessExitChannel?
+  // 고정 크기 CoreML 히트맵 추론 채널 (#320, 테스트 빌드 가속 기본값)
+  private var heatmapCoreMlChannel: HeatmapCoreMlChannel?
 
   override func application(
     _ application: UIApplication,
@@ -44,6 +46,9 @@ import os
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ProcessExitChannel") {
       processExitChannel = ProcessExitChannel(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HeatmapCoreMlChannel") {
+      heatmapCoreMlChannel = HeatmapCoreMlChannel(messenger: registrar.messenger())
     }
   }
 

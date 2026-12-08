@@ -136,7 +136,7 @@ class AutoTrackService {
     }
   }
 
-  /// 전체 분석: 영상 정보 > 소리(고른 타격 순간이면 그 시각) > 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 궤적 조립
+  /// 전체 분석: 영상 정보 > 소리(고른 타격 순간이면 그 시각) > 학습 모델(쓰였으면 추론 장치 기록) 또는 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 궤적 조립
   Future<AutoTrackResult> _analyze({
     required SwingFrameSource frameSource,
     required SwingAudioSource audioSource,
@@ -167,6 +167,11 @@ class AutoTrackService {
     // 학습 모델 결과가 있으면 그것이 판정 (타구 0개면 발밑 영역 판정만 추가), 없으면 규칙 방식
     final List<ImpactCandidate>? modelCandidates =
         await _analyzeWithModelOrNull(frameSource, videoInfo, sound, run);
+    if (modelCandidates != null) {
+      diagnostics.recordInferenceAccelerator(
+        ballModelRuntime!.acceleratorLabel,
+      );
+    }
     final List<ImpactCandidate> candidates = modelCandidates == null
         ? await _analyzeByRules(
             frameSource: frameSource,

@@ -56,6 +56,9 @@ class _SoundOnlyRuntime implements BallModelRuntime {
   String get threadSettingLabel => 'sound only';
 
   @override
+  String get acceleratorLabel => 'sound only';
+
+  @override
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,
     Float32List frames, {

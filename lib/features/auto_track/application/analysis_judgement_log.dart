@@ -22,6 +22,10 @@ abstract final class AnalysisJudgementLog {
     }
   }
 
+  /// 가장 최근 판단값 (없으면 null)
+  static AnalysisJudgement? get latest =>
+      _judgements.isEmpty ? null : _judgements.last;
+
   /// 이 영상의 가장 최근 판단값 (파일 이름으로 찾음, 없으면 null)
   static AnalysisJudgement? findLatestFor(String videoPath) {
     final String videoFileName = LogValueSanitizer.fileNameOf(videoPath);

@@ -25,6 +25,8 @@ class AnalysisJudgement {
   static const int currentFormatVersion = 1;
   // 소리 줄 머리글: "sound : transients=4" (AnalysisDiagnosticsRecorder 가 이 머리글로 기록)
   static const String soundLinePrefix = 'sound : ';
+  // 추론 줄 머리글: "inference : CoreML" (학습 모델 경로 분석 끝의 히트맵 실행 장치, #320)
+  static const String inferenceLinePrefix = 'inference : ';
 
   // 분석한 영상 파일 이름 (샷은 "<샷id>.mp4", 폴더 경로 없음)
   final String videoFileName;
@@ -45,6 +47,16 @@ class AnalysisJudgement {
   String? get soundLine {
     for (final String line in contextLines) {
       if (line.startsWith(soundLinePrefix)) return line;
+    }
+    return null;
+  }
+
+  /// 히트맵 실행 장치 이름 (학습 모델 경로를 안 탔으면 null)
+  String? get inferenceAcceleratorLabel {
+    for (final String line in contextLines) {
+      if (line.startsWith(inferenceLinePrefix)) {
+        return line.substring(inferenceLinePrefix.length);
+      }
     }
     return null;
   }
