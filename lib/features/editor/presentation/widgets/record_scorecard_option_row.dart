@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_scorecard_editing.dart';
+import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_input_sheet.dart';
@@ -103,11 +104,22 @@ class _RecordScorecardOptionRowState
     }
 
     _reveal(current);
+    // 시트가 떠 있는 동안 화면이 갱신을 이어 받도록 유지
+    final ProviderSubscription<double> coverageSubscription = ref.listenManual(
+      editorSheetCoverageProvider,
+      (_, _) {},
+    );
+    final EditorSheetCoverageNotifier coverageNotifier = ref.read(
+      editorSheetCoverageProvider.notifier,
+    );
     final bool? isConfirmed = await ScorecardInputSheet.show(
       context: context,
       initial: initial,
       onChanged: apply,
+      onCoveredHeightChanged: coverageNotifier.cover,
     );
+    coverageNotifier.clear();
+    coverageSubscription.close();
     // 미리 채운 값 그대로 확인
     if (isConfirmed == true && !isApplied && initial != current) {
       apply(initial);
