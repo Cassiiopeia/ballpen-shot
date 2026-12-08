@@ -2,15 +2,14 @@ import 'package:ballpen_shot/core/format/file_size_label_formatter.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
 
-/// 영상 저장 시트의 문구: 옵션 요약, 저장·공유 안내, 실패 안내
+/// 영상 저장 시트의 문구: 예상 크기, 저장·공유 안내, 실패 안내
 abstract final class EditorExportTexts {
   // 사진 저장 권한 없음 (완료 화면 안내, 권한 시트 한 줄)
   static const String photoAccessOffMessage = '사진 권한이 꺼져 있어요';
 
-  /// 옵션 > 요약 한 줄: "1080p · 궤적 입힌 영상 · 재생에 맞춰 그려짐 · 0.5배 · 갤러리 저장 · 약 12.3MB"
-  static String describeOptions(
+  /// 옵션 > 예상 파일 크기: "약 12.3MB"
+  static String describeEstimatedSize(
     VideoExportOptions options,
     int sourceVideoBytes,
     int sourceShortSidePixels,
@@ -20,17 +19,7 @@ abstract final class EditorExportTexts {
       sourceShortSidePixels: sourceShortSidePixels,
       options: options,
     );
-    return <String>[
-      EditorExportOptionsPanel.resolutionLabels[options.resolution]!,
-      if (options.isTrajectoryIncluded) ...<String>[
-        EditorExportOptionsPanel.trajectoryIncludedLabel,
-        EditorExportOptionsPanel.displayLabels[options.trajectoryDisplay]!,
-      ] else
-        EditorExportOptionsPanel.trajectoryExcludedLabel,
-      EditorExportOptionsPanel.speedLabels[options.playbackSpeed]!,
-      EditorExportOptionsPanel.afterActionLabels[options.afterAction]!,
-      '약 ${FileSizeLabelFormatter.format(estimatedBytes)}',
-    ].join(' · ');
+    return '약 ${FileSizeLabelFormatter.format(estimatedBytes)}';
   }
 
   /// 저장·공유 결과 > 완료 화면 안내 (없으면 빈 문자열)

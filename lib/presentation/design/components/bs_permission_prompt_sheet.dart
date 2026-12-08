@@ -4,6 +4,7 @@ import '../tokens/bs_colors.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_bottom_sheet.dart';
+import 'bs_headline.dart';
 import 'bs_illustration.dart';
 import 'bs_pill_button.dart';
 
@@ -65,12 +66,9 @@ class BsPermissionPromptSheet extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        BsIllustration(
-          kind: illustration,
-          size: BsSizes.sheetIllustration,
-        ),
+        BsIllustration(kind: illustration, size: BsSizes.sheetIllustration),
         const SizedBox(height: BsSpacing.lg),
-        Text(title, textAlign: TextAlign.center, style: BsTypography.headline),
+        BsHeadline(title),
         const SizedBox(height: BsSpacing.sm),
         Text(
           message,
