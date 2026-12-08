@@ -212,6 +212,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
         fileBytes: sourceVideoBytes,
       ),
       readContent: () => ref.read(editorProvider).currentContent,
+      canChooseMirror: true,
     );
   }
 

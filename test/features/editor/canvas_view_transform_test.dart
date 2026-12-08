@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:ballpen_shot/features/editor/application/canvas_gesture_mode.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -78,23 +79,18 @@ void main() {
         const Offset(0, 1),
       );
     },
-    '착지 손잡이(#312): 영상 밖·아래 판 뒤 착지만 보이는 영역 안으로, 다른 점과 보이는 착지는 그대로': () {
+    '착지 손잡이(#312): 영상 밖 착지만 보이는 영역 안으로, 다른 점과 보이는 착지는 그대로': () {
       const List<TrajectoryPoint> points = <TrajectoryPoint>[
         TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.5)),
         TrajectoryPoint(time: Duration(seconds: 1), position: Offset(1.3, 1.4)),
       ];
-      List<TrajectoryPoint> toHandlePoints(double visibleBottom) =>
-          _buildTransform().toHandlePoints(
-            points,
-            landingIndex: 1,
-            visibleBottom: visibleBottom,
-            edgeMarginPixels: 20,
-          );
-      // 뷰포트 200x400, 판 위 가장자리 300 > 착지 (180, 280)
-      final Offset landing = toHandlePoints(300).last.position;
+      final List<TrajectoryPoint> handlePoints = _buildTransform()
+          .toHandlePoints(points, landingIndex: 1, edgeMarginPixels: 20);
+      // 뷰포트 200x400, 여백 20 > 착지 (180, 380)
+      final Offset landing = handlePoints.last.position;
       expect(landing.dx, closeTo(0.9, 1e-9));
-      expect(landing.dy, closeTo(0.7, 1e-9));
-      expect(toHandlePoints(300).first, points.first);
+      expect(landing.dy, closeTo(0.95, 1e-9));
+      expect(handlePoints.first, points.first);
       const List<TrajectoryPoint> visiblePoints = <TrajectoryPoint>[
         TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.5)),
       ];
@@ -102,11 +98,38 @@ void main() {
         _buildTransform().toHandlePoints(
           visiblePoints,
           landingIndex: 0,
-          visibleBottom: 300,
           edgeMarginPixels: 20,
         ),
         same(visiblePoints),
       );
+    },
+    '두 번 탭: 원래 크기 <-> 누른 곳 2배, 뷰포트가 줄면 이동도 같은 비율': () {
+      const Offset focalPoint = Offset(100, 100);
+      final CanvasZoom zoomed = CanvasZoom.identity.toggledAt(
+        focalPoint,
+        const Size(200, 400),
+      );
+      expect(zoomed.scale, CanvasZoom.doubleTapScale);
+      expect(zoomed.toViewportPosition(focalPoint), focalPoint);
+      expect(
+        zoomed.toggledAt(focalPoint, const Size(200, 400)),
+        CanvasZoom.identity,
+      );
+      expect(zoomed.resizedBy(0.5).translation, zoomed.translation * 0.5);
+    },
+    '빈 곳 한 손가락 끌기: 확대면 이동, 아니면 프레임 넘기기 (두 손가락 뒤 남은 손가락은 없음)': () {
+      CanvasGestureMode resolve({
+        bool isZoomed = false,
+        bool hasUsedMultiplePointers = false,
+      }) => CanvasGestureMode.resolve(
+        pointerCount: 1,
+        hasPressedPoint: false,
+        isZoomed: isZoomed,
+        hasUsedMultiplePointers: hasUsedMultiplePointers,
+      );
+      expect(resolve(), CanvasGestureMode.scrubFrames);
+      expect(resolve(isZoomed: true), CanvasGestureMode.transformCanvas);
+      expect(resolve(hasUsedMultiplePointers: true), CanvasGestureMode.none);
     },
     '손잡이 판정 반경은 확대해도 화면 거리 기준': () {
       const List<TrajectoryPoint> points = <TrajectoryPoint>[

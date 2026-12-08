@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -41,19 +40,17 @@ class CanvasViewTransform {
     );
   }
 
-  /// 손잡이 자리 점 목록: 착지 점만 보이는 영역 안으로 당김 (영상 밖·아래 판 뒤 착지도 잡을 수 있게, #312)
-  /// visibleBottom: 아래 판이 시작하는 뷰포트 y, edgeMarginPixels: 가장자리·판에서 띄울 화면 거리
+  /// 손잡이 자리 점 목록: 착지 점만 보이는 영역 안으로 당김 (영상 밖 착지도 잡을 수 있게, #312)
+  /// edgeMarginPixels: 뷰포트 가장자리에서 띄울 화면 거리
   List<TrajectoryPoint> toHandlePoints(
     List<TrajectoryPoint> points, {
     required int? landingIndex,
-    required double visibleBottom,
     required double edgeMarginPixels,
   }) {
     if (landingIndex == null || landingIndex >= points.length) return points;
     final TrajectoryPoint landing = points[landingIndex];
     final Offset visiblePosition = _toVisiblePosition(
       landing.position,
-      visibleBottom: visibleBottom,
       edgeMarginPixels: edgeMarginPixels,
     );
     if (visiblePosition == landing.position) return points;
@@ -64,16 +61,14 @@ class CanvasViewTransform {
     ];
   }
 
-  /// 정규화 좌표 > 보이는 영역(뷰포트 안, 아래 판 위) 안쪽으로 당긴 정규화 좌표 (영역이 너무 작으면 그대로)
+  /// 정규화 좌표 > 뷰포트 안쪽으로 당긴 정규화 좌표 (영역이 너무 작으면 그대로)
   Offset _toVisiblePosition(
     Offset normalizedPosition, {
-    required double visibleBottom,
     required double edgeMarginPixels,
   }) {
     final Offset viewportPosition = toViewportPosition(normalizedPosition);
     final double rightLimit = viewportSize.width - edgeMarginPixels;
-    final double bottomLimit =
-        math.min(viewportSize.height, visibleBottom) - edgeMarginPixels;
+    final double bottomLimit = viewportSize.height - edgeMarginPixels;
     if (rightLimit < edgeMarginPixels || bottomLimit < edgeMarginPixels) {
       return normalizedPosition;
     }

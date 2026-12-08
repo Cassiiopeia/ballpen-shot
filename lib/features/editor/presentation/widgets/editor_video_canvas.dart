@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_a
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_size_reporter.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_layer.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -21,7 +22,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
-/// 영상 캔버스: 비율 유지 최대 크기(위 정렬, 남는 아래는 컨트롤 자리), 영상 > 안내선 > 궤적 > 점 손잡이 > 끌기 확대경 순서로 겹침
+/// 영상 캔버스: 영상 영역 안에 비율 유지 최대 크기(가운데), 영상 > 안내선 > 궤적 > 점 손잡이 > 끌기 확대경 순서로 겹침
 /// 확대·이동과 좌우 반전은 영상과 위 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
 /// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 선 숨기기 중에는 안내선·궤적·손잡이 모두 숨김
 /// 디버그 모드는 추적 점·예측 창 층과 분석 판단값 패널
@@ -32,8 +33,6 @@ class EditorVideoCanvas extends ConsumerStatefulWidget {
     required this.video,
     required this.videoAspectRatio,
     required this.canvasZoom,
-    required this.bottomPanelTop,
-    this.shouldInterceptTap,
     this.onEmptySpaceTapped,
   });
 
@@ -41,11 +40,9 @@ class EditorVideoCanvas extends ConsumerStatefulWidget {
   final Widget video;
   final double videoAspectRatio;
   final ValueNotifier<CanvasZoom> canvasZoom;
-  // 아래 유리 판 위 가장자리 y (영상 캔버스 기준, 착지 손잡이를 판 위로 당김)
-  final ValueListenable<double> bottomPanelTop;
   // 제스처 층으로 그대로 전달 (EditorCanvasGestureLayer 참고)
-  final bool Function()? shouldInterceptTap;
-  final bool Function(Offset viewportPosition)? onEmptySpaceTapped;
+  final bool Function(Offset viewportPosition, Size viewportSize)?
+  onEmptySpaceTapped;
 
   @override
   ConsumerState<EditorVideoCanvas> createState() => _EditorVideoCanvasState();
@@ -58,6 +55,8 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
 
   final ValueNotifier<bool> _isPointDragging = ValueNotifier<bool>(false);
   final ValueNotifier<Offset?> _dragFocalPoint = ValueNotifier<Offset?>(null);
+  // 직전 뷰포트 폭 (바뀌면 확대 이동을 같은 비율로)
+  double? _viewportWidth;
   late final FlightLandingCompletionRunner _landingCompletion =
       FlightLandingCompletionRunner(
         readFlights: () => ref.read(editorProvider).flights,
@@ -89,47 +88,63 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
     super.dispose();
   }
 
+  /// 영상 영역이 줄거나 늘면(옵션 시트) 확대해 보던 장면 유지
+  void _onViewportResized(Size viewportSize) {
+    final double? previousWidth = _viewportWidth;
+    _viewportWidth = viewportSize.width;
+    final CanvasZoom zoom = widget.canvasZoom.value;
+    if (previousWidth == null || previousWidth == 0 || !zoom.isZoomed) return;
+    widget.canvasZoom.value = zoom.resizedBy(
+      viewportSize.width / previousWidth,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool isMirrored = ref.watch(
       editorProvider.select((EditorState state) => state.isMirrored),
     );
     final bool isDebugModeEnabled = ref.watch(isDebugModeEnabledProvider);
-    return Align(
-      alignment: Alignment.topCenter,
+    return Center(
       child: AspectRatio(
         aspectRatio: widget.videoAspectRatio,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(BsRadius.md),
-          child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              _buildZoomedLayers(isMirrored, isDebugModeEnabled),
-              // 점 1개 안내: 확대·반전 밖 (글자가 뒤집히지 않게)
-              EditorSinglePointHint(
-                canvasZoom: widget.canvasZoom,
-                position: widget.playback.position,
-                isPlaying: widget.playback.isPlaying,
-              ),
-              // 끌기 확대경: 확대·반전 밖 뷰포트 좌표로 받음, 그림은 앱 오버레이 (위 줄에 가리지 않게)
-              BsLoupe(focalPoint: _dragFocalPoint),
-              // 웹: HTML 영상 위에서도 Flutter가 터치를 받게 함
-              PointerInterceptor(
-                intercepting: kIsWeb,
-                child: EditorCanvasGestureLayer(
-                  playback: widget.playback,
-                  canvasZoom: widget.canvasZoom,
-                  isPointDragging: _isPointDragging,
-                  dragFocalPoint: _dragFocalPoint,
-                  bottomPanelTop: widget.bottomPanelTop,
-                  shouldInterceptTap: widget.shouldInterceptTap,
-                  onEmptySpaceTapped: widget.onEmptySpaceTapped,
-                ),
-              ),
-              if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),
-            ],
-          ),
+        child: EditorSizeReporter(
+          onSizeChanged: _onViewportResized,
+          child: _buildViewport(isMirrored, isDebugModeEnabled),
         ),
+      ),
+    );
+  }
+
+  /// 뷰포트: 변환한 영상 층 > 안내·확대경 > 제스처 층 (영상 틀 밖은 잘라냄)
+  Widget _buildViewport(bool isMirrored, bool isDebugModeEnabled) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(BsRadius.md),
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          _buildZoomedLayers(isMirrored, isDebugModeEnabled),
+          // 점 1개 안내: 확대·반전 밖 (글자가 뒤집히지 않게)
+          EditorSinglePointHint(
+            canvasZoom: widget.canvasZoom,
+            position: widget.playback.position,
+            isPlaying: widget.playback.isPlaying,
+          ),
+          // 끌기 확대경: 확대·반전 밖 뷰포트 좌표로 받음, 그림은 앱 오버레이 (위 줄에 가리지 않게)
+          BsLoupe(focalPoint: _dragFocalPoint),
+          // 웹: HTML 영상 위에서도 Flutter가 터치를 받게 함
+          PointerInterceptor(
+            intercepting: kIsWeb,
+            child: EditorCanvasGestureLayer(
+              playback: widget.playback,
+              canvasZoom: widget.canvasZoom,
+              isPointDragging: _isPointDragging,
+              dragFocalPoint: _dragFocalPoint,
+              onEmptySpaceTapped: widget.onEmptySpaceTapped,
+            ),
+          ),
+          if (isDebugModeEnabled) const EditorDebugAnalysisOverlay(),
+        ],
       ),
     );
   }
@@ -202,7 +217,6 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
               canvasZoom: widget.canvasZoom,
               isPointDragging: _isPointDragging,
               position: widget.playback.position,
-              bottomPanelTop: widget.bottomPanelTop,
             ),
           ),
         ],

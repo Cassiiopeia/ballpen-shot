@@ -114,7 +114,7 @@ void main() {
         await tester.pump(LibraryNoticeNotifier.noticeDuration);
         expect(container.read(libraryNoticeProvider), isNull);
       },
-      '분석한 샷은 재생 탭, 실패·결과 없는 샷은 분석 탭으로 엶': () async {
+      '분석한 샷은 프리셋 탭(시트 닫힘), 실패·결과 없는 샷은 분석 탭으로 엶': () async {
         await _openSavedShot(
           tester,
           _createShot(
@@ -124,7 +124,7 @@ void main() {
             ),
           ),
         );
-        expect(readEditorState(tester).selectedTab, EditorTab.playback);
+        expect(readEditorState(tester).selectedTab, EditorTab.preset);
         // 도크 첫 칸이 분석 탭
         expect(find.text('분석'), findsOneWidget);
 

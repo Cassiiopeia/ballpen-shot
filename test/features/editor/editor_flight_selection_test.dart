@@ -8,7 +8,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -193,7 +193,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(readEditorState(tester).isOptionSheetOpen, isFalse);
             expect(readEditorState(tester).selectedFlightIndex, 0);
-            // 두 번 탭(몰입 보기)으로 세지 않게 떨어진 빈 곳
+            // 두 번 탭(확대)으로 세지 않게 떨어진 빈 곳
             await tester.tapAt(
               findViewportPosition(tester, const Offset(0.5, 0.25)),
             );
@@ -273,13 +273,24 @@ void main() {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());
         await _pumpTwoFlights(tester);
+        // 빈 곳 탭이 시트를 닫아 영상 크기가 바뀌지 않게 먼저 닫음
+        readEditorContainer(
+          tester,
+        ).read(editorProvider.notifier).closeOptionSheet();
+        await tester.pumpAndSettle();
+        final Size viewportSize = tester.getSize(
+          find.byType(EditorCanvasGestureLayer),
+        );
         tester
             .widget<EditorVideoCanvas>(find.byType(EditorVideoCanvas))
             .canvasZoom
-            .value = const CanvasZoom(
+            .value = CanvasZoom(
           scale: 2,
-          // 선이 아래 가장자리 겹침(타임라인·도크) 위가 아닌 영상 가운데쯤 오게
-          translation: Offset(-60, -400),
+          // 첫 타구 선(y 0.5)이 뷰포트 가운데에 오게
+          translation: Offset(
+            -viewportSize.width / 2,
+            viewportSize.height * (0.5 - 2 * _firstFlightY),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -362,7 +373,7 @@ void main() {
           matching: find.byType(Visibility),
         );
         await tester.tap(
-          find.bySemanticsLabel(EditorTimelineBar.hideTrajectoryLabel),
+          find.bySemanticsLabel(EditorPlaybackRow.hideTrajectoryLabel),
         );
         await tester.pumpAndSettle();
         expect(readEditorState(tester).isTrajectoryVisible, isFalse);
@@ -376,19 +387,76 @@ void main() {
         await _tapFirstFlight(tester);
         expect(readEditorState(tester).selectedFlightIndex, isNull);
 
-        // 숨긴 채로 +1 프레임 이동 (펼친 타임라인)
-        await tester.tap(find.bySemanticsLabel(EditorTimelineBar.expandLabel));
-        await tester.pumpAndSettle();
-        await tester.tap(find.bySemanticsLabel('다음 프레임'));
+        // 숨긴 채로 +1 프레임 이동
+        await tester.tap(
+          find.bySemanticsLabel(EditorPlaybackRow.nextFrameLabel),
+        );
         await tester.pumpAndSettle();
         expect(playback.position.value, playback.frameStep);
 
         await tester.tap(
-          find.bySemanticsLabel(EditorTimelineBar.showTrajectoryLabel),
+          find.bySemanticsLabel(EditorPlaybackRow.showTrajectoryLabel),
         );
         await tester.pumpAndSettle();
         expect(tester.widget<Visibility>(trajectoryLayers).visible, isTrue);
       },
+      '영상 위 동작(#333): 좌우 밀기 = 프레임 넘기기(재생 멈춤), 빈 곳 두 번 탭 = 2배 <-> 원래 크기, 프레임 버튼 길게 = 연속, 속도 버튼 순환':
+          () async {
+            // 이전 행의 화면·상태를 버림
+            await tester.pumpWidget(const SizedBox());
+            final FakeEditorPlayback playback = await _pumpTwoFlights(tester);
+            readEditorContainer(
+              tester,
+            ).read(editorProvider.notifier).closeOptionSheet();
+            await tester.pumpAndSettle();
+            final Offset emptySpace = findViewportPosition(
+              tester,
+              const Offset(0.5, 0.2),
+            );
+
+            playback.isPlayingNotifier.value = true;
+            await tester.dragFrom(emptySpace, const Offset(100, 0));
+            await tester.pumpAndSettle();
+            expect(playback.isPlaying.value, isFalse);
+            final int swipedFrame = playback.toFrameIndex(
+              playback.position.value,
+            );
+            expect(swipedFrame, inInclusiveRange(5, 10));
+
+            Future<void> tapTwice() async {
+              await tester.tapAt(emptySpace);
+              await tester.pump(const Duration(milliseconds: 50));
+              await tester.tapAt(emptySpace);
+              await tester.pumpAndSettle();
+            }
+
+            CanvasZoom readZoom() => tester
+                .widget<EditorVideoCanvas>(find.byType(EditorVideoCanvas))
+                .canvasZoom
+                .value;
+            await tapTwice();
+            expect(readZoom().scale, CanvasZoom.doubleTapScale);
+            await tapTwice();
+            expect(readZoom(), CanvasZoom.identity);
+
+            final TestGesture hold = await tester.startGesture(
+              tester.getCenter(
+                find.bySemanticsLabel(EditorPlaybackRow.nextFrameLabel),
+              ),
+            );
+            await tester.pump(const Duration(milliseconds: 900));
+            await hold.up();
+            await tester.pumpAndSettle();
+            expect(
+              playback.toFrameIndex(playback.position.value),
+              greaterThanOrEqualTo(swipedFrame + 3),
+            );
+
+            await tester.tap(find.text('1x'));
+            await tester.pumpAndSettle();
+            expect(readEditorState(tester).playbackSpeed, 0.5);
+            expect(find.text('타구 2개'), findsOneWidget);
+          },
     });
   });
 }

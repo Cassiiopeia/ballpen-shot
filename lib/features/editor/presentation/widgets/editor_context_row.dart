@@ -26,7 +26,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 타구 줄 (영상 아래, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나
-/// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동 + 새 타구), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
+/// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
 /// 타격 순간 고르기·고른 순간 분석 중·점 이어 찍기는 EditorImpactPickRow (#313)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
 class EditorContextRow extends ConsumerWidget {
@@ -38,7 +38,6 @@ class EditorContextRow extends ConsumerWidget {
   static const String playingHint = '멈추면 점을 찍을 수 있어요';
   static const String _candidateHint = '이 장면에서 공이 출발한 것 같아요';
   static const String addPointLabel = '점 찍기';
-  static const String addFlightLabel = '새 타구';
   static const String previousPointLabel = '이전 점';
   static const String nextPointLabel = '다음 점';
   static const String removePointLabel = '점 삭제';
@@ -83,8 +82,9 @@ class EditorContextRow extends ConsumerWidget {
         _canPickImpact(autoTrackState)
             ? EditorImpactPickRow(playback: playback, situation: situation)
             : _buildNoTrajectoryRow(editorNotifier),
-      EditorSituation.noFlightSelected => _buildNoFlightSelectedRow(
-        editorNotifier,
+      EditorSituation.noFlightSelected => Align(
+        alignment: Alignment.centerLeft,
+        child: EditorFlightNavigator(playback: playback),
       ),
       EditorSituation.trajectorySelected => EditorFlightActionRow(
         playback: playback,
@@ -132,27 +132,6 @@ class EditorContextRow extends ConsumerWidget {
             ),
         ]);
       },
-    );
-  }
-
-  /// 타구 이동 > (빈 공간) > 새 타구 (타구는 있는데 아무것도 선택하지 않은 상태)
-  Widget _buildNoFlightSelectedRow(EditorNotifier editorNotifier) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: EditorFlightNavigator(playback: playback),
-          ),
-        ),
-        Padding(
-          // 오른쪽 끝을 다른 상황 줄과 같은 화면 가장자리 여백에 맞춤
-          padding: const EdgeInsets.only(right: BsSpacing.sm),
-          child: BsRiseIn(
-            child: _buildButton(addFlightLabel, editorNotifier.addEmptyFlight),
-          ),
-        ),
-      ],
     );
   }
 

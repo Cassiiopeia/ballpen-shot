@@ -22,7 +22,6 @@ class EditorPointHandlePainter extends CustomPainter {
     required this.dragEmphasis,
     required this.canvasZoom,
     required this.landingHintPulse,
-    required this.bottomPanelTop,
     required this.isMirrored,
     this.landingPointIndex,
     this.hasHandle,
@@ -31,7 +30,6 @@ class EditorPointHandlePainter extends CustomPainter {
            dragEmphasis,
            canvasZoom,
            landingHintPulse,
-           bottomPanelTop,
          ]),
        );
 
@@ -49,8 +47,6 @@ class EditorPointHandlePainter extends CustomPainter {
   // 착지 손잡이 맥동 (0: 없음, 0..1: 고리가 벌어지며 사라짐)
   final Animation<double> landingHintPulse;
 
-  // 아래 유리 판 위 가장자리 y (뷰포트 기준)
-  final ValueListenable<double> bottomPanelTop;
   final bool isMirrored;
 
   // 끌어 옮길 착지 점 번호 (null: 없음)
@@ -72,7 +68,6 @@ class EditorPointHandlePainter extends CustomPainter {
         ).toHandlePoints(
           points,
           landingIndex: landingPointIndex,
-          visibleBottom: bottomPanelTop.value,
           edgeMarginPixels: BsSizes.touchTarget / 2,
         );
     for (int pointIndex = 0; pointIndex < handlePoints.length; pointIndex++) {

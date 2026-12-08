@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/flight_numbering.dart';
@@ -8,7 +8,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 타구 목록 시트: 번호·시각·자동/수동 한 줄씩, 고르면 닫히며 그 타구 번호(flights 안 위치)를 알림
+/// 타구 목록 시트: 번호·시각·자동/수동 한 줄씩 > 새 타구, 고르면 닫히며 그 타구 번호(flights 안 위치)를 알림
 class EditorFlightListSheet extends StatelessWidget {
   const EditorFlightListSheet({
     super.key,
@@ -22,8 +22,11 @@ class EditorFlightListSheet extends StatelessWidget {
   static const String title = '타구 고르기';
   static const String autoLabel = '자동';
   static const String manualLabel = '수동';
+  static const String addFlightLabel = '새 타구';
+  // 새 타구를 고른 경우의 돌려주는 값 (타구 번호는 0부터)
+  static const int newFlightChoice = -1;
 
-  /// 시트를 띄우고 고른 타구 번호(flights 안 위치)를 돌려받음 (그냥 닫으면 null)
+  /// 시트를 띄우고 고른 타구 번호(flights 안 위치) 또는 newFlightChoice를 돌려받음 (그냥 닫으면 null)
   static Future<int?> show({
     required BuildContext context,
     required List<BallFlight> flights,
@@ -80,6 +83,14 @@ class EditorFlightListSheet extends StatelessWidget {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: BsSpacing.sm),
+        BsPillButton(
+          label: addFlightLabel,
+          icon: Icons.add_rounded,
+          isTextOnly: true,
+          isExpanded: true,
+          onPressed: () => Navigator.of(context).pop(newFlightChoice),
         ),
       ],
     );

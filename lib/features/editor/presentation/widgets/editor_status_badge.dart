@@ -14,14 +14,12 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 영상 위 상태 알림: 점 편집 중 '점 4 / 8 · 정점', 재생 중 '재생 중', 후보 장면이 있으면 '후보 2개'
-/// 상태가 바뀌면 페이드 (우선순위: 점 편집 > 재생 중 > 후보 장면)
+/// 영상 위 상태 알림: 점 편집 중 '점 4 / 8 · 정점', 후보 장면이 있으면 '후보 2개' (재생 중에는 없음)
+/// 상태가 바뀌면 페이드 (우선순위: 점 편집 > 후보 장면)
 class EditorStatusBadge extends ConsumerWidget {
   const EditorStatusBadge({super.key, required this.playback});
 
   final EditorPlayback playback;
-
-  static const String _playingLabel = '재생 중';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,6 +61,7 @@ class EditorStatusBadge extends ConsumerWidget {
 
   /// 상태 > 알림 문구 (표시할 것이 없으면 null)
   String? _toLabel(EditorState editorState, bool isPlaying, int possibleCount) {
+    if (isPlaying) return null;
     final int? pointIndex = editorState.selectedPointIndex;
     if (pointIndex != null && pointIndex < editorState.points.length) {
       final String? role = PointNavigation.toRoleLabel(
@@ -73,7 +72,6 @@ class EditorStatusBadge extends ConsumerWidget {
           '점 ${pointIndex + 1} / ${editorState.points.length}';
       return role == null ? position : '$position · $role';
     }
-    if (isPlaying) return _playingLabel;
     return possibleCount > 0 ? '후보 $possibleCount개' : null;
   }
 }

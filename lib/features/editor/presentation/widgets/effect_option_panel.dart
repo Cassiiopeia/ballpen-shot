@@ -1,4 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 
 import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
@@ -11,8 +15,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 /// 효과 묶음 5개: light 빛, motion 움직임, head 머리, landing 착지, line 선
 enum EffectOptionGroup { light, motion, head, landing, line }
 
-/// 효과 탭: 묶음 칩(빛·움직임·머리·착지·선) > 고른 묶음의 조절 두 칸 한 줄
-/// 빛: 글로우·그림자, 움직임: 흐름·잔상, 머리: 머리 효과·정점, 착지: 착지 효과·페이드, 선: 선 모양·지면 페이드
+/// 효과 탭: 묶음 칩(빛·움직임·머리·착지·선) > 고른 묶음의 조절 한 줄 (선 묶음은 세 칸, 나머지는 두 칸)
+/// 빛: 글로우·그림자, 움직임: 흐름·잔상, 머리: 머리 효과·정점, 착지: 착지 효과·페이드, 선: 선 모양·지면 페이드·전체 궤적(보기 설정)
 /// 묶음마다 한 줄 > 패널 높이 안에 스크롤 없이 들어감, 원근은 끄는 옵션 없이 상시 (#246), 누르면 바로 궤적에 반영
 class EffectOptionPanel extends StatefulWidget {
   const EffectOptionPanel({super.key});
@@ -32,6 +36,7 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
   static const String _fadeOutLabel = '페이드';
   static const String _linePatternLabel = '선 모양';
   static const String _groundFadeLabel = '지면 페이드';
+  static const String fullPathLabel = '전체 궤적';
 
   EffectOptionGroup _selectedGroup = EffectOptionGroup.light;
 
@@ -127,23 +132,36 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
         enabledLabel: TrajectoryStyleOptions.fadeOutEnabledLabel,
       ),
     ),
-    EffectOptionGroup.line => EditorOptionPair(
-      first: _buildEnumField<TrajectoryLinePattern>(
-        _linePatternLabel,
-        TrajectoryLinePattern.values,
-        TrajectoryStyleOptions.toLinePatternLabel,
-        (TrajectoryStyle style) => style.linePattern,
-        (TrajectoryStyle style, TrajectoryLinePattern pattern) =>
-            style.copyWith(linePattern: pattern),
-      ),
-      second: _buildToggleField(
-        _groundFadeLabel,
-        (TrajectoryStyle style) => style.isGroundFadeEnabled,
-        (TrajectoryStyle style, bool isEnabled) =>
-            style.copyWith(isGroundFadeEnabled: isEnabled),
-      ),
-    ),
+    EffectOptionGroup.line => _buildLineFields(),
   };
+
+  /// 선 모양 · 지면 페이드 · 전체 궤적 (세 칸 한 줄)
+  Widget _buildLineFields() => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: <Widget>[
+      Expanded(
+        child: _buildEnumField<TrajectoryLinePattern>(
+          _linePatternLabel,
+          TrajectoryLinePattern.values,
+          TrajectoryStyleOptions.toLinePatternLabel,
+          (TrajectoryStyle style) => style.linePattern,
+          (TrajectoryStyle style, TrajectoryLinePattern pattern) =>
+              style.copyWith(linePattern: pattern),
+        ),
+      ),
+      const SizedBox(width: BsSpacing.md),
+      Expanded(
+        child: _buildToggleField(
+          _groundFadeLabel,
+          (TrajectoryStyle style) => style.isGroundFadeEnabled,
+          (TrajectoryStyle style, bool isEnabled) =>
+              style.copyWith(isGroundFadeEnabled: isEnabled),
+        ),
+      ),
+      const SizedBox(width: BsSpacing.md),
+      const Expanded(child: _FullPathField()),
+    ],
+  );
 
   Widget _buildEnumField<T extends Enum>(
     String label,
@@ -188,6 +206,26 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
       options: EditorStyleOptionField.toggleOptions(enabledLabel: enabledLabel),
       valueOf: valueOf,
       withValue: withValue,
+    );
+  }
+}
+
+/// 전체 궤적 켬·끔: 스타일이 아닌 편집 화면 보기 설정
+class _FullPathField extends ConsumerWidget {
+  const _FullPathField();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool isFullPathVisible = ref.watch(
+      editorProvider.select((EditorState state) => state.isFullPathVisible),
+    );
+    return EditorOptionField(
+      label: _EffectOptionPanelState.fullPathLabel,
+      child: BsSegmentedControl<bool>(
+        options: EditorStyleOptionField.toggleOptions(),
+        selectedValue: isFullPathVisible,
+        onChanged: (_) => ref.read(editorProvider.notifier).toggleFullPath(),
+      ),
     );
   }
 }

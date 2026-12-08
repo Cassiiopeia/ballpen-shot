@@ -25,6 +25,7 @@ Future<void> showEditorExportSheet(
   required int sourceVideoBytes,
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
+  bool canChooseMirror = false,
 }) async {
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
   await showBsBottomSheet<void>(
@@ -34,6 +35,7 @@ Future<void> showEditorExportSheet(
       sourceVideoBytes: sourceVideoBytes,
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
+      canChooseMirror: canChooseMirror,
     ),
   );
   await notifier.reset();
@@ -46,12 +48,15 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceVideoBytes,
     required this.sourceShortSidePixels,
     required this.onSavePressed,
+    this.canChooseMirror = false,
   });
 
   // 예상 파일 크기 계산용 원본 영상 크기와 짧은 변
   final int sourceVideoBytes;
   final int sourceShortSidePixels;
   final VoidCallback onSavePressed;
+  // 편집 화면에서 연 경우만 true (좌우 반전 선택)
+  final bool canChooseMirror;
 
   static const String optionsTitle = BsLabels.saveVideo;
   static const String saveLabel = '저장';
@@ -161,8 +166,10 @@ class EditorExportSheet extends ConsumerWidget {
   List<Widget> _buildOptions(BuildContext context, WidgetRef ref) {
     final VideoExportOptions options = ref.watch(videoExportOptionsProvider);
     return <Widget>[
-      const Flexible(
-        child: SingleChildScrollView(child: EditorExportOptionsPanel()),
+      Flexible(
+        child: SingleChildScrollView(
+          child: EditorExportOptionsPanel(canChooseMirror: canChooseMirror),
+        ),
       ),
       const SizedBox(height: BsSpacing.lg),
       Text(

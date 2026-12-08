@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_typography.dart';
 
-/// 눈금 옆 번호 글자 그리기 (스크러버·눈금자 공통): 눈금 오른쪽에 세로 가운데 맞춤
+/// 눈금 옆 번호 글자 그리기 (스크러버 타구 번호): 눈금 오른쪽에 세로 가운데 맞춤
 abstract final class BsMarkerLabel {
   // 눈금과 글자 사이 간격
   static const double gap = 3;
