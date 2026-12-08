@@ -37,5 +37,5 @@ flutter:
   # 학습 모델 (#148): 원본 F/model_b_heatmap v1_deploy > /tmp/ball124/m6_v1/export_models.py 내보내기
   assets:
     - assets/models/
-    # 권한 시트 그림 (#153, BsIllustrationKind 로만 참조)
+    # 마스코트 그림 (BsIllustrationKind 로만 참조)
     - assets/illustrations/
