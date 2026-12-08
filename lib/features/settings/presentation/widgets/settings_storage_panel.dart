@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/format/file_size_label_formatter.dart';
+import 'package:ballpen_shot/features/settings/application/app_storage_usage_provider.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_cleanup_sheet.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_usage_bar.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+
+/// 설정 맨 위 판: 저장 공간 합계 + 막대(보관함 영상, 임시 파일) > 임시 파일 정리 줄
+class SettingsStoragePanel extends ConsumerWidget {
+  const SettingsStoragePanel({super.key});
+
+  static const String title = '저장 공간';
+  static const String libraryLegend = '보관함 영상';
+  static const String temporaryLegend = '임시 파일';
+  static const String cleanupTitle = '임시 파일 정리';
+  static const String _measuringLabel = '계산 중';
+  static const String _unavailableLabel = '확인 못 함';
+  static const String _nothingLabel = '없음';
+  static const String _busyLabel = '작업이 끝나면';
+
+  static const Color _libraryColor = BsColors.accent;
+  static const Color _temporaryColor = BsColors.textMeta;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<AppStorageUsage> measured = ref.watch(
+      appStorageUsageProvider,
+    );
+    final AppStorageUsage? usage = measured.value;
+    final bool canClear = ref.watch(canClearTemporaryFilesProvider);
+    final bool hasTemporaryFiles = (usage?.temporaryBytes ?? 0) > 0;
+    return BsCardGroup(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.all(BsSpacing.cardInset),
+          child: _buildStatus(usage, hasFailed: measured.hasError),
+        ),
+        BsListRow(
+          icon: Icons.cleaning_services_outlined,
+          title: cleanupTitle,
+          valueText: usage == null
+              ? null
+              : !hasTemporaryFiles
+              ? _nothingLabel
+              : !canClear
+              ? _busyLabel
+              : null,
+          onPressed: hasTemporaryFiles && canClear
+              ? () => _onCleanupPressed(context, ref, usage!.temporaryBytes)
+              : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatus(AppStorageUsage? usage, {required bool hasFailed}) {
+    final String totalLabel = usage != null
+        ? FileSizeLabelFormatter.format(usage.totalBytes)
+        : hasFailed
+        ? _unavailableLabel
+        : _measuringLabel;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            const Expanded(
+              child: Text(title, style: BsTypography.sectionTitle),
+            ),
+            Text(
+              totalLabel,
+              style: BsTypography.headline.copyWith(
+                color: usage == null
+                    ? BsColors.textSecondary
+                    : BsColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: BsSpacing.md),
+        BsUsageBar(
+          segments: <BsUsageSegment>[
+            (amount: usage?.libraryBytes ?? 0, color: _libraryColor),
+            (amount: usage?.temporaryBytes ?? 0, color: _temporaryColor),
+          ],
+        ),
+        const SizedBox(height: BsSpacing.md),
+        Wrap(
+          spacing: BsSpacing.lg,
+          runSpacing: BsSpacing.xs,
+          children: <Widget>[
+            _Legend(
+              color: _libraryColor,
+              label: libraryLegend,
+              bytes: usage?.libraryBytes,
+            ),
+            _Legend(
+              color: _temporaryColor,
+              label: temporaryLegend,
+              bytes: usage?.temporaryBytes,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// 확인 시트 > 지우기 > 다시 재기
+  Future<void> _onCleanupPressed(
+    BuildContext context,
+    WidgetRef ref,
+    int temporaryBytes,
+  ) async {
+    final bool isConfirmed = await showSettingsCleanupSheet(
+      context,
+      sizeLabel: FileSizeLabelFormatter.format(temporaryBytes),
+    );
+    // 시트를 보는 동안 분석이 시작됐으면 지우지 않음
+    if (!isConfirmed ||
+        !context.mounted ||
+        !ref.read(canClearTemporaryFilesProvider)) {
+      return;
+    }
+    await ref.read(appStorageScannerProvider).clearTemporaryFiles();
+    if (context.mounted) ref.invalidate(appStorageUsageProvider);
+  }
+}
+
+/// 범례 한 칸: 색 점 + 이름 + 크기
+class _Legend extends StatelessWidget {
+  const _Legend({
+    required this.color,
+    required this.label,
+    required this.bytes,
+  });
+
+  final Color color;
+  final String label;
+  final int? bytes;
+
+  @override
+  Widget build(BuildContext context) {
+    final int? bytes = this.bytes;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox.square(
+          dimension: BsSizes.legendDot,
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+        ),
+        const SizedBox(width: BsSpacing.sm),
+        Text(
+          bytes == null
+              ? label
+              : '$label ${FileSizeLabelFormatter.format(bytes)}',
+          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+        ),
+      ],
+    );
+  }
+}

@@ -5,6 +5,7 @@ import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
@@ -184,7 +185,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   }
 }
 
-/// 영상 저장 옵션 선택 상태 (시트를 다시 열어도 마지막 선택 유지)
+/// 영상 저장 옵션 선택 상태: 설정의 기본값에서 시작, 시트를 다시 열어도 마지막 선택 유지
 final videoExportOptionsProvider =
     NotifierProvider<VideoExportOptionsNotifier, VideoExportOptions>(
       VideoExportOptionsNotifier.new,
@@ -192,7 +193,7 @@ final videoExportOptionsProvider =
 
 class VideoExportOptionsNotifier extends Notifier<VideoExportOptions> {
   @override
-  VideoExportOptions build() => const VideoExportOptions();
+  VideoExportOptions build() => ref.watch(videoExportDefaultsProvider);
 
   void select(VideoExportOptions options) => state = options;
 

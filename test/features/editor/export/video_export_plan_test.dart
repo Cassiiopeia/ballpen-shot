@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
+import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
@@ -18,8 +22,12 @@ VideoExportPlan _buildPlan({
   TrajectoryStyle style = TrajectoryStyle.fallback,
   bool isFullPathVisible = false,
   double videoFramesPerSecond = 30,
+  List<ShotNumberWindow> numberWindows = const <ShotNumberWindow>[],
+  OverlayFadeWindow? scorecardWindow,
 }) {
   return VideoExportPlan.build(
+    numberWindows: numberWindows,
+    scorecardWindow: scorecardWindow,
     flights: flights ?? <BallFlight>[createTestFlight()],
     style: style,
     isFullPathVisible: isFullPathVisible,
@@ -127,6 +135,56 @@ void main() {
           flowPlan.slots.last.startTime,
           const Duration(milliseconds: 3800),
         );
+      },
+      '수치(#321): 착지까지 프레임마다 올라가고 뒤는 한 장, 착지 전에 잘린 선은 비행 시간 없음': () {
+        const ShotNumberSettings numbers = ShotNumberSettings(
+          isFlightTimeVisible: true,
+        );
+        final BallFlight flight = createTestFlight().withRecord(
+          carryDistance: () =>
+              const FlightDistance(distance: 200, unit: DistanceUnit.meter),
+        );
+        final ShotNumberWindow window = ShotNumberWindow.windowsOf(<BallFlight>[
+          flight,
+        ], numbers).single;
+        expect(window.flightTime, const Duration(milliseconds: 500));
+        expect(window.progressAt(const Duration(milliseconds: 1250)), 0.5);
+        final VideoExportPlan plan = _buildPlan(
+          flights: <BallFlight>[flight],
+          style: fadingStyle,
+          numberWindows: <ShotNumberWindow>[window],
+        );
+        // 선이 사라진 뒤(3.3s)에도 최종 값 한 장이 영상 끝까지
+        expect(plan.slots.last.endTime, _videoDuration);
+        expect(plan.slots.last.startTime, const Duration(milliseconds: 3300));
+        final BallFlight cutFlight = createTestFlight().withPoints(
+          createTestFlight().points,
+          replacedTail: const TrajectoryExtrapolatedTail(
+            start: Duration(milliseconds: 1250),
+            isLandingReached: false,
+          ),
+        );
+        expect(
+          ShotNumberWindow.windowsOf(<BallFlight>[cutFlight], numbers),
+          isEmpty,
+        );
+      },
+      '스코어 표시(#322): 궤적 없이도 계획, 영상 전체는 한 장, 줄인 구간은 페이드만 프레임마다': () {
+        final VideoExportPlan whole = _buildPlan(
+          flights: <BallFlight>[],
+          scorecardWindow: const OverlayFadeWindow(),
+        );
+        expect(whole.slots.single.endTime, _videoDuration);
+        final VideoExportPlan limited = _buildPlan(
+          flights: <BallFlight>[],
+          scorecardWindow: const OverlayFadeWindow(
+            start: Duration(seconds: 1),
+            end: Duration(seconds: 3),
+          ),
+        );
+        expect(limited.slots.first.startTime, const Duration(seconds: 1));
+        expect(limited.slots.last.endTime, const Duration(seconds: 3));
+        expect(limited.slots.length, closeTo(17, 2));
       },
       '전체 경로 고정이면 영상 전체에 같은 그림 한 장': () {
         final VideoExportPlan plan = _buildPlan(isFullPathVisible: true);

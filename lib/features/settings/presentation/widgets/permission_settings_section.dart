@@ -13,7 +13,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_section_label.dar
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 설정 "권한" 묶음: 사진 저장·알림(#152) 상태, 꺼져 있으면 [설정 열기]
+/// 설정 "권한" 묶음: 사진 저장·알림(#152) 상태, 꺼져 있으면 [설정 열기], 알림을 아직 묻지 않았으면 [켜기]
 /// 설정 앱에서 돌아오면(앱 다시 활성) 상태를 다시 읽음
 class PermissionSettingsSection extends ConsumerStatefulWidget {
   const PermissionSettingsSection({super.key});
@@ -26,6 +26,7 @@ class PermissionSettingsSection extends ConsumerStatefulWidget {
   static const String deniedLabel = '꺼짐';
   static const String notRequestedLabel = '저장할 때 물어봐요';
   static const String notificationNotRequestedLabel = '분석할 때 물어봐요';
+  static const String turnOnLabel = '켜기';
 
   static String statusLabelOf(
     AppPermissionStatus status, {
@@ -91,6 +92,7 @@ class _PermissionSettingsSectionState
                 status: notificationStatus,
                 notRequestedLabel:
                     PermissionSettingsSection.notificationNotRequestedLabel,
+                onTurnOnPressed: _onTurnOnNotificationPressed,
               ),
             ],
           ),
@@ -99,12 +101,13 @@ class _PermissionSettingsSectionState
     );
   }
 
-  /// 권한 한 줄: 상태 값, 꺼져 있을 때만 [설정 열기]
+  /// 권한 한 줄: 상태 값, 꺼져 있으면 [설정 열기], 아직 묻지 않았고 바로 물을 수 있으면 [켜기]
   Widget _buildPermissionRow({
     required IconData icon,
     required String title,
     required AppPermissionStatus? status,
     required String notRequestedLabel,
+    VoidCallback? onTurnOnPressed,
   }) {
     final String? statusLabel = status == null
         ? null
@@ -113,20 +116,34 @@ class _PermissionSettingsSectionState
             notRequestedLabel: notRequestedLabel,
           );
     final bool isDenied = status == AppPermissionStatus.denied;
+    final VoidCallback? onButtonPressed = isDenied
+        ? _onOpenSettingsPressed
+        : status == AppPermissionStatus.notRequested
+        ? onTurnOnPressed
+        : null;
     return BsListRow(
       icon: icon,
       title: title,
       // 버튼이 붙는 줄은 상태를 이름 아래에 (좁은 화면에서 이름이 꺾이지 않게)
-      description: isDenied ? statusLabel : null,
-      valueText: isDenied ? null : statusLabel,
-      trailing: isDenied
+      description: onButtonPressed != null ? statusLabel : null,
+      valueText: onButtonPressed != null ? null : statusLabel,
+      trailing: onButtonPressed != null
           ? BsPillButton(
-              label: BsLabels.openSettings,
+              label: isDenied
+                  ? BsLabels.openSettings
+                  : PermissionSettingsSection.turnOnLabel,
               isCompact: true,
-              onPressed: _onOpenSettingsPressed,
+              onPressed: onButtonPressed,
             )
           : null,
     );
+  }
+
+  /// OS 알림 요청 창 > 상태 다시 읽기
+  Future<void> _onTurnOnNotificationPressed() async {
+    BsHaptics.light();
+    await ref.read(notificationAccessProvider).request();
+    if (mounted) ref.invalidate(notificationAccessStatusProvider);
   }
 
   void _onOpenSettingsPressed() {

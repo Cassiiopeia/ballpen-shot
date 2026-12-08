@@ -5,10 +5,13 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
+import 'package:ballpen_shot/features/editor/application/record_option_group_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_marker_option_field.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/record_distance_option_pair.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/record_number_option_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/record_scorecard_option_row.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
@@ -20,11 +23,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 기록 묶음 5개: shape 모양, size 크기, label 라벨, distance 거리, tee 타석
-enum RecordOptionGroup { shape, size, label, distance, tee }
-
-/// 기록 탭: 묶음 칩(모양·크기·라벨·거리·타석) > 고른 묶음 조절 한 줄 (효과 탭과 같은 틀)
-/// 모양: 타깃 6종, 크기: −/+ 단계·착지에 맞추기, 라벨: 종류·모양, 거리: 입력 시트·단위, 타석: 켬끔
+/// 기록 탭: 묶음 칩 한 줄(스코어·비거리·모양·크기·라벨·거리·타석, 넘치면 옆으로 밀기) > 고른 묶음 조절 한 줄 (효과 탭과 같은 틀)
+/// 스코어: 입력 시트·보이는 구간, 모양: 타깃 6종, 크기: −/+ 단계·착지에 맞추기, 라벨: 종류·모양, 거리: 입력 시트·단위, 타석: 켬끔, 비거리: 입력 시트·비행 시간 켬끔·단위
 /// 바꾸면 바로 영상 위 표식에 반영 (되돌리기 1회), 지금 시각에 표식이 숨어 있으면 보이는 시각으로 이동
 class RecordOptionPanel extends ConsumerStatefulWidget {
   const RecordOptionPanel({super.key, required this.playback});
@@ -36,6 +36,7 @@ class RecordOptionPanel extends ConsumerStatefulWidget {
 }
 
 class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
+  static const String _scorecardLabel = '스코어';
   static const String _shapeLabel = '타깃 모양';
   static const String _sizeLabel = '크기';
   static const String _positionLabel = '자리';
@@ -48,8 +49,6 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
   static const String _sizeUpLabel = '+';
   static const String _sizeDownSemanticLabel = '표식 작게';
   static const String _sizeUpSemanticLabel = '표식 크게';
-
-  RecordOptionGroup _selectedGroup = RecordOptionGroup.shape;
 
   @override
   void initState() {
@@ -70,34 +69,49 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return EditorOptionPanelScroll(
-      children: <Widget>[_buildGroupChips(), _buildGroupFields()],
+    final RecordOptionGroup selectedGroup = ref.watch(
+      recordOptionGroupProvider,
     );
-  }
-
-  Widget _buildGroupChips() {
-    return Wrap(
-      spacing: BsSpacing.sm,
+    return EditorOptionPanelScroll(
       children: <Widget>[
-        for (final RecordOptionGroup group in RecordOptionGroup.values)
-          BsFilterChip(
-            label: _toGroupLabel(group),
-            isSelected: group == _selectedGroup,
-            onPressed: () => setState(() => _selectedGroup = group),
-          ),
+        _buildGroupChips(selectedGroup),
+        _buildGroupFields(selectedGroup),
       ],
     );
   }
 
+  Widget _buildGroupChips(RecordOptionGroup selectedGroup) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: BsSpacing.xs,
+        children: <Widget>[
+          for (final RecordOptionGroup group in RecordOptionGroup.values)
+            BsFilterChip(
+              label: _toGroupLabel(group),
+              isSelected: group == selectedGroup,
+              onPressed: () =>
+                  ref.read(recordOptionGroupProvider.notifier).select(group),
+            ),
+        ],
+      ),
+    );
+  }
+
   static String _toGroupLabel(RecordOptionGroup group) => switch (group) {
+    RecordOptionGroup.scorecard => _scorecardLabel,
     RecordOptionGroup.shape => '모양',
     RecordOptionGroup.size => _sizeLabel,
     RecordOptionGroup.label => _labelKindLabel,
     RecordOptionGroup.distance => _distanceLabel,
     RecordOptionGroup.tee => _teeLabel,
+    RecordOptionGroup.number => RecordNumberOptionRow.carryLabel,
   };
 
-  Widget _buildGroupFields() => switch (_selectedGroup) {
+  Widget _buildGroupFields(RecordOptionGroup group) => switch (group) {
+    RecordOptionGroup.scorecard => RecordScorecardOptionRow(
+      playback: widget.playback,
+    ),
     RecordOptionGroup.shape => _buildEnumField<TargetMarkerShape>(
       _shapeLabel,
       TargetMarkerShape.values,
@@ -140,6 +154,9 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
             markers.copyWith(isTeeVisible: isVisible),
         onSelected: (_) => _revealMarkers(),
       ),
+    ),
+    RecordOptionGroup.number => RecordNumberOptionRow(
+      playback: widget.playback,
     ),
   };
 

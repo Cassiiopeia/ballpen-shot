@@ -13,6 +13,8 @@ Future<T?> showBsBottomSheet<T>({
   required WidgetBuilder builder,
   // false: 바깥 탭·끌어내리기로 닫히지 않음 (진행 중 시트)
   bool isDismissible = true,
+  // false: 뒤 화면을 어둡게 하지 않음 (입력 결과를 뒤에서 확인하는 시트)
+  bool isScrimVisible = true,
   // 시트 면 전체를 감쌈 (열린 뒤 상태에 따라 끌어 닫기를 막는 시트용)
   Widget Function(Widget frame)? wrapFrame,
 }) {
@@ -23,7 +25,7 @@ Future<T?> showBsBottomSheet<T>({
     isDismissible: isDismissible,
     enableDrag: isDismissible,
     backgroundColor: BsColors.transparent,
-    barrierColor: BsColors.scrim,
+    barrierColor: isScrimVisible ? BsColors.scrim : BsColors.transparent,
     elevation: 0,
     sheetAnimationStyle: BsMotion.isReduced(context)
         ? AnimationStyle.noAnimation

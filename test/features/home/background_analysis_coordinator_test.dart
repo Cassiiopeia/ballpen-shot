@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
+import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
+import 'package:ballpen_shot/features/home/application/shared_video_batch.dart';
+import 'package:ballpen_shot/features/home/application/shared_video_delivery.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -34,6 +38,7 @@ void main() {
         final Shot saved = harness.readShot(container, shot.id);
         expect(saved.content.flights, isEmpty);
         expect(saved.content.style, trajectoryPresets.first.style);
+        expect(saved.content.isMirrored, isFalse);
         expect(saved.videoAspectRatio, 0.5);
         expect(saved.analysis!.status, ShotAnalysisStatus.pending);
         expect(saved.analysis!.attemptCount, 1);
@@ -46,6 +51,21 @@ void main() {
           container.read(shotAnalysisProgressProvider)[shot.id],
           const ShotAnalysisProgress.analyzing(0),
         );
+      },
+      '설정의 새 영상 좌우 반전은 가져온 새 샷에 적용': () async {
+        harness.reset();
+        await harness.markerStore.writeBool(
+          NewShotMirrorNotifier.mirrorPreferenceKey,
+          isEnabled: true,
+        );
+        final ProviderContainer container = await harness.createContainer(
+          extraOverrides: [
+            appPreferenceStoreProvider.overrideWithValue(harness.markerStore),
+          ],
+        );
+        final Shot shot = await harness.importVideo(container);
+
+        expect(harness.readShot(container, shot.id).content.isMirrored, isTrue);
       },
       '분석이 끝나면 열지 않아도 확인된 타구가 샷에 저장되고 요약이 남음': () async {
         harness.reset();
@@ -141,6 +161,40 @@ void main() {
           EditorAnalysisPhase.finished,
         );
         expect(container.read(link.snapshot).autoTrackResult, isNotNull);
+      },
+      '공유받은 영상: 네이티브 응답 해석·안내 한 줄, 저장 안 한 편집·영상 저장 중이면 보관함에만 담음 (#332)': () {
+        final SharedVideoBatch batch = SharedVideoBatch.fromMap(
+          <Object?, Object?>{
+            'videoPaths': <Object?>['/cache/a.mp4'],
+            'rejectedCount': 1,
+          },
+        );
+        expect(batch.videoPaths, <String>['/cache/a.mp4']);
+        expect(batch.problemMessage, '일부 영상은 가져오지 못했어요');
+        expect(
+          const SharedVideoBatch(rejectedCount: 1).problemMessage,
+          '영상만 가져올 수 있어요',
+        );
+        SharedVideoDelivery resolve({
+          bool isHomeInFront = false,
+          bool hasUnsavedEdit = false,
+          bool isExportRunning = false,
+        }) => SharedVideoDelivery.resolve(
+          isHomeInFront: isHomeInFront,
+          isOpeningVideo: false,
+          hasUnsavedEdit: hasUnsavedEdit,
+          isExportRunning: isExportRunning,
+        );
+        expect(resolve(isHomeInFront: true), SharedVideoDelivery.open);
+        expect(resolve(), SharedVideoDelivery.closeScreensThenOpen);
+        expect(
+          resolve(hasUnsavedEdit: true),
+          SharedVideoDelivery.addToLibrary,
+        );
+        expect(
+          resolve(isExportRunning: true),
+          SharedVideoDelivery.addToLibrary,
+        );
       },
     },
   );

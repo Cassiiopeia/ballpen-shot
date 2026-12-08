@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analys
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
@@ -18,6 +19,7 @@ import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_outside_app_host.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
@@ -64,10 +66,25 @@ class _HomePageState extends ConsumerState<HomePage> {
   BackgroundAnalysisCoordinator get _analysisCoordinator =>
       ref.read(backgroundAnalysisCoordinatorProvider);
 
-  /// 영상 고르기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
-  Future<void> _onPickVideoPressed() {
+  Future<void> _onPickVideoPressed() => _openImportedVideo(
+    openVideo: widget.videoPicker.pickAndOpen,
+    shouldRunNext: true,
+  );
+
+  /// 공유받은 영상: 고른 영상과 같은 흐름, 분석은 대기 줄 끝 (분석 중인 묶음의 순서 유지, #332)
+  Future<void> _onSharedVideosReceived(List<String> videoPaths) =>
+      _openImportedVideo(
+        openVideo: () => widget.videoPicker.openReceivedVideos(videoPaths),
+        shouldRunNext: false,
+      );
+
+  /// 새 영상 가져오기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
+  Future<void> _openImportedVideo({
+    required Future<SwingVideoPickResult> Function() openVideo,
+    required bool shouldRunNext,
+  }) {
     return _openEditor(
-      openVideo: widget.videoPicker.pickAndOpen,
+      openVideo: openVideo,
       createSession: (SwingVideoPickResult pickResult) async {
         final String? sourceVideoPath = pickResult.sourceVideoPath;
         final double? videoAspectRatio =
@@ -77,13 +94,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             : await _analysisCoordinator.importVideo(
                 sourceVideoPath: sourceVideoPath,
                 videoAspectRatio: videoAspectRatio,
-                shouldRunNext: true,
+                shouldRunNext: shouldRunNext,
               );
         return shot == null
-            ? EditorSession.newVideo(
-                sourceVideoPath: sourceVideoPath,
-                defaultStyle: _readLibrary()?.defaultStyle,
-              )
+            ? await _createNewVideoSession(sourceVideoPath)
             : _createShotSession(shot);
       },
     );
@@ -147,12 +161,24 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (shot != null) return _onShotPressed(shot);
     return _openEditor(
       openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
-      createSession: (SwingVideoPickResult pickResult) async =>
-          EditorSession.newVideo(
-            sourceVideoPath: job.videoPath,
-            defaultStyle: _readLibrary()?.defaultStyle,
-            analysisResult: job.autoTrackResult,
-          ),
+      createSession: (SwingVideoPickResult pickResult) =>
+          _createNewVideoSession(job.videoPath, finishedJob: job),
+    );
+  }
+
+  /// 샷 없는 새 편집 대상: 기본 스타일, 설정의 좌우 반전
+  Future<EditorSession> _createNewVideoSession(
+    String? sourceVideoPath, {
+    AnalysisJob? finishedJob,
+  }) async {
+    final bool isMirrored = await ref
+        .read(newShotMirrorProvider.notifier)
+        .readIsMirrored();
+    return EditorSession.newVideo(
+      sourceVideoPath: sourceVideoPath,
+      defaultStyle: _readLibrary()?.defaultStyle,
+      isMirrored: isMirrored,
+      analysisResult: finishedJob?.autoTrackResult,
     );
   }
 
@@ -306,10 +332,15 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
     );
     return AnalysisOutsideAppHost(
-      child: Scaffold(
-        body: ShotDeletionToastLayer(
-          isAnalysisBarVisible: isAnalysisBarVisible,
-          child: _buildBody(homeBody),
+      child: SharedVideoHost(
+        videoPicker: widget.videoPicker,
+        isOpeningVideo: () => _isOpeningVideo,
+        onOpenRequested: _onSharedVideosReceived,
+        child: Scaffold(
+          body: ShotDeletionToastLayer(
+            isAnalysisBarVisible: isAnalysisBarVisible,
+            child: _buildBody(homeBody),
+          ),
         ),
       ),
     );

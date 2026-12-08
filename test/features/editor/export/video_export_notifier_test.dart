@@ -6,6 +6,10 @@ import 'package:flutter/services.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
+import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
+import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
@@ -149,6 +153,34 @@ void main() {
         expect(_state.deliveryNotice, VideoExportDeliveryNotice.shareFailed);
         // 전달에 실패해도 완료 상태와 영상은 유지
         expect(_state.status, VideoExportStatus.completed);
+      },
+      '설정의 영상 저장 기본값은 다음 실행의 저장 옵션 시작 값': () async {
+        final MemoryAppPreferenceStore store = MemoryAppPreferenceStore();
+        ProviderContainer createLaunch() => ProviderContainer(
+          overrides: [appPreferenceStoreProvider.overrideWithValue(store)],
+        );
+        final ProviderContainer first = createLaunch();
+        addTearDown(first.dispose);
+        await first
+            .read(videoExportDefaultsProvider.notifier)
+            .change(
+              (VideoExportOptions current) => current.copyWith(
+                resolution: ExportResolution.p720,
+                playbackSpeed: ExportPlaybackSpeed.half,
+              ),
+            );
+
+        final ProviderContainer second = createLaunch();
+        addTearDown(second.dispose);
+        second.listen(videoExportOptionsProvider, (_, _) {});
+        await pumpEventQueue();
+
+        final VideoExportOptions options = second.read(
+          videoExportOptionsProvider,
+        );
+        expect(options.resolution, ExportResolution.p720);
+        expect(options.playbackSpeed, ExportPlaybackSpeed.half);
+        expect(options.isTrajectoryIncluded, isTrue);
       },
       'reset: 결과 영상 삭제 후 대기 상태': () async {
         _resetFixture();
