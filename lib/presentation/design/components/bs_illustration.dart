@@ -8,9 +8,9 @@ enum BsIllustrationKind {
   favoritesEmpty('assets/illustrations/ball_star.webp'),
   // 분석 목록 시트 머리
   analysisSearching('assets/illustrations/ball_search.webp'),
-  // 영상 저장 완료·실패
-  exportSuccess('assets/illustrations/ball_success.webp'),
-  exportFailure('assets/illustrations/ball_sad.webp'),
+  // 작업 완료·실패 (영상 저장, 분석 목록)
+  taskSucceeded('assets/illustrations/ball_success.webp'),
+  taskFailed('assets/illustrations/ball_sad.webp'),
   // 권한 시트: 사진 저장, 분석 완료 알림 (#152)
   photoSavePermission('assets/illustrations/ball_photo.webp'),
   analysisNotificationPermission('assets/illustrations/ball_bell.webp');
