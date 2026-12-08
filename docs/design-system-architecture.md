@@ -23,6 +23,7 @@ lib/
 | `BsPressable` | 눌림 축소·튕김, 햅틱, 동작 줄이기, 읽기 도구. 모든 누름이 이것을 거침 |
 | `BsPillButton` / `BsIconButton` / `BsFilterChip` | 주 56·줄 안 40 / 원형 44·48 / 칩 36 |
 | `BsPanel` / `BsCardGroup` / `BsListRow` / `BsSectionLabel` | 판, 줄 묶음 판, 목록 줄, 판 밖 구역 이름 |
+| `BsIllustration` / `BsEmptyState` | 마스코트 그림(종류로 고름), 빈 상태 |
 | `BsTopBar` | 원형 뒤로 + 가운데 제목 |
 | `showBsBottomSheet` | 손잡이 시트, 튕기며 올라옴 |
 | `BsSwitch` / `BsSegmentedControl` / `BsAnimatedSize` | 토글, 고르기 한 줄, 높이 변화 |
