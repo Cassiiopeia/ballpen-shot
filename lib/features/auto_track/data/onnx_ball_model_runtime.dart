@@ -3,12 +3,15 @@ import 'dart:typed_data';
 
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import '../domain/analysis_trace.dart';
 import '../domain/ball_model_runtime.dart';
+import '../domain/inference_accelerator.dart';
 
 /// 앱 번들 ONNX 모델 실행 (flutter_onnxruntime, 추론은 네이티브 백그라운드 스레드)
 /// 히트맵 모델은 시드 3개 평균을 한 그래프로 합친 모델 1개 = 세션 1개 (원본: M5 동결 frozen/, 시드 평균 = torch.stack(...).mean(0), #205)
 /// 히트맵 세션은 분석 1건 동안 유지, 쓰는 분석이 없으면 닫아 ORT 메모리 영역 반환 (#205). 소리 세션은 작아 앱 수명 동안 유지
-/// 실패는 호출자에게 그대로 던짐 (규칙 방식으로 물러남)
+/// 히트맵 세션 실행 장치는 고른 값(기본 CPU, #320), 가속 장치 실패는 CPU 로 바꿔 1회 다시 실행, CPU 실패는 호출자에게 그대로 던짐 (규칙 방식으로 물러남)
 class OnnxBallModelRuntime implements BallModelRuntime {
   OnnxBallModelRuntime._();
 
@@ -35,17 +38,38 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     'session.intra_op.allow_spinning': '0',
     'session.inter_op.allow_spinning': '0',
   };
+  static const String _logTag = 'ball model runtime';
+  // 현장 기록 메모 줄 머리글: "inference accelerator : XNNPACK" (가속 장치 실패는 "... failed > CPU : 원인")
+  static const String acceleratorNotePrefix = 'inference accelerator : ';
 
   final OnnxRuntime _onnxRuntime = OnnxRuntime();
   final Map<String, Future<OrtSession>> _sessions =
       <String, Future<OrtSession>>{};
   // 히트맵 세션을 쓰는 중인 분석 수 (0 이 되면 히트맵 세션 닫음)
   int _heatmapUserCount = 0;
+  // 가속 장치 실패로 새 세션에 자리를 넘긴 세션 (다른 추론이 아직 쓸 수 있어 분석이 모두 끝날 때 닫음)
+  final List<Future<OrtSession>> _retiredSessions = <Future<OrtSession>>[];
+  // 고른 실행 장치 (개발자 도구), 다음 히트맵 세션부터 적용
+  InferenceAccelerator _selectedAccelerator = InferenceAccelerator.cpu;
+  // 가속 장치가 실패해 CPU 로 돌아갔는지 (다시 고르기 전까지 CPU)
+  bool _hasFallenBackToCpu = false;
 
-  /// 스레드 수는 지정하지 않음 (ORT 기본 = 기기 코어 수 기준), 바쁜 대기 끔
+  /// 히트맵 세션이 실제로 쓰는 실행 장치 (고른 장치, 실패 뒤에는 CPU)
+  InferenceAccelerator get activeAccelerator =>
+      _hasFallenBackToCpu ? InferenceAccelerator.cpu : _selectedAccelerator;
+
+  /// 실행 장치 고르기 (개발자 도구): 지금 분석이 없으면 히트맵 세션을 닫아 다음 추론부터 적용
+  Future<void> selectAccelerator(InferenceAccelerator accelerator) async {
+    _selectedAccelerator = accelerator;
+    _hasFallenBackToCpu = false;
+    if (_heatmapUserCount == 0) await _closeHeatmapSessions();
+  }
+
+  /// 스레드 수는 지정하지 않음 (ORT 기본 = 기기 코어 수 기준), 바쁜 대기 끔, 히트맵 실행 장치
   @override
   String get threadSettingLabel =>
-      'ortIntraOpThreads=default spinning=off processors=${Platform.numberOfProcessors}';
+      'ortIntraOpThreads=default spinning=off processors=${Platform.numberOfProcessors}'
+      ' accelerator=${activeAccelerator.label}';
 
   @override
   Future<Float32List> predictHeatmap(
@@ -58,12 +82,27 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       BallHeatmapModelKind.address => addressModelAsset,
       BallHeatmapModelKind.flight => flightModelAsset,
     };
-    return _runSingle(await _sessionOf(asset), framesInputName, frames, <int>[
-      1,
-      9,
-      height,
-      width,
-    ], heatmapOutputName);
+    final List<int> shape = <int>[1, 9, height, width];
+    final InferenceAccelerator accelerator = activeAccelerator;
+    try {
+      return await _runSingle(
+        await _sessionOf(asset),
+        framesInputName,
+        frames,
+        shape,
+        heatmapOutputName,
+      );
+    } on Object catch (error) {
+      if (accelerator == InferenceAccelerator.cpu) rethrow;
+      _fallBackToCpu(accelerator, error);
+      return _runSingle(
+        await _sessionOf(asset),
+        framesInputName,
+        frames,
+        shape,
+        heatmapOutputName,
+      );
+    }
   }
 
   @override
@@ -91,11 +130,29 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     }
   }
 
-  /// 히트맵 세션 닫기 (실패한 생성·닫기는 무시, 다음 분석이 다시 만듦)
-  Future<void> _closeHeatmapSessions() async {
+  /// 가속 장치 실패 (첫 1회만): CPU 로 바꾸고 히트맵 세션 물리기 > 현장 기록 메모 (다음 세션은 CPU)
+  void _fallBackToCpu(InferenceAccelerator failedAccelerator, Object error) {
+    if (_hasFallenBackToCpu) return;
+    _hasFallenBackToCpu = true;
     for (final String asset in <String>[addressModelAsset, flightModelAsset]) {
       final Future<OrtSession>? pending = _sessions.remove(asset);
-      if (pending == null) continue;
+      if (pending != null) _retiredSessions.add(pending);
+    }
+    final String line =
+        '$acceleratorNotePrefix${failedAccelerator.label} failed > ${InferenceAccelerator.cpu.label} : $error';
+    AppLogger.warning(_logTag, line);
+    AnalysisTrace.noted(line);
+  }
+
+  /// 히트맵 세션·물린 세션 닫기 (실패한 생성·닫기는 무시, 다음 분석이 다시 만듦)
+  Future<void> _closeHeatmapSessions() async {
+    final List<Future<OrtSession>> closingSessions = <Future<OrtSession>>[
+      ..._retiredSessions,
+      for (final String asset in <String>[addressModelAsset, flightModelAsset])
+        ?_sessions.remove(asset),
+    ];
+    _retiredSessions.clear();
+    for (final Future<OrtSession> pending in closingSessions) {
       try {
         await (await pending).close();
       } on Object {
@@ -104,18 +161,51 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     }
   }
 
-  /// 처음이면 앱 번들에서 세션 생성 (실패한 세션은 다음 호출에 다시 시도)
+  /// 처음이면 앱 번들에서 세션 생성 (실패한 세션은 다음 호출에 다시 시도), 히트맵 세션은 지금 실행 장치
   Future<OrtSession> _sessionOf(String asset) {
-    final Future<OrtSession> pending = _sessions[asset] ??= _onnxRuntime
-        .createSessionFromAsset(
-          asset,
-          options: OrtSessionOptions(sessionConfigs: _sessionConfigs),
-        );
+    final Future<OrtSession> pending = _sessions[asset] ??= _createSession(
+      asset,
+    );
     return pending.catchError((Object error) {
       _sessions.remove(asset);
       throw error;
     });
   }
+
+  /// 세션 생성: 소리 모델은 CPU, 히트맵 모델은 실행 장치 (가속 장치면 CPU 를 뒤에 붙여 지원 안 되는 연산은 CPU, 현장 기록에 장치 메모)
+  Future<OrtSession> _createSession(String asset) {
+    final InferenceAccelerator accelerator = asset == soundModelAsset
+        ? InferenceAccelerator.cpu
+        : activeAccelerator;
+    if (asset != soundModelAsset) {
+      AnalysisTrace.noted('$acceleratorNotePrefix${accelerator.label}');
+    }
+    return _onnxRuntime.createSessionFromAsset(
+      asset,
+      options: OrtSessionOptions(
+        sessionConfigs: _sessionConfigs,
+        providers: _providersOf(accelerator),
+      ),
+    );
+  }
+
+  /// 실행 장치 > ORT 실행 공급자 목록 (CPU 는 지정하지 않음: 지금까지와 같은 기본 경로)
+  static List<OrtProvider>? _providersOf(InferenceAccelerator accelerator) =>
+      switch (accelerator) {
+        InferenceAccelerator.cpu => null,
+        InferenceAccelerator.xnnpack => <OrtProvider>[
+          OrtProvider.XNNPACK,
+          OrtProvider.CPU,
+        ],
+        InferenceAccelerator.nnapi => <OrtProvider>[
+          OrtProvider.NNAPI,
+          OrtProvider.CPU,
+        ],
+        InferenceAccelerator.coreMl => <OrtProvider>[
+          OrtProvider.CORE_ML,
+          OrtProvider.CPU,
+        ],
+      };
 
   /// 입력 1개 > 지정 출력 1개 float32 (입력 텐서는 성공·실패 공통 해제)
   Future<Float32List> _runSingle(
