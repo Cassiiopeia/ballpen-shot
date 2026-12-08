@@ -141,8 +141,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     analysisLink: _analysisCoordinator.createEditorLink(shot.id),
   );
 
-  /// 분석 목록에서 끝난 작업 열기: 샷이면 그 샷 편집, 샷이 없으면 결과를 편집기로 넘겨 다시 분석하지 않음
-  Future<void> _onFinishedJobPressed(AnalysisJob job) {
+  /// 분석 목록에서 작업 열기: 샷이면 그 샷 편집, 샷이 없으면(끝난 작업) 결과를 편집기로 넘겨 다시 분석하지 않음
+  Future<void> _onJobPressed(AnalysisJob job) {
     final Shot? shot = _findJobShot(job);
     if (shot != null) return _onShotPressed(shot);
     return _openEditor(
@@ -194,7 +194,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               : _libraryService.formatShotTitle(shot.createdAt);
         },
         buildLeading: _buildJobLeading,
-        onOpenPressed: _onFinishedJobPressed,
+        onOpenPressed: _onJobPressed,
         onRetryPressed: _onRetryJobPressed,
         onCancelPressed: _onCancelJobPressed,
       ),
@@ -263,6 +263,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
     await Navigator.of(context).push(
       BsFadeScaleRoute<void>(
+        // 편집 화면은 필름·프레임 밀기와 겹치지 않게 가장자리 뒤로 밀기 없음
+        canSwipeBack: false,
         builder: (BuildContext context) => EditorPage(controller: controller),
       ),
     );
