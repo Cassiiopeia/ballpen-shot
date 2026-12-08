@@ -10,13 +10,14 @@ import 'package:ballpen_shot/features/auto_track/domain/analysis_judgement.dart'
 import 'package:ballpen_shot/features/dev_tools/application/dev_analysis_actions.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_state_report.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_text_file_sharer_provider.dart';
+import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_inference_accelerator_section.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_text_block.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_toggle_row.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_section.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_judgement_provider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 
-/// 분석 탭: 디버그 오버레이 켬·끔, 마지막 분석·편집 중 영상(저장된 샷 파일 포함) 판단값 보기·복사, 현재 영상 다시 분석, 진단 JSON 공유
+/// 분석 탭: 디버그 오버레이 켬·끔, 마지막 분석·편집 중 영상(저장된 샷 파일 포함) 판단값 보기·복사, 현재 영상 다시 분석, 추론 실행 장치 고르기, 진단 JSON 공유
 /// 오버레이는 추적 점, 예측 창, 타구 분류를 편집 화면 위에 표시
 class DevAnalysisTab extends ConsumerStatefulWidget {
   const DevAnalysisTab({super.key});
@@ -123,6 +124,7 @@ class _DevAnalysisTabState extends ConsumerState<DevAnalysisTab> {
             ),
           ],
         ),
+        const DevInferenceAcceleratorSection(),
         DevToolsSection(
           title: '분석 실행',
           children: <Widget>[
