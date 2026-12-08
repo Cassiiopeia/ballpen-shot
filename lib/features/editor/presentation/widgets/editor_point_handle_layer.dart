@@ -11,7 +11,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 점 손잡이 층: 선택한 타구의 점마다 고리 손잡이 표시 (선택 없으면 없음), 드래그 중 확대 링
+/// 점 손잡이 층: 선택한 타구의 점 손잡이 표시 (선택 없으면 없음), 끄는 동안은 끄는 점만
 /// 터치는 EditorCanvasGestureLayer가 받음. 확대해도 화면상 크기 일정
 /// 카메라 움직임이 있는 타구는 지금 재생 시각 프레임의 화면 좌표에 표시 (#135)
 /// 선 끝 점은 착지 손잡이 (외삽 꼬리는 착지 손잡이만), 타구마다 처음 보일 때 맥동 2회 (옮긴 착지·동작 줄이기는 생략, #249, #312)
@@ -145,6 +145,7 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
             painter: EditorPointHandlePainter(
               points: handlePoints,
               selectedPointIndex: null,
+              isPointDragging: widget.isPointDragging,
               dragEmphasis: _dragEmphasis,
               canvasZoom: widget.canvasZoom,
               landingHintPulse: _landingHintController,
@@ -169,6 +170,7 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
         painter: EditorPointHandlePainter(
           points: points,
           selectedPointIndex: selectedPointIndex,
+          isPointDragging: widget.isPointDragging,
           dragEmphasis: _dragEmphasis,
           canvasZoom: widget.canvasZoom,
           landingHintPulse: _landingHintController,

@@ -64,12 +64,6 @@ abstract final class BsSizes {
   static const double riseInDistance = 8;
   // 시트 내용이 튕기며 자리 잡는 거리
   static const double sheetSettleDistance = 24;
-  // 선택한 점 손잡이: 큰 고리 반지름, 고리 굵기, 가운데 점 반지름
-  static const double selectedHandleRadius = 14;
-  static const double selectedHandleStrokeWidth = 3;
-  static const double selectedHandleCenterDotRadius = 2.5;
-  // 궤적 점 손잡이 반지름
-  static const double handleRadius = 11;
   // 터치 대상 최소 한 변
   static const double touchTarget = 44;
   // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이
@@ -111,20 +105,25 @@ abstract final class BsSizes {
   // 설정 보관함 판 썸네일 한 변
   static const double settingsThumbnail = 64;
 
-  // 점 손잡이: 테두리 굵기, 드래그 중 확대 링 반지름
-  static const double handleStrokeWidth = 2;
-  static const double handleDragRingRadius = 34;
-  // 끌기 확대경 (#316): 지름, 초점 <-> 중심 거리(손가락 위), 흰 테두리 굵기
-  static const double loupeDiameter = 104;
-  static const double loupeFocalDistance = 72;
+  // 초점 괄호 (#362): 선 굵기, 점 손잡이 반 변·갈래 길이, 끄는 중 반 변·갈래 길이 (손가락 둘레로 모서리가 보이게)
+  static const double focusBracketWidth = 2;
+  static const double handleBracketHalfExtent = 12;
+  static const double handleBracketArmLength = 7;
+  static const double dragBracketHalfExtent = 26;
+  static const double dragBracketArmLength = 11;
+  // 끌기 확대경 (#316, #362): 지름, 손가락과 띄울 거리, 흰 테두리 굵기
+  static const double loupeDiameter = 132;
+  static const double loupeFingerClearance = 40;
   static const double loupeBorderWidth = 2;
-  // 확대경 가운데 십자: 선 굵기, 가운데 빈 반경, 갈래 길이
-  static const double loupeCrosshairWidth = 1.5;
-  static const double loupeCrosshairGap = 4;
-  static const double loupeCrosshairArm = 8;
-  // 점 손잡이: 어두운 외곽선 굵기, 가운데 점 반지름
+  // 확대경 가운데 조준 괄호: 반 변, 갈래 길이, 선 굵기
+  static const double loupeAimHalfExtent = 16;
+  static const double loupeAimArmLength = 7;
+  static const double loupeAimWidth = 1.5;
+  // 점 손잡이: 어두운 외곽선 굵기, 선택 안 한 점 반지름
   static const double handleOutlineWidth = 1;
-  static const double handleCenterDotRadius = 1.5;
+  static const double handleDotRadius = 2.5;
+  // 화면 가장자리에 붙는 도구 손잡이 폭 (테스트 빌드 개발자 도구)
+  static const double edgeTabWidth = 24;
   // 편집 안내선 굵기
   static const double guideLineWidth = 1.5;
   // 확인 대화상자 최대 폭

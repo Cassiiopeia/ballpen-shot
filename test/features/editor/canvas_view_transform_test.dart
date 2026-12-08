@@ -217,24 +217,25 @@ void main() {
         1,
       );
     },
-    '확대경 자리(#316): 초점 위 72, 위 끝이면 넓은 쪽 옆, 좌우 끝은 영역 안 (지름 104)': () {
-      Offset resolveAt(Offset focalPoint) => BsLoupe.resolveCenter(
-        focalPoint: focalPoint,
-        bounds: Offset.zero & _viewportSize,
+    '확대경 자리(#362): 위쪽 손가락 반대편, 가리지 않으면 유지, 위가 막히면 아래': () {
+      const Size viewportSize = Size(300, 500);
+      Offset resolveAt(Offset focalPoint, [Offset? previousCenter]) =>
+          BsLoupe.resolveCenter(
+            viewportSize: viewportSize,
+            focalPoint: focalPoint,
+            previousCenter: previousCenter,
+          );
+      // 지름 132 (짧은 변의 48% = 144 보다 작음), 모서리에서 8
+      expect(BsLoupe.resolveDiameter(viewportSize), 132);
+      expect(resolveAt(const Offset(60, 300)), const Offset(226, 74));
+      expect(resolveAt(const Offset(240, 300)), const Offset(74, 74));
+      // 같은 편으로 넘어와도 확대경과 떨어져 있으면 그대로
+      expect(
+        resolveAt(const Offset(240, 300), const Offset(226, 74)),
+        const Offset(226, 74),
       );
-      expect(resolveAt(const Offset(100, 200)), const Offset(100, 128));
-      // 위가 모자라면 오른쪽 초점은 왼쪽 옆, 왼쪽 초점은 오른쪽 옆 (위 끝 반지름 아래로)
-      expect(resolveAt(const Offset(150, 60)), const Offset(78, 60));
-      expect(resolveAt(const Offset(40, 30)), const Offset(112, 52));
-      // 왼쪽 끝 초점: 확대경은 영역 안으로 당김
-      expect(resolveAt(const Offset(10, 300)), const Offset(52, 228));
-      // 위 안전 영역: 확대경 위 끝 36은 안전 영역 30 아래면 위, 40 아래로 걸치면 옆
-      Offset resolveBelowSafeArea(double safeAreaTop) => BsLoupe.resolveCenter(
-        focalPoint: const Offset(40, 160),
-        bounds: Rect.fromLTRB(0, safeAreaTop, 200, 400),
-      );
-      expect(resolveBelowSafeArea(30), const Offset(52, 88));
-      expect(resolveBelowSafeArea(40), const Offset(112, 160));
+      // 위 가운데: 두 위 모서리가 손가락에 닿아 아래 반대편
+      expect(resolveAt(const Offset(150, 60)), const Offset(74, 426));
     },
   });
 }

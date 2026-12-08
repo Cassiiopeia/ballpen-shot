@@ -63,6 +63,8 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
   final ValueNotifier<CanvasZoom> _canvasZoom = ValueNotifier<CanvasZoom>(
     CanvasZoom.identity,
   );
+  // 점 끄는 중: 영상 위 겹침을 숨김
+  final ValueNotifier<bool> _isPointDragging = ValueNotifier<bool>(false);
   late final AnimationController _zoomController;
   CanvasZoom _zoomStart = CanvasZoom.identity;
   CanvasZoom _zoomTarget = CanvasZoom.identity;
@@ -90,6 +92,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
     _flightLoopPreview.dispose();
     _zoomController.dispose();
     _canvasZoom.dispose();
+    _isPointDragging.dispose();
     super.dispose();
   }
 
@@ -235,11 +238,13 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
           video: widget.video,
           videoAspectRatio: widget.videoAspectRatio,
           canvasZoom: _canvasZoom,
+          isPointDragging: _isPointDragging,
           onEmptySpaceTapped: _tryUseEmptyVideoSpaceTap,
         ),
         EditorVideoOverlays(
           playback: widget.playback,
           canvasZoom: _canvasZoom,
+          isPointDragging: _isPointDragging,
           onResetZoomPressed: () => _animateZoomTo(CanvasZoom.identity),
         ),
       ],

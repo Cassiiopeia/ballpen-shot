@@ -10,23 +10,42 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 영상 영역 위 겹침: 잠깐 뜨는 것만 (위: 상태 알림·원래 크기, 아래: 알림), 가운데는 비움
+/// 영상 영역 위 겹침: 잠깐 뜨는 것만 (위: 후보 알림·원래 크기, 아래: 알림), 가운데는 비움
+/// 점을 끄는 동안에는 모두 숨김 (#362)
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
     super.key,
     required this.playback,
     required this.canvasZoom,
+    required this.isPointDragging,
     required this.onResetZoomPressed,
   });
 
   final EditorPlayback playback;
   final ValueListenable<CanvasZoom> canvasZoom;
+  final ValueListenable<bool> isPointDragging;
   final VoidCallback onResetZoomPressed;
 
   static const String resetZoomLabel = '원래 크기';
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: isPointDragging,
+      builder: (BuildContext context, bool isDragging, Widget? overlays) =>
+          IgnorePointer(
+            ignoring: isDragging,
+            child: AnimatedOpacity(
+              opacity: isDragging ? 0 : 1,
+              duration: BsMotion.resolve(context, BsMotion.fast),
+              child: overlays,
+            ),
+          ),
+      child: _buildOverlays(),
+    );
+  }
+
+  Widget _buildOverlays() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
       child: Stack(

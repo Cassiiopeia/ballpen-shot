@@ -16,6 +16,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_action_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_navigator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -26,7 +27,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 타구 줄 (영상 아래, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나
-/// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 삭제), 후보 선택(궤적 만들기)
+/// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 번호·점 삭제), 후보 선택(궤적 만들기)
 /// 타격 순간 고르기·고른 순간 분석 중·점 이어 찍기는 EditorImpactPickRow (#313)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
 class EditorContextRow extends ConsumerWidget {
@@ -146,7 +147,7 @@ class EditorContextRow extends ConsumerWidget {
     );
   }
 
-  /// 이전 점, 다음 점, 닫기(X) > (빈 공간) > 점 삭제(주 버튼)
+  /// 이전 점, 다음 점 > 점 번호(남는 폭) > 닫기(X), 점 삭제(주 버튼)
   Widget _buildEditingPointRow(
     EditorNotifier editorNotifier,
     EditorNoticeNotifier noticeNotifier,
@@ -163,13 +164,15 @@ class EditorContextRow extends ConsumerWidget {
         nextPointLabel,
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
       ),
+      Expanded(
+        child: _buildPointPosition(editorState.points, selectedPointIndex),
+      ),
       BsIconButton(
         icon: Icons.close_rounded,
         semanticLabel: finishPointEditLabel,
         hasBackground: false,
         onPressed: () => editorNotifier.selectPoint(null),
       ),
-      const Spacer(),
       _buildButton(
         removePointLabel,
         () => removePointWithNotice(
@@ -180,6 +183,29 @@ class EditorContextRow extends ConsumerWidget {
         isPrimary: true,
       ),
     ]);
+  }
+
+  /// 점 번호 '4/8', 처음·정점·끝이면 아래 줄에 역할
+  Widget _buildPointPosition(List<TrajectoryPoint> points, int pointIndex) {
+    if (pointIndex >= points.length) return const SizedBox.shrink();
+    final String? role = PointNavigation.toRoleLabel(points, pointIndex);
+    // 좁은 화면·큰 글자에서는 남는 폭에 맞춰 줄임
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text('${pointIndex + 1}/${points.length}', style: BsTypography.label),
+          if (role != null)
+            Text(
+              role,
+              style: BsTypography.caption.copyWith(
+                color: BsColors.textSecondary,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   /// 안내 문구 > 취소, 궤적 만들기(주 버튼)

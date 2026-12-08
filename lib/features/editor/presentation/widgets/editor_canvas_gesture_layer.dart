@@ -31,6 +31,7 @@ typedef EmptyVideoTapHandler =
 /// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기·재생과 정지), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동), 확대 안 한 빈 곳 좌우 밀기(프레임 넘기기)
 /// 착지 손잡이는 영상 밖에 있어도 뷰포트 안 자리에서 잡힘 (#312)
 /// 길게 누르기: 선 위 > 타구 선택, 손잡이 위 > 점 삭제, 빈 곳 > 선택한 타구에 점 추가
+/// 점 끌기는 손을 모두 떼거나 취소되거나 앱이 비활성이 되면 끝 (확대경이 남지 않게, #362)
 /// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
 class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
   const EditorCanvasGestureLayer({
@@ -45,7 +46,7 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
   final EditorPlayback playback;
   final ValueNotifier<CanvasZoom> canvasZoom;
 
-  // 손잡이 층의 확대 링 표시용
+  // 점 끄는 중 (손잡이 층·영상 위 겹침 표시용)
   final ValueNotifier<bool> isPointDragging;
   // 끄는 점의 뷰포트 위치 (확대경 초점, 끌지 않으면 null, #316)
   final ValueNotifier<Offset?> dragFocalPoint;
@@ -80,6 +81,8 @@ class _EditorCanvasGestureLayerState
     playback: widget.playback,
     pixelsPerFrame: BsSizes.frameSwipePixels,
   );
+
+  late final AppLifecycleListener _lifecycleListener;
 
   EditorNotifier get _editorNotifier => ref.read(editorProvider.notifier);
   Duration get _displayTime => widget.playback.position.value;
@@ -117,6 +120,18 @@ class _EditorCanvasGestureLayerState
     isMirrored: ref.read(editorProvider).isMirrored,
   );
 
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(onInactive: _finishPointDrag);
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
   /// 선택한 타구의 손잡이 중 터치 위치의 점 번호
   int? _findPointIndexAt(Offset viewportPosition) {
     if (!_canEditPoints) return null;
@@ -147,6 +162,17 @@ class _EditorCanvasGestureLayerState
 
   void _onPointerReleased(PointerEvent event) {
     _activePointerCount = math.max(0, _activePointerCount - 1);
+    if (_activePointerCount == 0) _finishPointDrag();
+  }
+
+  /// 점 끌기 끝 (끄는 중이 아니면 아무 일 없음): 확대경·끌기 표시 해제 > 꼬리 끌기 상태 정리
+  void _finishPointDrag() {
+    if (_gestureMode != CanvasGestureMode.movePoint) return;
+    _gestureMode = CanvasGestureMode.none;
+    _draggingPointIndex = null;
+    widget.isPointDragging.value = false;
+    widget.dragFocalPoint.value = null;
+    _editorNotifier.endPointDrag();
   }
 
   /// 터치 위치에서 가장 가까운 타구 번호 (선 반경 안, 없으면 null)
@@ -318,14 +344,9 @@ class _EditorCanvasGestureLayerState
     if (_gestureMode == CanvasGestureMode.transformCanvas) {
       widget.canvasZoom.value = widget.canvasZoom.value.settled();
     }
-    if (_gestureMode == CanvasGestureMode.movePoint) {
-      _editorNotifier.endPointDrag();
-    }
+    _finishPointDrag();
     _gestureMode = CanvasGestureMode.none;
     _pressedPointIndex = null;
-    _draggingPointIndex = null;
-    widget.isPointDragging.value = false;
-    widget.dragFocalPoint.value = null;
   }
 
   @override

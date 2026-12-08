@@ -110,15 +110,11 @@ List<double> _readFlightOpacities(WidgetTester tester) {
       .toList();
 }
 
-/// 끌기 확대경 투명도 (1 보임, 0 숨김)
-double _readLoupeOpacity(WidgetTester tester) => tester
-    .widget<AnimatedOpacity>(
-      find.descendant(
-        of: find.byType(BsLoupe),
-        matching: find.byType(AnimatedOpacity),
-      ),
-    )
-    .opacity;
+/// 끌기 확대경이 트리에 있는지: 확대경만 영상(blueGrey)을 한 번 더 그림
+bool _isLoupeShown(WidgetTester tester) => find
+    .descendant(of: find.byType(BsLoupe), matching: find.byType(ColoredBox))
+    .evaluate()
+    .isNotEmpty;
 
 /// 점 1개 안내 투명도 (안내가 없으면 null)
 double? _readSinglePointHintOpacity(WidgetTester tester) {
@@ -247,27 +243,51 @@ void main() {
         expect(find.text('타구 1을 삭제했어요'), findsNothing);
         expect(readEditorState(tester).flights, hasLength(1));
       },
-      '점 끌기 확대경 (#316): 끄는 동안 점 위에 보이고 점이 따라 옮겨짐, 놓으면 사라짐': () async {
+      '점 끌기 확대경 (#316, #362): 끄는 동안만 보임, 놓기·취소·앱 비활성이면 사라짐': () async {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());
         await _pumpTwoFlights(tester);
         await _tapFirstFlight(tester);
-        expect(_readLoupeOpacity(tester), 0);
+        expect(_isLoupeShown(tester), isFalse);
 
-        final TestGesture gesture = await tester.startGesture(
-          findViewportPosition(tester, const Offset(0.2, _firstFlightY)),
+        Future<TestGesture> startPointDrag() async {
+          final Offset firstPoint = readEditorState(
+            tester,
+          ).flights.first.points.first.position;
+          final TestGesture gesture = await tester.startGesture(
+            findViewportPosition(tester, firstPoint),
+          );
+          await gesture.moveBy(const Offset(30, -20));
+          await tester.pumpAndSettle();
+          expect(_isLoupeShown(tester), isTrue);
+          return gesture;
+        }
+
+        final TestGesture released = await startPointDrag();
+        expect(
+          readEditorState(tester).flights.first.points.first.position.dy,
+          lessThan(_firstFlightY),
         );
-        await gesture.moveBy(const Offset(30, -40));
-        await tester.pump();
-        expect(_readLoupeOpacity(tester), 1);
-        final Offset movedPoint = readEditorState(
-          tester,
-        ).flights.first.points.first.position;
-        expect(movedPoint.dy, lessThan(_firstFlightY));
-
-        await gesture.up();
+        await released.up();
         await tester.pumpAndSettle();
-        expect(_readLoupeOpacity(tester), 0);
+        expect(_isLoupeShown(tester), isFalse);
+
+        final TestGesture cancelled = await startPointDrag();
+        await cancelled.cancel();
+        await tester.pumpAndSettle();
+        expect(_isLoupeShown(tester), isFalse);
+
+        final TestGesture interrupted = await startPointDrag();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pumpAndSettle();
+        expect(_isLoupeShown(tester), isFalse);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await interrupted.up();
+        await tester.pumpAndSettle();
       },
       '확대 상태에서도 선 판정은 화면 거리 24 기준': () async {
         // 이전 행의 화면·상태를 버림
