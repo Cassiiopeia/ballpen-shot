@@ -58,7 +58,7 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
 
 class _EditorCanvasGestureLayerState
     extends ConsumerState<EditorCanvasGestureLayer> {
-  // 손잡이 판정 반경 (터치 대상 44 기준, 화면 거리)
+  // 손잡이 판정 반경 (터치 대상 절반, 화면 거리)
   static const double _handleHitRadius = BsSizes.touchTarget / 2;
   // 선 판정 반경: 손가락 반경 (화면 거리, 확대해도 일정)
   static const double _flightHitRadius = 24;

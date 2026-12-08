@@ -29,12 +29,18 @@ import '../editor/export/video_export_test_support.dart';
 import '../home/home_page_test_harness.dart';
 import '../library/shot_test_factory.dart';
 
-// 가장 좁은 화면(375x667) x 큰 글자(1.3배)에서 주요 화면의 넘침(overflow)·예외·44pt 미만 터치 대상이 없는지
+// 가장 좁은 화면(375x667) x 큰 글자(1.3배)에서 주요 화면의 넘침(overflow)·예외·48 미만(편집 화면 폭은 44 미만) 터치 대상이 없는지
 const Size _screenSize = Size(375, 667);
 // 좁은 Android 화면 (편집 위 줄 넘침 확인)
 const Size _narrowScreenSize = Size(360, 800);
 // 큰 화면 (iPhone Pro Max급)
 const Size _largeScreenSize = Size(440, 956);
+// 편집 화면 터치 대상: 좁은 폭의 색 견본·그라데이션 칸은 폭 44 까지 (높이는 48)
+const MinimumTapTargetGuideline _editorTapTargetGuideline =
+    MinimumTapTargetGuideline(
+      size: Size(44, 48),
+      link: 'https://support.google.com/accessibility/android/answer/7101858',
+    );
 // 시스템 글자 크기를 크게 키운 경우
 const double _largeTextScaleFactor = 1.3;
 
@@ -171,7 +177,7 @@ void main() {
       );
       expect(find.text('영상 고르기'), findsOneWidget);
       _expectNoLayoutException(tester, '시작 화면');
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     }
     // 이전 화면과 상태를 버림
     await tester.pumpWidget(const SizedBox());
@@ -192,7 +198,7 @@ void main() {
       }
       _expectNoLayoutException(tester, '보관함');
 
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
       await tester.tap(find.text('선택'));
       await tester.pumpAndSettle();
@@ -218,7 +224,7 @@ void main() {
       expect(find.text('앱 버전'), findsOneWidget);
       _expectNoLayoutException(tester, '설정');
 
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
       await tester.ensureVisible(find.text('의견 보내기'));
       await tester.pumpAndSettle();
@@ -228,7 +234,7 @@ void main() {
       expect(find.text('메일 보내기'), findsOneWidget);
       _expectNoLayoutException(tester, '의견 보내기');
 
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 
       await tester.enterText(find.byType(TextField), '긴 의견 ' * 40);
       await tester.pumpAndSettle();
@@ -338,7 +344,7 @@ void main() {
         _expectNoLayoutException(tester, '편집 탭 ${tab.name} (빈 상태)');
         await expectLater(
           tester,
-          meetsGuideline(iOSTapTargetGuideline),
+          meetsGuideline(_editorTapTargetGuideline),
           reason: tab.name,
         );
       }
@@ -359,7 +365,7 @@ void main() {
           _expectOptionSheetNotClipped(tester, tab);
         }
       }
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(_editorTapTargetGuideline));
       notifier.removeSelectedFlight();
       await tester.pumpAndSettle();
       _expectNoLayoutException(tester, '편집 타구 삭제 직후');
@@ -386,7 +392,7 @@ void main() {
         await selectEditorTab(tester, tab);
         _expectNoLayoutException(tester, '위 줄 가득 ${tab.name} $screenSize');
       }
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(_editorTapTargetGuideline));
       // 타격 순간 고르기 (#313): 분석할 영상이 있는 궤적 없음 줄 > 고르기 줄
       final ProviderContainer container = readEditorContainer(tester);
       container.read(autoTrackProvider.notifier).prepare('video.mp4');
@@ -396,7 +402,7 @@ void main() {
       container.read(impactPickProvider.notifier).startPicking();
       await tester.pumpAndSettle();
       _expectNoLayoutException(tester, '타격 순간 고르기 줄 $screenSize');
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(_editorTapTargetGuideline));
     }
 
     semantics.dispose();

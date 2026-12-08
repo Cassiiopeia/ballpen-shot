@@ -17,7 +17,7 @@ class BsSegmentOption<T> {
 }
 
 /// 옵션 선택 한 줄: 고를 수 있는 값을 모두 보여 주고 누르면 바로 선택
-/// 선택 칸은 흰 채움 + 검은 글자
+/// 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 고른 바탕은 안쪽으로 들임
 class BsSegmentedControl<T> extends StatelessWidget {
   const BsSegmentedControl({
     super.key,
@@ -36,7 +36,7 @@ class BsSegmentedControl<T> extends StatelessWidget {
       (BsSegmentOption<T> option) => option.value == selectedValue,
     );
     return Container(
-      padding: const EdgeInsets.all(BsSpacing.xs),
+      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
       decoration: BoxDecoration(
         color: BsColors.raised,
         borderRadius: BorderRadius.circular(BsRadius.pill),
@@ -44,7 +44,11 @@ class BsSegmentedControl<T> extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           if (selectedIndex >= 0)
-            Positioned.fill(child: _buildIndicator(context, selectedIndex)),
+            Positioned.fill(
+              top: BsSpacing.xs,
+              bottom: BsSpacing.xs,
+              child: _buildIndicator(context, selectedIndex),
+            ),
           Row(
             children: <Widget>[
               for (final BsSegmentOption<T> option in options)
@@ -86,7 +90,7 @@ class BsSegmentedControl<T> extends StatelessWidget {
       haptic: BsHaptics.selection,
       onPressed: () => onChanged(option.value),
       child: Container(
-        height: BsSizes.chipHeight,
+        height: BsSizes.touchTarget,
         alignment: Alignment.center,
         // 칸 폭이 모자라면 글자를 줄여 옆 칸 글자와 붙지 않게
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),

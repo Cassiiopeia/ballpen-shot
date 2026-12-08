@@ -9,8 +9,10 @@ abstract final class BsSpacing {
   // 구역 사이 (앞 판 > 다음 구역 이름)
   static const double xxl = 32;
   static const double huge = 40;
-  // 판 안쪽 여백. screenEdge 와 합친 36 이 화면의 두 번째 글 시작선
-  static const double cardInset = 20;
+  // 판 안쪽 여백. screenEdge 와 합친 32 가 화면의 두 번째 글 시작선
+  static const double cardInset = 16;
+  // 시트 안 좌우 여백
+  static const double sheetEdge = 24;
   // 화면 좌우 가장자리 여백 (아래 떠 있는 요소의 좌우·아래 여백도 같음)
   static const double screenEdge = 16;
   // 아래 떠 있는 요소끼리 쌓을 때 사이 (분석 줄 > 영상 고르기, 삭제 알림)
@@ -23,19 +25,20 @@ abstract final class BsSizes {
   static const double editorPanelMaxHeight = 268;
   static const double optionSheetMaxScreenFraction = 0.35;
   // 편집 아래 판 필름 줄·재생 줄 높이
-  static const double scrubStripHeight = 44;
+  static const double scrubStripHeight = touchTarget;
   // 편집 영상 좌우 밀기: 프레임 한 장을 넘기는 화면 거리
   static const double frameSwipePixels = 10;
   // 아래 탭 줄 높이
   static const double tabBarHeight = 48;
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
+  // 원형 버튼 보이는 지름 (누름 영역은 touchTarget)
   static const double iconButton = 44;
-  // 상단 바 원형 버튼 지름
-  static const double circleButton = 48;
   // 목록 줄 최소 높이: 이름만 / 설명 있음
   static const double listRowMinHeight = 56;
   static const double describedRowMinHeight = 68;
+  // 시트 선택 줄 최소 높이
+  static const double sheetChoiceRowHeight = 68;
   // 목록 줄 아이콘 한 변
   static const double rowIcon = 24;
   // 시트 손잡이 가로·세로
@@ -62,10 +65,8 @@ abstract final class BsSizes {
   static const double presetCardHeight = 88;
   // 아래에서 올라오며 등장하는 거리
   static const double riseInDistance = 8;
-  // 시트 내용이 튕기며 자리 잡는 거리
-  static const double sheetSettleDistance = 24;
   // 터치 대상 최소 한 변
-  static const double touchTarget = 44;
+  static const double touchTarget = 48;
   // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이
   static const double dragAutoScrollEdge = 72;
   // 자동 스크롤 구간 맨 끝에서의 한 박자 이동 거리
@@ -74,7 +75,7 @@ abstract final class BsSizes {
   // 화면·시트의 주 행동 버튼 높이
   static const double buttonHeight = 56;
   // 줄 안 버튼 높이
-  static const double rowButtonHeight = 40;
+  static const double rowButtonHeight = 36;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
   static const double floatingBarHeight = 56;
   // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
@@ -83,8 +84,8 @@ abstract final class BsSizes {
   static const double progressBarThickness = 3;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
-  // 거르기·고르기 칩 높이
-  static const double chipHeight = 36;
+  // 거르기·고르기 칩 최소 높이
+  static const double chipHeight = 32;
   // 격자 칸 선택 표시 지름
   static const double selectionMark = 22;
   static const double selectionMarkStrokeWidth = 2;

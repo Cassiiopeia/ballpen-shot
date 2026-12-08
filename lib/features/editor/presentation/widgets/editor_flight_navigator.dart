@@ -50,6 +50,9 @@ class EditorFlightNavigator extends ConsumerWidget {
                 ? '타구 ${flightIndices.length}개'
                 : '타구 ${position + 1}/${flightIndices.length}',
             isCompact: true,
+            // 좁은 화면·큰 글자에서도 타구 번호가 다 보이게
+            isDense: true,
+            shouldShrinkLabel: true,
             onPressed: () => _pickFromList(context, ref, editorState),
           ),
         ),

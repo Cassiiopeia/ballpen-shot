@@ -33,7 +33,7 @@ class ShotDateGroupHeader extends StatelessWidget {
         padding: const EdgeInsets.only(
           left: BsSpacing.screenEdge,
           right: BsSpacing.screenEdge,
-          // 오른쪽 버튼 자리(44)가 위아래 여백을 겸함
+          // 오른쪽 버튼 자리(touchTarget)가 위아래 여백을 겸함
           top: BsSpacing.xs,
         ),
         child: Row(

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
+import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
 import 'bs_panel.dart';
@@ -11,16 +12,20 @@ class BsCardGroup extends StatelessWidget {
     super.key,
     required this.children,
     this.style = BsSurfaceStyle.panel,
+    this.radius = BsRadius.card,
   });
 
   final List<Widget> children;
   // 시트 안에서는 raised
   final BsSurfaceStyle style;
+  // 안쪽 판을 품으면 cardLarge
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     return BsPanel(
       style: style,
+      radius: radius,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -41,7 +41,7 @@ class BsTopBar extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox.square(dimension: BsSizes.circleButton, child: trailing),
+          SizedBox.square(dimension: BsSizes.touchTarget, child: trailing),
         ],
       ),
     );

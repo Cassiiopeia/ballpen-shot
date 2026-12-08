@@ -32,7 +32,7 @@ class ShotLibrarySkeleton extends StatelessWidget {
                 top: BsSpacing.sm,
               ),
               child: SizedBox(
-                height: BsSizes.circleButton,
+                height: BsSizes.touchTarget,
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(

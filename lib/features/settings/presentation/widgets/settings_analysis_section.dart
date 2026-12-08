@@ -43,6 +43,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
       children: <Widget>[
         const BsSectionLabel(AnalysisMethodLabels.title),
         BsCardGroup(
+          radius: BsRadius.cardLarge,
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.all(BsSpacing.lg),

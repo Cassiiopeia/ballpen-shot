@@ -14,6 +14,7 @@ class BsColorSwatch extends StatelessWidget {
     required this.semanticLabel,
     required this.isSelected,
     required this.onPressed,
+    this.minimumWidth = BsSizes.touchTarget,
   });
 
   static const double _ringWidth = 2;
@@ -22,6 +23,8 @@ class BsColorSwatch extends StatelessWidget {
   final String semanticLabel;
   final bool isSelected;
   final VoidCallback onPressed;
+  // 누름 영역 최소 폭
+  final double minimumWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +32,7 @@ class BsColorSwatch extends StatelessWidget {
       semanticLabel: semanticLabel,
       isSelected: isSelected,
       onPressed: onPressed,
+      minimumWidth: minimumWidth,
       child: AnimatedContainer(
         duration: BsMotion.normal,
         curve: BsMotion.curve,
