@@ -6,4 +6,7 @@ abstract final class AppConfig {
     'FEEDBACK_EMAIL',
     defaultValue: 'chan4760@naver.com',
   );
+  // 개인정보처리방침 (web/privacy.html 을 GitHub Pages 로 배포한 주소)
+  static const String privacyPolicyUrl =
+      'https://cassiiopeia.github.io/ballpen-shot/privacy.html';
 }

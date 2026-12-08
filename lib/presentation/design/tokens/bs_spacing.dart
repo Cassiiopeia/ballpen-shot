@@ -101,6 +101,17 @@ abstract final class BsSizes {
   // 칸 딱지 안 아이콘·진행 원 한 변
   static const double tileBadgeIcon = 12;
   static const double borderWidth = 1;
+  // 단계 슬라이더: 트랙 높이, 손잡이 지름, 단계 점 지름
+  static const double stepSliderHeight = 56;
+  static const double stepSliderThumb = 48;
+  static const double stepSliderDot = 8;
+  // 사용량 막대 굵기, 범례 점 지름
+  static const double usageBarHeight = 8;
+  static const double legendDot = 8;
+  // 목록 줄 오른쪽에 놓는 두 칸 선택 폭
+  static const double rowSegmentWidth = 136;
+  // 설정 보관함 판 썸네일 한 변
+  static const double settingsThumbnail = 64;
 
   // 점 손잡이: 테두리 굵기, 드래그 중 확대 링 반지름
   static const double handleStrokeWidth = 2;

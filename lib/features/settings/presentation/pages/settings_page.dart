@@ -3,66 +3,59 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
-import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
-import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.dart';
-import 'package:ballpen_shot/features/settings/presentation/widgets/analysis_accuracy_mode_row.dart';
-import 'package:ballpen_shot/features/settings/presentation/widgets/distance_unit_row.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_analysis_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_display_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_export_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_info_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_library_panel.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_storage_panel.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/settings_trajectory_section.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 설정 화면: 분석 방식(웹 제외), 거리 단위, 의견 보내기, 앱 버전, 권한 묶음(웹 제외)
+/// 설정 화면: 내 상태(저장 공간, 보관함) > 궤적 선 > 분석 방식 > 표시 > 영상 저장 > 권한 > 정보
+/// 파일을 못 쓰는 웹은 상태·선·저장 구역, 분석을 못 하면 분석 구역 숨김
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   static const String _title = '설정';
-  static const String _feedbackLabel = BsLabels.sendFeedback;
-  static const String _appVersionLabel = '앱 버전';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String appVersion = ref.watch(appVersionProvider).value ?? '';
-    final bool isPermissionSettingsSupported = ref.watch(
-      isPermissionSettingsSupportedProvider,
-    );
-    final bool isAutoTrackSupported = ref.watch(isAutoTrackSupportedProvider);
+    final bool isLibrarySupported = ref.watch(isShotLibrarySupportedProvider);
+    final List<Widget> sections = <Widget>[
+      if (isLibrarySupported) const SettingsStoragePanel(),
+      if (isLibrarySupported) const SettingsLibraryPanel(),
+      if (isLibrarySupported) const SettingsTrajectorySection(),
+      if (ref.watch(isAutoTrackSupportedProvider))
+        const SettingsAnalysisSection(),
+      const SettingsDisplaySection(),
+      if (isLibrarySupported) const SettingsExportSection(),
+      if (ref.watch(isPermissionSettingsSupportedProvider))
+        const PermissionSettingsSection(),
+      const SettingsInfoSection(),
+    ];
     return SettingsScreenScaffold(
       title: _title,
-      body: ListView(
+      body: SingleChildScrollView(
         // 마지막 묶음 아래 여백 (스크롤 끝에서 화면 가장자리에 붙지 않게)
-        padding: const EdgeInsets.only(
-          left: BsSpacing.screenEdge,
-          right: BsSpacing.screenEdge,
-          bottom: BsSpacing.xl,
+        padding: const EdgeInsets.fromLTRB(
+          BsSpacing.screenEdge,
+          BsSpacing.sm,
+          BsSpacing.screenEdge,
+          BsSpacing.xl,
         ),
-        children: <Widget>[
-          BsCardGroup(
-            children: <Widget>[
-              // 분석을 못 하는 웹에서는 숨김
-              if (isAutoTrackSupported) const AnalysisAccuracyModeRow(),
-              const DistanceUnitRow(),
-              BsListRow(
-                icon: Icons.mail_outline_rounded,
-                title: _feedbackLabel,
-                onPressed: () => Navigator.of(context).push(
-                  BsFadeScaleRoute<void>(
-                    builder: (BuildContext context) => const FeedbackPage(),
-                  ),
-                ),
-              ),
-              BsListRow(
-                icon: Icons.info_outline_rounded,
-                title: _appVersionLabel,
-                valueText: appVersion,
-              ),
-            ],
-          ),
-          if (isPermissionSettingsSupported) const PermissionSettingsSection(),
-        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (final (int index, Widget section) in sections.indexed)
+              BsRiseIn(delay: BsMotion.staggerStep * index, child: section),
+          ],
+        ),
       ),
     );
   }

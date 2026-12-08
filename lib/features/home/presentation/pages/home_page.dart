@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analys
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
@@ -96,10 +97,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 shouldRunNext: shouldRunNext,
               );
         return shot == null
-            ? EditorSession.newVideo(
-                sourceVideoPath: sourceVideoPath,
-                defaultStyle: _readLibrary()?.defaultStyle,
-              )
+            ? await _createNewVideoSession(sourceVideoPath)
             : _createShotSession(shot);
       },
     );
@@ -163,12 +161,24 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (shot != null) return _onShotPressed(shot);
     return _openEditor(
       openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
-      createSession: (SwingVideoPickResult pickResult) async =>
-          EditorSession.newVideo(
-            sourceVideoPath: job.videoPath,
-            defaultStyle: _readLibrary()?.defaultStyle,
-            analysisResult: job.autoTrackResult,
-          ),
+      createSession: (SwingVideoPickResult pickResult) =>
+          _createNewVideoSession(job.videoPath, finishedJob: job),
+    );
+  }
+
+  /// 샷 없는 새 편집 대상: 기본 스타일, 설정의 좌우 반전
+  Future<EditorSession> _createNewVideoSession(
+    String? sourceVideoPath, {
+    AnalysisJob? finishedJob,
+  }) async {
+    final bool isMirrored = await ref
+        .read(newShotMirrorProvider.notifier)
+        .readIsMirrored();
+    return EditorSession.newVideo(
+      sourceVideoPath: sourceVideoPath,
+      defaultStyle: _readLibrary()?.defaultStyle,
+      isMirrored: isMirrored,
+      analysisResult: finishedJob?.autoTrackResult,
     );
   }
 

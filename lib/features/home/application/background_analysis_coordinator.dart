@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
 import 'package:ballpen_shot/features/home/application/orphaned_analysis_resumer.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_recorder.dart';
@@ -67,6 +68,9 @@ class BackgroundAnalysisCoordinator {
     final ShotLibraryState? library = _readLibrary();
     if (library == null) return null;
     return _runRequest(() async {
+      final bool isMirrored = await _ref
+          .read(newShotMirrorProvider.notifier)
+          .readIsMirrored();
       final Shot? shot = await _ref
           .read(shotLibraryProvider.notifier)
           .createAnalyzingShot(
@@ -74,6 +78,7 @@ class BackgroundAnalysisCoordinator {
             videoAspectRatio: videoAspectRatio,
             content: EditorSession.newVideo(
               defaultStyle: library.defaultStyle,
+              isMirrored: isMirrored,
             ).content,
           );
       if (shot == null || !_ref.mounted) return null;

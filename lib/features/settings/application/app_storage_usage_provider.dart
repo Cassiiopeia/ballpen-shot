@@ -1,0 +1,62 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
+
+/// 저장 공간: 보관함 영상(사본 + 미리보기), 임시 파일
+@immutable
+class AppStorageUsage {
+  const AppStorageUsage({this.libraryBytes = 0, this.temporaryBytes = 0});
+
+  final int libraryBytes;
+  final int temporaryBytes;
+
+  int get totalBytes => libraryBytes + temporaryBytes;
+}
+
+final appStorageScannerProvider = Provider<AppStorageScanner>(
+  (Ref ref) => FileAppStorageScanner(),
+);
+
+/// 설정 화면을 열 때와 샷 목록이 바뀔 때 다시 잼
+final appStorageUsageProvider = FutureProvider.autoDispose<AppStorageUsage>((
+  Ref ref,
+) async {
+  final ShotLibraryState? library = ref.watch(shotLibraryProvider).value;
+  final AppStorageScanner scanner = ref.watch(appStorageScannerProvider);
+  final List<String> libraryFilePaths = <String>[
+    for (final Shot shot in library?.shots ?? const <Shot>[]) ...<String>[
+      ?library?.resolveFilePath(shot.videoRelativePath),
+      ?library?.resolveFilePath(shot.thumbnailRelativePath),
+    ],
+  ];
+  try {
+    return AppStorageUsage(
+      libraryBytes: await scanner.measureFiles(libraryFilePaths),
+      temporaryBytes: await scanner.measureTemporaryFiles(),
+    );
+  } catch (error) {
+    AppLogger.warning(
+      'app storage',
+      'measure failed : reason=${FailureReasonClassifier.classify(error).name}',
+      error: error,
+    );
+    rethrow;
+  }
+});
+
+/// 지금 임시 파일을 지워도 되는지: 분석 중·대기, 샷 없는 분석(영상이 임시 폴더), 영상 만드는 중이면 안 됨
+final canClearTemporaryFilesProvider = Provider.autoDispose<bool>((Ref ref) {
+  final bool isTemporaryVideoInUse = ref
+      .watch(analysisQueueProvider)
+      .any((AnalysisJob job) => job.isActive || job.shotId == null);
+  return !isTemporaryVideoInUse && !ref.watch(videoExportProvider).isRunning;
+});

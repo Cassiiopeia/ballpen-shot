@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/library/application/shot_video_info_reader
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
+import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -283,6 +284,27 @@ void main() {
             reason: '$behavior',
           );
         }
+      },
+      '임시 파일 정리는 임시 폴더 안만 지우고 링크가 가리키는 곳은 그대로': () async {
+        final Directory cacheDirectory = Directory(
+          '${documentsDirectory.parent.path}/cache',
+        );
+        await File(
+          '${cacheDirectory.path}/picked/copy.mp4',
+        ).create(recursive: true);
+        final File keptFile = await File(
+          '${documentsDirectory.path}/keep.mp4',
+        ).writeAsBytes(<int>[1]);
+        await Link(
+          '${cacheDirectory.path}/outside',
+        ).create(documentsDirectory.path);
+
+        await FileAppStorageScanner(
+          resolveDirectories: () async => <Directory>[cacheDirectory],
+        ).clearTemporaryFiles();
+
+        expect(cacheDirectory.listSync(), isEmpty);
+        expect(keptFile.existsSync(), isTrue);
       },
       '확장자가 없거나 이상하면 mp4로 저장': () async {
         await resetFixture();
