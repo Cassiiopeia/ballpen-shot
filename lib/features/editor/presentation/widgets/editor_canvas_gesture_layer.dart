@@ -20,7 +20,15 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동), 확대 안 한 빈 곳 좌우 밀기(프레임 넘기기)
+/// 영상 빈 곳 탭 처리: 뷰포트 위치·크기, 이 탭으로 재생·정지해도 되는지 > 화면이 탭을 썼으면 true
+typedef EmptyVideoTapHandler =
+    bool Function(
+      Offset viewportPosition,
+      Size viewportSize, {
+      required bool canTogglePlayback,
+    });
+
+/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기·재생과 정지), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동), 확대 안 한 빈 곳 좌우 밀기(프레임 넘기기)
 /// 착지 손잡이는 영상 밖에 있어도 뷰포트 안 자리에서 잡힘 (#312)
 /// 길게 누르기: 선 위 > 타구 선택, 손잡이 위 > 점 삭제, 빈 곳 > 선택한 타구에 점 추가
 /// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
@@ -41,9 +49,8 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
   final ValueNotifier<bool> isPointDragging;
   // 끄는 점의 뷰포트 위치 (확대경 초점, 끌지 않으면 null, #316)
   final ValueNotifier<Offset?> dragFocalPoint;
-  // 빈 곳 탭(뷰포트 위치·크기)을 화면이 먼저 쓰는지 (두 번 탭 확대, 시트 닫기), true면 선택 해제 안 함 (첫 점 찍기는 그대로)
-  final bool Function(Offset viewportPosition, Size viewportSize)?
-  onEmptySpaceTapped;
+  // 빈 곳 탭을 화면이 먼저 쓰는지 (두 번 탭 확대, 시트 닫기, 재생·정지), true면 선택 해제 안 함 (첫 점 찍기는 그대로)
+  final EmptyVideoTapHandler? onEmptySpaceTapped;
 
   @override
   ConsumerState<EditorCanvasGestureLayer> createState() =>
@@ -153,10 +160,14 @@ class _EditorCanvasGestureLayerState
     );
   }
 
-  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점·착지 옮기기(착지 선택 중) 또는 화면 우선(시트 닫기) > 선택 해제
+  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점·착지 옮기기(착지 선택 중) 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
   void _onTapUp(TapUpDetails details) {
     if (!_canEditPoints) {
-      widget.onEmptySpaceTapped?.call(details.localPosition, _viewportSize);
+      widget.onEmptySpaceTapped?.call(
+        details.localPosition,
+        _viewportSize,
+        canTogglePlayback: true,
+      );
       return;
     }
     final int? tappedPointIndex = _findPointIndexAt(details.localPosition);
@@ -181,6 +192,8 @@ class _EditorCanvasGestureLayerState
         (widget.onEmptySpaceTapped?.call(
               details.localPosition,
               _viewportSize,
+              canTogglePlayback:
+                  emptySpaceAction == CanvasEmptySpaceAction.none,
             ) ??
             false)) {
       return;

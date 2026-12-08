@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -117,19 +119,17 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
   }
 
-  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 임팩트 시각으로 이동 > 적용 표시 > 선 누르기 안내(처음 한 번)
+  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시 > 선 누르기 안내(처음 한 번)
   void _applyConfirmedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
         .confirmedShots;
     if (shots.isEmpty) return;
+    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
     ref
         .read(editorProvider.notifier)
-        .addFlights(
-          AutoTrackFlightMapper.toFlights(shots),
-          shouldSelectAdded: false,
-        );
-    widget.playback.seekTo(shots.first.impactTime);
+        .addFlights(flights, shouldSelectAdded: false);
+    widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
     ref.read(editorNoticeProvider.notifier).showFlightTapHintOnce();
   }
@@ -158,11 +158,11 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           next.draftShots.isEmpty) {
         return;
       }
-      final bool isFirstDraft = editorNotifier.tryAddDraftFlights(
-        AutoTrackFlightMapper.toFlights(next.draftShots),
+      final List<BallFlight> draftFlights = AutoTrackFlightMapper.toFlights(
+        next.draftShots,
       );
-      if (isFirstDraft) {
-        widget.playback.seekTo(next.draftShots.first.impactTime);
+      if (editorNotifier.tryAddDraftFlights(draftFlights)) {
+        widget.playback.showCompleteLine(draftFlights.first);
       }
     } else if (previous.status == AutoTrackStatus.analyzing &&
         next.status != AutoTrackStatus.awaitingApply) {
@@ -175,16 +175,15 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     }
   }
 
-  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 임팩트 시각 > 점 수 알림 > 고르기 끝
+  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 타구의 완성 선 장면 > 점 수 알림 > 고르기 끝
   void _applyPickedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
         .confirmedShots;
     if (shots.isEmpty) return;
-    ref
-        .read(editorProvider.notifier)
-        .addFlights(AutoTrackFlightMapper.toFlights(shots));
-    widget.playback.seekTo(shots.first.impactTime);
+    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
+    ref.read(editorProvider.notifier).addFlights(flights);
+    widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
     ref.read(impactPickProvider.notifier).finish();
   }

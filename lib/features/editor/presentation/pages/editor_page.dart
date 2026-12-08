@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
@@ -64,6 +66,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     );
     _activePlayback.attach(_playback);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showSavedLine();
       _startAutoTrack();
       _loadVideoFramesPerSecond();
     });
@@ -89,6 +92,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
         error: error,
       );
     }
+  }
+
+  /// 저장된 타구가 있으면 첫 타구의 완성 선 장면에서 시작 (0:00 은 선이 안 보임)
+  void _showSavedLine() {
+    if (!mounted) return;
+    final List<BallFlight> flights = ref.read(editorProvider).flights;
+    if (flights.isNotEmpty) _playback.showCompleteLine(flights.first);
   }
 
   /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
