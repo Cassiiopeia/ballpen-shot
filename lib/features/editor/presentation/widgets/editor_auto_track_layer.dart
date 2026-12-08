@@ -10,7 +10,6 @@ import 'package:ballpen_shot/features/auto_track/presentation/widgets/auto_track
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_impact_pick_actions.dart';
-import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
@@ -119,7 +118,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
   }
 
-  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시 > 선 누르기 안내(처음 한 번)
+  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시
   void _applyConfirmedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
@@ -131,7 +130,6 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
         .addFlights(flights, shouldSelectAdded: false);
     widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
-    ref.read(editorNoticeProvider.notifier).showFlightTapHintOnce();
   }
 
   /// 초안을 올려 둔 분석의 최종 결과: 초안 교체 (보고 있는 시각은 그대로) > 적용 표시
@@ -144,7 +142,6 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           ),
         );
     _autoTrackNotifier.markApplied();
-    ref.read(editorNoticeProvider.notifier).showFlightTapHintOnce();
   }
 
   /// 초안 맞춤: 새 초안 올리기, 확인된 타구 없이 끝남 > 버림, 취소·실패·순간 고르기 > 일반 타구로 남김
