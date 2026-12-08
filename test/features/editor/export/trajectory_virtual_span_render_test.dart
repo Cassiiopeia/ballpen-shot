@@ -53,7 +53,6 @@ Future<ByteData> _paintWithMarginAbove(BallFlight flight, Duration time) async {
     style: const TrajectoryStyle(color: _redLine),
     readPosition: () => time,
     isFullPathVisible: false,
-    virtualSpans: flight.virtualSpans,
     visibleUntil: flight.visibleUntil,
     repaint: Listenable.merge(const <Listenable>[]),
   ).paint(
@@ -93,7 +92,7 @@ void main() {
   testRows(
     '시야 밖 잇기 그리기 표 (#177): 화면·영상 저장 공통',
     <String, Future<void> Function()>{
-      '시야 밖 잇기(#177): 가상 구간은 같은 선을 옅게, 꼭대기는 화면 위 경계에서 잘림, 착지 흰 원': () async {
+      '시야 밖 잇기(#177): 가상 구간도 관측과 같게(#326), 꼭대기는 화면 위에서 잘림, 착지 흰 원': () async {
         resetWorkDirectory();
         late ByteData saved;
         late ByteData withMargin;
@@ -136,14 +135,20 @@ void main() {
           2,
         );
         expect(topEdgeAlpha, greaterThan(0));
-        // 관측 상승(화면 아래쪽) 대비 가상 구간(화면 위쪽)은 옅음
+        // 가상 구간(화면 위쪽)도 관측 상승(화면 아래쪽)과 같은 진하기 (#326)
         final int observedAlpha = _maximumAlphaInRows(
           saved,
           _portraitWidthPixels,
           (0.4 * _portraitHeightPixels).round(),
           (0.6 * _portraitHeightPixels).round(),
         );
-        expect(topEdgeAlpha, lessThan(observedAlpha * 0.6));
+        final int virtualAlpha = _maximumAlphaInRows(
+          saved,
+          _portraitWidthPixels,
+          (0.12 * _portraitHeightPixels).round(),
+          (0.22 * _portraitHeightPixels).round(),
+        );
+        expect(virtualAlpha, greaterThanOrEqualTo(observedAlpha * 0.9));
         // 착지(마지막 점) 자리에 흰 화소
         final ui.Offset landing = _createBridgedFlight().points.last.position;
         var whitePixelCount = 0;

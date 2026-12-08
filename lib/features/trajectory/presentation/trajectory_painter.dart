@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
@@ -9,17 +8,14 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_streak.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_segments.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_accent_layer.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_landing_marker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_stroke_renderer.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_visible_path.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 
 /// 궤적 그리기: 현재 영상 시각 > 그 시각 프레임 좌표 표본 > 보이는 구간(꼬리·페이드 아웃, TrajectoryVisibleRange) > 선 그리기
-/// 가상 구간(#177)은 같은 선을 옅게, 하강까지 이은·착지까지 외삽한(#249) 궤적은 착지 자리 흰 원, 숨김 시각(장면 컷) 뒤는 그리지 않음
+/// 관측·예측(가상 구간, 외삽 꼬리) 구분 없이 한 선으로, 끝이 착지면 착지 자리 흰 원, 숨김 시각(장면 컷) 뒤는 그리지 않음 (#326)
 /// 흐름·정점은 선 위, 착지 효과는 끝이 착지일 때만 선이 사라진 뒤에도 끝날 때까지 (TrajectoryAccentTiming), 화면 밖 곡선은 캔버스 경계에서 잘림
 /// 시각 변화는 repaint로 다시 그림, 표본(카메라 움직임 없으면 곡선 표본 그대로)과 size가 같으면 화면 좌표 재사용
 class TrajectoryPainter extends CustomPainter {
@@ -31,9 +27,7 @@ class TrajectoryPainter extends CustomPainter {
     required Listenable repaint,
     this.readIsPlaying,
     this.cameraMotion,
-    this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
-    this.isExtrapolatedLandingReached = false,
     this.isLandingEnd = true,
     this.sampleCameraDistances,
   }) : _referenceWidthPixels = _videoReferenceWidthPixels,
@@ -46,9 +40,7 @@ class TrajectoryPainter extends CustomPainter {
       readPosition = _readPreviewPosition,
       readIsPlaying = null,
       cameraMotion = null,
-      virtualSpans = const <TrajectoryVirtualSpan>[],
       visibleUntil = null,
-      isExtrapolatedLandingReached = false,
       isLandingEnd = true,
       sampleCameraDistances = null,
       isFullPathVisible =
@@ -63,11 +55,9 @@ class TrajectoryPainter extends CustomPainter {
     required this.curve,
     required this.style,
     this.cameraMotion,
-    this.virtualSpans = const <TrajectoryVirtualSpan>[],
-    this.isExtrapolatedLandingReached = false,
+    this.isLandingEnd = true,
     this.sampleCameraDistances,
   }) : visibleUntil = null,
-       isLandingEnd = true,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
        isFullPathVisible = true,
@@ -113,14 +103,10 @@ class TrajectoryPainter extends CustomPainter {
   // 곡선 표본 좌표의 카메라 움직임 (null: 화면 좌표 그대로)
   final CameraMotionTrack? cameraMotion;
 
-  // 옅게 그릴 가상 구간 (#177), 이 시각부터 숨김 (null = 끝까지)
-  final List<TrajectoryVirtualSpan> virtualSpans;
+  // 이 시각부터 숨김 (#177 장면 컷, null = 끝까지)
   final Duration? visibleUntil;
 
-  // 물리 외삽 꼬리가 착지까지 닿음 (#249, 끝에 착지 자리 표시)
-  final bool isExtrapolatedLandingReached;
-
-  // 끝을 착지로 볼 수 있음 (BallFlight.isLandingEnd, false면 착지 효과 생략)
+  // 끝을 착지로 볼 수 있음 (BallFlight.isLandingEnd, false면 착지 자리·착지 효과 생략)
   final bool isLandingEnd;
 
   // 원근 입력: curve.samples와 같은 순서의 표본별 카메라 거리 (물리 궤적 3D 투영, 단위 무관)
@@ -196,7 +182,7 @@ class TrajectoryPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// 보이는 구간 선: 관측·가상 조각 > 흐름 > 정점 > 착지 자리
+  /// 보이는 구간 선: 한 선 > 흐름 > 정점 > 착지 자리
   void _drawLine(
     Canvas canvas,
     Size size,
@@ -212,34 +198,17 @@ class TrajectoryPainter extends CustomPainter {
         !isFullPathVisible && TrajectoryAccentTiming.isHeadFlying(curve, time)
         ? (curve: curve, time: time)
         : null;
-    final segments = TrajectoryVirtualSegments.split(
-      curve: curve,
-      virtualSpans: virtualSpans,
-      start: visibleRange.start,
-      end: visibleRange.end,
+    _updateVisiblePath(samples, size, visibleRange.start, visibleRange.end);
+    _strokeRenderer.draw(
+      canvas,
+      _visiblePath,
+      strokeWidthPixels: strokeWidthPixels,
+      streakLengthPixels: streakLengthPixels,
+      flyingHead: flyingHead,
     );
-    // 관측·가상 조각을 시간순으로 그림 (머리 표식·잔상·머리 효과는 마지막 조각에만)
-    for (final (index, segment) in segments.indexed) {
-      final isHeadSegment = index == segments.length - 1;
-      _updateVisiblePath(samples, size, segment.start, segment.end);
-      _strokeRenderer.draw(
-        canvas,
-        _visiblePath,
-        strokeWidthPixels: strokeWidthPixels,
-        opacity: segment.isVirtual ? BsOpacity.virtualFlightSpan : 1,
-        streakLengthPixels: isHeadSegment ? streakLengthPixels : 0,
-        isHeadDrawn: isHeadSegment,
-        flyingHead: isHeadSegment ? flyingHead : null,
-      );
-    }
     _drawLineAccents(canvas, visibleRange, time, strokeWidthPixels);
-    // 착지 자리: 머리가 끝까지 온 뒤 (하강까지 이은 궤적, 착지까지 외삽한 궤적)
-    if (visibleRange.end >= 1 &&
-        (isExtrapolatedLandingReached ||
-            TrajectoryVirtualSegments.hasLandingMarker(
-              curve: curve,
-              virtualSpans: virtualSpans,
-            ))) {
+    // 착지 자리: 머리가 끝까지 온 뒤, 끝이 착지인 선 (관측·예측 공통)
+    if (visibleRange.end >= 1 && isLandingEnd) {
       _landingMarker.draw(
         canvas,
         center: _visiblePath.screenSamples.last,
@@ -332,10 +301,7 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.style != style ||
       oldDelegate.cameraMotion != cameraMotion ||
       oldDelegate.visibleUntil != visibleUntil ||
-      oldDelegate.isExtrapolatedLandingReached !=
-          isExtrapolatedLandingReached ||
       oldDelegate.isLandingEnd != isLandingEnd ||
       !identical(oldDelegate.sampleCameraDistances, sampleCameraDistances) ||
-      !listEquals(oldDelegate.virtualSpans, virtualSpans) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }

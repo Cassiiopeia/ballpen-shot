@@ -44,6 +44,15 @@ class ShotContent {
       isMirrored == other.isMirrored;
 
   /// 타구만 바꾼 내용 (스타일·프리셋 선택·좌우 반전은 그대로)
+  /// 타구 목록에서 before와 같은 타구를 after로 바꾼 목록 (없으면 같은 내용)
+  static List<BallFlight> replaceFlight(
+    List<BallFlight> flights,
+    BallFlight before,
+    BallFlight after,
+  ) => <BallFlight>[
+    for (final BallFlight flight in flights) flight == before ? after : flight,
+  ];
+
   ShotContent copyWith({required List<BallFlight> flights}) => ShotContent(
     flights: flights,
     style: style,

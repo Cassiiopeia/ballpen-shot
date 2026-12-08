@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auto_track/application/auto_track_notifier.dart';
+import '../../library/domain/shot_content.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_landing_bend.dart';
 import '../../trajectory/domain/trajectory_point.dart';
@@ -11,6 +12,7 @@ import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
 import 'editor_session.dart';
 import 'editor_state.dart';
+import 'editor_tail_drag.dart';
 import 'editor_undo_history.dart';
 import 'trajectory_point_editing.dart';
 
@@ -19,7 +21,7 @@ final editorProvider =
       EditorNotifier.new,
     );
 
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·착지 옮기기, 스타일, 탭 선택, 되돌리기
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 스타일, 탭 선택, 되돌리기
 class EditorNotifier extends Notifier<EditorState> {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
@@ -32,8 +34,7 @@ class EditorNotifier extends Notifier<EditorState> {
   /// 자동 감지 타구의 원래 모습 ("자동 결과로 복원" 기준)
   final AutoFlightBaseline autoBaseline = AutoFlightBaseline();
 
-  // 착지 끌기 시작 때 타구 (끌기 중 매번 이 모습에서 다시 계산, 착지 끌기가 아니면 null)
-  BallFlight? _landingDragBaseFlight;
+  final EditorTailDrag _tailDrag = EditorTailDrag();
 
   @override
   EditorState build() {
@@ -65,6 +66,7 @@ class EditorNotifier extends Notifier<EditorState> {
   /// 현재 시각 화면 좌표에 점 추가(저장 좌표로 변환), 같은 시각 점이 있으면 위치 교체 (타구가 없으면 새 타구)
   void addOrReplacePoint(Duration time, Offset framePosition) {
     _recordUndoSnapshot();
+    _removeAutoTailBefore(time);
     final newPoint = TrajectoryPoint(
       time: time,
       position: state.toStoredPosition(framePosition, time),
@@ -89,6 +91,39 @@ class EditorNotifier extends Notifier<EditorState> {
           position: TrajectoryPointEditing.clampToFrame(point.position),
         ),
     ], selectedPointIndex: null);
+  }
+
+  /// 자동 예측 꼬리 뒤 시각에 점을 찍으면 꼬리를 먼저 걷어 냄 (#326, 찍은 점이 새 관측 끝 > 다시 예측)
+  void _removeAutoTailBefore(Duration time) {
+    final BallFlight? selectedFlight = state.selectedFlight;
+    if (!(selectedFlight?.extrapolatedTail?.isExtrapolated(time) ?? false)) {
+      return;
+    }
+    final BallFlight strippedFlight = selectedFlight!.withoutAutoTail();
+    if (identical(strippedFlight, selectedFlight)) return;
+    state = state.copyWith(flights: _flightsWithSelected(strippedFlight));
+  }
+
+  /// 자동 예측으로 착지까지 이은 타구로 교체 (#326, 되돌리기 기록·변경 표시 없음)
+  /// 저장 기준·자동 결과 기준에 같은 타구가 있으면 함께 바꿈, 범위를 벗어난 선택 점은 해제
+  void applyCompletedFlight(BallFlight before, BallFlight after) {
+    if (before == after || !state.flights.contains(before)) return;
+    autoBaseline.replaceIfUnchanged(before, after);
+    final int? selectedPointIndex = state.selectedPointIndex;
+    final bool isSelectionInTail =
+        state.selectedFlight == before &&
+        (selectedPointIndex ?? 0) >= before.observedPoints.length;
+    state = state.copyWith(
+      flights: ShotContent.replaceFlight(state.flights, before, after),
+      savedContent: state.savedContent.copyWith(
+        flights: ShotContent.replaceFlight(
+          state.savedContent.flights,
+          before,
+          after,
+        ),
+      ),
+      selectedPointIndex: () => isSelectionInTail ? null : selectedPointIndex,
+    );
   }
 
   /// 타구 여러 개를 한 번에 추가 (자동 감지 결과 적용): 되돌리기 기록 1회
@@ -177,14 +212,11 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
-  /// 드래그 시작: 되돌리기 기록 1회 + 선택 (착지 점이면 끌기 전 타구 기억)
+  /// 드래그 시작: 되돌리기 기록 1회 + 선택 (착지·꼬리 모양 점이면 끌기 전 타구 기억)
   void beginPointDrag(int index) {
     if (!_isValidPointIndex(index)) return;
     _recordUndoSnapshot();
-    final BallFlight? selectedFlight = state.selectedFlight;
-    _landingDragBaseFlight = index == selectedFlight?.landingIndex
-        ? selectedFlight
-        : null;
+    _tailDrag.begin(state.selectedFlight, index);
     state = state.copyWith(
       selectedPointIndex: () => index,
       canUndo: true,
@@ -193,7 +225,8 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 드래그 중 위치 갱신: displayTime(없으면 점 시각) 화면 좌표 > 저장 좌표 (되돌리기 기록 없음)
-  /// 착지 점이면 그 점만이 아니라 꼬리를 휘거나 붙여 이음 (#249, #312), latestLandingTime: 착지 시각 상한(영상 끝)
+  /// 착지 점이면 그 점만이 아니라 꼬리를 휘거나 붙여 이음 (#249, #312), 꼬리 모양 점이면 꼬리 안쪽을 휨 (#326)
+  /// latestLandingTime: 착지 시각 상한(영상 끝)
   void movePoint(
     int index,
     Offset framePosition, {
@@ -207,14 +240,20 @@ class EditorNotifier extends Notifier<EditorState> {
       framePosition,
       displayTime ?? pointTime,
     );
-    final BallFlight? selectedFlight = state.selectedFlight;
-    if (selectedFlight != null &&
-        (_landingDragBaseFlight != null ||
-            index == selectedFlight.landingIndex)) {
-      _moveSelectedLanding(
-        _landingDragBaseFlight ?? selectedFlight,
-        storedPosition,
-        latestLandingTime: latestLandingTime,
+    final BallFlight? movedTailFlight = _tailDrag.moveTo(
+      state.selectedFlight,
+      index,
+      storedPosition,
+      latestLandingTime: latestLandingTime,
+    );
+    if (movedTailFlight != null) {
+      final bool isLandingPoint =
+          _tailDrag.isLandingDrag ||
+          index == state.selectedFlight?.landingIndex;
+      state = state.copyWith(
+        flights: _flightsWithSelected(movedTailFlight),
+        selectedPointIndex: () =>
+            isLandingPoint ? movedTailFlight.landingIndex : index,
       );
       return;
     }
@@ -225,8 +264,8 @@ class EditorNotifier extends Notifier<EditorState> {
     state = state.copyWith(flights: _flightsWithSelectedPoints(nextPoints));
   }
 
-  /// 드래그 끝: 착지 끌기 기억 해제
-  void endPointDrag() => _landingDragBaseFlight = null;
+  /// 드래그 끝: 꼬리 끌기 기억 해제
+  void endPointDrag() => _tailDrag.end();
 
   /// 선택한 타구의 착지를 누른 자리로 (빈 곳 탭, 되돌리기 1회) > 점 선택 해제
   void placeSelectedLanding(

@@ -59,7 +59,7 @@ abstract final class FlightLandingExtrapolator {
         PerspectiveFlightFitter.canonicalShortSidePixels /
         math.min(frameWidth, frameHeight);
     final double fitErrorPixels =
-        _trimmedRootMeanSquareError(flight, observed) * canonicalScale;
+        trimmedRootMeanSquareError(flight, observed) * canonicalScale;
     final TimedPixelPoint last = observed.last;
     final double shortSidePixels = math.min(frameWidth, frameHeight);
     final bool hasObservedDescent = _hasObservedDescent(
@@ -92,7 +92,7 @@ abstract final class FlightLandingExtrapolator {
       last.timeSeconds,
     );
     if (modelAtLast == null) return null;
-    final List<TimedPixelPoint> points = _sampleTail(
+    final List<TimedPixelPoint> points = sampleTail(
       flight,
       last: last,
       junctionOffset: (x: last.x - modelAtLast.x, y: last.y - modelAtLast.y),
@@ -160,7 +160,8 @@ abstract final class FlightLandingExtrapolator {
   }
 
   /// 마지막 관측 뒤 일정 간격 + 끝 시각 점, 시작 차이는 smoothstep으로 0까지 (그릴 수 있는 범위 밖이면 거기서 끝)
-  static List<TimedPixelPoint> _sampleTail(
+  /// 착지 자동 완성(FlightLandingCompleter)도 같은 표본을 씀
+  static List<TimedPixelPoint> sampleTail(
     PerspectiveFlight flight, {
     required TimedPixelPoint last,
     required ({double x, double y}) junctionOffset,
@@ -236,7 +237,7 @@ abstract final class FlightLandingExtrapolator {
       point.y <= frameHeight * maximumDrawableRatio;
 
   /// 관측 점 오차 (픽셀) > 가장 큰 10%를 뺀 제곱평균제곱근
-  static double _trimmedRootMeanSquareError(
+  static double trimmedRootMeanSquareError(
     PerspectiveFlight flight,
     List<TimedPixelPoint> observed,
   ) {

@@ -185,9 +185,9 @@ void main() {
           notifier.movePoint(4, const Offset(0.6, 0.9));
           final BallFlight bent = readState().selectedFlight!;
           expect(bent.points.last.position.dx, closeTo(0.6, 1e-9));
-      expect(bent.points.last.position.dy, closeTo(0.9, 1e-9));
+          expect(bent.points.last.position.dy, closeTo(0.9, 1e-9));
           expect(
-            bent.isExtrapolatedLandingReached && bent.isLandingEnd,
+            bent.extrapolatedTail!.isLandingReached && bent.isLandingEnd,
             isTrue,
           );
 
@@ -199,7 +199,9 @@ void main() {
             const Offset(0.4, 0.3),
           );
           notifier.movePoint(1, const Offset(0.5, 0.35));
-          expect(readState().selectedFlight!.extrapolatedTail, isNull);
+          // 길이 0 꼬리로 사용자가 정한 착지 표시 (#326 자동 예측이 덮지 않음)
+          expect(readState().selectedFlight!.isLandingMoved, isTrue);
+          expect(readState().selectedFlight!.observedPoints.length, 2);
           expect(readState().points.last.position, const Offset(0.5, 0.35));
           expect(
             CanvasEmptySpaceAction.resolveTap(readState()),
@@ -213,6 +215,65 @@ void main() {
           expect(readState().selectedPointIndex, isNull);
           notifier.undo();
           expect(readState().points.last.position, const Offset(0.5, 0.35));
+        },
+    '예측 꼬리(#326): 자동 완성 교체는 되돌리기·변경 표시 없음, 꼬리 모양 점 끌면 꼬리 안쪽만 휨, 꼬리 뒤에 찍으면 자동 꼬리를 걷어 냄':
+        () {
+          resetFixture();
+          // 관측 0~0.4초 상승 5점 + 자동 완성 꼬리 0.5~1.5초 (0.9초 꼭대기)
+          final List<TrajectoryPoint> observed = <TrajectoryPoint>[
+            for (int step = 0; step <= 4; step++)
+              TrajectoryPoint(
+                time: Duration(milliseconds: step * 100),
+                position: Offset(0.2 + step * 0.02, 0.8 - step * 0.08),
+              ),
+          ];
+          notifier.addFlights(<BallFlight>[BallFlight(points: observed)]);
+          final BallFlight before = readState().selectedFlight!;
+          final BallFlight completed = before.withPoints(
+            <TrajectoryPoint>[
+              ...observed,
+              for (int step = 5; step <= 15; step++)
+                TrajectoryPoint(
+                  time: Duration(milliseconds: step * 100),
+                  position: Offset(
+                    0.2 + step * 0.02,
+                    0.2 + 0.03 * (step - 9) * (step - 9),
+                  ),
+                ),
+            ],
+            replacedTail: const TrajectoryExtrapolatedTail(
+              start: Duration(milliseconds: 400),
+              isLandingReached: true,
+            ),
+          );
+          final bool canUndoBefore = readState().canUndo;
+          notifier.applyCompletedFlight(before, completed);
+          expect(readState().selectedFlight, completed);
+          expect(readState().canUndo, canUndoBefore);
+          expect(readState().selectedFlight!.observedPoints, observed);
+
+          // 꼬리 모양 점 = 꼬리 안 최고점 (0.9초), 끌면 꼬리 시작·착지 그대로
+          final int shapeIndex = completed.tailShapeIndex!;
+          expect(completed.points[shapeIndex].time.inMilliseconds, 900);
+          expect(completed.hasPointHandle(shapeIndex - 1), isFalse);
+          notifier.beginPointDrag(shapeIndex);
+          notifier.movePoint(shapeIndex, const Offset(0.38, 0.1));
+          notifier.endPointDrag();
+          final BallFlight bent = readState().selectedFlight!;
+          expect(bent.points[shapeIndex].position.dy, closeTo(0.1, 1e-9));
+          expect(bent.points.take(5), observed);
+          expect(bent.points.last, completed.points.last);
+          expect(bent.isLandingMoved, isTrue);
+          notifier.undo();
+          expect(readState().selectedFlight, completed);
+
+          // 꼬리 시각 뒤에 점을 찍으면 자동 꼬리를 걷어 내고 새 점이 관측 끝
+          notifier.addOrReplacePoint(
+            const Duration(milliseconds: 500),
+            const Offset(0.3, 0.4),
+          );
+          expect(readState().selectedFlight!.extrapolatedTail, isNull);
+          expect(readState().points, hasLength(6));
         },
     '삭제와 되돌리기, 다시 실행': () {
       resetFixture();

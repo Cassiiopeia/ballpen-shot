@@ -100,6 +100,8 @@ Future<List<int>> _rasterize(
     style: inkStyle,
     readPosition: () => curve.endTime,
     isFullPathVisible: false,
+    // 착지 자리 흰 원(어두운 외곽선)은 선 색 검사 대상 아님
+    isLandingEnd: false,
     repaint: ValueNotifier<int>(0),
   ).paint(canvas, _canvasSize);
   final picture = recorder.endRecording();

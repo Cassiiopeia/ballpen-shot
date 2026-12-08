@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/flight_landing_completion_runner.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
@@ -15,6 +16,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_h
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_layer.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
@@ -56,9 +58,32 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
 
   final ValueNotifier<bool> _isPointDragging = ValueNotifier<bool>(false);
   final ValueNotifier<Offset?> _dragFocalPoint = ValueNotifier<Offset?>(null);
+  late final FlightLandingCompletionRunner _landingCompletion =
+      FlightLandingCompletionRunner(
+        readFlights: () => ref.read(editorProvider).flights,
+        applyCompletedFlight: (BallFlight before, BallFlight after) => ref
+            .read(editorProvider.notifier)
+            .applyCompletedFlight(before, after),
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    // 타구 목록이 바뀌면 공중에서 끝난 타구를 착지까지 자동 완성 (#326, 영상 비율을 아는 이 화면에서 연결)
+    ref.listenManual<List<BallFlight>>(
+      editorProvider.select((EditorState state) => state.flights),
+      (List<BallFlight>? previous, List<BallFlight> flights) =>
+          _landingCompletion.requestCompletion(
+            flights,
+            videoAspectRatio: widget.videoAspectRatio,
+          ),
+      fireImmediately: true,
+    );
+  }
 
   @override
   void dispose() {
+    _landingCompletion.dispose();
     _isPointDragging.dispose();
     _dragFocalPoint.dispose();
     super.dispose();

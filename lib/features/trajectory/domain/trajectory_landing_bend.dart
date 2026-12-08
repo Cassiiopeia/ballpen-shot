@@ -6,8 +6,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
-/// 착지 옮기기 (#249, #312): 선 끝 점(착지) > 목표 위치, 3가지
-/// 외삽 꼬리 있음 > 꼬리 휨 / 자동 감지 타구의 끝이 공중(관측 경로·오르는 끝) > 끝 뒤에 착지 꼬리 붙임 / 그 외(물리 초안·직접 찍은 끝) > 끝 점만 옮김
+/// 예측 꼬리 고치기 (#249, #312, #326): 착지 옮기기 3가지 + 꼬리 모양 점 옮기기, 고친 꼬리는 자동 예측이 덮지 않음(isLandingMoved)
+/// 착지: 외삽 꼬리 있음 > 꼬리 휨 / 자동 감지 타구의 끝이 공중(관측 경로·오르는 끝) > 끝 뒤에 착지 꼬리 붙임 / 그 외(물리 초안·직접 찍은 끝) > 끝 점만 옮김
 /// 휨: 꼬리 점은 이동량 x (꼬리 진행 비율)^2 (포물선 유지, 꼬리 시작에서 위치·기울기 연속, 점 시각 그대로). 관측 점은 바뀌지 않음
 abstract final class TrajectoryLandingBend {
   // 붙이는 꼬리 점 간격 (초, 자동 외삽 꼬리와 같은 1/15초)
@@ -41,11 +41,51 @@ abstract final class TrajectoryLandingBend {
       );
       if (appended != null) return appended;
     }
-    // 끝 점만 옮김 (영상 끝이라 꼬리를 붙일 시간이 없을 때도)
+    // 끝 점만 옮김 (영상 끝이라 꼬리를 붙일 시간이 없을 때도), 길이 0 꼬리로 사용자가 정한 착지 표시
+    return flight.withPoints(
+      <TrajectoryPoint>[
+        ...flight.points.take(flight.points.length - 1),
+        TrajectoryPoint(time: end.time, position: storedLanding),
+      ],
+      replacedTail: TrajectoryExtrapolatedTail(
+        start: end.time,
+        isLandingReached: true,
+        isLandingMoved: true,
+      ),
+    );
+  }
+
+  /// 꼬리 모양 점(꼭대기·휨, BallFlight.tailShapeIndex)을 storedTarget으로 옮긴 타구 (꼬리 안쪽 점이 아니면 그대로)
+  /// 꼬리 점 이동량 = 이동량 x 가중치 (꼬리 시작 0 > 그 점 1 > 착지 0, 양쪽 smoothstep: 꼬리 시작·착지에서 기울기 0)
+  static BallFlight moveTailShape(
+    BallFlight flight,
+    int pointIndex,
+    Offset storedTarget,
+  ) {
+    final TrajectoryExtrapolatedTail? tail = flight.extrapolatedTail;
+    final List<TrajectoryPoint> points = flight.points;
+    if (tail == null ||
+        pointIndex >= points.length - 1 ||
+        !tail.isExtrapolated(points[pointIndex].time)) {
+      return flight;
+    }
+    final int tailSpanMicroseconds =
+        (points.last.time - tail.start).inMicroseconds;
+    double progressOf(TrajectoryPoint point) =>
+        (point.time - tail.start).inMicroseconds / tailSpanMicroseconds;
+    final double handleProgress = progressOf(points[pointIndex]);
+    final Offset shift = storedTarget - points[pointIndex].position;
     return flight.withPoints(<TrajectoryPoint>[
-      ...flight.points.take(flight.points.length - 1),
-      TrajectoryPoint(time: end.time, position: storedLanding),
-    ]);
+      for (final TrajectoryPoint point in points)
+        tail.isExtrapolated(point.time)
+            ? TrajectoryPoint(
+                time: point.time,
+                position:
+                    point.position +
+                    shift * _shapeWeight(progressOf(point), handleProgress),
+              )
+            : point,
+    ], replacedTail: tail.withLandingMoved());
   }
 
   /// 꼬리 점 휨: 착지 점 > 목표, 나머지 꼬리는 진행 비율 제곱만큼 (꼬리 길이 0이면 그대로)
@@ -171,6 +211,15 @@ abstract final class TrajectoryLandingBend {
     if (visibleUntil == null) return latestLandingTime;
     if (latestLandingTime == null) return visibleUntil;
     return visibleUntil < latestLandingTime ? visibleUntil : latestLandingTime;
+  }
+
+  /// 꼬리 진행 비율 > 꼬리 모양 점 기준 가중치 (그 점 1, 꼬리 시작·착지 0, smoothstep)
+  static double _shapeWeight(double tailProgress, double handleProgress) {
+    final double ratio = tailProgress <= handleProgress
+        ? tailProgress / handleProgress
+        : (1 - tailProgress) / (1 - handleProgress);
+    final double clamped = ratio.clamp(0.0, 1.0);
+    return clamped * clamped * (3 - 2 * clamped);
   }
 
   /// 꼬리 진행 비율(0 꼬리 시작, 1 착지) > 보정 비율 (시작 기울기 0)

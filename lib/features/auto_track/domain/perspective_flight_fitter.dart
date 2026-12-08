@@ -63,15 +63,16 @@ abstract final class PerspectiveFlightFitter {
   static const double _horizonMarginPixels = 5;
 
   /// ballPoint: 임팩트 시각의 정지 공 (발사 지점), points: 비행 관측 점 (시간순). 단위 = 분석 픽셀
-  /// 기본 화각으로 맞춤 > 범위 끝에 붙으면 다른 화각으로 다시 맞춰 붙지 않은 것 중 비용 최소. 점이 모자라면 null
+  /// 기본 화각으로 맞춤 > 범위 끝에 붙으면 다른 화각으로 다시 맞춰 붙지 않은 것 중 비용 최소. 점이 minimumPoints 미만이면 null
   static PerspectiveFlight? fit({
     required TimedPixelPoint ballPoint,
     required List<TimedPixelPoint> points,
     required double frameWidth,
     required double frameHeight,
     double cameraHeight = cameraHeightMeters,
+    int minimumPoints = minimumPointCount,
   }) {
-    if (points.length < minimumPointCount) return null;
+    if (points.length < minimumPoints) return null;
     final double scale =
         canonicalShortSidePixels / math.min(frameWidth, frameHeight);
     _FitProblem problemWith(double focalLengthPerShortSide) => _FitProblem(

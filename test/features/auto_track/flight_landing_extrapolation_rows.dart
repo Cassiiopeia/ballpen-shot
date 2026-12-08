@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/flight_landing_stage.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_landing_completer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_landing_extrapolator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/perspective_flight.dart';
@@ -167,6 +168,39 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
         .map((TimedPixelPoint point) => point.y)
         .reduce(math.min);
     expect(tail.points.last.y - apexY, greaterThan(_frameWidth * 0.1));
+  },
+  '착지 완성(#326): 상승 0.3초 또는 0.15초 간격 점 4개만 봐도 착지까지 잇고 착지 자리가 정답 비행과 가까움': () {
+    final PerspectiveFlight truth = _buildTruthFlight();
+    final ({double x, double y}) truthLanding = truth.positionAt(
+      truth.landingTimeSeconds - 1e-6,
+    )!;
+    for (final List<TimedPixelPoint> observed in <List<TimedPixelPoint>>[
+      _observe(truth, 2.3),
+      <TimedPixelPoint>[
+        for (final double time in <double>[2.15, 2.3, 2.45, 2.6])
+          (
+            timeSeconds: time,
+            x: truth.positionAt(time)!.x,
+            y: truth.positionAt(time)!.y,
+          ),
+      ],
+    ]) {
+      final CompletedLandingTail tail = FlightLandingCompleter.complete(
+        ballPoint: _ballPoint,
+        observed: observed,
+        frameWidth: _frameWidth,
+        frameHeight: _frameHeight,
+      )!;
+      expect(tail.isLandingReached, isTrue);
+      // 착지 자리 오차: 짧은 변의 8% 이내 (상승 일부만 봐서 먼 하강은 덜 정해짐)
+      expect(
+        math.sqrt(
+          math.pow(tail.points.last.x - truthLanding.x, 2) +
+              math.pow(tail.points.last.y - truthLanding.y, 2),
+        ),
+        lessThan(_frameWidth * 0.08),
+      );
+    }
   },
   '정점 높이가 현실 범위 밖인 낮은 타구는 외삽하지 않음': () {
     final PerspectiveFlight lowTruth = _buildTruthFlight(

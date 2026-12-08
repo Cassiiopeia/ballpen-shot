@@ -132,6 +132,7 @@ class EditorState {
     double? playbackSpeed,
     bool? canUndo,
     bool? canRedo,
+    ShotContent? savedContent,
   }) {
     return EditorState(
       flights: flights ?? this.flights,
@@ -153,7 +154,7 @@ class EditorState {
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       canUndo: canUndo ?? this.canUndo,
       canRedo: canRedo ?? this.canRedo,
-      savedContent: savedContent,
+      savedContent: savedContent ?? this.savedContent,
     );
   }
 }
