@@ -6,7 +6,7 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 
-/// 하단 시트 표시: 화면 폭 시트 + 위 둥근 모서리 + 손잡이, 아래에서 튕기며 자리 잡음, 끌어서·바깥 탭으로 닫힘
+/// 하단 시트 표시: 화면 폭 시트 + 위 둥근 모서리 + 손잡이, 아래에서 감속하며 올라옴, 끌어서·바깥 탭으로 닫힘
 /// 화면 코드는 showModalBottomSheet 대신 이것을 씀 (결과: 시트가 pop한 값)
 Future<T?> showBsBottomSheet<T>({
   required BuildContext context,
@@ -69,12 +69,12 @@ class BsSheetFrame extends StatelessWidget {
             Flexible(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  BsSpacing.screenEdge,
+                  BsSpacing.sheetEdge,
                   0,
-                  BsSpacing.screenEdge,
+                  BsSpacing.sheetEdge,
                   BsSpacing.screenEdge,
                 ),
-                child: _buildSettlingContent(context),
+                child: child,
               ),
             ),
           ],
@@ -99,19 +99,6 @@ class BsSheetFrame extends StatelessWidget {
               )
             : null,
       ),
-    );
-  }
-
-  /// 내용만 살짝 넘쳤다 자리 잡음 (면은 바닥에 붙어 있어야 틈이 안 보임)
-  Widget _buildSettlingContent(BuildContext context) {
-    if (BsMotion.isReduced(context)) return child;
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: BsSizes.sheetSettleDistance, end: 0),
-      duration: BsMotion.sheetEnter,
-      curve: BsMotion.spring,
-      child: child,
-      builder: (BuildContext context, double offset, Widget? child) =>
-          Transform.translate(offset: Offset(0, offset), child: child),
     );
   }
 }

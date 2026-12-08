@@ -15,6 +15,7 @@ class BsPressable extends StatefulWidget {
     this.isSelected,
     this.haptic,
     this.pressedScale = BsMotion.pressedScale,
+    this.minimumWidth = BsSizes.touchTarget,
   });
 
   final String semanticLabel;
@@ -27,6 +28,8 @@ class BsPressable extends StatefulWidget {
   final VoidCallback? haptic;
   // 눌림 배율: 버튼 pressedScale, 판·줄 surfacePressedScale
   final double pressedScale;
+  // 누름 영역 최소 폭 (한 줄에 다 놓아야 하는 좁은 칸만 줄임, 높이는 항상 touchTarget)
+  final double minimumWidth;
   final Widget child;
 
   @override
@@ -92,8 +95,8 @@ class _BsPressableState extends State<BsPressable>
         onTapCancel: _release,
         onTap: _isEnabled ? _onTap : null,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: BsSizes.touchTarget,
+          constraints: BoxConstraints(
+            minWidth: widget.minimumWidth,
             minHeight: BsSizes.touchTarget,
           ),
           child: Center(

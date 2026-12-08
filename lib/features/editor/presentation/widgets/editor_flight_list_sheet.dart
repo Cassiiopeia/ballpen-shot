@@ -4,14 +4,11 @@ import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/flight_numbering.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_choice_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
 /// 타구 목록 시트: 번호·시각·자동/수동 한 줄씩 > 새 타구, 고르면 닫히며 그 타구 번호(flights 안 위치)를 알림
 class EditorFlightListSheet extends StatelessWidget {
@@ -46,14 +43,16 @@ class EditorFlightListSheet extends StatelessWidget {
     );
   }
 
-  /// "타구 2 · 0:13 · 자동"
+  /// "타구 2 · 0:13 · 자동" (읽기 도구용 줄 이름)
   static String toRowLabel({
     required int flightNumber,
     required BallFlight flight,
-  }) {
+  }) => '${FlightNumbering.toName(flightNumber)} · ${_toRowValue(flight)}';
+
+  /// "0:13 · 자동"
+  static String _toRowValue(BallFlight flight) {
     final Duration markerTime = flight.markerTime ?? Duration.zero;
-    return '${FlightNumbering.toName(flightNumber)}'
-        ' · ${PlaybackTimeFormatter.formatWholeSeconds(markerTime)}'
+    return '${PlaybackTimeFormatter.formatWholeSeconds(markerTime)}'
         ' · ${flight.impactTime != null ? autoLabel : manualLabel}';
   }
 
@@ -67,25 +66,28 @@ class EditorFlightListSheet extends StatelessWidget {
         const SizedBox(height: BsSpacing.md),
         Flexible(
           child: SingleChildScrollView(
-            child: BsCardGroup(
-              style: BsSurfaceStyle.raised,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 for (final (int flightIndex, BallFlight flight)
                     in flights.indexed)
                   if (FlightNumbering.numberOf(flights, flightIndex)
-                      case final int flightNumber)
-                    BsListRow(
-                      title: toRowLabel(
+                      case final int flightNumber) ...<Widget>[
+                    if (flightIndex > 0) const SizedBox(height: BsSpacing.sm),
+                    BsSheetChoiceRow(
+                      title: FlightNumbering.toName(flightNumber),
+                      valueText: _toRowValue(flight),
+                      semanticLabel: toRowLabel(
                         flightNumber: flightNumber,
                         flight: flight,
                       ),
-                      isToggledOn: flightIndex == selectedFlightIndex,
-                      haptic: BsHaptics.selection,
+                      isSelected: flightIndex == selectedFlightIndex,
                       trailing: _buildSelectedMark(
                         flightIndex == selectedFlightIndex,
                       ),
                       onPressed: () => Navigator.of(context).pop(flightIndex),
                     ),
+                  ],
               ],
             ),
           ),

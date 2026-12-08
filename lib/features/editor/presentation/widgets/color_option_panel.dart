@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 색상 탭: 색 견본 10개(5개씩 2줄) 옆에 그라데이션 켬·끔, 폭이 모자라면 그라데이션을 견본 아래 줄로
+/// 견본 누름 폭: 48 로 한 줄에 안 들어가면 44 (360 폭에서 옵션 시트가 높아져 영상이 줄지 않게)
 /// 색을 바꾸면 중계 2색(정점 색)은 해제
 class ColorOptionPanel extends ConsumerWidget {
   const ColorOptionPanel({super.key});
@@ -28,11 +29,15 @@ class ColorOptionPanel extends ConsumerWidget {
       children: <Widget>[
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double spareWidth =
+            double spareWidthWith(double swatchWidth) =>
                 constraints.maxWidth -
-                BsSizes.touchTarget * _swatchesPerRow -
+                swatchWidth * _swatchesPerRow -
                 BsSpacing.md -
                 BsSizes.gradientFieldMinWidth;
+            final double swatchWidth = spareWidthWith(BsSizes.touchTarget) >= 0
+                ? BsSizes.touchTarget
+                : BsSizes.iconButton;
+            final double spareWidth = spareWidthWith(swatchWidth);
             if (spareWidth < 0) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -51,7 +56,11 @@ class ColorOptionPanel extends ConsumerWidget {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
-                _buildSwatchRows(ref, swatchGap: swatchGap),
+                _buildSwatchRows(
+                  ref,
+                  swatchGap: swatchGap,
+                  swatchWidth: swatchWidth,
+                ),
                 const SizedBox(width: BsSpacing.md),
                 Expanded(child: _buildGradientField()),
               ],
@@ -63,7 +72,11 @@ class ColorOptionPanel extends ConsumerWidget {
   }
 
   /// 견본 2줄: swatchGap이 있으면 그 틈으로 붙여 놓고, 없으면 폭 전체에 고르게 펼침
-  Widget _buildSwatchRows(WidgetRef ref, {double? swatchGap}) {
+  Widget _buildSwatchRows(
+    WidgetRef ref, {
+    double? swatchGap,
+    double swatchWidth = BsSizes.touchTarget,
+  }) {
     final Color selectedColor = ref.watch(
       editorProvider.select((EditorState state) => state.style.color),
     );
@@ -74,6 +87,7 @@ class ColorOptionPanel extends ConsumerWidget {
         color: palette[colorIndex],
         semanticLabel: BsColors.trajectoryPaletteNames[colorIndex],
         isSelected: palette[colorIndex] == selectedColor,
+        minimumWidth: swatchWidth,
         onPressed: () => editorNotifier.updateStyle(
           (TrajectoryStyle style) => TrajectoryStyleOptions.withColor(
             style,

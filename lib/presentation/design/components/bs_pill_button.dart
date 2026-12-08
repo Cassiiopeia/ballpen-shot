@@ -7,7 +7,7 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 알약 버튼 2크기: 주 행동 56, 줄 안 40(isCompact)
+/// 알약 버튼 2크기: 주 행동 56, 줄 안 36(isCompact)
 /// 채움 3가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly). 위험 동작은 붉은 글자
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
@@ -21,6 +21,7 @@ class BsPillButton extends StatelessWidget {
     this.isDense = false,
     this.isExpanded = false,
     this.isTextOnly = false,
+    this.shouldShrinkLabel = false,
   });
 
   final String label;
@@ -36,6 +37,8 @@ class BsPillButton extends StatelessWidget {
   final bool isExpanded;
   // 채움 없이 글자만 (isPrimary와 함께 쓰지 않음)
   final bool isTextOnly;
+  // 폭이 모자라면 줄임표 대신 글자를 줄임 (누름 영역 크기는 그대로)
+  final bool shouldShrinkLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -62,21 +65,25 @@ class BsPillButton extends StatelessWidget {
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
               SizedBox(width: isCompact ? BsSpacing.xs : BsSpacing.sm),
             ],
-            // 폭이 모자라면 글자를 줄임표로 줄임
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    (isCompact ? BsTypography.label : BsTypography.sectionTitle)
-                        .copyWith(color: foreground),
-              ),
-            ),
+            Flexible(child: _buildLabel(foreground)),
           ],
         ),
       ),
     );
+  }
+
+  /// 폭이 모자라면 글자를 줄임표로 줄이거나(기본) 작게 줄임
+  Widget _buildLabel(Color foreground) {
+    final Widget text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: (isCompact ? BsTypography.label : BsTypography.sectionTitle)
+          .copyWith(color: foreground),
+    );
+    return shouldShrinkLabel
+        ? FittedBox(fit: BoxFit.scaleDown, child: text)
+        : text;
   }
 
   double _horizontalPadding() {

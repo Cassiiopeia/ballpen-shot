@@ -11,6 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// "궤적 선" 구역: 새 영상에 쓰는 선의 미리보기 + 선 모양 줄, 누르면 고르기 화면
@@ -44,6 +45,7 @@ class SettingsTrajectorySection extends ConsumerWidget {
       children: <Widget>[
         const BsSectionLabel(sectionTitle),
         BsPanel(
+          radius: BsRadius.cardLarge,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[

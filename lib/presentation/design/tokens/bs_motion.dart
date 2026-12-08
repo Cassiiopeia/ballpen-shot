@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-/// 움직임 토큰: 화면 전환 160~350ms, ease-out·튕김 곡선, 눌림·등장·선택·삭제 배율, 길게 누르기 반복
+/// 움직임 토큰: 화면 전환 160~320ms, ease-out·튕김 곡선, 눌림·등장·선택·삭제 배율, 길게 누르기 반복
 abstract final class BsMotion {
   // 눌림: 줄어드는 시간, 튕겨 돌아오는 시간
   static const Duration pressDown = Duration(milliseconds: 90);
   static const Duration pressRelease = Duration(milliseconds: 260);
-  // 시트 올라오기·닫기
-  static const Duration sheetEnter = Duration(milliseconds: 350);
+  // 시트 올라오기(감속, 되튐 없음)·닫기
+  static const Duration sheetEnter = Duration(milliseconds: 250);
   static const Duration sheetExit = Duration(milliseconds: 250);
   static const Duration fast = Duration(milliseconds: 160);
   static const Duration normal = Duration(milliseconds: 240);

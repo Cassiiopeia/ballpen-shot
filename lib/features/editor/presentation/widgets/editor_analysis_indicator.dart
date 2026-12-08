@@ -146,7 +146,7 @@ class _EditorAnalysisIndicatorState
   Widget _buildResizing(Widget child) =>
       BsAnimatedSize(alignment: Alignment.topLeft, child: child);
 
-  /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 44)
+  /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 touchTarget)
   Widget _buildPill(AutoTrackState state) {
     final bool isContinuedAfterClose = ref.watch(
       editorSessionProvider.select(
