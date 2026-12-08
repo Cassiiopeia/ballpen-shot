@@ -5,13 +5,14 @@ import 'package:flutter/widgets.dart';
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
-import '../tokens/bs_typography.dart';
+import 'bs_film_playhead.dart';
 import 'bs_film_strip_painter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
 /// 필름 줄 (#313): 영상 썸네일을 가로로 이어 붙이고 가운데 재생 위치 선은 고정, 필름을 밀어 위치 이동
 /// 탭: 누른 자리 시각으로 이동 (눈금 근처면 그 눈금으로 이동하고 알림), 위 가운데 시각 알약
 /// 필름 위: 타구 구간 띠, 타구 요점 점, 후보 고리 (썸네일을 읽기 전에는 빈 칸)
+/// range가 있으면 양 끝 손잡이를 끌어 구간 조절 (손잡이를 잡은 끌기는 필름을 밀지 않음)
 class BsFilmStrip extends StatefulWidget {
   const BsFilmStrip({
     super.key,
@@ -26,6 +27,10 @@ class BsFilmStrip extends StatefulWidget {
     this.hintMarkers = const <double>[],
     this.selectedHintIndex,
     this.onHintMarkerPressed,
+    this.range,
+    this.onRangeDragStart,
+    this.onRangeDragged,
+    this.onRangeDragEnd,
     this.semanticLabel = '재생 위치',
   });
 
@@ -46,6 +51,12 @@ class BsFilmStrip extends StatefulWidget {
   final List<double> hintMarkers;
   final int? selectedHintIndex;
   final ValueChanged<int>? onHintMarkerPressed;
+  // 조절 구간 (0..1 시작·끝, null: 손잡이 없음)
+  final (double, double)? range;
+  final VoidCallback? onRangeDragStart;
+  // 손잡이를 끄는 중: 끄는 쪽이 시작인지, 그 자리 (0..1)
+  final void Function(bool isStart, double progress)? onRangeDragged;
+  final void Function(bool isStart)? onRangeDragEnd;
   final String semanticLabel;
 
   @override
@@ -60,12 +71,19 @@ class _BsFilmStripState extends State<BsFilmStrip> {
   // 필름 위 끝 (위 가운데 시각 알약 아래 일부가 필름과 겹침)
   static const double _filmTopInset = 12;
 
+  // 끌기 시작 자리와 잡은 손잡이 (true 시작, false 끝, null 필름 밀기)
+  double _dragDownX = 0;
+  bool? _isDraggingRangeStart;
+
   double get _filmWidth =>
       math.max(1, widget.cellCount) * BsSizes.filmCellWidth;
 
   /// 줄 안 가로 위치 > 0..1 값 (가운데 선 = 현재 위치)
-  double _toValue(double localX, double stripWidth) =>
-      clampDouble(widget.progress + (localX - stripWidth / 2) / _filmWidth, 0, 1);
+  double _toValue(double localX, double stripWidth) => clampDouble(
+    widget.progress + (localX - stripWidth / 2) / _filmWidth,
+    0,
+    1,
+  );
 
   /// 누른 자리에서 가장 가까운 눈금이 반경 안이면 그 눈금으로 이동하고 알림
   bool _tryPressNearestMarker(double localX, double stripWidth) {
@@ -93,6 +111,35 @@ class _BsFilmStripState extends State<BsFilmStrip> {
     if (pressMarker == null) return false;
     pressMarker();
     return true;
+  }
+
+  /// 누른 자리의 구간 손잡이가 시작 쪽인지 (손잡이 반경 밖이면 null)
+  bool? _isStartHandleAt(double localX, double stripWidth) {
+    final (double, double)? range = widget.range;
+    if (range == null) return null;
+    double toDistance(double progress) =>
+        (stripWidth / 2 + (progress - widget.progress) * _filmWidth - localX)
+            .abs();
+    final double startDistance = toDistance(range.$1);
+    final double endDistance = toDistance(range.$2);
+    if (math.min(startDistance, endDistance) > BsSizes.touchTarget / 2) {
+      return null;
+    }
+    return startDistance <= endDistance;
+  }
+
+  /// 손잡이를 잡았으면 구간 조절, 아니면 필름을 민 만큼 반대로 이동 (손가락을 따라 필름이 움직임)
+  void _onDragUpdate(DragUpdateDetails details, double stripWidth) {
+    if (_isDraggingRangeStart case final bool isStart) {
+      widget.onRangeDragged?.call(
+        isStart,
+        _toValue(details.localPosition.dx, stripWidth),
+      );
+      return;
+    }
+    widget.onChanged(
+      clampDouble(widget.progress, 0, 1) - details.delta.dx / _filmWidth,
+    );
   }
 
   void _stepBy(double delta) =>
@@ -127,9 +174,21 @@ class _BsFilmStripState extends State<BsFilmStrip> {
               }
               widget.onChanged(_toValue(details.localPosition.dx, stripWidth));
             },
-            // 필름을 민 만큼 반대로 이동 (손가락을 따라 필름이 움직임)
+            onHorizontalDragDown: (DragDownDetails details) =>
+                _dragDownX = details.localPosition.dx,
+            onHorizontalDragStart: (_) {
+              _isDraggingRangeStart = _isStartHandleAt(_dragDownX, stripWidth);
+              if (_isDraggingRangeStart != null) {
+                widget.onRangeDragStart?.call();
+              }
+            },
             onHorizontalDragUpdate: (DragUpdateDetails details) =>
-                widget.onChanged(clampedProgress - details.delta.dx / _filmWidth),
+                _onDragUpdate(details, stripWidth),
+            onHorizontalDragEnd: (_) {
+              final bool? isStart = _isDraggingRangeStart;
+              _isDraggingRangeStart = null;
+              if (isStart != null) widget.onRangeDragEnd?.call(isStart);
+            },
             child: SizedBox(
               height: BsSizes.touchTarget,
               child: Stack(
@@ -142,8 +201,11 @@ class _BsFilmStripState extends State<BsFilmStrip> {
                     height: BsSizes.filmHeight,
                     child: _buildFilm(stripWidth, clampedProgress),
                   ),
-                  _buildPlayhead(stripWidth),
-                  _buildTimeLabel(),
+                  BsFilmPlayhead(
+                    left: stripWidth / 2 - BsSizes.filmPlayheadWidth / 2,
+                    top: _filmTopInset - BsSpacing.xs,
+                  ),
+                  BsFilmTimeLabel(label: widget.timeLabel),
                 ],
               ),
             ),
@@ -186,6 +248,7 @@ class _BsFilmStripState extends State<BsFilmStrip> {
                         markers: widget.markers,
                         hintMarkers: widget.hintMarkers,
                         selectedHintIndex: widget.selectedHintIndex,
+                        range: widget.range,
                       ),
                     ),
                   ),
@@ -223,50 +286,6 @@ class _BsFilmStripState extends State<BsFilmStrip> {
               gaplessPlayback: true,
               excludeFromSemantics: true,
             ),
-    );
-  }
-
-  /// 가운데 고정 재생 위치 선 (필름 위아래로 조금 넘침)
-  Widget _buildPlayhead(double stripWidth) {
-    return Positioned(
-      left: stripWidth / 2 - BsSizes.filmPlayheadWidth / 2,
-      top: _filmTopInset - BsSpacing.xs,
-      width: BsSizes.filmPlayheadWidth,
-      height: BsSizes.filmHeight + BsSpacing.sm,
-      child: const DecoratedBox(
-        decoration: BoxDecoration(
-          color: BsColors.accent,
-          borderRadius: BorderRadius.all(Radius.circular(BsRadius.pill)),
-        ),
-      ),
-    );
-  }
-
-  /// 재생 위치 선 위 시각 알약
-  Widget _buildTimeLabel() {
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: 0,
-      child: Center(
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            color: BsColors.accent,
-            borderRadius: BorderRadius.all(Radius.circular(BsRadius.pill)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
-            child: Text(
-              widget.timeLabel,
-              maxLines: 1,
-              style: BsTypography.caption.copyWith(
-                color: BsColors.onAccent,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

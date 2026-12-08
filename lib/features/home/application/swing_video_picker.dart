@@ -65,6 +65,23 @@ class SwingVideoPicker {
     }
   }
 
+  /// 다른 앱에서 받은 영상: 여러 개면 경로만, 한 개면 고른 영상과 같게 열기 (샷 저장 원본 경로 포함)
+  Future<SwingVideoPickResult> openReceivedVideos(
+    List<String> videoPaths,
+  ) async {
+    if (videoPaths.length > 1) return SwingVideoPickResult.multiple(videoPaths);
+    final SwingVideoPickResult openResult = await openVideoFile(
+      videoPaths.single,
+    );
+    final VideoPlayerController? controller = openResult.controller;
+    return controller == null
+        ? openResult
+        : SwingVideoPickResult.opened(
+            controller,
+            sourceVideoPath: videoPaths.single,
+          );
+  }
+
   /// 영상 가로 / 세로 비율 읽기: 잠깐 열어 크기만 확인 (열 수 없으면 null)
   Future<double?> readVideoAspectRatio(String videoFilePath) async {
     final SwingVideoPickResult pickResult = await openVideoFile(videoFilePath);

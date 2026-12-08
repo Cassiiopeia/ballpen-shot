@@ -5,13 +5,14 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 
-/// 필름 위 표시 (필름 좌표, 필름과 함께 움직임): 타구 구간 띠 > 후보 고리 > 타구 요점 점
+/// 필름 위 표시 (필름 좌표, 필름과 함께 움직임): 타구 구간 띠 > 후보 고리 > 타구 요점 점 > 조절 구간(위아래 선 + 양 끝 손잡이)
 class BsFilmStripPainter extends CustomPainter {
   const BsFilmStripPainter({
     required this.bands,
     required this.markers,
     required this.hintMarkers,
     required this.selectedHintIndex,
+    this.range,
   });
 
   // 띠 위아래 굵기, 점 반지름, 고리 반지름(보통, 선택됨)과 선 굵기
@@ -20,9 +21,13 @@ class BsFilmStripPainter extends CustomPainter {
   static const double _hintMarkerRadius = 4;
   static const double _selectedHintMarkerRadius = 6;
   static const double _hintMarkerStrokeWidth = 1.5;
+  // 조절 구간 손잡이 폭, 모서리
+  static const double _rangeHandleWidth = 8;
+  static const double _rangeHandleRadius = 3;
 
   static final Paint _bandPaint = Paint()..color = BsColors.filmFlightBand;
   static final Paint _bandEdgePaint = Paint()..color = BsColors.accent;
+  static final Paint _rangePaint = Paint()..color = BsColors.filmRange;
   static final Paint _markerPaint = Paint()..color = BsColors.accent;
   static final Paint _hintMarkerPaint = Paint()
     ..color = BsColors.markerDim
@@ -39,6 +44,8 @@ class BsFilmStripPainter extends CustomPainter {
   final List<double> markers;
   final List<double> hintMarkers;
   final int? selectedHintIndex;
+  // 손잡이로 조절하는 구간 (0..1 시작·끝)
+  final (double, double)? range;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -77,6 +84,28 @@ class BsFilmStripPainter extends CustomPainter {
         _markerPaint,
       );
     }
+    if (range case (final double start, final double end)) {
+      _paintRange(canvas, size, toX(start), toX(end));
+    }
+  }
+
+  /// 조절 구간: 위아래 선 + 안쪽으로 붙는 양 끝 손잡이
+  void _paintRange(Canvas canvas, Size size, double left, double right) {
+    canvas
+      ..drawRect(Rect.fromLTRB(left, 0, right, _bandHeight / 2), _rangePaint)
+      ..drawRect(
+        Rect.fromLTRB(left, size.height - _bandHeight / 2, right, size.height),
+        _rangePaint,
+      );
+    for (final double handleLeft in <double>[left, right - _rangeHandleWidth]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(handleLeft, 0, _rangeHandleWidth, size.height),
+          const Radius.circular(_rangeHandleRadius),
+        ),
+        _rangePaint,
+      );
+    }
   }
 
   @override
@@ -84,5 +113,6 @@ class BsFilmStripPainter extends CustomPainter {
       !listEquals(oldDelegate.bands, bands) ||
       !listEquals(oldDelegate.markers, markers) ||
       !listEquals(oldDelegate.hintMarkers, hintMarkers) ||
-      oldDelegate.selectedHintIndex != selectedHintIndex;
+      oldDelegate.selectedHintIndex != selectedHintIndex ||
+      oldDelegate.range != range;
 }

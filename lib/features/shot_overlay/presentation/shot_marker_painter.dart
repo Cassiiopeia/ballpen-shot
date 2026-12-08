@@ -50,6 +50,36 @@ class ShotMarkerPainter extends CustomPainter {
   // 거리 라벨 단위
   final DistanceUnit distanceUnit;
 
+  /// 착지 점 위로 타깃 표식·라벨이 차지하는 높이 (타깃을 옮겼거나 꺼졌으면 0)
+  static double landingStackHeight(
+    BallFlight flight,
+    ShotMarkerSettings markers, {
+    required double canvasWidth,
+    required DistanceUnit distanceUnit,
+  }) {
+    if (!markers.isTargetVisible || flight.targetPosition != null) return 0;
+    final double scale = _scaleOf(markers, canvasWidth);
+    final String? labelText = ShotMarkerTexts.toTargetLabelText(
+      markers.targetLabel,
+      distance: flight.targetDistance,
+      displayUnit: distanceUnit,
+    );
+    return SceneMarkerShapePainter.targetHeightOf(
+          markers.targetShape,
+          scale * _targetDepthFactor,
+        ) +
+        (labelText == null
+            ? 0
+            : SceneMarkerLabelPainter().heightOf(
+                labelText,
+                markers.targetLabelStyle,
+                scale,
+              ));
+  }
+
+  static double _scaleOf(ShotMarkerSettings markers, double canvasWidth) =>
+      canvasWidth / _referenceWidthPixels * markers.sizePercent / 100;
+
   final SceneMarkerShapePainter _shapePainter = SceneMarkerShapePainter();
   final SceneMarkerLabelPainter _labelPainter = SceneMarkerLabelPainter();
 
@@ -57,8 +87,7 @@ class ShotMarkerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (!markers.hasVisibleMarker || size.isEmpty) return;
     final Duration time = readPosition();
-    final double scale =
-        size.width / _referenceWidthPixels * markers.sizePercent / 100;
+    final double scale = _scaleOf(markers, size.width);
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
@@ -103,7 +132,7 @@ class ShotMarkerPainter extends CustomPainter {
     final Offset? targetStored = flight.targetStoredPosition;
     if (!markers.isTargetVisible || targetStored == null) return;
     final Offset ground = _toCanvasPosition(flight, targetStored, time, size);
-    final double markerHeight = _shapePainter.drawTarget(
+    _shapePainter.drawTarget(
       canvas,
       markers.targetShape,
       ground,
@@ -119,7 +148,13 @@ class ShotMarkerPainter extends CustomPainter {
       canvas,
       text: labelText,
       style: markers.targetLabelStyle,
-      anchorTop: ground.translate(0, -markerHeight),
+      anchorTop: ground.translate(
+        0,
+        -SceneMarkerShapePainter.targetHeightOf(
+          markers.targetShape,
+          scale * _targetDepthFactor,
+        ),
+      ),
       textScale: scale,
       isMirrored: isMirrored,
     );

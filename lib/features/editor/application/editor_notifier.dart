@@ -206,7 +206,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   }
 
   /// 선택한 타구를 자동 감지 때 모습(점·외삽 꼬리)으로 되돌림 (편집에서 붙인 착지 꼬리도 걷어 냄, 점이 그대로면 그대로)
-  /// 타깃 자리·거리는 점 편집이 아니라 그대로 둠
+  /// 타깃 자리·거리·비거리는 점 편집이 아니라 그대로 둠
   void restoreSelectedFlightToAuto() {
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight == null) return;
@@ -215,9 +215,10 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
     _recordUndoSnapshot();
     state = state.copyWith(
       flights: _flightsWithSelected(
-        original.withTarget(
-          position: () => selectedFlight.targetPosition,
-          distance: () => selectedFlight.targetDistance,
+        original.withRecord(
+          targetPosition: () => selectedFlight.targetPosition,
+          targetDistance: () => selectedFlight.targetDistance,
+          carryDistance: () => selectedFlight.carryDistance,
         ),
       ),
       selectedPointIndex: () => null,
@@ -358,14 +359,18 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   }
 
   /// 부가 요소 일부 변경 (되돌리기 1회, 바뀐 게 없으면 기록 안 함)
-  void updateOverlay(ShotOverlay Function(ShotOverlay current) change) {
+  /// shouldRecordUndo: 끌기·입력 중 갱신이면 false (시작에 recordUndoPoint 1회)
+  void updateOverlay(
+    ShotOverlay Function(ShotOverlay current) change, {
+    bool shouldRecordUndo = true,
+  }) {
     final ShotOverlay nextOverlay = change(state.overlay);
     if (nextOverlay == state.overlay) return;
-    _recordUndoSnapshot();
-    state = state.copyWith(overlay: nextOverlay, canUndo: true, canRedo: false);
+    if (shouldRecordUndo) recordUndoPoint();
+    state = state.copyWith(overlay: nextOverlay);
   }
 
-  /// 타구 하나 교체 (타깃 자리·거리), shouldRecordUndo: 끌기 중 갱신이면 false (시작에 recordUndoPoint 1회)
+  /// 타구 하나 교체 (타깃 자리·거리, 비거리), shouldRecordUndo: 끌기 중 갱신이면 false (시작에 recordUndoPoint 1회)
   void replaceFlight(
     int flightIndex,
     BallFlight replacedFlight, {

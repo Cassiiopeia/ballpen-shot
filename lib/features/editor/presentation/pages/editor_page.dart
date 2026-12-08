@@ -262,6 +262,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
         if (!didPop) _onClosePressed();
       },
       child: Scaffold(
+        // 입력 시트의 키보드가 올라와도 영상 크기 유지
+        resizeToAvoidBottomInset: false,
         backgroundColor: BsColors.background,
         body: EditorScreenLayout(
           playback: _playback,

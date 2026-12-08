@@ -54,6 +54,8 @@ abstract final class BsColors {
   static const Color filmCellPlaceholder = Color(0xff262626);
   static const Color filmFlightBand = Color(0x4dffffff);
   static const Color filmCellDivider = Color(0x66000000);
+  // 필름 위 스코어 표시 보이는 구간 띠·손잡이
+  static const Color filmRange = Color(0xffffd60a);
 
   // 편집 안내선 (정지 상태에서 곡선 전체를 얇게 표시)
   static const Color guideLine = Color(0x80ffffff);
@@ -71,6 +73,9 @@ abstract final class BsColors {
   // 표식 라벨: 말풍선 바탕 검정 70%, 흰 글자
   static const Color sceneMarkerLabelFill = Color(0xb3000000);
   static const Color sceneMarkerLabelText = Color(0xffffffff);
+  // 스코어 표시의 작은 이름·골프장·칸 이름, 칸 나눔선
+  static const Color scorecardSecondaryText = Color(0xccffffff);
+  static const Color scorecardDivider = Color(0x40ffffff);
 
   // 궤적 색 10개 (trajectoryPaletteNames와 같은 순서)
   static const List<Color> trajectoryPalette = <Color>[

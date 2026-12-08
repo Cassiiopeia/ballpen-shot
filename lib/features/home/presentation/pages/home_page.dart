@@ -20,6 +20,7 @@ import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_outside_app_host.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
@@ -66,10 +67,25 @@ class _HomePageState extends ConsumerState<HomePage> {
   BackgroundAnalysisCoordinator get _analysisCoordinator =>
       ref.read(backgroundAnalysisCoordinatorProvider);
 
-  /// 영상 고르기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
-  Future<void> _onPickVideoPressed() {
+  Future<void> _onPickVideoPressed() => _openImportedVideo(
+    openVideo: widget.videoPicker.pickAndOpen,
+    shouldRunNext: true,
+  );
+
+  /// 공유받은 영상: 고른 영상과 같은 흐름, 분석은 대기 줄 끝 (분석 중인 묶음의 순서 유지, #332)
+  Future<void> _onSharedVideosReceived(List<String> videoPaths) =>
+      _openImportedVideo(
+        openVideo: () => widget.videoPicker.openReceivedVideos(videoPaths),
+        shouldRunNext: false,
+      );
+
+  /// 새 영상 가져오기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
+  Future<void> _openImportedVideo({
+    required Future<SwingVideoPickResult> Function() openVideo,
+    required bool shouldRunNext,
+  }) {
     return _openEditor(
-      openVideo: widget.videoPicker.pickAndOpen,
+      openVideo: openVideo,
       createSession: (SwingVideoPickResult pickResult) async {
         final String? sourceVideoPath = pickResult.sourceVideoPath;
         final double? videoAspectRatio =
@@ -79,7 +95,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             : await _analysisCoordinator.importVideo(
                 sourceVideoPath: sourceVideoPath,
                 videoAspectRatio: videoAspectRatio,
-                shouldRunNext: true,
+                shouldRunNext: shouldRunNext,
               );
         return shot == null
             ? await _createNewVideoSession(sourceVideoPath)
@@ -140,8 +156,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     analysisLink: _analysisCoordinator.createEditorLink(shot.id),
   );
 
-  /// 분석 목록에서 끝난 작업 열기: 샷이면 그 샷 편집, 샷이 없으면 결과를 편집기로 넘겨 다시 분석하지 않음
-  Future<void> _onFinishedJobPressed(AnalysisJob job) {
+  /// 분석 목록에서 작업 열기: 샷이면 그 샷 편집, 샷이 없으면(끝난 작업) 결과를 편집기로 넘겨 다시 분석하지 않음
+  Future<void> _onJobPressed(AnalysisJob job) {
     final Shot? shot = _findJobShot(job);
     if (shot != null) return _onShotPressed(shot);
     return _openEditor(
@@ -208,7 +224,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               : _libraryService.formatShotTitle(shot.createdAt);
         },
         buildLeading: _buildJobLeading,
-        onOpenPressed: _onFinishedJobPressed,
+        onOpenPressed: _onJobPressed,
         onRetryPressed: _onRetryJobPressed,
         onCancelPressed: _onCancelJobPressed,
       ),
@@ -277,6 +293,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
     await Navigator.of(context).push(
       BsFadeScaleRoute<void>(
+        // 편집 화면은 필름·프레임 밀기와 겹치지 않게 가장자리 뒤로 밀기 없음
+        canSwipeBack: false,
         builder: (BuildContext context) => EditorPage(controller: controller),
       ),
     );
@@ -318,10 +336,15 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
     );
     return AnalysisOutsideAppHost(
-      child: Scaffold(
-        body: ShotDeletionToastLayer(
-          isAnalysisBarVisible: isAnalysisBarVisible,
-          child: _buildBody(homeBody),
+      child: SharedVideoHost(
+        videoPicker: widget.videoPicker,
+        isOpeningVideo: () => _isOpeningVideo,
+        onOpenRequested: _onSharedVideosReceived,
+        child: Scaffold(
+          body: ShotDeletionToastLayer(
+            isAnalysisBarVisible: isAnalysisBarVisible,
+            child: _buildBody(homeBody),
+          ),
         ),
       ),
     );

@@ -24,6 +24,7 @@ class BallFlight {
     this.extrapolatedTail,
     this.targetPosition,
     this.targetDistance,
+    this.carryDistance,
   }) : virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
        points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
@@ -43,6 +44,7 @@ class BallFlight {
   static const String _extrapolatedTailKey = 'extrapolatedTail';
   static const String _targetPositionKey = 'targetPosition';
   static const String _targetDistanceKey = 'targetDistance';
+  static const String _carryDistanceKey = 'carryDistance';
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -73,6 +75,9 @@ class BallFlight {
 
   /// 타깃까지 거리 (사용자 입력, null = 표시 없음)
   final FlightDistance? targetDistance;
+
+  /// 비거리 (사용자 입력, null = 표시 없음)
+  final FlightDistance? carryDistance;
 
   /// 끌어 옮길 수 있는 착지 점 번호: 선 끝 점 (점 2개 이상인 타구 전부, 없으면 null)
   int? get landingIndex => points.length >= 2 ? points.length - 1 : null;
@@ -161,6 +166,7 @@ class BallFlight {
       visibleUntil: visibleUntil,
       targetPosition: targetPosition,
       targetDistance: targetDistance,
+      carryDistance: carryDistance,
     );
   }
 
@@ -183,12 +189,14 @@ class BallFlight {
     extrapolatedTail: replacedTail ?? extrapolatedTail,
     targetPosition: targetPosition,
     targetDistance: targetDistance,
+    carryDistance: carryDistance,
   );
 
-  /// 타깃 자리·거리 교체 (함수가 null이면 그대로, 함수가 null을 돌려주면 지움)
-  BallFlight withTarget({
-    Offset? Function()? position,
-    FlightDistance? Function()? distance,
+  /// 사용자 기록(타깃 자리·거리, 비거리) 교체 (함수가 null이면 그대로, 함수가 null을 돌려주면 지움)
+  BallFlight withRecord({
+    Offset? Function()? targetPosition,
+    FlightDistance? Function()? targetDistance,
+    FlightDistance? Function()? carryDistance,
   }) => BallFlight(
     points: points,
     impactTime: impactTime,
@@ -198,8 +206,13 @@ class BallFlight {
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
     extrapolatedTail: extrapolatedTail,
-    targetPosition: position != null ? position() : targetPosition,
-    targetDistance: distance != null ? distance() : targetDistance,
+    targetPosition: targetPosition != null
+        ? targetPosition()
+        : this.targetPosition,
+    targetDistance: targetDistance != null
+        ? targetDistance()
+        : this.targetDistance,
+    carryDistance: carryDistance != null ? carryDistance() : this.carryDistance,
   );
 
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표
@@ -251,6 +264,8 @@ class BallFlight {
       _targetPositionKey: <double>[target.dx, target.dy],
     if (targetDistance case final FlightDistance distance)
       _targetDistanceKey: distance.toJson(),
+    if (carryDistance case final FlightDistance carry)
+      _carryDistanceKey: carry.toJson(),
     pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
@@ -283,6 +298,7 @@ class BallFlight {
       ),
       targetPosition: _readTargetPosition(json[_targetPositionKey]),
       targetDistance: FlightDistance.fromJson(json[_targetDistanceKey]),
+      carryDistance: FlightDistance.fromJson(json[_carryDistanceKey]),
     );
   }
 
@@ -314,6 +330,7 @@ class BallFlight {
           other.extrapolatedTail == extrapolatedTail &&
           other.targetPosition == targetPosition &&
           other.targetDistance == targetDistance &&
+          other.carryDistance == carryDistance &&
           listEquals(other.virtualSpans, virtualSpans) &&
           listEquals(other.points, points);
 
@@ -327,6 +344,7 @@ class BallFlight {
     extrapolatedTail,
     targetPosition,
     targetDistance,
+    carryDistance,
     Object.hashAll(virtualSpans),
     Object.hashAll(points),
   );
