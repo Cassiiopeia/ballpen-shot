@@ -16,6 +16,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/video_editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
@@ -180,13 +181,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
   }
 
-  /// 영상 저장 버튼: 편집 화면 표시 방식을 옵션 기본값으로 > 공통 저장 시트 열기
+  /// 영상 저장 버튼: 궤적 표시 방식 정하기(편집 화면의 전체 궤적, 아니면 설정 기본값) > 공통 저장 시트 열기
   Future<void> _onExportPressed() async {
     final String? sourceVideoPath = ref
         .read(editorSessionProvider)
         .analysisVideoPath;
     if (sourceVideoPath == null) return;
-    // 편집 화면의 궤적 표시 방식을 옵션 기본값으로
+    // 편집 화면에서 전체 궤적을 켰으면 그대로, 아니면 설정의 기본값
     final VideoExportOptionsNotifier optionsNotifier = ref.read(
       videoExportOptionsProvider.notifier,
     );
@@ -196,7 +197,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
           .copyWith(
             trajectoryDisplay: ref.read(editorProvider).isFullPathVisible
                 ? ExportTrajectoryDisplay.showFullPath
-                : ExportTrajectoryDisplay.drawAlongPlayback,
+                : ref.read(videoExportDefaultsProvider).trajectoryDisplay,
           ),
     );
     final VideoPlayerValue videoValue = widget.controller.value;

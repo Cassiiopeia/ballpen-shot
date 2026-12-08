@@ -32,6 +32,15 @@ abstract final class AnalysisMethodLabels {
     AnalysisAccuracyMode.best => '가장 정확하게',
   };
 
+  // 설정 화면 단계 설명 한 줄
+  static String toModeDescription(AnalysisAccuracyMode mode) => switch (mode) {
+    AnalysisAccuracyMode.quickest => '밝기와 움직임으로 공을 찾아요',
+    AnalysisAccuracyMode.fast => '타격음 주변에서 공을 찾아요',
+    AnalysisAccuracyMode.best => '영상 전체에서 꼼꼼히 찾아요',
+  };
+
+  static const String customDescription = '아래에서 고른 방법대로 찾아요';
+
   static String toSearchMethodLabel(BallSearchMethod method) =>
       switch (method) {
         BallSearchMethod.rules => '규칙',
