@@ -12,6 +12,8 @@ import os
   private static let readDeviceStatusMethod = "readDeviceStatus"
   // 앱 밖 분석 채널 (#152, 엔진과 함께 유지)
   private var analysisContinuationChannel: AnalysisContinuationChannel?
+  // 공유받은 영상 채널 (#332)
+  private var sharedVideoChannel: SharedVideoChannel?
   // 영상 프레임 순차 읽기 채널 (#197, 자동 감지 프레임 읽기)
   private var videoFrameReaderChannel: VideoFrameReaderChannel?
   // 기기 메모리 예산 채널 (#223, 메모리 경고 관찰을 엔진과 함께 유지)
@@ -37,6 +39,9 @@ import os
     registerDeviceStatusChannel(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AnalysisContinuationChannel") {
       analysisContinuationChannel = AnalysisContinuationChannel(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SharedVideoChannel") {
+      sharedVideoChannel = SharedVideoChannel(messenger: registrar.messenger())
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VideoFrameReaderChannel") {
       videoFrameReaderChannel = VideoFrameReaderChannel(messenger: registrar.messenger())

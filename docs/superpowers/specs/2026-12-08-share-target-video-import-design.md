@@ -24,6 +24,17 @@
 | 영상 아님 | 공유 목록에 안 뜸. 섞여 오면 거절 안내 |
 | 복사 실패 | 안내 한 줄 |
 
-## iOS (남은 일)
+## iOS (브랜치 `20261208_#332_iOS_공유_확장_서명_준비_대기`, 서명 준비 전 병합 금지)
 
-배포 서명은 수동(`ios/ExportOptions.plist`, 프로필 secret). Share Extension 은 새 App ID, App Group, 프로비저닝 프로필이 필요해 사람이 개발자 포털 작업을 먼저 해야 함.
+`ShareExtension` > App Group 보관함에 복사 > `ballpenshot://` 로 앱 열기 > `Runner/SharedVideoChannel.swift` > Android 와 같은 Dart 흐름
+
+배포 서명이 수동이라 아래를 사람이 먼저 끝내야 함 (팀 CUK22HY6YC)
+
+1. Identifiers > App Groups: `group.kr.suhsaechan.ballpenShot` 등록
+2. App ID `kr.suhsaechan.ballpenShot`: App Groups 켜고 위 그룹 지정
+3. App ID `kr.suhsaechan.ballpenShot.ShareExtension` 새로 등록, App Groups 켜고 같은 그룹 지정
+4. Profiles: `Ballpen Shot AppStore` 다시 만들기(같은 이름), `Ballpen Shot Share AppStore` 새로 만들기 (App Store Connect 배포용, 같은 배포 인증서)
+5. GitHub Actions secret: `APPLE_PROVISIONING_PROFILE_BASE64` 교체, `APPLE_EXTENSION_PROVISIONING_PROFILE_BASE64` 추가
+6. 브랜치를 main 최신으로 맞춘 뒤 `@projectops app build` 로 TestFlight 확인 > 병합
+
+확인 필요: 확장에서 앱 열기는 응답자 사슬 방식(공식 API 아님). 실기기에서 안 열리면 앱을 직접 열 때 가져옴

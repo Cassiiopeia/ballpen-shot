@@ -10,6 +10,8 @@
     <dict>
         <key>kr.suhsaechan.ballpenShot</key>
         <string>Ballpen Shot AppStore</string>
+        <key>kr.suhsaechan.ballpenShot.ShareExtension</key>
+        <string>Ballpen Shot Share AppStore</string>
     </dict>
     <key>signingStyle</key>
     <string>manual</string>
