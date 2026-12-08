@@ -16,6 +16,9 @@ class WorkCountingBallModelRuntime implements BallModelRuntime {
   String get threadSettingLabel => _inner.threadSettingLabel;
 
   @override
+  String get acceleratorLabel => _inner.acceleratorLabel;
+
+  @override
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,
     Float32List frames, {

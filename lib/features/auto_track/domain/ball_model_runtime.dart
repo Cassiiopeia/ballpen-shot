@@ -9,6 +9,9 @@ abstract class BallModelRuntime {
   /// 분석 로그용 추론 스레드 설정 (예: ortIntraOpThreads=default processors=8)
   String get threadSettingLabel;
 
+  /// 히트맵 추론 실행 장치 이름 (판단값 inference 줄, 예: CPU, CoreML)
+  String get acceleratorLabel;
+
   /// 3프레임 묶음 > 가운데 프레임 공 히트맵 확률 [height x width] (시드 3개 평균)
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,

@@ -54,6 +54,11 @@ class AnalysisDiagnosticsRecorder {
     );
   }
 
+  /// 학습 모델 경로 끝의 히트맵 실행 장치 (실패로 CPU 로 돌아갔으면 CPU)
+  void recordInferenceAccelerator(String acceleratorLabel) {
+    _addMetaLine('${AnalysisJudgement.inferenceLinePrefix}$acceleratorLabel');
+  }
+
   void recordFootRegion({required int windowCount, required int ballCount}) {
     _addMetaLine('foot region : windows=$windowCount vanished=$ballCount');
   }

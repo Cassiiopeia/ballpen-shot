@@ -33,6 +33,9 @@ class PythonBallModelRuntime implements BallModelRuntime {
   String get threadSettingLabel => 'python ort server';
 
   @override
+  String get acceleratorLabel => 'python ort server';
+
+  @override
   Future<Float32List> predictHeatmap(
     BallHeatmapModelKind kind,
     Float32List frames, {
