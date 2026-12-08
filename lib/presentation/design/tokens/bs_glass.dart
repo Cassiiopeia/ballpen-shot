@@ -13,7 +13,7 @@ abstract final class BsGlass {
   // 밝기 배율: 흰색 1.0 > 0.135
   static const double brightness = 0.135;
   // 위쪽 두 모서리 반경
-  static const double topCornerRadius = BsRadius.lg;
+  static const double topCornerRadius = BsRadius.inner;
   static const Color edgeHighlight = BsColors.glassEdgeHighlight;
   // 고대비 설정·흐림 끈 기기의 불투명 바탕
   static const Color opaqueFill = BsColors.surface;

@@ -7,7 +7,8 @@ import '../tokens/bs_surface_style.dart';
 import 'bs_pressable.dart';
 import 'bs_surface.dart';
 
-/// 아이콘 버튼: 44 원형, 영상 위 검정 반투명 바탕 선택 가능, 켜진 상태는 가는 흰 고리 + 약한 glow, 위험 동작은 붉은 아이콘
+/// 아이콘 버튼: 영상 위 44 원형(검정 반투명 바탕 선택), 화면 상단 48 원형(isOutlinedCircle, 옅은 테두리)
+/// 켜진 상태는 가는 흰 고리 + 약한 glow, 위험 동작은 붉은 아이콘
 class BsIconButton extends StatelessWidget {
   const BsIconButton({
     super.key,
@@ -15,6 +16,7 @@ class BsIconButton extends StatelessWidget {
     required this.semanticLabel,
     required this.onPressed,
     this.hasBackground = true,
+    this.isOutlinedCircle = false,
     this.isSelected,
     this.isDestructive = false,
   });
@@ -23,11 +25,16 @@ class BsIconButton extends StatelessWidget {
     fillColor: BsColors.videoOverlayFill,
     borderColor: BsColors.selectionRingSoft,
   );
+  static const BsSurfaceStyle _outlinedCircleStyle = BsSurfaceStyle(
+    fillColor: BsColors.card,
+    borderColor: BsColors.separatorLine,
+  );
 
   final IconData icon;
   final String semanticLabel;
   final VoidCallback? onPressed;
   final bool hasBackground;
+  final bool isOutlinedCircle;
   // null: 켜고 끄는 개념이 없는 버튼
   final bool? isSelected;
   // 삭제처럼 되돌리기 전까지 사라지는 동작
@@ -37,7 +44,7 @@ class BsIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isOn = isSelected ?? false;
     final Widget iconBox = SizedBox.square(
-      dimension: BsSizes.iconButton,
+      dimension: isOutlinedCircle ? BsSizes.circleButton : BsSizes.iconButton,
       child: Icon(
         icon,
         size: BsSizes.icon,
@@ -48,14 +55,21 @@ class BsIconButton extends StatelessWidget {
       semanticLabel: semanticLabel,
       isSelected: isSelected,
       onPressed: onPressed,
-      child: hasBackground || isOn
+      child: hasBackground || isOn || isOutlinedCircle
           ? BsSurface(
               isCircle: true,
-              style: isOn ? _selectedStyle : BsSurfaceStyle.videoOverlay,
+              style: _resolveStyle(isOn),
               glow: isOn ? BsGlow.selectionRing : const <BoxShadow>[],
               child: iconBox,
             )
           : iconBox,
     );
+  }
+
+  BsSurfaceStyle _resolveStyle(bool isOn) {
+    if (isOn) return _selectedStyle;
+    return isOutlinedCircle
+        ? _outlinedCircleStyle
+        : BsSurfaceStyle.videoOverlay;
   }
 }

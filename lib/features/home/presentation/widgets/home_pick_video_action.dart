@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
@@ -43,9 +43,7 @@ class HomePickVideoAction extends StatelessWidget {
       textAlign: TextAlign.center,
       style: BsTypography.label.copyWith(color: BsColors.danger),
     );
-    return AnimatedSize(
-      duration: BsMotion.normal,
-      curve: BsMotion.curve,
+    return BsAnimatedSize(
       child: hasOpenFailed
           ? Padding(
               padding: const EdgeInsets.only(
@@ -53,7 +51,6 @@ class HomePickVideoAction extends StatelessWidget {
               ),
               child: isFloating
                   ? BsPanel(
-                      radius: BsRadius.floating,
                       padding: const EdgeInsets.symmetric(
                         horizontal: BsSpacing.lg,
                         vertical: BsSpacing.md,
@@ -79,7 +76,6 @@ class HomePickVideoAction extends StatelessWidget {
                 icon: Icons.video_library_rounded,
                 isPrimary: true,
                 isExpanded: true,
-                isFloating: true,
                 onPressed: onPressed,
               ),
       ),

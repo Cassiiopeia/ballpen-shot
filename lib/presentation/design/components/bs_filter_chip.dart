@@ -1,13 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
+import '../tokens/bs_haptics.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 거르기 칩: 선택 시 흰 글자 + 가는 흰 고리, 아니면 회색 글자 + 구분선 테두리 (채움 없음)
+/// 칩: 선택 시 흰 채움 + 검은 글자, 아니면 안쪽 판 색
 class BsFilterChip extends StatelessWidget {
   const BsFilterChip({
     super.key,
@@ -17,6 +18,8 @@ class BsFilterChip extends StatelessWidget {
     required this.onPressed,
     this.isExpanded = false,
   });
+
+  static const double _horizontalPadding = BsSpacing.md + BsSpacing.xxs;
 
   final String label;
   final IconData? icon;
@@ -29,25 +32,21 @@ class BsFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final IconData? icon = this.icon;
     final Color foreground = isSelected
-        ? BsColors.textPrimary
-        : BsColors.textSecondary;
+        ? BsColors.onAccent
+        : BsColors.textPrimary;
     return BsPressable(
       semanticLabel: label,
       isSelected: isSelected,
+      haptic: BsHaptics.selection,
       onPressed: onPressed,
       child: AnimatedContainer(
-        duration: BsMotion.fast,
+        duration: BsMotion.resolve(context, BsMotion.fast),
         curve: BsMotion.curve,
-        height: BsSizes.compactPillHeight,
-        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.lg),
+        height: BsSizes.chipHeight,
+        padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
         decoration: BoxDecoration(
+          color: isSelected ? BsColors.accent : BsColors.raised,
           borderRadius: BorderRadius.circular(BsRadius.pill),
-          border: Border.all(
-            color: isSelected
-                ? BsColors.selectionRingSoft
-                : BsColors.separatorLine,
-            width: BsSizes.borderWidth,
-          ),
         ),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
@@ -57,10 +56,10 @@ class BsFilterChip extends StatelessWidget {
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
               const SizedBox(width: BsSpacing.xs),
             ],
-            AnimatedDefaultTextStyle(
-              duration: BsMotion.fast,
+            Text(
+              label,
+              maxLines: 1,
               style: BsTypography.label.copyWith(color: foreground),
-              child: Text(label, maxLines: 1),
             ),
           ],
         ),

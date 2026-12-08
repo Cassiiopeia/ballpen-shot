@@ -10,7 +10,7 @@ import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_la
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_custom_settings_section.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -115,6 +115,8 @@ class AnalysisMethodCard extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onPressed;
 
+  static const double _labelLineHeight = 1.1;
+
   // 이름 최대 줄 수 (낱말마다 한 줄)
   static const int _labelMaxLines = 2;
 
@@ -127,6 +129,7 @@ class AnalysisMethodCard extends StatelessWidget {
       semanticLabel: label,
       semanticValue: estimateLabel,
       isSelected: isSelected,
+      haptic: BsHaptics.selection,
       onPressed: onPressed,
       child: AnimatedContainer(
         duration: BsMotion.resolve(context, BsMotion.normal),
@@ -135,15 +138,12 @@ class AnalysisMethodCard extends StatelessWidget {
         height: BsSizes.analysisMethodCardHeight,
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
         decoration: BoxDecoration(
-          color: BsColors.surfaceRaised,
-          borderRadius: BorderRadius.circular(BsRadius.md),
+          color: BsColors.raised,
+          borderRadius: BorderRadius.circular(BsRadius.inner),
           border: Border.all(
-            color: isSelected ? BsColors.selectionRing : BsColors.separatorLine,
-            width: isSelected
-                ? BsSizes.selectionMarkStrokeWidth
-                : BsSizes.borderWidth,
+            color: isSelected ? BsColors.selectionRing : BsColors.transparent,
+            width: BsSizes.selectionMarkStrokeWidth,
           ),
-          boxShadow: isSelected ? BsGlow.selectionRing : const <BoxShadow>[],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -153,14 +153,14 @@ class AnalysisMethodCard extends StatelessWidget {
               maxLines: _labelMaxLines,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
+              // 두 줄 이름 + 예상 시간이 카드 높이에 들어가게 줄 간격을 좁힘
               style: BsTypography.label.copyWith(
+                height: _labelLineHeight,
                 color: isSelected
                     ? BsColors.textPrimary
                     : BsColors.textSecondary,
-                fontWeight: isSelected ? FontWeight.w600 : null,
               ),
             ),
-            const SizedBox(height: BsSpacing.xxs),
             Text(
               estimateLabel,
               maxLines: 1,

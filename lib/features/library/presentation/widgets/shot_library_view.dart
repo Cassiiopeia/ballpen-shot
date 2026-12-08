@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_drag_selection.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -297,9 +298,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        AnimatedSize(
-          duration: BsMotion.resolve(context, BsMotion.normal),
-          curve: BsMotion.curve,
+        BsAnimatedSize(
           alignment: Alignment.bottomCenter,
           child: _isSelecting
               ? const SizedBox(width: double.infinity)

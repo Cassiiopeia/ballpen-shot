@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
@@ -98,7 +99,7 @@ class _EditorAnalysisIndicatorState
       ),
       child: BsPanel(
         style: BsSurfaceStyle.videoOverlay,
-        radius: _isExpanded ? BsRadius.lg : BsRadius.pill,
+        radius: _isExpanded ? BsRadius.inner : BsRadius.pill,
         child: _buildResizing(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,16 +129,9 @@ class _EditorAnalysisIndicatorState
     );
   }
 
-  /// 펼침·접힘 크기 변화 애니메이션 (동작 줄이기면 바로 바뀜: 길이 0 AnimatedSize는 배치 중 다시 배치 오류)
-  Widget _buildResizing(Widget child) {
-    if (BsMotion.isReduced(context)) return child;
-    return AnimatedSize(
-      duration: BsMotion.normal,
-      curve: BsMotion.curve,
-      alignment: Alignment.topLeft,
-      child: child,
-    );
-  }
+  /// 펼침·접힘 크기 변화 애니메이션
+  Widget _buildResizing(Widget child) =>
+      BsAnimatedSize(alignment: Alignment.topLeft, child: child);
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 44)
   Widget _buildPill(AutoTrackState state) {

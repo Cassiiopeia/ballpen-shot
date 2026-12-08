@@ -14,7 +14,7 @@ ThemeData buildBsTheme() {
     surface: BsColors.surface,
     onSurface: BsColors.textPrimary,
     onSurfaceVariant: BsColors.textSecondary,
-    surfaceContainerHighest: BsColors.surfaceRaised,
+    surfaceContainerHighest: BsColors.raised,
     error: BsColors.danger,
     outline: BsColors.separatorLine,
     scrim: BsColors.scrim,
@@ -32,11 +32,11 @@ ThemeData buildBsTheme() {
       size: BsSizes.icon,
     ),
     textTheme: const TextTheme(
-      headlineMedium: BsTypography.title,
+      headlineMedium: BsTypography.largeTitle,
       titleLarge: BsTypography.headline,
       bodyMedium: BsTypography.body,
       labelLarge: BsTypography.label,
-      bodySmall: BsTypography.caption,
+      bodySmall: BsTypography.meta,
     ),
   );
 }

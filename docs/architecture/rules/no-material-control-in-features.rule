@@ -1,0 +1,5 @@
+description=화면 코드에서 Material 버튼·토글 직접 사용 금지 (BsPillButton, BsIconButton, BsFilterChip, BsSegmentedControl, BsSwitch)
+paths=lib/features/
+extensions=.dart
+exclude=lib/features/dev_tools/
+pattern=\b(?:TextButton|ElevatedButton|FilledButton|OutlinedButton|IconButton|FloatingActionButton|Switch|Checkbox|Radio|ChoiceChip|ActionChip|InputChip|FilterChip|Slider)(?:\.\w+)?\(

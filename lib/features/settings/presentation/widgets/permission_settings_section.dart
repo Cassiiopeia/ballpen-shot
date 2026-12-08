@@ -5,16 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
-import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 설정 "권한" 묶음: 사진 저장·알림(#152) 상태, 꺼져 있으면 [설정 열기]
 /// 설정 앱에서 돌아오면(앱 다시 활성) 상태를 다시 읽음
@@ -46,13 +43,6 @@ class PermissionSettingsSection extends ConsumerStatefulWidget {
 
 class _PermissionSettingsSectionState
     extends ConsumerState<PermissionSettingsSection> {
-  // 줄 사이 구분선 (설정 화면 첫 묶음과 같은 모양)
-  static const Widget _rowDivider = Divider(
-    height: BsSizes.borderWidth,
-    thickness: BsSizes.borderWidth,
-    color: BsColors.separatorLine,
-  );
-
   late final AppLifecycleListener _lifecycleListener;
 
   @override
@@ -84,48 +74,25 @@ class _PermissionSettingsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        // 묶음 제목: 줄 안 아이콘과 같은 시작선
-        Semantics(
-          header: true,
-          child: const Padding(
-            padding: EdgeInsets.fromLTRB(
-              BsSpacing.lg,
-              BsSpacing.xl,
-              BsSpacing.lg,
-              BsSpacing.sm,
-            ),
-            child: Text(
-              PermissionSettingsSection.sectionTitle,
-              style: BsTypography.sectionTitle,
-            ),
-          ),
-        ),
+        const BsSectionLabel(PermissionSettingsSection.sectionTitle),
         // 설정 앱에서 돌아와 상태가 바뀌면 줄 오른쪽이 부드럽게 바뀜
-        BsPanel(
-          radius: BsRadius.lg,
-          child: AnimatedSize(
-            duration: BsMotion.resolve(context, BsMotion.normal),
-            curve: BsMotion.curve,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                _buildPermissionRow(
-                  icon: Icons.photo_library_outlined,
-                  title: PermissionSettingsSection.photoSaveTitle,
-                  status: photoSaveStatus,
-                  notRequestedLabel:
-                      PermissionSettingsSection.notRequestedLabel,
-                ),
-                _rowDivider,
-                _buildPermissionRow(
-                  icon: Icons.notifications_none_rounded,
-                  title: PermissionSettingsSection.notificationTitle,
-                  status: notificationStatus,
-                  notRequestedLabel:
-                      PermissionSettingsSection.notificationNotRequestedLabel,
-                ),
-              ],
-            ),
+        BsAnimatedSize(
+          child: BsCardGroup(
+            children: <Widget>[
+              _buildPermissionRow(
+                icon: Icons.photo_library_outlined,
+                title: PermissionSettingsSection.photoSaveTitle,
+                status: photoSaveStatus,
+                notRequestedLabel: PermissionSettingsSection.notRequestedLabel,
+              ),
+              _buildPermissionRow(
+                icon: Icons.notifications_none_rounded,
+                title: PermissionSettingsSection.notificationTitle,
+                status: notificationStatus,
+                notRequestedLabel:
+                    PermissionSettingsSection.notificationNotRequestedLabel,
+              ),
+            ],
           ),
         ),
       ],
@@ -139,7 +106,7 @@ class _PermissionSettingsSectionState
     required AppPermissionStatus? status,
     required String notRequestedLabel,
   }) {
-    return SettingsRow(
+    return BsListRow(
       icon: icon,
       title: title,
       valueText: status == null
@@ -148,7 +115,7 @@ class _PermissionSettingsSectionState
               status,
               notRequestedLabel: notRequestedLabel,
             ),
-      trailingAction: status == AppPermissionStatus.denied
+      trailing: status == AppPermissionStatus.denied
           ? BsPillButton(
               label: BsLabels.openSettings,
               isCompact: true,

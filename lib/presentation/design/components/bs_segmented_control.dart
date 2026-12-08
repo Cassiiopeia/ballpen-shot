@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
-import '../tokens/bs_glow.dart';
+import '../tokens/bs_haptics.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
@@ -17,7 +17,7 @@ class BsSegmentOption<T> {
 }
 
 /// 옵션 선택 한 줄: 고를 수 있는 값을 모두 보여 주고 누르면 바로 선택
-/// 선택 칸은 흰 글자 + 1px 흰 고리 + 약한 glow (꽉 찬 흰 타일 없음)
+/// 선택 칸은 흰 채움 + 검은 글자
 class BsSegmentedControl<T> extends StatelessWidget {
   const BsSegmentedControl({
     super.key,
@@ -32,21 +32,48 @@ class BsSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final int selectedIndex = options.indexWhere(
+      (BsSegmentOption<T> option) => option.value == selectedValue,
+    );
     return Container(
-      padding: const EdgeInsets.all(BsSpacing.xxs),
+      padding: const EdgeInsets.all(BsSpacing.xs),
       decoration: BoxDecoration(
-        color: BsColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(BsRadius.md),
-        border: Border.all(
-          color: BsColors.separatorLine,
-          width: BsSizes.borderWidth,
-        ),
+        color: BsColors.raised,
+        borderRadius: BorderRadius.circular(BsRadius.pill),
       ),
-      child: Row(
+      child: Stack(
         children: <Widget>[
-          for (final BsSegmentOption<T> option in options)
-            Expanded(child: _buildSegment(option)),
+          if (selectedIndex >= 0)
+            Positioned.fill(child: _buildIndicator(context, selectedIndex)),
+          Row(
+            children: <Widget>[
+              for (final BsSegmentOption<T> option in options)
+                Expanded(child: _buildSegment(option)),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  /// 고른 칸 바탕: 칸 사이를 미끄러지며 이동
+  Widget _buildIndicator(BuildContext context, int selectedIndex) {
+    return AnimatedAlign(
+      duration: BsMotion.resolve(context, BsMotion.tabSlide),
+      curve: BsMotion.curve,
+      alignment: Alignment(
+        options.length == 1 ? 0 : selectedIndex / (options.length - 1) * 2 - 1,
+        0,
+      ),
+      child: FractionallySizedBox(
+        widthFactor: 1 / options.length,
+        heightFactor: 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: BsColors.accent,
+            borderRadius: BorderRadius.circular(BsRadius.pill),
+          ),
+        ),
       ),
     );
   }
@@ -56,29 +83,17 @@ class BsSegmentedControl<T> extends StatelessWidget {
     return BsPressable(
       semanticLabel: option.label,
       isSelected: isSelected,
+      haptic: BsHaptics.selection,
       onPressed: () => onChanged(option.value),
-      child: AnimatedContainer(
-        duration: BsMotion.normal,
-        curve: BsMotion.curve,
-        height: BsSizes.touchTarget - BsSpacing.sm,
+      child: Container(
+        height: BsSizes.chipHeight,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(BsRadius.sm),
-          border: Border.all(
-            color: isSelected
-                ? BsColors.selectionRingSoft
-                : BsColors.transparent,
-            width: BsSizes.borderWidth,
-          ),
-          boxShadow: isSelected ? BsGlow.segment : const <BoxShadow>[],
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: BsMotion.normal,
-          curve: BsMotion.curve,
+        child: Text(
+          option.label,
+          maxLines: 1,
           style: BsTypography.label.copyWith(
-            color: isSelected ? BsColors.textPrimary : BsColors.textSecondary,
+            color: isSelected ? BsColors.onAccent : BsColors.textPrimary,
           ),
-          child: Text(option.label, maxLines: 1),
         ),
       ),
     );
