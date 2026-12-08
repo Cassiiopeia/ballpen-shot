@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_styl
 import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_height_reporter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
@@ -14,7 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
 /// 스코어 표시 입력 시트: 모양 카드 > 이름·골프장 > 홀·샷·스코어 > 파·자리, 바꾸는 대로 onChanged
-/// 위 영상이 보이도록 높이를 제한하고 배경을 어둡게 하지 않음
+/// 위 영상이 보이도록 높이를 제한하고 배경을 어둡게 하지 않음, 가린 높이를 알려 편집 화면이 영상을 위로 맞춤
 class ScorecardInputSheet extends StatefulWidget {
   const ScorecardInputSheet({
     super.key,
@@ -30,7 +31,7 @@ class ScorecardInputSheet extends StatefulWidget {
   static const String _noParLabel = '없음';
 
   // 시트가 차지하는 화면 높이 상한 비율 (키보드가 있으면 남은 높이 기준)
-  static const double _maximumHeightFraction = 0.62;
+  static const double _maximumHeightFraction = 0.55;
   static const double _maximumHeightFractionOverKeyboard = 0.55;
 
   /// 확인이면 true, 그냥 닫으면 null
@@ -38,10 +39,15 @@ class ScorecardInputSheet extends StatefulWidget {
     required BuildContext context,
     required ShotScorecard initial,
     required ValueChanged<ShotScorecard> onChanged,
+    required ValueChanged<double> onCoveredHeightChanged,
   }) {
     return showBsBottomSheet<bool>(
       context: context,
       isScrimVisible: false,
+      wrapFrame: (Widget frame) => BsHeightReporter(
+        onHeightChanged: onCoveredHeightChanged,
+        child: frame,
+      ),
       builder: (BuildContext sheetContext) =>
           ScorecardInputSheet(initial: initial, onChanged: onChanged),
     );
