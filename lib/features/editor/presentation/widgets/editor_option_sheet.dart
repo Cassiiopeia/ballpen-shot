@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/color_option_p
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/effect_option_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/preset_option_panel.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/record_option_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -112,6 +113,7 @@ class EditorOptionSheet extends ConsumerWidget {
     ),
     EditorTab.color => const ColorOptionPanel(),
     EditorTab.effect => const EffectOptionPanel(),
+    EditorTab.record => RecordOptionPanel(playback: playback),
   };
 
   Widget _buildPanelTransition(Widget panel, Animation<double> animation) {

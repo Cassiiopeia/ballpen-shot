@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/editor/application/overlay_slot_builder.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_accent_timing.dart';
@@ -33,7 +36,7 @@ class OverlayFrameSlot {
   int get hashCode => Object.hash(startTime, endTime, sampleTime);
 }
 
-/// 내보내기 계획: 궤적이 움직이는 구간만 일정 간격으로 나눈 겹침 그림 구간 목록
+/// 내보내기 계획: 궤적·표식이 움직이는 구간만 일정 간격으로 나눈 겹침 그림 구간 목록 (OverlaySlotBuilder)
 /// 구간 3종류: 움직임 구간(간격마다 한 장), 마지막 점 이후 유지 구간(페이드 아웃 꺼짐), 전체 경로 고정 구간
 /// 카메라 움직임이 있는 타구는 그 표본 구간 동안 선이 장면을 따라 움직이므로 움직임 구간에 포함 (#135)
 /// 영상 끝을 넘는 궤적은 마지막 프레임을 lastFrameHoldDuration만큼 늘려 붙인 구간까지 계획에 포함 (#84)
@@ -60,7 +63,7 @@ class VideoExportPlan {
 
   bool get isEmpty => slots.isEmpty;
 
-  /// 타구·스타일·영상 길이·배속 > 구간 목록 (그릴 궤적이 없으면 빈 계획)
+  /// 타구·스타일·표식 구간·영상 길이·배속 > 구간 목록 (그릴 궤적이 없으면 빈 계획)
   /// 배속이 느리면 구간의 보이는 시간만 출력 영상 시간으로 늘어남 (그림 시각은 원본 시각 그대로)
   factory VideoExportPlan.build({
     required List<BallFlight> flights,
@@ -70,6 +73,7 @@ class VideoExportPlan {
     required double videoFramesPerSecond,
     required Duration fadeOutDuration,
     double playbackSpeedFactor = 1,
+    List<ShotMarkerWindow> markerWindows = const <ShotMarkerWindow>[],
   }) {
     final VideoExportPlan sourcePlan = VideoExportPlan._build(
       flights: flights,
@@ -78,6 +82,7 @@ class VideoExportPlan {
       videoDuration: videoDuration,
       videoFramesPerSecond: videoFramesPerSecond,
       fadeOutDuration: fadeOutDuration,
+      markerWindows: markerWindows,
     );
     if (playbackSpeedFactor == 1) return sourcePlan;
     Duration toOutputTime(Duration sourceTime) => Duration(
@@ -100,6 +105,7 @@ class VideoExportPlan {
     required Duration videoDuration,
     required double videoFramesPerSecond,
     required Duration fadeOutDuration,
+    required List<ShotMarkerWindow> markerWindows,
   }) {
     final List<BallFlight> drawnFlights = <BallFlight>[
       for (final BallFlight flight in flights)
@@ -118,26 +124,53 @@ class VideoExportPlan {
       drawnFlights,
       totalDuration,
     );
-    if (isFullPathVisible) {
-      return VideoExportPlan._(
-        _buildFullPathSlots(
-          cameraSpan: cameraSpan,
-          totalDuration: totalDuration,
-          videoFramesPerSecond: videoFramesPerSecond,
-          overrun: overrun,
-        ),
-        lastFrameHoldDuration: overrun.holdDuration,
-      );
-    }
+    final List<OverlayFrameSlot> slots = OverlaySlotBuilder.build(
+      spans: <OverlayChangeSpan>[
+        if (isFullPathVisible)
+          ..._fullPathSpans(
+            cameraSpan: cameraSpan,
+            totalDuration: totalDuration,
+          )
+        else
+          ..._lineSpans(
+            drawnFlights: drawnFlights,
+            style: style,
+            videoDuration: videoDuration,
+            totalDuration: totalDuration,
+            fadeOutDuration: fadeOutDuration,
+            cameraSpan: cameraSpan,
+          ),
+        // 표식 보이는 구간 (장면을 따르는 표본 구간·페이드는 움직임, 나머지는 한 장)
+        for (final ShotMarkerWindow window in markerWindows)
+          ...window.toChangeSpans(totalDuration),
+      ],
+      totalDuration: totalDuration,
+      videoFramesPerSecond: videoFramesPerSecond,
+      overrun: overrun,
+    );
+    if (slots.isEmpty) return const VideoExportPlan._(<OverlayFrameSlot>[]);
+    return VideoExportPlan._(
+      slots,
+      lastFrameHoldDuration: overrun.holdDuration,
+    );
+  }
+
+  /// 선이 그려지는 구간: 첫 타구 시작 > 착지 뒤 변화 끝까지 움직임, 끝 모습이 남으면 영상 끝까지 그 모습
+  static List<OverlayChangeSpan> _lineSpans({
+    required List<BallFlight> drawnFlights,
+    required TrajectoryStyle style,
+    required Duration videoDuration,
+    required Duration totalDuration,
+    required Duration fadeOutDuration,
+    required ({Duration start, Duration end})? cameraSpan,
+  }) {
     final Duration firstStartTime = _earliest(
       drawnFlights.map((BallFlight flight) => flight.curve.startTime),
     );
     final Duration lastEndTime = _latest(
       drawnFlights.map((BallFlight flight) => flight.curve.endTime),
     );
-    if (firstStartTime >= videoDuration) {
-      return const VideoExportPlan._(<OverlayFrameSlot>[]);
-    }
+    if (firstStartTime >= videoDuration) return const <OverlayChangeSpan>[];
     // 재생 시각 기준 궤적이 끝나는 때 (영상 끝을 넘으면 유지 구간 끝)
     final Duration playbackEndTime = lastEndTime > videoDuration
         ? totalDuration
@@ -154,59 +187,28 @@ class VideoExportPlan {
     final Duration movingEndTime = isLastLookKept && cameraSpan != null
         ? _max(lineEndTime, cameraSpan.end)
         : lineEndTime;
-    return VideoExportPlan._(<OverlayFrameSlot>[
-      ..._buildMovingSlots(
-        firstStartTime: firstStartTime,
-        movingEndTime: movingEndTime,
-        videoFramesPerSecond: videoFramesPerSecond,
-        overrun: overrun,
-      ),
-      // 끝 모습이 남으면 영상 끝까지 그 모습
-      if (isLastLookKept && movingEndTime < totalDuration)
-        OverlayFrameSlot(
-          startTime: movingEndTime,
-          endTime: totalDuration,
-          sampleTime: _max(lastEndTime, movingEndTime),
-        ),
-    ], lastFrameHoldDuration: overrun.holdDuration);
+    return <OverlayChangeSpan>[
+      (start: firstStartTime, end: movingEndTime, isMoving: true),
+      if (isLastLookKept)
+        (start: movingEndTime, end: totalDuration, isMoving: false),
+    ];
   }
 
-  /// 전체 경로 고정: 카메라 움직임이 없으면 같은 그림 한 장
-  /// 있으면 움직임 앞(0초 모습) > 움직임 구간(간격마다 한 장) > 움직임 뒤(끝 모습)
-  static List<OverlayFrameSlot> _buildFullPathSlots({
+  /// 전체 경로 고정: 카메라 움직임이 없으면 같은 모습 한 구간
+  /// 있으면 움직임 앞(0초 모습) > 움직임 구간 > 움직임 뒤(끝 모습)
+  static List<OverlayChangeSpan> _fullPathSpans({
     required ({Duration start, Duration end})? cameraSpan,
     required Duration totalDuration,
-    required double videoFramesPerSecond,
-    required TrajectoryOverrun overrun,
   }) {
     if (cameraSpan == null) {
-      return <OverlayFrameSlot>[
-        OverlayFrameSlot(
-          startTime: Duration.zero,
-          endTime: totalDuration,
-          sampleTime: Duration.zero,
-        ),
+      return <OverlayChangeSpan>[
+        (start: Duration.zero, end: totalDuration, isMoving: false),
       ];
     }
-    return <OverlayFrameSlot>[
-      if (cameraSpan.start > Duration.zero)
-        OverlayFrameSlot(
-          startTime: Duration.zero,
-          endTime: cameraSpan.start,
-          sampleTime: Duration.zero,
-        ),
-      ..._buildMovingSlots(
-        firstStartTime: cameraSpan.start,
-        movingEndTime: cameraSpan.end,
-        videoFramesPerSecond: videoFramesPerSecond,
-        overrun: overrun,
-      ),
-      if (cameraSpan.end < totalDuration)
-        OverlayFrameSlot(
-          startTime: cameraSpan.end,
-          endTime: totalDuration,
-          sampleTime: cameraSpan.end,
-        ),
+    return <OverlayChangeSpan>[
+      (start: Duration.zero, end: cameraSpan.start, isMoving: false),
+      (start: cameraSpan.start, end: cameraSpan.end, isMoving: true),
+      (start: cameraSpan.end, end: totalDuration, isMoving: false),
     ];
   }
 
@@ -227,56 +229,6 @@ class VideoExportPlan {
       totalDuration,
     );
     return start < end ? (start: start, end: end) : null;
-  }
-
-  /// 움직임 구간 > 같은 간격 구간들 (간격 = 프레임 간격, 최대 장수를 넘으면 넓힘)
-  static List<OverlayFrameSlot> _buildMovingSlots({
-    required Duration firstStartTime,
-    required Duration movingEndTime,
-    required double videoFramesPerSecond,
-    required TrajectoryOverrun overrun,
-  }) {
-    final Duration movingSpan = movingEndTime - firstStartTime;
-    if (movingSpan <= Duration.zero) return const <OverlayFrameSlot>[];
-    final double overlayFramesPerSecond =
-        videoFramesPerSecond > 0 &&
-            videoFramesPerSecond < maximumOverlayFramesPerSecond
-        ? videoFramesPerSecond
-        : maximumOverlayFramesPerSecond;
-    final int intervalMicroseconds = _max(
-      Duration(
-        microseconds: (Duration.microsecondsPerSecond / overlayFramesPerSecond)
-            .round(),
-      ),
-      Duration(
-        microseconds: (movingSpan.inMicroseconds / maximumOverlayFrameCount)
-            .ceil(),
-      ),
-    ).inMicroseconds;
-    final List<OverlayFrameSlot> slots = <OverlayFrameSlot>[];
-    for (
-      int offsetMicroseconds = 0;
-      offsetMicroseconds < movingSpan.inMicroseconds;
-      offsetMicroseconds += intervalMicroseconds
-    ) {
-      final Duration startTime =
-          firstStartTime + Duration(microseconds: offsetMicroseconds);
-      final Duration endTime = _min(
-        startTime + Duration(microseconds: intervalMicroseconds),
-        movingEndTime,
-      );
-      slots.add(
-        OverlayFrameSlot(
-          startTime: startTime,
-          endTime: endTime,
-          // 구간 가운데 시각: 보이는 동안의 평균 모습 (영상 끝 뒤 구간은 그리기 시각으로 변환)
-          sampleTime: overrun.toDrawTime(
-            startTime + (endTime - startTime) ~/ 2,
-          ),
-        ),
-      );
-    }
-    return slots;
   }
 
   static Duration _min(Duration first, Duration second) =>

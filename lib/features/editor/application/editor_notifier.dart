@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auto_track/application/auto_track_notifier.dart';
 import '../../library/domain/shot_content.dart';
+import '../../shot_overlay/domain/shot_overlay.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_landing_bend.dart';
 import '../../trajectory/domain/trajectory_point.dart';
@@ -21,7 +22,7 @@ final editorProvider =
       EditorNotifier.new,
     );
 
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 스타일, 탭 선택, 되돌리기
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 스타일, 부가 요소, 탭 선택, 되돌리기
 class EditorNotifier extends Notifier<EditorState> {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
@@ -54,6 +55,7 @@ class EditorNotifier extends Notifier<EditorState> {
       style: session.content.style,
       selectedPresetId: session.content.selectedPresetId,
       isMirrored: session.content.isMirrored,
+      overlay: session.content.overlay,
       savedContent: session.content,
       // 기본은 재생 탭(시트 닫힘), 분석 결과 없거나 실패한 대상은 분석 탭 시트를 열어 둠 (분석 못 하는 웹 제외)
       selectedTab: shouldOpenAnalysisTab
@@ -198,6 +200,7 @@ class EditorNotifier extends Notifier<EditorState> {
   }
 
   /// 선택한 타구를 자동 감지 때 모습(점·외삽 꼬리)으로 되돌림 (편집에서 붙인 착지 꼬리도 걷어 냄, 점이 그대로면 그대로)
+  /// 타깃 자리·거리는 점 편집이 아니라 그대로 둠
   void restoreSelectedFlightToAuto() {
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight == null) return;
@@ -205,7 +208,12 @@ class EditorNotifier extends Notifier<EditorState> {
     if (original == null) return;
     _recordUndoSnapshot();
     state = state.copyWith(
-      flights: _flightsWithSelected(original),
+      flights: _flightsWithSelected(
+        original.withTarget(
+          position: () => selectedFlight.targetPosition,
+          distance: () => selectedFlight.targetDistance,
+        ),
+      ),
       selectedPointIndex: () => null,
       canUndo: true,
       canRedo: false,
@@ -343,6 +351,35 @@ class EditorNotifier extends Notifier<EditorState> {
     );
   }
 
+  /// 부가 요소 일부 변경 (되돌리기 1회, 바뀐 게 없으면 기록 안 함)
+  void updateOverlay(ShotOverlay Function(ShotOverlay current) change) {
+    final ShotOverlay nextOverlay = change(state.overlay);
+    if (nextOverlay == state.overlay) return;
+    _recordUndoSnapshot();
+    state = state.copyWith(overlay: nextOverlay, canUndo: true, canRedo: false);
+  }
+
+  /// 타구 하나 교체 (타깃 자리·거리), shouldRecordUndo: 끌기 중 갱신이면 false (시작에 recordUndoPoint 1회)
+  void replaceFlight(
+    int flightIndex,
+    BallFlight replacedFlight, {
+    required bool shouldRecordUndo,
+  }) {
+    if (flightIndex < 0 || flightIndex >= state.flights.length) return;
+    if (state.flights[flightIndex] == replacedFlight) return;
+    if (shouldRecordUndo) recordUndoPoint();
+    state = state.copyWith(
+      flights: List<BallFlight>.of(state.flights)
+        ..[flightIndex] = replacedFlight,
+    );
+  }
+
+  /// 되돌리기 지점 기록 (이어지는 끌기·입력을 되돌리기 1회로 묶음)
+  void recordUndoPoint() {
+    _recordUndoSnapshot();
+    state = state.copyWith(canUndo: true, canRedo: false);
+  }
+
   /// 탭 고르기 > 그 탭의 옵션 시트 열기
   void selectTab(EditorTab tab) =>
       state = state.copyWith(selectedTab: tab, isOptionSheetOpen: true);
@@ -423,6 +460,7 @@ class EditorNotifier extends Notifier<EditorState> {
     selectedFlightIndex: state.selectedFlightIndex,
     style: state.style,
     selectedPresetId: state.selectedPresetId,
+    overlay: state.overlay,
   );
 
   void _recordUndoSnapshot() => _undoHistory.record(_takeSnapshot());
@@ -433,6 +471,7 @@ class EditorNotifier extends Notifier<EditorState> {
       selectedFlightIndex: () => snapshot.selectedFlightIndex,
       style: snapshot.style,
       selectedPresetId: () => snapshot.selectedPresetId,
+      overlay: snapshot.overlay,
       selectedPointIndex: () => null,
       canUndo: _undoHistory.canUndo,
       canRedo: _undoHistory.canRedo,

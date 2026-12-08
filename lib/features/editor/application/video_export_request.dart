@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
@@ -16,6 +17,7 @@ class VideoExportRequest {
     required this.style,
     required this.options,
     required this.isMirrored,
+    this.overlay = ShotOverlay.none,
   });
 
   final String sourceVideoPath;
@@ -28,4 +30,6 @@ class VideoExportRequest {
   final TrajectoryStyle style;
   final VideoExportOptions options;
   final bool isMirrored;
+  // 영상 위 부가 요소 (표식 보이는 구간을 겹침 그림 계획에 포함)
+  final ShotOverlay overlay;
 }

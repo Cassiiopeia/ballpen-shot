@@ -5,7 +5,10 @@ import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -100,6 +103,61 @@ void main() {
       expect(legacy.visibleUntil, isNull);
       expect(legacy.extrapolatedTail, isNull);
       expect(flight.toJson().containsKey('virtualSpans'), isFalse);
+    },
+    '표식 설정·타깃 자리·거리 왕복(#315), 키 없는 이전 저장본·깨진 값은 꺼짐': () {
+      final ShotContent markedContent = ShotContent(
+        flights: <BallFlight>[
+          flight.withTarget(
+            position: () => const Offset(0.62, 0.71),
+            distance: () =>
+                const FlightDistance(distance: 150, unit: DistanceUnit.yard),
+          ),
+        ],
+        style: TrajectoryStyle.fallback,
+        overlay: const ShotOverlay(
+          markers: ShotMarkerSettings(
+            isTeeVisible: true,
+            targetShape: TargetMarkerShape.flag,
+            targetLabel: TargetMarkerLabel.distance,
+            targetLabelStyle: TargetLabelStyle.plain,
+            sizePercent: 125,
+          ),
+        ),
+      );
+      expect(
+        ShotContent.fromJson(
+          _roundTripJson(markedContent.toJson())! as Map<Object?, Object?>,
+        ).hasSameEditAs(markedContent),
+        isTrue,
+      );
+      // 키 없는 이전 저장본 > 표식 꺼짐, 타깃 자리·거리 없음
+      final ShotContent legacy = ShotContent.fromJson(
+        _roundTripJson(
+              ShotContent(
+                flights: <BallFlight>[flight],
+                style: TrajectoryStyle.fallback,
+              ).toJson(),
+            )!
+            as Map<Object?, Object?>,
+      );
+      expect(legacy.overlay, ShotOverlay.none);
+      expect(legacy.flights.single.targetPosition, isNull);
+      expect(legacy.flights.single.targetDistance, isNull);
+      // 모르는 모양·범위 밖 크기·깨진 거리 > 기본값
+      expect(
+        ShotMarkerSettings.fromJson(<String, Object?>{
+          'targetShape': 'trophy',
+          'markerSizePercent': 900,
+        }),
+        ShotMarkerSettings.hidden,
+      );
+      expect(
+        FlightDistance.fromJson(<String, Object?>{
+          'value': -3,
+          'unit': 'meter',
+        }),
+        isNull,
+      );
     },
     '왕복하면 같은 점': () {
       const TrajectoryPoint point = TrajectoryPoint(

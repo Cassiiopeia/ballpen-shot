@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
+import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -21,6 +22,8 @@ class BallFlight {
     List<TrajectoryVirtualSpan> virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
     this.extrapolatedTail,
+    this.targetPosition,
+    this.targetDistance,
   }) : virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
        points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
@@ -38,6 +41,8 @@ class BallFlight {
   static const String _virtualSpansKey = 'virtualSpans';
   static const String _visibleUntilKey = 'visibleUntilMicroseconds';
   static const String _extrapolatedTailKey = 'extrapolatedTail';
+  static const String _targetPositionKey = 'targetPosition';
+  static const String _targetDistanceKey = 'targetDistance';
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -63,8 +68,21 @@ class BallFlight {
   /// 물리 외삽 꼬리 (#249, null = 외삽 없음)
   final TrajectoryExtrapolatedTail? extrapolatedTail;
 
+  /// 끌어 옮긴 타깃 자리 (저장 좌표, null = 착지 점)
+  final Offset? targetPosition;
+
+  /// 타깃까지 거리 (사용자 입력, null = 표시 없음)
+  final FlightDistance? targetDistance;
+
   /// 끌어 옮길 수 있는 착지 점 번호: 선 끝 점 (점 2개 이상인 타구 전부, 없으면 null)
   int? get landingIndex => points.length >= 2 ? points.length - 1 : null;
+
+  /// 타깃 자리 (저장 좌표): 옮긴 자리, 없으면 착지 점 (착지 점도 없으면 null)
+  Offset? get targetStoredPosition {
+    final int? landing = landingIndex;
+    return targetPosition ??
+        (landing == null ? null : points[landing].position);
+  }
 
   /// 편집에서 예측 꼬리(착지·꼭대기)를 고친 타구 (자동 예측이 덮지 않음, 옮기기 전 착지 힌트 대상)
   bool get isLandingMoved => extrapolatedTail?.isLandingMoved ?? false;
@@ -141,6 +159,8 @@ class BallFlight {
           if (span.end <= tail.start) span,
       ],
       visibleUntil: visibleUntil,
+      targetPosition: targetPosition,
+      targetDistance: targetDistance,
     );
   }
 
@@ -161,6 +181,25 @@ class BallFlight {
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
     extrapolatedTail: replacedTail ?? extrapolatedTail,
+    targetPosition: targetPosition,
+    targetDistance: targetDistance,
+  );
+
+  /// 타깃 자리·거리 교체 (함수가 null이면 그대로, 함수가 null을 돌려주면 지움)
+  BallFlight withTarget({
+    Offset? Function()? position,
+    FlightDistance? Function()? distance,
+  }) => BallFlight(
+    points: points,
+    impactTime: impactTime,
+    isPathFollowing: isPathFollowing,
+    isObservedTrack: isObservedTrack,
+    cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
+    extrapolatedTail: extrapolatedTail,
+    targetPosition: position != null ? position() : targetPosition,
+    targetDistance: distance != null ? distance() : targetDistance,
   );
 
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표
@@ -208,6 +247,10 @@ class BallFlight {
       _visibleUntilKey: until.inMicroseconds,
     if (extrapolatedTail case final TrajectoryExtrapolatedTail tail)
       _extrapolatedTailKey: tail.toJson(),
+    if (targetPosition case final Offset target)
+      _targetPositionKey: <double>[target.dx, target.dy],
+    if (targetDistance case final FlightDistance distance)
+      _targetDistanceKey: distance.toJson(),
     pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
@@ -238,7 +281,25 @@ class BallFlight {
       extrapolatedTail: TrajectoryExtrapolatedTail.fromJson(
         json[_extrapolatedTailKey],
       ),
+      targetPosition: _readTargetPosition(json[_targetPositionKey]),
+      targetDistance: FlightDistance.fromJson(json[_targetDistanceKey]),
     );
+  }
+
+  /// [x, y] > 타깃 자리 (숫자 2개가 아니거나 한계 밖이면 null = 착지 점)
+  static Offset? _readTargetPosition(Object? json) {
+    if (json is! List || json.length != 2) return null;
+    final Object? horizontal = json.first;
+    final Object? vertical = json.last;
+    if (horizontal is! num ||
+        vertical is! num ||
+        !horizontal.isFinite ||
+        !vertical.isFinite ||
+        horizontal.abs() > TrajectoryPoint.maximumNormalizedExtent ||
+        vertical.abs() > TrajectoryPoint.maximumNormalizedExtent) {
+      return null;
+    }
+    return Offset(horizontal.toDouble(), vertical.toDouble());
   }
 
   @override
@@ -251,6 +312,8 @@ class BallFlight {
           other.cameraMotion == cameraMotion &&
           other.visibleUntil == visibleUntil &&
           other.extrapolatedTail == extrapolatedTail &&
+          other.targetPosition == targetPosition &&
+          other.targetDistance == targetDistance &&
           listEquals(other.virtualSpans, virtualSpans) &&
           listEquals(other.points, points);
 
@@ -262,6 +325,8 @@ class BallFlight {
     cameraMotion,
     visibleUntil,
     extrapolatedTail,
+    targetPosition,
+    targetDistance,
     Object.hashAll(virtualSpans),
     Object.hashAll(points),
   );

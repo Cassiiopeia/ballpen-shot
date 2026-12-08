@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_removal_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -80,9 +81,22 @@ class _EditorCanvasGestureLayerState
       !widget.playback.isPlaying.value &&
       ref.read(editorProvider).isTrajectoryVisible;
 
-  // 선택한 타구의 손잡이 자리 (지금 프레임의 화면 좌표, 착지는 보이는 영역 안으로 당긴 자리)
+  // 기록 탭 타깃 손잡이: 끌기만 (탭·길게 누르기로 점 선택·삭제 안 함)
+  bool get _isTargetEditing =>
+      EditorTargetEditing.isActive(ref.read(editorProvider));
+
+  // 선택한 타구의 손잡이 자리 (지금 프레임의 화면 좌표, 착지·타깃은 보이는 영역 안으로 당긴 자리)
   List<TrajectoryPoint> get _points {
-    final BallFlight? flight = ref.read(editorProvider).selectedFlight;
+    final EditorState editorState = ref.read(editorProvider);
+    if (EditorTargetEditing.isActive(editorState)) {
+      return _viewTransform.toHandlePoints(
+        EditorTargetEditing.handlePointsAt(editorState, _displayTime),
+        landingIndex: 0,
+        visibleBottom: widget.bottomPanelTop.value,
+        edgeMarginPixels: _handleHitRadius,
+      );
+    }
+    final BallFlight? flight = editorState.selectedFlight;
     if (flight == null) return const <TrajectoryPoint>[];
     return _viewTransform.toHandlePoints(
       flight.pointsInFrameAt(_displayTime),
@@ -105,7 +119,9 @@ class _EditorCanvasGestureLayerState
       points: _points,
       viewportPosition: viewportPosition,
       hitRadius: _handleHitRadius,
-      hasHandle: ref.read(editorProvider).selectedFlight?.hasPointHandle,
+      hasHandle: _isTargetEditing
+          ? null
+          : ref.read(editorProvider).selectedFlight?.hasPointHandle,
     );
   }
 
@@ -149,6 +165,7 @@ class _EditorCanvasGestureLayerState
       return;
     }
     final int? tappedPointIndex = _findPointIndexAt(details.localPosition);
+    if (tappedPointIndex != null && _isTargetEditing) return;
     if (tappedPointIndex != null) {
       _editorNotifier.selectPoint(tappedPointIndex);
       widget.playback.seekTo(_points[tappedPointIndex].time);
@@ -189,6 +206,7 @@ class _EditorCanvasGestureLayerState
   void _onLongPressStart(LongPressStartDetails details) {
     if (!_canEditPoints) return;
     final int? pressedPointIndex = _findPointIndexAt(details.localPosition);
+    if (pressedPointIndex != null && _isTargetEditing) return;
     if (pressedPointIndex != null) {
       removePointWithNotice(
         editorNotifier: _editorNotifier,
@@ -238,7 +256,11 @@ class _EditorCanvasGestureLayerState
     _previousGestureScale = 1;
     if (_gestureMode != CanvasGestureMode.movePoint) return;
     _draggingPointIndex = pressedPointIndex;
-    _editorNotifier.beginPointDrag(pressedPointIndex!);
+    if (_isTargetEditing) {
+      _editorNotifier.recordUndoPoint();
+    } else {
+      _editorNotifier.beginPointDrag(pressedPointIndex!);
+    }
     widget.isPointDragging.value = true;
     widget.dragFocalPoint.value = details.localFocalPoint + _grabOffset;
   }
@@ -249,13 +271,22 @@ class _EditorCanvasGestureLayerState
         return;
       case CanvasGestureMode.movePoint:
         final Offset draggedPosition = details.localFocalPoint + _grabOffset;
+        widget.dragFocalPoint.value = draggedPosition;
+        if (_isTargetEditing) {
+          EditorTargetEditing.moveTarget(
+            _editorNotifier,
+            ref.read(editorProvider),
+            _viewTransform.toNormalizedPosition(draggedPosition),
+            displayTime: _displayTime,
+          );
+          return;
+        }
         _editorNotifier.movePoint(
           _draggingPointIndex!,
           _viewTransform.toNormalizedPosition(draggedPosition),
           displayTime: _displayTime,
           latestLandingTime: widget.playback.videoDuration,
         );
-        widget.dragFocalPoint.value = draggedPosition;
       case CanvasGestureMode.transformCanvas:
         widget.canvasZoom.value = widget.canvasZoom.value.transformedBy(
           focalPoint: details.localFocalPoint,

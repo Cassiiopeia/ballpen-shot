@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -97,6 +98,11 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
 
   @override
   Widget build(BuildContext context) {
+    final bool isTargetEditing = ref.watch(
+      editorProvider.select(EditorTargetEditing.isActive),
+    );
+    // 기록 탭 타깃 편집: 점 손잡이 대신 타깃 자리에 착지 손잡이 모양 하나
+    if (isTargetEditing) return _buildTargetHandle();
     final (
       BallFlight? flight,
       int? selectedPointIndex,
@@ -125,6 +131,33 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
             selectedPointIndex,
             isMirrored,
           ),
+    );
+  }
+
+  /// 타깃 손잡이: 재생 시각마다 타깃 자리(카메라 움직임 반영), 표식이 숨은 시각이면 없음
+  Widget _buildTargetHandle() {
+    final EditorState editorState = ref.watch(editorProvider);
+    return ValueListenableBuilder<Duration>(
+      valueListenable: widget.position,
+      builder: (BuildContext context, Duration time, Widget? child) {
+        final List<TrajectoryPoint> handlePoints =
+            EditorTargetEditing.handlePointsAt(editorState, time);
+        return RepaintBoundary(
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: EditorPointHandlePainter(
+              points: handlePoints,
+              selectedPointIndex: null,
+              dragEmphasis: _dragEmphasis,
+              canvasZoom: widget.canvasZoom,
+              landingHintPulse: _landingHintController,
+              bottomPanelTop: widget.bottomPanelTop,
+              isMirrored: editorState.isMirrored,
+              landingPointIndex: handlePoints.isEmpty ? null : 0,
+            ),
+          ),
+        );
+      },
     );
   }
 

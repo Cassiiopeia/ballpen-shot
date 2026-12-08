@@ -58,6 +58,14 @@ abstract final class BsColors {
   static const Color handleRingDim = Color(0xb3ffffff);
   // 끊긴 비행을 이은 궤적의 착지 자리 원 (#177, 밝은 영상 위 구분용 어두운 외곽선 handleOutline)
   static const Color landingMarker = Color(0xffffffff);
+  // 영상에 고정되는 표식 (타석·타깃): 흰 선 + 어두운 외곽선, 깃발·과녁·핀 빨강, 땅 그림자 검정 40%
+  static const Color sceneMarkerStroke = Color(0xffffffff);
+  static const Color sceneMarkerOutline = Color(0x8c000000);
+  static const Color sceneMarkerAccent = Color(0xffff3b30);
+  static const Color sceneMarkerShadow = Color(0x66000000);
+  // 표식 라벨: 말풍선 바탕 검정 70%, 흰 글자
+  static const Color sceneMarkerLabelFill = Color(0xb3000000);
+  static const Color sceneMarkerLabelText = Color(0xffffffff);
 
   // 궤적 색 10개 (trajectoryPaletteNames와 같은 순서)
   static const List<Color> trajectoryPalette = <Color>[
