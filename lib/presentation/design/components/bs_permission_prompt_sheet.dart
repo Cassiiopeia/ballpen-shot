@@ -67,7 +67,7 @@ class BsPermissionPromptSheet extends StatelessWidget {
       children: <Widget>[
         BsIllustration(
           kind: illustration,
-          size: BsSizes.permissionIllustration,
+          size: BsSizes.sheetIllustration,
         ),
         const SizedBox(height: BsSpacing.lg),
         Text(title, textAlign: TextAlign.center, style: BsTypography.headline),
