@@ -8,8 +8,11 @@ import 'package:ballpen_shot/features/editor/application/trajectory_draw_clock.d
 import 'package:ballpen_shot/features/editor/application/trajectory_style_preview.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_painter.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_number_painter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -159,8 +162,40 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                     ),
                   ),
                 ),
+            _buildNumberLayer(flights),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 수치 층: 궤적 위, 영상 저장과 같은 ShotNumberPainter, 보여 줄 값이 없으면 빈 칸
+  Widget _buildNumberLayer(List<BallFlight> flights) {
+    final (
+      ShotNumberSettings numbers,
+      ShotMarkerSettings markers,
+      bool isMirrored,
+    ) = ref.watch(
+      editorProvider.select(
+        (EditorState state) =>
+            (state.overlay.numbers, state.overlay.markers, state.isMirrored),
+      ),
+    );
+    final List<ShotNumberWindow> windows = ShotNumberWindow.windowsOf(
+      flights,
+      numbers,
+      isCountingEnabled: !BsMotion.isReduced(context),
+    );
+    if (windows.isEmpty) return const SizedBox.shrink();
+    return CustomPaint(
+      painter: ShotNumberPainter(
+        flights: flights,
+        windows: windows,
+        markers: markers,
+        readPosition: () => _drawClock.value,
+        isMirrored: isMirrored,
+        distanceUnit: ref.watch(distanceUnitProvider),
+        repaint: _drawClock,
       ),
     );
   }

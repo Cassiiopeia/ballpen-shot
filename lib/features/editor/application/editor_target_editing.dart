@@ -67,7 +67,7 @@ abstract final class EditorTargetEditing {
     );
     editorNotifier.replaceFlight(
       flightIndex,
-      flight.withTarget(position: () => storedPosition),
+      flight.withRecord(targetPosition: () => storedPosition),
       shouldRecordUndo: false,
     );
   }
@@ -81,7 +81,7 @@ abstract final class EditorTargetEditing {
     if (flightIndex == null) return;
     editorNotifier.replaceFlight(
       flightIndex,
-      state.flights[flightIndex].withTarget(position: () => null),
+      state.flights[flightIndex].withRecord(targetPosition: () => null),
       shouldRecordUndo: true,
     );
   }
@@ -97,7 +97,7 @@ abstract final class EditorTargetEditing {
     if (flightIndex == null) return;
     editorNotifier.replaceFlight(
       flightIndex,
-      state.flights[flightIndex].withTarget(distance: () => distance),
+      state.flights[flightIndex].withRecord(targetDistance: () => distance),
       shouldRecordUndo: shouldRecordUndo,
     );
   }

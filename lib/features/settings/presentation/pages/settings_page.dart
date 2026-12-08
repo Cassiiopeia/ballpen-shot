@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/analysis_accuracy_mode_row.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/distance_unit_row.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
@@ -14,7 +15,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 설정 화면: 분석 방식(웹 제외), 의견 보내기, 앱 버전, 권한 묶음(웹 제외)
+/// 설정 화면: 분석 방식(웹 제외), 거리 단위, 의견 보내기, 앱 버전, 권한 묶음(웹 제외)
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -43,6 +44,7 @@ class SettingsPage extends ConsumerWidget {
             children: <Widget>[
               // 분석을 못 하는 웹에서는 숨김
               if (isAutoTrackSupported) const AnalysisAccuracyModeRow(),
+              const DistanceUnitRow(),
               BsListRow(
                 icon: Icons.mail_outline_rounded,
                 title: _feedbackLabel,
