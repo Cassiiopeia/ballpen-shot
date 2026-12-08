@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
-import '../tokens/bs_haptics.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_bottom_sheet.dart';
+import 'bs_headline.dart';
 import 'bs_illustration.dart';
 import 'bs_pill_button.dart';
 
-/// 권한 시트 표시 (사진 저장 거절, 알림 요청 #152 공통): 버튼을 누르면 가벼운 햅틱 > 시트 닫기 > 그 동작 실행
+/// 권한 시트 표시 (사진 저장 거절, 알림 요청 #152 공통): 버튼을 누르면 시트 닫기 > 그 동작 실행
 /// 바깥 탭·끌어내리기로 닫으면 아무 동작도 하지 않음
 Future<void> showBsPermissionPromptSheet({
   required BuildContext context,
@@ -28,13 +28,11 @@ Future<void> showBsPermissionPromptSheet({
       message: message,
       primaryLabel: primaryLabel,
       onPrimaryPressed: () {
-        BsHaptics.light();
         Navigator.of(sheetContext).pop();
         onPrimaryPressed();
       },
       secondaryLabel: secondaryLabel,
       onSecondaryPressed: () {
-        BsHaptics.light();
         Navigator.of(sheetContext).pop();
         onSecondaryPressed();
       },
@@ -68,12 +66,9 @@ class BsPermissionPromptSheet extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        BsIllustration(
-          kind: illustration,
-          size: BsSizes.permissionIllustration,
-        ),
+        BsIllustration(kind: illustration, size: BsSizes.sheetIllustration),
         const SizedBox(height: BsSpacing.lg),
-        Text(title, textAlign: TextAlign.center, style: BsTypography.headline),
+        BsHeadline(title),
         const SizedBox(height: BsSpacing.sm),
         Text(
           message,

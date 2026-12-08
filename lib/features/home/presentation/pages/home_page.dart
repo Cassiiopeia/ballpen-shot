@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analys
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
@@ -30,6 +31,7 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_pre
 import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -96,10 +98,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 shouldRunNext: shouldRunNext,
               );
         return shot == null
-            ? EditorSession.newVideo(
-                sourceVideoPath: sourceVideoPath,
-                defaultStyle: _readLibrary()?.defaultStyle,
-              )
+            ? await _createNewVideoSession(sourceVideoPath)
             : _createShotSession(shot);
       },
     );
@@ -157,18 +156,30 @@ class _HomePageState extends ConsumerState<HomePage> {
     analysisLink: _analysisCoordinator.createEditorLink(shot.id),
   );
 
-  /// 분석 목록에서 끝난 작업 열기: 샷이면 그 샷 편집, 샷이 없으면 결과를 편집기로 넘겨 다시 분석하지 않음
-  Future<void> _onFinishedJobPressed(AnalysisJob job) {
+  /// 분석 목록에서 작업 열기: 샷이면 그 샷 편집, 샷이 없으면(끝난 작업) 결과를 편집기로 넘겨 다시 분석하지 않음
+  Future<void> _onJobPressed(AnalysisJob job) {
     final Shot? shot = _findJobShot(job);
     if (shot != null) return _onShotPressed(shot);
     return _openEditor(
       openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
-      createSession: (SwingVideoPickResult pickResult) async =>
-          EditorSession.newVideo(
-            sourceVideoPath: job.videoPath,
-            defaultStyle: _readLibrary()?.defaultStyle,
-            analysisResult: job.autoTrackResult,
-          ),
+      createSession: (SwingVideoPickResult pickResult) =>
+          _createNewVideoSession(job.videoPath, finishedJob: job),
+    );
+  }
+
+  /// 샷 없는 새 편집 대상: 기본 스타일, 설정의 좌우 반전
+  Future<EditorSession> _createNewVideoSession(
+    String? sourceVideoPath, {
+    AnalysisJob? finishedJob,
+  }) async {
+    final bool isMirrored = await ref
+        .read(newShotMirrorProvider.notifier)
+        .readIsMirrored();
+    return EditorSession.newVideo(
+      sourceVideoPath: sourceVideoPath,
+      defaultStyle: _readLibrary()?.defaultStyle,
+      isMirrored: isMirrored,
+      analysisResult: finishedJob?.autoTrackResult,
     );
   }
 
@@ -210,7 +221,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               : _libraryService.formatShotTitle(shot.createdAt);
         },
         buildLeading: _buildJobLeading,
-        onOpenPressed: _onFinishedJobPressed,
+        onOpenPressed: _onJobPressed,
         onRetryPressed: _onRetryJobPressed,
         onCancelPressed: _onCancelJobPressed,
       ),
@@ -279,6 +290,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
     await Navigator.of(context).push(
       BsFadeScaleRoute<void>(
+        // 편집 화면은 필름·프레임 밀기와 겹치지 않게 가장자리 뒤로 밀기 없음
+        canSwipeBack: false,
         builder: (BuildContext context) => EditorPage(controller: controller),
       ),
     );
@@ -342,7 +355,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: KeyedSubtree(
         key: ValueKey<_HomeBody>(homeBody),
         child: switch (homeBody) {
-          _HomeBody.loading => const SizedBox.expand(),
+          _HomeBody.loading => const Center(child: BsProgressSpinner()),
           _HomeBody.start => HomeStartView(
             analysisBar: _buildAnalysisBar(),
             pickVideoAction: _buildPickVideoAction(isFloating: false),
@@ -368,8 +381,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄), 누르면 예약된 삭제 먼저 실행
   Widget _buildSettingsButton() {
     return BsIconButton(
-      icon: Icons.settings_rounded,
+      icon: Icons.settings_outlined,
       semanticLabel: _settingsLabel,
+      isOutlinedCircle: true,
       onPressed: () {
         _commitPendingDeletion();
         Navigator.of(context).push(

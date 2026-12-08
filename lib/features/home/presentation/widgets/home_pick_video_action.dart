@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
@@ -27,6 +27,7 @@ class HomePickVideoAction extends StatelessWidget {
   final bool isFloating;
 
   static const String _pickVideoLabel = '영상 고르기';
+  static const String _openingMessage = '영상 여는 중';
   static const String _openFailedMessage = '영상을 열 수 없어요. 다른 영상을 골라 주세요.';
 
   @override
@@ -43,9 +44,7 @@ class HomePickVideoAction extends StatelessWidget {
       textAlign: TextAlign.center,
       style: BsTypography.label.copyWith(color: BsColors.danger),
     );
-    return AnimatedSize(
-      duration: BsMotion.normal,
-      curve: BsMotion.curve,
+    return BsAnimatedSize(
       child: hasOpenFailed
           ? Padding(
               padding: const EdgeInsets.only(
@@ -53,7 +52,6 @@ class HomePickVideoAction extends StatelessWidget {
               ),
               child: isFloating
                   ? BsPanel(
-                      radius: BsRadius.floating,
                       padding: const EdgeInsets.symmetric(
                         horizontal: BsSpacing.lg,
                         vertical: BsSpacing.md,
@@ -73,13 +71,20 @@ class HomePickVideoAction extends StatelessWidget {
       child: AnimatedSwitcher(
         duration: BsMotion.fast,
         child: isOpeningVideo
-            ? const BsProgressSpinner()
+            ? const Row(
+                key: ValueKey<String>('openingVideo'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  BsProgressSpinner(),
+                  SizedBox(width: BsSpacing.sm),
+                  Text(_openingMessage, style: BsTypography.label),
+                ],
+              )
             : BsPillButton(
                 label: _pickVideoLabel,
                 icon: Icons.video_library_rounded,
                 isPrimary: true,
                 isExpanded: true,
-                isFloating: true,
                 onPressed: onPressed,
               ),
       ),

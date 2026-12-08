@@ -6,7 +6,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 
 /// 땅에 붙은 표식 그림: 타석 고리, 타깃 5종(고리·과녁·깃발·핀·십자)
 /// 땅 위 모양은 세로를 눌러 납작하게(원근), 흰 선 아래 어두운 외곽선을 깔아 밝은 장면에서도 구분
-/// unit: 영상 기준 폭 390일 때 1인 길이 (크기 %·원근 배율 포함), 반환값은 땅에서 표식 꼭대기까지 높이 (라벨 자리)
+/// unit: 영상 기준 폭 390일 때 1인 길이 (크기 %·원근 배율 포함), 땅에서 표식 꼭대기까지 높이는 targetHeightOf
 class SceneMarkerShapePainter {
   // 땅 위 모양 세로 / 가로 (눌린 정도)
   static const double _groundAspectRatio = 0.32;
@@ -40,37 +40,51 @@ class SceneMarkerShapePainter {
     ..color = BsColors.sceneMarkerOutline;
   final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
 
+  /// 타깃 모양이 땅에서 올라오는 높이 (draw 반환값과 같음, 라벨·수치 자리 계산)
+  static double targetHeightOf(
+    TargetMarkerShape shape,
+    double unit,
+  ) => switch (shape) {
+    TargetMarkerShape.none => 0,
+    TargetMarkerShape.ring => _ringRadiusUnits * unit * _groundAspectRatio,
+    TargetMarkerShape.bullseye =>
+      _bullseyeRadiusUnits.first * unit * _groundAspectRatio,
+    TargetMarkerShape.flag => _flagPoleHeightUnits * unit,
+    TargetMarkerShape.pin => (_pinHeadHeightUnits + _pinHeadRadiusUnits) * unit,
+    TargetMarkerShape.cross => _crossRadiusUnits * unit * _groundAspectRatio,
+  };
+
   /// 타석: 출발점 발밑 납작한 고리
-  double drawTee(Canvas canvas, Offset ground, double unit) {
+  void drawTee(Canvas canvas, Offset ground, double unit) {
     _drawGroundRing(canvas, ground, _teeRadiusUnits * unit, unit);
-    return _teeRadiusUnits * unit * _groundAspectRatio;
   }
 
   /// 타깃 모양 하나 (없음이면 그리지 않음)
-  double drawTarget(
+  void drawTarget(
     Canvas canvas,
     TargetMarkerShape shape,
     Offset ground,
     double unit,
   ) {
     _setStrokeWidths(unit);
-    return switch (shape) {
-      TargetMarkerShape.none => 0,
-      TargetMarkerShape.ring => _drawRing(canvas, ground, unit),
-      TargetMarkerShape.bullseye => _drawBullseye(canvas, ground, unit),
-      TargetMarkerShape.flag => _drawFlag(canvas, ground, unit),
-      TargetMarkerShape.pin => _drawPin(canvas, ground, unit),
-      TargetMarkerShape.cross => _drawCross(canvas, ground, unit),
-    };
-  }
-
-  double _drawRing(Canvas canvas, Offset ground, double unit) {
-    _drawGroundRing(canvas, ground, _ringRadiusUnits * unit, unit);
-    return _ringRadiusUnits * unit * _groundAspectRatio;
+    switch (shape) {
+      case TargetMarkerShape.none:
+        return;
+      case TargetMarkerShape.ring:
+        _drawGroundRing(canvas, ground, _ringRadiusUnits * unit, unit);
+      case TargetMarkerShape.bullseye:
+        _drawBullseye(canvas, ground, unit);
+      case TargetMarkerShape.flag:
+        _drawFlag(canvas, ground, unit);
+      case TargetMarkerShape.pin:
+        _drawPin(canvas, ground, unit);
+      case TargetMarkerShape.cross:
+        _drawCross(canvas, ground, unit);
+    }
   }
 
   /// 과녁: 바깥부터 빨강·흰색·빨강 납작한 원 겹침
-  double _drawBullseye(Canvas canvas, Offset ground, double unit) {
+  void _drawBullseye(Canvas canvas, Offset ground, double unit) {
     for (final (int ringIndex, double radiusUnits)
         in _bullseyeRadiusUnits.indexed) {
       final Rect ellipse = _groundEllipse(ground, radiusUnits * unit);
@@ -80,11 +94,10 @@ class SceneMarkerShapePainter {
           : BsColors.sceneMarkerStroke;
       canvas.drawOval(ellipse, _fillPaint);
     }
-    return _bullseyeRadiusUnits.first * unit * _groundAspectRatio;
   }
 
   /// 깃발: 땅 고리 + 깃대 + 깃대 꼭대기 빨간 삼각 깃발
-  double _drawFlag(Canvas canvas, Offset ground, double unit) {
+  void _drawFlag(Canvas canvas, Offset ground, double unit) {
     _drawGroundRing(canvas, ground, _flagBaseRadiusUnits * unit, unit);
     final Offset poleTop = ground.translate(0, -_flagPoleHeightUnits * unit);
     _drawOutlinedLine(canvas, ground, poleTop);
@@ -97,11 +110,10 @@ class SceneMarkerShapePainter {
       ..lineTo(poleTop.dx, poleTop.dy + _flagHeightUnits * unit)
       ..close();
     _drawOutlinedFill(canvas, flag, BsColors.sceneMarkerAccent);
-    return _flagPoleHeightUnits * unit;
   }
 
   /// 핀: 땅 그림자 + 끝이 땅에 닿는 빨간 물방울 + 흰 속 점
-  double _drawPin(Canvas canvas, Offset ground, double unit) {
+  void _drawPin(Canvas canvas, Offset ground, double unit) {
     _fillPaint.color = BsColors.sceneMarkerShadow;
     canvas.drawOval(
       _groundEllipse(ground, _pinShadowRadiusUnits * unit),
@@ -125,11 +137,10 @@ class SceneMarkerShapePainter {
     _drawOutlinedFill(canvas, pin, BsColors.sceneMarkerAccent);
     _fillPaint.color = BsColors.sceneMarkerStroke;
     canvas.drawCircle(headCenter, _pinDotRadiusUnits * unit, _fillPaint);
-    return _pinHeadHeightUnits * unit + headRadius;
   }
 
   /// 십자: 땅 위 납작한 X
-  double _drawCross(Canvas canvas, Offset ground, double unit) {
+  void _drawCross(Canvas canvas, Offset ground, double unit) {
     final double halfWidth = _crossRadiusUnits * unit;
     final double halfDepth = halfWidth * _groundAspectRatio;
     _drawOutlinedLine(
@@ -142,7 +153,6 @@ class SceneMarkerShapePainter {
       ground.translate(-halfWidth, halfDepth),
       ground.translate(halfWidth, -halfDepth),
     );
-    return halfDepth;
   }
 
   void _drawGroundRing(

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_swipe_down_dismiss.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -14,7 +16,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/record_option_
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 옵션 시트: 탭을 눌렀을 때만 아래 판 안에서 올라옴 (그만큼 영상 영역이 줄어 영상을 덮지 않음)
+/// 옵션 시트: 탭을 눌렀을 때만 아래 판 안에서 올라옴 (그만큼 영상 영역이 줄어 영상을 덮지 않음), 아래로 끌면 닫힘
 /// 바탕 없음 (뒤 유리 판이 바탕), 높이는 내용만큼 (editorPanelMaxHeight·화면 35% 중 작은 값까지, 넘으면 패널 안 스크롤)
 class EditorOptionSheet extends ConsumerWidget {
   const EditorOptionSheet({
@@ -48,7 +50,11 @@ class EditorOptionSheet extends ConsumerWidget {
             child: FadeTransition(opacity: animation, child: sheet),
           ),
       child: isOptionSheetOpen
-          ? _buildSheet(context, selectedTab)
+          ? BsSwipeDownDismiss(
+              key: const ValueKey<String>('optionSheet'),
+              onDismissed: ref.read(editorProvider.notifier).closeOptionSheet,
+              child: _buildSheet(context, selectedTab),
+            )
           : const SizedBox(width: double.infinity),
     );
   }
@@ -75,21 +81,10 @@ class EditorOptionSheet extends ConsumerWidget {
         ),
       ),
     );
-    return KeyedSubtree(
-      key: const ValueKey<String>('optionSheet'),
-      // 동작 줄이기(시간 0)면 바로 바뀜 (AnimatedSize는 시간 0에서 배치 오류)
-      child: duration == Duration.zero
-          ? panels
-          : AnimatedSize(
-              duration: duration,
-              curve: BsMotion.curve,
-              alignment: Alignment.topCenter,
-              child: panels,
-            ),
-    );
+    return BsAnimatedSize(alignment: Alignment.topCenter, child: panels);
   }
 
-  /// 탭 전환 중 나가는 패널·들어오는 패널을 위 기준으로 겹침 (높이 차이는 AnimatedSize가 맞춤)
+  /// 탭 전환 중 나가는 패널·들어오는 패널을 위 기준으로 겹침 (높이 차이는 BsAnimatedSize가 맞춤)
   static Widget _layoutPanels(
     Widget? currentPanel,
     List<Widget> previousPanels,

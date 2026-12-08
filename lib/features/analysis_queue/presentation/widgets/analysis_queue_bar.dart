@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
@@ -9,7 +10,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
@@ -27,9 +27,7 @@ class AnalysisQueueBar extends ConsumerWidget {
     final AnalysisQueueSummary summary = ref.watch(
       analysisQueueProvider.select(AnalysisQueueSummary.fromJobs),
     );
-    return AnimatedSize(
-      duration: BsMotion.resolve(context, BsMotion.normal),
-      curve: BsMotion.curve,
+    return BsAnimatedSize(
       alignment: Alignment.bottomCenter,
       child: summary.isVisible
           ? Padding(
@@ -53,7 +51,7 @@ class AnalysisQueueBar extends ConsumerWidget {
       },
       child: BsPanel(
         style: BsSurfaceStyle.floatingBar,
-        radius: BsRadius.floating,
+        radius: BsRadius.pill,
         child: SizedBox(
           width: double.infinity,
           height: BsSizes.floatingStatusBarHeight,
@@ -64,9 +62,11 @@ class AnalysisQueueBar extends ConsumerWidget {
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    // 진행 막대는 문구 줄 전체 폭
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       _buildTexts(title, detail),
-                      const SizedBox(height: BsSpacing.xs),
+                      const SizedBox(height: BsSpacing.sm),
                       // 진행 중: 묶음 전체 진행률(영상이 바뀌어도 앞으로만), 끝남: 가득(실패가 있으면 위험 색)
                       BsLinearProgress(
                         progress: summary.hasActiveJob

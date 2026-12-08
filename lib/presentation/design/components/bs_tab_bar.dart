@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_glow.dart';
+import '../tokens/bs_haptics.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
@@ -66,6 +67,7 @@ class BsTabBar<T> extends StatelessWidget {
     return BsPressable(
       semanticLabel: tab.label,
       isSelected: isSelected,
+      haptic: BsHaptics.selection,
       onPressed: () => onChanged(tab.value),
       child: SizedBox(
         width: double.infinity,

@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/target_distance_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/distance_input_sheet.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
@@ -21,27 +21,14 @@ class RecordDistanceOptionPair extends ConsumerWidget {
 
   static const String _distanceLabel = '거리';
   static const String _distanceInputLabel = '입력';
-  static const String _unitLabel = '단위';
+  static const String _sheetTitle = '타깃 거리';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final DistanceUnit displayUnit = ref.watch(distanceUnitProvider);
     return EditorOptionPair(
       first: _buildDistanceField(context, ref, displayUnit),
-      second: EditorOptionField(
-        label: _unitLabel,
-        child: BsSegmentedControl<DistanceUnit>(
-          options: <BsSegmentOption<DistanceUnit>>[
-            for (final DistanceUnit unit in DistanceUnit.values)
-              BsSegmentOption<DistanceUnit>(
-                label: ShotMarkerTexts.toUnitLabel(unit),
-                value: unit,
-              ),
-          ],
-          selectedValue: displayUnit,
-          onChanged: ref.read(distanceUnitProvider.notifier).selectUnit,
-        ),
-      ),
+      second: const RecordDistanceUnitField(),
     );
   }
 
@@ -86,8 +73,9 @@ class RecordDistanceOptionPair extends ConsumerWidget {
     DistanceUnit displayUnit,
   ) async {
     final ({FlightDistance? distance})? sheetChoice =
-        await TargetDistanceSheet.show(
+        await DistanceInputSheet.show(
           context: context,
+          title: _sheetTitle,
           distance: distance,
           displayUnit: displayUnit,
         );
@@ -100,5 +88,30 @@ class RecordDistanceOptionPair extends ConsumerWidget {
       shouldRecordUndo: true,
     );
     onDistanceChanged();
+  }
+}
+
+/// 보여 줄 거리 단위 칸 (거리·비거리 줄 공용, 설정 화면과 같은 값)
+class RecordDistanceUnitField extends ConsumerWidget {
+  const RecordDistanceUnitField({super.key});
+
+  static const String _unitLabel = '단위';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return EditorOptionField(
+      label: _unitLabel,
+      child: BsSegmentedControl<DistanceUnit>(
+        options: <BsSegmentOption<DistanceUnit>>[
+          for (final DistanceUnit unit in DistanceUnit.values)
+            BsSegmentOption<DistanceUnit>(
+              label: ShotMarkerTexts.toUnitLabel(unit),
+              value: unit,
+            ),
+        ],
+        selectedValue: ref.watch(distanceUnitProvider),
+        onChanged: ref.read(distanceUnitProvider.notifier).selectUnit,
+      ),
+    );
   }
 }

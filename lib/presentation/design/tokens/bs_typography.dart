@@ -2,47 +2,49 @@ import 'package:flutter/painting.dart';
 
 import 'bs_colors.dart';
 
-/// 글자 토큰: 크기 8단계, 기본 색 textPrimary
+/// 글자 토큰: 위계는 굵기와 크기로 (회색 농도로 만들지 않음)
 abstract final class BsTypography {
-  // 홈 큰 문구
+  // 홈 앱 이름
   static const TextStyle display = TextStyle(
     fontSize: 34,
     height: 1.15,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w800,
     letterSpacing: -1,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
-  // 화면 큰 제목 (보관함·설정)
+  // 탭 화면 제목
   static const TextStyle largeTitle = TextStyle(
-    fontSize: 30,
-    height: 1.2,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.6,
-    color: BsColors.textPrimary,
-    decoration: TextDecoration.none,
-  );
-  static const TextStyle title = TextStyle(
-    fontSize: 28,
-    height: 1.2,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.6,
-    color: BsColors.textPrimary,
-    decoration: TextDecoration.none,
-  );
-  static const TextStyle headline = TextStyle(
-    fontSize: 20,
+    fontSize: 24,
     height: 1.25,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
+  // 시트·대화상자 큰 말 (2줄까지)
+  static const TextStyle headline = TextStyle(
+    fontSize: 24,
+    height: 1.3,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
+  // 상단 바 가운데 제목
+  static const TextStyle barTitle = TextStyle(
+    fontSize: 18,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
     letterSpacing: -0.3,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
-  // 묶음 제목 (날짜 머리글 등): headline보다 작고 body·label보다 위계가 높음
+  // 판 제목·줄 이름·묶음 머리글
   static const TextStyle sectionTitle = TextStyle(
     fontSize: 17,
-    height: 1.25,
-    fontWeight: FontWeight.w600,
+    height: 1.3,
+    fontWeight: FontWeight.w700,
     letterSpacing: -0.2,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
@@ -50,14 +52,23 @@ abstract final class BsTypography {
   static const TextStyle body = TextStyle(
     fontSize: 15,
     height: 1.4,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w500,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
+  // 판 밖 구역 이름
+  static const TextStyle sectionLabel = TextStyle(
+    fontSize: 15,
+    height: 1.3,
+    fontWeight: FontWeight.w700,
+    color: BsColors.textMeta,
+    decoration: TextDecoration.none,
+  );
+  // 칩·작은 버튼
   static const TextStyle label = TextStyle(
-    fontSize: 13,
+    fontSize: 14,
     height: 1.2,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
@@ -71,10 +82,19 @@ abstract final class BsTypography {
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
-  static const TextStyle caption = TextStyle(
-    fontSize: 11,
-    height: 1.2,
+  // 시각·보조 값
+  static const TextStyle meta = TextStyle(
+    fontSize: 13,
+    height: 1.35,
     fontWeight: FontWeight.w500,
+    color: BsColors.textMeta,
+    decoration: TextDecoration.none,
+  );
+  // 영상 위·탭 줄의 가장 작은 글자 (12 미만 금지)
+  static const TextStyle caption = TextStyle(
+    fontSize: 12,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );

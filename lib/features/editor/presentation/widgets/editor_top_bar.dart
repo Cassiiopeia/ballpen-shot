@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_more_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -12,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·더보기(즐겨찾기·다시 실행)·영상 저장·완료
+/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤)·즐겨찾기(저장된 샷)·영상 저장·완료
 /// 즐겨찾기와 완료는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
@@ -34,13 +36,19 @@ class EditorTopBar extends ConsumerWidget {
   final Widget? testBuildAction;
 
   static const String _undoLabel = BsLabels.undo;
-  static const String moreLabel = '더보기';
+  static const String redoLabel = '다시 실행';
   static const String _doneLabel = '완료';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool canUndo = ref.watch(
       editorProvider.select((EditorState state) => state.canUndo),
+    );
+    final bool canRedo = ref.watch(
+      editorProvider.select((EditorState state) => state.canRedo),
+    );
+    final String? shotId = ref.watch(
+      editorSessionProvider.select((EditorSession session) => session.shotId),
     );
     return Row(
       children: <Widget>[
@@ -50,19 +58,46 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: onClosePressed,
         ),
         ?testBuildAction,
-        const Spacer(),
+        // 버튼이 모두 나온 좁은 화면(테스트 빌드 + 다시 실행)에서는 넘치지 않게 조금 줄임
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: _buildActions(ref, canUndo, canRedo, shotId),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActions(
+    WidgetRef ref,
+    bool canUndo,
+    bool canRedo,
+    String? shotId,
+  ) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
         BsIconButton(
           icon: Icons.undo_rounded,
           semanticLabel: _undoLabel,
           onPressed: canUndo ? ref.read(editorProvider.notifier).undo : null,
         ),
-        const SizedBox(width: BsSpacing.xs),
-        BsIconButton(
-          icon: Icons.more_horiz_rounded,
-          semanticLabel: moreLabel,
-          onPressed: () =>
-              EditorMoreSheet.show(context, canFavorite: onDonePressed != null),
-        ),
+        // 되돌린 것이 있을 때만 나타남
+        if (canRedo) ...<Widget>[
+          const SizedBox(width: BsSpacing.xs),
+          BsIconButton(
+            icon: Icons.redo_rounded,
+            semanticLabel: redoLabel,
+            onPressed: ref.read(editorProvider.notifier).redo,
+          ),
+        ],
+        // 즐겨찾기: 저장된 샷에서만
+        if (onDonePressed != null && shotId != null) ...<Widget>[
+          const SizedBox(width: BsSpacing.xs),
+          _buildFavoriteButton(ref, shotId),
+        ],
         if (onExportPressed
             case final VoidCallback onExportPressed) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
@@ -73,6 +108,21 @@ class EditorTopBar extends ConsumerWidget {
           _buildDoneButton(),
         ],
       ],
+    );
+  }
+
+  Widget _buildFavoriteButton(WidgetRef ref, String shotId) {
+    final bool isFavorite = ref.watch(
+      shotLibraryProvider.select(
+        (AsyncValue<ShotLibraryState> library) =>
+            library.value?.findShot(shotId)?.isFavorite ?? false,
+      ),
+    );
+    return BsIconButton(
+      icon: isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+      semanticLabel: BsLabels.favorites,
+      onPressed: () =>
+          ref.read(shotLibraryProvider.notifier).toggleFavorite(shotId),
     );
   }
 

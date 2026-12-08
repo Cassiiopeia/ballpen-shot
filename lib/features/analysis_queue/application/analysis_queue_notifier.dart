@@ -29,6 +29,8 @@ final analysisQueueProvider =
 class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   // 로그 접두사
   static const String _logTag = 'analysis queue';
+  // 취소·멈춘 분석이 정리되기를 기다리는 상한 (평소는 추론 1회 안에 끝남)
+  static const Duration _cancelledRunGrace = Duration(seconds: 15);
 
   int _nextJobId = 0;
   int _batchNumber = 0;
@@ -143,6 +145,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
         progress: AnalysisProgress.notStarted,
+        draftShots: const <AutoTrackCandidate>[],
         isResumedAfterPause: true,
       ),
     );
@@ -216,11 +219,24 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     ];
   }
 
-  /// 영상 하나의 분석 실행: 진행률을 그 영상 상태에 반영 (현재 실행일 때만, 앞으로만)
+  /// 영상 하나의 분석 실행: 진행률(앞으로만)·초안 타구를 그 영상 상태에 반영 (현재 실행일 때만)
   AutoTrackRun _createRunFor(AnalysisJob job) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
       isLowMemoryRetry: job.isLowMemoryRetry,
+      onDraftShot: (AutoTrackCandidate draftShot) {
+        if (identical(_currentRun, run)) {
+          _updateJob(
+            job.id,
+            (AnalysisJob current) => current.copyWith(
+              draftShots: <AutoTrackCandidate>[
+                ...current.draftShots,
+                draftShot,
+              ],
+            ),
+          );
+        }
+      },
       onProgressEstimate: (AutoTrackProgressEstimate estimate) {
         if (identical(_currentRun, run)) {
           _updateJob(
@@ -308,6 +324,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
         progress: AnalysisProgress.notStarted,
+        draftShots: const <AutoTrackCandidate>[],
         isResumedAfterPause: true,
       ),
     );
@@ -340,11 +357,14 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         job.videoPath,
       );
       final AutoTrackService service = ref.read(autoTrackServiceProvider);
-      final AutoTrackResult autoTrackResult = await service.analyze(
-        frameSource: sources.frameSource,
-        audioSource: sources.audioSource,
-        run: run,
-        videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
+      final AutoTrackResult autoTrackResult = await run.abandonAfterCancel(
+        service.analyze(
+          frameSource: sources.frameSource,
+          audioSource: sources.audioSource,
+          run: run,
+          videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
+        ),
+        _cancelledRunGrace,
       );
       if (!run.isCancelled) {
         _markJobFinished(job, autoTrackResult, service.effectiveMethodSettings);

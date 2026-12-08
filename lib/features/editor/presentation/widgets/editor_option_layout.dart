@@ -59,12 +59,18 @@ class EditorOptionField extends StatelessWidget {
   }
 }
 
-/// 두 칸 한 줄: 같은 폭으로 나눔 (오른쪽이 없으면 왼쪽만 절반 폭)
+/// 두 칸 한 줄: 같은 폭으로 나눔 (오른쪽이 없으면 왼쪽만 절반 폭), third가 있으면 세 칸
 class EditorOptionPair extends StatelessWidget {
-  const EditorOptionPair({super.key, required this.first, this.second});
+  const EditorOptionPair({
+    super.key,
+    required this.first,
+    this.second,
+    this.third,
+  });
 
   final Widget first;
   final Widget? second;
+  final Widget? third;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +81,10 @@ class EditorOptionPair extends StatelessWidget {
         Expanded(child: first),
         const SizedBox(width: BsSpacing.md),
         Expanded(child: second ?? const SizedBox.shrink()),
+        if (third case final Widget third) ...<Widget>[
+          const SizedBox(width: BsSpacing.md),
+          Expanded(child: third),
+        ],
       ],
     );
   }

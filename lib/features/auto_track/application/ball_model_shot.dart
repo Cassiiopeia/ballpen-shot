@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/address_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_flight_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
+import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_shot_decider.dart';
+import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 
 /// 판정 전 사건 하나 (원본 decide_video pool 항목): 창·구간 사건, 창 사건 여부, 비행 추적, 판정 입력
 typedef BallModelShot = ({
@@ -15,7 +19,7 @@ typedef BallModelShot = ({
   BallModelEvent signals,
 });
 
-/// 판정 전 사건 공통: 사건 만들기, 같은 사건 교체 기준, 비행 추적, 버림 로그
+/// 사건 공통: 사건 만들기, 같은 사건 교체 기준, 비행 추적, 감지 후보 변환, 버림 로그
 abstract final class BallModelShots {
   static BallModelShot toShot(
     AddressWindowEvent windowEvent,
@@ -57,6 +61,38 @@ abstract final class BallModelShots {
       ),
     ),
   );
+
+  /// 확정: 발밑 확인 표시(신뢰도 0.7 + 소리 가산), 후보: 발사 궤적 신뢰도 0.6 (사용자가 고르면 선 표시)
+  static ImpactCandidate toCandidate(
+    BallModelShot shot,
+    BallModelVerdict verdict,
+    SoundAnalysis sound,
+    BallModelReader reader,
+  ) {
+    final int departure = shot.signals.departureFrame;
+    final ({double x, double y}) ball = shot.windowEvent.restPointAt(departure);
+    final bool isConfirmed = verdict == BallModelVerdict.confirmed;
+    return ImpactCandidate(
+      timeSeconds: departure / reader.videoInfo.framesPerSecond,
+      confidence: isConfirmed
+          ? math.min(
+              1,
+              BallModelSettings.confirmedConfidence +
+                  BallModelSettings.confirmedSoundBonus *
+                      shot.signals.soundScore,
+            )
+          : BallModelSettings.possibleConfidence,
+      kind: shot.signals.hasFlight
+          ? ImpactCandidateKind.ballLaunch
+          : ImpactCandidateKind.ballMoved,
+      ballX: ball.x / reader.sourceSize.width,
+      ballY: ball.y / reader.sourceSize.height,
+      trackPoints: shot.flight.screenPoints,
+      hasMeaningfulSoundCandidate: sound.hasMeaningfulSoundCandidate,
+      clickScore: shot.signals.soundScore,
+      isFootRegionVerified: isConfirmed,
+    );
+  }
 
   static void logDropped(AddressWindowEvent windowEvent) => AppLogger.info(
     autoTrackAnalyzeLogTag,

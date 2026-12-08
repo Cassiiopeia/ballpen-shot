@@ -1,25 +1,34 @@
 import 'dart:ui';
 
-/// 색 토큰: 순수 검정 바탕, 단색 면 2단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
+/// 색 토큰: 순수 검정 바탕, 밝기로만 나누는 면 3단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
 abstract final class BsColors {
-  // 바탕 (순수 검정) + 면 2단계 (단색)
+  // 바탕 (순수 검정). 면은 테두리·그림자 없이 밝기 차로만 구분
   static const Color background = Color(0xff000000);
+  // 영상 칸 빈 바탕
   static const Color surface = Color(0xff0d0d0d);
-  static const Color surfaceRaised = Color(0xff161616);
+  // 판 (화면 위 카드)
+  static const Color card = Color(0xff1a1a1a);
+  // 시트·대화상자
+  static const Color sheet = Color(0xff232323);
+  // 판·시트 안의 판, 보조 버튼, 안 고른 칩
+  static const Color raised = Color(0xff2e2e2e);
 
-  // 구분선: 흰색 9% (면 테두리, 목록 구분)
+  // 판 안 줄 구분, 원형 버튼의 옅은 테두리: 흰색 9%
   static const Color separatorLine = Color(0x17ffffff);
+  // 시트 손잡이: 흰색 24%
+  static const Color sheetHandle = Color(0x3dffffff);
   // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)
   static const Color videoOverlayFill = Color(0x8c000000);
   // 유리 면 위 가장자리 반사광: 흰색 18%
   static const Color glassEdgeHighlight = Color(0x2effffff);
-  // 격자 위 떠 있는 작업 줄 바탕: 올린 면(#161616) 88% (뒤 격자가 은은히 비침)
-  static const Color floatingBarFill = Color(0xe0161616);
+  // 격자 위 떠 있는 작업 줄 바탕: 안쪽 판(#2e2e2e) 94% (뒤 격자가 은은히 비침)
+  static const Color floatingBarFill = Color(0xf02e2e2e);
 
-  // 글자: 흰색 > 회색 > 어두운 회색
+  // 글자: 제목 > 읽는 설명 > 시각·묶음 이름 > 못 누르는 것 (읽는 글은 면 위 명암비 4.5 이상)
   static const Color textPrimary = Color(0xfff5f5f5);
-  static const Color textSecondary = Color(0xff8a8a8a);
-  static const Color textDisabled = Color(0xff555555);
+  static const Color textSecondary = Color(0xffb8b8b8);
+  static const Color textMeta = Color(0xff9e9e9e);
+  static const Color textDisabled = Color(0xff5c5c5c);
 
   // 강조(흰색 단색)와 상태
   static const Color accent = Color(0xffffffff);
@@ -45,6 +54,8 @@ abstract final class BsColors {
   static const Color filmCellPlaceholder = Color(0xff262626);
   static const Color filmFlightBand = Color(0x4dffffff);
   static const Color filmCellDivider = Color(0x66000000);
+  // 필름 위 스코어 표시 보이는 구간 띠·손잡이
+  static const Color filmRange = Color(0xffffd60a);
 
   // 편집 안내선 (정지 상태에서 곡선 전체를 얇게 표시)
   static const Color guideLine = Color(0x80ffffff);
@@ -62,6 +73,9 @@ abstract final class BsColors {
   // 표식 라벨: 말풍선 바탕 검정 70%, 흰 글자
   static const Color sceneMarkerLabelFill = Color(0xb3000000);
   static const Color sceneMarkerLabelText = Color(0xffffffff);
+  // 스코어 표시의 작은 이름·골프장·칸 이름, 칸 나눔선
+  static const Color scorecardSecondaryText = Color(0xccffffff);
+  static const Color scorecardDivider = Color(0x40ffffff);
 
   // 궤적 색 10개 (trajectoryPaletteNames와 같은 순서)
   static const List<Color> trajectoryPalette = <Color>[

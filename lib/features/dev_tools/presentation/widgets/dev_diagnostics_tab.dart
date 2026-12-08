@@ -149,7 +149,7 @@ class _DevDiagnosticsTabState extends ConsumerState<DevDiagnosticsTab> {
 
   Widget _buildSearchField() {
     return BsPanel(
-      radius: BsRadius.md,
+      radius: BsRadius.inner,
       padding: const EdgeInsets.all(BsSpacing.md),
       child: TextField(
         controller: _searchController,

@@ -5,20 +5,25 @@ import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 영상 저장 시트 표시: 옵션 고르기 > 진행 > 결과를 한 시트에서 이어서 보여 줌, 닫힐 때 내보낸 영상 정리
-/// 바깥 탭으로는 닫히지 않고(진행 중 실수 방지), 만드는 중에는 취소 확인 후에만 멈춤
+/// 아래로 끌기·바깥 탭으로 닫힘. 만드는 중에는 닫히지 않고 취소 확인 후에만 멈춤
 Future<void> showEditorExportSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -30,7 +35,15 @@ Future<void> showEditorExportSheet(
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
   await showBsBottomSheet<void>(
     context: context,
-    isDismissible: false,
+    // 만드는 중에는 끌어 닫기 잠금
+    wrapFrame: (Widget frame) => Consumer(
+      child: frame,
+      builder: (BuildContext context, WidgetRef ref, Widget? child) =>
+          BsSheetDragLock(
+            isLocked: ref.watch(videoExportProvider).isRunning,
+            child: child!,
+          ),
+    ),
     builder: (BuildContext sheetContext) => EditorExportSheet(
       sourceVideoBytes: sourceVideoBytes,
       sourceShortSidePixels: sourceShortSidePixels,
@@ -41,7 +54,7 @@ Future<void> showEditorExportSheet(
   await notifier.reset();
 }
 
-/// 영상 저장 시트 내용: 옵션(요약 줄 + 저장) / 만드는 중(단계·진행률·취소) / 완료(보관함 저장·공유) / 실패·취소(다시 시도)
+/// 영상 저장 시트 내용: 옵션(예상 크기 + 갤러리에 저장·공유하기) / 만드는 중(단계·진행률·취소) / 완료(남은 전달 동작) / 실패·취소(다시 시도)
 class EditorExportSheet extends ConsumerWidget {
   const EditorExportSheet({
     super.key,
@@ -59,13 +72,13 @@ class EditorExportSheet extends ConsumerWidget {
   final bool canChooseMirror;
 
   static const String optionsTitle = BsLabels.saveVideo;
-  static const String saveLabel = '저장';
   static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
   static const String encodeStageLabel = '2/2 영상 합성 중';
   static const String encodeOnlyStageLabel = '영상 합성 중';
 
   static const String runningTitle = '영상을 만들고 있어요';
   static const String completedTitle = '영상이 준비됐어요';
+  static const String savedTitle = '갤러리에 저장했어요';
   static const String failedTitle = '영상을 만들지 못했어요';
   static const String cancelledTitle = '영상 저장을 취소했어요';
   static const String saveToGalleryLabel = BsLabels.saveToGallery;
@@ -95,16 +108,53 @@ class EditorExportSheet extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Text(
-            _titleOf(state.status),
-            textAlign: TextAlign.center,
-            style: BsTypography.headline,
-          ),
+          ..._buildHeader(ref, state),
           const SizedBox(height: BsSpacing.lg),
           ..._buildBody(context, ref, state),
         ],
       ),
     );
+  }
+
+  /// 옵션: 제목 + 예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
+  List<Widget> _buildHeader(WidgetRef ref, VideoExportState state) {
+    final VideoExportStatus status = state.status;
+    if (status == VideoExportStatus.idle) {
+      return <Widget>[
+        BsSheetTitle(
+          optionsTitle,
+          trailing: Text(
+            EditorExportTexts.describeEstimatedSize(
+              ref.watch(videoExportOptionsProvider),
+              sourceVideoBytes,
+              sourceShortSidePixels,
+            ),
+            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+          ),
+        ),
+      ];
+    }
+    final BsIllustrationKind? illustration = switch (status) {
+      VideoExportStatus.completed => BsIllustrationKind.taskSucceeded,
+      VideoExportStatus.failed ||
+      VideoExportStatus.cancelled => BsIllustrationKind.taskFailed,
+      // 만드는 동안은 날아가는 공
+      VideoExportStatus.running => BsIllustrationKind.homeFlight,
+      VideoExportStatus.idle => null,
+    };
+    return <Widget>[
+      if (illustration != null) ...<Widget>[
+        // 낮은 화면에서는 그림이 줄어듦
+        Flexible(
+          child: BsIllustration(
+            kind: illustration,
+            size: BsSizes.sheetIllustration,
+          ),
+        ),
+        const SizedBox(height: BsSpacing.md),
+      ],
+      BsHeadline(state.isSavedToGallery ? savedTitle : _titleOf(status)),
+    ];
   }
 
   static String _titleOf(VideoExportStatus status) => switch (status) {
@@ -122,7 +172,7 @@ class EditorExportSheet extends ConsumerWidget {
   ) {
     final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
     return switch (state.status) {
-      VideoExportStatus.idle => _buildOptions(context, ref),
+      VideoExportStatus.idle => _buildOptions(ref),
       VideoExportStatus.running => <Widget>[
         _buildProgress(state.progress),
         const SizedBox(height: BsSpacing.sm),
@@ -134,24 +184,7 @@ class EditorExportSheet extends ConsumerWidget {
         ),
       ],
       VideoExportStatus.completed => <Widget>[
-        if (state.deliveryNotice != VideoExportDeliveryNotice.none) ...<Widget>[
-          _buildMessage(
-            EditorExportTexts.deliveryNoticeOf(state.deliveryNotice),
-          ),
-          const SizedBox(height: BsSpacing.lg),
-        ],
-        _buildButton(
-          label: saveToGalleryLabel,
-          isPrimary: true,
-          onPressed: notifier.saveToGallery,
-        ),
-        const SizedBox(height: BsSpacing.sm),
-        _buildButton(label: shareLabel, onPressed: notifier.share),
-        const SizedBox(height: BsSpacing.sm),
-        _buildButton(
-          label: BsLabels.close,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        EditorExportDeliveryActions(state: state),
       ],
       VideoExportStatus.failed => <Widget>[
         _buildMessage(EditorExportTexts.failureMessageOf(state.failureReason)),
@@ -162,47 +195,41 @@ class EditorExportSheet extends ConsumerWidget {
     };
   }
 
-  /// 옵션 칩 줄 + 선택 결과 요약 줄 + 닫기·저장 (옵션이 길면 칩 줄만 스크롤)
-  List<Widget> _buildOptions(BuildContext context, WidgetRef ref) {
-    final VideoExportOptions options = ref.watch(videoExportOptionsProvider);
+  /// 옵션 칩 줄 + 전달 버튼 2개 (누르면 만들고 바로 그 동작, 옵션이 길면 칩 줄만 스크롤)
+  List<Widget> _buildOptions(WidgetRef ref) {
     return <Widget>[
       Flexible(
         child: SingleChildScrollView(
-          child: EditorExportOptionsPanel(canChooseMirror: canChooseMirror),
+          // 칩 줄은 제목과 같은 왼쪽 시작선
+          child: SizedBox(
+            width: double.infinity,
+            child: EditorExportOptionsPanel(canChooseMirror: canChooseMirror),
+          ),
         ),
       ),
       const SizedBox(height: BsSpacing.lg),
-      Text(
-        EditorExportTexts.describeOptions(
-          options,
-          sourceVideoBytes,
-          sourceShortSidePixels,
-        ),
-        textAlign: TextAlign.center,
-        style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+      _buildButton(
+        label: saveToGalleryLabel,
+        isPrimary: true,
+        onPressed: () => _startWith(ref, ExportAfterAction.saveToGallery),
       ),
-      const SizedBox(height: BsSpacing.lg),
-      Row(
-        children: <Widget>[
-          Expanded(
-            child: BsPillButton(
-              label: BsLabels.close,
-              isExpanded: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-          const SizedBox(width: BsSpacing.sm),
-          Expanded(
-            child: BsPillButton(
-              label: saveLabel,
-              isExpanded: true,
-              isPrimary: true,
-              onPressed: onSavePressed,
-            ),
-          ),
-        ],
+      const SizedBox(height: BsSpacing.sm),
+      _buildButton(
+        label: shareLabel,
+        onPressed: () => _startWith(ref, ExportAfterAction.share),
       ),
     ];
+  }
+
+  /// 고른 전달 동작을 옵션에 담아 내보내기 시작
+  void _startWith(WidgetRef ref, ExportAfterAction afterAction) {
+    ref
+        .read(videoExportOptionsProvider.notifier)
+        .change(
+          (VideoExportOptions current) =>
+              current.copyWith(afterAction: afterAction),
+        );
+    onSavePressed();
   }
 
   String _stageLabelOf(VideoExportStage stage, WidgetRef ref) {

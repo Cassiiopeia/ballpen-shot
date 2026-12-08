@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/features/auto_track/application/flight_gap_bridge_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_landing_extrapolator.dart';
@@ -32,22 +33,39 @@ abstract final class FlightLandingStage {
   }) async {
     final double frameWidth = videoInfo.analysisWidth.toDouble();
     final double frameHeight = videoInfo.analysisHeight.toDouble();
+    final int candidateCount =
+        trackedResult.confirmedShots.length +
+        trackedResult.possibleShots.length;
+    int doneCount = 0;
     Future<List<AutoTrackCandidate>> applyAll(
       List<AutoTrackCandidate> candidates,
-    ) async => <AutoTrackCandidate>[
-      for (final AutoTrackCandidate candidate in candidates)
-        isEligible(candidate)
-            ? await run.timeStage(
-                _stageName,
-                () => extendOneOffMainIsolate(
-                  candidate,
-                  frameWidth: frameWidth,
-                  frameHeight: frameHeight,
-                  videoDurationSeconds: trackedResult.videoDurationSeconds,
-                ),
-              )
-            : candidate,
-    ];
+    ) async {
+      final List<AutoTrackCandidate> extended = <AutoTrackCandidate>[];
+      for (final AutoTrackCandidate candidate in candidates) {
+        extended.add(
+          isEligible(candidate)
+              ? await run.timeStage(
+                  _stageName,
+                  () => extendOneOffMainIsolate(
+                    candidate,
+                    frameWidth: frameWidth,
+                    frameHeight: frameHeight,
+                    videoDurationSeconds: trackedResult.videoDurationSeconds,
+                  ),
+                )
+              : candidate,
+        );
+        run.report(
+          AutoTrackStage.buildingTrajectory,
+          FlightGapBridgeStage.progressEnd +
+              (1 - FlightGapBridgeStage.progressEnd) *
+                  ++doneCount /
+                  candidateCount,
+        );
+      }
+      return extended;
+    }
+
     return AutoTrackResult(
       confirmedShots: await applyAll(trackedResult.confirmedShots),
       possibleShots: await applyAll(trackedResult.possibleShots),

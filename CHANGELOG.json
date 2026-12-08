@@ -1,14 +1,42 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T10:11:14Z",
-    "currentVersion": "0.48.0",
+    "lastUpdated": "2026-12-08T11:35:30Z",
+    "currentVersion": "0.49.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 43
+    "totalReleases": 44
   },
   "releases": [
+    {
+      "version": "0.49.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 339,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 영상에 타석·타깃 표식과 거리를 넣을 수 있어요\n  * 분석 중에도 먼저 찾은 타구를 바로 볼 수 있어요\n\n* **개선**\n  * 편집 화면이 영상을 가리지 않게 바뀌었어요\n  * 프레임 이동 버튼이 항상 보여요\n  * 좌우 반전은 영상 저장 화면으로 옮겼어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "영상에 타석·타깃 표식과 거리를 넣을 수 있어요",
+            "분석 중에도 먼저 찾은 타구를 바로 볼 수 있어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "편집 화면이 영상을 가리지 않게 바뀌었어요",
+            "프레임 이동 버튼이 항상 보여요",
+            "좌우 반전은 영상 저장 화면으로 옮겼어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.48.0",
       "project_type": "flutter",

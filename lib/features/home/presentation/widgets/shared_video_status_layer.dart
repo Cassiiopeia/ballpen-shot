@@ -5,6 +5,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 공유 받기 표시 내용: 복사 중이면 진행 칸, 아니면 안내 한 줄 (둘 다 없으면 비움)
@@ -46,9 +47,10 @@ class SharedVideoStatusLayer extends StatelessWidget {
   Widget _buildCopyingPanel() {
     final int? copyPercent = status.copyPercent;
     return BsPanel(
-      radius: BsRadius.floating,
+      style: BsSurfaceStyle.floatingBar,
+      radius: BsRadius.pill,
       padding: const EdgeInsets.symmetric(
-        horizontal: BsSpacing.lg,
+        horizontal: BsSpacing.xl,
         vertical: BsSpacing.md,
       ),
       child: IntrinsicWidth(

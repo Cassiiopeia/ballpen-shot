@@ -6,17 +6,23 @@ import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_scorecard_editing.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_timeline_markers.dart';
 import 'package:ballpen_shot/features/editor/application/film_thumbnails.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/record_option_group_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_film_strip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 아래 판 타임라인 (모든 탭·타격 순간 고르기 공통): 타구 줄(상황별) > 필름(판 전체 폭) > 재생 줄
 /// 필름 (#313): 썸네일, 가운데 고정선 + 시각, 타구 구간 띠·요점 점·후보 고리
+/// 기록 탭 스코어 묶음에서는 스코어 표시 보이는 구간 손잡이
 /// 타격 순간 고르기를 시작하면 재생 멈춤
 class EditorTimelineBar extends ConsumerWidget {
   const EditorTimelineBar({super.key, required this.playback});
@@ -62,22 +68,17 @@ class EditorTimelineBar extends ConsumerWidget {
       autoTrackProvider.notifier,
     );
     final Duration videoDuration = playback.videoDuration;
-    final String? videoPath = ref.watch(
-      editorSessionProvider.select(
-        (EditorSession session) => session.analysisVideoPath,
+    final List<Uint8List> thumbnails = _watchThumbnails(ref);
+    // 스코어 표시 보이는 구간 손잡이 (기록 탭 스코어 묶음에서만)
+    final RecordOptionGroup recordGroup = ref.watch(recordOptionGroupProvider);
+    final ShotScorecard? rangeScorecard = ref.watch(
+      editorProvider.select(
+        (EditorState state) =>
+            EditorScorecardEditing.isRangeEditable(state, recordGroup)
+            ? state.overlay.scorecard
+            : null,
       ),
     );
-    final List<Uint8List> thumbnails = videoPath == null
-        ? const <Uint8List>[]
-        : ref
-                  .watch(
-                    filmThumbnailsProvider((
-                      videoPath: videoPath,
-                      videoDuration: videoDuration,
-                    )),
-                  )
-                  .value ??
-              const <Uint8List>[];
     return ValueListenableBuilder<Duration>(
       valueListenable: playback.position,
       builder: (BuildContext context, Duration position, _) {
@@ -110,8 +111,70 @@ class EditorTimelineBar extends ConsumerWidget {
             editorNotifier.closeOptionSheet();
           },
           onChanged: playback.seekToProgress,
+          range: rangeScorecard == null
+              ? null
+              : (
+                  playback.toProgress(
+                    rangeScorecard.visibleFrom ?? Duration.zero,
+                  ),
+                  playback.toProgress(
+                    rangeScorecard.visibleUntil ?? videoDuration,
+                  ),
+                ),
+          onRangeDragStart: editorNotifier.recordUndoPoint,
+          onRangeDragged: (bool isStart, double progress) =>
+              _dragScorecardRange(ref, isStart, videoDuration * progress),
+          onRangeDragEnd: (bool isStart) => _revealRangeEdge(ref, isStart),
         );
       },
+    );
+  }
+
+  /// 필름 썸네일 (분석 영상이 없거나 읽기 전이면 빈 목록)
+  List<Uint8List> _watchThumbnails(WidgetRef ref) {
+    final String? videoPath = ref.watch(
+      editorSessionProvider.select(
+        (EditorSession session) => session.analysisVideoPath,
+      ),
+    );
+    if (videoPath == null) return const <Uint8List>[];
+    return ref
+            .watch(
+              filmThumbnailsProvider((
+                videoPath: videoPath,
+                videoDuration: playback.videoDuration,
+              )),
+            )
+            .value ??
+        const <Uint8List>[];
+  }
+
+  /// 손잡이 끌기 > 스코어 표시 보이는 구간
+  void _dragScorecardRange(WidgetRef ref, bool isStart, Duration time) {
+    final ShotScorecard scorecard = ref.read(editorProvider).overlay.scorecard;
+    EditorScorecardEditing.apply(
+      ref.read(editorProvider.notifier),
+      EditorScorecardEditing.withDraggedRange(
+        scorecard,
+        from: isStart ? time : scorecard.visibleFrom ?? Duration.zero,
+        until: isStart
+            ? scorecard.visibleUntil ?? playback.videoDuration
+            : time,
+        videoDuration: playback.videoDuration,
+        isStartDragged: isStart,
+      ),
+    );
+  }
+
+  /// 손을 떼면 옮긴 끝의 영상 장면으로
+  void _revealRangeEdge(WidgetRef ref, bool isStart) {
+    final ShotScorecard scorecard = ref.read(editorProvider).overlay.scorecard;
+    playback.seekTo(
+      isStart
+          ? (scorecard.visibleFrom ?? Duration.zero) +
+                OverlayFadeWindow.fadeDuration
+          : (scorecard.visibleUntil ?? playback.videoDuration) -
+                OverlayFadeWindow.fadeDuration,
     );
   }
 }

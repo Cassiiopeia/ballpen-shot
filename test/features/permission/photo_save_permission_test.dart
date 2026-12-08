@@ -116,6 +116,8 @@ void main() {
     expect(_delivery.galleryPaths, hasLength(1));
     expect(_deniedSheetTitle, findsNothing);
     expect(find.text('갤러리에 저장했어요'), findsOneWidget);
+    // 담은 뒤에는 저장 버튼이 없음 (같은 영상 중복 저장 방지)
+    expect(find.text(BsLabels.saveToGallery), findsNothing);
 
     // 거절: 저장하지 않고 권한 시트 > 설정 열기
     await tester.pumpWidget(const SizedBox());
@@ -163,6 +165,8 @@ void main() {
     );
     expect(find.text(PermissionSettingsSection.sectionTitle), findsOneWidget);
     expect(find.text(PermissionSettingsSection.deniedLabel), findsOneWidget);
+    await tester.ensureVisible(find.text(BsLabels.openSettings));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(BsLabels.openSettings));
     expect(_settingsOpener.openCount, 1);
     settingsAccess.status = AppPermissionStatus.granted;

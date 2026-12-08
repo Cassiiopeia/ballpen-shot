@@ -10,13 +10,14 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/feedback_dia
 import 'package:ballpen_shot/features/settings/presentation/widgets/feedback_message_field.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/feedback_diagnostics_toggle.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 의견 보내기 화면: 의견 입력 + "진단 정보와 함께 보내기"(기본 켜짐) + 보낼 내용 미리보기 + 메일 보내기·복사
+/// 의견 보내기 화면: 공 캐릭터 + 의견 입력 + "진단 정보와 함께 보내기"(기본 켜짐) + 보낼 내용(접힘) + 메일 보내기·복사
 /// 메일 앱이 없거나 수신 주소가 없으면 같은 본문을 복사
 class FeedbackPage extends ConsumerStatefulWidget {
   const FeedbackPage({super.key});
@@ -94,9 +95,18 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
       title: _title,
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
+        // 끌면 키보드 내림
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: <Widget>[
+          const Center(
+            child: BsIllustration(
+              kind: BsIllustrationKind.analysisNotificationPermission,
+              size: BsSizes.sheetIllustration,
+            ),
+          ),
+          const SizedBox(height: BsSpacing.md),
           FeedbackMessageField(controller: _messageController),
-          const SizedBox(height: BsSpacing.lg),
+          const SizedBox(height: BsSpacing.md),
           FeedbackDiagnosticsToggle(
             isChecked: _shouldIncludeDiagnostics,
             onChanged: (bool isChecked) =>
@@ -121,21 +131,23 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           const SizedBox(height: BsSpacing.lg),
         ],
       ),
-      bottomAction: Wrap(
-        alignment: WrapAlignment.center,
-        spacing: BsSpacing.sm,
-        runSpacing: BsSpacing.sm,
+      bottomAction: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          BsPillButton(
-            label: _copyLabel,
-            icon: Icons.copy_rounded,
-            onPressed: canSubmit ? () => _onCopyPressed(body) : null,
-          ),
           BsPillButton(
             label: _sendLabel,
             icon: Icons.send_rounded,
             isPrimary: true,
+            isExpanded: true,
             onPressed: canSubmit ? () => _onSendPressed(body) : null,
+          ),
+          const SizedBox(height: BsSpacing.sm),
+          BsPillButton(
+            label: _copyLabel,
+            icon: Icons.copy_rounded,
+            isTextOnly: true,
+            isExpanded: true,
+            onPressed: canSubmit ? () => _onCopyPressed(body) : null,
           ),
         ],
       ),

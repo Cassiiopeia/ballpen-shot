@@ -55,6 +55,31 @@ void main() {
           await _launchAndBeginAnalysis(store);
       expect(reselected.activeAccelerator, InferenceAccelerator.coreMl);
     },
+    '백그라운드: CoreML 대신 CPU, 걸린 실패는 고장 아님, 뒤에서 앱이 꺼져도 다음 실행은 CoreML': () async {
+      final AppPreferenceStore store = MemoryAppPreferenceStore();
+      final HeatmapAcceleratorSelection selection =
+          await _launchAndBeginAnalysis(store);
+      final int departureCountAtStart = selection.backgroundDepartureCount;
+      await selection.handleForegroundChanged(isForeground: false);
+      expect(selection.runnableAccelerator, InferenceAccelerator.cpu);
+      await selection.handleForegroundChanged(isForeground: true);
+      // 돌아온 뒤에 도착한 실패도 추론 도중 벗어났으면 백그라운드 탓
+      expect(
+        selection.tryExcuseBackgroundFailure(
+          InferenceAccelerator.coreMl,
+          'gpu denied',
+          departureCountAtStart: departureCountAtStart,
+        ),
+        isTrue,
+      );
+      expect(selection.runnableAccelerator, InferenceAccelerator.coreMl);
+      await selection.handleForegroundChanged(isForeground: false);
+      // endAnalysis 없이 다음 실행 = 뒤에서 프로세스 종료
+      final HeatmapAcceleratorSelection next = await _launchAndBeginAnalysis(
+        store,
+      );
+      expect(next.activeAccelerator, InferenceAccelerator.coreMl);
+    },
     '가속 장치 실패는 첫 1회만 CPU 로 전환, 다시 고르면 그 장치': () async {
       final HeatmapAcceleratorSelection selection =
           await _launchAndBeginAnalysis(MemoryAppPreferenceStore());

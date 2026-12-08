@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -8,7 +10,6 @@ import 'package:ballpen_shot/features/auto_track/presentation/widgets/auto_track
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_impact_pick_actions.dart';
-import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
@@ -17,6 +18,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_recorder
 
 /// 자동 감지 결과를 편집기에 연결: 결과 알약 표시, 확인된 타구를 타구별 궤적으로 추가 (분석 중·대기·실패 표시는 EditorAnalysisIndicator)
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
+/// 분석 중 초안 타구는 바로 올리고 첫 초안 시각으로 이동, 최종 결과가 손대지 않은 초안을 교체 (#314)
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 영상 아래 타구 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
 /// 자동 분석이 끝났는데 궤적이 없으면 다음 할 일로 바로 (#313): 못 찾음·실패 > 타격 순간 고르기, 후보만 > 첫 후보 장면
@@ -104,6 +106,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           ? snapshot.waitingAheadCount
           : null,
       remainingJobCount: snapshot.remainingJobCount,
+      draftShots: snapshot.draftShots,
     );
   }
 
@@ -115,33 +118,69 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
   }
 
-  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 임팩트 시각으로 이동 > 적용 표시 > 선 누르기 안내(처음 한 번)
+  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시
   void _applyConfirmedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
         .confirmedShots;
     if (shots.isEmpty) return;
+    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
     ref
         .read(editorProvider.notifier)
-        .addFlights(
-          AutoTrackFlightMapper.toFlights(shots),
-          shouldSelectAdded: false,
-        );
-    widget.playback.seekTo(shots.first.impactTime);
+        .addFlights(flights, shouldSelectAdded: false);
+    widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
-    ref.read(editorNoticeProvider.notifier).showFlightTapHintOnce();
   }
 
-  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 임팩트 시각 > 점 수 알림 > 고르기 끝
+  /// 초안을 올려 둔 분석의 최종 결과: 초안 교체 (보고 있는 시각은 그대로) > 적용 표시
+  void _applyOverDrafts() {
+    ref
+        .read(editorProvider.notifier)
+        .replaceDraftFlights(
+          AutoTrackFlightMapper.toFlights(
+            ref.read(autoTrackProvider).confirmedShots,
+          ),
+        );
+    _autoTrackNotifier.markApplied();
+  }
+
+  /// 초안 맞춤: 새 초안 올리기, 확인된 타구 없이 끝남 > 버림, 취소·실패·순간 고르기 > 일반 타구로 남김
+  /// 확인된 타구로 끝나는 경우(awaitingApply)는 적용에서 처리
+  void _syncDraftShots(AutoTrackState previous, AutoTrackState next) {
+    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
+    if (next.pickedImpactTime != null) {
+      editorNotifier.releaseDraftFlights();
+    } else if (next.status == AutoTrackStatus.analyzing) {
+      if (identical(previous.draftShots, next.draftShots) ||
+          next.draftShots.isEmpty) {
+        return;
+      }
+      final List<BallFlight> draftFlights = AutoTrackFlightMapper.toFlights(
+        next.draftShots,
+      );
+      if (editorNotifier.tryAddDraftFlights(draftFlights)) {
+        widget.playback.showCompleteLine(draftFlights.first);
+      }
+    } else if (previous.status == AutoTrackStatus.analyzing &&
+        next.status != AutoTrackStatus.awaitingApply) {
+      final bool isFinishedWithoutShots =
+          next.notice == AutoTrackNotice.notFound ||
+          next.notice == AutoTrackNotice.possiblesMarked;
+      isFinishedWithoutShots
+          ? editorNotifier.discardDraftFlights()
+          : editorNotifier.releaseDraftFlights();
+    }
+  }
+
+  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 타구의 완성 선 장면 > 점 수 알림 > 고르기 끝
   void _applyPickedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
         .confirmedShots;
     if (shots.isEmpty) return;
-    ref
-        .read(editorProvider.notifier)
-        .addFlights(AutoTrackFlightMapper.toFlights(shots));
-    widget.playback.seekTo(shots.first.impactTime);
+    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
+    ref.read(editorProvider.notifier).addFlights(flights);
+    widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
     ref.read(impactPickProvider.notifier).finish();
   }
@@ -198,6 +237,10 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           _applyPickedShots();
           return;
         }
+        if (ref.read(editorProvider.notifier).hasDraftFlights) {
+          _applyOverDrafts();
+          return;
+        }
         if (ref.read(editorProvider).hasAnyPoint) return;
         _applyConfirmedShots();
       },
@@ -211,7 +254,10 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           next.pickedImpactTime == null) {
         ref.read(impactPickProvider.notifier).finish();
       }
-      if (previous != null) _onAnalysisOutcomeChanged(previous, next);
+      if (previous == null) return;
+      // 버린 초안이 다음 할 일 판단에 남지 않게 먼저 맞춤
+      _syncDraftShots(previous, next);
+      _onAnalysisOutcomeChanged(previous, next);
     });
     return AutoTrackStatusPill(
       state: ref.watch(autoTrackProvider),

@@ -17,6 +17,7 @@ import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.d
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -171,10 +172,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                AnalysisMethodLabels.customTitle,
-                style: BsTypography.sectionTitle,
-              ),
+              const BsSheetTitle(AnalysisMethodLabels.customTitle),
               AnalysisCustomSettingsSection(
                 settings: selection.customSettings,
                 onChanged: ref

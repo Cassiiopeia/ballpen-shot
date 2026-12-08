@@ -32,11 +32,12 @@ class EditorSession {
     this.lastAnalysisOutcome,
   });
 
-  /// 새 영상: 기본 스타일로 시작 (지정한 적 없으면 첫 프리셋)
+  /// 새 영상: 기본 스타일(지정한 적 없으면 첫 프리셋)과 설정의 좌우 반전으로 시작
   /// analysisResult가 있으면 다시 분석하지 않고 그 결과를 씀 (분석 대기열에서 끝난 영상)
   factory EditorSession.newVideo({
     String? sourceVideoPath,
     TrajectoryStyle? defaultStyle,
+    bool isMirrored = false,
     AutoTrackResult? analysisResult,
   }) {
     final TrajectoryStyle style = defaultStyle ?? trajectoryPresets.first.style;
@@ -51,6 +52,7 @@ class EditorSession {
       content: ShotContent(
         style: style,
         selectedPresetId: _findPresetId(style),
+        isMirrored: isMirrored,
       ),
     );
   }

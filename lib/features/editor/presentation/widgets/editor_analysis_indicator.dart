@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
@@ -20,6 +21,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 편집 화면 분석 표시: 영상 왼쪽 위 작은 알약(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 아래로 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
+/// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
 /// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채 나타남), 영상 가운데는 가리지 않음
 /// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
@@ -97,7 +99,7 @@ class _EditorAnalysisIndicatorState
       ),
       child: BsPanel(
         style: BsSurfaceStyle.videoOverlay,
-        radius: _isExpanded ? BsRadius.lg : BsRadius.pill,
+        radius: _isExpanded ? BsRadius.inner : BsRadius.pill,
         child: _buildResizing(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,16 +129,9 @@ class _EditorAnalysisIndicatorState
     );
   }
 
-  /// 펼침·접힘 크기 변화 애니메이션 (동작 줄이기면 바로 바뀜: 길이 0 AnimatedSize는 배치 중 다시 배치 오류)
-  Widget _buildResizing(Widget child) {
-    if (BsMotion.isReduced(context)) return child;
-    return AnimatedSize(
-      duration: BsMotion.normal,
-      curve: BsMotion.curve,
-      alignment: Alignment.topLeft,
-      child: child,
-    );
-  }
+  /// 펼침·접힘 크기 변화 애니메이션
+  Widget _buildResizing(Widget child) =>
+      BsAnimatedSize(alignment: Alignment.topLeft, child: child);
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 44)
   Widget _buildPill(AutoTrackState state) {
@@ -213,13 +208,19 @@ class _EditorAnalysisIndicatorState
     return BsActivityRing(progress: state.progress.fraction);
   }
 
-  /// 실패는 그대로, 대기·분석 중은 닫기 동작을 붙임
+  /// 실패는 그대로, 초안 타구가 있으면 찾은 수, 그 외 대기·분석 중은 닫기 동작을 붙임
   static String _toPillLabel(
     AutoTrackState state, {
     required bool isContinuedAfterClose,
   }) {
     if (state.status == AutoTrackStatus.failed) {
       return AutoTrackStatusLabels.failedPillLabel;
+    }
+    if (state.draftShots.isNotEmpty && state.waitingAheadCount == null) {
+      return AutoTrackStatusLabels.formatDraftPill(
+        state.draftShots.length,
+        state.progress,
+      );
     }
     return AutoTrackStatusLabels.withCloseBehavior(
       state.waitingAheadCount != null

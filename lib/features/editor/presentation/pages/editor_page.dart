@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
@@ -16,6 +18,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/video_editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
@@ -63,6 +66,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     );
     _activePlayback.attach(_playback);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showSavedLine();
       _startAutoTrack();
       _loadVideoFramesPerSecond();
     });
@@ -88,6 +92,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
         error: error,
       );
     }
+  }
+
+  /// 저장된 타구가 있으면 첫 타구의 완성 선 장면에서 시작 (0:00 은 선이 안 보임)
+  void _showSavedLine() {
+    if (!mounted) return;
+    final List<BallFlight> flights = ref.read(editorProvider).flights;
+    if (flights.isNotEmpty) _playback.showCompleteLine(flights.first);
   }
 
   /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
@@ -153,7 +164,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
 
   Future<bool> _saveShot() async {
     final EditorSession session = ref.read(editorSessionProvider);
-    final ShotContent content = ref.read(editorProvider).currentContent;
+    final ShotContent content = ref
+        .read(editorProvider.notifier)
+        .contentToSave(shouldLeaveOutDrafts: session.analysisLink != null);
     try {
       await ref
           .read(shotLibraryProvider.notifier)
@@ -178,13 +191,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
   }
 
-  /// 영상 저장 버튼: 편집 화면 표시 방식을 옵션 기본값으로 > 공통 저장 시트 열기
+  /// 영상 저장 버튼: 궤적 표시 방식 정하기(편집 화면의 전체 궤적, 아니면 설정 기본값) > 공통 저장 시트 열기
   Future<void> _onExportPressed() async {
     final String? sourceVideoPath = ref
         .read(editorSessionProvider)
         .analysisVideoPath;
     if (sourceVideoPath == null) return;
-    // 편집 화면의 궤적 표시 방식을 옵션 기본값으로
+    // 편집 화면에서 전체 궤적을 켰으면 그대로, 아니면 설정의 기본값
     final VideoExportOptionsNotifier optionsNotifier = ref.read(
       videoExportOptionsProvider.notifier,
     );
@@ -194,7 +207,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
           .copyWith(
             trajectoryDisplay: ref.read(editorProvider).isFullPathVisible
                 ? ExportTrajectoryDisplay.showFullPath
-                : ExportTrajectoryDisplay.drawAlongPlayback,
+                : ref.read(videoExportDefaultsProvider).trajectoryDisplay,
           ),
     );
     final VideoPlayerValue videoValue = widget.controller.value;
@@ -259,6 +272,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
         if (!didPop) _onClosePressed();
       },
       child: Scaffold(
+        // 입력 시트의 키보드가 올라와도 영상 크기 유지
+        resizeToAvoidBottomInset: false,
         backgroundColor: BsColors.background,
         body: EditorScreenLayout(
           playback: _playback,

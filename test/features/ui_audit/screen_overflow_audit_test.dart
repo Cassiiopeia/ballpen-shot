@@ -220,6 +220,9 @@ void main() {
 
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
 
+      await tester.ensureVisible(find.text('의견 보내기'));
+      await tester.pumpAndSettle();
+      _expectNoLayoutException(tester, '설정 아래쪽');
       await tester.tap(find.text('의견 보내기'));
       await tester.pumpAndSettle();
       expect(find.text('메일 보내기'), findsOneWidget);

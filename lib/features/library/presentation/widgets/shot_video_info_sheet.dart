@@ -7,13 +7,18 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_texts.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 영상 정보 시트: 제목 > 영상 줄 > (분석 기록이 있으면) 분석 묶음
+/// 영상 정보 시트: 제목 > 영상 줄 판 > (분석 기록이 있으면) 분석 판
 /// 영상 정보가 없는 이전 저장분은 열 때 한 번 읽어 저장 (읽는 동안 회전 표시, 실패 시 한 줄)
 class ShotVideoInfoSheet extends ConsumerStatefulWidget {
   const ShotVideoInfoSheet({super.key, required this.shotId});
@@ -56,27 +61,31 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text(
-            ShotVideoInfoTexts.title,
-            style: BsTypography.sectionTitle,
-          ),
+          const BsSheetTitle(ShotVideoInfoTexts.title),
           const SizedBox(height: BsSpacing.md),
-          _buildVideoSection(shot),
+          _buildGroup(_buildVideoSection(shot)),
           if (analysisRows.isNotEmpty) ...<Widget>[
-            const SizedBox(height: BsSpacing.lg),
-            const Text(
-              ShotVideoInfoTexts.analysisTitle,
-              style: BsTypography.label,
-            ),
-            const SizedBox(height: BsSpacing.xs),
-            ..._buildRows(analysisRows),
+            const BsSectionLabel(ShotVideoInfoTexts.analysisTitle),
+            _buildGroup(Column(children: _buildRows(analysisRows))),
           ],
         ],
       ),
     );
   }
 
-  /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 한 줄
+  /// 줄 묶음 판 (시트 안)
+  Widget _buildGroup(Widget child) {
+    return BsPanel(
+      style: BsSurfaceStyle.raised,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BsSpacing.cardInset,
+        vertical: BsSpacing.md,
+      ),
+      child: child,
+    );
+  }
+
+  /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 그림과 한 줄
   Widget _buildVideoSection(Shot shot) {
     final ShotVideoInfo? savedVideoInfo = shot.videoInfo;
     if (savedVideoInfo != null) {
@@ -103,9 +112,18 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
             child: Center(child: BsProgressSpinner()),
           );
         }
-        return Text(
-          ShotVideoInfoTexts.readFailedMessage,
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+        return Column(
+          children: <Widget>[
+            const BsIllustration(
+              kind: BsIllustrationKind.taskFailed,
+              size: BsSizes.sheetIllustration,
+            ),
+            Text(
+              ShotVideoInfoTexts.readFailedMessage,
+              textAlign: TextAlign.center,
+              style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+            ),
+          ],
         );
       },
     );

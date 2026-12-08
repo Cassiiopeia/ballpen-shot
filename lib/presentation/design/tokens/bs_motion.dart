@@ -1,8 +1,13 @@
 import 'package:flutter/widgets.dart';
 
-/// 움직임 토큰: 지속 시간 200~320ms 안팎, ease-out 곡선, 눌림·등장·선택·삭제 배율, 길게 누르기 반복
+/// 움직임 토큰: 화면 전환 160~350ms, ease-out·튕김 곡선, 눌림·등장·선택·삭제 배율, 길게 누르기 반복
 abstract final class BsMotion {
-  // 눌림 효과 0.16초
+  // 눌림: 줄어드는 시간, 튕겨 돌아오는 시간
+  static const Duration pressDown = Duration(milliseconds: 90);
+  static const Duration pressRelease = Duration(milliseconds: 260);
+  // 시트 올라오기·닫기
+  static const Duration sheetEnter = Duration(milliseconds: 350);
+  static const Duration sheetExit = Duration(milliseconds: 250);
   static const Duration fast = Duration(milliseconds: 160);
   static const Duration normal = Duration(milliseconds: 240);
   // 탭 표시 선 이동 0.28초
@@ -27,8 +32,11 @@ abstract final class BsMotion {
   // easeOutBack보다 넘침이 작은 튕김
   static const Curve spring = Cubic(0.34, 1.3, 0.64, 1);
 
-  // 눌림 상태 축소 배율
-  static const double pressedScale = 0.94;
+  // 눌림 상태 축소 배율: 버튼, 판·줄
+  static const double pressedScale = 0.96;
+  static const double surfacePressedScale = 0.98;
+  // 동작 줄이기에서 눌림을 알리는 불투명도
+  static const double reducedMotionPressedOpacity = 0.6;
   // 화면·대화상자 등장 시작 배율
   static const double enterScale = 0.96;
   // 고른 격자 칸 축소 배율

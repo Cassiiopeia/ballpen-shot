@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
+import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
@@ -65,6 +70,8 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
   final Stopwatch _tapClock = Stopwatch()..start();
   Duration? _lastEmptyTapTime;
   Offset _lastEmptyTapPosition = Offset.zero;
+  // 두 번 탭 판정을 기다리는 재생·정지
+  Timer? _playbackToggleTimer;
 
   @override
   void initState() {
@@ -78,6 +85,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
 
   @override
   void dispose() {
+    _playbackToggleTimer?.cancel();
     _flightLoopPreview.dispose();
     _zoomController.dispose();
     _canvasZoom.dispose();
@@ -121,21 +129,35 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
     _flightLoopPreview.start(flight);
   }
 
-  /// 빈 곳 탭: 두 번 탭 > 2배 확대·원래 크기, 옵션 시트가 열려 있으면 닫기 (선택 해제 대신)
+  /// 빈 곳 탭: 두 번 탭 > 2배 확대·원래 크기, 옵션 시트가 열려 있으면 닫기 (선택 해제 대신), 그 외 재생·정지
   /// 선·손잡이를 누른 탭은 여기 오지 않음 (빗나간 뒤 다시 눌러 고르는 경우는 두 번 탭으로 세지 않음)
-  bool _tryUseEmptyVideoSpaceTap(Offset position, Size viewportSize) {
+  bool _tryUseEmptyVideoSpaceTap(
+    Offset position,
+    Size viewportSize, {
+    required bool canTogglePlayback,
+  }) {
     final Duration tapTime = _tapClock.elapsed;
     final Duration? lastTapTime = _lastEmptyTapTime;
     if (lastTapTime != null &&
         tapTime - lastTapTime < kDoubleTapTimeout &&
         (position - _lastEmptyTapPosition).distance < kDoubleTapSlop) {
       _lastEmptyTapTime = null;
+      _playbackToggleTimer?.cancel();
       _animateZoomTo(_canvasZoom.value.toggledAt(position, viewportSize));
       return true;
     }
     _lastEmptyTapTime = tapTime;
     _lastEmptyTapPosition = position;
-    if (!ref.read(editorProvider).isOptionSheetOpen) return false;
+    if (!ref.read(editorProvider).isOptionSheetOpen) {
+      // 두 번 탭 확대와 겹치지 않게 판정 시간 뒤 재생·정지
+      if (canTogglePlayback) {
+        _playbackToggleTimer = Timer(
+          kDoubleTapTimeout,
+          widget.playback.togglePlayback,
+        );
+      }
+      return false;
+    }
     // 시트를 닫으면 영상 크기가 바뀌어, 닫는 탭은 두 번 탭의 첫 탭으로 세지 않음
     _lastEmptyTapTime = null;
     ref.read(editorProvider.notifier).closeOptionSheet();
@@ -153,12 +175,26 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       children: <Widget>[
         _buildTopBar(context),
         Expanded(child: _buildVideoArea()),
-        EditorBottomPanel(
+        EditorGuideCard(playback: widget.playback),
+        ..._buildBottom(),
+      ],
+    );
+  }
+
+  /// 아래 자리: 평소에는 아래 판, 입력 시트가 가리는 동안에는 가린 높이만큼 비워 영상을 위로
+  /// 아래 판은 숨겨 두고 유지 (시트를 연 줄의 상태 보존)
+  List<Widget> _buildBottom() {
+    final double coveredHeight = ref.watch(editorSheetCoverageProvider);
+    return <Widget>[
+      SizedBox(height: coveredHeight),
+      Offstage(
+        offstage: coveredHeight > 0,
+        child: EditorBottomPanel(
           playback: widget.playback,
           canSaveDefaultStyle: widget.onDonePressed != null,
         ),
-      ],
-    );
+      ),
+    ];
   }
 
   Widget _buildTopBar(BuildContext context) {
@@ -172,7 +208,15 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       child: EditorTopBar(
         onClosePressed: widget.onClosePressed,
         onDonePressed: widget.onDonePressed,
-        onExportPressed: widget.onExportPressed,
+        // 저장을 눌렀으면 처음 안내 끝
+        onExportPressed: widget.onExportPressed == null
+            ? null
+            : () {
+                ref
+                    .read(editorGuideProvider.notifier)
+                    .completeStep(EditorGuideStep.save);
+                widget.onExportPressed!();
+              },
         isSavingShot: widget.isSavingShot,
         testBuildAction: widget.testBuildAction,
       ),

@@ -62,7 +62,7 @@ class _FieldFeedbackMomentRowState extends State<FieldFeedbackMomentRow> {
             hint: FieldFeedbackMomentRow.memoHint,
             isDense: true,
             isEnabled: widget.isEnabled,
-            style: BsSurfaceStyle.outlined,
+            style: BsSurfaceStyle.raised,
             onChanged: widget.onMemoChanged,
           ),
         ),

@@ -1,14 +1,13 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
-import '../tokens/bs_glow.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 큰 미리보기 카드: 그림 위에 이름, 선택 시 흰 고리 + 약한 glow (프리셋 고르기용)
+/// 큰 미리보기 카드: 그림 위에 이름, 선택 시 흰 고리 (프리셋 고르기용)
 class BsPreviewCard extends StatelessWidget {
   const BsPreviewCard({
     super.key,
@@ -35,18 +34,15 @@ class BsPreviewCard extends StatelessWidget {
         width: BsSizes.presetCardWidth,
         height: BsSizes.presetCardHeight,
         decoration: BoxDecoration(
-          color: BsColors.surfaceRaised,
-          borderRadius: BorderRadius.circular(BsRadius.md),
+          color: BsColors.raised,
+          borderRadius: BorderRadius.circular(BsRadius.inner),
           border: Border.all(
-            color: isSelected ? BsColors.selectionRing : BsColors.separatorLine,
-            width: isSelected
-                ? BsSizes.selectionMarkStrokeWidth
-                : BsSizes.borderWidth,
+            color: isSelected ? BsColors.selectionRing : BsColors.transparent,
+            width: BsSizes.selectionMarkStrokeWidth,
           ),
-          boxShadow: isSelected ? BsGlow.selectionRing : const <BoxShadow>[],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(BsRadius.md),
+          borderRadius: BorderRadius.circular(BsRadius.inner),
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[

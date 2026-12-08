@@ -13,7 +13,7 @@ enum AnalysisJobStatus { waiting, analyzing, finished, failed }
 /// 끝난 영상의 결과 요약: foundShots 타구 찾음, foundPossibles 후보만 찾음, notFound 못 찾음
 enum AnalysisJobOutcome { foundShots, foundPossibles, notFound }
 
-/// 분석 대기열의 영상 한 건: 상태, 분석 중 단계·진행률, 끝난 뒤 결과
+/// 분석 대기열의 영상 한 건: 상태, 분석 중 단계·진행률·초안 타구, 끝난 뒤 결과
 @immutable
 class AnalysisJob {
   const AnalysisJob({
@@ -23,6 +23,7 @@ class AnalysisJob {
     this.batchNumber = 0,
     this.status = AnalysisJobStatus.waiting,
     this.progress = AnalysisProgress.notStarted,
+    this.draftShots = const <AutoTrackCandidate>[],
     this.autoTrackResult,
     this.methodSettings,
     this.failureReason,
@@ -39,6 +40,8 @@ class AnalysisJob {
   final AnalysisJobStatus status;
   // 분석 중일 때의 단계·진행률(앞으로만)·시작 시각
   final AnalysisProgress progress;
+  // 분석 중에 먼저 나온 확정 타구 (#314, 저장하지 않음, 다시 시작하면 비움)
+  final List<AutoTrackCandidate> draftShots;
   // finished일 때만 (편집기가 다시 분석하지 않고 그대로 씀)
   final AutoTrackResult? autoTrackResult;
   // finished일 때만: 실제로 쓴 분석 방식 (샷 정보 보기 기록용)
@@ -90,6 +93,7 @@ class AnalysisJob {
   AnalysisJob copyWith({
     AnalysisJobStatus? status,
     AnalysisProgress? progress,
+    List<AutoTrackCandidate>? draftShots,
     AutoTrackResult? autoTrackResult,
     AnalysisMethodSettings? methodSettings,
     FailureReason? failureReason,
@@ -102,6 +106,7 @@ class AnalysisJob {
       batchNumber: batchNumber,
       status: status ?? this.status,
       progress: progress ?? this.progress,
+      draftShots: draftShots ?? this.draftShots,
       autoTrackResult: autoTrackResult ?? this.autoTrackResult,
       methodSettings: methodSettings ?? this.methodSettings,
       failureReason: failureReason ?? this.failureReason,

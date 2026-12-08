@@ -6,7 +6,9 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
@@ -107,9 +109,9 @@ void main() {
     '표식 설정·타깃 자리·거리 왕복(#315), 키 없는 이전 저장본·깨진 값은 꺼짐': () {
       final ShotContent markedContent = ShotContent(
         flights: <BallFlight>[
-          flight.withTarget(
-            position: () => const Offset(0.62, 0.71),
-            distance: () =>
+          flight.withRecord(
+            targetPosition: () => const Offset(0.62, 0.71),
+            targetDistance: () =>
                 const FlightDistance(distance: 150, unit: DistanceUnit.yard),
           ),
         ],
@@ -158,6 +160,69 @@ void main() {
         }),
         isNull,
       );
+    },
+    '비거리·비행 시간 켬 왕복(#321), 키 없는 이전 저장본·깨진 값은 표시 없음': () {
+      final ShotContent numberedContent = ShotContent(
+        flights: <BallFlight>[
+          flight.withRecord(
+            carryDistance: () =>
+                const FlightDistance(distance: 231, unit: DistanceUnit.meter),
+          ),
+        ],
+        style: TrajectoryStyle.fallback,
+        overlay: const ShotOverlay(
+          numbers: ShotNumberSettings(isFlightTimeVisible: true),
+        ),
+      );
+      expect(
+        ShotContent.fromJson(
+          _roundTripJson(numberedContent.toJson())! as Map<Object?, Object?>,
+        ).hasSameEditAs(numberedContent),
+        isTrue,
+      );
+      expect(
+        BallFlight.fromJson(_roundTripJson(flight.toJson()))!.carryDistance,
+        isNull,
+      );
+      expect(
+        ShotOverlay.fromJson(<String, Object?>{'numbers': 'on'}),
+        ShotOverlay.none,
+      );
+    },
+    '스코어 표시 왕복(#322), 키 없는 이전 저장본은 없음, 모르는 모양·범위 밖 값은 기본': () {
+      final ShotContent scoredContent = ShotContent(
+        style: TrajectoryStyle.fallback,
+        overlay: ShotOverlay(
+          scorecard: const ShotScorecard(
+            playerName: '홍길동',
+            courseName: '한강 CC',
+            hole: 7,
+            par: 4,
+            shotNumber: 2,
+            strokes: 5,
+            style: ScorecardStyle.board,
+            placement: ScorecardPlacement.bottom,
+          ).withRange(const Duration(seconds: 1), const Duration(seconds: 3)),
+        ),
+      );
+      expect(
+        ShotContent.fromJson(
+          _roundTripJson(scoredContent.toJson())! as Map<Object?, Object?>,
+        ).hasSameEditAs(scoredContent),
+        isTrue,
+      );
+      expect(
+        ShotOverlay.fromJson(<String, Object?>{}).scorecard.hasContent,
+        isFalse,
+      );
+      final ShotScorecard broken = ShotScorecard.fromJson(<String, Object?>{
+        'hole': 40,
+        'par': '4',
+        'scorecardStyle': 'neon',
+        'shownFromMicroseconds': 3000000,
+        'shownUntilMicroseconds': 1000000,
+      });
+      expect(broken, ShotScorecard.empty);
     },
     '왕복하면 같은 점': () {
       const TrajectoryPoint point = TrajectoryPoint(

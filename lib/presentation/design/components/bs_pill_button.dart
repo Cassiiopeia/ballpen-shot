@@ -1,14 +1,14 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
-import '../tokens/bs_glow.dart';
+import '../tokens/bs_haptics.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 버튼: 주=흰 바탕 검은 글자 + glow, 보조=1px 선 투명, 위험=붉은 글자
-/// 글자만 보이는 버튼(isTextOnly)은 대화상자의 되돌리기·위험 동작용
+/// 알약 버튼 2크기: 주 행동 56, 줄 안 40(isCompact)
+/// 채움 3가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly). 위험 동작은 붉은 글자
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
@@ -21,7 +21,6 @@ class BsPillButton extends StatelessWidget {
     this.isDense = false,
     this.isExpanded = false,
     this.isTextOnly = false,
-    this.isFloating = false,
   });
 
   final String label;
@@ -29,39 +28,31 @@ class BsPillButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool isPrimary;
   final bool isDestructive;
-  // 낮은 높이 + 작은 글자 + 알약 모양 (위 줄, 머리 줄용)
+  // 줄 안·머리 줄 버튼
   final bool isCompact;
   // 가로 여백을 줄임 (한 줄에 버튼이 여럿일 때, isCompact와 함께 씀)
   final bool isDense;
-  // 부모 폭을 가득 채움 (대화상자 하단 버튼)
+  // 부모 폭을 가득 채움 (화면·시트 하단 버튼)
   final bool isExpanded;
-  // 채움·선 없이 글자만 (isPrimary와 함께 쓰지 않음)
+  // 채움 없이 글자만 (isPrimary와 함께 쓰지 않음)
   final bool isTextOnly;
-  // 아래 떠 있는 주 버튼: 작업 줄·분석 줄과 같은 높이·모서리
-  final bool isFloating;
 
   @override
   Widget build(BuildContext context) {
     final IconData? icon = this.icon;
     final Color foreground = _foregroundColor();
-    final TextStyle labelStyle = isCompact
-        ? BsTypography.label
-        : BsTypography.body;
-    final bool isOutlined = !isPrimary && !isTextOnly;
     return BsPressable(
       semanticLabel: label,
       onPressed: onPressed,
+      haptic: isPrimary ? BsHaptics.light : null,
       child: Container(
-        height: _height(),
+        constraints: BoxConstraints(
+          minHeight: isCompact ? BsSizes.rowButtonHeight : BsSizes.buttonHeight,
+        ),
         padding: EdgeInsets.symmetric(horizontal: _horizontalPadding()),
         decoration: BoxDecoration(
-          color: isPrimary ? BsColors.accent : BsColors.transparent,
-          borderRadius: BorderRadius.circular(_radius()),
-          border: Border.all(
-            color: isOutlined ? BsColors.separatorLine : BsColors.transparent,
-            width: BsSizes.borderWidth,
-          ),
-          boxShadow: isPrimary ? BsGlow.primaryButton : const <BoxShadow>[],
+          color: _fillColor(),
+          borderRadius: BorderRadius.circular(BsRadius.pill),
         ),
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
@@ -77,10 +68,9 @@ class BsPillButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: labelStyle.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w600,
-                ),
+                style:
+                    (isCompact ? BsTypography.label : BsTypography.sectionTitle)
+                        .copyWith(color: foreground),
               ),
             ),
           ],
@@ -89,19 +79,14 @@ class BsPillButton extends StatelessWidget {
     );
   }
 
-  double _height() {
-    if (isFloating) return BsSizes.floatingBarHeight;
-    return isCompact ? BsSizes.compactPillHeight : BsSizes.pillButtonHeight;
-  }
-
-  double _radius() {
-    if (isFloating) return BsRadius.floating;
-    return isCompact ? BsRadius.pill : BsRadius.md;
-  }
-
   double _horizontalPadding() {
     if (!isCompact) return BsSpacing.xl;
     return isDense ? BsSpacing.md : BsSpacing.lg;
+  }
+
+  Color _fillColor() {
+    if (isPrimary) return BsColors.accent;
+    return isTextOnly ? BsColors.transparent : BsColors.raised;
   }
 
   Color _foregroundColor() {

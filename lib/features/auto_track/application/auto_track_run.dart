@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier.dart';
 import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier_table.dart';
@@ -42,11 +43,12 @@ abstract final class AutoTrackFailureClassifier {
       : FailureReasonClassifier.classify(error);
 }
 
-/// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고(줄지 않음, 작업 구간 단위), 남은 시간 추정, 단계별 소요 시간, 시간 제한 걸린 대기
+/// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고(줄지 않음, 작업 구간 단위), 남은 시간 추정, 초안 타구, 단계별 소요 시간, 시간 제한 걸린 대기
 class AutoTrackRun {
   AutoTrackRun({
     this.onProgress,
     this.onProgressEstimate,
+    this.onDraftShot,
     this.isLowMemoryRetry = false,
   });
 
@@ -57,6 +59,9 @@ class AutoTrackRun {
   final void Function(AutoTrackStage stage, double progress)? onProgress;
   // 진행률 + 남은 시간 추정 + 작업량 (#166, 화면 표시용)
   final void Function(AutoTrackProgressEstimate estimate)? onProgressEstimate;
+  // 분석 중에 먼저 내보내는 확정 타구 (#314, 다듬기 전 초안)
+  final void Function(AutoTrackCandidate draftShot)? onDraftShot;
+  final Stopwatch _runWatch = Stopwatch()..start();
   final Map<String, int> stageMilliseconds = <String, int>{};
   final Completer<void> _cancelSignal = Completer<void>();
   // 기다리는 중인 읽기의 취소 처리 (읽기가 끝나면 바로 빠짐: 취소 신호에 리스너를 쌓으면 읽은 프레임이 분석 끝까지 남음, #223)
@@ -93,6 +98,16 @@ class AutoTrackRun {
 
   void throwIfCancelled() {
     if (isCancelled) throw const AutoTrackCancelledException();
+  }
+
+  /// 초안 타구 내보내기 + 첫 초안까지 걸린 시간 기록 (stage ms 의 firstDraft)
+  void publishDraftShot(AutoTrackCandidate draftShot) {
+    if (isCancelled) return;
+    stageMilliseconds.putIfAbsent(
+      'firstDraft',
+      () => _runWatch.elapsedMilliseconds,
+    );
+    onDraftShot?.call(draftShot);
   }
 
   void report(AutoTrackStage stage, double progress) {
@@ -166,6 +181,34 @@ class AutoTrackRun {
           },
         );
     return guarded.future;
+  }
+
+  /// 분석 전체 대기: 취소 뒤 grace 안에 끝나지 않으면 버리고 취소로 끝냄
+  /// 답이 오지 않는 네이티브 호출(추론 등)이 다음 분석을 막지 않게 함
+  Future<T> abandonAfterCancel<T>(Future<T> analysis, Duration grace) {
+    final Completer<T> settled = Completer<T>();
+    Timer? abandonTimer;
+    unawaited(
+      _cancelSignal.future.then((_) {
+        if (settled.isCompleted) return;
+        abandonTimer = Timer(grace, () {
+          if (!settled.isCompleted) {
+            settled.completeError(const AutoTrackCancelledException());
+          }
+        });
+      }),
+    );
+    analysis.then<void>(
+      (T result) {
+        abandonTimer?.cancel();
+        if (!settled.isCompleted) settled.complete(result);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        abandonTimer?.cancel();
+        if (!settled.isCompleted) settled.completeError(error, stackTrace);
+      },
+    );
+    return settled.future;
   }
 
   /// 단계 실행 시간 누적 (취소됐으면 시작하지 않음)

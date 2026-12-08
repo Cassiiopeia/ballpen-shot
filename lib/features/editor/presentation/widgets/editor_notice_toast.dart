@@ -7,7 +7,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
-/// 영상 아래쪽 알림 알약: "타구 2를 삭제했어요 · 되돌리기", 처음 한 번 안내 문구
+/// 영상 아래쪽 알림 알약: "타구 2를 삭제했어요 · 되돌리기"
 /// 알림이 바뀌면 페이드, 없으면 자리 차지 없음
 class EditorNoticeToast extends ConsumerWidget {
   const EditorNoticeToast({super.key});
