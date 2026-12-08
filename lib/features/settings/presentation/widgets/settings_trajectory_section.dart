@@ -52,11 +52,10 @@ class SettingsTrajectorySection extends ConsumerWidget {
                 pressedScale: BsMotion.surfacePressedScale,
                 onPressed: openStylePage,
                 child: const Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    BsSpacing.sm,
-                    BsSpacing.sm,
-                    BsSpacing.sm,
-                    0,
+                  padding: EdgeInsets.only(
+                    left: BsSpacing.sm,
+                    top: BsSpacing.sm,
+                    right: BsSpacing.sm,
                   ),
                   child: TrajectoryStylePreviewCanvas(),
                 ),

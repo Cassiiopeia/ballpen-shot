@@ -61,7 +61,7 @@ class VideoExportDefaultsNotifier extends Notifier<VideoExportOptions> {
         playbackSpeed: ExportPlaybackSpeed.values.asNameMap()[speedName],
       );
     } catch (error) {
-      _logFailure('load', error);
+      _logFailure('load', FailureReasonClassifier.classify(error), error);
     }
   }
 
@@ -88,13 +88,14 @@ class VideoExportDefaultsNotifier extends Notifier<VideoExportOptions> {
         options.playbackSpeed.name,
       );
     } catch (error) {
-      _logFailure('save', error);
+      _logFailure('save', FailureReasonClassifier.classify(error), error);
     }
   }
 
-  void _logFailure(String action, Object error) => AppLogger.warning(
-    _logTag,
-    '$action failed : reason=${FailureReasonClassifier.classify(error).name}',
-    error: error,
-  );
+  void _logFailure(String action, FailureReason reason, Object error) =>
+      AppLogger.warning(
+        _logTag,
+        '$action failed : reason=${reason.name}',
+        error: error,
+      );
 }

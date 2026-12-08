@@ -23,7 +23,7 @@ class SettingsDisplaySection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool isMirrored = ref.watch(newShotMirrorProvider);
+    final bool isMirrored = ref.watch(newShotMirrorProvider).isMirrored;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

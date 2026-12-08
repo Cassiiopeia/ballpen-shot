@@ -7,7 +7,6 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_bar.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
-import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -163,17 +162,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     return _openEditor(
       openVideo: () => widget.videoPicker.openVideoFile(job.videoPath),
       createSession: (SwingVideoPickResult pickResult) =>
-          _createNewVideoSession(
-            job.videoPath,
-            analysisResult: job.autoTrackResult,
-          ),
+          _createNewVideoSession(job.videoPath, finishedJob: job),
     );
   }
 
   /// 샷 없는 새 편집 대상: 기본 스타일, 설정의 좌우 반전
   Future<EditorSession> _createNewVideoSession(
     String? sourceVideoPath, {
-    AutoTrackResult? analysisResult,
+    AnalysisJob? finishedJob,
   }) async {
     final bool isMirrored = await ref
         .read(newShotMirrorProvider.notifier)
@@ -182,7 +178,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       sourceVideoPath: sourceVideoPath,
       defaultStyle: _readLibrary()?.defaultStyle,
       isMirrored: isMirrored,
-      analysisResult: analysisResult,
+      analysisResult: finishedJob?.autoTrackResult,
     );
   }
 

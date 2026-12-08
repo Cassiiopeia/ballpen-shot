@@ -165,6 +165,8 @@ void main() {
     );
     expect(find.text(PermissionSettingsSection.sectionTitle), findsOneWidget);
     expect(find.text(PermissionSettingsSection.deniedLabel), findsOneWidget);
+    await tester.ensureVisible(find.text(BsLabels.openSettings));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(BsLabels.openSettings));
     expect(_settingsOpener.openCount, 1);
     settingsAccess.status = AppPermissionStatus.granted;
