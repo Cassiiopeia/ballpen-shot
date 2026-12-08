@@ -1,14 +1,43 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-07T09:44:51Z",
-    "currentVersion": "0.47.0",
+    "lastUpdated": "2026-12-08T10:11:14Z",
+    "currentVersion": "0.48.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 42
+    "totalReleases": 43
   },
   "releases": [
+    {
+      "version": "0.48.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-08",
+      "pr_number": 330,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 필름 줄에서 타격 순간 골라 바로 분석\n  * 점을 끌 때 손가락 위 확대경 표시\n  * 착지까지 자동 예측하고 직접 수정\n\n* **개선**\n  * 예측 구간도 같은 진하기로 표시\n  * 타구를 못 찾으면 다음 단계로 바로 연결\n  * 분석 처리 일부 단축",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "필름 줄에서 타격 순간 골라 바로 분석",
+            "점을 끌 때 손가락 위 확대경 표시",
+            "착지까지 자동 예측하고 직접 수정"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "예측 구간도 같은 진하기로 표시",
+            "타구를 못 찾으면 다음 단계로 바로 연결",
+            "분석 처리 일부 단축"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.47.0",
       "project_type": "flutter",
