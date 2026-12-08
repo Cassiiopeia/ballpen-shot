@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/editor/application/canvas_view_transform.d
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
 
@@ -192,6 +193,25 @@ void main() {
         ),
         1,
       );
+    },
+    '확대경 자리(#316): 초점 위 72, 위 끝이면 넓은 쪽 옆, 좌우 끝은 영역 안 (지름 104)': () {
+      Offset resolveAt(Offset focalPoint) => BsLoupe.resolveCenter(
+        focalPoint: focalPoint,
+        bounds: Offset.zero & _viewportSize,
+      );
+      expect(resolveAt(const Offset(100, 200)), const Offset(100, 128));
+      // 위가 모자라면 오른쪽 초점은 왼쪽 옆, 왼쪽 초점은 오른쪽 옆 (위 끝 반지름 아래로)
+      expect(resolveAt(const Offset(150, 60)), const Offset(78, 60));
+      expect(resolveAt(const Offset(40, 30)), const Offset(112, 52));
+      // 왼쪽 끝 초점: 확대경은 영역 안으로 당김
+      expect(resolveAt(const Offset(10, 300)), const Offset(52, 228));
+      // 위 안전 영역: 확대경 위 끝 36은 안전 영역 30 아래면 위, 40 아래로 걸치면 옆
+      Offset resolveBelowSafeArea(double safeAreaTop) => BsLoupe.resolveCenter(
+        focalPoint: const Offset(40, 160),
+        bounds: Rect.fromLTRB(0, safeAreaTop, 200, 400),
+      );
+      expect(resolveBelowSafeArea(30), const Offset(52, 88));
+      expect(resolveBelowSafeArea(40), const Offset(112, 160));
     },
   });
 }

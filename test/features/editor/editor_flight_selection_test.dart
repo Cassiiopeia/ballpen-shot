@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_c
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,16 @@ List<double> _readFlightOpacities(WidgetTester tester) {
       .toList();
 }
 
+/// 끌기 확대경 투명도 (1 보임, 0 숨김)
+double _readLoupeOpacity(WidgetTester tester) => tester
+    .widget<AnimatedOpacity>(
+      find.descendant(
+        of: find.byType(BsLoupe),
+        matching: find.byType(AnimatedOpacity),
+      ),
+    )
+    .opacity;
+
 /// 점 1개 안내 투명도 (안내가 없으면 null)
 double? _readSinglePointHintOpacity(WidgetTester tester) {
   final Finder hintText = find.text(EditorSinglePointHint.message);
@@ -121,7 +132,7 @@ double? _readSinglePointHintOpacity(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('선 탭 선택 표: 선택, 가까운 선, 빈 곳 해제, 삭제·되돌리기, 확대 상태, 점 1개 안내', (
+  testWidgets('선 탭 선택 표: 선택, 가까운 선, 빈 곳 해제, 삭제·되돌리기, 확대 상태, 점 1개 안내, 끌기 확대경', (
     WidgetTester tester,
   ) async {
     await runRows(<String, FutureOr<void> Function()>{
@@ -235,6 +246,28 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('타구 1을 삭제했어요'), findsNothing);
         expect(readEditorState(tester).flights, hasLength(1));
+      },
+      '점 끌기 확대경 (#316): 끄는 동안 점 위에 보이고 점이 따라 옮겨짐, 놓으면 사라짐': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        await _pumpTwoFlights(tester);
+        await _tapFirstFlight(tester);
+        expect(_readLoupeOpacity(tester), 0);
+
+        final TestGesture gesture = await tester.startGesture(
+          findViewportPosition(tester, const Offset(0.2, _firstFlightY)),
+        );
+        await gesture.moveBy(const Offset(30, -40));
+        await tester.pump();
+        expect(_readLoupeOpacity(tester), 1);
+        final Offset movedPoint = readEditorState(
+          tester,
+        ).flights.first.points.first.position;
+        expect(movedPoint.dy, lessThan(_firstFlightY));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(_readLoupeOpacity(tester), 0);
       },
       '확대 상태에서도 선 판정은 화면 거리 24 기준': () async {
         // 이전 행의 화면·상태를 버림
