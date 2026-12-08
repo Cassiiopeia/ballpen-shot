@@ -185,6 +185,19 @@ void main() {
       await _settle();
       expect(_readStatuses(container).last, AnalysisJobStatus.finished);
     },
+    '취소한 분석이 답 없이 남으면 대기 상한 뒤 버림 (시스템이 이어 가기를 끝낸 뒤 대기열이 멈춰 있지 않게, #320)':
+        () async {
+          final AutoTrackRun run = AutoTrackRun();
+          final Future<void> waiting = run.abandonAfterCancel(
+            Completer<void>().future,
+            Duration.zero,
+          );
+          run.cancel();
+          await expectLater(
+            waiting,
+            throwsA(isA<AutoTrackCancelledException>()),
+          );
+        },
     '앱 밖 실패는 실패로 남기지 않고 멈춤 > 앞 화면 복귀 시 그 영상부터 다시 (남은 영상 연쇄 실패 방지, #247)':
         () async {
           resetFixture();

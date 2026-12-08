@@ -29,6 +29,8 @@ final analysisQueueProvider =
 class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   // 로그 접두사
   static const String _logTag = 'analysis queue';
+  // 취소·멈춘 분석이 정리되기를 기다리는 상한 (평소는 추론 1회 안에 끝남)
+  static const Duration _cancelledRunGrace = Duration(seconds: 15);
 
   int _nextJobId = 0;
   int _batchNumber = 0;
@@ -355,11 +357,14 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         job.videoPath,
       );
       final AutoTrackService service = ref.read(autoTrackServiceProvider);
-      final AutoTrackResult autoTrackResult = await service.analyze(
-        frameSource: sources.frameSource,
-        audioSource: sources.audioSource,
-        run: run,
-        videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
+      final AutoTrackResult autoTrackResult = await run.abandonAfterCancel(
+        service.analyze(
+          frameSource: sources.frameSource,
+          audioSource: sources.audioSource,
+          run: run,
+          videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
+        ),
+        _cancelledRunGrace,
       );
       if (!run.isCancelled) {
         _markJobFinished(job, autoTrackResult, service.effectiveMethodSettings);
