@@ -27,7 +27,7 @@ abstract final class BsSizes {
   // 편집 영상 좌우 밀기: 프레임 한 장을 넘기는 화면 거리
   static const double frameSwipePixels = 10;
   // 아래 탭 줄 높이
-  static const double tabBarHeight = 52;
+  static const double tabBarHeight = 48;
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
   static const double iconButton = 44;
@@ -87,8 +87,6 @@ abstract final class BsSizes {
   static const double floatingStatusBarHeight = 48;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
   static const double progressBarThickness = 3;
-  // 편집 화면 분석 표시를 펼쳤을 때 최대 폭
-  static const double analysisPanelMaxWidth = 300;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
   // 거르기·고르기 칩 높이

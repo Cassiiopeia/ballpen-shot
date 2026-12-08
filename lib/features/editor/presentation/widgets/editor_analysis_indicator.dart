@@ -6,7 +6,9 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_detail_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_activity_ring.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
@@ -16,13 +18,12 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 편집 화면 분석 표시: 영상 왼쪽 위 작은 알약(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 아래로 펼쳐 단계·시간·취소
+/// 편집 화면 분석 표시: 영상 아래 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
 /// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
-/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채 나타남), 영상 가운데는 가리지 않음
+/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 영상 밖 자리, 옵션 시트와 동시에 펼치지 않음 (영상 높이 확보)
 /// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
@@ -44,6 +45,7 @@ class _EditorAnalysisIndicatorState
 
   void _onPillPressed() {
     BsHaptics.light();
+    if (!_isExpanded) ref.read(editorProvider.notifier).closeOptionSheet();
     setState(() => _isExpanded = !_isExpanded);
   }
 
@@ -76,9 +78,18 @@ class _EditorAnalysisIndicatorState
     ref.listen<AutoTrackStatus>(
       autoTrackProvider.select((AutoTrackState state) => state.status),
       (AutoTrackStatus? previous, AutoTrackStatus next) {
-        // 실패는 사유·버튼을 바로 보이게 펼침, 표시가 사라지면 다음을 위해 접음
-        if (next == AutoTrackStatus.failed) setState(() => _isExpanded = true);
+        // 실패는 사유·버튼을 바로 보이게 펼침 (옵션 시트를 쓰는 중이면 접은 채), 표시가 사라지면 다음을 위해 접음
+        if (next == AutoTrackStatus.failed &&
+            !ref.read(editorProvider).isOptionSheetOpen) {
+          setState(() => _isExpanded = true);
+        }
         if (!_isVisibleStatus(next)) setState(() => _isExpanded = false);
+      },
+    );
+    ref.listen<bool>(
+      editorProvider.select((EditorState state) => state.isOptionSheetOpen),
+      (_, bool isOptionSheetOpen) {
+        if (isOptionSheetOpen) setState(() => _isExpanded = false);
       },
     );
     final AutoTrackState state = ref.watch(autoTrackProvider);
@@ -93,12 +104,14 @@ class _EditorAnalysisIndicatorState
   }
 
   Widget _buildIndicator(AutoTrackState state) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        maxWidth: BsSizes.analysisPanelMaxWidth,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        BsSpacing.screenEdge,
+        BsSpacing.xs,
+        BsSpacing.screenEdge,
+        BsSpacing.xs,
       ),
       child: BsPanel(
-        style: BsSurfaceStyle.videoOverlay,
         radius: _isExpanded ? BsRadius.inner : BsRadius.pill,
         child: _buildResizing(
           Column(
@@ -111,7 +124,7 @@ class _EditorAnalysisIndicatorState
                   padding: const EdgeInsets.only(
                     left: BsSpacing.lg,
                     right: BsSpacing.lg,
-                    bottom: BsSpacing.md,
+                    bottom: BsSpacing.sm,
                   ),
                   child: EditorAnalysisDetailPanel(
                     state: state,
@@ -156,11 +169,10 @@ class _EditorAnalysisIndicatorState
             right: BsSpacing.sm,
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _buildStatusMark(state),
               const SizedBox(width: BsSpacing.sm),
-              Flexible(
+              Expanded(
                 child: Text(
                   label,
                   maxLines: 1,

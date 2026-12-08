@@ -31,6 +31,14 @@ class ShotLibraryGrid extends StatelessWidget {
   static const int _columnCount = 3;
   // 칸 가로 / 세로 (세로 영상 기준)
   static const double _tileAspectRatio = 3 / 4;
+  // 칸 배치 (뼈대 화면과 공유)
+  static const SliverGridDelegate tileGridDelegate =
+      SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: _columnCount,
+        mainAxisSpacing: BsSpacing.xxs,
+        crossAxisSpacing: BsSpacing.xxs,
+        childAspectRatio: _tileAspectRatio,
+      );
   // 아래 떠 있는 분석 줄 + 주 버튼(또는 작업 줄)이 덮는 높이
   static const double _bottomOverlayHeight =
       BsSizes.floatingStatusBarHeight +
@@ -92,12 +100,7 @@ class ShotLibraryGrid extends StatelessWidget {
     final String dateLabel = _libraryService.formatDateHeader(group.date);
     // 가장자리까지 채운 격자, 칸 사이 2px
     return SliverGrid.builder(
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: _columnCount,
-        mainAxisSpacing: BsSpacing.xxs,
-        crossAxisSpacing: BsSpacing.xxs,
-        childAspectRatio: _tileAspectRatio,
-      ),
+      gridDelegate: tileGridDelegate,
       itemCount: group.shots.length,
       itemBuilder: (BuildContext context, int shotPosition) {
         final Shot shot = group.shots[shotPosition];

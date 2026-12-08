@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
@@ -11,7 +10,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 영상 영역 위 겹침: 잠깐 뜨는 것만 (위: 분석 표시·상태 알림·원래 크기, 아래: 알림), 가운데는 비움
+/// 영상 영역 위 겹침: 잠깐 뜨는 것만 (위: 상태 알림·원래 크기, 아래: 알림), 가운데는 비움
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
     super.key,
@@ -35,10 +34,6 @@ class EditorVideoOverlays extends StatelessWidget {
           Align(
             alignment: Alignment.topCenter,
             child: EditorStatusBadge(playback: playback),
-          ),
-          const Align(
-            alignment: Alignment.topLeft,
-            child: EditorAnalysisIndicator(),
           ),
           Align(alignment: Alignment.topRight, child: _buildResetZoomButton()),
           Align(
