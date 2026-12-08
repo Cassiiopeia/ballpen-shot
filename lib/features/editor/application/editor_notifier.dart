@@ -359,11 +359,15 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   }
 
   /// 부가 요소 일부 변경 (되돌리기 1회, 바뀐 게 없으면 기록 안 함)
-  void updateOverlay(ShotOverlay Function(ShotOverlay current) change) {
+  /// shouldRecordUndo: 끌기·입력 중 갱신이면 false (시작에 recordUndoPoint 1회)
+  void updateOverlay(
+    ShotOverlay Function(ShotOverlay current) change, {
+    bool shouldRecordUndo = true,
+  }) {
     final ShotOverlay nextOverlay = change(state.overlay);
     if (nextOverlay == state.overlay) return;
-    _recordUndoSnapshot();
-    state = state.copyWith(overlay: nextOverlay, canUndo: true, canRedo: false);
+    if (shouldRecordUndo) recordUndoPoint();
+    state = state.copyWith(overlay: nextOverlay);
   }
 
   /// 타구 하나 교체 (타깃 자리·거리, 비거리), shouldRecordUndo: 끌기 중 갱신이면 false (시작에 recordUndoPoint 1회)

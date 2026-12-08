@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/overlay_slot_builder.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
+import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -64,7 +65,7 @@ class VideoExportPlan {
 
   bool get isEmpty => slots.isEmpty;
 
-  /// 타구·스타일·표식·수치 구간·영상 길이·배속 > 구간 목록 (그릴 궤적이 없으면 빈 계획)
+  /// 타구·스타일·표식·수치·스코어 표시 구간·영상 길이·배속 > 구간 목록 (그릴 궤적도 스코어 표시도 없으면 빈 계획)
   /// 배속이 느리면 구간의 보이는 시간만 출력 영상 시간으로 늘어남 (그림 시각은 원본 시각 그대로)
   factory VideoExportPlan.build({
     required List<BallFlight> flights,
@@ -76,6 +77,7 @@ class VideoExportPlan {
     double playbackSpeedFactor = 1,
     List<ShotMarkerWindow> markerWindows = const <ShotMarkerWindow>[],
     List<ShotNumberWindow> numberWindows = const <ShotNumberWindow>[],
+    OverlayFadeWindow? scorecardWindow,
   }) {
     final VideoExportPlan sourcePlan = VideoExportPlan._build(
       flights: flights,
@@ -86,6 +88,7 @@ class VideoExportPlan {
       fadeOutDuration: fadeOutDuration,
       markerWindows: markerWindows,
       numberWindows: numberWindows,
+      scorecardWindow: scorecardWindow,
     );
     if (playbackSpeedFactor == 1) return sourcePlan;
     Duration toOutputTime(Duration sourceTime) => Duration(
@@ -110,12 +113,14 @@ class VideoExportPlan {
     required Duration fadeOutDuration,
     required List<ShotMarkerWindow> markerWindows,
     required List<ShotNumberWindow> numberWindows,
+    required OverlayFadeWindow? scorecardWindow,
   }) {
     final List<BallFlight> drawnFlights = <BallFlight>[
       for (final BallFlight flight in flights)
         if (flight.points.isNotEmpty) flight,
     ];
-    if (drawnFlights.isEmpty || videoDuration <= Duration.zero) {
+    if ((drawnFlights.isEmpty && scorecardWindow == null) ||
+        videoDuration <= Duration.zero) {
       return const VideoExportPlan._(<OverlayFrameSlot>[]);
     }
     // 영상 끝 뒤 남은 궤적: 마지막 프레임에 멈춘 채 마저 그림
@@ -130,7 +135,9 @@ class VideoExportPlan {
     );
     final List<OverlayFrameSlot> slots = OverlaySlotBuilder.build(
       spans: <OverlayChangeSpan>[
-        if (isFullPathVisible)
+        if (drawnFlights.isEmpty)
+          ...const <OverlayChangeSpan>[]
+        else if (isFullPathVisible)
           ..._fullPathSpans(
             cameraSpan: cameraSpan,
             totalDuration: totalDuration,
@@ -153,6 +160,8 @@ class VideoExportPlan {
             videoDuration: videoDuration,
             totalDuration: totalDuration,
           ),
+        // 스코어 표시 보이는 구간 (페이드만 움직임)
+        ...?scorecardWindow?.toChangeSpans(totalDuration),
       ],
       totalDuration: totalDuration,
       videoFramesPerSecond: videoFramesPerSecond,

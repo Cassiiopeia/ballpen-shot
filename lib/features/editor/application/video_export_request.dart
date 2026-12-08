@@ -18,7 +18,7 @@ class VideoExportRequest {
     required this.options,
     required this.isMirrored,
     this.overlay = ShotOverlay.none,
-    this.isNumberCountingEnabled = true,
+    this.isOverlayMotionEnabled = true,
   });
 
   final String sourceVideoPath;
@@ -31,8 +31,8 @@ class VideoExportRequest {
   final TrajectoryStyle style;
   final VideoExportOptions options;
   final bool isMirrored;
-  // 영상 위 부가 요소 (표식·수치 보이는 구간을 겹침 그림 계획에 포함)
+  // 영상 위 부가 요소 (표식·수치·스코어 표시 보이는 구간을 겹침 그림 계획에 포함)
   final ShotOverlay overlay;
-  // 수치 올라가기 (동작 줄이기면 false)
-  final bool isNumberCountingEnabled;
+  // 수치 올라가기·페이드 (동작 줄이기면 false)
+  final bool isOverlayMotionEnabled;
 }
