@@ -92,7 +92,7 @@ class _TargetDistanceSheetState extends State<TargetDistanceSheet> {
           BsTextInputField(
             controller: _controller,
             hint: ShotMarkerTexts.toUnitSymbol(widget.displayUnit),
-            style: BsSurfaceStyle.outlined,
+            style: BsSurfaceStyle.raised,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: <TextInputFormatter>[_distanceInputFormatter],
             isAutofocused: true,

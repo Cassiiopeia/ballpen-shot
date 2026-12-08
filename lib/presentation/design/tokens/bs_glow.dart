@@ -1,18 +1,10 @@
 import 'package:flutter/painting.dart';
 
-/// 은은한 빛 번짐 토큰: 주 버튼, 선택 고리, 손잡이·현재 위치 점 (채움·광택 없이 빛만)
+/// 은은한 빛 번짐 토큰: 영상 위 선택 고리, 손잡이·현재 위치 점 (판·버튼에는 쓰지 않음)
 abstract final class BsGlow {
-  static const Color _white16 = Color(0x29ffffff);
-  static const Color _white8 = Color(0x14ffffff);
   static const Color _white12 = Color(0x1fffffff);
   static const Color _white18 = Color(0x2effffff);
   static const Color _white55 = Color(0x8cffffff);
-
-  // 주 버튼 아래 옅은 빛: 0 0 22 흰 16% + 0 6 24 흰 8%
-  static const List<BoxShadow> primaryButton = <BoxShadow>[
-    BoxShadow(color: _white16, blurRadius: 22),
-    BoxShadow(color: _white8, blurRadius: 24, offset: Offset(0, 6)),
-  ];
 
   // 선택 고리(타일·견본): 0 0 16 흰 18%
   static const List<BoxShadow> selectionRing = <BoxShadow>[

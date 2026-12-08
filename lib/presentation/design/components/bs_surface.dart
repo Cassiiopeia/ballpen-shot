@@ -4,13 +4,13 @@ import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
 
-/// 단색 면: 채움 + 1px 선 + 선택적 빛 번짐 (패널·알약의 면 단일 원본)
+/// 단색 면: 채움 + (원형 버튼만) 옅은 선 + 선택적 빛 번짐 (판·알약의 면 단일 원본)
 /// 모양은 둥근 사각형 또는 원, 선 색이 투명이면 선 없음과 같음
 class BsSurface extends StatelessWidget {
   const BsSurface({
     super.key,
     required this.child,
-    this.radius = BsRadius.lg,
+    this.radius = BsRadius.card,
     this.isCircle = false,
     this.style = BsSurfaceStyle.panel,
     this.glow = const <BoxShadow>[],

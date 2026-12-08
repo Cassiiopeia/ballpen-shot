@@ -7,12 +7,10 @@ import 'package:ballpen_shot/features/settings/application/diagnostic_report_pro
 import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/analysis_accuracy_mode_row.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
-import 'package:ballpen_shot/features/settings/presentation/widgets/settings_row.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
@@ -23,12 +21,6 @@ class SettingsPage extends ConsumerWidget {
   static const String _title = '설정';
   static const String _feedbackLabel = BsLabels.sendFeedback;
   static const String _appVersionLabel = '앱 버전';
-
-  static const Widget _rowDivider = Divider(
-    height: BsSizes.borderWidth,
-    thickness: BsSizes.borderWidth,
-    color: BsColors.separatorLine,
-  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,32 +39,25 @@ class SettingsPage extends ConsumerWidget {
           bottom: BsSpacing.xl,
         ),
         children: <Widget>[
-          BsPanel(
-            radius: BsRadius.lg,
-            child: Column(
-              children: <Widget>[
-                // 분석을 못 하는 웹에서는 숨김
-                if (isAutoTrackSupported) ...<Widget>[
-                  const AnalysisAccuracyModeRow(),
-                  _rowDivider,
-                ],
-                SettingsRow(
-                  icon: Icons.mail_outline_rounded,
-                  title: _feedbackLabel,
-                  onPressed: () => Navigator.of(context).push(
-                    BsFadeScaleRoute<void>(
-                      builder: (BuildContext context) => const FeedbackPage(),
-                    ),
+          BsCardGroup(
+            children: <Widget>[
+              // 분석을 못 하는 웹에서는 숨김
+              if (isAutoTrackSupported) const AnalysisAccuracyModeRow(),
+              BsListRow(
+                icon: Icons.mail_outline_rounded,
+                title: _feedbackLabel,
+                onPressed: () => Navigator.of(context).push(
+                  BsFadeScaleRoute<void>(
+                    builder: (BuildContext context) => const FeedbackPage(),
                   ),
                 ),
-                _rowDivider,
-                SettingsRow(
-                  icon: Icons.info_outline_rounded,
-                  title: _appVersionLabel,
-                  valueText: appVersion,
-                ),
-              ],
-            ),
+              ),
+              BsListRow(
+                icon: Icons.info_outline_rounded,
+                title: _appVersionLabel,
+                valueText: appVersion,
+              ),
+            ],
           ),
           if (isPermissionSettingsSupported) const PermissionSettingsSection(),
         ],

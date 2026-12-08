@@ -1,0 +1,5 @@
+description=화면 코드에서 누름 직접 처리 금지 (눌림 반응·햅틱·동작 줄이기는 BsPressable). 끌기 전용 영역 2곳과 개발자 도구 제외
+paths=lib/features/
+extensions=.dart
+exclude=lib/features/dev_tools/,lib/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart,lib/features/library/presentation/widgets/shot_drag_select_region.dart
+pattern=\b(?:GestureDetector|InkWell|InkResponse)\(

@@ -138,7 +138,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   Widget _buildBarPanel(List<Widget> actions) {
     return BsPanel(
       style: BsSurfaceStyle.floatingBar,
-      radius: BsRadius.floating,
+      radius: BsRadius.pill,
       child: Row(children: actions),
     );
   }

@@ -28,7 +28,7 @@ class BsStepButton extends StatelessWidget {
       onPressed: onPressed,
       child: BsSurface(
         radius: BsRadius.sm,
-        style: BsSurfaceStyle.outlined,
+        style: BsSurfaceStyle.raised,
         child: SizedBox(
           width: BsSizes.stepButtonWidth,
           height: BsSizes.stepButtonHeight,

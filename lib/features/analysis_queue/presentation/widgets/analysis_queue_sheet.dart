@@ -91,10 +91,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
                     Navigator.of(context).pop();
                     rowSource.onOpenPressed(job);
                   },
-                  onRetryPressed: () {
-                    BsHaptics.light();
-                    rowSource.onRetryPressed(job);
-                  },
+                  onRetryPressed: () => rowSource.onRetryPressed(job),
                   onCancelPressed: () {
                     BsHaptics.light();
                     rowSource.onCancelPressed(job);

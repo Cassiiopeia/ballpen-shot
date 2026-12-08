@@ -10,7 +10,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_panel.dart';
 
 /// 글 입력칸: 패널 안 입력 (여러 줄이면 줄바꿈 키, 키보드 음성 입력 그대로 사용)
-/// style: 화면 위 panel, 시트 안 outlined / isDense: 목록 행 안 짧은 메모용 작은 여백
+/// style: 화면 위 panel, 시트 안 raised / isDense: 목록 행 안 짧은 메모용 작은 여백
 class BsTextInputField extends StatelessWidget {
   const BsTextInputField({
     super.key,
@@ -46,7 +46,7 @@ class BsTextInputField extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isMultiline = maximumLines > 1;
     return BsPanel(
-      radius: isDense ? BsRadius.md : BsRadius.lg,
+      radius: BsRadius.inner,
       style: style,
       padding: EdgeInsets.all(isDense ? BsSpacing.md : BsSpacing.lg),
       child: TextField(
@@ -64,7 +64,7 @@ class BsTextInputField extends StatelessWidget {
         style: BsTypography.body,
         decoration: InputDecoration.collapsed(
           hintText: hint,
-          hintStyle: BsTypography.body.copyWith(color: BsColors.textDisabled),
+          hintStyle: BsTypography.body.copyWith(color: BsColors.textMeta),
         ),
       ),
     );
