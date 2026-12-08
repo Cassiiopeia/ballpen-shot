@@ -83,12 +83,8 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     await _start(videoPath, pickedImpactTime: pickedImpactTime);
   }
 
-  /// 분석 실행: 진행 표시 > 결과·실패 반영 (고른 타격 순간이면 실패도 못 찾음으로 > 점 찍기로 이어짐)
-  Future<void> _start(String videoPath, {Duration? pickedImpactTime}) async {
-    if (!ref.read(isAutoTrackSupportedProvider)) return;
-    _videoPath = videoPath;
-    _run?.cancel();
-    _noticeTimer?.cancel();
+  /// 화면 안 분석 실행: 진행률·초안 타구를 상태에 반영 (지금 실행일 때만)
+  AutoTrackRun _createRun({required bool shouldShowDraftShots}) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
       onProgress: (AutoTrackStage stage, double progress) {
@@ -98,6 +94,25 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
           );
         }
       },
+      onDraftShot: (AutoTrackCandidate draftShot) {
+        if (shouldShowDraftShots && identical(_run, run)) {
+          state = state.copyWith(
+            draftShots: <AutoTrackCandidate>[...state.draftShots, draftShot],
+          );
+        }
+      },
+    );
+    return run;
+  }
+
+  /// 분석 실행: 진행 표시 > 결과·실패 반영 (고른 타격 순간이면 실패도 못 찾음으로 > 점 찍기로 이어짐)
+  Future<void> _start(String videoPath, {Duration? pickedImpactTime}) async {
+    if (!ref.read(isAutoTrackSupportedProvider)) return;
+    _videoPath = videoPath;
+    _run?.cancel();
+    _noticeTimer?.cancel();
+    final AutoTrackRun run = _createRun(
+      shouldShowDraftShots: pickedImpactTime == null,
     );
     _run = run;
     AppLogger.info(
@@ -159,7 +174,13 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     _videoPath = videoPath;
     _run?.cancel();
     _noticeTimer?.cancel();
-    state = const AutoTrackState(canAnalyze: true);
+    // 분석 중 표시에서 넘어온 결과는 중간에 idle 을 거치지 않음 (초안 정리가 취소로 보지 않게, #314)
+    state = AutoTrackState(
+      status: state.status == AutoTrackStatus.analyzing
+          ? AutoTrackStatus.analyzing
+          : AutoTrackStatus.idle,
+      canAnalyze: true,
+    );
     _showResult(autoTrackResult);
   }
 
@@ -192,6 +213,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     AnalysisProgress progress, {
     int? waitingAheadCount,
     int remainingJobCount = 0,
+    List<AutoTrackCandidate> draftShots = const <AutoTrackCandidate>[],
   }) {
     if (!ref.read(isAutoTrackSupportedProvider)) return;
     _run?.cancel();
@@ -201,6 +223,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
       progress: progress,
       waitingAheadCount: () => waitingAheadCount,
       remainingJobCount: remainingJobCount,
+      draftShots: draftShots,
       confirmedShots: const <AutoTrackCandidate>[],
       notice: AutoTrackNotice.none,
       pickedImpactTime: () => null,

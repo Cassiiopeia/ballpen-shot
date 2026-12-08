@@ -24,8 +24,9 @@ abstract final class CameraMotionStage {
   static const int frameStride = 3;
   // 한 번에 읽어 isolate로 넘기는 프레임 수 (원본 해상도 메모리 상한)
   static const int chunkFrameCount = 4;
-  // 진행률 중 이 단계의 시작 (앞 단계는 여기까지만 보고, 끝은 1)
-  static const double progressStart = 0.95;
+  // 진행률 중 이 단계의 구간 (앞 단계는 시작까지만 보고, 뒤는 비행 잇기·착지)
+  static const double progressStart = 0.8;
+  static const double progressEnd = 0.89;
   static const String _stageName = 'cameraMotion';
 
   /// 결과의 궤적 있는 후보에 카메라 움직임 붙이기 (소스가 장면을 못 읽으면 그대로)
@@ -43,11 +44,11 @@ abstract final class CameraMotionStage {
       ...trackedResult.possibleShots,
     ].where(_hasTrack).length;
     int doneCount = 0;
-    // 후보 순번 + 후보 안 묶음 비율 > 전체 진행률 (progressStart..1)
+    // 후보 순번 + 후보 안 묶음 비율 > 전체 진행률 (progressStart..progressEnd)
     void reportShare(double candidateShare) => run.report(
       AutoTrackStage.buildingTrajectory,
       progressStart +
-          (1 - progressStart) *
+          (progressEnd - progressStart) *
               (doneCount + candidateShare) /
               math.max(1, trackedCount),
     );

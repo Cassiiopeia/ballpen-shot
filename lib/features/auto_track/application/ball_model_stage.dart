@@ -1,17 +1,13 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
-import 'package:ballpen_shot/features/auto_track/application/address_model_stage.dart';
-import 'package:ballpen_shot/features/auto_track/application/address_window_scan_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_flight_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_shot.dart';
 import 'package:ballpen_shot/features/auto_track/application/best_mode_shot_collector.dart';
-import 'package:ballpen_shot/features/auto_track/application/ball_persist_stage.dart';
+import 'package:ballpen_shot/features/auto_track/application/fast_mode_shot_collector.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/work_counting_ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
@@ -19,7 +15,6 @@ import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_event_key.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
-import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_shot_decider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_features.dart';
@@ -29,19 +24,16 @@ import 'package:ballpen_shot/features/auto_track/domain/picked_impact_times.dart
 
 /// 학습 모델 경로 (#148, M5 동결 m5_best_v2 규칙 D): 타구음 후보 > 소리 점수(모델 A)
 /// 최고 정확도: 영상 전체 구간 사건(잔존 20초) + 소리 0.5 이상 창 사건 > 구간 사건 비행 추적 > 판정 > 확정 창 사건 비행 추적
-/// 빠르게: 소리 0.5 이상 창 사건 > 이탈 뒤 2초 잔존 확인 > 판정 > 확정 사건 비행 추적
+/// 빠르게: 소리 0.5 이상 창을 점수순으로 하나씩 (창 사건 > 잔존 2초 > 확정이 정해지면 비행 추적·초안) > 판정 (#314)
 /// 판정: R + 소리 확정, R + 비행 필터 통과(소리 없음) 후보, 나머지 버림 > 감지 후보
 /// 고른 타격 순간 (#313): 고른 시각 앞뒤 창만 빠르게 모음 (소리 점수 대신 고정 점수, 잔존 확인·판정은 같음)
 /// 적용할 수 없으면 null (컬러 영역을 못 읽는 소스, 무음, 타구음 후보 없음) > 호출자가 규칙 방식으로 분석
 abstract final class BallModelStage {
-  // 진행률 구간 끝 (단계 시간 비율에 맞춤, #166), 나머지는 카메라 움직임
+  // 진행률 구간 끝 (단계 시간 비율에 맞춤, #166), 나머지는 다듬기(카메라 움직임·비행 잇기·착지)
   // 최고 정확도: 영상 전체 구간 > 창 > 구간 사건 비행 > 확정 창 사건 비행
-  static const double bestSweepProgressEnd = 0.48;
-  static const double bestWindowProgressEnd = 0.56;
-  static const double bestDecidedFlightProgressStart = 0.88;
-  // 빠르게: 창 > 잔존 확인 > 확정 사건 비행
-  static const double fastWindowProgressEnd = 0.25;
-  static const double fastDecidedFlightProgressStart = 0.42;
+  static const double bestSweepProgressEnd = 0.4;
+  static const double bestWindowProgressEnd = 0.47;
+  static const double bestDecidedFlightProgressStart = 0.74;
   static const double progressEnd = CameraMotionStage.progressStart;
 
   static Future<List<ImpactCandidate>?> analyze({
@@ -115,98 +107,78 @@ abstract final class BallModelStage {
         methodSettings.isWholeVideoSearched && !sound.isPickedImpact;
     final double restBallCheckSeconds =
         methodSettings.restBallCheckLength.seconds;
-    final List<BallModelShot> shots = isBestMode
-        ? await BestModeShotCollector.collect(
+    return isBestMode
+        ? _analyzeBest(
             reader,
             runtime,
+            sound,
             soundTimes,
             soundScores,
-            progressStart: SoundAnalysisStage.soundProgressEnd,
-            sweepProgressEnd: bestSweepProgressEnd,
-            windowProgressEnd: bestWindowProgressEnd,
-            progressEnd: bestDecidedFlightProgressStart,
             restBallCheckSeconds: restBallCheckSeconds,
           )
-        : await _collectFastShots(
+        : _analyzeFast(
             reader,
             runtime,
+            sound,
             soundTimes,
             soundScores,
             restBallCheckSeconds: restBallCheckSeconds,
           );
-    return _decide(
-      shots,
-      sound,
-      reader,
-      runtime,
-      flightProgressStart: isBestMode
-          ? bestDecidedFlightProgressStart
-          : fastDecidedFlightProgressStart,
-    );
   }
 
-  /// 빠르게 사건 모음 (원본 m5_test_score.decide_fast): 창 사건마다 이탈 뒤 잔존 확인(빠르게 2초), 비행은 판정 뒤
-  static Future<List<BallModelShot>> _collectFastShots(
+  /// 최고 정확도: 사건 모음 > 판정 > 확정 창 사건 비행 추적
+  static Future<List<ImpactCandidate>> _analyzeBest(
     BallModelReader reader,
     BallModelRuntime runtime,
+    SoundAnalysis sound,
+    List<double> soundTimes,
+    List<double> soundScores, {
+    required double restBallCheckSeconds,
+  }) async => _decide(
+    await BestModeShotCollector.collect(
+      reader,
+      runtime,
+      soundTimes,
+      soundScores,
+      progressStart: SoundAnalysisStage.soundProgressEnd,
+      sweepProgressEnd: bestSweepProgressEnd,
+      windowProgressEnd: bestWindowProgressEnd,
+      progressEnd: bestDecidedFlightProgressStart,
+      restBallCheckSeconds: restBallCheckSeconds,
+    ),
+    sound,
+    reader,
+    runtime,
+    flightProgressStart: bestDecidedFlightProgressStart,
+  );
+
+  /// 빠르게: 창마다 끝까지 모음(확정 비행·초안 포함) > 전체 판정 (추적해 둔 비행 재사용, 남는 비행 구간 없음)
+  static Future<List<ImpactCandidate>> _analyzeFast(
+    BallModelReader reader,
+    BallModelRuntime runtime,
+    SoundAnalysis sound,
     List<double> soundTimes,
     List<double> soundScores, {
     required double restBallCheckSeconds,
   }) async {
-    final List<AddressWindowEvent> windowEvents = await reader.run.timeStage(
-      'modelAddress',
-      () => AddressWindowScanStage.findEvents(
-        reader,
-        runtime,
-        soundTimes,
-        soundScores,
-        progressStart: SoundAnalysisStage.soundProgressEnd,
-        progressEnd: fastWindowProgressEnd,
-      ),
+    final FastModeShots fastShots = await FastModeShotCollector.collect(
+      reader,
+      runtime,
+      sound,
+      soundTimes,
+      soundScores,
+      progressStart: SoundAnalysisStage.soundProgressEnd,
+      progressEnd: progressEnd,
+      restBallCheckSeconds: restBallCheckSeconds,
     );
-    final Map<BallModelEventKey, BallModelShot> pool =
-        <BallModelEventKey, BallModelShot>{};
-    for (final (int done, AddressWindowEvent windowEvent)
-        in windowEvents.indexed) {
-      final BallModelEventKey key = BallModelEventKey.of(windowEvent.event);
-      if (pool.containsKey(key)) continue;
-      BallModelShots.beginNthWork(
-        reader.run,
-        AutoTrackStage.confirmingImpact,
-        start: fastWindowProgressEnd,
-        end: fastDecidedFlightProgressStart,
-        done: done,
-        count: windowEvents.length,
-        plannedUnits: BallModelShots.addressWorkUnits(
-          (restBallCheckSeconds * reader.videoInfo.framesPerSecond).round(),
-        ),
-      );
-      final int departure = windowEvent.event.departureFrame;
-      final bool isRemaining = await reader.run.timeStage(
-        'modelPersist',
-        () => BallPersistStage.isBallRemaining(
-          reader,
-          runtime,
-          departureFrame: departure,
-          spot: (x: windowEvent.event.x, y: windowEvent.event.y),
-          soundSeconds: <double>[
-            for (final double time in soundTimes)
-              time - reader.videoInfo.videoStartSeconds,
-          ],
-          persistSeconds: restBallCheckSeconds,
-        ),
-      );
-      if (isRemaining) {
-        BallModelShots.logDropped(windowEvent);
-        continue;
-      }
-      pool[key] = BallModelShots.toShot(
-        windowEvent,
-        BallFlightModelStage.noFlight,
-        isWindowEvent: true,
-      );
-    }
-    return pool.values.toList();
+    return _decide(
+      fastShots.shots,
+      sound,
+      reader,
+      runtime,
+      flightProgressStart: progressEnd,
+      trackedFlightByKey: fastShots.flightByKey,
+    );
   }
 
   /// 후보 시각 > 소리 점수: 소리 표본이 있으면 모델 A, 고른 타격 순간이면 고정 점수
@@ -241,21 +213,27 @@ abstract final class BallModelStage {
     ];
   }
 
-  /// 규칙 D 판정 > 확정 창 사건 비행 추적(궤적용) > 확정·후보만 감지 후보로 (버린 사건은 로그만)
+  /// 규칙 D 판정 > 확정 창 사건 비행 추적(궤적용, 추적해 둔 것은 그대로) > 확정·후보만 감지 후보로 (버린 사건은 로그만)
   static Future<List<ImpactCandidate>> _decide(
     List<BallModelShot> shots,
     SoundAnalysis sound,
     BallModelReader reader,
     BallModelRuntime runtime, {
     required double flightProgressStart,
+    Map<BallModelEventKey, BallFlightTrack> trackedFlightByKey =
+        const <BallModelEventKey, BallFlightTrack>{},
   }) async {
     final Map<BallModelEvent, BallModelVerdict> verdicts =
         BallModelShotDecider.decide(<BallModelEvent>[
           for (final BallModelShot shot in shots) shot.signals,
         ]);
+    BallFlightTrack? trackedFlightOf(BallModelShot shot) =>
+        trackedFlightByKey[BallModelEventKey.of(shot.windowEvent.event)];
     final int flightCount = shots
         .where(
-          (BallModelShot shot) => _isFlightTrackedAfterDecision(shot, verdicts),
+          (BallModelShot shot) =>
+              _isFlightTrackedAfterDecision(shot, verdicts) &&
+              trackedFlightOf(shot) == null,
         )
         .length;
     int flightDone = 0;
@@ -264,22 +242,26 @@ abstract final class BallModelStage {
       final BallModelVerdict verdict = verdicts[decided.signals]!;
       BallModelShot shot = decided;
       if (_isFlightTrackedAfterDecision(decided, verdicts)) {
-        BallModelShots.beginNthWork(
-          reader.run,
-          AutoTrackStage.confirmingImpact,
-          start: flightProgressStart,
-          end: progressEnd,
-          done: flightDone++,
-          count: flightCount,
-          plannedUnits: BallModelShots.flightWorkUnits,
-        );
-        shot = BallModelShots.toShot(
-          decided.windowEvent,
-          await BallModelShots.trackFlight(
+        BallFlightTrack? flight = trackedFlightOf(decided);
+        if (flight == null) {
+          BallModelShots.beginNthWork(
+            reader.run,
+            AutoTrackStage.confirmingImpact,
+            start: flightProgressStart,
+            end: progressEnd,
+            done: flightDone++,
+            count: flightCount,
+            plannedUnits: BallModelShots.flightWorkUnits,
+          );
+          flight = await BallModelShots.trackFlight(
             reader,
             runtime,
             decided.windowEvent,
-          ),
+          );
+        }
+        shot = BallModelShots.toShot(
+          decided.windowEvent,
+          flight,
           isWindowEvent: true,
         );
       }
@@ -294,7 +276,7 @@ abstract final class BallModelStage {
         ' meanPeak=${shot.flight.summary.meanPeak} > ${verdict.name}',
       );
       if (verdict == BallModelVerdict.rejected) continue;
-      candidates.add(_toCandidate(shot, verdict, sound, reader));
+      candidates.add(BallModelShots.toCandidate(shot, verdict, sound, reader));
     }
     return candidates;
   }
@@ -306,36 +288,4 @@ abstract final class BallModelStage {
   ) =>
       shot.isWindowEvent &&
       verdicts[shot.signals] == BallModelVerdict.confirmed;
-
-  /// 확정: 발밑 확인 표시(신뢰도 0.7 + 소리 가산), 후보: 발사 궤적 신뢰도 0.6 (사용자가 고르면 선 표시)
-  static ImpactCandidate _toCandidate(
-    BallModelShot shot,
-    BallModelVerdict verdict,
-    SoundAnalysis sound,
-    BallModelReader reader,
-  ) {
-    final int departure = shot.signals.departureFrame;
-    final ({double x, double y}) ball = shot.windowEvent.restPointAt(departure);
-    final bool isConfirmed = verdict == BallModelVerdict.confirmed;
-    return ImpactCandidate(
-      timeSeconds: departure / reader.videoInfo.framesPerSecond,
-      confidence: isConfirmed
-          ? math.min(
-              1,
-              BallModelSettings.confirmedConfidence +
-                  BallModelSettings.confirmedSoundBonus *
-                      shot.signals.soundScore,
-            )
-          : BallModelSettings.possibleConfidence,
-      kind: shot.signals.hasFlight
-          ? ImpactCandidateKind.ballLaunch
-          : ImpactCandidateKind.ballMoved,
-      ballX: ball.x / reader.sourceSize.width,
-      ballY: ball.y / reader.sourceSize.height,
-      trackPoints: shot.flight.screenPoints,
-      hasMeaningfulSoundCandidate: sound.hasMeaningfulSoundCandidate,
-      clickScore: shot.signals.soundScore,
-      isFootRegionVerified: isConfirmed,
-    );
-  }
 }

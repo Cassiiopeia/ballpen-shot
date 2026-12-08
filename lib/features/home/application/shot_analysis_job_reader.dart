@@ -45,6 +45,7 @@ abstract final class ShotAnalysisJobReader {
       remainingJobCount: job.status == AnalysisJobStatus.analyzing
           ? jobs.skip(jobs.indexOf(job) + 1).where(_isActiveJob).length
           : 0,
+      draftShots: job.draftShots,
       autoTrackResult: job.autoTrackResult,
       failureReason: job.failureReason,
     );

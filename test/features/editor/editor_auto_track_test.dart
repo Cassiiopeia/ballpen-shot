@@ -90,6 +90,56 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(BsStatusPill), findsNothing);
         },
+        '분석 중 초안 타구는 바로 올리고, 최종 결과는 손대지 않은 초안만 교체 (#314)': () async {
+          // 이전 행의 화면·상태를 버림
+          await tester.pumpWidget(const SizedBox());
+          final (FakeAutoTrackService service, FakeEditorPlayback playback) =
+              await _pumpAnalyzingEditor(tester);
+          final EditorNotifier notifier = readEditorContainer(
+            tester,
+          ).read(editorProvider.notifier);
+          for (final double seconds in <double>[3, 1, 5]) {
+            service.lastRun!.publishDraftShot(createTestCandidate(seconds));
+            await tester.pump();
+          }
+          EditorState state = readEditorState(tester);
+          expect(state.flights, hasLength(3));
+          // 초안은 편집이 아님, 첫 초안 시각으로 이동
+          expect(state.hasUnsavedChanges, isFalse);
+          expect(state.canUndo, isFalse);
+          expect(playback.position.value, const Duration(seconds: 3));
+          expect(
+            notifier.contentToSave(shouldLeaveOutDrafts: true).flights,
+            isEmpty,
+          );
+          // 3초 초안은 고치고 5초 초안은 지움
+          notifier.selectFlight(1);
+          notifier.removePoint(2);
+          notifier.selectFlight(2);
+          notifier.removeSelectedFlight();
+          expect(
+            notifier.contentToSave(shouldLeaveOutDrafts: true).flights,
+            hasLength(1),
+          );
+          service.complete(
+            createTestResult(confirmedTimes: const <double>[3, 5, 7]),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+
+          state = readEditorState(tester);
+          // 고친 초안 유지, 지운 초안은 다시 올리지 않음, 최종에 없는 1초 초안 제거, 새 7초 추가
+          expect(
+            <int>[for (final flight in state.flights) flight.points.length],
+            <int>[2, 3],
+          );
+          expect(state.flights.last.impactTime, const Duration(seconds: 7));
+          notifier.undo();
+          await tester.pump();
+          expect(readEditorState(tester).flights, hasLength(1));
+          await tester.pump(AutoTrackNotifier.noticeDuration);
+          await tester.pumpAndSettle();
+        },
         '이미 점을 찍었으면 덮어쓰지 않고 적용 알약으로 물어봄': () async {
           // 이전 행의 화면·상태를 버림
           await tester.pumpWidget(const SizedBox());
