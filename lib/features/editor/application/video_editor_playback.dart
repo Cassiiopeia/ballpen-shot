@@ -48,9 +48,12 @@ class VideoEditorPlayback extends EditorPlayback {
       await _controller.pause();
       return;
     }
-    if (_clock.value >= videoDuration) {
-      await _controller.seekTo(Duration.zero);
-      _clock.jumpTo(Duration.zero);
+    final Duration? restartTime =
+        takeReplayStart() ??
+        (_clock.value >= videoDuration ? Duration.zero : null);
+    if (restartTime != null) {
+      _clock.jumpTo(restartTime);
+      await _controller.seekTo(restartTime);
     }
     await _controller.play();
   }

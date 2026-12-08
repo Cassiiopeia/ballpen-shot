@@ -41,8 +41,7 @@ class EditorVideoCanvas extends ConsumerStatefulWidget {
   final double videoAspectRatio;
   final ValueNotifier<CanvasZoom> canvasZoom;
   // 제스처 층으로 그대로 전달 (EditorCanvasGestureLayer 참고)
-  final bool Function(Offset viewportPosition, Size viewportSize)?
-  onEmptySpaceTapped;
+  final EmptyVideoTapHandler? onEmptySpaceTapped;
 
   @override
   ConsumerState<EditorVideoCanvas> createState() => _EditorVideoCanvasState();

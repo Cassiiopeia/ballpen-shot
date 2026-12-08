@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+
 /// 편집 화면 재생 조작 계약: 현재 시각, 재생 상태, 탐색, 영상 fps 기준 프레임 단위
 abstract class EditorPlayback {
   // 영상 프레임률을 모를 때 쓰는 초당 프레임 수 (분석 소스 기본값과 같음)
@@ -22,11 +25,46 @@ abstract class EditorPlayback {
   ValueListenable<bool> get isPlaying;
   Duration get videoDuration;
 
-  /// 재생 중이면 정지, 정지 중이면 재생 (끝이면 처음부터)
+  /// 재생 중이면 정지, 정지 중이면 재생 (완성 선 장면이면 타격 직전부터, 끝이면 처음부터)
   Future<void> togglePlayback();
 
   /// 정지 > 해당 시각으로 이동 (0..영상 길이로 제한)
   Future<void> seekTo(Duration target);
+
+  // 완성 선 정지 장면 시각, 그 장면에서 재생을 누르면 시작할 시각
+  ({Duration stillTime, Duration replayStart})? _completeLineView;
+
+  /// 타구의 선이 다 그려진 장면에서 정지, 다음 재생은 타격 직전부터 (선을 만들 수 없는 타구는 타격 시각)
+  Future<void> showCompleteLine(BallFlight flight) async {
+    final (Duration, Duration)? loopRange = EditorFlightLoopPreview.toLoopRange(
+      flight,
+    );
+    if (loopRange == null) {
+      final Duration? markerTime = flight.markerTime;
+      if (markerTime != null) await seekTo(markerTime);
+      return;
+    }
+    final (Duration replayStart, Duration lineEnd) = loopRange;
+    // 장면 컷 뒤에는 선이 숨어 컷 직전, 영상보다 긴 비행은 영상 끝
+    final Duration? visibleUntil = flight.visibleUntil;
+    Duration stillTime = visibleUntil != null && lineEnd >= visibleUntil
+        ? visibleUntil - frameStep
+        : lineEnd;
+    if (stillTime > videoDuration) stillTime = videoDuration;
+    _completeLineView = (stillTime: stillTime, replayStart: replayStart);
+    await seekTo(stillTime);
+  }
+
+  /// 완성 선 장면에 그대로 있으면 다시 시작할 시각 (한 번만, 다른 곳으로 옮겼으면 null)
+  @protected
+  Duration? takeReplayStart() {
+    final ({Duration stillTime, Duration replayStart})? view =
+        _completeLineView;
+    _completeLineView = null;
+    return view != null && view.stillTime == position.value
+        ? view.replayStart
+        : null;
+  }
 
   /// 영상 시각 > 진행률 0..1
   double toProgress(Duration time) {

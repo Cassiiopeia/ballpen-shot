@@ -76,7 +76,8 @@ void main() {
           expect(state.flights, hasLength(2));
           // 자동 적용은 타구를 선택하지 않음 (손잡이 없음, 선을 눌러 고름)
           expect(state.selectedFlightIndex, isNull);
-          expect(playback.position.value, const Duration(seconds: 1));
+          // 첫 타구의 선이 다 그려진 장면 (마지막 점 시각)
+          expect(playback.position.value, const Duration(milliseconds: 1900));
           expect(find.text('타구 2개를 찾았어요'), findsOneWidget);
           expect(tester.takeException(), isNull);
 
@@ -104,10 +105,10 @@ void main() {
           }
           EditorState state = readEditorState(tester);
           expect(state.flights, hasLength(3));
-          // 초안은 편집이 아님, 첫 초안 시각으로 이동
+          // 초안은 편집이 아님, 첫 초안의 완성 선 장면으로 이동
           expect(state.hasUnsavedChanges, isFalse);
           expect(state.canUndo, isFalse);
-          expect(playback.position.value, const Duration(seconds: 3));
+          expect(playback.position.value, const Duration(milliseconds: 3900));
           expect(
             notifier.contentToSave(shouldLeaveOutDrafts: true).flights,
             isEmpty,
