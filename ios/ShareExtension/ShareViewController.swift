@@ -10,12 +10,27 @@ final class ShareViewController: UIViewController {
   private static let failedTitle = "영상을 가져오지 못했어요"
   private static let closeLabel = "닫기"
 
+  // 실패 모달 모양: lib/presentation/design 의 BsConfirmDialog 와 같은 값 (bs_colors, bs_radius, bs_spacing, bs_typography, bs_motion)
+  private static let scrimColor = UIColor.black.withAlphaComponent(0.6)
+  private static let sheetColor = UIColor(white: 0x23 / 255.0, alpha: 1)
+  private static let textColor = UIColor(white: 0xf5 / 255.0, alpha: 1)
+  private static let cardCornerRadius: CGFloat = 24
+  private static let cardPadding: CGFloat = 24
+  private static let screenEdge: CGFloat = 16
+  private static let cardMaxWidth: CGFloat = 320
+  private static let buttonHeight: CGFloat = 56
+  private static let titleFontSize: CGFloat = 24
+  private static let buttonFontSize: CGFloat = 17
+  private static let enterScale: CGFloat = 0.96
+  private static let enterSeconds: TimeInterval = 0.24
+  private static let pressedScale: CGFloat = 0.96
+
   private let spinner = UIActivityIndicatorView(style: .large)
   private var hasStarted = false
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+    view.backgroundColor = Self.scrimColor
     spinner.color = .white
     spinner.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(spinner)
@@ -95,13 +110,100 @@ final class ShareViewController: UIViewController {
     extensionContext?.completeRequest(returningItems: nil)
   }
 
+  // 실패 모달: 바깥 닫기 영역 > 판(제목, 닫기 버튼) > 페이드 + 살짝 확대
   private func showFailure() {
     spinner.stopAnimating()
-    let alert = UIAlertController(title: Self.failedTitle, message: nil, preferredStyle: .alert)
-    alert.addAction(
-      UIAlertAction(title: Self.closeLabel, style: .default) { _ in
-        self.extensionContext?.completeRequest(returningItems: nil)
-      })
-    present(alert, animated: true)
+    addOutsideCloseArea()
+    let card = makeFailureCard()
+    view.addSubview(card)
+    let preferredWidth = card.widthAnchor.constraint(equalToConstant: Self.cardMaxWidth)
+    preferredWidth.priority = .defaultHigh
+    NSLayoutConstraint.activate([
+      card.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+      card.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+      card.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: Self.screenEdge),
+      preferredWidth,
+    ])
+    animateEntrance(of: card)
+    UIAccessibility.post(notification: .screenChanged, argument: card)
+  }
+
+  private func addOutsideCloseArea() {
+    let outsideArea = UIControl(frame: view.bounds)
+    outsideArea.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    outsideArea.addAction(UIAction { [weak self] _ in self?.close() }, for: .touchUpInside)
+    view.addSubview(outsideArea)
+  }
+
+  private func makeFailureCard() -> UIView {
+    let titleLabel = UILabel()
+    titleLabel.text = Self.failedTitle
+    titleLabel.textColor = Self.textColor
+    titleLabel.font = UIFontMetrics(forTextStyle: .title2)
+      .scaledFont(for: .systemFont(ofSize: Self.titleFontSize, weight: .heavy))
+    titleLabel.adjustsFontForContentSizeCategory = true
+    titleLabel.textAlignment = .center
+    titleLabel.numberOfLines = 0
+    titleLabel.lineBreakStrategy = .hangulWordPriority
+
+    let stack = UIStackView(arrangedSubviews: [titleLabel, makeCloseButton()])
+    stack.axis = .vertical
+    stack.spacing = Self.cardPadding
+    stack.translatesAutoresizingMaskIntoConstraints = false
+
+    let card = UIView()
+    card.backgroundColor = Self.sheetColor
+    card.layer.cornerRadius = Self.cardCornerRadius
+    card.accessibilityViewIsModal = true
+    card.translatesAutoresizingMaskIntoConstraints = false
+    card.addSubview(stack)
+    NSLayoutConstraint.activate([
+      stack.topAnchor.constraint(equalTo: card.topAnchor, constant: Self.cardPadding),
+      stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -Self.cardPadding),
+      stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: Self.cardPadding),
+      stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -Self.cardPadding),
+    ])
+    return card
+  }
+
+  // 주 버튼: 흰 알약 + 검은 글자, 눌리면 살짝 줄어듦
+  private func makeCloseButton() -> UIButton {
+    var configuration = UIButton.Configuration.filled()
+    configuration.cornerStyle = .capsule
+    configuration.baseBackgroundColor = .white
+    configuration.baseForegroundColor = .black
+    var title = AttributedString(Self.closeLabel)
+    title.font = UIFontMetrics(forTextStyle: .headline)
+      .scaledFont(for: .systemFont(ofSize: Self.buttonFontSize, weight: .bold))
+    configuration.attributedTitle = title
+
+    let button = UIButton(
+      configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.close() })
+    button.configurationUpdateHandler = { button in
+      let scale = button.isHighlighted && !UIAccessibility.isReduceMotionEnabled ? Self.pressedScale : 1
+      button.transform = CGAffineTransform(scaleX: scale, y: scale)
+    }
+    button.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.buttonHeight).isActive = true
+    return button
+  }
+
+  // 동작 줄이기면 바로 표시
+  private func animateEntrance(of card: UIView) {
+    guard !UIAccessibility.isReduceMotionEnabled else { return }
+    card.alpha = 0
+    card.transform = CGAffineTransform(scaleX: Self.enterScale, y: Self.enterScale)
+    let animator = UIViewPropertyAnimator(
+      duration: Self.enterSeconds,
+      controlPoint1: CGPoint(x: 0.2, y: 0.8),
+      controlPoint2: CGPoint(x: 0.2, y: 1)
+    ) {
+      card.alpha = 1
+      card.transform = .identity
+    }
+    animator.startAnimation()
+  }
+
+  private func close() {
+    extensionContext?.completeRequest(returningItems: nil)
   }
 }

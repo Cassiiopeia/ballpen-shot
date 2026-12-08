@@ -30,14 +30,6 @@ final List<_ForbiddenPattern> _featureForbiddenPatterns = <_ForbiddenPattern>[
     allowedPaths: _colorLiteralAllowedPaths,
   ),
   _ForbiddenPattern('Material 색 Colors.', RegExp(r'(?<![A-Za-z_])Colors\.')),
-  _ForbiddenPattern('showModalBottomSheet(', RegExp(r'showModalBottomSheet\(')),
-  _ForbiddenPattern(
-    '대화상자 직접 사용 showDialog/AlertDialog 등 (showBsConfirmDialog 사용)',
-    RegExp(
-      r'(?<![A-Za-z_])show(General|Cupertino)?Dialog\(|'
-      r'(?<![A-Za-z_])(Alert|Simple|CupertinoAlert)?Dialog\(',
-    ),
-  ),
   _ForbiddenPattern(
     '숫자 간격 EdgeInsets.all(<숫자>)',
     RegExp(r'EdgeInsets\.all\(\s*\d'),
@@ -76,19 +68,48 @@ const Set<String> _rawSpinnerAllowedPaths = <String>{
   'lib/presentation/design/components/bs_progress_spinner.dart',
 };
 
+/// 규칙 파일(docs/architecture/rules)의 pattern 값
+RegExp _readRulePattern(String ruleId) {
+  const String patternKey = 'pattern=';
+  final String patternLine = File('docs/architecture/rules/$ruleId.rule')
+      .readAsLinesSync()
+      .firstWhere((String line) => line.startsWith(patternKey));
+  return RegExp(patternLine.substring(patternKey.length), multiLine: true);
+}
+
 /// 화면 코드 직접 사용 금지 규칙 행
 TestRows readFeatureCodeRules() {
   final List<File> featureFiles = listDartFiles('lib/features');
   final List<File> libraryFiles = listDartFiles('lib');
   return <String, void Function()>{
+    '시스템 모달 규칙(.rule)이 직접 호출을 잡고 공통 부품은 통과시킴': () {
+      final RegExp systemModal = _readRulePattern('no-system-modal');
+      const List<String> violatingSnippets = <String>[
+        'showDialog<bool>(context: context)',
+        'showAdaptiveDialog(context: context)',
+        'showCupertinoModalPopup<void>(context: context)',
+        'showModalBottomSheet(context: context)',
+        'showDatePicker(context: context)',
+        'AlertDialog.adaptive(title: title)',
+        'ScaffoldMessenger.of(context).showSnackBar(bar)',
+        'PopupMenuButton<int>(itemBuilder: builder)',
+      ];
+      for (final String snippet in violatingSnippets) {
+        expect(systemModal.hasMatch(snippet), isTrue, reason: snippet);
+      }
+      const List<String> allowedSnippets = <String>[
+        'showBsConfirmDialog(context: context)',
+        'showBsBottomSheet<void>(context: context)',
+        'BsConfirmDialog(title: title)',
+      ];
+      for (final String snippet in allowedSnippets) {
+        expect(systemModal.hasMatch(snippet), isFalse, reason: snippet);
+      }
+    },
     '금지 패턴이 위반 예시를 잡고 토큰 사용은 통과시킴': () {
       const List<String> violatingSnippets = <String>[
         'Color(0xff000000)',
         'Colors.white',
-        'showModalBottomSheet(context: context)',
-        'showDialog(context: context)',
-        'AlertDialog(title: title)',
-        'showCupertinoDialog(context: context)',
         'EdgeInsets.all(13)',
         'EdgeInsets.symmetric(horizontal: BsSpacing.md, vertical: 4)',
         'EdgeInsets.only(bottom: 12)',
@@ -114,7 +135,6 @@ TestRows readFeatureCodeRules() {
         'BsColors.accent',
         'EdgeInsets.all(BsSpacing.md)',
         'EdgeInsets.only(bottom: BsSpacing.md), child: Flexible(flex: 6)',
-        'showBsConfirmDialog(context: context)',
         'BorderRadius.circular(BsRadius.md)',
         'SizedBox(width: double.infinity)',
         'SizedBox(height: BsSpacing.md)',
@@ -130,7 +150,7 @@ TestRows readFeatureCodeRules() {
         );
       }
     },
-    'features 코드는 색·간격·글자 크기·대화상자를 직접 쓰지 않음': () {
+    'features 코드는 색·간격·글자 크기를 직접 쓰지 않음': () {
       final List<String> violations = <String>[];
       for (final File file in featureFiles) {
         final String projectPath = toProjectPath(file);

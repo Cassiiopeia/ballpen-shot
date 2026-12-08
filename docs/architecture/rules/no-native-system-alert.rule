@@ -1,0 +1,4 @@
+description=네이티브 코드의 시스템 알림창·토스트 직접 사용 금지 (앱 모양의 커스텀 화면 사용)
+paths=ios/Runner/,ios/ShareExtension/,android/app/src/main/
+extensions=.swift,.m,.mm,.kt,.java
+pattern=UIAlertController|UIAlertView|UIActionSheet|NSAlert|\.confirmationDialog\(|AlertDialog|DialogFragment|BottomSheetDialog|DatePickerDialog|TimePickerDialog|Toast\.makeText|Snackbar\.make|PopupMenu\(

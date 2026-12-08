@@ -1,0 +1,5 @@
+description=시스템 모달·기본 모양 알림 직접 사용 금지 (showBsConfirmDialog, showBsBottomSheet 사용. 제외 2파일은 두 공통 부품의 원본)
+paths=lib/
+extensions=.dart
+exclude=lib/presentation/design/components/bs_confirm_dialog.dart,lib/presentation/design/components/bs_bottom_sheet.dart
+pattern=(?<![A-Za-z_])(show(Adaptive|Cupertino|General)?Dialog|showCupertinoModalPopup|showCupertinoSheet|showModalBottomSheet|showBottomSheet|showDatePicker|showTimePicker|showDateRangePicker|showMenu|showSearch|showAboutDialog|showLicensePage|showSnackBar|showMaterialBanner|AlertDialog|SimpleDialog|CupertinoAlertDialog|CupertinoActionSheet|CupertinoDatePicker|Dialog|SnackBar|MaterialBanner|PopupMenuButton|DropdownButton|DropdownButtonFormField|DropdownMenu|MenuAnchor|Tooltip)(\.\w+)?\s*(<[^()]*>)?\(
