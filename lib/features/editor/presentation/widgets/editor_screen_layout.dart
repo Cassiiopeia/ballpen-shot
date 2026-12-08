@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
+import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
@@ -173,6 +175,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       children: <Widget>[
         _buildTopBar(context),
         Expanded(child: _buildVideoArea()),
+        EditorGuideCard(playback: widget.playback),
         ..._buildBottom(),
       ],
     );
@@ -205,7 +208,15 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       child: EditorTopBar(
         onClosePressed: widget.onClosePressed,
         onDonePressed: widget.onDonePressed,
-        onExportPressed: widget.onExportPressed,
+        // 저장을 눌렀으면 처음 안내 끝
+        onExportPressed: widget.onExportPressed == null
+            ? null
+            : () {
+                ref
+                    .read(editorGuideProvider.notifier)
+                    .completeStep(EditorGuideStep.save);
+                widget.onExportPressed!();
+              },
         isSavingShot: widget.isSavingShot,
         testBuildAction: widget.testBuildAction,
       ),

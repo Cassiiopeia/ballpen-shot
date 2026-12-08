@@ -137,6 +137,7 @@ abstract final class BsSizes {
   // 진행 표시 원 선 굵기
   static const double progressStrokeWidth = 2.5;
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
+  static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;

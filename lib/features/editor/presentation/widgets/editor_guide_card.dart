@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+
+/// 처음 안내 한 줄 (영상 아래, 영상을 덮지 않음): 공 캐릭터 > 할 일 한 가지 > 건너뛰기
+/// 타구가 있고 옵션 시트가 닫혀 있을 때만, 그 행동을 하면 다음 단계
+class EditorGuideCard extends ConsumerStatefulWidget {
+  const EditorGuideCard({super.key, required this.playback});
+
+  final EditorPlayback playback;
+
+  static const String skipLabel = '건너뛰기';
+
+  static String toMessage(EditorGuideStep step) => switch (step) {
+    EditorGuideStep.play => '영상을 눌러 선과 공을 맞춰 보세요',
+    EditorGuideStep.selectLine => '선을 누르면 점을 끌어 고칠 수 있어요',
+    EditorGuideStep.save => '마음에 들면 위의 저장 버튼을 눌러요',
+  };
+
+  @override
+  ConsumerState<EditorGuideCard> createState() => _EditorGuideCardState();
+}
+
+class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
+  @override
+  void initState() {
+    super.initState();
+    widget.playback.isPlaying.addListener(_onPlayingChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.playback.isPlaying.removeListener(_onPlayingChanged);
+    super.dispose();
+  }
+
+  /// 안내가 보이는 중의 재생만 인정 (시트의 구간 반복 재생 제외)
+  void _onPlayingChanged() {
+    if (!widget.playback.isPlaying.value || !_canShow()) return;
+    ref.read(editorGuideProvider.notifier).completeStep(EditorGuideStep.play);
+  }
+
+  bool _canShow() {
+    final EditorState editorState = ref.read(editorProvider);
+    return editorState.hasAnyPoint && !editorState.isOptionSheetOpen;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<bool>(
+      editorProvider.select(
+        (EditorState state) => state.selectedFlightIndex != null,
+      ),
+      (_, bool hasSelectedFlight) {
+        if (!hasSelectedFlight || !_canShow()) return;
+        ref
+            .read(editorGuideProvider.notifier)
+            .completeStep(EditorGuideStep.selectLine);
+      },
+    );
+    final EditorGuideStep? step = ref.watch(editorGuideProvider);
+    final bool canShow = ref.watch(
+      editorProvider.select(
+        (EditorState state) => state.hasAnyPoint && !state.isOptionSheetOpen,
+      ),
+    );
+    return BsAnimatedSize(
+      alignment: Alignment.bottomCenter,
+      child: step == null || !canShow
+          ? const SizedBox(width: double.infinity)
+          : _buildRow(step),
+    );
+  }
+
+  Widget _buildRow(EditorGuideStep step) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BsSpacing.screenEdge,
+        vertical: BsSpacing.xs,
+      ),
+      child: Row(
+        children: <Widget>[
+          BsIllustration(
+            kind: step == EditorGuideStep.save
+                ? BsIllustrationKind.taskSucceeded
+                : BsIllustrationKind.analysisSearching,
+            size: BsSizes.guideIllustration,
+          ),
+          const SizedBox(width: BsSpacing.sm),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                EditorGuideCard.toMessage(step),
+                maxLines: 2,
+                style: BsTypography.label,
+              ),
+            ),
+          ),
+          BsPillButton(
+            label: EditorGuideCard.skipLabel,
+            isTextOnly: true,
+            isCompact: true,
+            onPressed: ref.read(editorGuideProvider.notifier).finish,
+          ),
+        ],
+      ),
+    );
+  }
+}
