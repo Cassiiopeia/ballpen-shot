@@ -10,9 +10,8 @@ import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속, 저장 후 동작을 칩 줄로 고름
+/// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속을 칩 줄로 고름
 /// 편집 화면에서 열면 좌우 반전 줄 추가 (편집 내용에 속해 저장된 샷 목록에서는 없음)
 /// 궤적을 빼면 궤적 표시 방식 줄은 숨김 (고를 의미가 없음)
 class EditorExportOptionsPanel extends ConsumerWidget {
@@ -24,7 +23,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
   static const String trajectoryTitle = '궤적';
   static const String displayTitle = '궤적 표시';
   static const String speedTitle = '배속';
-  static const String afterActionTitle = '저장 후';
   static const String mirrorTitle = '좌우 반전';
 
   static const Map<ExportResolution, String> resolutionLabels =
@@ -44,11 +42,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
       <ExportPlaybackSpeed, String>{
         ExportPlaybackSpeed.normal: '원속',
         ExportPlaybackSpeed.half: '0.5배',
-      };
-  static const Map<ExportAfterAction, String> afterActionLabels =
-      <ExportAfterAction, String>{
-        ExportAfterAction.saveToGallery: BsLabels.saveToGallery,
-        ExportAfterAction.share: BsLabels.share,
       };
 
   @override
@@ -100,6 +93,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ),
         _OptionGroup(
           title: speedTitle,
+          isLast: !canChooseMirror,
           chips: _buildChoiceChips<ExportPlaybackSpeed>(
             labels: speedLabels,
             selected: options.playbackSpeed,
@@ -110,18 +104,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ),
         ),
         if (canChooseMirror) _buildMirrorGroup(ref),
-        _OptionGroup(
-          title: afterActionTitle,
-          isLast: true,
-          chips: _buildChoiceChips<ExportAfterAction>(
-            labels: afterActionLabels,
-            selected: options.afterAction,
-            onSelected: (ExportAfterAction choice) => notifier.change(
-              (VideoExportOptions current) =>
-                  current.copyWith(afterAction: choice),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -132,6 +114,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
     );
     return _OptionGroup(
       title: mirrorTitle,
+      isLast: true,
       chips: _buildChoiceChips<bool>(
         labels: const <bool, String>{
           false: TrajectoryStyleOptions.offLabel,
