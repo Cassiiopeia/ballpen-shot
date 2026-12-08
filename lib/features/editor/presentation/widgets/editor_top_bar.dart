@@ -58,7 +58,27 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: onClosePressed,
         ),
         ?testBuildAction,
-        const Spacer(),
+        // 버튼이 모두 나온 좁은 화면(테스트 빌드 + 다시 실행)에서는 넘치지 않게 조금 줄임
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: _buildActions(ref, canUndo, canRedo, shotId),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActions(
+    WidgetRef ref,
+    bool canUndo,
+    bool canRedo,
+    String? shotId,
+  ) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
         BsIconButton(
           icon: Icons.undo_rounded,
           semanticLabel: _undoLabel,
