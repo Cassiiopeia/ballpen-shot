@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 
 import '../domain/analysis_trace.dart';
@@ -8,6 +10,7 @@ import '../domain/ball_model_runtime.dart';
 import '../domain/inference_accelerator.dart';
 import 'core_ml_heatmap_session.dart';
 import 'heatmap_accelerator_selection.dart';
+import 'heatmap_session_options.dart';
 import 'inference_accelerator_run_marker.dart';
 import 'ort_single_output_runner.dart';
 
@@ -16,7 +19,7 @@ import 'ort_single_output_runner.dart';
 /// 히트맵 세션은 분석 1건 동안 유지, 쓰는 분석이 없으면 닫아 ORT 메모리 영역 반환 (#205). 소리 세션은 작아 앱 수명 동안 유지
 /// 히트맵 실행 장치는 고른 값 (정식 빌드 CPU, 테스트 빌드 권장 장치, #320)
 /// 가속 장치 실패·비정상 출력은 CPU 로 바꿔 같은 추론 다시 실행, CPU 실패는 호출자에게 그대로 던짐 (규칙 방식으로 물러남)
-/// CoreML: 비행 모델 576 이하 입력만 고정 크기 네이티브 세션, 그 외 입력은 CPU 세션
+/// CoreML: 비행 모델 576 이하 입력만 고정 크기 네이티브 세션, 그 외 입력과 앱이 뒤에 있을 때는 CPU 세션
 class OnnxBallModelRuntime implements BallModelRuntime {
   OnnxBallModelRuntime._();
 
@@ -68,12 +71,21 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   @override
   String get acceleratorLabel => activeAccelerator.label;
 
-  /// 테스트 빌드 기본값 (앱 시작 1회): 플랫폼 권장 장치, 직전 실행이 가속 분석 중 꺼졌으면 CPU
-  void applyTestBuildDefaultAccelerator() =>
-      _acceleratorSelection.applyTestBuildDefault(
-        recommended: InferenceAccelerator.recommendedFor(isIos: Platform.isIOS),
-        marker: InferenceAcceleratorRunMarker.inApplicationSupport(),
-      );
+  /// 테스트 빌드 기본값 (앱 시작 1회): 플랫폼 권장 장치, 직전 실행이 가속 분석 중 꺼졌으면 CPU > 앱 앞뒤 전환 구독
+  void applyTestBuildDefaultAccelerator() {
+    _acceleratorSelection.applyTestBuildDefault(
+      recommended: InferenceAccelerator.recommendedFor(isIos: Platform.isIOS),
+      marker: InferenceAcceleratorRunMarker.inApplicationSupport(),
+    );
+    // 앱 수명 동안 유지 (해제하지 않음)
+    AppLifecycleListener(
+      onStateChange: (AppLifecycleState state) => unawaited(
+        _acceleratorSelection.handleForegroundChanged(
+          isForeground: state == AppLifecycleState.resumed,
+        ),
+      ),
+    );
+  }
 
   /// 실행 장치 고르기 (개발자 도구): 지금 분석이 없으면 히트맵 세션을 닫아 다음 추론부터 적용
   Future<void> selectAccelerator(InferenceAccelerator accelerator) async {
@@ -84,7 +96,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   /// 스레드 수: CPU 는 지정하지 않음 (ORT 기본 = 기기 코어 수 기준), XNNPACK 은 코어 수, 바쁜 대기 끔, 히트맵 실행 장치
   @override
   String get threadSettingLabel =>
-      'ortIntraOpThreads=${_intraOpThreadsOf(activeAccelerator) ?? 'default'} spinning=off processors=${Platform.numberOfProcessors}'
+      'ortIntraOpThreads=${HeatmapSessionOptions.intraOpThreadsOf(activeAccelerator) ?? 'default'} spinning=off processors=${Platform.numberOfProcessors}'
       ' accelerator=${activeAccelerator.label}';
 
   @override
@@ -94,10 +106,13 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     required int height,
     required int width,
   }) async {
-    final InferenceAccelerator accelerator = activeAccelerator;
+    final InferenceAccelerator accelerator =
+        _acceleratorSelection.runnableAccelerator;
     if (accelerator == InferenceAccelerator.cpu) {
       return _predictOnSession(kind, frames, height: height, width: width);
     }
+    final int departureCountAtStart =
+        _acceleratorSelection.backgroundDepartureCount;
     try {
       final Float32List heatmap = await _predictAccelerated(
         accelerator,
@@ -111,7 +126,16 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       }
       return heatmap;
     } on Object catch (error) {
-      _fallBackToCpu(accelerator, error);
+      if (_acceleratorSelection.tryExcuseBackgroundFailure(
+        accelerator,
+        error,
+        departureCountAtStart: departureCountAtStart,
+      )) {
+        // 중단된 네이티브 세션은 버림 (앞 화면에서 새로 만듦)
+        unawaited(_closeCoreMlSession());
+      } else {
+        _fallBackToCpu(accelerator, error);
+      }
       return _predictOnSession(kind, frames, height: height, width: width);
     }
   }
@@ -208,9 +232,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
 
   /// 히트맵 세션·물린 세션·CoreML 세션 닫기 (실패한 생성·닫기는 무시, 다음 분석이 다시 만듦)
   Future<void> _closeHeatmapSessions() async {
-    final CoreMlHeatmapSession? coreMlSession = _coreMlFlightSession;
-    _coreMlFlightSession = null;
-    await coreMlSession?.close();
+    await _closeCoreMlSession();
     final List<Future<OrtSession>> closingSessions = <Future<OrtSession>>[
       ..._retiredSessions,
       for (final String asset in <String>[addressModelAsset, flightModelAsset])
@@ -224,6 +246,12 @@ class OnnxBallModelRuntime implements BallModelRuntime {
         // 만들다 실패한 세션·이미 닫힌 세션은 정리할 것 없음
       }
     }
+  }
+
+  Future<void> _closeCoreMlSession() async {
+    final CoreMlHeatmapSession? coreMlSession = _coreMlFlightSession;
+    _coreMlFlightSession = null;
+    await coreMlSession?.close();
   }
 
   /// 처음이면 앱 번들에서 세션 생성 (실패한 세션은 다음 호출에 다시 시도), 히트맵 세션은 지금 실행 장치
@@ -250,31 +278,10 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     return _onnxRuntime.createSessionFromAsset(
       asset,
       options: OrtSessionOptions(
-        intraOpNumThreads: _intraOpThreadsOf(accelerator),
+        intraOpNumThreads: HeatmapSessionOptions.intraOpThreadsOf(accelerator),
         sessionConfigs: _sessionConfigs,
-        providers: _providersOf(accelerator),
+        providers: HeatmapSessionOptions.providersOf(accelerator),
       ),
     );
   }
-
-  /// 추론 스레드 수: XNNPACK 만 코어 수 (지정하지 않으면 XNNPACK 스레드 풀이 생기지 않아 1스레드), 그 외 ORT 기본
-  static int? _intraOpThreadsOf(InferenceAccelerator accelerator) =>
-      accelerator == InferenceAccelerator.xnnpack
-      ? Platform.numberOfProcessors
-      : null;
-
-  /// 실행 장치 > ORT 실행 공급자 목록 (CPU 는 지정하지 않음: 지금까지와 같은 기본 경로)
-  /// CoreML 은 플러그인 세션에 붙이지 않음 (MLProgram·고정 크기를 못 넘겨 빨라지지 않음 > CoreMlHeatmapSession)
-  static List<OrtProvider>? _providersOf(InferenceAccelerator accelerator) =>
-      switch (accelerator) {
-        InferenceAccelerator.cpu || InferenceAccelerator.coreMl => null,
-        InferenceAccelerator.xnnpack => <OrtProvider>[
-          OrtProvider.XNNPACK,
-          OrtProvider.CPU,
-        ],
-        InferenceAccelerator.nnapi => <OrtProvider>[
-          OrtProvider.NNAPI,
-          OrtProvider.CPU,
-        ],
-      };
 }

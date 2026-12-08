@@ -183,6 +183,34 @@ class AutoTrackRun {
     return guarded.future;
   }
 
+  /// 분석 전체 대기: 취소 뒤 grace 안에 끝나지 않으면 버리고 취소로 끝냄
+  /// 답이 오지 않는 네이티브 호출(추론 등)이 다음 분석을 막지 않게 함
+  Future<T> abandonAfterCancel<T>(Future<T> analysis, Duration grace) {
+    final Completer<T> settled = Completer<T>();
+    Timer? abandonTimer;
+    unawaited(
+      _cancelSignal.future.then((_) {
+        if (settled.isCompleted) return;
+        abandonTimer = Timer(grace, () {
+          if (!settled.isCompleted) {
+            settled.completeError(const AutoTrackCancelledException());
+          }
+        });
+      }),
+    );
+    analysis.then<void>(
+      (T result) {
+        abandonTimer?.cancel();
+        if (!settled.isCompleted) settled.complete(result);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        abandonTimer?.cancel();
+        if (!settled.isCompleted) settled.completeError(error, stackTrace);
+      },
+    );
+    return settled.future;
+  }
+
   /// 단계 실행 시간 누적 (취소됐으면 시작하지 않음)
   Future<T> timeStage<T>(
     String stageName,

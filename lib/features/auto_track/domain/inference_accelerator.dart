@@ -11,6 +11,9 @@ enum InferenceAccelerator {
   // 현장 기록·개발자 도구 표시 이름
   final String label;
 
+  /// 앱이 뒤에 있어도 돌릴 수 있는지: CoreML 은 GPU 를 써 iOS 가 백그라운드에서 막음
+  bool get canRunInBackground => this != coreMl;
+
   /// 이 플랫폼에서 고를 수 있는 장치: Android CPU·XNNPACK·NNAPI, iOS CPU·XNNPACK·CoreML
   static List<InferenceAccelerator> availableFor({required bool isIos}) =>
       <InferenceAccelerator>[cpu, xnnpack, if (isIos) coreMl else nnapi];

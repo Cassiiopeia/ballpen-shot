@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/auto_track/domain/inference_accelerator.da
 
 /// 히트맵 실행 장치 상태 (#320): 고른 장치, CPU 복귀, 테스트 빌드 기본값, 가속 분석 표식
 /// 복귀 3가지: 세션 생성·추론 실패, 비정상 출력(NaN·무한대), 직전 실행이 가속 분석 중 꺼짐 (표식)
+/// 앱이 뒤에 있는 동안: GPU 장치는 CPU 로 추론, 표식 지움, 백그라운드 전환에 걸린 실패는 고장으로 보지 않음
 class HeatmapAcceleratorSelection {
   // 현장 기록 메모 줄 머리글: "inference accelerator : XNNPACK" (가속 장치 실패는 "... failed > CPU : 원인")
   static const String acceleratorNotePrefix = 'inference accelerator : ';
@@ -20,10 +21,33 @@ class HeatmapAcceleratorSelection {
   Future<void> _defaultApplied = Future<void>.value();
   // 이번 분석이 표식을 남겼는지
   bool _isRunMarked = false;
+  bool _isAnalyzing = false;
+  bool _isAppInForeground = true;
+  // 앱이 앞 화면을 벗어난 횟수 (추론 도중에 벗어났는지 판정)
+  int _backgroundDepartureCount = 0;
+  // 표식 쓰기 순서 보장 (앞뒤 전환이 잇달아 와도 마지막 상태가 남음)
+  Future<void> _pendingMarkerWrite = Future<void>.value();
 
   /// 히트맵 세션이 실제로 쓰는 실행 장치 (고른 장치, 실패 뒤에는 CPU)
   InferenceAccelerator get activeAccelerator =>
       _hasFallenBackToCpu ? InferenceAccelerator.cpu : _selectedAccelerator;
+
+  /// 지금 추론에 쓸 장치 (앱이 뒤에 있고 백그라운드에서 못 돌리는 장치면 CPU)
+  InferenceAccelerator get runnableAccelerator =>
+      _isAppInForeground || activeAccelerator.canRunInBackground
+      ? activeAccelerator
+      : InferenceAccelerator.cpu;
+
+  /// 추론 시작 시점 값 (tryExcuseBackgroundFailure 에 넘김)
+  int get backgroundDepartureCount => _backgroundDepartureCount;
+
+  /// 앱 앞뒤 전환: 분석 중이면 표식을 뒤에서는 지우고 돌아오면 다시 남김
+  Future<void> handleForegroundChanged({required bool isForeground}) async {
+    if (_isAppInForeground == isForeground) return;
+    _isAppInForeground = isForeground;
+    if (!isForeground) _backgroundDepartureCount++;
+    if (_isAnalyzing) await _syncRunMarker();
+  }
 
   /// 개발자 도구에서 고름: CPU 복귀·끊김 표식 지움
   Future<void> select(InferenceAccelerator accelerator) async {
@@ -67,10 +91,24 @@ class HeatmapAcceleratorSelection {
     }
   }
 
-  /// 분석 시작 (첫 분석만): 기본값 판정 기다림 > 가속 장치면 표식
+  /// 분석 시작 (첫 분석만): 기본값 판정 기다림 > 앞 화면의 가속 장치면 표식
   Future<void> beginAnalysis() async {
     await _defaultApplied;
-    if (activeAccelerator == InferenceAccelerator.cpu) return;
+    _isAnalyzing = true;
+    await _syncRunMarker();
+  }
+
+  /// 분석 끝 (마지막 분석, 성공·실패·취소 공통): 표식 지움
+  Future<void> endAnalysis() async {
+    _isAnalyzing = false;
+    await _clearRunMarker();
+  }
+
+  /// 표식 맞추기: 앞 화면 + 가속 장치면 남김, 아니면 지움
+  Future<void> _syncRunMarker() async {
+    if (!_isAppInForeground || activeAccelerator == InferenceAccelerator.cpu) {
+      return _clearRunMarker();
+    }
     _isRunMarked = true;
     final String acceleratorLabel = activeAccelerator.label;
     await _writeMarker(
@@ -79,13 +117,30 @@ class HeatmapAcceleratorSelection {
     );
   }
 
-  /// 분석 끝 (마지막 분석, 성공·실패·취소 공통): 표식 지움
-  Future<void> endAnalysis() async {
+  Future<void> _clearRunMarker() async {
     if (!_isRunMarked) return;
     _isRunMarked = false;
     await _writeMarker(
       (InferenceAcceleratorRunMarker marker) => marker.clear(),
     );
+  }
+
+  /// 백그라운드 전환에 걸린 실패면 true (뒤에 있거나 추론 도중 벗어남): 현장 기록만 남기고 고른 장치 유지
+  bool tryExcuseBackgroundFailure(
+    InferenceAccelerator failedAccelerator,
+    Object error, {
+    required int departureCountAtStart,
+  }) {
+    final bool hasLeftForeground =
+        !_isAppInForeground ||
+        _backgroundDepartureCount != departureCountAtStart;
+    if (failedAccelerator.canRunInBackground || !hasLeftForeground) {
+      return false;
+    }
+    _record(
+      '$acceleratorNotePrefix${failedAccelerator.label} interrupted by background > ${InferenceAccelerator.cpu.label} once : $error',
+    );
+    return true;
   }
 
   /// 가속 장치 실패 (첫 1회만 true): CPU 로 바꾸고 현장 기록 메모
@@ -104,15 +159,17 @@ class HeatmapAcceleratorSelection {
   ) async {
     final InferenceAcceleratorRunMarker? marker = _runMarker;
     if (marker == null) return;
-    try {
-      await write(marker);
-    } on Object catch (error) {
-      AppLogger.warning(
-        _logTag,
-        'accelerator marker write failed',
-        error: error,
-      );
-    }
+    await (_pendingMarkerWrite = _pendingMarkerWrite.then((_) async {
+      try {
+        await write(marker);
+      } on Object catch (error) {
+        AppLogger.warning(
+          _logTag,
+          'accelerator marker write failed',
+          error: error,
+        );
+      }
+    }));
   }
 
   static void _record(String line) {
