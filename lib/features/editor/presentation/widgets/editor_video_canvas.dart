@@ -15,10 +15,11 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_h
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_guide_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_layer.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_loupe.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
-/// 영상 캔버스: 비율 유지 최대 크기(위 정렬, 남는 아래는 컨트롤 자리), 영상 > 안내선 > 궤적 > 점 손잡이 순서로 겹침
+/// 영상 캔버스: 비율 유지 최대 크기(위 정렬, 남는 아래는 컨트롤 자리), 영상 > 안내선 > 궤적 > 점 손잡이 > 끌기 확대경 순서로 겹침
 /// 확대·이동과 좌우 반전은 영상과 위 층을 함께 변환, 터치는 맨 위 제스처 층이 뷰포트 좌표로 받음
 /// 점 손잡이는 선택한 타구에만 표시 (선택 없으면 없음), 선 숨기기 중에는 안내선·궤적·손잡이 모두 숨김
 /// 디버그 모드는 추적 점·예측 창 층과 분석 판단값 패널
@@ -54,10 +55,12 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
   static const double _mirroredScaleX = -1;
 
   final ValueNotifier<bool> _isPointDragging = ValueNotifier<bool>(false);
+  final ValueNotifier<Offset?> _dragFocalPoint = ValueNotifier<Offset?>(null);
 
   @override
   void dispose() {
     _isPointDragging.dispose();
+    _dragFocalPoint.dispose();
     super.dispose();
   }
 
@@ -83,6 +86,8 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                 position: widget.playback.position,
                 isPlaying: widget.playback.isPlaying,
               ),
+              // 끌기 확대경: 확대·반전 밖 뷰포트 좌표로 받음, 그림은 앱 오버레이 (위 줄에 가리지 않게)
+              BsLoupe(focalPoint: _dragFocalPoint),
               // 웹: HTML 영상 위에서도 Flutter가 터치를 받게 함
               PointerInterceptor(
                 intercepting: kIsWeb,
@@ -90,6 +95,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
                   playback: widget.playback,
                   canvasZoom: widget.canvasZoom,
                   isPointDragging: _isPointDragging,
+                  dragFocalPoint: _dragFocalPoint,
                   bottomPanelTop: widget.bottomPanelTop,
                   shouldInterceptTap: widget.shouldInterceptTap,
                   onEmptySpaceTapped: widget.onEmptySpaceTapped,

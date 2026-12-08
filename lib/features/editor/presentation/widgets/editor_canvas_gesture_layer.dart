@@ -18,7 +18,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기), 손잡이 끌기(점 이동), 두 손가락(확대·이동)
+/// 캔버스 제스처 층: 선 탭(타구 선택), 손잡이 탭(점 선택), 빈 곳 탭(선택 해제·첫 점·착지 옮기기), 손잡이 끌기(점 이동 + 확대경 초점), 두 손가락(확대·이동)
 /// 착지 손잡이는 영상 밖·아래 판 뒤에 있어도 보이는 영역 안 자리에서 잡힘 (#312)
 /// 길게 누르기: 선 위 > 타구 선택, 손잡이 위 > 점 삭제, 빈 곳 > 선택한 타구에 점 추가
 /// 확대·반전 밖(뷰포트 좌표)에서 받아 CanvasViewTransform으로 변환. 편집 조작은 정지 상태이고 선이 보일 때만
@@ -28,6 +28,7 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
     required this.playback,
     required this.canvasZoom,
     required this.isPointDragging,
+    required this.dragFocalPoint,
     required this.bottomPanelTop,
     this.shouldInterceptTap,
     this.onEmptySpaceTapped,
@@ -38,6 +39,8 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
 
   // 손잡이 층의 확대 링 표시용
   final ValueNotifier<bool> isPointDragging;
+  // 끄는 점의 뷰포트 위치 (확대경 초점, 끌지 않으면 null, #316)
+  final ValueNotifier<Offset?> dragFocalPoint;
   // 아래 유리 판 위 가장자리 y (뷰포트 기준)
   final ValueListenable<double> bottomPanelTop;
 
@@ -222,6 +225,7 @@ class _EditorCanvasGestureLayerState
     _draggingPointIndex = pressedPointIndex;
     _editorNotifier.beginPointDrag(pressedPointIndex!);
     widget.isPointDragging.value = true;
+    widget.dragFocalPoint.value = details.localFocalPoint + _grabOffset;
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
@@ -229,14 +233,14 @@ class _EditorCanvasGestureLayerState
       case CanvasGestureMode.none:
         return;
       case CanvasGestureMode.movePoint:
+        final Offset draggedPosition = details.localFocalPoint + _grabOffset;
         _editorNotifier.movePoint(
           _draggingPointIndex!,
-          _viewTransform.toNormalizedPosition(
-            details.localFocalPoint + _grabOffset,
-          ),
+          _viewTransform.toNormalizedPosition(draggedPosition),
           displayTime: _displayTime,
           latestLandingTime: widget.playback.videoDuration,
         );
+        widget.dragFocalPoint.value = draggedPosition;
       case CanvasGestureMode.transformCanvas:
         widget.canvasZoom.value = widget.canvasZoom.value.transformedBy(
           focalPoint: details.localFocalPoint,
@@ -259,6 +263,7 @@ class _EditorCanvasGestureLayerState
     _pressedPointIndex = null;
     _draggingPointIndex = null;
     widget.isPointDragging.value = false;
+    widget.dragFocalPoint.value = null;
   }
 
   @override

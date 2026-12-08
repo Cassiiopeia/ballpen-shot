@@ -83,6 +83,14 @@ abstract final class BsSizes {
   // 점 손잡이: 테두리 굵기, 드래그 중 확대 링 반지름
   static const double handleStrokeWidth = 2;
   static const double handleDragRingRadius = 34;
+  // 끌기 확대경 (#316): 지름, 초점 <-> 중심 거리(손가락 위), 흰 테두리 굵기
+  static const double loupeDiameter = 104;
+  static const double loupeFocalDistance = 72;
+  static const double loupeBorderWidth = 2;
+  // 확대경 가운데 십자: 선 굵기, 가운데 빈 반경, 갈래 길이
+  static const double loupeCrosshairWidth = 1.5;
+  static const double loupeCrosshairGap = 4;
+  static const double loupeCrosshairArm = 8;
   // 점 손잡이: 어두운 외곽선 굵기, 가운데 점 반지름
   static const double handleOutlineWidth = 1;
   static const double handleCenterDotRadius = 1.5;
