@@ -13,6 +13,8 @@ Future<T?> showBsBottomSheet<T>({
   required WidgetBuilder builder,
   // false: 바깥 탭·끌어내리기로 닫히지 않음 (진행 중 시트)
   bool isDismissible = true,
+  // 시트 면 전체를 감쌈 (열린 뒤 상태에 따라 끌어 닫기를 막는 시트용)
+  Widget Function(Widget frame)? wrapFrame,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -29,8 +31,13 @@ Future<T?> showBsBottomSheet<T>({
             duration: BsMotion.sheetEnter,
             reverseDuration: BsMotion.sheetExit,
           ),
-    builder: (BuildContext sheetContext) =>
-        BsSheetFrame(hasHandle: isDismissible, child: builder(sheetContext)),
+    builder: (BuildContext sheetContext) {
+      final Widget frame = BsSheetFrame(
+        hasHandle: isDismissible,
+        child: builder(sheetContext),
+      );
+      return wrapFrame == null ? frame : wrapFrame(frame);
+    },
   );
 }
 
