@@ -36,14 +36,21 @@ class PresetOptionPanel extends ConsumerWidget {
           first: _buildThicknessField(),
           second: _buildTailField(),
         ),
-        EditorOptionPair(
-          first: _buildLineEndField(),
-          second: canSaveDefaultStyle
-              ? const Align(
+        // 선 끝은 이름을 인라인으로 두어 한 줄, 기본값 버튼은 같은 줄 오른쪽
+        Row(
+          children: <Widget>[
+            Expanded(child: _buildLineEndField()),
+            if (canSaveDefaultStyle) ...<Widget>[
+              const SizedBox(width: BsSpacing.md),
+              const Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: EditorDefaultStyleButton(),
-                )
-              : null,
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     );
@@ -114,6 +121,7 @@ class PresetOptionPanel extends ConsumerWidget {
   Widget _buildLineEndField() {
     return EditorStyleOptionField<TrajectoryLineEnd>(
       label: _lineEndLabel,
+      isLabelInline: true,
       options: <BsSegmentOption<TrajectoryLineEnd>>[
         for (final TrajectoryLineEnd lineEnd in TrajectoryLineEnd.values)
           BsSegmentOption<TrajectoryLineEnd>(

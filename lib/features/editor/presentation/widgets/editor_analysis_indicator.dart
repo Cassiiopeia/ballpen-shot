@@ -6,9 +6,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
-import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
-import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_detail_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_activity_ring.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
@@ -23,7 +21,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 /// 편집 화면 분석 표시: 영상 아래 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
 /// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
-/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 영상 밖 자리, 옵션 시트가 열린 동안은 실패 외 숨김 (영상 높이 확보)
+/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 영상 아래쪽에 겹쳐 레이아웃 높이를 바꾸지 않음 (옵션 시트가 열려 있어도 보임, #414)
 /// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
@@ -45,7 +43,6 @@ class _EditorAnalysisIndicatorState
 
   void _onPillPressed() {
     BsHaptics.light();
-    if (!_isExpanded) ref.read(editorProvider.notifier).closeOptionSheet();
     setState(() => _isExpanded = !_isExpanded);
   }
 
@@ -78,32 +75,17 @@ class _EditorAnalysisIndicatorState
     ref.listen<AutoTrackStatus>(
       autoTrackProvider.select((AutoTrackState state) => state.status),
       (AutoTrackStatus? previous, AutoTrackStatus next) {
-        // 실패는 사유·버튼을 바로 보이게 펼침 (옵션 시트를 쓰는 중이면 접은 채), 표시가 사라지면 다음을 위해 접음
-        if (next == AutoTrackStatus.failed &&
-            !ref.read(editorProvider).isOptionSheetOpen) {
-          setState(() => _isExpanded = true);
-        }
+        // 실패는 사유·버튼을 바로 보이게 펼침, 표시가 사라지면 다음을 위해 접음
+        if (next == AutoTrackStatus.failed) setState(() => _isExpanded = true);
         if (!_isVisibleStatus(next)) setState(() => _isExpanded = false);
       },
     );
-    ref.listen<bool>(
-      editorProvider.select((EditorState state) => state.isOptionSheetOpen),
-      (_, bool isOptionSheetOpen) {
-        if (isOptionSheetOpen) setState(() => _isExpanded = false);
-      },
-    );
     final AutoTrackState state = ref.watch(autoTrackProvider);
-    final bool isOptionSheetOpen = ref.watch(
-      editorProvider.select((EditorState state) => state.isOptionSheetOpen),
-    );
-    // 옵션 시트가 열린 동안은 진행 줄을 접어 영상 영역 확보 (실패는 계속 보임)
-    final bool isHiddenBehindSheet =
-        isOptionSheetOpen && state.status != AutoTrackStatus.failed;
     return AnimatedSwitcher(
       duration: BsMotion.resolve(context, BsMotion.normal),
       switchInCurve: BsMotion.curve,
       switchOutCurve: BsMotion.curve,
-      child: _isVisible(state) && !isHiddenBehindSheet
+      child: _isVisible(state)
           ? _buildIndicator(state)
           : const SizedBox.shrink(),
     );

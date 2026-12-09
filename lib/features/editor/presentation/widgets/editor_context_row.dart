@@ -27,7 +27,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 타구 줄 (영상 위 왼쪽에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
+/// 타구 줄 (영상 위 가운데에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
 /// 검정 반투명 알약 안에 놓임: 타구 선택 상황은 내용 폭만큼(칩), 안내·점 편집·고르기 상황은 가득
 /// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 번호·점 삭제), 후보 선택(궤적 만들기)
 /// 타격 순간 고르기·고른 순간 분석 중·점 이어 찍기는 EditorImpactPickRow (#313)
@@ -99,9 +99,8 @@ class EditorContextRow extends ConsumerWidget {
                 editorNotifier,
                 isAnalyzing: autoTrackState.status == AutoTrackStatus.analyzing,
               ),
-      EditorSituation.noFlightSelected => Align(
-        alignment: Alignment.centerLeft,
-        child: EditorFlightNavigator(playback: playback),
+      EditorSituation.noFlightSelected => EditorFlightNavigator(
+        playback: playback,
       ),
       EditorSituation.trajectorySelected => EditorFlightActionRow(
         playback: playback,

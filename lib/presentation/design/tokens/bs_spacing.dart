@@ -22,11 +22,11 @@ abstract final class BsSpacing {
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
   // 편집 옵션 시트: 탭과 상관없이 고정 높이 (넘으면 스크롤), 상한과 화면 높이 대비 비율 중 작은 값
-  // 비율은 시트가 열려도 영상 영역이 화면의 40% 안팎을 지키도록 정함
-  static const double editorPanelMaxHeight = 268;
+  // 상한은 가장 큰 탭(프리셋)의 압축한 내용 높이 (#414), 비율은 시트가 열려도 영상 영역이 화면의 40% 안팎을 지키도록 정함
+  static const double editorPanelMaxHeight = 200;
   static const double optionSheetMaxScreenFraction = 0.30;
-  // 편집 재생 줄 속도 버튼 폭: 1x·0.5x·0.25x 중 가장 긴 문구가 들어가는 고정 폭 (값이 바뀌어도 이웃 버튼이 밀리지 않음)
-  static const double playbackSpeedButtonWidth = 64;
+  // 편집 필름 줄 속도 버튼 폭: 1x·0.5x·0.25x 중 가장 긴 문구가 줄어 들어가는 고정 폭 (필름 폭을 화면의 70% 이상으로 지킴, #414)
+  static const double playbackSpeedButtonWidth = 56;
   // 편집 아래 판 필름 줄·재생 줄 높이
   static const double scrubStripHeight = touchTarget;
   // 편집 영상 위 타구·상황 줄 높이 (영상 위에 겹쳐 아래 판 높이를 줄임, #407)
@@ -67,7 +67,7 @@ abstract final class BsSizes {
   static const double analysisMethodCardHeight = 68;
   // 프리셋 큰 미리보기 카드
   static const double presetCardWidth = 104;
-  static const double presetCardHeight = 88;
+  static const double presetCardHeight = 52;
   // 아래에서 올라오며 등장하는 거리
   static const double riseInDistance = 8;
   // 터치 대상 최소 한 변

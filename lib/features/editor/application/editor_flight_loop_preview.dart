@@ -1,4 +1,5 @@
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
 /// 타구 구간 반복 미리보기: 임팩트 0.3초 전 > 착지(마지막 점)까지 재생, 끝나면 처음으로 (#245)
@@ -7,6 +8,16 @@ class EditorFlightLoopPreview {
   EditorFlightLoopPreview({required this.playback});
 
   final EditorPlayback playback;
+
+  // 구간 반복을 켜는 탭 (고른 효과가 움직이며 어떻게 보이는지 확인)
+  static const Set<EditorTab> loopTabs = <EditorTab>{
+    EditorTab.preset,
+    EditorTab.effect,
+  };
+
+  /// 시트가 구간 반복 탭으로 열려 있는지 (이 동안의 재생은 사용자 재생이 아님)
+  static bool isLoopTabOpen(EditorState state) =>
+      state.isOptionSheetOpen && loopTabs.contains(state.selectedTab);
 
   // 임팩트보다 먼저 시작하는 여유 (공이 떠나는 순간이 보이게)
   static const Duration leadInDuration = Duration(milliseconds: 300);

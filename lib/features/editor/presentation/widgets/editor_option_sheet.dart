@@ -16,7 +16,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 옵션 시트: 탭을 눌렀을 때만 아래 판 안에서 올라옴 (그만큼 영상 영역이 줄어 영상을 덮지 않음), 아래로 끌면 닫힘
-/// 바탕 없음 (뒤 유리 판이 바탕), 높이는 탭과 상관없이 고정 (editorPanelMaxHeight·화면 35% 중 작은 값, 넘으면 패널 안 스크롤)
+/// 바탕 없음 (뒤 유리 판이 바탕), 높이는 탭과 상관없이 고정 (editorPanelMaxHeight·화면 30% 중 작은 값, 넘으면 패널 안 스크롤)
 class EditorOptionSheet extends ConsumerWidget {
   const EditorOptionSheet({
     super.key,
@@ -60,7 +60,7 @@ class EditorOptionSheet extends ConsumerWidget {
 
   Widget _buildSheet(BuildContext context, EditorTab selectedTab) {
     final Duration duration = BsMotion.resolve(context, BsMotion.normal);
-    // 탭을 바꿔도 시트 높이가 같아야 영상 크기가 뜨지 않음
+    // 탭을 바꿔도 시트 높이가 같아야 영상 크기가 뜨지 않음 (가장 큰 탭이 상한에 닿아 상한 높이로 통일)
     return SizedBox(
       height: math.min(
         BsSizes.editorPanelMaxHeight,

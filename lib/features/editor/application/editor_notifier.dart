@@ -57,8 +57,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
     autoBaseline
       ..clear()
       ..remember(session.content.flights);
-    final bool shouldOpenAnalysisTab =
-        session.hasNoAnalysisResult && ref.read(isAutoTrackSupportedProvider);
+    final bool isAutoTrackSupported = ref.read(isAutoTrackSupportedProvider);
     return EditorState(
       flights: session.content.flights,
       style: session.content.style,
@@ -66,11 +65,9 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
       isMirrored: session.content.isMirrored,
       overlay: session.content.overlay,
       savedContent: session.content,
-      // 기본은 프리셋 탭(시트 닫힘), 분석 결과 없거나 실패한 대상은 분석 탭 시트를 열어 둠 (분석 못 하는 웹 제외)
-      selectedTab: shouldOpenAnalysisTab
-          ? EditorTab.analysis
-          : EditorTab.preset,
-      isOptionSheetOpen: shouldOpenAnalysisTab,
+      // 시트를 연 채 첫 탭(분석, 분석 못 하는 웹은 프리셋)으로 시작해 영상 크기가 처음부터 일정 (#414)
+      selectedTab: isAutoTrackSupported ? EditorTab.analysis : EditorTab.preset,
+      isOptionSheetOpen: true,
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
 import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -12,7 +13,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 처음 안내 한 줄 (영상 아래, 영상을 덮지 않음): 공 캐릭터 > 할 일 한 가지 > 건너뛰기
-/// 타구가 있고 옵션 시트가 닫혀 있을 때만, 그 행동을 하면 다음 단계
+/// 타구가 있을 때만 (구간 반복 탭이 열린 동안은 재생 단계를 세지 않음), 그 행동을 하면 다음 단계, 영상 아래쪽에 겹침 (#414)
 class EditorGuideCard extends ConsumerStatefulWidget {
   const EditorGuideCard({super.key, required this.playback});
 
@@ -51,7 +52,8 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
 
   bool _canShow() {
     final EditorState editorState = ref.read(editorProvider);
-    return editorState.hasAnyPoint && !editorState.isOptionSheetOpen;
+    return editorState.hasAnyPoint &&
+        !EditorFlightLoopPreview.isLoopTabOpen(editorState);
   }
 
   @override
@@ -70,7 +72,8 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
     final EditorGuideStep? step = ref.watch(editorGuideProvider);
     final bool canShow = ref.watch(
       editorProvider.select(
-        (EditorState state) => state.hasAnyPoint && !state.isOptionSheetOpen,
+        (EditorState state) =>
+            state.hasAnyPoint && !EditorFlightLoopPreview.isLoopTabOpen(state),
       ),
     );
     return BsAnimatedSize(
