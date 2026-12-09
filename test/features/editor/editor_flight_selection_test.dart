@@ -183,10 +183,10 @@ void main() {
             await _tapFirstFlight(tester);
             final int pointCount = readEditorState(tester).points.length;
 
-            // 영상 위 타구 줄(위 48) 아래 빈 곳
+            // 영상 위 타구 줄(위 48) 아래, 자르기 버튼 줄 아래 빈 곳
             final Offset emptySpace = findViewportPosition(
               tester,
-              const Offset(0.5, 0.2),
+              const Offset(0.5, 0.37),
             );
             await tester.tapAt(emptySpace);
             await tester.pumpAndSettle();
@@ -194,7 +194,7 @@ void main() {
             expect(readEditorState(tester).selectedFlightIndex, 0);
             // 두 번 탭(확대)으로 세지 않게 떨어진 빈 곳
             await tester.tapAt(
-              findViewportPosition(tester, const Offset(0.5, 0.25)),
+              findViewportPosition(tester, const Offset(0.5, 0.42)),
             );
             await tester.pumpAndSettle();
             expect(readEditorState(tester).selectedFlightIndex, isNull);
@@ -560,7 +560,7 @@ void main() {
             await tester.pumpAndSettle();
             final Offset emptySpace = findViewportPosition(
               tester,
-              const Offset(0.5, 0.2),
+              const Offset(0.5, 0.37),
             );
 
             playback.isPlayingNotifier.value = true;
