@@ -125,11 +125,15 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
     return null;
   }
 
-  void _onLoopPreviewFlightChanged(BallFlight? _, BallFlight? flight) {
+  /// 대상 타구가 바뀌면 반복 시작·끝, 멈춘 뒤 같은 타구의 점 끌기·되돌리기는 반복을 다시 켜지 않음 (#388)
+  void _onLoopPreviewFlightChanged(BallFlight? previous, BallFlight? flight) {
     if (flight == null) {
       _flightLoopPreview.stop();
       return;
     }
+    final bool isSameFlightEdited =
+        previous != null && previous.markerTime == flight.markerTime;
+    if (isSameFlightEdited && !_flightLoopPreview.isLooping) return;
     _flightLoopPreview.start(flight);
   }
 
