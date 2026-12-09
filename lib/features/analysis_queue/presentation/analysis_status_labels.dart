@@ -2,8 +2,11 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 
-/// 분석 목록 문구: 작업 상태 한 줄, 결과, 분석 줄 제목·보조 글, 끝난 수 (단계·실패 문구는 AutoTrackStatusLabels)
+/// 분석 목록 문구: 작업 상태 한 줄, 결과, 분석 줄 제목·보조 글·구분, 끝난 수 (단계·실패 문구는 AutoTrackStatusLabels)
 abstract final class AnalysisStatusLabels {
+  // 분석 줄 제목과 상태 글 사이 구분 (단계 · 진행률과 같은 글자)
+  static const String barSegmentSeparator = ' · ';
+
   static String formatWaitingPosition(int waitingPosition) =>
       '대기 · $waitingPosition번째';
 

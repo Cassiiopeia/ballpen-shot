@@ -47,7 +47,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('분석 중 1/2'), findsOneWidget);
-        expect(find.text('공 찾는 중 · 40%'), findsOneWidget);
+        expect(find.text(' · 공 찾는 중 · 40%'), findsOneWidget);
         expect(find.byIcon(Icons.schedule_rounded), findsOneWidget);
         // 줄은 영상 고르기 바로 위
         expect(
