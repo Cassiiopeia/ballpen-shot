@@ -1,8 +1,9 @@
 import 'dart:ui';
 
+import 'package:ballpen_shot/features/trajectory/domain/air_path_smoother.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 
-/// 점을 그대로 지나는 경로: 땅볼은 Catmull-Rom, 관측 경로는 자연 3차 스플라인, 매개변수 0..1은 경로 길이 비율
+/// 점을 그대로 지나는 경로: 땅볼은 Catmull-Rom, 관측 경로는 곡률 부호가 안 바뀌게 평활한 점을 지나는 자연 3차 스플라인, 매개변수 0..1은 경로 길이 비율
 class FollowedPath implements TrajectoryPath {
   FollowedPath._(this.samples, this._lengths, this.knotParameters);
 
@@ -14,9 +15,17 @@ class FollowedPath implements TrajectoryPath {
         (int span, double ratio) => _interpolate(positions, span, ratio),
       );
 
-  /// positions: 2개 이상 (관측 경로에서 고른 점: 곡률까지 이어지는 자연 3차 스플라인, 점 사이 거리 매개변수)
-  /// 곡률이 점에서 끊기지 않아 점 몇 개로도 꺾임 없이 휘어짐
-  factory FollowedPath.smoothThrough(List<Offset> positions) {
+  /// positions: 2개 이상 (관측 경로에서 고른 점) > 평활(AirPathSmoother, 곡률 부호 변화 0회) > 자연 3차 스플라인, 점 사이 거리 매개변수
+  /// 평활은 허용 오차 안에서만 점을 옮겨 S자 혹을 펴고, 한 방향 곡선으로 설명 안 되는 경로는 그대로 지남
+  factory FollowedPath.smoothThrough(List<Offset> rawPositions) =>
+      _smoothSplineThrough(
+        AirPathSmoother.smooth(
+          rawPositions,
+          (List<Offset> candidate) => _smoothSplineThrough(candidate).samples,
+        ),
+      );
+
+  static FollowedPath _smoothSplineThrough(List<Offset> positions) {
     final List<double> spanLengths = <double>[
       for (int span = 0; span < positions.length - 1; span++)
         _nonZeroLength(positions[span + 1] - positions[span]),
