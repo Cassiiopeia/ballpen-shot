@@ -53,3 +53,12 @@ void removePointWithNotice({
               '${KoreanObjectParticle.afterNumber(pointNumber)} 삭제했어요',
   );
 }
+
+/// 선택한 타구를 자동 결과로 복원: 복원(되돌리기 1회) > "자동 결과로 복원했어요 · 되돌리기" 알림
+void restoreSelectedFlightToAutoWithNotice({
+  required EditorNotifier editorNotifier,
+  required EditorNoticeNotifier noticeNotifier,
+}) {
+  editorNotifier.restoreSelectedFlightToAuto();
+  noticeNotifier.showRemoved('자동 결과로 복원했어요');
+}
