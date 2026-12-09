@@ -226,24 +226,60 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
       isTrue,
     );
   },
-  '단계: 관측 경로 후보 끝 옅은 구간을 빼고 꼬리 점·외삽 꼬리를 붙임, 관측 점은 그대로': () {
-    final AutoTrackCandidate candidate = _buildSyntheticCandidate(
-      endFadeDuration: const Duration(milliseconds: 100),
-    );
-    final List<TrajectoryPoint> pickedPoints = candidate.points;
-    final Duration lastTime = pickedPoints.last.time;
-    final AutoTrackCandidate extended = FlightLandingStage.extendOne(
-      candidate,
-      frameWidth: _frameWidth,
-      frameHeight: _frameHeight,
-    );
-    expect(extended.points.take(pickedPoints.length), pickedPoints);
-    expect(extended.points.length, greaterThan(pickedPoints.length + 10));
-    expect(extended.virtualSpans, isEmpty);
-    expect(extended.extrapolatedTail!.start, lastTime);
-    expect(extended.extrapolatedTail!.isLandingReached, isTrue);
-    expect(FlightLandingStage.isEligible(extended), isFalse);
-  },
+  '단계: 관측 경로 후보 끝 옅은 구간을 빼고 꼬리 점·외삽 꼬리를 붙임, 관측 점은 맞춘 비행 위로 옮기고 오탐 끝 점도 꼬리와 이어짐':
+      () {
+        final AutoTrackCandidate candidate = _buildSyntheticCandidate(
+          endFadeDuration: const Duration(milliseconds: 100),
+        );
+        final List<TrajectoryPoint> pickedPoints = candidate.points;
+        final Duration lastTime = pickedPoints.last.time;
+        final AutoTrackCandidate extended = FlightLandingStage.extendOne(
+          candidate,
+          frameWidth: _frameWidth,
+          frameHeight: _frameHeight,
+        );
+        // 첫 점(정지 공)은 그대로, 나머지는 같은 시각의 맞춘 비행 위로 (합성 흔들림 0.3px 안)
+        expect(extended.points.first, pickedPoints.first);
+        for (int index = 1; index < pickedPoints.length; index++) {
+          expect(extended.points[index].time, pickedPoints[index].time);
+          expect(
+            (extended.points[index].position - pickedPoints[index].position)
+                    .distance *
+                _frameWidth,
+            lessThan(1),
+          );
+        }
+        expect(extended.points.length, greaterThan(pickedPoints.length + 10));
+        expect(extended.virtualSpans, isEmpty);
+        expect(extended.extrapolatedTail!.start, lastTime);
+        expect(extended.extrapolatedTail!.isLandingReached, isTrue);
+        expect(FlightLandingStage.isEligible(extended), isFalse);
+        // 마지막 점이 옆으로 20px 튄 오탐이어도 선이 꼬리로 갈고리 없이 이어짐 (끝 점 > 꼬리 첫 점이 한 걸음 거리)
+        final List<TrajectoryPoint> hookedPoints = <TrajectoryPoint>[
+          ...pickedPoints.take(pickedPoints.length - 1),
+          TrajectoryPoint(
+            time: lastTime,
+            position:
+                pickedPoints.last.position + const Offset(20 / _frameWidth, 0),
+          ),
+        ];
+        final AutoTrackCandidate hookedExtended = FlightLandingStage.extendOne(
+          _buildObservedCandidate(
+            points: hookedPoints,
+            launchPoints: candidate.launchPoints,
+          ),
+          frameWidth: _frameWidth,
+          frameHeight: _frameHeight,
+        );
+        final int lastPickedIndex = hookedPoints.length - 1;
+        expect(
+          (hookedExtended.points[lastPickedIndex + 1].position -
+                      hookedExtended.points[lastPickedIndex].position)
+                  .distance *
+              _frameWidth,
+          lessThan(8),
+        );
+      },
   '현장 02:15 (오르막 착지): 땅 근처까지 본 하강은 관측 끝에서 0.1초 안에 착지 표시, 화면 아래로 내리꽂지 않음': () {
     final AutoTrackCandidate candidate = _buildObservedCandidate(
       points: _toFieldPoints(<(int, double, double)>[

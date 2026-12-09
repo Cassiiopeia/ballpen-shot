@@ -188,13 +188,24 @@ abstract final class FlightLandingStage {
           );
     _log(candidate, observed.length, flight, tail);
     if (tail == null) return candidate;
+    final List<TrajectoryPoint> snappedPoints = _snapPointsToFlight(
+      candidate.points,
+      flight!,
+      motion,
+      frameWidth,
+      frameHeight,
+    );
+    _logSnap(candidate.points, snappedPoints, frameWidth, frameHeight);
     final Duration tailStart = candidate.points.last.time;
     final List<TrajectoryPoint> tailPoints = <TrajectoryPoint>[
       for (final TimedPixelPoint point in tail.points)
         _toFramePoint(point, motion, frameWidth, frameHeight),
     ];
     return candidate.withLandingTail(
-      points: <TrajectoryPoint>[...candidate.points, ...tailPoints],
+      points: <TrajectoryPoint>[
+        ...snappedPoints,
+        ...tailPoints,
+      ],
       cameraMotion: motion,
       // 끝만 옅게 하던 구간(뒤에 관측 점 없음)은 꼬리가 이어지므로 뺌
       // 완전 신뢰가 아닌 짧은 꼬리는 통째로 옅게 (끝 가상 구간이라 착지 표시 없음)
@@ -209,6 +220,42 @@ abstract final class FlightLandingStage {
         start: tailStart,
         isLandingReached: tail.isLandingReached,
       ),
+    );
+  }
+
+  /// 관측 점 > 맞춘 비행 위 같은 시각 위치 (첫 점 정지 공은 그대로)
+  /// 맞춤이 믿을 만한 뒤라 점 노이즈·마지막 점 오탐이 선에 혹·갈고리로 남지 않고, 꼬리와 이음새 차이도 없음
+  static List<TrajectoryPoint> _snapPointsToFlight(
+    List<TrajectoryPoint> points,
+    PerspectiveFlight flight,
+    CameraMotionTrack? motion,
+    double frameWidth,
+    double frameHeight,
+  ) {
+    return <TrajectoryPoint>[
+      for (final (int index, TrajectoryPoint point) in points.indexed)
+        index == 0
+            ? point
+            : _toSnappedPoint(point, flight, motion, frameWidth, frameHeight),
+    ];
+  }
+
+  /// 점 하나 > 맞춘 비행 위 같은 시각 위치 (비행이 그 시각을 못 그리면 그대로)
+  static TrajectoryPoint _toSnappedPoint(
+    TrajectoryPoint point,
+    PerspectiveFlight flight,
+    CameraMotionTrack? motion,
+    double frameWidth,
+    double frameHeight,
+  ) {
+    final double timeSeconds = TrajectoryCurveFitting.toSeconds(point.time);
+    final ({double x, double y})? model = flight.positionAt(timeSeconds);
+    if (model == null) return point;
+    return _toFramePoint(
+      (timeSeconds: timeSeconds, x: model.x, y: model.y),
+      motion,
+      frameWidth,
+      frameHeight,
     );
   }
 
@@ -266,6 +313,29 @@ abstract final class FlightLandingStage {
     return TrajectoryPoint(
       time: time,
       position: motion?.toFramePosition(reference, time) ?? reference,
+    );
+  }
+
+  /// 점이 맞춘 비행 위로 옮겨진 거리 로그 (픽셀, 첫 점 제외)
+  static void _logSnap(
+    List<TrajectoryPoint> before,
+    List<TrajectoryPoint> after,
+    double frameWidth,
+    double frameHeight,
+  ) {
+    final List<double> movedPixels = <double>[
+      for (int index = 1; index < before.length; index++)
+        Offset(
+          (after[index].position.dx - before[index].position.dx) * frameWidth,
+          (after[index].position.dy - before[index].position.dy) * frameHeight,
+        ).distance,
+    ]..sort();
+    if (movedPixels.isEmpty) return;
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight landing : snapped points=${movedPixels.length}'
+      ' median=${movedPixels[movedPixels.length ~/ 2].toStringAsFixed(1)}px'
+      ' max=${movedPixels.last.toStringAsFixed(1)}px',
     );
   }
 
