@@ -95,7 +95,8 @@ abstract final class FlightLandingExtrapolator {
     final List<TimedPixelPoint> points = sampleTail(
       flight,
       last: last,
-      junctionOffset: (x: last.x - modelAtLast.x, y: last.y - modelAtLast.y),
+      // 앞 점이 이미 맞춘 비행 위라 이음새 차이 없음
+      junctionOffset: (x: 0.0, y: 0.0),
       endTimeSeconds: endTimeSeconds,
       frameWidth: frameWidth,
       frameHeight: frameHeight,

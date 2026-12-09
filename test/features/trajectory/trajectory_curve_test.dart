@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/features/trajectory/domain/air_path_smoother.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +203,34 @@ void main() {
       )!;
       expect((curveMiddle - chordMiddle).distance, greaterThan(1e-3));
       expect(smoothCurve.samples.every((sample) => sample.isFinite), isTrue);
+    },
+    '관측 경로의 S자 혹은 곡률 부호 변화 0회로 펴지고 점은 허용 오차 안에서 지남': () {
+      // 거의 수직으로 오르는데 가운데 점들이 좌우로 번갈아 벗어난 경로 (선이 오르다 휘었다 돌아오는 혹)
+      final humpedPoints = <TrajectoryPoint>[
+        pointAt(0, 0.500, 0.90),
+        pointAt(100, 0.494, 0.75),
+        pointAt(200, 0.504, 0.60),
+        pointAt(300, 0.492, 0.45),
+        pointAt(400, 0.502, 0.30),
+        pointAt(500, 0.510, 0.20),
+      ];
+      expect(
+        AirPathSmoother.countCurvatureSignChanges(<Offset>[
+          for (final point in humpedPoints) point.position,
+        ]),
+        greaterThan(0),
+      );
+      final smoothCurve = TrajectoryCurve.fromPoints(
+        humpedPoints,
+        isSmoothFollowing: true,
+      );
+      expect(AirPathSmoother.countCurvatureSignChanges(smoothCurve.samples), 0);
+      for (final point in humpedPoints) {
+        expect(
+          (smoothCurve.positionAt(point.time)! - point.position).distance,
+          lessThanOrEqualTo(AirPathSmoother.maximumPointDeviation),
+        );
+      }
     },
     '표본 위에 정확히 걸친 끝점이 중복되지 않음': () {
       final lastSampleIndex = curve.samples.length - 1;

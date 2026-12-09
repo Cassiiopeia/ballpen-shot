@@ -39,6 +39,8 @@ class EditorVideoOverlays extends StatelessWidget {
   static const String resetZoomLabel = '원래 크기';
   // 재생 조작 알약 높이 (버튼 터치 영역)
   static const double _transportControlsHeight = BsSizes.touchTarget;
+  // 영상 모서리 겹침(프레임 번호·원래 크기·재생 조작)이 영상 가장자리에서 안쪽으로 떨어진 거리 (#427)
+  static const double _videoCornerInset = BsSpacing.sm;
   static const double _belowContextRowInset =
       BsSizes.editorVideoContextStripHeight + BsSpacing.xs;
 
@@ -84,7 +86,7 @@ class EditorVideoOverlays extends StatelessWidget {
         Positioned.fromRect(
           rect: videoRect,
           child: Padding(
-            padding: const EdgeInsets.all(BsSpacing.xs),
+            padding: const EdgeInsets.all(_videoCornerInset),
             child: _buildCornerOverlays(),
           ),
         ),
