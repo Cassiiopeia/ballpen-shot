@@ -71,6 +71,18 @@ class ShotLibraryService {
   String formatShotTitle(DateTime createdAt) =>
       '${formatTimeOfDay(createdAt)} 샷';
 
+  /// 샷 이름: 같은 분에 만든 샷이 여러 개면 만든 순서 번호를 붙임 "오후 3:21 샷 2" (분석 목록)
+  String formatDistinctShotTitle(Shot shot, List<Shot> allShots) {
+    final String title = formatShotTitle(shot.createdAt);
+    final List<Shot> sameTitleShots =
+        allShots
+            .where((Shot other) => formatShotTitle(other.createdAt) == title)
+            .toList()
+          ..sort((Shot a, Shot b) => a.createdAt.compareTo(b.createdAt));
+    if (sameTitleShots.length < 2) return title;
+    return '$title ${sameTitleShots.indexWhere((Shot other) => other.id == shot.id) + 1}';
+  }
+
   /// 시각 > "오후 3:21"
   String formatTimeOfDay(DateTime dateTime) {
     final bool isAfternoon = dateTime.hour >= _noonHour;
