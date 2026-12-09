@@ -269,6 +269,45 @@ void main() {
         }
       }
     },
+    '하강 구간 원근 감속: 정점 속도 이음, 착지 시각 불변, 후반 속도 0.6~0.7배 (#420)': () {
+      const Offset start = Offset(0.5, 0.5);
+      final TrajectoryTailArc arc = TrajectoryTailArc.rising(
+        start: start,
+        direction: const Offset(0.2, -0.8),
+        landing: const Offset(0.65, 0.5),
+        preferredRiseHeight: 0.3,
+      );
+      final double apex = arc.apexProgress;
+      const double step = 1e-4;
+      double speedAt(double progress) =>
+          (arc.positionAt(progress + step) - arc.positionAt(progress))
+              .distance /
+          step;
+      // 정점 앞뒤 속도 연속 (감속 없는 곡선과 같은 시작 속도)
+      expect(
+        speedAt(apex + 1e-3) / speedAt(apex - 1e-3 - step),
+        closeTo(1, 0.1),
+      );
+      // 착지 도달: 시간 1에서 착지, 하강 구간 위치는 단조로 내려감
+      expect(arc.positionAt(1), arc.landing);
+      double previousY = arc.positionAt(apex).dy;
+      for (int index = 1; index <= 50; index++) {
+        final double y = arc.positionAt(apex + (1 - apex) * index / 50).dy;
+        expect(y, greaterThanOrEqualTo(previousY));
+        previousY = y;
+      }
+      // 하강 후반 절반 평균 속도 / 감속 없는 같은 구간 (같은 시간창 기준)
+      final double halfStart = apex + (1 - apex) / 2;
+      final double lateLength =
+          (arc.landing - arc.positionAt(halfStart)).distance;
+      final double apexHeight = arc.landing.dy - (start.dy - arc.riseHeight);
+      final double plainLateHeight = apexHeight * (1 - 0.25);
+      expect(
+        (arc.landing.dy - arc.positionAt(halfStart).dy) / plainLateHeight,
+        inInclusiveRange(0.6, 0.7),
+        reason: '후반 길이 $lateLength',
+      );
+    },
     '좌우 방향 반전 없음, 정점은 최대 1개이고 오른 뒤 내려옴': () {
       for (final points in cases) {
         final sweep = sweepCurve(TrajectoryCurve.fromPoints(points));

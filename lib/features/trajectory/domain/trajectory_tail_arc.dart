@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// 끌어 고친 예측 꼬리 모양 (#371, 닫힌 식): 진행 비율(0 꼬리 시작, 1 착지, 시각 비례) > 위치
-/// 세로: 정점 기울기 0인 포물선 하나 (정점에서 느리고 내려올수록 빠름), 가로: 진행 비율의 2차식
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_descent_deceleration.dart';
+
+/// 끌어 고친 예측 꼬리 모양 (#371, 닫힌 식): 시간 비율(0 꼬리 시작, 1 착지) > 위치
+/// 세로: 정점 기울기 0인 포물선 하나, 가로: 진행 비율의 2차식, 하강 구간은 원근 감속으로 후반이 느려짐 (#420)
 /// 바늘 방지: 정점 둘레가 좁거나 시작 방향이 크게 꺾이면 정점을 낮춤, 고리(자기 교차)가 남으면 가로를 단조로, 착지가 오르는 선 바로 위면 착지에서 끝나는 상승
 /// 내려가는 중에 시작: 정점 없이 점점 빨라지는 하강 (착지는 시작보다 아래로 제한)
 class TrajectoryTailArc {
@@ -135,7 +137,10 @@ class TrajectoryTailArc {
         ? direction.dx / direction.dy * verticalSlope
         : reach;
     if (through != null) {
-      final double progressRatio = through.progress;
+      // 감속이 반영된 진행 비율에서 지나게 함
+      final double progressRatio = TrajectoryDescentDeceleration.progressOf(
+        through.progress,
+      );
       final double spread = progressRatio * (1 - progressRatio);
       verticalSlope =
           (through.position.dy -
@@ -158,9 +163,13 @@ class TrajectoryTailArc {
     );
   }
 
+  /// 시간 비율 > 위치 (하강 구간은 원근 감속 적용, 시작·정점 속도와 착지 시각은 그대로)
   Offset positionAt(double progress) {
     if (progress >= 1) return landing;
-    final double progressRatio = math.max(0, progress);
+    final double progressRatio = TrajectoryDescentDeceleration.toDecelerated(
+      math.max(0, progress),
+      apexProgress: apexProgress,
+    );
     return Offset(
       start.dx +
           _horizontalSlope * progressRatio +
