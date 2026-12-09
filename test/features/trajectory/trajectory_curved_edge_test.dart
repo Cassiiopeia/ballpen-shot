@@ -70,6 +70,7 @@ Future<List<int>> _rasterize(
   WidgetTester tester,
   List<Offset> positions, {
   TrajectoryStyle? style,
+  Duration? time,
 }) async {
   final curve = TrajectoryCurve.fromPoints(<TrajectoryPoint>[
     for (var index = 0; index < positions.length; index++)
@@ -98,7 +99,7 @@ Future<List<int>> _rasterize(
   TrajectoryPainter(
     curve: curve,
     style: inkStyle,
-    readPosition: () => curve.endTime,
+    readPosition: () => time ?? curve.endTime,
     isFullPathVisible: false,
     // 착지 자리 흰 원(어두운 외곽선)은 선 색 검사 대상 아님
     isLandingEnd: false,
@@ -260,6 +261,20 @@ void main() {
           }
           expect(scannedRowCount, greaterThan(300));
         },
+      },
+      '타구 직후 3프레임(100ms): 지면 페이드에 가려지지 않고 본선이 보임 (#413)': () async {
+        final bytes = await _rasterize(
+          tester,
+          _curvedShots['steepRise']!,
+          time: const Duration(milliseconds: 100),
+        );
+        var inkPixelCount = 0;
+        for (var offset = 0; offset < bytes.length; offset += 4) {
+          if (_isCorePixel(bytes, offset)) {
+            inkPixelCount++;
+          }
+        }
+        expect(inkPixelCount, greaterThan(300));
       },
       '옛 저장본(hasEdge true): 읽어도 테두리 없이 hasEdge false와 같은 그림': () async {
         final tourStyle = trajectoryPresets
