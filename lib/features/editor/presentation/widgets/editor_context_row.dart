@@ -13,11 +13,11 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_plate.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_action_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_navigator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
-import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_position.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -27,7 +27,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 타구 줄 (영상 아래, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양)
+/// 타구 줄 (영상 위 왼쪽에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
+/// 검정 반투명 알약 안에 놓임: 타구 선택 상황은 내용 폭만큼(칩), 안내·점 편집·고르기 상황은 가득
 /// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 타격 순간 고르기), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 번호·점 삭제), 후보 선택(궤적 만들기)
 /// 타격 순간 고르기·고른 순간 분석 중·점 이어 찍기는 EditorImpactPickRow (#313)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
@@ -47,6 +48,12 @@ class EditorContextRow extends ConsumerWidget {
   static const String finishPointEditLabel = '점 편집 끝';
   static const String createFlightLabel = '궤적 만들기';
 
+  // 내용 폭만큼만 차지하는 칩 상황 (나머지는 안내 문구가 있어 가득)
+  static const Set<EditorSituation> _chipSituations = <EditorSituation>{
+    EditorSituation.noFlightSelected,
+    EditorSituation.trajectorySelected,
+  };
+
   // 영상 정중앙 (점 찍기 버튼이 처음 놓는 위치, 놓은 뒤 손잡이로 옮김)
   static const Offset _videoCenter = Offset(0.5, 0.5);
   static const int _previousStep = -1;
@@ -62,12 +69,16 @@ class EditorContextRow extends ConsumerWidget {
       impactPickState: ref.watch(impactPickProvider),
     );
     return SizedBox(
-      height: BsSizes.touchTarget,
+      height: BsSizes.editorVideoContextStripHeight,
       child: AnimatedSwitcher(
         duration: BsMotion.resolve(context, BsMotion.fast),
+        layoutBuilder: EditorContextPlate.layoutSwitchingPlates,
         child: KeyedSubtree(
           key: ValueKey<EditorSituation>(situation),
-          child: _buildRow(ref, situation, editorState, autoTrackState),
+          child: EditorContextPlate(
+            isFullWidth: !_chipSituations.contains(situation),
+            child: _buildRow(ref, situation, editorState, autoTrackState),
+          ),
         ),
       ),
     );
@@ -166,9 +177,9 @@ class EditorContextRow extends ConsumerWidget {
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
       ),
       Expanded(
-        child: _buildPointPosition(
-          editorState.selectedFlight!,
-          selectedPointIndex,
+        child: EditorPointPosition(
+          flight: editorState.selectedFlight!,
+          pointIndex: selectedPointIndex,
         ),
       ),
       BsIconButton(
@@ -188,33 +199,6 @@ class EditorContextRow extends ConsumerWidget {
         isDestructive: true,
       ),
     ]);
-  }
-
-  /// 점 번호 '4/8' (손잡이 있는 점 기준), 아래 줄에 역할 (처음·정점·끝, 그 외는 빈 줄)
-  Widget _buildPointPosition(BallFlight flight, int pointIndex) {
-    final List<TrajectoryPoint> points = flight.points;
-    if (pointIndex >= points.length) return const SizedBox.shrink();
-    final List<int> handleIndexes = PointNavigation.toHandleIndexes(flight);
-    final String? role = PointNavigation.toRoleLabel(points, pointIndex);
-    // 좁은 화면·큰 글자에서는 남는 폭에 맞춰 줄임
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            '${handleIndexes.indexOf(pointIndex) + 1}/${handleIndexes.length}',
-            style: BsTypography.label,
-          ),
-          // 역할이 없는 점도 같은 높이 (라벨 높이가 점마다 들쭉날쭉하지 않게)
-          Text(
-            role ?? ' ',
-            maxLines: 1,
-            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-          ),
-        ],
-      ),
-    );
   }
 
   /// 안내 문구 > 취소, 궤적 만들기(주 버튼)

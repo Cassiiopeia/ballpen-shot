@@ -4,7 +4,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 타구 줄 안내·버튼 배치: 좌우 여백(타임라인 여백 sm과 합쳐 화면 가장자리 여백), 자식 순서대로 등장 지연
+/// 타구 줄 안내·버튼 배치: 좌우 여백(영상 위 줄 바깥 여백 sm과 합쳐 화면 가장자리 여백), 자식 순서대로 등장 지연
 /// Spacer·Expanded·Flexible은 지연 없이 그대로 배치
 class EditorContextLine extends StatelessWidget {
   const EditorContextLine({super.key, required this.children});

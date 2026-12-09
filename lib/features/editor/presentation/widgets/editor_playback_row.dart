@@ -8,16 +8,19 @@ import 'package:ballpen_shot/features/editor/application/trajectory_style_option
 import 'package:ballpen_shot/presentation/design/components/bs_hold_repeat_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 재생 줄: 프레임 번호 · 이전 프레임, 재생, 다음 프레임(가운데) · 속도 · 선 숨기기
-/// 프레임 버튼은 길게 누르면 연속 이동, 속도는 누를 때마다 1x > 0.5x > 0.25x
+/// 필름·재생 한 줄: 이전 프레임, 재생, 다음 프레임 > 필름(남는 폭) > 속도, 선 숨기기
+/// 프레임 버튼은 길게 누르면 연속 이동, 속도는 누를 때마다 1x > 0.5x > 0.25x (프레임 번호는 영상 위 겹침)
 class EditorPlaybackRow extends ConsumerWidget {
-  const EditorPlaybackRow({super.key, required this.playback});
+  const EditorPlaybackRow({
+    super.key,
+    required this.playback,
+    required this.filmStrip,
+  });
 
   final EditorPlayback playback;
+  final Widget filmStrip;
 
   static const String playLabel = '재생';
   static const String pauseLabel = '정지';
@@ -32,7 +35,6 @@ class EditorPlaybackRow extends ConsumerWidget {
       height: BsSizes.scrubStripHeight,
       child: Row(
         children: <Widget>[
-          Expanded(child: _buildFrameNumber()),
           BsHoldRepeatIconButton(
             icon: Icons.chevron_left_rounded,
             semanticLabel: previousFrameLabel,
@@ -44,39 +46,10 @@ class EditorPlaybackRow extends ConsumerWidget {
             semanticLabel: nextFrameLabel,
             onStep: () => playback.stepFrames(1),
           ),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: <Widget>[
-                Flexible(child: _buildSpeedButton(ref)),
-                _buildTrajectoryVisibilityButton(ref),
-              ],
-            ),
-          ),
+          Expanded(child: filmStrip),
+          _buildSpeedButton(ref),
+          _buildTrajectoryVisibilityButton(ref),
         ],
-      ),
-    );
-  }
-
-  /// "48/300" (폭이 모자라면 글자를 줄임)
-  Widget _buildFrameNumber() {
-    return Padding(
-      padding: const EdgeInsets.only(left: BsSpacing.sm),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ValueListenableBuilder<Duration>(
-            valueListenable: playback.position,
-            builder: (BuildContext context, Duration position, _) => Text(
-              '${playback.toFrameIndex(position)}/${playback.totalFrameCount}',
-              maxLines: 1,
-              style: BsTypography.caption.copyWith(
-                color: BsColors.textSecondary,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
