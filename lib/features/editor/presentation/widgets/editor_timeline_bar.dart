@@ -19,7 +19,7 @@ import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_film_strip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 아래 판 타임라인 (모든 탭·타격 순간 고르기 공통): 필름·재생 한 줄 (타구 줄은 영상 위, #407)
+/// 아래 판 타임라인 (모든 탭·타격 순간 고르기 공통): 넓은 필름 + 속도·선 보이기 한 줄 (타구 줄은 영상 위, #407)
 /// 필름 (#313): 썸네일, 가운데 고정선 + 시각, 타구 구간 띠·요점 점·후보 고리
 /// 기록 탭 스코어 묶음에서는 스코어 표시 보이는 구간 손잡이
 /// 타격 순간 고르기를 시작하면 재생 멈춤
@@ -41,7 +41,7 @@ class EditorTimelineBar extends ConsumerWidget {
       autoTrackState: ref.watch(autoTrackProvider),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.sm),
+      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
       child: EditorPlaybackRow(
         playback: playback,
         filmStrip: _buildFilmStrip(ref, markers),

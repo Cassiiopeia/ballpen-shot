@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -8,27 +10,32 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_frame_number.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 영상 영역 위 겹침: 위 타구·상황 줄(#407), 그 아래 프레임 번호·후보 알림·원래 크기, 아래 알림, 가운데는 비움
-/// 점을 끄는 동안에는 모두 숨김 (#362)
+/// 영상 위 겹침 (#414): 영상 위쪽 가장자리 안에 타구·상황 줄(가운데) > 프레임 번호(왼쪽)·원래 크기(오른쪽) > 후보 알림, 영상 아래 가운데에 알림·재생 조작
+/// 영상이 비율대로 놓인 사각형 안에만 그려 검은 여백에 흩어지지 않음, 점을 끄는 동안에는 모두 숨김 (#362)
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
     super.key,
     required this.playback,
+    required this.videoAspectRatio,
     required this.canvasZoom,
     required this.isPointDragging,
     required this.onResetZoomPressed,
   });
 
   final EditorPlayback playback;
+  final double videoAspectRatio;
   final ValueListenable<CanvasZoom> canvasZoom;
   final ValueListenable<bool> isPointDragging;
   final VoidCallback onResetZoomPressed;
 
   static const String resetZoomLabel = '원래 크기';
+  // 재생 조작 알약 높이 (버튼 터치 영역)
+  static const double _transportControlsHeight = BsSizes.touchTarget;
   static const double _belowContextRowInset =
       BsSizes.editorVideoContextStripHeight + BsSpacing.xs;
 
@@ -45,27 +52,58 @@ class EditorVideoOverlays extends StatelessWidget {
               child: overlays,
             ),
           ),
-      child: _buildOverlays(),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) =>
+            _buildOverlays(
+              _toVideoRect(constraints.biggest),
+              constraints.maxHeight,
+            ),
+      ),
     );
   }
 
-  Widget _buildOverlays() {
+  /// 영역 안에 비율 유지 최대 크기로 가운데 놓인 영상 사각형 (EditorVideoCanvas 와 같은 배치)
+  Rect _toVideoRect(Size areaSize) {
+    final double videoWidth = math.min(
+      areaSize.width,
+      areaSize.height * videoAspectRatio,
+    );
+    final Size videoSize = Size(videoWidth, videoWidth / videoAspectRatio);
+    return Alignment.center.inscribe(videoSize, Offset.zero & areaSize);
+  }
+
+  Widget _buildOverlays(Rect videoRect, double areaHeight) {
+    final double videoBottomInset =
+        areaHeight - videoRect.bottom + BsSpacing.xs;
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BsSpacing.screenEdge,
+        Positioned.fromRect(
+          rect: videoRect,
+          child: Padding(
+            padding: const EdgeInsets.all(BsSpacing.xs),
+            child: _buildCornerOverlays(),
           ),
-          child: _buildCornerOverlays(),
         ),
-        // 알약 안쪽 줄이 화면 가장자리 여백(16)에 시작하도록 알약만 8 안쪽에서 시작
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BsSpacing.sm),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: EditorContextRow(playback: playback),
+        // 알림은 문구가 길어 영상 폭에 가두지 않고, 재생 조작 알약 위에 쌓음
+        Positioned(
+          left: BsSpacing.screenEdge,
+          right: BsSpacing.screenEdge,
+          bottom: videoBottomInset + _transportControlsHeight + BsSpacing.xs,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const EditorNoticeToast(),
+              EditorAutoTrackLayer(playback: playback),
+            ],
           ),
+        ),
+        // 타구·상황 줄: 영상 위쪽 가장자리, 칩은 영상 가운데 (선택 상황은 아이콘이 많아 영상 폭을 넘을 수 있음)
+        Positioned(
+          left: BsSpacing.sm,
+          right: BsSpacing.sm,
+          top: videoRect.top + BsSpacing.xs,
+          child: EditorContextRow(playback: playback),
         ),
       ],
     );
@@ -74,35 +112,34 @@ class EditorVideoOverlays extends StatelessWidget {
   Widget _buildCornerOverlays() {
     return Stack(
       children: <Widget>[
-        // 타구·상황 줄 아래부터 (줄이 가득 찬 상황에서도 겹치지 않음)
+        // 타구·상황 줄 아래 한 줄: 프레임 번호 왼쪽, 원래 크기 오른쪽 > 후보 알림 가운데
         Padding(
           padding: const EdgeInsets.only(top: _belowContextRowInset),
-          child: Stack(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Align(
-                alignment: Alignment.topLeft,
-                child: EditorFrameNumber(playback: playback),
+              SizedBox(
+                height: BsSizes.touchTarget,
+                child: Stack(
+                  children: <Widget>[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: EditorFrameNumber(playback: playback),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _buildResetZoomButton(),
+                    ),
+                  ],
+                ),
               ),
-              Align(
-                alignment: Alignment.topCenter,
-                child: EditorStatusBadge(playback: playback),
-              ),
-              Align(
-                alignment: Alignment.topRight,
-                child: _buildResetZoomButton(),
-              ),
+              Center(child: EditorStatusBadge(playback: playback)),
             ],
           ),
         ),
         Align(
           alignment: Alignment.bottomCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const EditorNoticeToast(),
-              EditorAutoTrackLayer(playback: playback),
-            ],
-          ),
+          child: EditorTransportControls(playback: playback),
         ),
       ],
     );

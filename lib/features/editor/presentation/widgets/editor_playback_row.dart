@@ -5,13 +5,13 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_hold_repeat_icon_button.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 필름·재생 한 줄: 이전 프레임, 재생, 다음 프레임 > 필름(남는 폭) > 속도, 선 숨기기
-/// 프레임 버튼은 길게 누르면 연속 이동, 속도는 누를 때마다 1x > 0.5x > 0.25x (프레임 번호는 영상 위 겹침)
+/// 필름 줄: 필름(남는 폭, 화면 폭의 70% 이상) > 속도, 선 숨기기 (#414)
+/// 속도는 누를 때마다 1x > 0.5x > 0.25x, 재생·프레임 이동은 영상 아래 가운데(EditorTransportControls)
 class EditorPlaybackRow extends ConsumerWidget {
   const EditorPlaybackRow({
     super.key,
@@ -22,10 +22,9 @@ class EditorPlaybackRow extends ConsumerWidget {
   final EditorPlayback playback;
   final Widget filmStrip;
 
-  static const String playLabel = '재생';
-  static const String pauseLabel = '정지';
-  static const String previousFrameLabel = '이전 프레임';
-  static const String nextFrameLabel = '다음 프레임';
+  static const String previousFrameLabel =
+      EditorTransportControls.previousFrameLabel;
+  static const String nextFrameLabel = EditorTransportControls.nextFrameLabel;
   static const String hideTrajectoryLabel = '선 숨기기';
   static const String showTrajectoryLabel = '선 보이기';
 
@@ -35,36 +34,11 @@ class EditorPlaybackRow extends ConsumerWidget {
       height: BsSizes.scrubStripHeight,
       child: Row(
         children: <Widget>[
-          BsHoldRepeatIconButton(
-            icon: Icons.chevron_left_rounded,
-            semanticLabel: previousFrameLabel,
-            onStep: () => playback.stepFrames(-1),
-          ),
-          _buildPlayButton(),
-          BsHoldRepeatIconButton(
-            icon: Icons.chevron_right_rounded,
-            semanticLabel: nextFrameLabel,
-            onStep: () => playback.stepFrames(1),
-          ),
           Expanded(child: filmStrip),
           _buildSpeedButton(ref),
           _buildTrajectoryVisibilityButton(ref),
         ],
       ),
-    );
-  }
-
-  Widget _buildPlayButton() {
-    return ValueListenableBuilder<bool>(
-      valueListenable: playback.isPlaying,
-      builder: (BuildContext context, bool isPlaying, _) {
-        return BsIconButton(
-          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          semanticLabel: isPlaying ? pauseLabel : playLabel,
-          hasBackground: false,
-          onPressed: playback.togglePlayback,
-        );
-      },
     );
   }
 

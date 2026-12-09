@@ -247,6 +247,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
         ),
         EditorVideoOverlays(
           playback: widget.playback,
+          videoAspectRatio: widget.videoAspectRatio,
           canvasZoom: _canvasZoom,
           isPointDragging: _isPointDragging,
           onResetZoomPressed: () => _animateZoomTo(CanvasZoom.identity),

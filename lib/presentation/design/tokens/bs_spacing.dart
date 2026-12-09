@@ -25,8 +25,8 @@ abstract final class BsSizes {
   // 비율은 시트가 열려도 영상 영역이 화면의 40% 안팎을 지키도록 정함
   static const double editorPanelMaxHeight = 268;
   static const double optionSheetMaxScreenFraction = 0.30;
-  // 편집 재생 줄 속도 버튼 폭: 1x·0.5x·0.25x 중 가장 긴 문구가 들어가는 고정 폭 (값이 바뀌어도 이웃 버튼이 밀리지 않음)
-  static const double playbackSpeedButtonWidth = 64;
+  // 편집 필름 줄 속도 버튼 폭: 1x·0.5x·0.25x 중 가장 긴 문구가 줄어 들어가는 고정 폭 (필름 폭을 화면의 70% 이상으로 지킴, #414)
+  static const double playbackSpeedButtonWidth = 56;
   // 편집 아래 판 필름 줄·재생 줄 높이
   static const double scrubStripHeight = touchTarget;
   // 편집 영상 위 타구·상황 줄 높이 (영상 위에 겹쳐 아래 판 높이를 줄임, #407)

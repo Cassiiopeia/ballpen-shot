@@ -66,9 +66,9 @@ class _RecordScorecardOptionRowState
                 isExpanded: true,
                 onPressed: _resetRange,
               )
-            // 구간 제한 없음: 누를 곳이 없는 현재 상태라 흐린 버튼 대신 글자
+            // 구간 제한 없음: 누를 곳이 없는 현재 상태라 흐린 버튼 대신 글자 (옆 버튼과 같은 누름 영역 높이)
             : SizedBox(
-                height: BsSizes.rowButtonHeight,
+                height: BsSizes.touchTarget,
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
