@@ -14,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤)·즐겨찾기(저장된 샷)·영상 저장·완료
+/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기(저장된 샷)·영상 저장·완료
 /// 즐겨찾기와 완료는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
@@ -58,7 +58,7 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: onClosePressed,
         ),
         ?testBuildAction,
-        // 버튼이 모두 나온 좁은 화면(테스트 빌드 + 다시 실행)에서는 넘치지 않게 조금 줄임
+        // 버튼이 모두 나온 좁은 화면(테스트 빌드 포함)에서는 넘치지 않게 조금 줄임
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -84,15 +84,13 @@ class EditorTopBar extends ConsumerWidget {
           semanticLabel: _undoLabel,
           onPressed: canUndo ? ref.read(editorProvider.notifier).undo : null,
         ),
-        // 되돌린 것이 있을 때만 나타남
-        if (canRedo) ...<Widget>[
-          const SizedBox(width: BsSpacing.xs),
-          BsIconButton(
-            icon: Icons.redo_rounded,
-            semanticLabel: redoLabel,
-            onPressed: ref.read(editorProvider.notifier).redo,
-          ),
-        ],
+        // 자리는 항상 확보 (되돌리기 버튼이 밀려 연속 탭이 다시 실행을 누르지 않게), 되돌린 것이 없으면 비활성
+        const SizedBox(width: BsSpacing.xs),
+        BsIconButton(
+          icon: Icons.redo_rounded,
+          semanticLabel: redoLabel,
+          onPressed: canRedo ? ref.read(editorProvider.notifier).redo : null,
+        ),
         // 즐겨찾기: 저장된 샷에서만
         if (onDonePressed != null && shotId != null) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
