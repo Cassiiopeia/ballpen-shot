@@ -45,8 +45,11 @@ class BsFilterChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: BsMotion.resolve(context, BsMotion.fast),
         curve: BsMotion.curve,
-        // 큰 글자에서 잘리지 않게 최소 높이
-        constraints: const BoxConstraints(minHeight: BsSizes.chipHeight),
+        // 최소 폭(누름 영역과 같게, 짧은 글자 칩이 시작선에서 밀리지 않게)·최소 높이(큰 글자에서 안 잘리게)
+        constraints: const BoxConstraints(
+          minWidth: BsSizes.touchTarget,
+          minHeight: BsSizes.chipHeight,
+        ),
         padding: EdgeInsets.symmetric(
           horizontal: isDense ? BsSpacing.sm : _horizontalPadding,
         ),
