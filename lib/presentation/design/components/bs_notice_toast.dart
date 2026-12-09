@@ -16,12 +16,15 @@ class BsNoticeToast extends StatelessWidget {
     required this.message,
     this.onUndoPressed,
     this.style = BsSurfaceStyle.floatingBar,
+    this.maxLines = 1,
   });
 
   final String message;
   // null: 문구만 (되돌리기 버튼 없음)
   final VoidCallback? onUndoPressed;
   final BsSurfaceStyle style;
+  // 좁은 자리(세로 영상 위)에서 말줄임 대신 줄바꿈할 최대 줄 수
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class BsNoticeToast extends StatelessWidget {
           Flexible(
             child: Text(
               message,
-              maxLines: 1,
+              maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
               style: BsTypography.label,
             ),

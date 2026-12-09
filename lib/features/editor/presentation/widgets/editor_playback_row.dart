@@ -99,12 +99,16 @@ class EditorPlaybackRow extends ConsumerWidget {
     final double playbackSpeed = ref.watch(
       editorProvider.select((EditorState state) => state.playbackSpeed),
     );
-    return BsPillButton(
-      label: TrajectoryStyleOptions.toPlaybackSpeedLabel(playbackSpeed),
-      isCompact: true,
-      isDense: true,
-      shouldShrinkLabel: true,
-      onPressed: ref.read(editorProvider.notifier).cyclePlaybackSpeed,
+    return SizedBox(
+      width: BsSizes.playbackSpeedButtonWidth,
+      child: BsPillButton(
+        label: TrajectoryStyleOptions.toPlaybackSpeedLabel(playbackSpeed),
+        isCompact: true,
+        isDense: true,
+        isExpanded: true,
+        shouldShrinkLabel: true,
+        onPressed: ref.read(editorProvider.notifier).cyclePlaybackSpeed,
+      ),
     );
   }
 

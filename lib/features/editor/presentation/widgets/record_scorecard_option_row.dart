@@ -12,6 +12,9 @@ import 'package:ballpen_shot/features/shot_overlay/application/scorecard_profile
 import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 기록 탭 스코어 줄: 스코어 표시 입력 시트 + 보이는 구간(필름 손잡이로 줄인 뒤 전체로 되돌림)
 class RecordScorecardOptionRow extends ConsumerStatefulWidget {
@@ -55,13 +58,28 @@ class _RecordScorecardOptionRowState
       ),
       second: EditorOptionField(
         label: _rangeLabel,
-        child: BsPillButton(
-          label: hasLimitedRange ? _resetRangeLabel : _wholeVideoLabel,
-          isCompact: true,
-          isDense: true,
-          isExpanded: true,
-          onPressed: hasLimitedRange ? _resetRange : null,
-        ),
+        child: hasLimitedRange
+            ? BsPillButton(
+                label: _resetRangeLabel,
+                isCompact: true,
+                isDense: true,
+                isExpanded: true,
+                onPressed: _resetRange,
+              )
+            // 구간 제한 없음: 누를 곳이 없는 현재 상태라 흐린 버튼 대신 글자
+            : SizedBox(
+                height: BsSizes.rowButtonHeight,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _wholeVideoLabel,
+                    maxLines: 1,
+                    style: BsTypography.label.copyWith(
+                      color: BsColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }

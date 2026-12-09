@@ -135,6 +135,8 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
           ),
           child: const BsNoticeToast(
             message: EditorSinglePointHint.message,
+            // 좁은 세로 영상 위에서도 잘리지 않게 두 줄까지
+            maxLines: 2,
             style: BsSurfaceStyle.videoOverlay,
           ),
         );

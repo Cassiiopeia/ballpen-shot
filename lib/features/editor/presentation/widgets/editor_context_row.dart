@@ -190,7 +190,7 @@ class EditorContextRow extends ConsumerWidget {
     ]);
   }
 
-  /// 점 번호 '4/8' (손잡이 있는 점 기준), 처음·정점·끝이면 아래 줄에 역할
+  /// 점 번호 '4/8' (손잡이 있는 점 기준), 아래 줄에 역할 (처음·정점·끝, 그 외는 빈 줄)
   Widget _buildPointPosition(BallFlight flight, int pointIndex) {
     final List<TrajectoryPoint> points = flight.points;
     if (pointIndex >= points.length) return const SizedBox.shrink();
@@ -206,13 +206,12 @@ class EditorContextRow extends ConsumerWidget {
             '${handleIndexes.indexOf(pointIndex) + 1}/${handleIndexes.length}',
             style: BsTypography.label,
           ),
-          if (role != null)
-            Text(
-              role,
-              style: BsTypography.caption.copyWith(
-                color: BsColors.textSecondary,
-              ),
-            ),
+          // 역할이 없는 점도 같은 높이 (라벨 높이가 점마다 들쭉날쭉하지 않게)
+          Text(
+            role ?? ' ',
+            maxLines: 1,
+            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+          ),
         ],
       ),
     );
