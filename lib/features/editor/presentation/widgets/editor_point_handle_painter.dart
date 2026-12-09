@@ -88,7 +88,10 @@ class EditorPointHandlePainter extends CustomPainter {
         size,
       );
       final bool isSelected = pointIndex == selectedPointIndex;
-      final bool isLanding = pointIndex == landingPointIndex;
+      // 다른 점을 고른 동안은 착지 손잡이 괄호를 내려 선택 표시가 한 곳만 보이게
+      final bool isLanding =
+          pointIndex == landingPointIndex &&
+          (selectedPointIndex == null || isSelected);
       if (!isSelected && !isLanding) {
         _paintDot(canvas, center, screenUnit);
         continue;
