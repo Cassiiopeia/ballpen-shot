@@ -334,6 +334,27 @@ void main() {
         await tester.pumpAndSettle();
         expect(readEditorState(tester).flights.first.points, before);
       },
+      '되돌리기 (#390): 점 선택 유지, 다시 실행 버튼이 생겨도 되돌리기 버튼 자리 그대로': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        await _pumpTwoFlights(tester);
+        await _tapFirstFlight(tester);
+        final EditorNotifier editorNotifier = readEditorContainer(
+          tester,
+        ).read(editorProvider.notifier);
+        editorNotifier.selectPoint(0);
+        editorNotifier.beginPointDrag(0);
+        editorNotifier.movePoint(0, const Offset(0.3, 0.4));
+        await tester.pumpAndSettle();
+        final Finder undoButton = find.byIcon(Icons.undo_rounded);
+        final Offset undoCenterBefore = tester.getCenter(undoButton);
+
+        await tester.tap(undoButton);
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).canRedo, isTrue);
+        expect(readEditorState(tester).selectedPointIndex, 0);
+        expect(tester.getCenter(undoButton), undoCenterBefore);
+      },
       '확대 상태에서도 선 판정은 화면 거리 24 기준': () async {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());

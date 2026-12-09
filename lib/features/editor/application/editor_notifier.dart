@@ -474,10 +474,24 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
       style: snapshot.style,
       selectedPresetId: () => snapshot.selectedPresetId,
       overlay: snapshot.overlay,
-      selectedPointIndex: () => null,
+      selectedPointIndex: () => _keepSelectedPointIndex(snapshot),
       canUndo: _undoHistory.canUndo,
       canRedo: _undoHistory.canRedo,
     );
+  }
+
+  /// 되돌린 뒤에도 점 선택 유지: 되돌린 타구에 그 번호의 점이 있을 때만 (없으면 해제)
+  int? _keepSelectedPointIndex(EditorEditSnapshot snapshot) {
+    final int? pointIndex = state.selectedPointIndex;
+    final int? flightIndex = snapshot.selectedFlightIndex;
+    if (pointIndex == null ||
+        flightIndex == null ||
+        flightIndex >= snapshot.flights.length) {
+      return null;
+    }
+    return pointIndex < snapshot.flights[flightIndex].points.length
+        ? pointIndex
+        : null;
   }
 
   bool _isValidPointIndex(int index) =>
