@@ -110,10 +110,10 @@ void main() {
       );
       expect(moved.points.last.position.dx, closeTo(0.5, 1e-9));
       expect(moved.points.last.position.dy, closeTo(0.8, 1e-9));
-      // 하강은 내려올수록 빨라짐
+      // 착지 직전은 원근 감속으로 직전 구간보다 느림 (#420)
       expect(
         moved.points[6].position.dy - moved.points[5].position.dy,
-        greaterThan(moved.points[5].position.dy - moved.points[4].position.dy),
+        lessThan(moved.points[5].position.dy - moved.points[4].position.dy),
       );
       expect(moved.extrapolatedTail!.isLandingMoved, isTrue);
       notifier.undo();
