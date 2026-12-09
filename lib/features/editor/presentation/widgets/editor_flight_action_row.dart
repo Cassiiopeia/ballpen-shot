@@ -12,7 +12,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 
-/// 타구 선택 줄: 타구 이동(이전 · "타구 1/6" · 다음) > (빈 공간) > 아이콘 3개
+/// 타구 선택 줄 (영상 위 칩): 타구 이동(이전 · "타구 1/6" · 다음) > 아이콘 3개, 내용 폭만큼만 차지
 /// 아이콘: 자동 결과로 복원(자동 감지 타구일 때만), 이 타구로 이동, 삭제 (복원·삭제 모두 되돌리기 알림)
 /// 예측을 지운 타구는 복원·이동 아이콘 자리에 "착지 예측" 버튼 (#371)
 class EditorFlightActionRow extends ConsumerWidget {
@@ -32,13 +32,9 @@ class EditorFlightActionRow extends ConsumerWidget {
     final BallFlight? flight = editorState.selectedFlight;
     if (flight == null) return const SizedBox.shrink();
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: EditorFlightNavigator(playback: playback),
-          ),
-        ),
+        Flexible(child: EditorFlightNavigator(playback: playback)),
         if (EditorPredictionActions.canRestore(editorNotifier, flight))
           BsPillButton(
             label: restorePredictionLabel,

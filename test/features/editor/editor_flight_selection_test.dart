@@ -183,9 +183,10 @@ void main() {
             await _tapFirstFlight(tester);
             final int pointCount = readEditorState(tester).points.length;
 
+            // 영상 위 타구 줄(위 48) 아래 빈 곳
             final Offset emptySpace = findViewportPosition(
               tester,
-              const Offset(0.5, 0.05),
+              const Offset(0.5, 0.2),
             );
             await tester.tapAt(emptySpace);
             await tester.pumpAndSettle();

@@ -13,14 +13,13 @@ import 'package:ballpen_shot/features/editor/application/editor_timeline_markers
 import 'package:ballpen_shot/features/editor/application/film_thumbnails.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/record_option_group_notifier.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_film_strip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 아래 판 타임라인 (모든 탭·타격 순간 고르기 공통): 타구 줄(상황별) > 필름(판 전체 폭) > 재생 줄
+/// 아래 판 타임라인 (모든 탭·타격 순간 고르기 공통): 필름·재생 한 줄 (타구 줄은 영상 위, #407)
 /// 필름 (#313): 썸네일, 가운데 고정선 + 시각, 타구 구간 띠·요점 점·후보 고리
 /// 기록 탭 스코어 묶음에서는 스코어 표시 보이는 구간 손잡이
 /// 타격 순간 고르기를 시작하면 재생 멈춤
@@ -43,25 +42,14 @@ class EditorTimelineBar extends ConsumerWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: BsSpacing.sm),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          EditorContextRow(playback: playback),
-          SizedBox(
-            height: BsSizes.scrubStripHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: BsSpacing.sm),
-              child: _buildFilmStrip(ref, markers),
-            ),
-          ),
-          EditorPlaybackRow(playback: playback),
-        ],
+      child: EditorPlaybackRow(
+        playback: playback,
+        filmStrip: _buildFilmStrip(ref, markers),
       ),
     );
   }
 
-  /// 필름: 타구 요점 점 누르면 그 타구 선택 + 그 시각, 후보 고리 누르면 그 장면 + 옵션 시트 닫기(타구 줄의 궤적 만들기)
+  /// 필름: 타구 요점 점 누르면 그 타구 선택 + 그 시각, 후보 고리 누르면 그 장면 + 옵션 시트 닫기(영상 위 줄의 궤적 만들기)
   Widget _buildFilmStrip(WidgetRef ref, EditorTimelineMarkers markers) {
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     final AutoTrackNotifier autoTrackNotifier = ref.read(

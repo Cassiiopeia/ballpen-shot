@@ -29,6 +29,8 @@ abstract final class BsSizes {
   static const double playbackSpeedButtonWidth = 64;
   // 편집 아래 판 필름 줄·재생 줄 높이
   static const double scrubStripHeight = touchTarget;
+  // 편집 영상 위 타구·상황 줄 높이 (영상 위에 겹쳐 아래 판 높이를 줄임, #407)
+  static const double editorVideoContextStripHeight = touchTarget;
   // 편집 영상 좌우 밀기: 프레임 한 장을 넘기는 화면 거리
   static const double frameSwipePixels = 10;
   // 아래 탭 줄 높이
