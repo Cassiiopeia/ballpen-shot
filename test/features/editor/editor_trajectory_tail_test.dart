@@ -60,7 +60,8 @@ void main() {
       final EditorNotifier notifier = container.read(editorProvider.notifier);
       notifier.addFlights(<BallFlight>[
         BallFlight(impactTime: Duration(seconds: 1), points: _flightPoints),
-      ]);
+        // 선택하지 않은 타구: 선택하면 멈춘 동안 끝까지 그려 꼬리·페이드가 안 보임 (#389)
+      ], shouldSelectAdded: false);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
