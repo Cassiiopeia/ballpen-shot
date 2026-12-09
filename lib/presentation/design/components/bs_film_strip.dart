@@ -12,7 +12,7 @@ import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 /// 필름 줄 (#313): 영상 썸네일을 가로로 이어 붙이고 가운데 재생 위치 선은 고정, 필름을 밀어 위치 이동
 /// 탭: 누른 자리 시각으로 이동 (눈금 근처면 그 눈금으로 이동하고 알림), 위 가운데 시각 알약
 /// 필름 위: 타구 구간 띠, 타구 요점 점, 후보 고리 (썸네일을 읽기 전에는 빈 칸)
-/// range가 있으면 양 끝 손잡이를 끌어 구간 조절 (손잡이를 잡은 끌기는 필름을 밀지 않음)
+/// range가 있으면 양 끝 손잡이를 끌어 구간 조절 (손잡이를 잡은 끌기는 필름을 밀지 않음), keptRange 밖은 어둡게
 class BsFilmStrip extends StatefulWidget {
   const BsFilmStrip({
     super.key,
@@ -28,6 +28,7 @@ class BsFilmStrip extends StatefulWidget {
     this.selectedHintIndex,
     this.onHintMarkerPressed,
     this.range,
+    this.keptRange,
     this.onRangeDragStart,
     this.onRangeDragged,
     this.onRangeDragEnd,
@@ -53,6 +54,8 @@ class BsFilmStrip extends StatefulWidget {
   final ValueChanged<int>? onHintMarkerPressed;
   // 조절 구간 (0..1 시작·끝, null: 손잡이 없음)
   final (double, double)? range;
+  // 자르기로 남기는 구간 (0..1 시작·끝, null: 전체), 밖은 어둡게 덮음
+  final (double, double)? keptRange;
   final VoidCallback? onRangeDragStart;
   // 손잡이를 끄는 중: 끄는 쪽이 시작인지, 그 자리 (0..1)
   final void Function(bool isStart, double progress)? onRangeDragged;
@@ -249,6 +252,7 @@ class _BsFilmStripState extends State<BsFilmStrip> {
                         hintMarkers: widget.hintMarkers,
                         selectedHintIndex: widget.selectedHintIndex,
                         range: widget.range,
+                        keptRange: widget.keptRange,
                       ),
                     ),
                   ),

@@ -5,7 +5,7 @@ import 'package:video_player/video_player.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/playback_clock.dart';
 
-/// 영상 컨트롤러 기반 재생 조작: 시계 보간, 재생 상태 알림, 탐색, 배속, 영상 fps 반영
+/// 영상 컨트롤러 기반 재생 조작: 시계 보간, 재생 상태 알림, 탐색, 배속, 영상 fps 반영, 자른 구간 끝에서 정지
 /// 컨트롤러 소유권 없음 (시계와 리스너만 정리)
 class VideoEditorPlayback extends EditorPlayback {
   VideoEditorPlayback({
@@ -18,6 +18,7 @@ class VideoEditorPlayback extends EditorPlayback {
        ),
        _isPlaying = ValueNotifier<bool>(controller.value.isPlaying) {
     _controller.addListener(_onControllerChanged);
+    _clock.addListener(_stopAtPlayableEnd);
   }
 
   final VideoPlayerController _controller;
@@ -52,7 +53,7 @@ class VideoEditorPlayback extends EditorPlayback {
     }
     final Duration? restartTime =
         takeReplayStart() ??
-        (_clock.value >= videoDuration ? Duration.zero : null);
+        (_clock.value >= playableEnd ? playableStart : null);
     if (restartTime != null) {
       _clock.jumpTo(restartTime);
       await _controller.seekTo(restartTime);
@@ -62,9 +63,7 @@ class VideoEditorPlayback extends EditorPlayback {
 
   @override
   Future<void> seekTo(Duration target) async {
-    final Duration clampedTarget = target < Duration.zero
-        ? Duration.zero
-        : (target > videoDuration ? videoDuration : target);
+    final Duration clampedTarget = clampToPlayable(target);
     if (_controller.value.isPlaying) await _controller.pause();
     if (!_hasFirstSeekCompleted) {
       // 첫 탐색은 영상 프레임이 바뀐 뒤 시각을 맞춤 (선·점만 먼저 목표 시각으로 가지 않게)
@@ -82,12 +81,24 @@ class VideoEditorPlayback extends EditorPlayback {
     return _controller.setPlaybackSpeed(speed);
   }
 
+  /// 자른 구간 끝에 닿으면 멈춤 (영상 끝은 플레이어가 멈춤)
+  void _stopAtPlayableEnd() {
+    final Duration playableEnd = this.playableEnd;
+    if (playableEnd >= videoDuration ||
+        !_controller.value.isPlaying ||
+        _clock.value < playableEnd) {
+      return;
+    }
+    seekTo(playableEnd);
+  }
+
   void _onControllerChanged() {
     _isPlaying.value = _controller.value.isPlaying;
   }
 
   void dispose() {
     _controller.removeListener(_onControllerChanged);
+    _clock.removeListener(_stopAtPlayableEnd);
     _clock.dispose();
     _isPlaying.dispose();
   }

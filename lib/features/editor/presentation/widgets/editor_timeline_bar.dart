@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/application/editor_timeline_markers
 import 'package:ballpen_shot/features/editor/application/film_thumbnails.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/record_option_group_notifier.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_film_trim.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
@@ -67,6 +68,8 @@ class EditorTimelineBar extends ConsumerWidget {
             : null,
       ),
     );
+    // 자르기 편집 중에는 손잡이가 자르기 구간, 아니면 스코어 표시 구간
+    final EditorFilmTrim filmTrim = EditorFilmTrim.watch(ref, playback);
     return ValueListenableBuilder<Duration>(
       valueListenable: playback.position,
       builder: (BuildContext context, Duration position, _) {
@@ -99,7 +102,10 @@ class EditorTimelineBar extends ConsumerWidget {
             editorNotifier.closeOptionSheet();
           },
           onChanged: playback.seekToProgress,
-          range: rangeScorecard == null
+          keptRange: filmTrim.keptRange,
+          range: filmTrim.isEditing
+              ? filmTrim.editingRange
+              : rangeScorecard == null
               ? null
               : (
                   playback.toProgress(
@@ -109,10 +115,16 @@ class EditorTimelineBar extends ConsumerWidget {
                     rangeScorecard.visibleUntil ?? videoDuration,
                   ),
                 ),
-          onRangeDragStart: editorNotifier.recordUndoPoint,
-          onRangeDragged: (bool isStart, double progress) =>
-              _dragScorecardRange(ref, isStart, videoDuration * progress),
-          onRangeDragEnd: (bool isStart) => _revealRangeEdge(ref, isStart),
+          onRangeDragStart: filmTrim.isEditing
+              ? filmTrim.onDragStart
+              : editorNotifier.recordUndoPoint,
+          onRangeDragged: filmTrim.isEditing
+              ? filmTrim.onDragged
+              : (bool isStart, double progress) =>
+                    _dragScorecardRange(ref, isStart, videoDuration * progress),
+          onRangeDragEnd: filmTrim.isEditing
+              ? filmTrim.onDragEnd
+              : (bool isStart) => _revealRangeEdge(ref, isStart),
         );
       },
     );

@@ -90,6 +90,8 @@ class FakeVideoExportEngine implements VideoExportEngine {
     required double playbackSpeedFactor,
     required Duration lastFrameHoldDuration,
     required Duration sourceDuration,
+    required Duration? trimStart,
+    required Duration? trimEnd,
     required ValueChanged<double> onProgress,
   }) async {
     renderedFrames = overlayFrames;

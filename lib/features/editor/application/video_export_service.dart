@@ -33,7 +33,7 @@ class VideoExportService {
   final Future<Directory> Function() _resolveWorkDirectory;
   final Duration _fadeOutDuration;
 
-  /// 요청 > 계획 (그릴 궤적도 스코어 표시도 없으면 빈 계획)
+  /// 요청 > 계획 (그릴 궤적도 스코어 표시도 없으면 빈 계획, 자른 구간 밖은 제외)
   VideoExportPlan buildPlan(VideoExportRequest request) =>
       VideoExportPlan.build(
         flights: request.flights,
@@ -55,6 +55,7 @@ class VideoExportService {
           request.overlay.scorecard,
           isFadeEnabled: request.isOverlayMotionEnabled,
         ),
+        trim: request.trim,
       );
 
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException
@@ -70,7 +71,8 @@ class VideoExportService {
     final VideoExportPlan plan = isTrajectoryIncluded
         ? buildPlan(request)
         : VideoExportPlan.empty;
-    if (isTrajectoryIncluded && plan.isEmpty) {
+    // 자른 구간 안에 그림이 하나도 없으면 영상만 내보냄 (잘리는 타구는 편집 화면이 알림)
+    if (isTrajectoryIncluded && plan.isEmpty && request.trim == null) {
       throw StateError('no trajectory to export');
     }
     final double rasterizeShare = isTrajectoryIncluded
@@ -83,7 +85,7 @@ class VideoExportService {
     try {
       AppLogger.info(
         'video export start',
-        '${plan.slots.length} overlay frames, mirrored=${request.isMirrored}, options=${request.options.resolution.name}/${request.options.playbackSpeed.name}/trajectory=$isTrajectoryIncluded',
+        '${plan.slots.length} overlay frames, trim=${request.trim?.start.inMilliseconds}~${request.trim?.end.inMilliseconds}ms, mirrored=${request.isMirrored}, options=${request.options.resolution.name}/${request.options.playbackSpeed.name}/trajectory=$isTrajectoryIncluded',
       );
       onStageChanged(VideoExportStage.preparingOverlay);
       final List<OverlayFrameFile> overlayFrames = await _rasterizeFrames(
@@ -105,6 +107,8 @@ class VideoExportService {
         playbackSpeedFactor: request.options.playbackSpeed.factor,
         lastFrameHoldDuration: plan.lastFrameHoldDuration,
         sourceDuration: request.videoDuration,
+        trimStart: request.trim?.start,
+        trimEnd: _toTrimEnd(request),
         onProgress: (double renderProgress) => onProgress(
           rasterizeShare +
               (1 - rasterizeShare) * renderProgress.clamp(0.0, 1.0),
@@ -120,6 +124,12 @@ class VideoExportService {
       // (성공·실패 공통) 임시 겹침 그림 삭제
       await _deleteIfExists(frameDirectory);
     }
+  }
+
+  /// 구간 끝이 영상 끝이면 null (끝을 자르지 않음)
+  Duration? _toTrimEnd(VideoExportRequest request) {
+    final Duration? trimEnd = request.trim?.end;
+    return trimEnd != null && trimEnd < request.videoDuration ? trimEnd : null;
   }
 
   /// 내보낸 영상과 그 임시 폴더 삭제 (결과 시트를 닫을 때)

@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_c
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trim_controls.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -102,6 +103,7 @@ class EditorVideoOverlays extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
+                    EditorTrimToolRow(playback: playback),
                     const EditorNoticeToast(),
                     EditorAutoTrackLayer(playback: playback),
                   ],
@@ -143,7 +145,13 @@ class EditorVideoOverlays extends StatelessWidget {
                     ),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: _buildResetZoomButton(),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          EditorTrimToggleButton(playback: playback),
+                          _buildResetZoomButton(),
+                        ],
+                      ),
                     ),
                   ],
                 ),

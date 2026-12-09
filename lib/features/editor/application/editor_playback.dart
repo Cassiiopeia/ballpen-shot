@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
-/// 편집 화면 재생 조작 계약: 현재 시각, 재생 상태, 탐색, 영상 fps 기준 프레임 단위
+/// 편집 화면 재생 조작 계약: 현재 시각, 재생 상태, 탐색, 영상 fps 기준 프레임 단위, 재생 가능 구간(자른 구간)
 abstract class EditorPlayback {
   // 영상 프레임률을 모를 때 쓰는 초당 프레임 수 (분석 소스 기본값과 같음)
   static const double fallbackFramesPerSecond = 30;
@@ -25,10 +25,30 @@ abstract class EditorPlayback {
   ValueListenable<bool> get isPlaying;
   Duration get videoDuration;
 
+  // 재생·이동이 머무는 구간 (자른 구간, null이면 영상 전체)
+  ({Duration start, Duration end})? _playableRange;
+
+  Duration get playableStart => _playableRange?.start ?? Duration.zero;
+  Duration get playableEnd => _playableRange?.end ?? videoDuration;
+
+  /// 시각 > 재생 가능 구간 안의 시각
+  Duration clampToPlayable(Duration time) {
+    if (time < playableStart) return playableStart;
+    return time > playableEnd ? playableEnd : time;
+  }
+
+  /// 재생 가능 구간 지정 (구간 밖에 있던 현재 시각은 구간 안으로 옮김)
+  Future<void> usePlayableRange(({Duration start, Duration end})? range) async {
+    _playableRange = range;
+    if (range == null) return;
+    final Duration clampedPosition = clampToPlayable(position.value);
+    if (clampedPosition != position.value) await seekTo(clampedPosition);
+  }
+
   /// 재생 중이면 정지, 정지 중이면 재생 (완성 선 장면이면 타격 직전부터, 끝이면 처음부터)
   Future<void> togglePlayback();
 
-  /// 정지 > 해당 시각으로 이동 (0..영상 길이로 제한)
+  /// 정지 > 해당 시각으로 이동 (재생 가능 구간으로 제한)
   Future<void> seekTo(Duration target);
 
   // 완성 선 정지 장면 시각, 그 장면에서 재생을 누르면 시작할 시각

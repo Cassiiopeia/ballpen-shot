@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auto_track/application/auto_track_notifier.dart';
 import '../../library/domain/shot_content.dart';
-import '../../shot_overlay/domain/shot_overlay.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_point.dart';
 import '../../trajectory/domain/trajectory_prediction_removal.dart';
@@ -13,6 +12,7 @@ import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
 import 'editor_draft_shot_actions.dart';
 import 'editor_draft_shot_sync.dart';
+import 'editor_shot_setting_actions.dart';
 import 'editor_session.dart';
 import 'editor_state.dart';
 import 'editor_tail_drag.dart';
@@ -24,8 +24,9 @@ final editorProvider =
       EditorNotifier.new,
     );
 
-/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 분석 초안 타구, 스타일, 부가 요소, 탭 선택, 되돌리기
-class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
+/// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 분석 초안 타구, 스타일, 부가 요소, 자르기 구간, 탭 선택, 되돌리기
+class EditorNotifier extends Notifier<EditorState>
+    with EditorDraftShotActions, EditorShotSettingActions {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
 
@@ -64,6 +65,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
       selectedPresetId: session.content.selectedPresetId,
       isMirrored: session.content.isMirrored,
       overlay: session.content.overlay,
+      trim: session.content.trim,
       savedContent: session.content,
       // 시트를 연 채 첫 탭(분석, 분석 못 하는 웹은 프리셋)으로 시작해 영상 크기가 처음부터 일정 (#414)
       selectedTab: isAutoTrackSupported ? EditorTab.analysis : EditorTab.preset,
@@ -330,18 +332,6 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
     );
   }
 
-  /// 부가 요소 일부 변경 (되돌리기 1회, 바뀐 게 없으면 기록 안 함)
-  /// shouldRecordUndo: 끌기·입력 중 갱신이면 false (시작에 recordUndoPoint 1회)
-  void updateOverlay(
-    ShotOverlay Function(ShotOverlay current) change, {
-    bool shouldRecordUndo = true,
-  }) {
-    final ShotOverlay nextOverlay = change(state.overlay);
-    if (nextOverlay == state.overlay) return;
-    if (shouldRecordUndo) recordUndoPoint();
-    state = state.copyWith(overlay: nextOverlay);
-  }
-
   /// 타구 하나 교체 (타깃 자리·거리, 비거리), shouldRecordUndo: 끌기 중 갱신이면 false (시작에 recordUndoPoint 1회)
   void replaceFlight(
     int flightIndex,
@@ -358,6 +348,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
   }
 
   /// 되돌리기 지점 기록 (이어지는 끌기·입력을 되돌리기 1회로 묶음)
+  @override
   void recordUndoPoint() {
     _recordUndoSnapshot();
     state = state.copyWith(canUndo: true, canRedo: false);
@@ -460,6 +451,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
     style: state.style,
     selectedPresetId: state.selectedPresetId,
     overlay: state.overlay,
+    trim: state.trim,
   );
 
   void _recordUndoSnapshot() => _undoHistory.record(_takeSnapshot());
@@ -471,6 +463,7 @@ class EditorNotifier extends Notifier<EditorState> with EditorDraftShotActions {
       style: snapshot.style,
       selectedPresetId: () => snapshot.selectedPresetId,
       overlay: snapshot.overlay,
+      trim: () => snapshot.trim,
       selectedPointIndex: () => _keepSelectedPointIndex(snapshot),
       canUndo: _undoHistory.canUndo,
       canRedo: _undoHistory.canRedo,

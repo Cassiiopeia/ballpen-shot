@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import '../../library/domain/shot_content.dart';
+import '../../library/domain/shot_trim_range.dart';
 import '../../shot_overlay/domain/shot_overlay.dart';
 import '../../trajectory/domain/ball_flight.dart';
 import '../../trajectory/domain/trajectory_curve.dart';
@@ -24,6 +25,7 @@ class EditorState {
     this.style = TrajectoryStyle.fallback,
     this.selectedPresetId,
     this.overlay = ShotOverlay.none,
+    this.trim,
     this.selectedTab = EditorTab.preset,
     this.isOptionSheetOpen = false,
     this.selectedPointIndex,
@@ -44,6 +46,7 @@ class EditorState {
              selectedPresetId: selectedPresetId,
              isMirrored: isMirrored,
              overlay: overlay,
+             trim: trim,
            );
 
   static final BallFlight _noFlight = BallFlight();
@@ -60,6 +63,9 @@ class EditorState {
 
   /// 영상 위 부가 요소 (표식 설정, 프리셋·기본 스타일과 별개)
   final ShotOverlay overlay;
+
+  /// 남길 구간 (null: 영상 전체)
+  final ShotTrimRange? trim;
 
   final EditorTab selectedTab;
 
@@ -130,9 +136,10 @@ class EditorState {
     selectedPresetId: selectedPresetId,
     isMirrored: isMirrored,
     overlay: overlay,
+    trim: trim,
   );
 
-  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소가 바뀌었는지
+  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간이 바뀌었는지
   bool get hasUnsavedChanges => !currentContent.hasSameEditAs(savedContent);
 
   static List<BallFlight> _withoutEmptyFlights(List<BallFlight> flights) =>
@@ -147,6 +154,7 @@ class EditorState {
     TrajectoryStyle? style,
     String? Function()? selectedPresetId,
     ShotOverlay? overlay,
+    ShotTrimRange? Function()? trim,
     EditorTab? selectedTab,
     bool? isOptionSheetOpen,
     int? Function()? selectedPointIndex,
@@ -169,6 +177,7 @@ class EditorState {
           ? selectedPresetId()
           : this.selectedPresetId,
       overlay: overlay ?? this.overlay,
+      trim: trim != null ? trim() : this.trim,
       selectedTab: selectedTab ?? this.selectedTab,
       isOptionSheetOpen: isOptionSheetOpen ?? this.isOptionSheetOpen,
       selectedPointIndex: selectedPointIndex != null

@@ -17,6 +17,8 @@ import 'package:ballpen_shot/features/editor/application/active_editor_playback.
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
+import 'package:ballpen_shot/features/editor/application/editor_trim_suggestion.dart';
 import 'package:ballpen_shot/features/editor/application/video_editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -70,6 +72,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showSavedLine();
       _startAutoTrack();
+      _playback.usePlayableRange(ref.read(editorPlayableRangeProvider));
       _loadVideoFramesPerSecond();
     });
   }
@@ -255,6 +258,12 @@ class _EditorPageState extends ConsumerState<EditorPage>
       editorProvider.select((EditorState state) => state.playbackSpeed),
       (_, double playbackSpeed) => _playback.setPlaybackSpeed(playbackSpeed),
     );
+    // 자른 구간으로 재생·이동 한정 (자르기 편집 중에는 전체), 타구 앞뒤 자르기 제안
+    ref.listen(
+      editorPlayableRangeProvider,
+      (_, range) => _playback.usePlayableRange(range),
+    );
+    ref.watch(editorTrimSuggestionProvider);
     final bool hasUnsavedChanges = ref.watch(
       editorProvider.select((EditorState state) => state.hasUnsavedChanges),
     );

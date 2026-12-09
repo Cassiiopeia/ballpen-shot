@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/overlay_slot_builder.dart';
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
@@ -78,6 +79,7 @@ class VideoExportPlan {
     List<ShotMarkerWindow> markerWindows = const <ShotMarkerWindow>[],
     List<ShotNumberWindow> numberWindows = const <ShotNumberWindow>[],
     OverlayFadeWindow? scorecardWindow,
+    ShotTrimRange? trim,
   }) {
     final VideoExportPlan sourcePlan = VideoExportPlan._build(
       flights: flights,
@@ -89,7 +91,7 @@ class VideoExportPlan {
       markerWindows: markerWindows,
       numberWindows: numberWindows,
       scorecardWindow: scorecardWindow,
-    );
+    ).trimmedTo(trim, videoDuration: videoDuration);
     if (playbackSpeedFactor == 1) return sourcePlan;
     Duration toOutputTime(Duration sourceTime) => Duration(
       microseconds: (sourceTime.inMicroseconds / playbackSpeedFactor).round(),
@@ -102,6 +104,38 @@ class VideoExportPlan {
           sampleTime: slot.sampleTime,
         ),
     ], lastFrameHoldDuration: toOutputTime(sourcePlan.lastFrameHoldDuration));
+  }
+
+  /// 자른 구간 밖 구간을 버리고 경계로 자른 뒤 구간 시작을 0으로 당김 (그림 시각은 원본 시각 그대로)
+  /// 구간 끝이 영상 끝보다 앞이면 영상 끝 뒤 늘임은 없음
+  VideoExportPlan trimmedTo(
+    ShotTrimRange? trim, {
+    required Duration videoDuration,
+  }) {
+    if (trim == null) return this;
+    final bool isEndTrimmed = trim.end < videoDuration;
+    final Duration limit = isEndTrimmed
+        ? trim.end
+        : videoDuration + lastFrameHoldDuration;
+    final List<OverlayFrameSlot> keptSlots = <OverlayFrameSlot>[];
+    for (final OverlayFrameSlot slot in slots) {
+      final Duration start = _max(slot.startTime, trim.start);
+      final Duration end = _min(slot.endTime, limit);
+      if (end <= start) continue;
+      keptSlots.add(
+        OverlayFrameSlot(
+          startTime: start - trim.start,
+          endTime: end - trim.start,
+          sampleTime: slot.sampleTime,
+        ),
+      );
+    }
+    return VideoExportPlan._(
+      keptSlots,
+      lastFrameHoldDuration: isEndTrimmed
+          ? Duration.zero
+          : lastFrameHoldDuration,
+    );
   }
 
   factory VideoExportPlan._build({

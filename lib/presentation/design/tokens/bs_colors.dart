@@ -56,6 +56,8 @@ abstract final class BsColors {
   static const Color filmCellDivider = Color(0x66000000);
   // 필름 위 스코어 표시 보이는 구간 띠·손잡이
   static const Color filmRange = Color(0xffffd60a);
+  // 필름 위 자르기로 빠지는 구간을 덮는 어두운 막
+  static const Color filmTrimScrim = Color(0xa6000000);
 
   // 편집 안내선 (정지 상태에서 곡선 전체를 얇게 표시)
   static const Color guideLine = Color(0x80ffffff);
