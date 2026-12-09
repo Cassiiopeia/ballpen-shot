@@ -19,10 +19,7 @@ Future<T?> showSettingsChoiceSheet<T>(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
-          child: BsSheetTitle(title),
-        ),
+        BsSheetTitle(title),
         const SizedBox(height: BsSpacing.md),
         for (final (int index, MapEntry<T, String> choice)
             in choiceLabels.entries.indexed) ...<Widget>[
