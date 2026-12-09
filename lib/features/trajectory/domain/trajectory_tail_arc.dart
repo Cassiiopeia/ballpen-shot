@@ -3,7 +3,7 @@ import 'dart:ui';
 
 /// 끌어 고친 예측 꼬리 모양 (#371, 닫힌 식): 진행 비율(0 꼬리 시작, 1 착지, 시각 비례) > 위치
 /// 세로: 정점 기울기 0인 포물선 하나 (정점에서 느리고 내려올수록 빠름), 가로: 진행 비율의 2차식
-/// 바늘 방지: 정점 둘레가 좁거나 시작 방향이 크게 꺾이면 정점을 낮춤
+/// 바늘 방지: 정점 둘레가 좁거나 시작 방향이 크게 꺾이면 정점을 낮춤, 고리(자기 교차)가 남으면 가로를 단조로, 착지가 오르는 선 바로 위면 착지에서 끝나는 상승
 /// 내려가는 중에 시작: 정점 없이 점점 빨라지는 하강 (착지는 시작보다 아래로 제한)
 class TrajectoryTailArc {
   const TrajectoryTailArc._({
@@ -30,6 +30,8 @@ class TrajectoryTailArc {
   static const double _maximumStartKinkRadians = 0.21;
   // 하강 시작 세로 속도 / 평균 세로 속도
   static const double _descentStartRatio = 0.5;
+  // 고리 판정 표본 선분 수
+  static const int _loopProbeSegmentCount = 40;
   // 정점 높이 이분 탐색 횟수
   static const int _searchRounds = 24;
 
@@ -68,9 +70,14 @@ class TrajectoryTailArc {
       riseHeight: height,
       throughHorizontal: throughHorizontal,
     );
-    bool isAcceptable(double height) => arcAt(
-      height,
-    )._isWideEnough(direction: throughHorizontal == null ? direction : null);
+    bool isAcceptable(double height) {
+      final TrajectoryTailArc arc = arcAt(height);
+      return arc._isWideEnough(
+            direction: throughHorizontal == null ? direction : null,
+          ) &&
+          arc._isLoopFree();
+    }
+
     if (isAcceptable(preferred)) return arcAt(preferred);
     double accepted = lowest;
     double rejected = preferred;
@@ -82,7 +89,31 @@ class TrajectoryTailArc {
         rejected = middle;
       }
     }
-    return arcAt(accepted);
+    if (!isAcceptable(accepted)) {
+      // 착지가 시작보다 높고 오르는 선에 붙어 정점 둘레가 좁으면: 착지에서 정점이 끝나는 (내려옴 없는) 상승 (헤어핀 방지)
+      final double riseToLanding = start.dy - landing.dy;
+      if (riseToLanding >= minimumRiseHeight) {
+        return _risingAt(
+          start: start,
+          direction: direction,
+          landing: landing,
+          riseHeight: riseToLanding,
+          throughHorizontal: throughHorizontal,
+          isHorizontalMonotone: true,
+        );
+      }
+    }
+    final TrajectoryTailArc acceptedArc = arcAt(accepted);
+    if (acceptedArc._isLoopFree()) return acceptedArc;
+    // 가장 낮은 정점에서도 고리가 남으면 가로를 시작에서 착지까지 단조로 (오르내림이 겹치지 않게)
+    return _risingAt(
+      start: start,
+      direction: direction,
+      landing: landing,
+      riseHeight: accepted,
+      throughHorizontal: throughHorizontal,
+      isHorizontalMonotone: true,
+    );
   }
 
   /// 내려가던 꼬리: 점점 빨라지는 하강
@@ -153,20 +184,23 @@ class TrajectoryTailArc {
     return start.dy - riseHeight + riseHeight * fromApex * fromApex;
   }
 
-  /// 높이가 정해진 상승 꼬리: 같은 포물선의 상승·하강 시간 비 > 시작 방향에 맞춘 가로 기울기
+  /// 높이가 정해진 상승 꼬리: 같은 포물선의 상승·하강 시간 비 > 시작 방향에 맞춘 가로 기울기 (isHorizontalMonotone: 시작에서 착지까지 직선 가로)
   static TrajectoryTailArc _risingAt({
     required Offset start,
     required Offset direction,
     required Offset landing,
     required double riseHeight,
     required double? throughHorizontal,
+    bool isHorizontalMonotone = false,
   }) {
     final double fallHeight = landing.dy - start.dy + riseHeight;
     final double apexProgress =
         math.sqrt(riseHeight) / (math.sqrt(riseHeight) + math.sqrt(fallHeight));
     final double reach = landing.dx - start.dx;
     final double progressRatio = apexProgress;
-    final double slope = throughHorizontal == null
+    final double slope = isHorizontalMonotone
+        ? reach
+        : throughHorizontal == null
         ? _startSlope(direction, riseHeight, apexProgress) ?? reach
         : (throughHorizontal -
                   start.dx -
@@ -221,5 +255,33 @@ class TrajectoryTailArc {
         apexProgress *
         math.sqrt(_widthProbeDepth / riseHeight);
     return width >= _minimumApexWidth;
+  }
+
+  /// 선이 스스로 교차하지 않는지 (고리 판정: 일정 간격 표본의 이웃 아닌 두 선분이 교차하면 고리)
+  bool _isLoopFree() {
+    final List<Offset> samples = <Offset>[
+      for (int index = 0; index <= _loopProbeSegmentCount; index++)
+        positionAt(index / _loopProbeSegmentCount),
+    ];
+    for (int first = 0; first < _loopProbeSegmentCount; first++) {
+      for (int second = first + 2; second < _loopProbeSegmentCount; second++) {
+        if (_isCrossing(
+          samples[first],
+          samples[first + 1],
+          samples[second],
+          samples[second + 1],
+        )) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  static bool _isCrossing(Offset a, Offset b, Offset c, Offset d) {
+    double side(Offset p, Offset q, Offset r) =>
+        (q.dx - p.dx) * (r.dy - p.dy) - (q.dy - p.dy) * (r.dx - p.dx);
+    return side(a, b, c) * side(a, b, d) < 0 &&
+        side(c, d, a) * side(c, d, b) < 0;
   }
 }

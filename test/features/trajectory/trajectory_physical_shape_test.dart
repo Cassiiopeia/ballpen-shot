@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
 
@@ -224,6 +225,48 @@ void main() {
           greaterThan(tail[apex + 1].dy - tail[apex].dy),
           reason: landing.key,
         );
+      }
+    },
+    '착지를 시작보다 위(오르막)로 끌어도 고리와 헤어핀 없음 (#371)': () {
+      // 시작 (0.5, 0.5) 에서 오르는 방향 > 착지: 실기기에서 고리가 생긴 자리 (오르는 선 옆, 위쪽)
+      const Map<String, (Offset, Offset)> cases = <String, (Offset, Offset)>{
+        '오른쪽 위': (Offset(0.3, -0.8), Offset(0.65, 0.1)),
+        '왼쪽 위': (Offset(-0.3, -0.8), Offset(0.35, 0.1)),
+        '오르는 선 바로 옆 위': (Offset(0.1, -0.5), Offset(0.55, 0.2)),
+        '화면 맨 위': (Offset(0.1, -0.5), Offset(0.6, 0.0)),
+      };
+      for (final MapEntry<String, (Offset, Offset)> row in cases.entries) {
+        final TrajectoryTailArc arc = TrajectoryTailArc.rising(
+          start: const Offset(0.5, 0.5),
+          direction: row.value.$1,
+          landing: row.value.$2,
+          preferredRiseHeight: 0.3,
+        );
+        final List<Offset> tail = <Offset>[
+          for (int step = 0; step <= 40; step++) arc.positionAt(step / 40),
+        ];
+        for (int first = 0; first < tail.length - 1; first++) {
+          for (int second = first + 2; second < tail.length - 1; second++) {
+            expect(
+              isCrossing(
+                tail[first],
+                tail[first + 1],
+                tail[second],
+                tail[second + 1],
+              ),
+              isFalse,
+              reason: '${row.key} 고리 $first-$second',
+            );
+          }
+        }
+        for (int index = 2; index < tail.length; index++) {
+          final Offset before = tail[index - 1] - tail[index - 2];
+          final Offset after = tail[index] - tail[index - 1];
+          double turn = (after.direction - before.direction).abs();
+          if (turn > math.pi) turn = 2 * math.pi - turn;
+          // 점 사이 방향 변화 30도 미만 (헤어핀은 이보다 훨씬 큼)
+          expect(turn, lessThan(math.pi / 6), reason: '${row.key} $index');
+        }
       }
     },
     '좌우 방향 반전 없음, 정점은 최대 1개이고 오른 뒤 내려옴': () {
