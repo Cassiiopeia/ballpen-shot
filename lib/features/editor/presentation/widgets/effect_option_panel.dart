@@ -17,7 +17,7 @@ enum EffectOptionGroup { light, motion, head, landing, line }
 
 /// 효과 탭: 묶음 칩(빛·움직임·머리·착지·선) > 고른 묶음의 조절 한 줄 (선 묶음은 세 칸, 나머지는 두 칸)
 /// 빛: 글로우·그림자, 움직임: 흐름·잔상, 머리: 머리 효과·정점, 착지: 착지 효과·페이드, 선: 선 모양·지면 페이드·전체 궤적(보기 설정)
-/// 묶음마다 한 줄 > 패널 높이 안에 스크롤 없이 들어감, 원근은 끄는 옵션 없이 상시 (#246), 누르면 바로 궤적에 반영
+/// 묶음마다 한 줄 (칩 줄은 넘치면 옆으로 밀기) > 패널 높이 안에 들어감, 원근은 끄는 옵션 없이 상시 (#246), 누르면 바로 궤적에 반영
 class EffectOptionPanel extends StatefulWidget {
   const EffectOptionPanel({super.key});
 
@@ -48,16 +48,19 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
   }
 
   Widget _buildGroupChips() {
-    return Wrap(
-      spacing: BsSpacing.sm,
-      children: <Widget>[
-        for (final EffectOptionGroup group in EffectOptionGroup.values)
-          BsFilterChip(
-            label: _toGroupLabel(group),
-            isSelected: group == _selectedGroup,
-            onPressed: () => setState(() => _selectedGroup = group),
-          ),
-      ],
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: BsSpacing.sm,
+        children: <Widget>[
+          for (final EffectOptionGroup group in EffectOptionGroup.values)
+            BsFilterChip(
+              label: _toGroupLabel(group),
+              isSelected: group == _selectedGroup,
+              onPressed: () => setState(() => _selectedGroup = group),
+            ),
+        ],
+      ),
     );
   }
 
