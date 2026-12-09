@@ -21,12 +21,16 @@ class TrajectoryVisiblePath {
   List<double> _depthWidthFactors = const <double>[];
 
   // 지면 페이드 불투명 도달 길이 (논리 픽셀): 출발점에서 이 길이까지 투명 > 불투명
+  // 머리가 아직 이 길이에 못 닿았으면 머리까지 길이로 줄여, 타구 직후부터 머리 쪽이 보임
   double groundFadeEndLengthPixels = 0;
+
+  // 경로 전체 기준 지면 페이드 길이 (머리가 충분히 나간 뒤의 값)
+  double _fullGroundFadeEndLengthPixels = 0;
 
   // 높이 기준 2색 전환 지점 (소수 표본 인덱스): 상승 구간에서 정점 높이 75%에 처음 도달하는 위치
   double peakColorSplitSampleIndex = 0;
 
-  // 화면 좌표 표본이 바뀔 때마다 1 증가 (표본 기반 캐시 무효화용)
+  // 화면 좌표 표본이나 지면 페이드 길이가 바뀔 때마다 1 증가 (지면 페이드 마스크 캐시 무효화용)
   int geometryRevision = 0;
 
   // 보이는 구간의 화면 좌표 점 (양 끝은 보간 위치, 항상 2개 이상)
@@ -124,7 +128,7 @@ class TrajectoryVisiblePath {
   /// 표본 인덱스 > 경로 전체 기준 진행률(0..1)
   double pathProgressAt(double sampleIndex) => sampleIndex / lastSampleIndex;
 
-  /// 진행 구간 갱신: 화면 좌표 표본 확인 > 점 목록 > Path와 경계
+  /// 진행 구간 갱신: 화면 좌표 표본 확인 > 점 목록 > 지면 페이드 길이 > Path와 경계
   /// samples: 그릴 프레임의 정규화 표본 (진행률 균등 간격), isGroundPath: 땅볼 선
   /// cameraDistances: 표본별 카메라 거리 (물리 궤적 3D 투영, 단위 무관), null이면 화면 길이로 원근 추정
   void update({
@@ -137,10 +141,24 @@ class TrajectoryVisiblePath {
   }) {
     _resolveScreenSamples(samples, isGroundPath, size, cameraDistances);
     _collectPoints(startProgress, endProgress);
+    _fitGroundFadeToHead();
     _rebuildPathAndBounds();
   }
 
-  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 원근 배율, 지면 페이드 길이 (표본 목록, size, 거리 변경 시에만)
+  /// 지면 페이드 길이 > min(경로 전체 기준, 출발점에서 머리까지 길이) (머리 길이 0이면 전체 기준 그대로)
+  void _fitGroundFadeToHead() {
+    final headLengthPixels = lengthPixelsAt(sampleIndexes.last);
+    final fittedFadeEndLengthPixels = headLengthPixels > 0
+        ? math.min(_fullGroundFadeEndLengthPixels, headLengthPixels)
+        : _fullGroundFadeEndLengthPixels;
+    if (fittedFadeEndLengthPixels == groundFadeEndLengthPixels) {
+      return;
+    }
+    groundFadeEndLengthPixels = fittedFadeEndLengthPixels;
+    geometryRevision++;
+  }
+
+  /// 정규화 표본 > 화면 좌표 표본, 누적 길이, 원근 배율, 전체 기준 지면 페이드 길이 (표본 목록, size, 거리 변경 시에만)
   void _resolveScreenSamples(
     List<Offset> samples,
     bool isGroundPath,
@@ -171,7 +189,7 @@ class TrajectoryVisiblePath {
       cumulativeLengthsPixels: _cumulativeLengthsPixels,
       cameraDistances: cameraDistances,
     );
-    groundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
+    _fullGroundFadeEndLengthPixels = TrajectoryGroundFade.fadeEndLengthPixels(
       pathLengthPixels: pathLengthPixels,
       canvasHeightPixels: size.height,
       isGroundPath: isGroundPath,
