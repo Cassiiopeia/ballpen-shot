@@ -102,6 +102,10 @@ class EditorExportSheet extends ConsumerWidget {
         }
       },
     );
+    // 옵션 상태는 다른 시트와 같은 머리 아래 간격, 마스코트·큰 말 상태는 넓게
+    final double headerBottomGap = state.status == VideoExportStatus.idle
+        ? BsSpacing.md
+        : BsSpacing.lg;
     return PopScope(
       // 만드는 중에는 뒤로 가기로 닫히지 않음 (취소 버튼으로만 멈춤)
       canPop: !state.isRunning,
@@ -109,7 +113,7 @@ class EditorExportSheet extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           ..._buildHeader(ref, state),
-          const SizedBox(height: BsSpacing.lg),
+          SizedBox(height: headerBottomGap),
           ..._buildBody(context, ref, state),
         ],
       ),

@@ -90,7 +90,7 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           BsSheetTitle(widget.title),
-          const SizedBox(height: BsSpacing.lg),
+          const SizedBox(height: BsSpacing.md),
           BsTextInputField(
             controller: _controller,
             hint: ShotMarkerTexts.toUnitSymbol(widget.displayUnit),
@@ -99,7 +99,7 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
             inputFormatters: <TextInputFormatter>[_distanceInputFormatter],
             isAutofocused: true,
           ),
-          const SizedBox(height: BsSpacing.lg),
+          const SizedBox(height: BsSpacing.md),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _controller,
             builder: (BuildContext context, TextEditingValue inputValue, _) {
