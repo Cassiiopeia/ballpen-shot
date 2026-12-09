@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-09T12:57:08Z",
-    "currentVersion": "0.50.4",
+    "lastUpdated": "2026-12-09T14:06:44Z",
+    "currentVersion": "0.51.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 49
+    "totalReleases": 50
   },
   "releases": [
+    {
+      "version": "0.51.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-09",
+      "pr_number": 425,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 편집 화면에서 영상 앞뒤를 잘라 타구 구간만 재생하고 저장\n\n* **버그 수정**\n  * 재생할 때 선이 타구 순간부터 바로 나타남\n  * 편집 화면의 필름이 넓어지고 영상 위 줄이 한곳에 정리됨\n\n* **개선**\n  * 편집 화면 컨트롤과 옵션 시트를 작게 다시 배치해 영상 영역 확대\n  * 수정한 궤적의 하강 구간에 원근 감속 적용",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "편집 화면에서 영상 앞뒤를 잘라 타구 구간만 재생하고 저장"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "재생할 때 선이 타구 순간부터 바로 나타남",
+            "편집 화면의 필름이 넓어지고 영상 위 줄이 한곳에 정리됨"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "편집 화면 컨트롤과 옵션 시트를 작게 다시 배치해 영상 영역 확대",
+            "수정한 궤적의 하강 구간에 원근 감속 적용"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.50.4",
       "project_type": "flutter",
