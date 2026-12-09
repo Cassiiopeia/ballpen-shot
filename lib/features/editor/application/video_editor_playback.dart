@@ -24,6 +24,8 @@ class VideoEditorPlayback extends EditorPlayback {
   final PlaybackClock _clock;
   final ValueNotifier<bool> _isPlaying;
   double _videoFramesPerSecond = EditorPlayback.fallbackFramesPerSecond;
+  // 첫 탐색이 끝났는지 (처음 열 때만 디코더 준비로 첫 탐색이 수 초 걸림)
+  bool _hasFirstSeekCompleted = false;
 
   @override
   double get videoFramesPerSecond => _videoFramesPerSecond;
@@ -64,6 +66,13 @@ class VideoEditorPlayback extends EditorPlayback {
         ? Duration.zero
         : (target > videoDuration ? videoDuration : target);
     if (_controller.value.isPlaying) await _controller.pause();
+    if (!_hasFirstSeekCompleted) {
+      // 첫 탐색은 영상 프레임이 바뀐 뒤 시각을 맞춤 (선·점만 먼저 목표 시각으로 가지 않게)
+      await _controller.seekTo(clampedTarget);
+      _hasFirstSeekCompleted = true;
+      _clock.jumpTo(clampedTarget);
+      return;
+    }
     // 컨트롤러 보고를 기다리지 않고 화면 시각 먼저 반영
     _clock.jumpTo(clampedTarget);
     await _controller.seekTo(clampedTarget);

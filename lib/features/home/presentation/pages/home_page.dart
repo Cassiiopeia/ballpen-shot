@@ -218,7 +218,10 @@ class _HomePageState extends ConsumerState<HomePage> {
           final Shot? shot = _findJobShot(job);
           return shot == null
               ? job.fileName
-              : _libraryService.formatShotTitle(shot.createdAt);
+              : _libraryService.formatDistinctShotTitle(
+                  shot,
+                  _readLibrary()?.shots ?? <Shot>[shot],
+                );
         },
         buildLeading: _buildJobLeading,
         onOpenPressed: _onJobPressed,
