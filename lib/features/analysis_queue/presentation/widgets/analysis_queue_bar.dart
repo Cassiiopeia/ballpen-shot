@@ -103,10 +103,12 @@ class AnalysisQueueBar extends ConsumerWidget {
             fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(width: BsSpacing.sm),
         Expanded(
           child: Text(
-            detail,
+            // 상태 글이 없으면(끝남, 실패 없음) 구분도 없음
+            detail.isEmpty
+                ? detail
+                : '${AnalysisStatusLabels.barSegmentSeparator}$detail',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: BsTypography.label.copyWith(
