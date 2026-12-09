@@ -43,11 +43,13 @@ List<Override> _createOverrides(FakeAutoTrackService service) => <Override>[
 Future<(FakeAutoTrackService, FakeEditorPlayback)> _pumpAnalyzingEditor(
   WidgetTester tester, {
   Size screenSize = const Size(375, 667),
+  bool isOptionSheetOpen = true,
 }) async {
   final FakeAutoTrackService service = FakeAutoTrackService();
   final FakeEditorPlayback playback = await pumpEditorLayout(
     tester,
     screenSize: screenSize,
+    isOptionSheetOpen: isOptionSheetOpen,
     overrides: _createOverrides(service),
   );
   readEditorContainer(
@@ -287,7 +289,7 @@ void main() {
               // 이전 행의 화면·상태를 버림
               await tester.pumpWidget(const SizedBox());
               final (FakeAutoTrackService service, _) =
-                  await _pumpAnalyzingEditor(tester);
+                  await _pumpAnalyzingEditor(tester, isOptionSheetOpen: false);
               Future<void> pumpFrames() =>
                   tester.pump(const Duration(milliseconds: 400));
               await pumpFrames();

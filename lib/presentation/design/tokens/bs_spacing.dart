@@ -21,9 +21,10 @@ abstract final class BsSpacing {
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
-  // 편집 옵션 시트: 높이는 내용만큼, 최대 높이(넘으면 스크롤), 화면 높이 대비 최대 비율
+  // 편집 옵션 시트: 탭과 상관없이 고정 높이 (넘으면 스크롤), 상한과 화면 높이 대비 비율 중 작은 값
+  // 비율은 시트가 열려도 영상 영역이 화면의 40% 안팎을 지키도록 정함
   static const double editorPanelMaxHeight = 268;
-  static const double optionSheetMaxScreenFraction = 0.35;
+  static const double optionSheetMaxScreenFraction = 0.30;
   // 편집 아래 판 필름 줄·재생 줄 높이
   static const double scrubStripHeight = touchTarget;
   // 편집 영상 좌우 밀기: 프레임 한 장을 넘기는 화면 거리
