@@ -16,6 +16,7 @@ class EditorStyleOptionField<T> extends ConsumerWidget {
     required this.options,
     required this.valueOf,
     required this.withValue,
+    this.isLabelInline = false,
   });
 
   /// 켬·끔 선택지 (켬 문구는 바꿀 수 있음)
@@ -40,6 +41,7 @@ class EditorStyleOptionField<T> extends ConsumerWidget {
       ];
 
   final String label;
+  final bool isLabelInline;
   final List<BsSegmentOption<T>> options;
   // 스타일 > 이 옵션의 현재 값
   final T Function(TrajectoryStyle style) valueOf;
@@ -53,6 +55,7 @@ class EditorStyleOptionField<T> extends ConsumerWidget {
     );
     return EditorOptionField(
       label: label,
+      isLabelInline: isLabelInline,
       child: BsSegmentedControl<T>(
         options: options,
         selectedValue: selectedValue,

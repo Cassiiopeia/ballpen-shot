@@ -15,7 +15,7 @@ class EditorOptionPanelScroll extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.screenEdge,
-        vertical: BsSpacing.md,
+        vertical: BsSpacing.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -36,13 +36,29 @@ class EditorOptionField extends StatelessWidget {
     super.key,
     required this.label,
     required this.child,
+    this.isLabelInline = false,
   });
 
   final String label;
   final Widget child;
+  // true: 이름을 조작 왼쪽 같은 줄에 둠 (패널 높이를 줄일 때, #414)
+  final bool isLabelInline;
 
   @override
   Widget build(BuildContext context) {
+    if (isLabelInline) {
+      return Row(
+        children: <Widget>[
+          Text(
+            label,
+            maxLines: 1,
+            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+          ),
+          const SizedBox(width: BsSpacing.sm),
+          Expanded(child: child),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
