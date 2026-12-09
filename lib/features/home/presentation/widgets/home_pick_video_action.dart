@@ -28,7 +28,7 @@ class HomePickVideoAction extends StatelessWidget {
 
   static const String _pickVideoLabel = '영상 고르기';
   static const String _openingMessage = '영상 여는 중';
-  static const String _openFailedMessage = '영상을 열 수 없어요. 다른 영상을 골라 주세요.';
+  static const String _openFailedMessage = '영상을 열지 못했어요. 다른 영상을 골라 주세요.';
 
   @override
   Widget build(BuildContext context) {
