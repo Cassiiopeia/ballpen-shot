@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_cho
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 저장 영상의 궤적: 재생에 맞춰 / 처음부터 전체 / 넣지 않음 (옵션 두 값을 한 줄로)
 enum _ExportTrajectoryChoice { drawAlongPlayback, showFullPath, excluded }
@@ -16,7 +17,7 @@ enum _ExportTrajectoryChoice { drawAlongPlayback, showFullPath, excluded }
 class SettingsExportSection extends ConsumerWidget {
   const SettingsExportSection({super.key});
 
-  static const String sectionTitle = '영상 저장';
+  static const String sectionTitle = BsLabels.saveVideo;
   static const String trajectoryExcludedLabel = '넣지 않음';
 
   static final Map<_ExportTrajectoryChoice, String> _trajectoryLabels =
