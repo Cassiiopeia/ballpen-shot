@@ -355,6 +355,33 @@ void main() {
         expect(readEditorState(tester).selectedPointIndex, 0);
         expect(tester.getCenter(undoButton), undoCenterBefore);
       },
+      '편집 중 선택한 타구 선 (#389): 멈춘 동안 스타일 선을 끝까지, 재생 중이거나 선택 안 한 타구는 시간에 맞춰':
+          () async {
+            // 이전 행의 화면·상태를 버림
+            await tester.pumpWidget(const SizedBox());
+            final FakeEditorPlayback playback = await _pumpTwoFlights(tester);
+            List<bool> readFullPathFlags() => tester
+                .widgetList<CustomPaint>(
+                  find.byWidgetPredicate(
+                    (Widget widget) =>
+                        widget is CustomPaint &&
+                        widget.painter is TrajectoryPainter,
+                  ),
+                )
+                .map(
+                  (CustomPaint paint) =>
+                      (paint.painter! as TrajectoryPainter).isFullPathVisible,
+                )
+                .toList();
+            expect(readFullPathFlags(), <bool>[false, false]);
+
+            await _tapFirstFlight(tester);
+            expect(readFullPathFlags(), <bool>[true, false]);
+
+            await playback.togglePlayback();
+            await tester.pumpAndSettle();
+            expect(readFullPathFlags(), <bool>[false, false]);
+          },
       '확대 상태에서도 선 판정은 화면 거리 24 기준': () async {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());

@@ -24,8 +24,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 
 /// 궤적 층: 타구마다 곡선을 따로 그림 (각자 자기 구간의 영상 시각에 맞춰 나타남, 스타일은 공유)
-/// 타구를 선택하면 선택하지 않은 타구는 흐리게 (선택 없으면 모두 그대로)
-/// 재생 시각과 재생 여부 변화는 위젯 재빌드 없이 다시 그리기만
+/// 타구를 선택하면 선택하지 않은 타구는 흐리게 (선택 없으면 모두 그대로), 멈춘 동안 선택한 타구는 끝까지 그림
+/// 재생 시각 변화는 위젯 재빌드 없이 다시 그리기만 (재생 여부가 바뀌면 타구 선만 다시 만듦)
 /// 영상 끝을 넘는 궤적은 끝 프레임에 멈춘 채 마저 그림 (TrajectoryDrawClock)
 /// 정지 중 꼬리·페이드 등 움직임 스타일을 바꾸면 한 번 다시 그려 보여 줌 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
 class EditorTrajectoryLayer extends ConsumerStatefulWidget {
@@ -63,6 +63,10 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
   }
 
   void _stopStylePreview() => _stylePreview.stop();
+
+  /// 멈춘 편집 중(움직임 미리보기 제외): 선택한 타구는 스타일 선을 끝까지 그려 프리셋·색상 변경이 바로 보임 (#389)
+  bool get _isEditPreviewShown =>
+      !widget.isPlaying.value && !_stylePreview.isRunning;
 
   /// 움직임 스타일이 바뀜: 정지 중이면 미리보기
   void _onStyleChanged(TrajectoryStyle? previous, TrajectoryStyle next) {
@@ -149,12 +153,22 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                   child: ValueListenableBuilder<bool>(
                     valueListenable: widget.isPointDragging,
                     builder: (BuildContext context, bool isDragging, _) =>
-                        _buildFlightPaint(
-                          flight,
-                          style,
-                          isFullPathVisible: isFullPathVisible,
-                          isLandingMarkerShown:
-                              flight.isLandingEnd && !isDragging,
+                        ListenableBuilder(
+                          listenable: Listenable.merge(<Listenable>[
+                            widget.isPlaying,
+                            _stylePreview,
+                          ]),
+                          builder: (BuildContext context, Widget? _) =>
+                              _buildFlightPaint(
+                                flight,
+                                style,
+                                isFullPathVisible:
+                                    isFullPathVisible ||
+                                    (selectedFlightIndex == flightIndex &&
+                                        _isEditPreviewShown),
+                                isLandingMarkerShown:
+                                    flight.isLandingEnd && !isDragging,
+                              ),
                         ),
                   ),
                 ),
