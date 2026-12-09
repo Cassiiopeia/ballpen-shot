@@ -4,6 +4,7 @@ import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
@@ -382,6 +383,40 @@ void main() {
             await tester.pumpAndSettle();
             expect(readFullPathFlags(), <bool>[false, false]);
           },
+      '구간 반복 탭(프리셋)에서 점 끌기·되돌리기는 재생을 시작하지 않음 (#388)': () async {
+        // 이전 행의 화면·상태를 버림
+        await tester.pumpWidget(const SizedBox());
+        final FakeEditorPlayback playback = await _pumpTwoFlights(tester);
+        await _tapFirstFlight(tester);
+        final EditorNotifier editorNotifier = readEditorContainer(
+          tester,
+        ).read(editorProvider.notifier);
+        // 프리셋 탭을 열면 구간 반복이 시작됨 > 사용자가 멈춤
+        editorNotifier.selectTab(EditorTab.preset);
+        await tester.pumpAndSettle();
+        expect(playback.isPlaying.value, isTrue);
+        await playback.togglePlayback();
+        await tester.pumpAndSettle();
+
+        final TestGesture drag = await tester.startGesture(
+          findViewportPosition(
+            tester,
+            readEditorState(tester).flights.first.points.last.position,
+          ),
+        );
+        await drag.moveBy(const Offset(0, -30));
+        await tester.pump();
+        await drag.moveBy(const Offset(0, -10));
+        await tester.pump();
+        expect(playback.isPlaying.value, isFalse);
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(playback.isPlaying.value, isFalse);
+
+        editorNotifier.undo();
+        await tester.pumpAndSettle();
+        expect(playback.isPlaying.value, isFalse);
+      },
       '확대 상태에서도 선 판정은 화면 거리 24 기준': () async {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());
