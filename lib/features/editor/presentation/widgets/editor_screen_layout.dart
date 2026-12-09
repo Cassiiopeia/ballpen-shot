@@ -11,8 +11,6 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
@@ -21,7 +19,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 편집 화면 배치: 위 줄 > 영상 영역 > 분석 표시·처음 안내(있을 때) > 아래 판(타임라인·옵션 시트·도크), 영상 밖 요소는 영상을 덮지 않음
+/// 편집 화면 배치: 위 줄 > 영상 영역(분석 표시·처음 안내는 영상 아래쪽 겹침) > 아래 판(타임라인·옵션 시트·도크), 영상 밖 요소는 영상을 덮지 않음
 /// 영상 확대 상태 소유 (원래 크기 버튼·두 번 탭과 공유), 프리셋·효과 시트가 열린 동안 타구 구간 반복
 class EditorScreenLayout extends ConsumerStatefulWidget {
   const EditorScreenLayout({
@@ -54,12 +52,6 @@ class EditorScreenLayout extends ConsumerStatefulWidget {
 
 class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
     with SingleTickerProviderStateMixin {
-  // 구간 반복을 켜는 탭 (고른 효과가 움직이며 어떻게 보이는지 확인)
-  static const Set<EditorTab> _loopPreviewTabs = <EditorTab>{
-    EditorTab.preset,
-    EditorTab.effect,
-  };
-
   final ValueNotifier<CanvasZoom> _canvasZoom = ValueNotifier<CanvasZoom>(
     CanvasZoom.identity,
   );
@@ -113,10 +105,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
 
   /// 구간 반복 대상: 프리셋·효과 시트가 열려 있을 때 선택한 타구 (선택 없으면 첫 타구)
   BallFlight? _toLoopPreviewFlight(EditorState state) {
-    if (!state.isOptionSheetOpen ||
-        !_loopPreviewTabs.contains(state.selectedTab)) {
-      return null;
-    }
+    if (!EditorFlightLoopPreview.isLoopTabOpen(state)) return null;
     final BallFlight? selectedFlight = state.selectedFlight;
     if (selectedFlight != null) return selectedFlight;
     for (final BallFlight flight in state.flights) {
@@ -183,8 +172,6 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       children: <Widget>[
         _buildTopBar(context),
         Expanded(child: _buildVideoArea()),
-        const EditorAnalysisIndicator(),
-        EditorGuideCard(playback: widget.playback),
         ..._buildBottom(),
       ],
     );

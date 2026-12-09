@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_frame_number.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
@@ -87,14 +89,27 @@ class EditorVideoOverlays extends StatelessWidget {
         ),
         // 알림은 문구가 길어 영상 폭에 가두지 않고, 재생 조작 알약 위에 쌓음
         Positioned(
-          left: BsSpacing.screenEdge,
-          right: BsSpacing.screenEdge,
+          left: 0,
+          right: 0,
           bottom: videoBottomInset + _transportControlsHeight + BsSpacing.xs,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const EditorNoticeToast(),
-              EditorAutoTrackLayer(playback: playback),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: BsSpacing.screenEdge,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    const EditorNoticeToast(),
+                    EditorAutoTrackLayer(playback: playback),
+                  ],
+                ),
+              ),
+              // 분석 진행·처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
+              const EditorAnalysisIndicator(),
+              EditorGuideCard(playback: playback),
             ],
           ),
         ),

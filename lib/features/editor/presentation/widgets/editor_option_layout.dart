@@ -4,7 +4,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 옵션 패널 공통 틀: 좌우 가장자리 여백, 내용 높이만큼만 차지하고 상한을 넘으면 세로 스크롤
+/// 옵션 패널 공통 틀: 좌우 가장자리 여백, 내용이 패널 높이를 넘으면 세로 스크롤
 class EditorOptionPanelScroll extends StatelessWidget {
   const EditorOptionPanelScroll({super.key, required this.children});
 
@@ -12,29 +12,20 @@ class EditorOptionPanelScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // shrinkWrap: 내용이 짧으면 빈 공간 없이 내용 높이로 줄어듦
-    return CustomScrollView(
-      shrinkWrap: true,
-      slivers: <Widget>[
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BsSpacing.screenEdge,
-            vertical: BsSpacing.md,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (final (int childIndex, Widget child)
-                    in children.indexed) ...[
-                  if (childIndex > 0) const SizedBox(height: BsSpacing.sm),
-                  child,
-                ],
-              ],
-            ),
-          ),
-        ),
-      ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BsSpacing.screenEdge,
+        vertical: BsSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final (int childIndex, Widget child) in children.indexed) ...[
+            if (childIndex > 0) const SizedBox(height: BsSpacing.sm),
+            child,
+          ],
+        ],
+      ),
     );
   }
 }
