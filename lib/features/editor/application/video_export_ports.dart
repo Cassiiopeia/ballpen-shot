@@ -45,6 +45,9 @@ abstract interface class VideoExportEngine {
     required Duration lastFrameHoldDuration,
     // 원본 영상 길이 (마지막 프레임 위치 계산용)
     required Duration sourceDuration,
+    // 남길 구간 (null: 처음부터 / 끝까지), 구간 밖은 읽지 않음
+    required Duration? trimStart,
+    required Duration? trimEnd,
     required ValueChanged<double> onProgress,
   });
 

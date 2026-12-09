@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
@@ -40,7 +41,8 @@ class EditorNoticeToast extends ConsumerWidget {
       style: BsSurfaceStyle.videoOverlay,
       onUndoPressed: notice.isUndoable
           ? ref.read(editorNoticeProvider.notifier).undoRemoval
-          : null,
+          : notice.onAction,
+      actionLabel: notice.actionLabel ?? BsLabels.undo,
     );
   }
 }

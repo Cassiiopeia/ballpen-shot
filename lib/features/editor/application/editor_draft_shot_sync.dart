@@ -162,6 +162,7 @@ class EditorDraftShotSync {
         style: snapshot.style,
         selectedPresetId: snapshot.selectedPresetId,
         overlay: snapshot.overlay,
+        trim: snapshot.trim,
       );
     });
     final List<BallFlight> flights = change(<BallFlight>[...state.flights]);

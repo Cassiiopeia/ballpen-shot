@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 샷 편집 내용: 타구별 궤적, 스타일(영상 단위로 하나), 프리셋 선택, 좌우 반전, 부가 요소(표식)
+/// 샷 편집 내용: 타구별 궤적, 스타일(영상 단위로 하나), 프리셋 선택, 좌우 반전, 부가 요소(표식), 자르기 구간
 @immutable
 class ShotContent {
   /// points를 주면 타구 하나짜리 내용 (flights가 있으면 flights 우선)
@@ -16,6 +17,7 @@ class ShotContent {
     this.selectedPresetId,
     this.isMirrored = false,
     this.overlay = ShotOverlay.none,
+    this.trim,
   }) : flights = List<BallFlight>.unmodifiable(
          flights ??
              <BallFlight>[if (points.isNotEmpty) BallFlight(points: points)],
@@ -27,6 +29,7 @@ class ShotContent {
   static const String _selectedPresetIdKey = 'selectedPresetId';
   static const String _isMirroredKey = 'isMirrored';
   static const String _overlayKey = 'overlay';
+  static const String _trimKey = 'trim';
 
   /// 임팩트 시각 순서 유지
   final List<BallFlight> flights;
@@ -37,16 +40,20 @@ class ShotContent {
   final bool isMirrored;
   final ShotOverlay overlay;
 
+  /// 남길 구간 (null: 영상 전체)
+  final ShotTrimRange? trim;
+
   /// 첫 타구의 점 (타구가 없으면 빈 목록)
   List<TrajectoryPoint> get points =>
       flights.isEmpty ? const <TrajectoryPoint>[] : flights.first.points;
 
-  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전, 부가 요소 (프리셋 선택 표시는 제외)
+  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전, 부가 요소, 자르기 구간 (프리셋 선택 표시는 제외)
   bool hasSameEditAs(ShotContent other) =>
       listEquals(flights, other.flights) &&
       style == other.style &&
       isMirrored == other.isMirrored &&
-      overlay == other.overlay;
+      overlay == other.overlay &&
+      trim == other.trim;
 
   /// 타구 목록에서 before와 같은 타구를 after로 바꾼 목록 (없으면 같은 내용)
   static List<BallFlight> replaceFlight(
@@ -57,13 +64,14 @@ class ShotContent {
     for (final BallFlight flight in flights) flight == before ? after : flight,
   ];
 
-  /// 타구만 바꾼 내용 (스타일·프리셋 선택·좌우 반전·부가 요소는 그대로)
+  /// 타구만 바꾼 내용 (스타일·프리셋 선택·좌우 반전·부가 요소·자르기 구간은 그대로)
   ShotContent copyWith({required List<BallFlight> flights}) => ShotContent(
     flights: flights,
     style: style,
     selectedPresetId: selectedPresetId,
     isMirrored: isMirrored,
     overlay: overlay,
+    trim: trim,
   );
 
   /// flights와 함께 첫 타구의 점을 points에도 기록 (타구 하나만 읽는 이전 버전이 열 수 있게)
@@ -78,10 +86,11 @@ class ShotContent {
     _selectedPresetIdKey: selectedPresetId,
     _isMirroredKey: isMirrored,
     if (!overlay.isNone) _overlayKey: overlay.toJson(),
+    if (trim case final ShotTrimRange trim) _trimKey: trim.toJson(),
   };
 
   /// JSON > 편집 내용 (읽을 수 없는 점은 건너뜀, 빠진 값은 기본값, 점은 시간순 정렬)
-  /// flights가 없는 이전 형식은 points를 타구 하나로 읽음, overlay가 없으면 부가 요소 모두 꺼짐
+  /// flights가 없는 이전 형식은 points를 타구 하나로 읽음, overlay가 없으면 부가 요소 모두 꺼짐, trim이 없으면 전체
   factory ShotContent.fromJson(Map<Object?, Object?> json) {
     final Object? flightValues = json[_flightsKey];
     final Object? pointValues = json[BallFlight.pointsKey];
@@ -110,6 +119,7 @@ class ShotContent {
           : null,
       isMirrored: json[_isMirroredKey] == true,
       overlay: ShotOverlay.fromJson(json[_overlayKey]),
+      trim: ShotTrimRange.fromJson(json[_trimKey]),
     );
   }
 }

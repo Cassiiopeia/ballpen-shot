@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_request.da
 import 'package:ballpen_shot/features/editor/presentation/export/trajectory_overlay_rasterizer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
@@ -28,7 +29,7 @@ Future<void> showShotVideoExportSheet(
   return showEditorExportSheet(
     context,
     ref,
-    sourceVideoBytes: sourceVideo.fileBytes,
+    sourceVideoBytes: _toKeptBytes(sourceVideo, readContent().trim),
     sourceShortSidePixels: sourceVideo.shortSidePixels,
     canChooseMirror: canChooseMirror,
     onSavePressed: () => _startExport(
@@ -41,6 +42,13 @@ Future<void> showShotVideoExportSheet(
     ),
   );
 }
+
+/// 예상 크기의 기준: 자른 구간이 있으면 원본 크기 x 남는 비율
+int _toKeptBytes(ExportSourceVideoInfo sourceVideo, ShotTrimRange? trim) =>
+    trim == null
+    ? sourceVideo.fileBytes
+    : (sourceVideo.fileBytes * trim.toKeptFraction(sourceVideo.duration))
+          .round();
 
 /// 편집 내용·옵션 고정 > 내보내기 시작 (원본 영상은 수정하지 않음, 끝을 기다리지 않음)
 void _startExport(
@@ -67,6 +75,7 @@ void _startExport(
             isMirrored: content.isMirrored,
             overlay: content.overlay,
             isOverlayMotionEnabled: isOverlayMotionEnabled,
+            trim: content.trim,
           ),
           TrajectoryOverlayRasterizer(
             flights: content.flights,

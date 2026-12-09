@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
@@ -291,6 +292,59 @@ void main() {
           lessThanOrEqualTo(const Duration(seconds: 6)),
         );
       },
+      '자르기(#415): 구간 밖 구간은 버리고 경계로 자른 뒤 시작을 0으로 당김, 끝을 자르면 늘임 없음, 배속은 자른 뒤 적용':
+          () {
+            final ShotTrimRange trim = ShotTrimRange.clamped(
+              start: const Duration(milliseconds: 1500),
+              end: const Duration(milliseconds: 2500),
+              videoDuration: _videoDuration,
+            )!;
+            VideoExportPlan buildTrimmed(
+              List<BallFlight> flights,
+              double speed,
+            ) => VideoExportPlan.build(
+              flights: flights,
+              style: holdingStyle,
+              isFullPathVisible: false,
+              videoDuration: _videoDuration,
+              videoFramesPerSecond: 30,
+              fadeOutDuration: TrajectoryFadeOut.duration,
+              playbackSpeedFactor: speed,
+              trim: trim,
+            );
+            final VideoExportPlan plan = buildTrimmed(<BallFlight>[
+              createTestFlight(),
+            ], 1);
+
+            expect(plan.slots, isNotEmpty);
+            expect(plan.slots.first.startTime, Duration.zero);
+            expect(plan.slots.last.endTime, trim.duration);
+            // 그림 시각은 원본 시각 그대로 (구간 안)
+            for (final OverlayFrameSlot slot in plan.slots) {
+              expect(slot.sampleTime, greaterThanOrEqualTo(trim.start));
+              expect(slot.sampleTime, lessThanOrEqualTo(trim.end));
+            }
+            // 끝을 자르면 영상 끝 뒤 늘임 없음
+            expect(
+              buildTrimmed(<BallFlight>[
+                createTestFlight(startTime: const Duration(milliseconds: 3600)),
+              ], 1).lastFrameHoldDuration,
+              Duration.zero,
+            );
+            // 구간 안에 그림이 없으면 빈 계획, 배속 0.5는 길이가 두 배
+            expect(
+              buildTrimmed(<BallFlight>[
+                createTestFlight(startTime: const Duration(milliseconds: 3000)),
+              ], 1).isEmpty,
+              isTrue,
+            );
+            expect(
+              buildTrimmed(<BallFlight>[
+                createTestFlight(),
+              ], 0.5).slots.last.endTime,
+              trim.duration * 2,
+            );
+          },
       '영상 안에서 끝나는 궤적은 늘리지 않음': () {
         expect(_buildPlan().lastFrameHoldDuration, Duration.zero);
       },

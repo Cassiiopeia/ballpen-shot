@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -19,6 +20,7 @@ class VideoExportRequest {
     required this.isMirrored,
     this.overlay = ShotOverlay.none,
     this.isOverlayMotionEnabled = true,
+    this.trim,
   });
 
   final String sourceVideoPath;
@@ -35,4 +37,6 @@ class VideoExportRequest {
   final ShotOverlay overlay;
   // 수치 올라가기·페이드 (동작 줄이기면 false)
   final bool isOverlayMotionEnabled;
+  // 남길 구간 (null: 영상 전체), 구간 밖은 읽지도 인코딩하지도 않음
+  final ShotTrimRange? trim;
 }

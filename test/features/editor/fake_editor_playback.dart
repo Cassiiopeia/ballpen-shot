@@ -33,8 +33,6 @@ class FakeEditorPlayback extends EditorPlayback {
   @override
   Future<void> seekTo(Duration target) async {
     isPlayingNotifier.value = false;
-    positionNotifier.value = target < Duration.zero
-        ? Duration.zero
-        : (target > videoDuration ? videoDuration : target);
+    positionNotifier.value = clampToPlayable(target);
   }
 }

@@ -18,12 +18,17 @@ class EditorNotice {
     required this.id,
     required this.message,
     required this.isUndoable,
+    this.actionLabel,
+    this.onAction,
   });
 
   final int id;
   final String message;
   // true: [되돌리기] 버튼 표시 (지운 직후)
   final bool isUndoable;
+  // 되돌리기 말고 권하는 동작의 버튼 문구와 동작 (둘 다 있을 때만 버튼 표시)
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   bool operator ==(Object other) => other is EditorNotice && other.id == id;
@@ -32,11 +37,13 @@ class EditorNotice {
   int get hashCode => id.hashCode;
 }
 
-/// 편집 알림 상태: 지움 알림(되돌리기). 약 4초 뒤 사라짐
+/// 편집 알림 상태: 지움 알림(되돌리기), 안내, 권하는 동작(적용). 약 4초(권하는 동작은 8초) 뒤 사라짐
 /// 지움 알림은 그 뒤 다른 편집이 생기면 바로 내림 (되돌리기가 엉뚱한 편집을 되돌리지 않게)
 class EditorNoticeNotifier extends Notifier<EditorNotice?> {
   // 알림을 보여 주는 시간
   static const Duration noticeDuration = Duration(seconds: 4);
+  // 권하는 동작 알림을 보여 주는 시간 (누를 시간이 필요함)
+  static const Duration suggestionDuration = Duration(seconds: 8);
 
   Timer? _hideTimer;
   int _nextNoticeId = 0;
@@ -75,13 +82,40 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
     dismiss();
   }
 
-  void _show({required String message, required bool isUndoable}) {
+  /// 안내만 (버튼 없음)
+  void showInfo(String message) => _show(message: message, isUndoable: false);
+
+  /// 권하는 동작 알림: 버튼을 누르면 onAction 실행 > 알림 내림 (suggestionDuration 동안 표시)
+  void showSuggestion({
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) => _show(
+    message: message,
+    isUndoable: false,
+    actionLabel: actionLabel,
+    onAction: () {
+      dismiss();
+      onAction();
+    },
+    duration: suggestionDuration,
+  );
+
+  void _show({
+    required String message,
+    required bool isUndoable,
+    String? actionLabel,
+    VoidCallback? onAction,
+    Duration duration = noticeDuration,
+  }) {
     _hideTimer?.cancel();
     state = EditorNotice(
       id: _nextNoticeId++,
       message: message,
       isUndoable: isUndoable,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
-    _hideTimer = Timer(noticeDuration, dismiss);
+    _hideTimer = Timer(duration, dismiss);
   }
 }

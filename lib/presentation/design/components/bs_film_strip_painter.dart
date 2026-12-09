@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 
-/// 필름 위 표시 (필름 좌표, 필름과 함께 움직임): 타구 구간 띠 > 후보 고리 > 타구 요점 점 > 조절 구간(위아래 선 + 양 끝 손잡이)
+/// 필름 위 표시 (필름 좌표, 필름과 함께 움직임): 타구 구간 띠 > 후보 고리 > 타구 요점 점 > 자르기로 빠지는 구간 막 > 조절 구간(위아래 선 + 양 끝 손잡이)
 class BsFilmStripPainter extends CustomPainter {
   const BsFilmStripPainter({
     required this.bands,
@@ -13,6 +13,7 @@ class BsFilmStripPainter extends CustomPainter {
     required this.hintMarkers,
     required this.selectedHintIndex,
     this.range,
+    this.keptRange,
   });
 
   // 띠 위아래 굵기, 점 반지름, 고리 반지름(보통, 선택됨)과 선 굵기
@@ -28,6 +29,7 @@ class BsFilmStripPainter extends CustomPainter {
   static final Paint _bandPaint = Paint()..color = BsColors.filmFlightBand;
   static final Paint _bandEdgePaint = Paint()..color = BsColors.accent;
   static final Paint _rangePaint = Paint()..color = BsColors.filmRange;
+  static final Paint _scrimPaint = Paint()..color = BsColors.filmTrimScrim;
   static final Paint _markerPaint = Paint()..color = BsColors.accent;
   static final Paint _hintMarkerPaint = Paint()
     ..color = BsColors.markerDim
@@ -46,6 +48,8 @@ class BsFilmStripPainter extends CustomPainter {
   final int? selectedHintIndex;
   // 손잡이로 조절하는 구간 (0..1 시작·끝)
   final (double, double)? range;
+  // 남기는 구간 (0..1 시작·끝), 밖을 어둡게 덮음
+  final (double, double)? keptRange;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -84,6 +88,14 @@ class BsFilmStripPainter extends CustomPainter {
         _markerPaint,
       );
     }
+    if (keptRange case (final double start, final double end)) {
+      canvas
+        ..drawRect(Rect.fromLTRB(0, 0, toX(start), size.height), _scrimPaint)
+        ..drawRect(
+          Rect.fromLTRB(toX(end), 0, size.width, size.height),
+          _scrimPaint,
+        );
+    }
     if (range case (final double start, final double end)) {
       _paintRange(canvas, size, toX(start), toX(end));
     }
@@ -114,5 +126,6 @@ class BsFilmStripPainter extends CustomPainter {
       !listEquals(oldDelegate.markers, markers) ||
       !listEquals(oldDelegate.hintMarkers, hintMarkers) ||
       oldDelegate.selectedHintIndex != selectedHintIndex ||
-      oldDelegate.range != range;
+      oldDelegate.range != range ||
+      oldDelegate.keptRange != keptRange;
 }

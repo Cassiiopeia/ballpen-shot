@@ -24,6 +24,8 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required double playbackSpeedFactor,
     required Duration lastFrameHoldDuration,
     required Duration sourceDuration,
+    required Duration? trimStart,
+    required Duration? trimEnd,
     required ValueChanged<double> onProgress,
   }) async {
     final EditorVideo sourceVideo = EditorVideo.file(sourceVideoPath);
@@ -35,6 +37,11 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
       videoSegments: <VideoSegment>[
         VideoSegment(
           video: sourceVideo,
+          // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 구간 시작이 0인 출력 시간)
+          startTime: trimStart != null && trimStart > Duration.zero
+              ? trimStart
+              : null,
+          endTime: trimEnd,
           playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
         ),
         if (lastFrameHoldDuration > Duration.zero &&

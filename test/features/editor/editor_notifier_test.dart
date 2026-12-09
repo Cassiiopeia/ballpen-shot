@@ -3,6 +3,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_prediction_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/flight_landing_completion.dart';
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -357,6 +358,27 @@ void main() {
       notifier.redo();
       expect(readState().points, isEmpty);
       expect(readState().canRedo, isFalse);
+    },
+    '자르기 구간(#415): 지정은 저장 안 한 변경, 되돌리면 전체로, 같은 값은 기록 안 함': () {
+      resetFixture();
+      final ShotTrimRange trim = ShotTrimRange.clamped(
+        start: const Duration(seconds: 2),
+        end: const Duration(seconds: 6),
+        videoDuration: const Duration(seconds: 10),
+      )!;
+      notifier.setTrim(trim);
+      expect(readState().trim, trim);
+      expect(readState().hasUnsavedChanges, isTrue);
+      expect(readState().currentContent.trim, trim);
+
+      notifier.setTrim(trim);
+      notifier.undo();
+      expect(readState().trim, isNull);
+      expect(readState().hasUnsavedChanges, isFalse);
+      expect(readState().canUndo, isFalse);
+
+      notifier.redo();
+      expect(readState().trim, trim);
     },
     '스타일을 직접 바꾸면 프리셋 선택이 풀리고 되돌리면 복원된다': () {
       resetFixture();
