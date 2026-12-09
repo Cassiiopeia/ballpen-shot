@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-08T22:14:52Z",
-    "currentVersion": "0.50.1",
+    "lastUpdated": "2026-12-09T11:13:31Z",
+    "currentVersion": "0.50.2",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 46
+    "totalReleases": 47
   },
   "releases": [
+    {
+      "version": "0.50.2",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-09",
+      "pr_number": 387,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 착지점을 위쪽으로 끌 때 궤적에 고리나 급한 꺾임이 생기던 문제를 고쳤어요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "착지점을 위쪽으로 끌 때 궤적에 고리나 급한 꺾임이 생기던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.50.1",
       "project_type": "flutter",
