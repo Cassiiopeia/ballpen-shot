@@ -52,7 +52,7 @@ class ShotDateGroupHeader extends StatelessWidget {
                   ),
                   const SizedBox(width: BsSpacing.sm),
                   Text(
-                    '$shotCount',
+                    '$shotCount개',
                     style: BsTypography.caption.copyWith(
                       color: BsColors.textSecondary,
                     ),
