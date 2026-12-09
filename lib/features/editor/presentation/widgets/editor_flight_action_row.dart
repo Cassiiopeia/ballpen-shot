@@ -13,7 +13,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 
 /// 타구 선택 줄: 타구 이동(이전 · "타구 1/6" · 다음) > (빈 공간) > 아이콘 3개
-/// 아이콘: 자동 결과로 복원(자동 감지 타구일 때만), 이 타구로 이동, 삭제(되돌리기 알림)
+/// 아이콘: 자동 결과로 복원(자동 감지 타구일 때만), 이 타구로 이동, 삭제 (복원·삭제 모두 되돌리기 알림)
 /// 예측을 지운 타구는 복원·이동 아이콘 자리에 "착지 예측" 버튼 (#371)
 class EditorFlightActionRow extends ConsumerWidget {
   const EditorFlightActionRow({super.key, required this.playback});
@@ -55,7 +55,10 @@ class EditorFlightActionRow extends ConsumerWidget {
               hasBackground: false,
               // 자동 감지 때 모습에서 바뀐 곳이 있을 때만 누를 수 있음
               onPressed: editorNotifier.autoBaseline.isEdited(flight)
-                  ? editorNotifier.restoreSelectedFlightToAuto
+                  ? () => restoreSelectedFlightToAutoWithNotice(
+                      editorNotifier: editorNotifier,
+                      noticeNotifier: ref.read(editorNoticeProvider.notifier),
+                    )
                   : null,
             ),
           BsIconButton(

@@ -47,6 +47,8 @@ class EditorPage extends ConsumerStatefulWidget {
 class _EditorPageState extends ConsumerState<EditorPage>
     with SingleTickerProviderStateMixin {
   static const String _closeConfirmTitle = '편집을 닫을까요?';
+  static const String _closeConfirmMessage = '저장하지 않은 변경은 사라져요';
+  static const String _discardAndCloseLabel = '저장 안 하고 닫기';
   static const String _keepEditingLabel = '계속 편집';
   static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
   static const String _retrySaveLabel = BsLabels.retry;
@@ -237,7 +239,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
       final bool isCloseConfirmed = await showBsConfirmDialog(
         context: context,
         title: _closeConfirmTitle,
-        confirmLabel: BsLabels.close,
+        message: _closeConfirmMessage,
+        confirmLabel: _discardAndCloseLabel,
         cancelLabel: _keepEditingLabel,
         isDestructive: true,
       );
