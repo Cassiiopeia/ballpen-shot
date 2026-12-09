@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-09T14:06:44Z",
-    "currentVersion": "0.51.0",
+    "lastUpdated": "2026-12-09T22:15:11Z",
+    "currentVersion": "0.51.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 50
+    "totalReleases": 51
   },
   "releases": [
+    {
+      "version": "0.51.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-09",
+      "pr_number": 429,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 멀어지는 타구의 선이 삐뚤빼뚤하거나 자라며 흔들리던 문제 수정\n  * 선 끝에 혹이나 갈고리 모양이 생기던 문제 수정\n  * 영상 위 표시가 가장자리에 붙어 보이던 여백 수정",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "멀어지는 타구의 선이 삐뚤빼뚤하거나 자라며 흔들리던 문제 수정",
+            "선 끝에 혹이나 갈고리 모양이 생기던 문제 수정",
+            "영상 위 표시가 가장자리에 붙어 보이던 여백 수정"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.51.0",
       "project_type": "flutter",
