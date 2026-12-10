@@ -59,24 +59,21 @@ abstract final class BallFlightModelStage {
     Future<_TrackedChain> trackWith(
       BallFlightTrackerSettings settings, {
       int impactLeadFrames = 0,
-    }) =>
-        _trackChain(
-          BallFlightFrameSource(
-            reader: reader,
-            runtime: runtime,
-            frames: <int>[
-              for (int frame = first; frame <= last; frame++) frame,
-            ],
-            box: box,
-            referenceFrame:
-                departureFrame + BallModelSettings.flightReferenceOffset,
-          ),
-          settings: settings,
-          restX: referenceRest.x - box.left,
-          restY: referenceRest.y - box.top,
-          departureFrame: departureFrame,
-          impactFrame: departureFrame - impactLeadFrames,
-        );
+    }) => _trackChain(
+      BallFlightFrameSource(
+        reader: reader,
+        runtime: runtime,
+        frames: <int>[for (int frame = first; frame <= last; frame++) frame],
+        box: box,
+        referenceFrame:
+            departureFrame + BallModelSettings.flightReferenceOffset,
+      ),
+      settings: settings,
+      restX: referenceRest.x - box.left,
+      restY: referenceRest.y - box.top,
+      departureFrame: departureFrame,
+      impactFrame: departureFrame - impactLeadFrames,
+    );
     final _TrackedChain tracked = await _preferRescued(
       await trackWith(trackerSettings),
       () => trackWith(
@@ -84,7 +81,6 @@ abstract final class BallFlightModelStage {
         impactLeadFrames: BallModelSettings.rescueImpactLeadFrames,
       ),
       departureFrame: departureFrame,
-      frameHeight: reader.sourceSize.height,
     );
     final (
       :BallFlightFrameSource source,
@@ -121,9 +117,8 @@ abstract final class BallFlightModelStage {
     _TrackedChain tracked,
     Future<_TrackedChain> Function() rescue, {
     required int departureFrame,
-    required int frameHeight,
   }) async {
-    if (!tracked.summary.isWeakHighRise(frameHeight)) return tracked;
+    if (!tracked.summary.isWeak) return tracked;
     final _TrackedChain rescued = await rescue();
     if (rescued.summary.pointCount <
         BallModelSettings.candidateMinimumFlightPoints) {

@@ -44,10 +44,14 @@ class FlightChainSummary {
       risePixels >= BallModelSettings.candidateMinimumRisePixels &&
       meanPeak >= BallModelSettings.candidateMinimumMeanPeak;
 
-  /// 약한 연쇄(점 8개 미만 + 봉우리 평균 0.4 미만)가 높이 솟음 = 공이 아닌 것을 이은 것 (#430)
-  bool isWeakHighRise(int frameHeightPixels) =>
+  /// 약한 연쇄: 점 8개 미만 + 봉우리 평균 0.4 미만 (다시 잇기 대상, #430)
+  bool get isWeak =>
       pointCount < BallModelSettings.candidateMinimumFlightPoints &&
-      meanPeak < BallModelSettings.candidateMinimumMeanPeak &&
+      meanPeak < BallModelSettings.candidateMinimumMeanPeak;
+
+  /// 약한 연쇄가 높이 솟음 = 공이 아닌 것을 이은 것 > 화면 점을 그리지 않음
+  bool isWeakHighRise(int frameHeightPixels) =>
+      isWeak &&
       risePixels >
           frameHeightPixels * BallModelSettings.weakFlightMaximumRiseRatio;
 
