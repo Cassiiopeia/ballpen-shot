@@ -16,12 +16,13 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 편집 화면 분석 표시: 영상 아래 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
+/// 편집 화면 분석 표시: 아래 판 안 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
 /// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
-/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 영상 아래쪽에 겹쳐 레이아웃 높이를 바꾸지 않음 (옵션 시트가 열려 있어도 보임, #414)
+/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 아래에 진행 막대, 옵션 시트가 닫혀 있어도 보임
 /// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
@@ -100,13 +101,16 @@ class _EditorAnalysisIndicatorState
         BsSpacing.xs,
       ),
       child: BsPanel(
-        radius: _isExpanded ? BsRadius.inner : BsRadius.pill,
+        style: BsSurfaceStyle.raised,
+        radius: BsRadius.inner,
         child: _buildResizing(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _buildPill(state),
+              if (state.status == AutoTrackStatus.analyzing)
+                _buildProgressBar(state.progress.fraction),
               if (_isExpanded)
                 Padding(
                   padding: const EdgeInsets.only(
@@ -125,6 +129,26 @@ class _EditorAnalysisIndicatorState
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// 진행 막대 (알약 아래, 좌우는 글과 같은 여백)
+  Widget _buildProgressBar(double fraction) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        left: BsSpacing.md,
+        right: BsSpacing.md,
+        bottom: BsSpacing.sm,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(BsRadius.pill),
+        child: LinearProgressIndicator(
+          value: fraction,
+          minHeight: BsSpacing.xs,
+          color: BsColors.filmRange,
+          backgroundColor: BsColors.separatorLine,
         ),
       ),
     );

@@ -72,7 +72,6 @@ abstract final class BsSizes {
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
   // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)
-  static const double analysisMethodCardHeight = 56;
   // 프리셋 큰 미리보기 카드
   static const double presetCardWidth = 96;
   static const double presetCardHeight = 48;

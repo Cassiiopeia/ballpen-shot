@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_visibility_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -93,6 +93,14 @@ class EditorVideoOverlays extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              // 선 보이기 버튼: 알림이 뜨면 그 위로 밀림
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: EdgeInsets.only(right: BsSpacing.xs),
+                  child: EditorTrajectoryVisibilityButton(),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: BsSpacing.screenEdge,
@@ -105,8 +113,7 @@ class EditorVideoOverlays extends StatelessWidget {
                   ],
                 ),
               ),
-              // 분석 진행·처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
-              const EditorAnalysisIndicator(),
+              // 처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
               EditorGuideCard(playback: playback),
             ],
           ),

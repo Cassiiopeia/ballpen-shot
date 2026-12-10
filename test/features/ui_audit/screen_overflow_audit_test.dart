@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_list_sheet.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_visibility_button.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -385,7 +385,9 @@ void main() {
         ],
       );
       await tester.tap(
-        find.bySemanticsLabel(EditorPlaybackRow.hideTrajectoryLabel),
+        find.bySemanticsLabel(
+          EditorTrajectoryVisibilityButton.hideTrajectoryLabel,
+        ),
       );
       await tester.pumpAndSettle();
       for (final EditorTab tab in EditorTab.values) {
@@ -393,15 +395,15 @@ void main() {
         _expectNoLayoutException(tester, '위 줄 가득 ${tab.name} $screenSize');
       }
       await expectLater(tester, meetsGuideline(_editorTapTargetGuideline));
-      // 타격 순간 고르기 (#313): 분석할 영상이 있는 궤적 없음 줄 > 고르기 줄
+      // 치는 순간 지정 (#313): 분석할 영상이 있는 궤적 없음 줄 > 고르기 줄
       final ProviderContainer container = readEditorContainer(tester);
       container.read(autoTrackProvider.notifier).prepare('video.mp4');
       container.read(editorProvider.notifier).closeOptionSheet();
       await tester.pumpAndSettle();
-      _expectNoLayoutException(tester, '타격 순간 고르기 버튼 $screenSize');
+      _expectNoLayoutException(tester, '치는 순간 지정 버튼 $screenSize');
       container.read(impactPickProvider.notifier).startPicking();
       await tester.pumpAndSettle();
-      _expectNoLayoutException(tester, '타격 순간 고르기 줄 $screenSize');
+      _expectNoLayoutException(tester, '치는 순간 지정 줄 $screenSize');
       await expectLater(tester, meetsGuideline(_editorTapTargetGuideline));
     }
 

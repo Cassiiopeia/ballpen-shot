@@ -2,7 +2,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 
-/// 타격 순간 고르기 시작 (#313): 옵션 시트·타구·후보 선택 닫기 > 고르기 (재생 멈춤은 타임라인이 고르기 시작을 보고 함)
+/// 치는 순간 지정 시작 (#313): 옵션 시트·타구·후보 선택 닫기 > 고르기 (재생 멈춤은 타임라인이 고르기 시작을 보고 함)
 void startImpactPicking({
   required EditorNotifier editorNotifier,
   required AutoTrackNotifier autoTrackNotifier,

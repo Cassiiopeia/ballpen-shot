@@ -11,7 +11,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_pick_row.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_status_pill.dart';
 import 'package:flutter/material.dart';
@@ -61,7 +61,7 @@ Future<(FakeAutoTrackService, FakeEditorPlayback)> _pumpAnalyzingEditor(
 
 void main() {
   testWidgets(
-    '자동 결과 적용 표: 확인된 타구 일괄 적용, 직접 찍은 점 보존, 후보로 궤적 만들기, 못 찾으면 타격 순간 고르기',
+    '자동 결과 적용 표: 확인된 타구 일괄 적용, 직접 찍은 점 보존, 후보로 궤적 만들기, 못 찾으면 치는 순간 지정',
     (WidgetTester tester) async {
       await runRows(<String, FutureOr<void> Function()>{
         '확인된 타구는 한 번에 모두 적용, 되돌리기 한 번으로 취소': () async {
@@ -202,7 +202,7 @@ void main() {
           expect(autoTrackState.possibleShots, isEmpty);
           expect(find.text('궤적 만들기'), findsNothing);
         },
-        '못 찾음 > 바로 타격 순간 고르기 > 여기서 분석 > 찾은 타구 선택, 고른 순간도 못 찾으면 점 이어 찍기 (#313)':
+        '못 찾음 > 바로 치는 순간 지정 > 여기서 분석 > 찾은 타구 선택, 고른 순간도 못 찾으면 점 이어 찍기 (#313)':
             () async {
               // 이전 행의 화면·상태를 버림
               await tester.pumpWidget(const SizedBox());
@@ -221,7 +221,7 @@ void main() {
               );
               expect(find.text('임팩트를 찾지 못했어요'), findsNothing);
               await tester.tap(
-                find.bySemanticsLabel(EditorPlaybackRow.nextFrameLabel),
+                find.bySemanticsLabel(EditorTransportControls.nextFrameLabel),
               );
               await tester.pumpAndSettle();
               final Duration pickedTime = playback.position.value;
@@ -327,7 +327,7 @@ void main() {
               service.fail(TimeoutException('read'));
               await pumpFrames();
               expect(find.text('시간 안에 분석하지 못했어요'), findsOneWidget);
-              // 실패 카드와 함께 타구 줄은 바로 타격 순간 고르기 (#313)
+              // 실패 카드와 함께 타구 줄은 바로 치는 순간 지정 (#313)
               expect(find.text(EditorImpactPickRow.pickHint), findsOneWidget);
               // 실패는 저절로 사라지지 않음
               await tester.pump(AutoTrackNotifier.noticeDuration);

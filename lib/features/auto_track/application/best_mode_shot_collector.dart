@@ -12,7 +12,7 @@ import 'package:ballpen_shot/features/auto_track/domain/rest_ball_persistence.da
 
 /// 최고 정확도 사건 모음 (원본 m5_test_score.run_videos best): 구간 사건 > 창 사건 > 구간 사건 비행 > 같은 사건 1개
 /// 진행률: 구간 [시작, 구간 끝] > 창 [구간 끝, 창 끝] > 비행 [창 끝, 끝]
-/// 잔존 확인 길이: 가장 정확하게 20초 (직접 설정에서 2초 가능)
+/// 잔존 확인 길이: 정확 20초 (직접 설정에서 2초 가능)
 abstract final class BestModeShotCollector {
   static Future<List<BallModelShot>> collect(
     BallModelReader reader,

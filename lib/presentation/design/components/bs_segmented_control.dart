@@ -8,11 +8,12 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 세그먼트 한 칸: 화면에 보이는 라벨 + 고르면 반환되는 값
+/// 세그먼트 한 칸: 화면에 보이는 라벨(아이콘이 있으면 아이콘, 라벨은 음성 안내) + 고르면 반환되는 값
 class BsSegmentOption<T> {
-  const BsSegmentOption({required this.label, required this.value});
+  const BsSegmentOption({required this.label, required this.value, this.icon});
 
   final String label;
+  final IconData? icon;
   final T value;
 }
 
@@ -104,16 +105,23 @@ class BsSegmentedControl<T> extends StatelessWidget {
         alignment: Alignment.center,
         // 칸 폭이 모자라면 글자를 줄여 옆 칸 글자와 붙지 않게
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            option.label,
-            maxLines: 1,
-            style: BsTypography.label.copyWith(
-              color: isSelected ? BsColors.onAccent : BsColors.textPrimary,
-            ),
-          ),
+        child: _buildSegmentContent(
+          option,
+          isSelected ? BsColors.onAccent : BsColors.textPrimary,
         ),
+      ),
+    );
+  }
+
+  Widget _buildSegmentContent(BsSegmentOption<T> option, Color color) {
+    final IconData? icon = option.icon;
+    if (icon != null) return Icon(icon, size: BsSizes.iconSmall, color: color);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        option.label,
+        maxLines: 1,
+        style: BsTypography.label.copyWith(color: color),
       ),
     );
   }

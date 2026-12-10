@@ -18,7 +18,7 @@ enum RestBallCheckLength {
 }
 
 /// 분석 방식 3항목: 공 찾는 방법, 찾는 범위, 디봇·연습 스윙 거르기
-/// 프리셋 3개는 기존 분석과 같은 값 (가장 빠르게 규칙, 빠르게 타격음 주변 + 2초, 가장 정확하게 영상 전체 + 20초)
+/// 프리셋 3개는 기존 분석과 같은 값 (초고속 규칙, 빠름 타격음 주변 + 2초, 정확 영상 전체 + 20초)
 class AnalysisMethodSettings {
   const AnalysisMethodSettings({
     required this.searchMethod,
@@ -26,7 +26,7 @@ class AnalysisMethodSettings {
     required this.restBallCheckLength,
   });
 
-  // 가장 빠르게: 규칙 분석 (범위·거르기는 쓰지 않음, 빠르게 값으로 채움)
+  // 초고속: 규칙 분석 (범위·거르기는 쓰지 않음, 빠름 값으로 채움)
   static const AnalysisMethodSettings quickest = AnalysisMethodSettings(
     searchMethod: BallSearchMethod.rules,
     searchRange: BallSearchRange.aroundImpactSound,
@@ -61,7 +61,7 @@ class AnalysisMethodSettings {
   bool get isWholeVideoSearched =>
       isBallModelUsed && searchRange == BallSearchRange.wholeVideo;
 
-  /// 같은 결과를 내는 프리셋 (규칙이면 범위·거르기와 무관하게 가장 빠르게, 없으면 null = 새 조합)
+  /// 같은 결과를 내는 프리셋 (규칙이면 범위·거르기와 무관하게 초고속, 없으면 null = 새 조합)
   AnalysisAccuracyMode? get matchingPreset {
     if (!isBallModelUsed) return AnalysisAccuracyMode.quickest;
     for (final AnalysisAccuracyMode mode in AnalysisAccuracyMode.values) {
@@ -70,7 +70,7 @@ class AnalysisMethodSettings {
     return null;
   }
 
-  /// 가장 가까운 프리셋 (서버 mode 3종만 받음): 규칙 > 가장 빠르게, 영상 전체 > 가장 정확하게, 그 외 빠르게
+  /// 가장 가까운 프리셋 (서버 mode 3종만 받음): 규칙 > 초고속, 영상 전체 > 정확, 그 외 빠름
   AnalysisAccuracyMode get closestPreset {
     if (!isBallModelUsed) return AnalysisAccuracyMode.quickest;
     return isWholeVideoSearched
@@ -83,7 +83,7 @@ class AnalysisMethodSettings {
       ? 'model-${searchRange.name}-${restBallCheckLength.name}'
       : BallSearchMethod.rules.name;
 
-  /// 결과 키 > 3항목 값 (규칙은 가장 빠르게 값, 읽을 수 없는 키면 null)
+  /// 결과 키 > 3항목 값 (규칙은 초고속 값, 읽을 수 없는 키면 null)
   static AnalysisMethodSettings? fromResultKey(String resultKey) {
     if (resultKey == quickest.resultKey) return quickest;
     for (final BallSearchRange searchRange in BallSearchRange.values) {

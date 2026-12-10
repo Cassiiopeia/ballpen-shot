@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/auto_track/application/memory_budget_contr
 import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_control_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trim_controls.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
@@ -52,7 +53,7 @@ class EditorBottomPanel extends ConsumerWidget {
     );
   }
 
-  /// 조작 줄 > 타임라인 > 옵션 시트 > 도크
+  /// 조작 줄 > 타임라인 > 옵션 시트 > 분석 진행 > 도크
   Widget _buildEditingControls(double safeBottom) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -67,6 +68,8 @@ class EditorBottomPanel extends ConsumerWidget {
           playback: playback,
           canSaveDefaultStyle: canSaveDefaultStyle,
         ),
+        // 분석 진행: 영상을 가리지 않게 판 안에
+        const EditorAnalysisIndicator(),
         Padding(
           padding: EdgeInsets.only(bottom: safeBottom),
           child: const EditorDock(),

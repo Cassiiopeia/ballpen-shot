@@ -70,7 +70,7 @@ void main() {
         );
       }
     },
-    '웹에서는 가장 정확하게여도 규칙 분석': () async {
+    '웹에서는 정확여도 규칙 분석': () async {
       final ProviderContainer container = await _createLoadedContainer(
         savedModeName: AnalysisAccuracyMode.best.name,
         isAutoTrackSupported: false,
@@ -78,7 +78,7 @@ void main() {
       expect(container.read(isBallModelEnabledProvider), isFalse);
       expect(container.read(autoTrackServiceProvider).ballModelRuntime, isNull);
     },
-    '가장 빠르게 > 학습 모델 실행기 없음, 빠르게로 바꾸면 실행기 붙음': () async {
+    '초고속 > 학습 모델 실행기 없음, 빠르게로 바꾸면 실행기 붙음': () async {
       final ProviderContainer container = await _createLoadedContainer(
         savedModeName: AnalysisAccuracyMode.quickest.name,
       );
@@ -110,13 +110,13 @@ void main() {
         expect(settings.matchingPreset, mode);
         expect(settings.closestPreset, mode);
       }
-      // 기본 서비스 = 가장 정확하게 (기존 기본값)
+      // 기본 서비스 = 정확 (기존 기본값)
       expect(
         const AutoTrackService().methodSettings,
         AnalysisMethodSettings.best,
       );
     },
-    '결과 키 <-> 3항목 값 왕복, 모델 실행기가 없으면 실제 방식은 가장 빠르게 (#216)': () {
+    '결과 키 <-> 3항목 값 왕복, 모델 실행기가 없으면 실제 방식은 초고속 (#216)': () {
       for (final BallSearchRange searchRange in BallSearchRange.values) {
         for (final RestBallCheckLength restBallCheckLength
             in RestBallCheckLength.values) {

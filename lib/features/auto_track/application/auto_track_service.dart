@@ -40,14 +40,14 @@ class AutoTrackService {
     this.memoryBudgetController,
   });
 
-  // 학습 모델 실행기 (null 이면 규칙 방식만: 웹, 분석 방식 가장 빠르게)
+  // 학습 모델 실행기 (null 이면 규칙 방식만: 웹, 분석 방식 초고속)
   final BallModelRuntime? ballModelRuntime;
   // 학습 모델 경로 찾는 범위·디봇 거르기 길이 (공 찾는 방법은 ballModelRuntime 유무로 결정)
   final AnalysisMethodSettings methodSettings;
   // 기기별 메모리 예산 (#223, null 이면 고정값: 시험·PC 하네스)
   final MemoryBudgetController? memoryBudgetController;
 
-  /// 실제로 쓰는 분석 방식 (모델 실행기가 없으면 규칙 = 가장 빠르게)
+  /// 실제로 쓰는 분석 방식 (모델 실행기가 없으면 규칙 = 초고속)
   AnalysisMethodSettings get effectiveMethodSettings => ballModelRuntime == null
       ? AnalysisMethodSettings.quickest
       : methodSettings;

@@ -25,7 +25,7 @@ final analysisAccuracyModeProvider = Provider<AnalysisAccuracyMode>(
 /// 분석 방식 선택 상태: 기본 빠르게 > 저장값 불러오기, 바꾸면 바로 저장
 class AnalysisMethodSelectionNotifier
     extends Notifier<AnalysisMethodSelection> {
-  // preferences.json: 분석 방식 (quickest 가장 빠르게 / fast 빠르게 / best 가장 정확하게 / custom 직접 설정)
+  // preferences.json: 분석 방식 (quickest 초고속 / fast 빠름 / best 정확 / custom 직접 설정)
   static const String analysisAccuracyModePreferenceKey =
       'analysisAccuracyMode';
   static const String customModePreferenceValue = 'custom';

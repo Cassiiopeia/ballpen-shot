@@ -9,7 +9,8 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_visibility_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -522,7 +523,9 @@ void main() {
           matching: find.byType(Visibility),
         );
         await tester.tap(
-          find.bySemanticsLabel(EditorPlaybackRow.hideTrajectoryLabel),
+          find.bySemanticsLabel(
+            EditorTrajectoryVisibilityButton.hideTrajectoryLabel,
+          ),
         );
         await tester.pumpAndSettle();
         expect(readEditorState(tester).isTrajectoryVisible, isFalse);
@@ -538,13 +541,15 @@ void main() {
 
         // 숨긴 채로 +1 프레임 이동
         await tester.tap(
-          find.bySemanticsLabel(EditorPlaybackRow.nextFrameLabel),
+          find.bySemanticsLabel(EditorTransportControls.nextFrameLabel),
         );
         await tester.pumpAndSettle();
         expect(playback.position.value, playback.frameStep);
 
         await tester.tap(
-          find.bySemanticsLabel(EditorPlaybackRow.showTrajectoryLabel),
+          find.bySemanticsLabel(
+            EditorTrajectoryVisibilityButton.showTrajectoryLabel,
+          ),
         );
         await tester.pumpAndSettle();
         expect(tester.widget<Visibility>(trajectoryLayers).visible, isTrue);
@@ -590,7 +595,7 @@ void main() {
 
             final TestGesture hold = await tester.startGesture(
               tester.getCenter(
-                find.bySemanticsLabel(EditorPlaybackRow.nextFrameLabel),
+                find.bySemanticsLabel(EditorTransportControls.nextFrameLabel),
               ),
             );
             await tester.pump(const Duration(milliseconds: 900));
