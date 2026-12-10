@@ -21,8 +21,9 @@ abstract final class BsSpacing {
 
 /// 크기 토큰: 컴포넌트 고정 크기, 아이콘, 테두리, 블러 (논리 픽셀)
 abstract final class BsSizes {
-  // 편집 옵션 시트: 탭과 상관없이 고정 높이 (넘으면 스크롤), 상한과 화면 높이 대비 비율 중 작은 값
-  // 상한은 가장 큰 탭(프리셋)의 압축한 내용 높이 (#414), 비율은 시트가 열려도 영상 영역이 화면의 40% 안팎을 지키도록 정함
+  // 편집 옵션 시트 높이: 탭 내용만큼 (넘으면 스크롤), 최대는 상한과 화면 높이 대비 비율 중 작은 값
+  // 상한은 가장 큰 탭(프리셋)의 압축한 내용 높이 (#414), 최소는 색상 탭 두 줄 높이 (묶음을 바꿀 때 영상이 덜 흔들리게)
+  static const double editorPanelMinHeight = 120;
   static const double editorPanelMaxHeight = 200;
   static const double optionSheetMaxScreenFraction = 0.30;
   // 편집 필름 줄 속도 버튼 폭: 1x·0.5x·0.25x 중 가장 긴 문구가 줄어 들어가는 고정 폭 (필름 폭을 화면의 70% 이상으로 지킴, #414)
@@ -38,7 +39,7 @@ abstract final class BsSizes {
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
   // 원형 버튼 보이는 지름 (누름 영역은 touchTarget)
-  static const double iconButton = 44;
+  static const double iconButton = 40;
   // 목록 줄 최소 높이: 이름만 / 설명 있음
   static const double listRowMinHeight = 56;
   static const double describedRowMinHeight = 68;
@@ -54,6 +55,8 @@ abstract final class BsSizes {
   static const double switchHeight = 32;
   static const double switchThumbInset = 4;
   static const double swatch = 36;
+  // 색상 견본 좁은 누름 폭 (48 로 한 줄에 안 들어갈 때)
+  static const double narrowSwatchWidth = 44;
   // 필름 줄 (#313): 썸네일 칸 하나의 가로·세로, 가운데 재생 위치 선 굵기
   static const double filmCellWidth = 24;
   static const double filmHeight = 30;
@@ -64,25 +67,27 @@ abstract final class BsSizes {
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
   // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)
-  static const double analysisMethodCardHeight = 68;
+  static const double analysisMethodCardHeight = 56;
   // 프리셋 큰 미리보기 카드
-  static const double presetCardWidth = 104;
-  static const double presetCardHeight = 52;
+  static const double presetCardWidth = 96;
+  static const double presetCardHeight = 48;
   // 아래에서 올라오며 등장하는 거리
   static const double riseInDistance = 8;
   // 터치 대상 최소 한 변
   static const double touchTarget = 48;
+  // 세그먼트 보이는 높이가 누름 영역보다 위아래로 들어간 폭
+  static const double segmentedTrackInset = 4;
   // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이
   static const double dragAutoScrollEdge = 72;
   // 자동 스크롤 구간 맨 끝에서의 한 박자 이동 거리
   static const double dragAutoScrollMaximumStep = 16;
 
   // 화면·시트의 주 행동 버튼 높이
-  static const double buttonHeight = 56;
+  static const double buttonHeight = 48;
   // 줄 안 버튼 높이
   static const double rowButtonHeight = 36;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
-  static const double floatingBarHeight = 56;
+  static const double floatingBarHeight = 48;
   // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
   static const double floatingStatusBarHeight = 48;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
