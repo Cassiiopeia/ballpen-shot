@@ -21,10 +21,17 @@ typedef BallFlightTrack = ({
   FlightChainSummary summary,
 });
 
+// 연쇄 1회 추적 산출: 좌표 변환을 가진 프레임 공급, 정리한 연쇄, 요약
+typedef _TrackedChain = ({
+  BallFlightFrameSource source,
+  List<FlightChainPoint> chain,
+  FlightChainSummary summary,
+});
+
 /// 비행 모델 추적 (원본: m5_flight_e2e.extract_event + track_event, 가중치 fv3, 동결 설정 m12 τ0.15·놓침 8, 타일 160)
 /// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 끝 정리 > 화면 점
 /// 76 프레임까지 살아 있는 연쇄는 +180 까지 이어 감 (#233, 프레임은 필요할 때만 읽고 추론)
-/// 약한 연쇄가 높이 솟으면 화면 점을 비움: 확정 타구면 긴 규칙 경로 점만 대체 (판정은 그대로, #430)
+/// 약한 연쇄가 높이 솟으면 허용 반경을 넓혀 한 번 더 잇고, 그래도 약하면 화면 점을 비움: 확정 타구면 긴 규칙 경로 점만 대체 (판정은 그대로, #430)
 /// 급꺾임 연쇄는 화면 점만 정리: 클럽 머리 원호는 비움(확정 타구면 규칙 경로 점으로 대체), 뒤쪽 급꺾임은 그 앞까지 (판정은 그대로, #233)
 abstract final class BallFlightModelStage {
   static const BallFlightTrackerSettings trackerSettings =
@@ -49,44 +56,50 @@ abstract final class BallFlightModelStage {
     );
     final PixelRegion? box = _flightBox(reader, referenceRest);
     if (first < 0 || box == null) return noFlight;
-    final BallFlightFrameSource source = BallFlightFrameSource(
-      reader: reader,
-      runtime: runtime,
-      frames: <int>[for (int frame = first; frame <= last; frame++) frame],
-      box: box,
-      referenceFrame: departureFrame + BallModelSettings.flightReferenceOffset,
-    );
-    final List<FlightChainPoint> trackedChain = await BallFlightTracker.track(
-      source,
-      restX: referenceRest.x - box.left,
-      restY: referenceRest.y - box.top,
-      impactFrame: departureFrame,
-      lastFrame: departureFrame + BallModelSettings.flightHorizonFrames,
-      settings: trackerSettings,
-      continueThroughFrame:
-          departureFrame + BallModelSettings.flightContinuationHorizonFrames,
-    );
-    // 원본 추적기는 동결 이식이라 그대로 두고, 공을 놓친 뒤 끌려간 끝만 여기서 버림 (#226)
-    // 이어 간 하강은 놓친 끝도 버림 (#233)
-    final List<FlightChainPoint> chain = FlightContinuationTailTrimmer.trim(
-      FlightChainTailTrimmer.trim(trackedChain),
-      fromFrame: departureFrame + BallModelSettings.flightHorizonFrames,
-      framePixelOf: (FlightChainPoint point) =>
-          source.toFramePixel(point.frame, point.x, point.y),
-    );
-    if (chain.length < trackedChain.length) {
-      AppLogger.info(
-        autoTrackAnalyzeLogTag,
-        'flight chain : departure=$departureFrame'
-        ' tail trimmed ${trackedChain.length} -> ${chain.length}'
-        ' (unreachable from recent velocity or lost after continuation)',
+    Future<_TrackedChain> trackWith(
+      BallFlightTrackerSettings settings, {
+      int impactLeadFrames = 0,
+    }) =>
+        _trackChain(
+          BallFlightFrameSource(
+            reader: reader,
+            runtime: runtime,
+            frames: <int>[
+              for (int frame = first; frame <= last; frame++) frame,
+            ],
+            box: box,
+            referenceFrame:
+                departureFrame + BallModelSettings.flightReferenceOffset,
+          ),
+          settings: settings,
+          restX: referenceRest.x - box.left,
+          restY: referenceRest.y - box.top,
+          departureFrame: departureFrame,
+          impactFrame: departureFrame - impactLeadFrames,
+        );
+    _TrackedChain tracked = await trackWith(trackerSettings);
+    if (tracked.summary.isWeakHighRise(reader.sourceSize.height)) {
+      // 약한 연쇄만 다시 잇기 (이탈을 늦게 잡은 몫까지 앞에서부터) > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
+      final _TrackedChain rescued = await trackWith(
+        BallFlightTrackerSettings.gapRescue,
+        impactLeadFrames: BallModelSettings.rescueImpactLeadFrames,
       );
+      if (rescued.summary.pointCount >=
+          BallModelSettings.candidateMinimumFlightPoints) {
+        AppLogger.info(
+          autoTrackAnalyzeLogTag,
+          'flight chain : departure=$departureFrame'
+          ' gap rescued ${tracked.summary.pointCount}'
+          ' -> ${rescued.summary.pointCount} points',
+        );
+        tracked = rescued;
+      }
     }
-    final FlightChainSummary summary = _summarize(
-      source,
-      chain,
-      departureFrame,
-    );
+    final (
+      :BallFlightFrameSource source,
+      :List<FlightChainPoint> chain,
+      :FlightChainSummary summary,
+    ) = tracked;
     final bool isWeakHighRise = summary.isWeakHighRise(
       reader.sourceSize.height,
     );
@@ -109,6 +122,48 @@ abstract final class BallFlightModelStage {
           source.toScreenPoint(point.frame, point.x, point.y),
       ],
       summary: summary,
+    );
+  }
+
+  /// 연쇄 추적 > 놓친 끝 정리 > 요약
+  static Future<_TrackedChain> _trackChain(
+    BallFlightFrameSource source, {
+    required BallFlightTrackerSettings settings,
+    required double restX,
+    required double restY,
+    required int departureFrame,
+    required int impactFrame,
+  }) async {
+    final List<FlightChainPoint> trackedChain = await BallFlightTracker.track(
+      source,
+      restX: restX,
+      restY: restY,
+      impactFrame: impactFrame,
+      lastFrame: departureFrame + BallModelSettings.flightHorizonFrames,
+      settings: settings,
+      continueThroughFrame:
+          departureFrame + BallModelSettings.flightContinuationHorizonFrames,
+    );
+    // 원본 추적기는 동결 이식이라 그대로 두고, 공을 놓친 뒤 끌려간 끝만 여기서 버림 (#226)
+    // 이어 간 하강은 놓친 끝도 버림 (#233)
+    final List<FlightChainPoint> chain = FlightContinuationTailTrimmer.trim(
+      FlightChainTailTrimmer.trim(trackedChain),
+      fromFrame: departureFrame + BallModelSettings.flightHorizonFrames,
+      framePixelOf: (FlightChainPoint point) =>
+          source.toFramePixel(point.frame, point.x, point.y),
+    );
+    if (chain.length < trackedChain.length) {
+      AppLogger.info(
+        autoTrackAnalyzeLogTag,
+        'flight chain : departure=$departureFrame'
+        ' tail trimmed ${trackedChain.length} -> ${chain.length}'
+        ' (unreachable from recent velocity or lost after continuation)',
+      );
+    }
+    return (
+      source: source,
+      chain: chain,
+      summary: _summarize(source, chain, departureFrame),
     );
   }
 

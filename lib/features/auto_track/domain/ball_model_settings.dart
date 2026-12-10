@@ -60,6 +60,8 @@ abstract final class BallModelSettings {
   // 판정·후보 필터(연쇄 요약)는 원본 75프레임 안 점만 씀
   static const int flightContinuationHorizonFrames = 180;
   static const int flightPreFrames = 3;
+  // 다시 잇기에서 이탈보다 앞서 씨앗을 찾기 시작하는 프레임 수 (이탈을 늦게 잡으면 첫 비행 점이 빠짐)
+  static const int rescueImpactLeadFrames = 2;
   static const int flightReferenceOffset = -2;
   // 비행 영역: 정지 공 기준 가로·세로 범위 (원본 px)
   static const double flightRegionLeft = -900;

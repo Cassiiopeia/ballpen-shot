@@ -30,6 +30,7 @@ class BallFlightTrackerSettings {
     this.gateMinimumRadiusPixels = 18.0,
     this.gateSpeedShare = 0.35,
     this.coneDegrees = 25.0,
+    this.isGateByTravel = false,
     this.coneMinimumStepPixels = 10.0,
     this.minimumStepPerFrame = 0.5,
     this.fitPointCount = 6,
@@ -68,6 +69,8 @@ class BallFlightTrackerSettings {
   // 허용 반경 = max(최소 반경, 비율 x 예측 이동) (px)
   final double gateMinimumRadiusPixels;
   final double gateSpeedShare;
+  // 감쇠 등속 예측의 허용 반경 기준: false 면 감쇠된 속도 x 프레임 차, true 면 기준 점에서 예측까지 거리 (놓친 만큼 넓어짐)
+  final bool isGateByTravel;
   // 예측 방향 원뿔 ±도 (예측 이동 >= coneMinimumStepPixels 일 때만)
   final double coneDegrees;
   final double coneMinimumStepPixels;
@@ -92,6 +95,16 @@ class BallFlightTrackerSettings {
     predictor: FlightPredictorKind.quadraticAndDamped,
     isStallByFrames: true,
     stallLookback: 12,
+  );
+
+  // 끊긴 연쇄 다시 잇기: m5Frozen + 허용 반경을 이동 거리 기준으로. 멀어지며 급히 느려지는 공(생크)이 몇 프레임 안 보인 뒤에도 이어지게 (#430)
+  static const BallFlightTrackerSettings gapRescue = BallFlightTrackerSettings(
+    seedThreshold: 0.15,
+    maximumMissFrames: 8,
+    predictor: FlightPredictorKind.quadraticAndDamped,
+    isStallByFrames: true,
+    stallLookback: 12,
+    isGateByTravel: true,
   );
 
   // m12: s12f (정지 차단 12프레임 기준) + 감쇠 등속 가설, tau 0.1, max_miss 8
