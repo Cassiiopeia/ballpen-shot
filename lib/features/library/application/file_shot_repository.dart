@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_judgemen
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_thumbnail_writer.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
@@ -24,7 +25,7 @@ class FileShotRepository implements ShotRepository {
     ShotVideoInfoReader? videoInfoReader,
     DateTime Function() readNow = DateTime.now,
   }) : _resolveDocumentsDirectory = resolveDocumentsDirectory,
-       _thumbnailExtractor = thumbnailExtractor,
+       _thumbnailWriter = ShotThumbnailWriter(thumbnailExtractor),
        _videoInfoReader = videoInfoReader,
        _readNow = readNow;
 
@@ -42,7 +43,7 @@ class FileShotRepository implements ShotRepository {
   static const int _shotIdRandomRange = 0x10000;
 
   final Future<Directory> Function() _resolveDocumentsDirectory;
-  final ShotThumbnailExtractor _thumbnailExtractor;
+  final ShotThumbnailWriter _thumbnailWriter;
   // null: 영상 정보를 읽지 않음 (정보 보기를 처음 열 때 채움)
   final ShotVideoInfoReader? _videoInfoReader;
   final DateTime Function() _readNow;
@@ -71,14 +72,13 @@ class FileShotRepository implements ShotRepository {
       final String shotId = _createShotId(now);
       final String videoRelativePath =
           '$shotsDirectoryName/$shotId.${_readVideoFileExtension(sourceVideoPath)}';
-      final String thumbnailRelativePath =
-          '$shotsDirectoryName/$shotId.$thumbnailFileExtension';
+      final String thumbnailRelativePath = _thumbnailRelativePath(shotId);
 
       // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
       await File(sourceVideoPath).copy(_toAbsolutePath(videoRelativePath));
-      final bool hasThumbnail = await _extractThumbnail(
-        _toAbsolutePath(videoRelativePath),
-        _toAbsolutePath(thumbnailRelativePath),
+      final bool hasThumbnail = await _thumbnailWriter.write(
+        videoPath: _toAbsolutePath(videoRelativePath),
+        thumbnailPath: _toAbsolutePath(thumbnailRelativePath),
       );
       final ShotVideoInfo? videoInfo = await _readVideoInfoOrNull(
         _toAbsolutePath(videoRelativePath),
@@ -178,7 +178,7 @@ class FileShotRepository implements ShotRepository {
     return operationResult;
   }
 
-  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 빈 미리보기 보충
   Future<void> _ensureLoaded() async {
     if (_indexFile != null) return;
     final Directory documentsDirectory = await _resolveDocumentsDirectory();
@@ -192,7 +192,27 @@ class FileShotRepository implements ShotRepository {
     _index = await indexFile.read();
     _storageRootPath = documentsDirectory.path;
     _indexFile = indexFile;
+    final ShotLibraryIndex filledIndex = await _thumbnailWriter.fillMissing(
+      _index,
+      toThumbnailRelativePath: _thumbnailRelativePath,
+      toAbsolutePath: _toAbsolutePath,
+    );
+    if (identical(filledIndex, _index)) return;
+    // 기록 실패 허용 (보관함은 열리고 다음 실행에 다시 보충)
+    try {
+      await _replaceIndex(filledIndex);
+    } on FileSystemException catch (error) {
+      AppLogger.warning(
+        'shot library thumbnail',
+        'index write failed',
+        error: error.message,
+      );
+    }
   }
+
+  // 미리보기: shots/{id}.jpg
+  String _thumbnailRelativePath(String shotId) =>
+      '$shotsDirectoryName/$shotId.$thumbnailFileExtension';
 
   /// 색인 파일 교체 성공 후에만 메모리 색인 갱신
   Future<ShotLibraryIndex> _replaceIndex(ShotLibraryIndex nextIndex) async {
@@ -204,23 +224,6 @@ class FileShotRepository implements ShotRepository {
     final Shot? shot = _index.findShot(shotId);
     if (shot == null) throw StateError('shot not found : $shotId');
     return shot;
-  }
-
-  Future<bool> _extractThumbnail(String videoPath, String thumbnailPath) async {
-    try {
-      final bool isExtracted = await _thumbnailExtractor.extractThumbnail(
-        videoPath: videoPath,
-        thumbnailPath: thumbnailPath,
-      );
-      return isExtracted && await File(thumbnailPath).exists();
-    } catch (error) {
-      AppLogger.warning(
-        'shot library thumbnail',
-        'extract failed : reason=${FailureReasonClassifier.classify(error).name}',
-        error: error,
-      );
-      return false;
-    }
   }
 
   Future<ShotVideoInfo?> _readVideoInfoOrNull(String videoPath) async {
