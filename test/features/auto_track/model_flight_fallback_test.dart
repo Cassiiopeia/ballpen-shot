@@ -17,12 +17,14 @@ ImpactCandidate _candidate(
   double timeSeconds, {
   bool isFootRegionVerified = true,
   List<TimedScreenPoint> trackPoints = const <TimedScreenPoint>[],
+  bool isModelFlightDiscarded = false,
 }) => ImpactCandidate(
   timeSeconds: timeSeconds,
   confidence: 0.9,
   kind: ImpactCandidateKind.ballLaunch,
   trackPoints: trackPoints,
   isFootRegionVerified: isFootRegionVerified,
+  isModelFlightDiscarded: isModelFlightDiscarded,
 );
 
 /// 모델 후보 > 대체 결과 (규칙 분석 호출 횟수 함께)
@@ -68,6 +70,14 @@ void main() {
       ], <ImpactCandidate>[]);
       expect(result.ruleCallCount, 0);
       expect(result.filled[1].trackPoints, isEmpty);
+    },
+    '모델 연쇄를 버린 타구는 규칙 점으로 대체 안 함 (#430)': () async {
+      final result = await _fill(
+        <ImpactCandidate>[_candidate(6.30, isModelFlightDiscarded: true)],
+        <ImpactCandidate>[_candidate(6.30, trackPoints: _ruleLaunchPoints)],
+      );
+      expect(result.ruleCallCount, 0);
+      expect(result.filled.single.trackPoints, isEmpty);
     },
     '모델 타구 0개면 발밑 영역 판정 타구를 그대로 씀 (먼 구도, #228)': () async {
       final ImpactCandidate footShot = _candidate(6.07);

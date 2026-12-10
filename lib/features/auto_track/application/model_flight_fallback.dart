@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 /// 근접 방송 화면처럼 공이 굵은 줄로 보이면 모델이 비행 공을 못 잡음 > 같은 임팩트의 규칙 후보 점을 씀
 /// 모델 타구 0개면 발밑 영역 판정 결과를 그대로 씀 (먼 구도처럼 공이 작아 모델이 정지 공을 못 보는 영상, #228)
 /// 대체할 타구가 없으면 규칙 분석을 돌리지 않음
+/// 약한 높은 연쇄를 버린 타구는 대체 대상 아님: 같은 구간 규칙 점도 클럽·몸을 잡음 (#430)
 abstract final class ModelFlightFallback {
   // 같은 임팩트로 보는 시각 차이 (프레임)
   static const int matchingFrameTolerance = 2;
@@ -39,7 +40,9 @@ abstract final class ModelFlightFallback {
   }
 
   static bool _isMissingFlightPoints(ImpactCandidate candidate) =>
-      candidate.isFootRegionVerified && candidate.trackPoints.isEmpty;
+      candidate.isFootRegionVerified &&
+      !candidate.isModelFlightDiscarded &&
+      candidate.trackPoints.isEmpty;
 
   /// 시각이 맞고 관측 점이 있는 규칙 후보 > 그 점으로 교체 (없으면 그대로, 결과 한 줄 기록)
   static ImpactCandidate _withMatchingRuleFlight(
