@@ -91,6 +91,9 @@ abstract final class BallModelShots {
       hasMeaningfulSoundCandidate: sound.hasMeaningfulSoundCandidate,
       clickScore: shot.signals.soundScore,
       isFootRegionVerified: isConfirmed,
+      isModelFlightDiscarded: shot.flight.summary.isWeakHighRise(
+        reader.sourceSize.height,
+      ),
     );
   }
 
