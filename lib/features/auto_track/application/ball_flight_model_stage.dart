@@ -77,24 +77,15 @@ abstract final class BallFlightModelStage {
           departureFrame: departureFrame,
           impactFrame: departureFrame - impactLeadFrames,
         );
-    _TrackedChain tracked = await trackWith(trackerSettings);
-    if (tracked.summary.isWeakHighRise(reader.sourceSize.height)) {
-      // 약한 연쇄만 다시 잇기 (이탈을 늦게 잡은 몫까지 앞에서부터) > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
-      final _TrackedChain rescued = await trackWith(
+    final _TrackedChain tracked = await _preferRescued(
+      await trackWith(trackerSettings),
+      () => trackWith(
         BallFlightTrackerSettings.gapRescue,
         impactLeadFrames: BallModelSettings.rescueImpactLeadFrames,
-      );
-      if (rescued.summary.pointCount >=
-          BallModelSettings.candidateMinimumFlightPoints) {
-        AppLogger.info(
-          autoTrackAnalyzeLogTag,
-          'flight chain : departure=$departureFrame'
-          ' gap rescued ${tracked.summary.pointCount}'
-          ' -> ${rescued.summary.pointCount} points',
-        );
-        tracked = rescued;
-      }
-    }
+      ),
+      departureFrame: departureFrame,
+      frameHeight: reader.sourceSize.height,
+    );
     final (
       :BallFlightFrameSource source,
       :List<FlightChainPoint> chain,
@@ -123,6 +114,28 @@ abstract final class BallFlightModelStage {
       ],
       summary: summary,
     );
+  }
+
+  /// 약한 연쇄만 다시 잇기 (이탈을 늦게 잡은 몫까지 앞에서부터) > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
+  static Future<_TrackedChain> _preferRescued(
+    _TrackedChain tracked,
+    Future<_TrackedChain> Function() rescue, {
+    required int departureFrame,
+    required int frameHeight,
+  }) async {
+    if (!tracked.summary.isWeakHighRise(frameHeight)) return tracked;
+    final _TrackedChain rescued = await rescue();
+    if (rescued.summary.pointCount <
+        BallModelSettings.candidateMinimumFlightPoints) {
+      return tracked;
+    }
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight chain : departure=$departureFrame'
+      ' gap rescued ${tracked.summary.pointCount}'
+      ' -> ${rescued.summary.pointCount} points',
+    );
+    return rescued;
   }
 
   /// 연쇄 추적 > 놓친 끝 정리 > 요약
