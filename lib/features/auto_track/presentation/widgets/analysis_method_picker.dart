@@ -145,13 +145,13 @@ class AnalysisMethodCard extends StatelessWidget {
             width: BsSizes.selectionMarkStrokeWidth,
           ),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            // 큰 글자·좁은 화면에서는 줄임표 대신 글자를 줄임
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
+        // 큰 글자·좁은 화면에서는 줄임표·넘침 대신 카드 안 글 전체를 줄임
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
                 toDisplayLabel(label),
                 maxLines: _labelMaxLines,
                 textAlign: TextAlign.center,
@@ -163,16 +163,15 @@ class AnalysisMethodCard extends StatelessWidget {
                       : BsColors.textSecondary,
                 ),
               ),
-            ),
-            Text(
-              estimateLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: BsTypography.caption.copyWith(
-                color: BsColors.textSecondary,
+              Text(
+                estimateLabel,
+                maxLines: 1,
+                style: BsTypography.caption.copyWith(
+                  color: BsColors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

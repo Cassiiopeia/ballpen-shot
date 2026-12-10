@@ -149,7 +149,7 @@ class EditorTimelineBar extends ConsumerWidget {
         const <Uint8List>[];
   }
 
-  /// 손잡이 끌기 > 스코어 표시 보이는 구간
+  /// 손잡이 끌기 > 스코어 표시 보이는 구간 > 옮기는 끝의 장면
   void _dragScorecardRange(WidgetRef ref, bool isStart, Duration time) {
     final ShotScorecard scorecard = ref.read(editorProvider).overlay.scorecard;
     EditorScorecardEditing.apply(
@@ -164,9 +164,10 @@ class EditorTimelineBar extends ConsumerWidget {
         isStartDragged: isStart,
       ),
     );
+    _revealRangeEdge(ref, isStart);
   }
 
-  /// 손을 떼면 옮긴 끝의 영상 장면으로
+  /// 옮기는 끝의 영상 장면으로 (표시가 다 나타난 시각)
   void _revealRangeEdge(WidgetRef ref, bool isStart) {
     final ShotScorecard scorecard = ref.read(editorProvider).overlay.scorecard;
     playback.seekTo(

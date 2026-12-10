@@ -2,8 +2,24 @@
 /// 속도가 연속이고 진행률이 시각에 따라 줄지 않음 (되감김 없음)
 class MonotoneProgressMap {
   /// times(초): 엄격히 증가, progresses: 비감소, 둘 다 2개 이상
-  MonotoneProgressMap(this._times, this._progresses)
-    : _slopes = _buildSlopes(_times, _progresses);
+  /// isLaunchStart: 첫 점이 타구 순간 (다음 점까지 비어 있으면 처음을 빠르게)
+  MonotoneProgressMap(
+    this._times,
+    this._progresses, {
+    bool isLaunchStart = false,
+  }) : _slopes = _buildSlopes(_times, _progresses) {
+    if (isLaunchStart && _times[1] - _times[0] >= _launchGapSeconds) {
+      _slopes[0] =
+          _launchSpeedGain *
+          (_progresses[1] - _progresses[0]) /
+          (_times[1] - _times[0]);
+    }
+  }
+
+  // 타구 뒤 첫 점까지 이 시간 이상 비면 빈 구간 (초)
+  static const double _launchGapSeconds = 0.15;
+  // 빈 구간의 출발 속도 (구간 평균의 배수, 단조를 지키는 상한 3 이하): 공은 맞은 직후가 가장 빠름
+  static const double _launchSpeedGain = 2.8;
 
   final List<double> _times;
   final List<double> _progresses;

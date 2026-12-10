@@ -36,7 +36,7 @@ class ColorOptionPanel extends ConsumerWidget {
                 BsSizes.gradientFieldMinWidth;
             final double swatchWidth = spareWidthWith(BsSizes.touchTarget) >= 0
                 ? BsSizes.touchTarget
-                : BsSizes.iconButton;
+                : BsSizes.narrowSwatchWidth;
             final double spareWidth = spareWidthWith(swatchWidth);
             if (spareWidth < 0) {
               return Column(

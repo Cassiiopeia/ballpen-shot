@@ -48,7 +48,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.screenEdge,
-        vertical: BsSpacing.md,
+        vertical: BsSpacing.sm,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -152,6 +152,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
       label: analyzeLabel,
       icon: Icons.auto_fix_high_rounded,
       isPrimary: true,
+      isCompact: true,
       onPressed: isAnalyzing
           ? null
           : analysisLink?.restartAnalysis ??

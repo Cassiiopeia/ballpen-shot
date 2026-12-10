@@ -8,11 +8,14 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 영상 위 프레임 번호 "48/300": 눌리지 않는 표시 (재생 줄에서 자리를 내줌, #407)
+/// 영상 위 재생 위치 "1.60 / 10.0초": 눌리지 않는 표시 (재생 줄에서 자리를 내줌, #407)
 class EditorFrameNumber extends StatelessWidget {
   const EditorFrameNumber({super.key, required this.playback});
 
   final EditorPlayback playback;
+
+  static double _toSeconds(Duration time) =>
+      time.inMicroseconds / Duration.microsecondsPerSecond;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +30,8 @@ class EditorFrameNumber extends StatelessWidget {
             vertical: BsSpacing.xs,
           ),
           child: Text(
-            '${playback.toFrameIndex(position)}/${playback.totalFrameCount}',
+            '${_toSeconds(position).toStringAsFixed(2)} / '
+            '${_toSeconds(playback.videoDuration).toStringAsFixed(1)}초',
             maxLines: 1,
             style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
           ),

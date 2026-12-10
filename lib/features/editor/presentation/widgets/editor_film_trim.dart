@@ -8,7 +8,7 @@ import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dar
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 
 /// 필름 줄의 자르기 연결: 남기는 구간(밖은 어둡게), 편집 중이면 양 끝 손잡이 구간과 끌기 동작
-/// 손잡이를 놓으면 옮긴 끝의 장면으로 이동하고 잘리는 타구를 알림
+/// 손잡이를 끄는 동안 옮기는 끝의 장면을 보여 주고, 놓으면 잘리는 타구를 알림
 class EditorFilmTrim {
   const EditorFilmTrim._({
     required this.isEditing,
@@ -46,21 +46,33 @@ class EditorFilmTrim {
       keptRange: trim == null ? null : trimmedProgress,
       editingRange: trimmedProgress,
       onDragStart: ref.read(editorProvider.notifier).recordUndoPoint,
-      onDragged: (bool isStart, double progress) => EditorTrimEditing.dragEdge(
-        ref,
-        isStart: isStart,
-        time: videoDuration * progress,
-        videoDuration: videoDuration,
-      ),
-      onDragEnd: (bool isStart) {
-        final ShotTrimRange? movedTrim = ref.read(editorProvider).trim;
-        playback.seekTo(
-          isStart
-              ? movedTrim?.start ?? Duration.zero
-              : movedTrim?.end ?? videoDuration,
+      onDragged: (bool isStart, double progress) {
+        EditorTrimEditing.dragEdge(
+          ref,
+          isStart: isStart,
+          time: videoDuration * progress,
+          videoDuration: videoDuration,
         );
+        _seekToEdge(ref, playback, isStart: isStart);
+      },
+      onDragEnd: (bool isStart) {
+        _seekToEdge(ref, playback, isStart: isStart);
         EditorTrimEditing.warnIfFlightsCut(ref);
       },
+    );
+  }
+
+  /// 옮기는 끝의 장면으로 (자르지 않은 상태면 영상 끝)
+  static void _seekToEdge(
+    WidgetRef ref,
+    EditorPlayback playback, {
+    required bool isStart,
+  }) {
+    final ShotTrimRange? trim = ref.read(editorProvider).trim;
+    playback.seekTo(
+      isStart
+          ? trim?.start ?? Duration.zero
+          : trim?.end ?? playback.videoDuration,
     );
   }
 }

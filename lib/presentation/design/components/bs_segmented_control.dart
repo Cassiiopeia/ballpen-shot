@@ -17,7 +17,7 @@ class BsSegmentOption<T> {
 }
 
 /// 옵션 선택 한 줄: 고를 수 있는 값을 모두 보여 주고 누르면 바로 선택
-/// 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 고른 바탕은 안쪽으로 들임
+/// 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 보이는 바탕과 고른 바탕은 안쪽으로 들임
 class BsSegmentedControl<T> extends StatelessWidget {
   const BsSegmentedControl({
     super.key,
@@ -35,28 +35,38 @@ class BsSegmentedControl<T> extends StatelessWidget {
     final int selectedIndex = options.indexWhere(
       (BsSegmentOption<T> option) => option.value == selectedValue,
     );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
-      decoration: BoxDecoration(
-        color: BsColors.raised,
-        borderRadius: BorderRadius.circular(BsRadius.pill),
-      ),
-      child: Stack(
-        children: <Widget>[
-          if (selectedIndex >= 0)
-            Positioned.fill(
-              top: BsSpacing.xs,
-              bottom: BsSpacing.xs,
-              child: _buildIndicator(context, selectedIndex),
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          top: BsSizes.segmentedTrackInset,
+          bottom: BsSizes.segmentedTrackInset,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: BsColors.raised,
+              borderRadius: BorderRadius.circular(BsRadius.pill),
             ),
-          Row(
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+          child: Stack(
             children: <Widget>[
-              for (final BsSegmentOption<T> option in options)
-                Expanded(child: _buildSegment(option)),
+              if (selectedIndex >= 0)
+                Positioned.fill(
+                  top: BsSizes.segmentedTrackInset + BsSpacing.xxs,
+                  bottom: BsSizes.segmentedTrackInset + BsSpacing.xxs,
+                  child: _buildIndicator(context, selectedIndex),
+                ),
+              Row(
+                children: <Widget>[
+                  for (final BsSegmentOption<T> option in options)
+                    Expanded(child: _buildSegment(option)),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
