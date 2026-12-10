@@ -10,10 +10,10 @@ abstract final class AutoTrackStatusLabels {
   // 화면에 보이는 단계 3개: 공 찾기 > 타격 순간 확인 > 궤적 그리기
   static const List<String> stepTitles = <String>[
     '공 찾는 중',
-    '타격 순간 확인',
+    '치는 순간 확인',
     '궤적 그리는 중',
   ];
-  static const List<String> stepShortLabels = <String>['공 찾기', '타격 순간', '궤적'];
+  static const List<String> stepShortLabels = <String>['공 찾기', '치는 순간', '궤적'];
   static const String waitingTitle = '분석 대기 중';
   // 편집 화면 작은 분석 표시 (접힌 알약): 대기, 실패
   static const String waitingPillLabel = '분석 대기';

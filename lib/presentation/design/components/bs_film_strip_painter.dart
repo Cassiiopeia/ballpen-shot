@@ -94,6 +94,19 @@ class BsFilmStripPainter extends CustomPainter {
         ..drawRect(
           Rect.fromLTRB(toX(end), 0, size.width, size.height),
           _scrimPaint,
+        )
+        ..drawRect(
+          Rect.fromLTRB(toX(start), 0, toX(end), _bandHeight / 2),
+          _rangePaint,
+        )
+        ..drawRect(
+          Rect.fromLTRB(
+            toX(start),
+            size.height - _bandHeight / 2,
+            toX(end),
+            size.height,
+          ),
+          _rangePaint,
         );
     }
     if (range case (final double start, final double end)) {

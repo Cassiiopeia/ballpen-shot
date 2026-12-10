@@ -21,7 +21,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_recorder
 /// 분석 중 초안 타구는 바로 올리고 첫 초안 시각으로 이동, 최종 결과가 손대지 않은 초안을 교체 (#314)
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 영상 위 타구 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
-/// 자동 분석이 끝났는데 궤적이 없으면 다음 할 일로 바로 (#313): 못 찾음·실패 > 타격 순간 고르기, 후보만 > 첫 후보 장면
+/// 자동 분석이 끝났는데 궤적이 없으면 다음 할 일로 바로 (#313): 못 찾음·실패 > 치는 순간 지정, 후보만 > 첫 후보 장면
 /// 고른 순간 결과: 찾음 > 바로 적용·선택 + 점 수 알림, 못 찾음 > 그 순간에서 점 이어 찍기
 class EditorAutoTrackLayer extends ConsumerStatefulWidget {
   const EditorAutoTrackLayer({super.key, required this.playback});

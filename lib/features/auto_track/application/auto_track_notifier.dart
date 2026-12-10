@@ -199,7 +199,7 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     );
   }
 
-  /// 분석 끝 알림 지우기 (타격 순간 고르기 안내가 같은 내용을 대신할 때)
+  /// 분석 끝 알림 지우기 (치는 순간 지정 안내가 같은 내용을 대신할 때)
   void clearNotice() {
     _noticeTimer?.cancel();
     if (state.notice != AutoTrackNotice.none) {

@@ -59,42 +59,29 @@ abstract final class BallFlightModelStage {
     Future<_TrackedChain> trackWith(
       BallFlightTrackerSettings settings, {
       int impactLeadFrames = 0,
-    }) =>
-        _trackChain(
-          BallFlightFrameSource(
-            reader: reader,
-            runtime: runtime,
-            frames: <int>[
-              for (int frame = first; frame <= last; frame++) frame,
-            ],
-            box: box,
-            referenceFrame:
-                departureFrame + BallModelSettings.flightReferenceOffset,
-          ),
-          settings: settings,
-          restX: referenceRest.x - box.left,
-          restY: referenceRest.y - box.top,
-          departureFrame: departureFrame,
-          impactFrame: departureFrame - impactLeadFrames,
-        );
-    _TrackedChain tracked = await trackWith(trackerSettings);
-    if (tracked.summary.isWeakHighRise(reader.sourceSize.height)) {
-      // 약한 연쇄만 다시 잇기 (이탈을 늦게 잡은 몫까지 앞에서부터) > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
-      final _TrackedChain rescued = await trackWith(
+    }) => _trackChain(
+      BallFlightFrameSource(
+        reader: reader,
+        runtime: runtime,
+        frames: <int>[for (int frame = first; frame <= last; frame++) frame],
+        box: box,
+        referenceFrame:
+            departureFrame + BallModelSettings.flightReferenceOffset,
+      ),
+      settings: settings,
+      restX: referenceRest.x - box.left,
+      restY: referenceRest.y - box.top,
+      departureFrame: departureFrame,
+      impactFrame: departureFrame - impactLeadFrames,
+    );
+    final _TrackedChain tracked = await _preferRescued(
+      await trackWith(trackerSettings),
+      () => trackWith(
         BallFlightTrackerSettings.gapRescue,
         impactLeadFrames: BallModelSettings.rescueImpactLeadFrames,
-      );
-      if (rescued.summary.pointCount >=
-          BallModelSettings.candidateMinimumFlightPoints) {
-        AppLogger.info(
-          autoTrackAnalyzeLogTag,
-          'flight chain : departure=$departureFrame'
-          ' gap rescued ${tracked.summary.pointCount}'
-          ' -> ${rescued.summary.pointCount} points',
-        );
-        tracked = rescued;
-      }
-    }
+      ),
+      departureFrame: departureFrame,
+    );
     final (
       :BallFlightFrameSource source,
       :List<FlightChainPoint> chain,
@@ -122,6 +109,47 @@ abstract final class BallFlightModelStage {
           source.toScreenPoint(point.frame, point.x, point.y),
       ],
       summary: summary,
+    );
+  }
+
+  /// 약한 연쇄만 다시 잇기 (이탈을 늦게 잡은 몫까지 앞에서부터) > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
+  static Future<_TrackedChain> _preferRescued(
+    _TrackedChain tracked,
+    Future<_TrackedChain> Function() rescue, {
+    required int departureFrame,
+  }) async {
+    if (!tracked.summary.isWeak) return tracked;
+    final _TrackedChain rescued = await rescue();
+    _logRescueAttempt(rescued, departureFrame);
+    if (rescued.summary.pointCount <
+        BallModelSettings.candidateMinimumFlightPoints) {
+      return tracked;
+    }
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight chain : departure=$departureFrame'
+      ' gap rescued ${tracked.summary.pointCount}'
+      ' -> ${rescued.summary.pointCount} points',
+    );
+    return rescued;
+  }
+
+  /// 다시 잇기 결과 (채택 못 해도 남김): 점마다 프레임:x,y/확률
+  static void _logRescueAttempt(_TrackedChain rescued, int departureFrame) {
+    final String points = rescued.chain
+        .map((FlightChainPoint point) {
+          final pixel = rescued.source.toFramePixel(
+            point.frame,
+            point.x,
+            point.y,
+          );
+          return '${point.frame}:${pixel.x.round()},${pixel.y.round()}'
+              '/${point.probability.toStringAsFixed(2)}';
+        })
+        .join(' ');
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight chain : departure=$departureFrame gap rescue tried [$points]',
     );
   }
 

@@ -38,12 +38,14 @@ class EditorFlightNavigator extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        BsIconButton(
-          icon: Icons.chevron_left_rounded,
-          semanticLabel: previousFlightLabel,
-          hasBackground: false,
-          onPressed: position > 0 ? () => moveTo(position - 1) : null,
-        ),
+        // 타구가 하나면 옮겨 갈 곳이 없어 화살표 숨김
+        if (flightIndices.length > 1)
+          BsIconButton(
+            icon: Icons.chevron_left_rounded,
+            semanticLabel: previousFlightLabel,
+            hasBackground: false,
+            onPressed: position > 0 ? () => moveTo(position - 1) : null,
+          ),
         Flexible(
           child: BsPillButton(
             label: position < 0
@@ -52,19 +54,23 @@ class EditorFlightNavigator extends ConsumerWidget {
             isCompact: true,
             // 좁은 화면·큰 글자에서도 타구 번호가 다 보이게
             isDense: true,
+            // 영상 위 알약 안에서 알약이 겹쳐 보이지 않게
+            hasBackground: false,
             shouldShrinkLabel: true,
             onPressed: () => _pickFromList(context, ref, editorState),
           ),
         ),
-        const SizedBox(width: BsSpacing.xs),
-        BsIconButton(
-          icon: Icons.chevron_right_rounded,
-          semanticLabel: nextFlightLabel,
-          hasBackground: false,
-          onPressed: position < flightIndices.length - 1
-              ? () => moveTo(position + 1)
-              : null,
-        ),
+        if (flightIndices.length > 1) ...<Widget>[
+          const SizedBox(width: BsSpacing.xs),
+          BsIconButton(
+            icon: Icons.chevron_right_rounded,
+            semanticLabel: nextFlightLabel,
+            hasBackground: false,
+            onPressed: position < flightIndices.length - 1
+                ? () => moveTo(position + 1)
+                : null,
+          ),
+        ],
       ],
     );
   }

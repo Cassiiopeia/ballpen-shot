@@ -27,9 +27,9 @@ abstract final class AnalysisMethodLabels {
       '떠난 자리에 공이 남아 있는지 보는 길이예요, 길수록 더 걸러요';
 
   static String toModeLabel(AnalysisAccuracyMode mode) => switch (mode) {
-    AnalysisAccuracyMode.quickest => '가장 빠르게',
-    AnalysisAccuracyMode.fast => '빠르게',
-    AnalysisAccuracyMode.best => '가장 정확하게',
+    AnalysisAccuracyMode.quickest => '초고속',
+    AnalysisAccuracyMode.fast => '빠름',
+    AnalysisAccuracyMode.best => '정확',
   };
 
   // 설정 화면 단계 설명 한 줄

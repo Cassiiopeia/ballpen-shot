@@ -13,17 +13,16 @@ import 'package:ballpen_shot/features/editor/application/editor_timeline_markers
 import 'package:ballpen_shot/features/editor/application/film_thumbnails.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/record_option_group_notifier.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_film_trim.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_playback_row.dart';
+import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_film_strip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 아래 판 타임라인 (모든 탭·타격 순간 고르기 공통): 넓은 필름 + 속도·선 보이기 한 줄 (타구 줄은 영상 위, #407)
+/// 아래 판 타임라인 (모든 탭·치는 순간 지정 공통): 폭 전체 필름 한 줄
 /// 필름 (#313): 썸네일, 가운데 고정선 + 시각, 타구 구간 띠·요점 점·후보 고리
 /// 기록 탭 스코어 묶음에서는 스코어 표시 보이는 구간 손잡이
-/// 타격 순간 고르기를 시작하면 재생 멈춤
+/// 치는 순간 지정를 시작하면 재생 멈춤
 class EditorTimelineBar extends ConsumerWidget {
   const EditorTimelineBar({super.key, required this.playback});
 
@@ -43,9 +42,9 @@ class EditorTimelineBar extends ConsumerWidget {
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
-      child: EditorPlaybackRow(
-        playback: playback,
-        filmStrip: _buildFilmStrip(ref, markers),
+      child: SizedBox(
+        height: BsSizes.scrubStripHeight,
+        child: _buildFilmStrip(ref, markers),
       ),
     );
   }
@@ -68,8 +67,10 @@ class EditorTimelineBar extends ConsumerWidget {
             : null,
       ),
     );
-    // 자르기 편집 중에는 손잡이가 자르기 구간, 아니면 스코어 표시 구간
-    final EditorFilmTrim filmTrim = EditorFilmTrim.watch(ref, playback);
+    // 자른 구간: 밖은 어둡게, 안은 노란 선
+    final ShotTrimRange? trim = ref.watch(
+      editorProvider.select((EditorState state) => state.trim),
+    );
     return ValueListenableBuilder<Duration>(
       valueListenable: playback.position,
       builder: (BuildContext context, Duration position, _) {
@@ -102,10 +103,13 @@ class EditorTimelineBar extends ConsumerWidget {
             editorNotifier.closeOptionSheet();
           },
           onChanged: playback.seekToProgress,
-          keptRange: filmTrim.keptRange,
-          range: filmTrim.isEditing
-              ? filmTrim.editingRange
-              : rangeScorecard == null
+          keptRange: trim == null
+              ? null
+              : (
+                  playback.toProgress(trim.start),
+                  playback.toProgress(trim.end),
+                ),
+          range: rangeScorecard == null
               ? null
               : (
                   playback.toProgress(
@@ -115,16 +119,10 @@ class EditorTimelineBar extends ConsumerWidget {
                     rangeScorecard.visibleUntil ?? videoDuration,
                   ),
                 ),
-          onRangeDragStart: filmTrim.isEditing
-              ? filmTrim.onDragStart
-              : editorNotifier.recordUndoPoint,
-          onRangeDragged: filmTrim.isEditing
-              ? filmTrim.onDragged
-              : (bool isStart, double progress) =>
-                    _dragScorecardRange(ref, isStart, videoDuration * progress),
-          onRangeDragEnd: filmTrim.isEditing
-              ? filmTrim.onDragEnd
-              : (bool isStart) => _revealRangeEdge(ref, isStart),
+          onRangeDragStart: editorNotifier.recordUndoPoint,
+          onRangeDragged: (bool isStart, double progress) =>
+              _dragScorecardRange(ref, isStart, videoDuration * progress),
+          onRangeDragEnd: (bool isStart) => _revealRangeEdge(ref, isStart),
         );
       },
     );

@@ -21,6 +21,7 @@ class BsPillButton extends StatelessWidget {
     this.isDense = false,
     this.isExpanded = false,
     this.isTextOnly = false,
+    this.hasBackground = true,
     this.shouldShrinkLabel = false,
   });
 
@@ -37,6 +38,8 @@ class BsPillButton extends StatelessWidget {
   final bool isExpanded;
   // 채움 없이 글자만 (isPrimary와 함께 쓰지 않음)
   final bool isTextOnly;
+  // false: 이미 바탕이 있는 판 위라 채움 없이 흰 글자
+  final bool hasBackground;
   // 폭이 모자라면 줄임표 대신 글자를 줄임 (누름 영역 크기는 그대로)
   final bool shouldShrinkLabel;
 
@@ -92,7 +95,8 @@ class BsPillButton extends StatelessWidget {
 
   Color _fillColor() {
     if (isPrimary) return BsColors.accent;
-    return isTextOnly ? BsColors.transparent : BsColors.raised;
+    final bool isFilled = hasBackground && !isTextOnly;
+    return isFilled ? BsColors.raised : BsColors.transparent;
   }
 
   Color _foregroundColor() {

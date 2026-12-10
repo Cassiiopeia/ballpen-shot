@@ -20,7 +20,7 @@ typedef SweepResult = ({
 });
 
 /// 최고 정확도 영상 전체 구간 (원본: m5_test_score.sweep_video + m5_events.video_events)
-/// 76프레임 구간(40 간격)마다 지면 보정 > 거친 탐색 + 크롭 히트맵 > 문턱 세트별 정지 공·사건 > 영상 전체 사건 합치기(±3) > 잔존 확인(가장 정확하게 20초, 직접 설정 2초 가능)
+/// 76프레임 구간(40 간격)마다 지면 보정 > 거친 탐색 + 크롭 히트맵 > 문턱 세트별 정지 공·사건 > 영상 전체 사건 합치기(±3) > 잔존 확인(정확 20초, 직접 설정 2초 가능)
 abstract final class AddressSweepStage {
   // 문턱 세트 2개 (τ_rest, τ_gone): 소리 모드, 소리 없는 모드
   static const List<(double, double)> _thresholdSets = <(double, double)>[

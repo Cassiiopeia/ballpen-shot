@@ -18,7 +18,6 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
-import 'package:ballpen_shot/features/editor/application/editor_trim_suggestion.dart';
 import 'package:ballpen_shot/features/editor/application/video_editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -291,12 +290,11 @@ class _EditorPageState extends ConsumerState<EditorPage>
       editorProvider.select((EditorState state) => state.playbackSpeed),
       (_, double playbackSpeed) => _playback.setPlaybackSpeed(playbackSpeed),
     );
-    // 자른 구간으로 재생·이동 한정 (자르기 편집 중에는 전체), 타구 앞뒤 자르기 제안
+    // 자른 구간으로 재생·이동 한정 (자르기 편집 중에는 전체)
     ref.listen(
       editorPlayableRangeProvider,
       (_, range) => _playback.usePlayableRange(range),
     );
-    ref.watch(editorTrimSuggestionProvider);
     // 분석 결과는 화면 밖 기록기가 먼저 저장 > 저장된 샷과 같으면 닫기 확인 없음
     final ShotContent? storedContent = _watchStoredContent();
     final bool hasUnstoredChanges = ref.watch(

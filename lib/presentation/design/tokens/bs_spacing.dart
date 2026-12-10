@@ -64,13 +64,14 @@ abstract final class BsSizes {
   static const double filmCellWidth = 24;
   static const double filmHeight = 30;
   static const double filmPlayheadWidth = 3;
+  // 자르기 필름 양 끝 손잡이 폭
+  static const double trimHandleWidth = 16;
   // 색상 탭: 견본 옆 그라데이션 칸 최소 폭 (모자라면 견본 아래 줄로)
   static const double gradientFieldMinWidth = 96;
   // 단계 조절 버튼 크기
   static const double stepButtonHeight = 36;
   static const double stepButtonWidth = 48;
   // 분석 방식 카드 높이 (이름 두 줄 + 예상 시간)
-  static const double analysisMethodCardHeight = 56;
   // 프리셋 큰 미리보기 카드
   static const double presetCardWidth = 96;
   static const double presetCardHeight = 48;

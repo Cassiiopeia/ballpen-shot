@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
@@ -232,12 +233,17 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
           isPointDragging: _isPointDragging,
           onEmptySpaceTapped: _tryUseEmptyVideoSpaceTap,
         ),
-        EditorVideoOverlays(
-          playback: widget.playback,
-          videoAspectRatio: widget.videoAspectRatio,
-          canvasZoom: _canvasZoom,
-          isPointDragging: _isPointDragging,
-          onResetZoomPressed: () => _animateZoomTo(CanvasZoom.identity),
+        // 자르기 편집 중에는 영상만 (지우지 않고 숨김: 지우면 겹침이 보던 분석 상태가 버려짐)
+        Visibility(
+          visible: !ref.watch(editorTrimModeProvider).isEditing,
+          maintainState: true,
+          child: EditorVideoOverlays(
+            playback: widget.playback,
+            videoAspectRatio: widget.videoAspectRatio,
+            canvasZoom: _canvasZoom,
+            isPointDragging: _isPointDragging,
+            onResetZoomPressed: () => _animateZoomTo(CanvasZoom.identity),
+          ),
         ),
       ],
     );

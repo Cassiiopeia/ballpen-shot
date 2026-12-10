@@ -20,8 +20,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 타격 순간 고르기 타구 줄 4가지 (#313)
-/// 궤적 없음(분석 가능): (못 찾았으면 안내) > 점 찍기 > 타격 순간 고르기 / 고르기: 안내 > 취소, 여기서 분석
+/// 치는 순간 지정 타구 줄 4가지 (#313)
+/// 궤적 없음(분석 가능): (못 찾았으면 안내) > 점 찍기 > 치는 순간 지정 / 고르기: 안내 > 취소, 여기서 분석
 /// 고른 순간 분석 중: 진행 고리 > 단계 · 진행률 > 취소 / 점 이어 찍기: 안내 · 점 수 > 점 찍기 끝
 class EditorImpactPickRow extends ConsumerWidget {
   const EditorImpactPickRow({
@@ -74,7 +74,7 @@ class EditorImpactPickRow extends ConsumerWidget {
     };
   }
 
-  /// (지난 분석이 못 찾았으면 안내) > 점 찍기 > 타격 순간 고르기(주 버튼), 재생 중에는 재생 안내만
+  /// (지난 분석이 못 찾았으면 안내) > 점 찍기 > 치는 순간 지정(주 버튼), 재생 중에는 재생 안내만
   Widget _buildNoTrajectoryRow(
     WidgetRef ref,
     AutoTrackNotifier autoTrackNotifier,

@@ -5,21 +5,18 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_indicator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_frame_number.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_transport_controls.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trim_controls.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_visibility_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 영상 위 겹침 (#414): 영상 위쪽 가장자리 안에 타구·상황 줄(가운데) > 프레임 번호(왼쪽)·원래 크기(오른쪽) > 후보 알림, 영상 아래 가운데에 알림·재생 조작
-/// 영상이 비율대로 놓인 사각형 안에만 그려 검은 여백에 흩어지지 않음, 점을 끄는 동안에는 모두 숨김 (#362)
+/// 영상 위 겹침 (#414): 영상 위쪽 가장자리 안에 타구·상황 줄(가운데) > 원래 크기(오른쪽) > 후보 알림, 영상 아래쪽에 알림
+/// 영상이 비율대로 놓인 사각형 안에만 그려 검은 여백에 흩어지지 않음, 점을 끄는 동안에는 모두 숨김 (#362), 자르기 편집 중에는 화면에서 뺌
 class EditorVideoOverlays extends StatelessWidget {
   const EditorVideoOverlays({
     super.key,
@@ -37,9 +34,7 @@ class EditorVideoOverlays extends StatelessWidget {
   final VoidCallback onResetZoomPressed;
 
   static const String resetZoomLabel = '원래 크기';
-  // 재생 조작 알약 높이 (버튼 터치 영역)
-  static const double _transportControlsHeight = BsSizes.touchTarget;
-  // 영상 모서리 겹침(프레임 번호·원래 크기·재생 조작)이 영상 가장자리에서 안쪽으로 떨어진 거리 (#427)
+  // 영상 모서리 겹침(원래 크기)이 영상 가장자리에서 안쪽으로 떨어진 거리 (#427)
   static const double _videoCornerInset = BsSpacing.sm;
   static const double _belowContextRowInset =
       BsSizes.editorVideoContextStripHeight + BsSpacing.xs;
@@ -90,14 +85,22 @@ class EditorVideoOverlays extends StatelessWidget {
             child: _buildCornerOverlays(),
           ),
         ),
-        // 알림은 문구가 길어 영상 폭에 가두지 않고, 재생 조작 알약 위에 쌓음
+        // 알림은 문구가 길어 영상 폭에 가두지 않고 영상 아래쪽에 쌓음
         Positioned(
           left: 0,
           right: 0,
-          bottom: videoBottomInset + _transportControlsHeight + BsSpacing.xs,
+          bottom: videoBottomInset,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
+              // 선 보이기 버튼: 알림이 뜨면 그 위로 밀림
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: EdgeInsets.only(right: BsSpacing.xs),
+                  child: EditorTrajectoryVisibilityButton(),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: BsSpacing.screenEdge,
@@ -105,14 +108,12 @@ class EditorVideoOverlays extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    EditorTrimToolRow(playback: playback),
                     const EditorNoticeToast(),
                     EditorAutoTrackLayer(playback: playback),
                   ],
                 ),
               ),
-              // 분석 진행·처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
-              const EditorAnalysisIndicator(),
+              // 처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
               EditorGuideCard(playback: playback),
             ],
           ),
@@ -128,45 +129,23 @@ class EditorVideoOverlays extends StatelessWidget {
     );
   }
 
+  /// 타구·상황 줄 아래 한 줄: 원래 크기(오른쪽) > 후보 알림(가운데)
   Widget _buildCornerOverlays() {
-    return Stack(
-      children: <Widget>[
-        // 타구·상황 줄 아래 한 줄: 프레임 번호 왼쪽, 원래 크기 오른쪽 > 후보 알림 가운데
-        Padding(
-          padding: const EdgeInsets.only(top: _belowContextRowInset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              SizedBox(
-                height: BsSizes.touchTarget,
-                child: Stack(
-                  children: <Widget>[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: EditorFrameNumber(playback: playback),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          EditorTrimToggleButton(playback: playback),
-                          _buildResetZoomButton(),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Center(child: EditorStatusBadge(playback: playback)),
-            ],
+    return Padding(
+      padding: const EdgeInsets.only(top: _belowContextRowInset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            height: BsSizes.touchTarget,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _buildResetZoomButton(),
+            ),
           ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: EditorTransportControls(playback: playback),
-        ),
-      ],
+          Center(child: EditorStatusBadge(playback: playback)),
+        ],
+      ),
     );
   }
 
