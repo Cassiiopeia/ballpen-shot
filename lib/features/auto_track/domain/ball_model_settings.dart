@@ -73,6 +73,9 @@ abstract final class BallModelSettings {
   static const int candidateMinimumFlightPoints = 8;
   static const double candidateMinimumRisePixels = 40;
   static const double candidateMinimumMeanPeak = 0.4;
+  // 약한 연쇄(점 수·봉우리 평균이 후보 필터 미달)를 선으로 그리는 위로 거리 상한 (프레임 높이 비율)
+  // 낮은 땅볼은 0.1 이하, 골프채·몸·하늘 오검출은 0.15 이상 (#430)
+  static const double weakFlightMaximumRiseRatio = 0.12;
 
   // 변화 감지 게이트 (#166): 켬 여부, 바뀐 값으로 보는 입력 차 (0..1), 같은 장면으로 보는 바뀐 값 수 상한
   // 대상 = 최고 정확도 영상 전체 구간·빠르게 잔존 확인의 거친 탐색·크롭 추론, 타구음 후보 창 [-1.5s, +1.0s] 안 프레임은 항상 추론

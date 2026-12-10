@@ -37,7 +37,7 @@ Map<String, Object?> _describeShot(
     'tailStartMs': flight.extrapolatedTail == null
         ? null
         : flight.extrapolatedTail!.start.inMicroseconds / 1000,
-    'isLandingReached': flight.isExtrapolatedLandingReached,
+    'isLandingReached': flight.extrapolatedTail?.isLandingReached,
     'curveEndMs': flight.curve.endTime.inMicroseconds / 1000,
     // 점 (시각 ms, 정규화 x, y): 진단용
     'points': <List<double>>[
