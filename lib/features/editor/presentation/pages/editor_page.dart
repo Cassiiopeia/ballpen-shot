@@ -49,6 +49,8 @@ class EditorPage extends ConsumerStatefulWidget {
 class _EditorPageState extends ConsumerState<EditorPage>
     with SingleTickerProviderStateMixin {
   static const String _closeConfirmTitle = '편집을 닫을까요?';
+  // 첫 장면을 그리기 위한 탐색 위치 (약 1프레임)
+  static const int _firstFrameSeekMicroseconds = 33000;
   static const String _closeConfirmMessage = '저장하지 않은 변경은 사라져요';
   static const String _discardAndCloseLabel = '저장 안 하고 닫기';
   static const String _keepEditingLabel = '계속 편집';
@@ -99,11 +101,16 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
   }
 
-  /// 저장된 타구가 있으면 첫 타구의 완성 선 장면에서 시작 (0:00 은 선이 안 보임)
+  /// 저장된 타구가 있으면 첫 타구의 완성 선 장면에서 시작 (0:00 은 선이 안 보임), 없으면 첫 장면
   void _showSavedLine() {
     if (!mounted) return;
     final List<BallFlight> flights = ref.read(editorProvider).flights;
-    if (flights.isNotEmpty) _playback.showCompleteLine(flights.first);
+    if (flights.isNotEmpty) {
+      _playback.showCompleteLine(flights.first);
+    } else {
+      // 재생 전에는 영상이 검게 남는 기기가 있어 첫 장면 탐색
+      _playback.seekTo(Duration(microseconds: _firstFrameSeekMicroseconds));
+    }
   }
 
   /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
@@ -234,11 +241,37 @@ class _EditorPageState extends ConsumerState<EditorPage>
     );
   }
 
+  ShotContent? _readStoredContent() {
+    final String? shotId = ref.read(editorSessionProvider).shotId;
+    if (shotId == null) return null;
+    return ref.read(shotLibraryProvider).value?.findShot(shotId)?.content;
+  }
+
+  ShotContent? _watchStoredContent() {
+    final String? shotId = ref.watch(
+      editorSessionProvider.select((EditorSession session) => session.shotId),
+    );
+    if (shotId == null) return null;
+    return ref.watch(
+      shotLibraryProvider.select(
+        (library) => library.value?.findShot(shotId)?.content,
+      ),
+    );
+  }
+
+  /// 편집 시작 뒤 바뀌었고, 보관함에 저장된 샷 내용과도 다른지
+  static bool _hasUnstoredChanges(EditorState state, ShotContent? stored) =>
+      state.hasUnsavedChanges &&
+      !(stored != null && state.currentContent.hasSameEditAs(stored));
+
   /// 닫기: 저장 안 한 변경이 있으면 확인 후 닫음
   Future<void> _onClosePressed() async {
     if (_isSavingShot) return;
-    final bool hasUnsavedChanges = ref.read(editorProvider).hasUnsavedChanges;
-    if (hasUnsavedChanges) {
+    final bool hasUnstoredChanges = _hasUnstoredChanges(
+      ref.read(editorProvider),
+      _readStoredContent(),
+    );
+    if (hasUnstoredChanges) {
       final bool isCloseConfirmed = await showBsConfirmDialog(
         context: context,
         title: _closeConfirmTitle,
@@ -264,8 +297,12 @@ class _EditorPageState extends ConsumerState<EditorPage>
       (_, range) => _playback.usePlayableRange(range),
     );
     ref.watch(editorTrimSuggestionProvider);
-    final bool hasUnsavedChanges = ref.watch(
-      editorProvider.select((EditorState state) => state.hasUnsavedChanges),
+    // 분석 결과는 화면 밖 기록기가 먼저 저장 > 저장된 샷과 같으면 닫기 확인 없음
+    final ShotContent? storedContent = _watchStoredContent();
+    final bool hasUnstoredChanges = ref.watch(
+      editorProvider.select(
+        (EditorState state) => _hasUnstoredChanges(state, storedContent),
+      ),
     );
     final bool isShotLibrarySupported = ref.watch(
       isShotLibrarySupportedProvider,
@@ -279,7 +316,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
         ) &&
         !kIsWeb;
     return PopScope(
-      canPop: !hasUnsavedChanges && !_isSavingShot,
+      canPop: !hasUnstoredChanges && !_isSavingShot,
       onPopInvokedWithResult: (bool didPop, _) {
         if (!didPop) _onClosePressed();
       },
