@@ -56,7 +56,10 @@ abstract final class BallFlightModelStage {
     );
     final PixelRegion? box = _flightBox(reader, referenceRest);
     if (first < 0 || box == null) return noFlight;
-    Future<_TrackedChain> trackWith(BallFlightTrackerSettings settings) =>
+    Future<_TrackedChain> trackWith(
+      BallFlightTrackerSettings settings, {
+      int impactLeadFrames = 0,
+    }) =>
         _trackChain(
           BallFlightFrameSource(
             reader: reader,
@@ -72,12 +75,14 @@ abstract final class BallFlightModelStage {
           restX: referenceRest.x - box.left,
           restY: referenceRest.y - box.top,
           departureFrame: departureFrame,
+          impactFrame: departureFrame - impactLeadFrames,
         );
     _TrackedChain tracked = await trackWith(trackerSettings);
     if (tracked.summary.isWeakHighRise(reader.sourceSize.height)) {
-      // 약한 연쇄만 다시 잇기 > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
+      // 약한 연쇄만 다시 잇기 (이탈을 늦게 잡은 몫까지 앞에서부터) > 후보 기준 점 수를 채울 때만 채택 (강한 연쇄 결과는 그대로)
       final _TrackedChain rescued = await trackWith(
         BallFlightTrackerSettings.gapRescue,
+        impactLeadFrames: BallModelSettings.rescueImpactLeadFrames,
       );
       if (rescued.summary.pointCount >=
           BallModelSettings.candidateMinimumFlightPoints) {
@@ -127,12 +132,13 @@ abstract final class BallFlightModelStage {
     required double restX,
     required double restY,
     required int departureFrame,
+    required int impactFrame,
   }) async {
     final List<FlightChainPoint> trackedChain = await BallFlightTracker.track(
       source,
       restX: restX,
       restY: restY,
-      impactFrame: departureFrame,
+      impactFrame: impactFrame,
       lastFrame: departureFrame + BallModelSettings.flightHorizonFrames,
       settings: settings,
       continueThroughFrame:
