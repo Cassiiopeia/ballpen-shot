@@ -154,7 +154,7 @@ env:
   # This value does not affect TestFlight 'What to Test' (for internal testers) — that always uses CHANGELOG.
   # Giving a value to the manual run input whats_new_override makes that text win for that run only.
   # Android (PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml) has a setting with the same name. Change both together.
-  STORE_WHATS_NEW_OVERRIDE: ""
+  STORE_WHATS_NEW_OVERRIDE: "Improved features and fixed bugs."
 
 jobs:
   prepare-build:

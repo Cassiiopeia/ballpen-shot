@@ -123,7 +123,7 @@ env:
   # So this value applies to every track (internal, closed, open, production).
   # Giving a value to the manual run input whats_new_override makes that text win for that run only.
   # iOS (PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml) has a setting with the same name. Change both together.
-  STORE_WHATS_NEW_OVERRIDE: ""
+  STORE_WHATS_NEW_OVERRIDE: "Improved features and fixed bugs."
   # Track promotion switches — independent of DEPLOY_MODE (#618).
   # Since 2023-11-13, closed testing is the condition for personal accounts to get production access,
   # so running only internal testing never meets that condition.

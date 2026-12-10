@@ -34,7 +34,8 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 
 - 작업 브랜치 > main. 개발 브랜치는 따로 없다
 - 배포는 main > deploy PR (`/pro-changelog-deploy`). `deploy` 브랜치에는 직접 커밋하지 않는다
-- 배포는 사용자가 요청할 때만 한다. 앱 배포는 개별 확인을 받는다
+- 배포는 사용자가 요청할 때만 한다. 배포 한 번이 iOS App Store 심사 제출·자동 출시까지 간다 (`.github/config/store-deploy.json`)
+- 스토어 "새로운 기능" 문구는 고정: iOS·Android 워크플로의 `STORE_WHATS_NEW_OVERRIDE` (두 곳을 같이 바꿈)
 
 ## git 안전 규칙
 
