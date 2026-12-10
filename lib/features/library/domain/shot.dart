@@ -148,6 +148,7 @@ class Shot {
   );
 
   Shot copyWith({
+    String? thumbnailRelativePath,
     ShotVideoInfo? videoInfo,
     ShotContent? content,
     bool? isFavorite,
@@ -158,7 +159,8 @@ class Shot {
     return Shot(
       id: id,
       videoRelativePath: videoRelativePath,
-      thumbnailRelativePath: thumbnailRelativePath,
+      thumbnailRelativePath:
+          thumbnailRelativePath ?? this.thumbnailRelativePath,
       videoAspectRatio: videoAspectRatio,
       videoInfo: videoInfo ?? this.videoInfo,
       content: content ?? this.content,

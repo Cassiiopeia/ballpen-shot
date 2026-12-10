@@ -1,4 +1,5 @@
 import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail.dart';
+import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail_platform_interface.dart';
 
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 
@@ -11,6 +12,8 @@ class NativeShotThumbnailExtractor implements ShotThumbnailExtractor {
   // JPEG 품질 (0..100)
   static const int thumbnailQuality = 80;
   static const String _thumbnailFormat = 'jpeg';
+  // 추출 시각 (밀리초): 아이폰 영상은 첫 프레임이 0초보다 늦어 0초 추출 실패
+  static const int thumbnailTimeMilliseconds = 100;
 
   @override
   Future<bool> extractThumbnail({
@@ -24,6 +27,10 @@ class NativeShotThumbnailExtractor implements ShotThumbnailExtractor {
       height: maximumThumbnailPixels,
       format: _thumbnailFormat,
       quality: thumbnailQuality,
+      at: FcVideoThumbnailTime(
+        thumbnailTimeMilliseconds,
+        FcVideoThumbnailTimeUnit.milliseconds,
+      ),
     );
   }
 }
