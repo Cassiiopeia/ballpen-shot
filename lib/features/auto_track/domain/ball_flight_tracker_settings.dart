@@ -105,7 +105,11 @@ class BallFlightTrackerSettings {
     isStallByFrames: true,
     stallLookback: 12,
     isGateByTravel: true,
+    extendShare: _rescueExtendShare,
   );
+
+  // 다시 잇기 연장 문턱 배수 (0.15 > 0.2): 가려진 구간의 흐린 가짜 점(0.16)을 물고 끊기지 않게 (아이폰 디코딩에서 확인)
+  static const double _rescueExtendShare = 4 / 3;
 
   // m12: s12f (정지 차단 12프레임 기준) + 감쇠 등속 가설, tau 0.1, max_miss 8
   static const BallFlightTrackerSettings m12 = BallFlightTrackerSettings(
