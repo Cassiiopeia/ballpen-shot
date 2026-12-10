@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/features/auto_track/domain/flight_chain_summary.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_sharp_turn_check.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -52,6 +53,19 @@ void main() {
     ];
     expect(FlightSharpTurnCheck.isClubHeadArc(chain), isFalse);
     expect(FlightSharpTurnCheck.countPointsBeforeSharpTurn(chain), 10);
+  });
+
+  test('약한 연쇄는 높이 솟을 때만 버림, 낮은 땅볼과 강한 연쇄는 유지 (#430)', () {
+    // 실측: 골프채를 이은 연쇄(232), 낮은 땅볼(153731), 정상 티샷 (프레임 높이 px)
+    FlightChainSummary summary(int points, double rise, double peak) =>
+        FlightChainSummary(
+          pointCount: points,
+          risePixels: rise,
+          meanPeak: peak,
+        );
+    expect(summary(6, 1068, 0.26).isWeakHighRise(3840), isTrue);
+    expect(summary(7, 53, 0.26).isWeakHighRise(1920), isFalse);
+    expect(summary(48, 900, 0.62).isWeakHighRise(1920), isFalse);
   });
 
   test('급꺾임 없는 짧은 연쇄는 원호 아님, 전체 유지', () {
