@@ -73,9 +73,11 @@ on:
       deploy_mode:
         description: "Deploy mode (store_only = up to TestFlight / store_prepare = ready to submit in App Store Connect / store_submit = submit for review automatically)"
         required: false
-        default: "store_only"
+        # default: 설정 파일을 따름. 릴리스 워크플로는 입력 없이 실행하므로 여기 기본값이 설정 파일을 덮으면 안 됨
+        default: "default"
         type: choice
         options:
+          - default
           - store_only
           - store_prepare
           - store_submit
@@ -131,7 +133,7 @@ env:
   # ⚠️ push (automatic deploy) goes only as far as TestFlight (#816). Even if the value below is store_prepare/store_submit, push
   #    drops it to store_only. App Store review goes up via a manual run (deploy_mode) in Actions.
   #    To do it automatically on every push, set "ios": {"auto_submit_on_push": true} in .github/config/store-deploy.json.
-  DEPLOY_MODE: ${{ github.event.inputs.deploy_mode || vars.IOS_DEPLOY_MODE || 'store_only' }}
+  DEPLOY_MODE: ${{ (github.event.inputs.deploy_mode != 'default' && github.event.inputs.deploy_mode) || vars.IOS_DEPLOY_MODE || 'store_only' }}
 
   # ============================================
   # 📝 Release mode (#1125) — who releases after approval in store_submit
@@ -577,7 +579,7 @@ jobs:
       - name: Resolve store deploy config
         working-directory: ${{ github.workspace }}
         env:
-          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
+          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode != 'default' && github.event.inputs.deploy_mode || '' }}
         run: python3 .github/scripts/store_deploy_config.py resolve --platform ios
 
       # Record this run's release mode in the summary — so the run list alone shows what kind of release it was (#1125)
