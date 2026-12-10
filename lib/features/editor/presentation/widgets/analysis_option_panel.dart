@@ -37,7 +37,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
   static String formatLastOutcome(LastAnalysisOutcome outcome) =>
       switch (outcome.kind) {
         LastAnalysisOutcomeKind.notAnalyzed => '아직 자동 분석하지 않았어요',
-        LastAnalysisOutcomeKind.shotsFound => '지난 분석 · 타구 ${outcome.count}개 찾음',
+        LastAnalysisOutcomeKind.shotsFound => '지난 분석 · 타구 ${outcome.count}개',
         LastAnalysisOutcomeKind.possiblesOnly => '지난 분석 · 후보 ${outcome.count}개',
         LastAnalysisOutcomeKind.notFound => '지난 분석 · 공을 찾지 못했어요',
         LastAnalysisOutcomeKind.failed => '지난 분석 · 분석하지 못했어요',

@@ -22,7 +22,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 /// 편집 화면 분석 표시: 아래 판 안 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
 /// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
 /// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
-/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 아래에 진행 막대, 옵션 시트가 닫혀 있어도 보임
+/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 접힌 채 분석 중이면 아래에 진행 막대, 옵션 시트가 닫혀 있어도 보임
 /// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
@@ -109,7 +109,8 @@ class _EditorAnalysisIndicatorState
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               _buildPill(state),
-              if (state.status == AutoTrackStatus.analyzing)
+              // 펼치면 단계 줄이 진행을 보여 줘 접힌 상태에서만
+              if (state.status == AutoTrackStatus.analyzing && !_isExpanded)
                 _buildProgressBar(state.progress.fraction),
               if (_isExpanded)
                 Padding(
