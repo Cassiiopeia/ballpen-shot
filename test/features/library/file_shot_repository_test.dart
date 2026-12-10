@@ -121,6 +121,20 @@ void main() {
           isFalse,
         );
       },
+      '미리보기 없이 저장된 샷: 다시 열 때 보충 (#433)': () async {
+        await resetFixture();
+        thumbnailExtractor.behavior = _ExtractBehavior.returnsFalse;
+        await createRepository().createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        );
+        thumbnailExtractor.behavior = _ExtractBehavior.writesFile;
+        final Shot shot = (await createRepository().loadIndex()).shots.single;
+
+        expect(shot.thumbnailRelativePath, 'shots/${shot.id}.jpg');
+        expect(await resolveFile(shot.thumbnailRelativePath!).exists(), isTrue);
+      },
       '만들기: 영상 정보를 함께 기록, 읽기 실패면 정보 없이 저장 (#216)': () async {
         await resetFixture();
         const ShotVideoInfo videoInfo = ShotVideoInfo(
