@@ -80,7 +80,7 @@ SPEC CHECKSUMS:
   flutter_onnxruntime: b61893016b18194536ecdac1412db15e65127319
   gal: baecd024ebfd13c441269ca7404792a7152fde89
   onnxruntime-c: 0de4b158ad0c0b22c88e6041fd32b839f8892afb
-  onnxruntime-objc: a6fa1dce6e91aeafe94756bc50d883e75276a538
+  onnxruntime-objc: 2766cb9d177f846b158320a8a06edad54e34147b
   package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
   pointer_interceptor_ios: da06a662d5bfd329602b45b2ab41bc0fb5fdb0f0
   pro_video_editor: 71c273c0a82a72996526e2bfc5c2fbd2bb35aaaa
