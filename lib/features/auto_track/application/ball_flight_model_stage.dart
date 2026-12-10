@@ -120,6 +120,7 @@ abstract final class BallFlightModelStage {
   }) async {
     if (!tracked.summary.isWeak) return tracked;
     final _TrackedChain rescued = await rescue();
+    _logRescueAttempt(rescued, departureFrame);
     if (rescued.summary.pointCount <
         BallModelSettings.candidateMinimumFlightPoints) {
       return tracked;
@@ -131,6 +132,25 @@ abstract final class BallFlightModelStage {
       ' -> ${rescued.summary.pointCount} points',
     );
     return rescued;
+  }
+
+  /// 다시 잇기 결과 (채택 못 해도 남김): 점마다 프레임:x,y/확률
+  static void _logRescueAttempt(_TrackedChain rescued, int departureFrame) {
+    final String points = rescued.chain
+        .map((FlightChainPoint point) {
+          final pixel = rescued.source.toFramePixel(
+            point.frame,
+            point.x,
+            point.y,
+          );
+          return '${point.frame}:${pixel.x.round()},${pixel.y.round()}'
+              '/${point.probability.toStringAsFixed(2)}';
+        })
+        .join(' ');
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight chain : departure=$departureFrame gap rescue tried [$points]',
+    );
   }
 
   /// 연쇄 추적 > 놓친 끝 정리 > 요약
