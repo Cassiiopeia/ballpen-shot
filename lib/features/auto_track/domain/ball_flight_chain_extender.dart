@@ -5,12 +5,13 @@ import 'ball_flight_tracker.dart';
 import 'ball_flight_tracker_settings.dart';
 import 'heatmap_plane.dart';
 
-/// 예측 가설 1개: 위치(px)와 순방향 시간 속도(px/프레임)
+/// 예측 가설 1개: 위치(px), 순방향 시간 속도(px/프레임), 감쇠 등속 가설 여부
 typedef _FlightPrediction = ({
   double x,
   double y,
   double velocityX,
   double velocityY,
+  bool isDamped,
 });
 
 /// 연쇄 한 프레임 연장: 예측 가설 > 예측 창 봉우리 > 허용 반경·최소 이동·정지 물체·방향 원뿔 > 점수 최소 봉우리
@@ -80,7 +81,10 @@ class BallFlightChainExtender {
           lengthOf(prediction.velocityX, prediction.velocityY) * gap;
       final double radius = math.max(
         settings.gateMinimumRadiusPixels,
-        settings.gateSpeedShare * expectedStep,
+        settings.gateSpeedShare *
+            (settings.isGateByTravel && prediction.isDamped
+                ? lengthOf(prediction.x - anchor.x, prediction.y - anchor.y)
+                : expectedStep),
       );
       final List<HeatmapPeak> peaks = await findThresholdedPeaks(
         source,
@@ -216,6 +220,7 @@ class BallFlightChainExtender {
       y: last.y + velocityY * travelFactor,
       velocityX: velocityX * decay * direction,
       velocityY: velocityY * decay * direction,
+      isDamped: true,
     );
   }
 
@@ -298,7 +303,13 @@ _FlightPrediction _fitPolynomialAt(List<FlightChainPoint> points, int frame) {
   final (double, double) yFit = isQuadratic
       ? _solveQuadraticFit(powerSums, yMoments)
       : _solveLinearFit(powerSums, yMoments);
-  return (x: xFit.$1, y: yFit.$1, velocityX: xFit.$2, velocityY: yFit.$2);
+  return (
+    x: xFit.$1,
+    y: yFit.$1,
+    velocityX: xFit.$2,
+    velocityY: yFit.$2,
+    isDamped: false,
+  );
 }
 
 /// 직선 정규방정식 > (절편, 기울기)
