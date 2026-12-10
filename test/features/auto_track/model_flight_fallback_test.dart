@@ -71,13 +71,24 @@ void main() {
       expect(result.ruleCallCount, 0);
       expect(result.filled[1].trackPoints, isEmpty);
     },
-    '모델 연쇄를 버린 타구는 규칙 점으로 대체 안 함 (#430)': () async {
-      final result = await _fill(
-        <ImpactCandidate>[_candidate(6.30, isModelFlightDiscarded: true)],
-        <ImpactCandidate>[_candidate(6.30, trackPoints: _ruleLaunchPoints)],
-      );
-      expect(result.ruleCallCount, 0);
-      expect(result.filled.single.trackPoints, isEmpty);
+    '모델 연쇄를 버린 타구는 규칙 점 8개 이상일 때만 대체 (#430)': () async {
+      final List<TimedScreenPoint> longRulePoints = <TimedScreenPoint>[
+        for (int index = 0; index < 8; index++)
+          (timeSeconds: 6.30 + index / 30, x: 0.6, y: 0.8 - index * 0.05),
+      ];
+      for (final List<TimedScreenPoint> rulePoints in <List<TimedScreenPoint>>[
+        _ruleLaunchPoints,
+        longRulePoints,
+      ]) {
+        final result = await _fill(
+          <ImpactCandidate>[_candidate(6.30, isModelFlightDiscarded: true)],
+          <ImpactCandidate>[_candidate(6.30, trackPoints: rulePoints)],
+        );
+        expect(
+          result.filled.single.trackPoints,
+          rulePoints == longRulePoints ? longRulePoints : isEmpty,
+        );
+      }
     },
     '모델 타구 0개면 발밑 영역 판정 타구를 그대로 씀 (먼 구도, #228)': () async {
       final ImpactCandidate footShot = _candidate(6.07);

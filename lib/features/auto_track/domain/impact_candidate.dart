@@ -75,7 +75,7 @@ class ImpactCandidate {
   final RestObjectJudgement? restObject;
   // 원본 해상도 발밑 영역에서 정지 공과 사라짐을 확인한 타구
   final bool isFootRegionVerified;
-  // 모델 비행 연쇄를 공이 아닌 것으로 보고 버림: 규칙 경로 점으로도 대체하지 않음 (#430)
+  // 모델 비행 연쇄를 공이 아닌 것으로 보고 버림: 규칙 경로 점은 충분히 길 때만 대체 (#430)
   final bool isModelFlightDiscarded;
 
   /// 발밑 영역 확인을 표시한 사본 (정지 물체 판정은 저해상도 기준이라 버림)
