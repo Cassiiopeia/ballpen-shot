@@ -54,6 +54,8 @@ class EditorFlightNavigator extends ConsumerWidget {
             isCompact: true,
             // 좁은 화면·큰 글자에서도 타구 번호가 다 보이게
             isDense: true,
+            // 영상 위 알약 안에서 알약이 겹쳐 보이지 않게
+            hasBackground: false,
             shouldShrinkLabel: true,
             onPressed: () => _pickFromList(context, ref, editorState),
           ),

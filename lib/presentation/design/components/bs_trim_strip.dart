@@ -41,8 +41,8 @@ class BsTrimStrip extends StatefulWidget {
 
 class _BsTrimStripState extends State<BsTrimStrip>
     with TickerProviderStateMixin {
-  // 한 줄에 보여 주는 썸네일 수
-  static const int _shownThumbnailCount = 9;
+  // 확대하지 않았을 때 한 줄의 칸 수
+  static const int _restingCellCount = 9;
   static const double _handleWidth = BsSizes.trimHandleWidth;
 
   late final BsFilmHandleGrab _grab = BsFilmHandleGrab(
@@ -56,13 +56,13 @@ class _BsTrimStripState extends State<BsTrimStrip>
     super.dispose();
   }
 
-  /// 영상 전체에서 고르게 뽑은 썸네일
-  List<Uint8List> _pickThumbnails() {
+  /// 칸 수만큼 영상 전체에서 고르게 뽑은 썸네일 (확대하면 칸이 늘어 비율 유지)
+  List<Uint8List> _pickThumbnails(int cellCount) {
     final int total = widget.thumbnails.length;
-    final int count = math.min(_shownThumbnailCount, total);
+    if (total == 0) return const <Uint8List>[];
     return <Uint8List>[
-      for (int index = 0; index < count; index++)
-        widget.thumbnails[index * total ~/ count],
+      for (int index = 0; index < cellCount; index++)
+        widget.thumbnails[((index + 0.5) * total / cellCount).floor()],
     ];
   }
 
@@ -100,9 +100,8 @@ class _BsTrimStripState extends State<BsTrimStrip>
     _seekTo(details.localPosition.dx, viewport);
   }
 
-  void _seekTo(double localX, BsFilmViewport viewport) => widget.onSeek(
-    ((localX - viewport.left) / viewport.width).clamp(0, 1),
-  );
+  void _seekTo(double localX, BsFilmViewport viewport) =>
+      widget.onSeek(((localX - viewport.left) / viewport.width).clamp(0, 1));
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +131,13 @@ class _BsTrimStripState extends State<BsTrimStrip>
               },
               onHorizontalDragUpdate: (DragUpdateDetails details) =>
                   _onDragUpdate(details, viewport),
-              child: _buildTrack(viewport),
+              child: _buildTrack(
+                viewport,
+                cellCount: math.max(
+                  1,
+                  (_restingCellCount * viewport.width / fitted.width).round(),
+                ),
+              ),
             ),
           );
         },
@@ -140,8 +145,7 @@ class _BsTrimStripState extends State<BsTrimStrip>
     );
   }
 
-  Widget _buildTrack(BsFilmViewport viewport) {
-    final List<Uint8List> thumbnails = _pickThumbnails();
+  Widget _buildTrack(BsFilmViewport viewport, {required int cellCount}) {
     return SizedBox(
       height: BsSizes.touchTarget,
       child: ClipRect(
@@ -158,8 +162,8 @@ class _BsTrimStripState extends State<BsTrimStrip>
             child: BsFilmReel(
               viewport: viewport,
               height: BsSizes.zoomedFilmHeight,
-              cellCount: math.max(1, thumbnails.length),
-              thumbnails: thumbnails,
+              cellCount: cellCount,
+              thumbnails: _pickThumbnails(cellCount),
               painter: const BsFilmStripPainter(
                 bands: <(double, double)>[],
                 markers: <double>[],
