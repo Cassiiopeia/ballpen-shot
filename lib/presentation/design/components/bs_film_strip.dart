@@ -2,17 +2,17 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../tokens/bs_colors.dart';
-import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import 'bs_film_playhead.dart';
+import 'bs_film_reel.dart';
 import 'bs_film_strip_painter.dart';
+import 'bs_film_zoom.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 
 /// 필름 줄 (#313): 영상 썸네일을 가로로 이어 붙이고 가운데 재생 위치 선은 고정, 필름을 밀어 위치 이동
 /// 탭: 누른 자리 시각으로 이동 (눈금 근처면 그 눈금으로 이동하고 알림), 위 가운데 시각 알약
 /// 필름 위: 타구 구간 띠, 타구 요점 점, 후보 고리 (썸네일을 읽기 전에는 빈 칸)
-/// range가 있으면 양 끝 손잡이를 끌어 구간 조절 (손잡이를 잡은 끌기는 필름을 밀지 않음), keptRange 밖은 어둡게
+/// range가 있으면 양 끝 손잡이를 끌어 구간 조절 (잡은 동안 필름 고정, 멈추면 확대), keptRange 밖은 어둡게
 class BsFilmStrip extends StatefulWidget {
   const BsFilmStrip({
     super.key,
@@ -66,7 +66,8 @@ class BsFilmStrip extends StatefulWidget {
   State<BsFilmStrip> createState() => _BsFilmStripState();
 }
 
-class _BsFilmStripState extends State<BsFilmStrip> {
+class _BsFilmStripState extends State<BsFilmStrip>
+    with TickerProviderStateMixin {
   // 접근성 증가·감소 1회 이동량
   static const double _semanticStep = 0.05;
   // 눈금을 누른 것으로 보는 가로 거리 (논리 픽셀)
@@ -74,12 +75,45 @@ class _BsFilmStripState extends State<BsFilmStrip> {
   // 필름 위 끝 (위 가운데 시각 알약 아래 일부가 필름과 겹침)
   static const double _filmTopInset = 12;
 
-  // 끌기 시작 자리와 잡은 손잡이 (true 시작, false 끝, null 필름 밀기)
-  double _dragDownX = 0;
-  bool? _isDraggingRangeStart;
+  late final BsFilmHandleGrab _grab = BsFilmHandleGrab(
+    tickerProvider: this,
+    onChanged: () => setState(() {}),
+  );
+  // 손잡이를 실제로 옮겼는지 (옮긴 때만 시작·끝을 알림)
+  bool _isRangeDragStarted = false;
 
   double get _filmWidth =>
       math.max(1, widget.cellCount) * BsSizes.filmCellWidth;
+
+  @override
+  void dispose() {
+    _grab.dispose();
+    super.dispose();
+  }
+
+  /// 손잡이 자리를 눌렀으면 잡음
+  void _onPointerDown(double localX, double stripWidth) {
+    final bool? isStart = _isStartHandleAt(localX, stripWidth);
+    final (double, double)? range = widget.range;
+    if (isStart == null || range == null) return;
+    _grab.grab(
+      isStart: isStart,
+      pointerX: localX,
+      handleProgress: isStart ? range.$1 : range.$2,
+      viewport: (
+        left: stripWidth / 2 - clampDouble(widget.progress, 0, 1) * _filmWidth,
+        width: _filmWidth,
+      ),
+    );
+  }
+
+  void _onPointerReleased() {
+    final bool? isStart = _grab.isStart;
+    _grab.release();
+    if (isStart == null || !_isRangeDragStarted) return;
+    _isRangeDragStarted = false;
+    widget.onRangeDragEnd?.call(isStart);
+  }
 
   /// 줄 안 가로 위치 > 0..1 값 (가운데 선 = 현재 위치)
   double _toValue(double localX, double stripWidth) => clampDouble(
@@ -133,10 +167,14 @@ class _BsFilmStripState extends State<BsFilmStrip> {
 
   /// 손잡이를 잡았으면 구간 조절, 아니면 필름을 민 만큼 반대로 이동 (손가락을 따라 필름이 움직임)
   void _onDragUpdate(DragUpdateDetails details, double stripWidth) {
-    if (_isDraggingRangeStart case final bool isStart) {
+    if (_grab.isStart case final bool isStart) {
+      if (!_isRangeDragStarted) {
+        _isRangeDragStarted = true;
+        widget.onRangeDragStart?.call();
+      }
       widget.onRangeDragged?.call(
         isStart,
-        _toValue(details.localPosition.dx, stripWidth),
+        _grab.moveTo(details.localPosition.dx, details.delta.dx),
       );
       return;
     }
@@ -166,51 +204,33 @@ class _BsFilmStripState extends State<BsFilmStrip> {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final double stripWidth = constraints.maxWidth;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (TapUpDetails details) {
-              if (_tryPressNearestMarker(
-                details.localPosition.dx,
-                stripWidth,
-              )) {
-                return;
-              }
-              widget.onChanged(_toValue(details.localPosition.dx, stripWidth));
-            },
-            onHorizontalDragDown: (DragDownDetails details) =>
-                _dragDownX = details.localPosition.dx,
-            onHorizontalDragStart: (_) {
-              _isDraggingRangeStart = _isStartHandleAt(_dragDownX, stripWidth);
-              if (_isDraggingRangeStart != null) {
-                widget.onRangeDragStart?.call();
-              }
-            },
-            onHorizontalDragUpdate: (DragUpdateDetails details) =>
-                _onDragUpdate(details, stripWidth),
-            onHorizontalDragEnd: (_) {
-              final bool? isStart = _isDraggingRangeStart;
-              _isDraggingRangeStart = null;
-              if (isStart != null) widget.onRangeDragEnd?.call(isStart);
-            },
-            child: SizedBox(
-              height: BsSizes.touchTarget,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: <Widget>[
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: _filmTopInset,
-                    height: BsSizes.filmHeight,
-                    child: _buildFilm(stripWidth, clampedProgress),
-                  ),
-                  BsFilmPlayhead(
-                    left: stripWidth / 2 - BsSizes.filmPlayheadWidth / 2,
-                    top: _filmTopInset - BsSpacing.xs,
-                  ),
-                  BsFilmTimeLabel(label: widget.timeLabel),
-                ],
-              ),
+          final BsFilmViewport viewport = _grab.resolve((
+            left: stripWidth / 2 - clampedProgress * _filmWidth,
+            width: _filmWidth,
+          ));
+          // 손잡이는 누른 순간 잡음 (움직이지 않고 오래 눌러도 확대)
+          return Listener(
+            onPointerDown: (PointerDownEvent event) =>
+                _onPointerDown(event.localPosition.dx, stripWidth),
+            onPointerUp: (_) => _onPointerReleased(),
+            onPointerCancel: (_) => _onPointerReleased(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (TapUpDetails details) {
+                if (_grab.hasZoomed ||
+                    _tryPressNearestMarker(
+                      details.localPosition.dx,
+                      stripWidth,
+                    )) {
+                  return;
+                }
+                widget.onChanged(
+                  _toValue(details.localPosition.dx, stripWidth),
+                );
+              },
+              onHorizontalDragUpdate: (DragUpdateDetails details) =>
+                  _onDragUpdate(details, stripWidth),
+              child: _buildTrack(viewport, stripWidth, clampedProgress),
             ),
           );
         },
@@ -218,78 +238,47 @@ class _BsFilmStripState extends State<BsFilmStrip> {
     );
   }
 
-  /// 필름: 둥근 모서리 창 안에서 현재 위치가 가운데 선에 오도록 옮김
-  Widget _buildFilm(double stripWidth, double clampedProgress) {
-    final double filmLeft = stripWidth / 2 - clampedProgress * _filmWidth;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(BsRadius.sm / 2),
+  /// 누름 영역 높이의 줄: 필름 > 재생 위치 선 > 시각 알약
+  Widget _buildTrack(
+    BsFilmViewport viewport,
+    double stripWidth,
+    double clampedProgress,
+  ) {
+    return SizedBox(
+      height: BsSizes.touchTarget,
       child: Stack(
-        clipBehavior: Clip.hardEdge,
+        clipBehavior: Clip.none,
         children: <Widget>[
           Positioned(
-            left: filmLeft,
-            top: 0,
-            width: _filmWidth,
-            height: BsSizes.filmHeight,
-            child: RepaintBoundary(
-              child: Stack(
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      for (
-                        int cellIndex = 0;
-                        cellIndex < math.max(1, widget.cellCount);
-                        cellIndex++
-                      )
-                        _buildCell(cellIndex),
-                    ],
-                  ),
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: BsFilmStripPainter(
-                        bands: widget.bands,
-                        markers: widget.markers,
-                        hintMarkers: widget.hintMarkers,
-                        selectedHintIndex: widget.selectedHintIndex,
-                        range: widget.range,
-                        keptRange: widget.keptRange,
-                      ),
-                    ),
-                  ),
-                ],
+            left: 0,
+            right: 0,
+            top: _filmTopInset,
+            height: _grab.filmHeight,
+            child: BsFilmReel(
+              viewport: viewport,
+              height: _grab.filmHeight,
+              cellCount: widget.cellCount,
+              thumbnails: widget.thumbnails,
+              painter: BsFilmStripPainter(
+                bands: widget.bands,
+                markers: widget.markers,
+                hintMarkers: widget.hintMarkers,
+                selectedHintIndex: widget.selectedHintIndex,
+                range: widget.range,
+                keptRange: widget.keptRange,
               ),
             ),
           ),
+          BsFilmPlayhead(
+            left:
+                viewport.left +
+                clampedProgress * viewport.width -
+                BsSizes.filmPlayheadWidth / 2,
+            top: _filmTopInset - BsSpacing.xs,
+          ),
+          BsFilmTimeLabel(label: widget.timeLabel),
         ],
       ),
-    );
-  }
-
-  /// 칸 하나: 썸네일(읽기 전에는 빈 칸) + 오른쪽 경계선
-  Widget _buildCell(int cellIndex) {
-    final Uint8List? thumbnail = cellIndex < widget.thumbnails.length
-        ? widget.thumbnails[cellIndex]
-        : null;
-    return Container(
-      width: BsSizes.filmCellWidth,
-      height: BsSizes.filmHeight,
-      decoration: const BoxDecoration(
-        color: BsColors.filmCellPlaceholder,
-        border: Border(
-          right: BorderSide(
-            color: BsColors.filmCellDivider,
-            width: BsSizes.borderWidth,
-          ),
-        ),
-      ),
-      child: thumbnail == null
-          ? null
-          : Image.memory(
-              thumbnail,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
-            ),
     );
   }
 }

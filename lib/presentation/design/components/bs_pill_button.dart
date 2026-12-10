@@ -7,7 +7,7 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
-/// 알약 버튼 2크기: 주 행동 48, 줄 안 36(isCompact)
+/// 알약 버튼 2크기: 주 행동 44, 줄 안 36(isCompact), 글자 크기는 같음
 /// 채움 3가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly). 위험 동작은 붉은 글자
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
@@ -78,8 +78,7 @@ class BsPillButton extends StatelessWidget {
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: (isCompact ? BsTypography.label : BsTypography.sectionTitle)
-          .copyWith(color: foreground),
+      style: BsTypography.label.copyWith(color: foreground),
     );
     return shouldShrinkLabel
         ? FittedBox(fit: BoxFit.scaleDown, child: text)

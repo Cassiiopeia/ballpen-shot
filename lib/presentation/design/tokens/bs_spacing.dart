@@ -39,12 +39,12 @@ abstract final class BsSizes {
   // 탭 선택 표시 선 굵기
   static const double tabIndicatorHeight = 2;
   // 원형 버튼 보이는 지름 (누름 영역은 touchTarget)
-  static const double iconButton = 40;
+  static const double iconButton = 36;
   // 목록 줄 최소 높이: 이름만 / 설명 있음
-  static const double listRowMinHeight = 56;
-  static const double describedRowMinHeight = 68;
+  static const double listRowMinHeight = 52;
+  static const double describedRowMinHeight = 60;
   // 시트 선택 줄 최소 높이
-  static const double sheetChoiceRowHeight = 68;
+  static const double sheetChoiceRowHeight = 60;
   // 목록 줄 아이콘 한 변
   static const double rowIcon = 24;
   // 시트 손잡이 가로·세로
@@ -54,9 +54,12 @@ abstract final class BsSizes {
   static const double switchWidth = 56;
   static const double switchHeight = 32;
   static const double switchThumbInset = 4;
-  static const double swatch = 36;
+  static const double swatch = 32;
   // 색상 견본 좁은 누름 폭 (48 로 한 줄에 안 들어갈 때)
   static const double narrowSwatchWidth = 44;
+  // 필름 손잡이를 잡고 멈추면 확대: 시간 축 배율, 확대된 필름 높이
+  static const double filmZoomScale = 4;
+  static const double zoomedFilmHeight = 40;
   // 필름 줄 (#313): 썸네일 칸 하나의 가로·세로, 가운데 재생 위치 선 굵기
   static const double filmCellWidth = 24;
   static const double filmHeight = 30;
@@ -76,14 +79,14 @@ abstract final class BsSizes {
   // 터치 대상 최소 한 변
   static const double touchTarget = 48;
   // 세그먼트 보이는 높이가 누름 영역보다 위아래로 들어간 폭
-  static const double segmentedTrackInset = 4;
+  static const double segmentedTrackInset = 6;
   // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이
   static const double dragAutoScrollEdge = 72;
   // 자동 스크롤 구간 맨 끝에서의 한 박자 이동 거리
   static const double dragAutoScrollMaximumStep = 16;
 
   // 화면·시트의 주 행동 버튼 높이
-  static const double buttonHeight = 48;
+  static const double buttonHeight = 44;
   // 줄 안 버튼 높이
   static const double rowButtonHeight = 36;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
