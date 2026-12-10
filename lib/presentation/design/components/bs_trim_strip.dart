@@ -84,9 +84,9 @@ class _BsTrimStripState extends State<BsTrimStrip>
   }
 
   void _onPointerReleased() {
-    final bool wasGrabbed = _grab.isStart != null;
+    final bool isGrabbed = _grab.isStart != null;
     _grab.release();
-    if (wasGrabbed) widget.onRangeDragEnd();
+    if (isGrabbed) widget.onRangeDragEnd();
   }
 
   void _onDragUpdate(DragUpdateDetails details, BsFilmViewport viewport) {
