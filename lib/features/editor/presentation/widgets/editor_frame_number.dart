@@ -8,7 +8,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 영상 위 재생 위치 "1.60 / 10.0초": 눌리지 않는 표시 (재생 줄에서 자리를 내줌, #407)
+/// 조작 줄 재생 위치 "1.60 / 10.0초": 눌리지 않는 표시 (#407)
 class EditorFrameNumber extends StatelessWidget {
   const EditorFrameNumber({super.key, required this.playback});
 

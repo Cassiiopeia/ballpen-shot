@@ -1,16 +1,21 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/domain/memory_budget_tier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_control_row.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trim_controls.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 아래 유리 판 (영상 아래 자리, 영상을 덮지 않음): 타임라인(항상) > 옵션 시트(탭 눌렀을 때만) > 도크(항상)
-class EditorBottomPanel extends StatelessWidget {
+/// 아래 유리 판 (영상 아래 자리, 영상을 덮지 않음): 조작 줄 > 타임라인 > 옵션 시트(탭 눌렀을 때만) > 도크
+/// 자르기 편집 중에는 자르기 판만
+class EditorBottomPanel extends ConsumerWidget {
   const EditorBottomPanel({
     super.key,
     required this.playback,
@@ -22,7 +27,16 @@ class EditorBottomPanel extends StatelessWidget {
   final bool canSaveDefaultStyle;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(editorTrimModeProvider).isEditing) {
+      return BsGlassPanel(
+        canUseBlur: !_isLowMemoryDevice(),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+          child: EditorTrimPanel(playback: playback),
+        ),
+      );
+    }
     return BsGlassPanel(
       canUseBlur: !_isLowMemoryDevice(),
       child: Column(
@@ -31,8 +45,9 @@ class EditorBottomPanel extends StatelessWidget {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(top: BsSpacing.xs),
-            child: EditorTimelineBar(playback: playback),
+            child: EditorControlRow(playback: playback),
           ),
+          EditorTimelineBar(playback: playback),
           EditorOptionSheet(
             playback: playback,
             canSaveDefaultStyle: canSaveDefaultStyle,

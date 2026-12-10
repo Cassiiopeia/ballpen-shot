@@ -38,12 +38,14 @@ class EditorFlightNavigator extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        BsIconButton(
-          icon: Icons.chevron_left_rounded,
-          semanticLabel: previousFlightLabel,
-          hasBackground: false,
-          onPressed: position > 0 ? () => moveTo(position - 1) : null,
-        ),
+        // 타구가 하나면 옮겨 갈 곳이 없어 화살표 숨김
+        if (flightIndices.length > 1)
+          BsIconButton(
+            icon: Icons.chevron_left_rounded,
+            semanticLabel: previousFlightLabel,
+            hasBackground: false,
+            onPressed: position > 0 ? () => moveTo(position - 1) : null,
+          ),
         Flexible(
           child: BsPillButton(
             label: position < 0
@@ -56,15 +58,17 @@ class EditorFlightNavigator extends ConsumerWidget {
             onPressed: () => _pickFromList(context, ref, editorState),
           ),
         ),
-        const SizedBox(width: BsSpacing.xs),
-        BsIconButton(
-          icon: Icons.chevron_right_rounded,
-          semanticLabel: nextFlightLabel,
-          hasBackground: false,
-          onPressed: position < flightIndices.length - 1
-              ? () => moveTo(position + 1)
-              : null,
-        ),
+        if (flightIndices.length > 1) ...<Widget>[
+          const SizedBox(width: BsSpacing.xs),
+          BsIconButton(
+            icon: Icons.chevron_right_rounded,
+            semanticLabel: nextFlightLabel,
+            hasBackground: false,
+            onPressed: position < flightIndices.length - 1
+                ? () => moveTo(position + 1)
+                : null,
+          ),
+        ],
       ],
     );
   }

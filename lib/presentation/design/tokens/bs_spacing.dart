@@ -64,6 +64,8 @@ abstract final class BsSizes {
   static const double filmCellWidth = 24;
   static const double filmHeight = 30;
   static const double filmPlayheadWidth = 3;
+  // 자르기 필름 양 끝 손잡이 폭
+  static const double trimHandleWidth = 16;
   // 색상 탭: 견본 옆 그라데이션 칸 최소 폭 (모자라면 견본 아래 줄로)
   static const double gradientFieldMinWidth = 96;
   // 단계 조절 버튼 크기

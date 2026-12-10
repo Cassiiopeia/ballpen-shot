@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
+import 'package:ballpen_shot/features/editor/application/film_thumbnails.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_trim_strip.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 영상 위 오른쪽 자르기 버튼: 누르면 자르기 편집 시작 (편집 중이거나 자를 수 없는 짧은 영상이면 숨김)
+/// 자르기 버튼: 누르면 자르기 편집 시작, 자른 상태면 선택 표시 (자를 수 없는 짧은 영상이면 숨김)
+/// 아직 안 자른 샷은 타구 앞뒤 추천 구간을 손잡이에 미리 잡아 줌
 class EditorTrimToggleButton extends ConsumerWidget {
   const EditorTrimToggleButton({super.key, required this.playback});
 
@@ -19,82 +28,142 @@ class EditorTrimToggleButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool isEditing = ref.watch(editorTrimModeProvider).isEditing;
     final bool isTrimmed = ref.watch(
       editorProvider.select((EditorState state) => state.trim != null),
     );
-    if (isEditing || !ShotTrimRange.canTrim(playback.videoDuration)) {
-      return const SizedBox.shrink();
+    if (!ShotTrimRange.canTrim(playback.videoDuration)) {
+      return const SizedBox.square(dimension: BsSizes.iconButton);
     }
-    return BsPillButton(
-      label: trimLabel,
+    return BsIconButton(
       icon: Icons.content_cut_rounded,
-      isCompact: true,
-      isPrimary: isTrimmed,
-      onPressed: ref.read(editorTrimModeProvider.notifier).begin,
+      semanticLabel: trimLabel,
+      isSelected: isTrimmed,
+      onPressed: () {
+        if (playback.isPlaying.value) playback.togglePlayback();
+        ref
+            .read(editorTrimModeProvider.notifier)
+            .begin(
+              suggestion: ShotTrimRange.suggestedFor(
+                ref.read(editorProvider).flights,
+                videoDuration: playback.videoDuration,
+              ),
+            );
+      },
     );
   }
 }
 
-/// 자르기 편집 중 영상 아래 도구 줄: 전체(자른 것 풀기) · 여기부터 · 여기까지 · 확인
-/// 필름 손잡이를 끌거나 재생 위치를 시작·끝으로 지정
-class EditorTrimToolRow extends ConsumerWidget {
-  const EditorTrimToolRow({super.key, required this.playback});
+/// 자르기 편집 판 (아래 판 자리): 남는 구간 시각 > 전체 영상 필름 > 취소 · 원래대로 · 완료
+/// 원본 영상은 그대로라 다시 들어와 구간을 넓히거나 원래대로 되돌림
+class EditorTrimPanel extends ConsumerWidget {
+  const EditorTrimPanel({super.key, required this.playback});
 
   final EditorPlayback playback;
 
-  static const String clearLabel = '전체';
-  static const String startHereLabel = '여기부터';
-  static const String endHereLabel = '여기까지';
-  static const String doneLabel = '확인';
+  static const String restoreLabel = '원래대로';
+  static const String doneLabel = '완료';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool isEditing = ref.watch(editorTrimModeProvider).isEditing;
-    if (!isEditing) return const SizedBox.shrink();
-    final bool isTrimmed = ref.watch(
-      editorProvider.select((EditorState state) => state.trim != null),
+    final ShotTrimRange? trim = ref.watch(
+      editorProvider.select((EditorState state) => state.trim),
     );
+    final Duration videoDuration = playback.videoDuration;
+    final Duration start = trim?.start ?? Duration.zero;
+    final Duration end = trim?.end ?? videoDuration;
     return Padding(
-      padding: const EdgeInsets.only(bottom: BsSpacing.sm),
-      child: Wrap(
-        spacing: BsSpacing.xs,
+      padding: const EdgeInsets.symmetric(
+        horizontal: BsSpacing.screenEdge,
+        vertical: BsSpacing.sm,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (isTrimmed)
-            BsPillButton(
-              label: clearLabel,
-              isCompact: true,
-              onPressed: () => EditorTrimEditing.clear(ref),
-            ),
-          BsPillButton(
-            label: startHereLabel,
-            isCompact: true,
-            onPressed: () => _setEdgeAtPosition(ref, isStart: true),
+          Text(
+            '${PlaybackTimeFormatter.format(start)} ~ '
+            '${PlaybackTimeFormatter.format(end)}',
+            style: BsTypography.label.copyWith(color: BsColors.filmRange),
           ),
-          BsPillButton(
-            label: endHereLabel,
-            isCompact: true,
-            onPressed: () => _setEdgeAtPosition(ref, isStart: false),
-          ),
-          BsPillButton(
-            label: doneLabel,
-            isCompact: true,
-            isPrimary: true,
-            onPressed: () {
-              ref.read(editorTrimModeProvider.notifier).end();
-              EditorTrimEditing.warnIfFlightsCut(ref);
-            },
-          ),
+          const SizedBox(height: BsSpacing.sm),
+          _buildStrip(ref, (
+            playback.toProgress(start),
+            playback.toProgress(end),
+          )),
+          const SizedBox(height: BsSpacing.sm),
+          _buildActions(ref, isTrimmed: trim != null),
         ],
       ),
     );
   }
 
-  void _setEdgeAtPosition(WidgetRef ref, {required bool isStart}) =>
-      EditorTrimEditing.setEdgeAt(
-        ref,
-        isStart: isStart,
-        position: playback.position.value,
-        videoDuration: playback.videoDuration,
-      );
+  Widget _buildStrip(WidgetRef ref, (double, double) range) {
+    final String? videoPath = ref.watch(
+      editorSessionProvider.select(
+        (EditorSession session) => session.analysisVideoPath,
+      ),
+    );
+    final thumbnails = videoPath == null
+        ? null
+        : ref
+              .watch(
+                filmThumbnailsProvider((
+                  videoPath: videoPath,
+                  videoDuration: playback.videoDuration,
+                )),
+              )
+              .value;
+    return ValueListenableBuilder<Duration>(
+      valueListenable: playback.position,
+      builder: (BuildContext context, Duration position, _) => BsTrimStrip(
+        semanticLabel: EditorTrimToggleButton.trimLabel,
+        progress: playback.toProgress(position),
+        range: range,
+        thumbnails: thumbnails ?? const [],
+        onSeek: playback.seekToProgress,
+        onRangeDragged: (bool isStart, double progress) {
+          final Duration time = playback.videoDuration * progress;
+          EditorTrimEditing.dragEdge(
+            ref,
+            isStart: isStart,
+            time: time,
+            videoDuration: playback.videoDuration,
+          );
+          // 옮기는 끝의 장면
+          playback.seekTo(time);
+        },
+        onRangeDragEnd: () {},
+      ),
+    );
+  }
+
+  Widget _buildActions(WidgetRef ref, {required bool isTrimmed}) {
+    final EditorTrimModeNotifier notifier = ref.read(
+      editorTrimModeProvider.notifier,
+    );
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        BsPillButton(
+          label: BsLabels.cancel,
+          isCompact: true,
+          onPressed: notifier.cancel,
+        ),
+        BsPillButton(
+          label: restoreLabel,
+          isCompact: true,
+          isTextOnly: true,
+          onPressed: isTrimmed ? () => EditorTrimEditing.clear(ref) : null,
+        ),
+        BsPillButton(
+          label: doneLabel,
+          isCompact: true,
+          isPrimary: true,
+          onPressed: () {
+            notifier.end();
+            EditorTrimEditing.warnIfFlightsCut(ref);
+          },
+        ),
+      ],
+    );
+  }
 }
