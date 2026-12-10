@@ -115,6 +115,28 @@ void main() {
         expect(progress, inInclusiveRange(0, 1));
       }
     },
+    '타구 뒤 첫 점까지 빈 구간은 처음을 빠르게': () {
+      const List<TrajectoryPoint> points = <TrajectoryPoint>[
+        TrajectoryPoint(time: Duration.zero, position: Offset(0.7, 0.8)),
+        TrajectoryPoint(
+          time: Duration(milliseconds: 400),
+          position: Offset(0.5, 0.5),
+        ),
+        TrajectoryPoint(
+          time: Duration(milliseconds: 500),
+          position: Offset(0.46, 0.45),
+        ),
+      ];
+      final TrajectoryCurve curve = TrajectoryCurve.fromPoints(
+        points,
+        isOutlierRejectionEnabled: true,
+      );
+      final double firstPointProgress = curve.progressAt(points[1].time);
+      expect(
+        curve.progressAt(const Duration(milliseconds: 100)),
+        greaterThan(firstPointProgress * 0.45),
+      );
+    },
     '시작 전 0, 끝 이후 1': () {
       expect(curve.startTime, const Duration(milliseconds: 1000));
       expect(curve.endTime, const Duration(milliseconds: 2000));

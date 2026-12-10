@@ -69,10 +69,14 @@ class TrajectoryCurve {
       isOutlierRejectionEnabled,
     );
     final double parameterSpan = fit.endParameter - fit.startParameter;
-    final MonotoneProgressMap progressMap = MonotoneProgressMap(<double>[
-      for (final TrajectoryPoint point in keptPoints)
-        TrajectoryCurveFitting.toSeconds(point.time),
-    ], TrajectoryCurveFitting.buildProgresses(keptPoints, fit));
+    final MonotoneProgressMap progressMap = MonotoneProgressMap(
+      <double>[
+        for (final TrajectoryPoint point in keptPoints)
+          TrajectoryCurveFitting.toSeconds(point.time),
+      ],
+      TrajectoryCurveFitting.buildProgresses(keptPoints, fit),
+      isLaunchStart: isOutlierRejectionEnabled,
+    );
     final int sampleCount = TrajectoryCurveFitting.resolveSampleCount(
       keptPoints.length,
       fit,
