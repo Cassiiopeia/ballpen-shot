@@ -1,0 +1,28 @@
+:root { --bg: #07130d; --panel: #10231a; --text: #f2f7f4; --muted: #a9bdb2; --accent: #ffe500; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+header, main, footer { max-width: 1040px; margin: 0 auto; padding: 16px 20px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.brand img { border-radius: 8px; }
+nav button { background: none; color: var(--muted); border: 1px solid #2c4638; border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+nav button[aria-pressed="true"] { color: var(--bg); background: var(--text); border-color: var(--text); }
+a { color: var(--accent); }
+.hero { display: grid; grid-template-columns: 3fr 2fr; gap: 40px; align-items: center; }
+h1 { font-size: clamp(30px, 5vw, 52px); line-height: 1.15; margin: 0 0 16px; }
+h2 { font-size: 26px; margin: 56px 0 16px; }
+h3 { font-size: 18px; margin: 0 0 6px; }
+.lead, .note, figcaption { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.button { border: 1px solid #3a5a49; border-radius: 999px; padding: 10px 20px; color: var(--text); text-decoration: none; }
+.button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+.shot { width: 100%; max-width: 300px; height: auto; justify-self: center; border-radius: 28px; }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.cards li { background: var(--panel); border-radius: 16px; padding: 18px; }
+.cards p { margin: 0; color: var(--muted); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.gallery figure { margin: 0; }
+.gallery img { width: 100%; height: auto; border-radius: 18px; }
+figcaption { font-size: 14px; }
+footer { margin-top: 40px; font-size: 14px; }
+@media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
