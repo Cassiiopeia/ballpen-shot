@@ -12,32 +12,9 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_accent_timing
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
+import 'package:ballpen_shot/features/editor/application/overlay_frame_slot.dart';
 
-/// 겹침 그림 한 장이 영상 위에 보이는 구간과, 그림을 그릴 때 쓰는 재생 시각
-@immutable
-class OverlayFrameSlot {
-  const OverlayFrameSlot({
-    required this.startTime,
-    required this.endTime,
-    required this.sampleTime,
-  });
-
-  final Duration startTime;
-  final Duration endTime;
-
-  /// 편집 화면의 궤적 그리기에 넘기는 영상 시각
-  final Duration sampleTime;
-
-  @override
-  bool operator ==(Object other) =>
-      other is OverlayFrameSlot &&
-      other.startTime == startTime &&
-      other.endTime == endTime &&
-      other.sampleTime == sampleTime;
-
-  @override
-  int get hashCode => Object.hash(startTime, endTime, sampleTime);
-}
+export 'package:ballpen_shot/features/editor/application/overlay_frame_slot.dart';
 
 /// 내보내기 계획: 궤적·표식이 움직이는 구간만 일정 간격으로 나눈 겹침 그림 구간 목록 (OverlaySlotBuilder)
 /// 구간 3종류: 움직임 구간(간격마다 한 장), 마지막 점 이후 유지 구간(페이드 아웃 꺼짐), 전체 경로 고정 구간
