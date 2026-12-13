@@ -1,28 +1,58 @@
-# 볼핀샷 · BallPinShot
+<div align="center">
 
-골프 스윙 영상에 공의 비행 궤적을 그려 보는 Flutter 앱입니다.
+<img src="docs/images/icon.png" alt="BallPinShot icon" width="96">
 
-[브라우저에서 열기](https://cassiiopeia.github.io/ballpen-shot/)
+# BallPinShot · 볼핀샷
 
-## 사용법
+**Draw the golf ball flight on your swing video, on your device.**
 
-1. 기기에서 스윙 영상을 엽니다.
-2. 영상을 멈추고 공의 위치를 찍습니다. 재생 위치를 조금씩 옮기며 여러 점을 추가합니다.
-3. 볼펜, 형광펜, 네온펜을 고르고 색과 굵기를 조절합니다.
-4. 재생해서 시간에 따라 그려지는 궤적을 확인합니다.
+For golfers who want to see and share the shape of a shot from a video taken on their phone.
 
-영상은 기기에서 처리합니다. 현재 버전은 수동으로 궤적을 작성하며 편집 내용을 세션 동안 유지합니다.
+**English** | [한국어](README.ko.md)
 
-## 실행
+[![App Store](https://img.shields.io/itunes/v/6841714689?label=App%20Store)](https://apps.apple.com/app/id6841714689) [![CI](https://github.com/Cassiiopeia/ballpen-shot/actions/workflows/PROJECT-FLUTTER-CI.yaml/badge.svg?branch=main)](https://github.com/Cassiiopeia/ballpen-shot/actions/workflows/PROJECT-FLUTTER-CI.yaml) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/ballpen-shot?label=release)](https://github.com/Cassiiopeia/ballpen-shot/releases/latest) [![Site](https://img.shields.io/badge/site-live-4f46e5)](https://cassiiopeia.github.io/ballpen-shot/)
 
-```sh
+<img src="docs/images/editor.jpg" alt="Editor with a red trace on a swing video" width="240"> <img src="docs/images/color.jpg" alt="Changing the trace colour" width="240"> <img src="docs/images/library.jpg" alt="Library of saved shots" width="240">
+
+</div>
+
+## Get it
+
+| Where | How |
+|---|---|
+| iPhone (iOS 16+) | [Free on the App Store](https://apps.apple.com/app/id6841714689) |
+| Browser | [Web editor](https://cassiiopeia.github.io/ballpen-shot/app/) (manual tracing only, edits last for the session) |
+| Android | Closed testing on Google Play, not yet public. Build from source below |
+
+The app interface is in Korean.
+
+## What you get
+
+| Feature | What it does | iOS / Android | Web |
+|---|---|:---:|:---:|
+| Automatic trace | Finds the shot and draws the flight path; several videos are analysed one by one | ✅ | ❌ |
+| Manual trace | Tap and drag points with a magnifier, move the landing spot, undo and redo | ✅ | ✅ |
+| Line style | Presets, colours, effects, landing target, score overlay | ✅ | ✅ |
+| Video export | Original, 1080p or 720p, normal or half speed, save or share | ✅ | ❌ |
+| Library | Shots grouped by date, favourites | ✅ | ❌ |
+
+Analysis and editing run on the device. There is no sign-up. [Privacy policy](https://cassiiopeia.github.io/ballpen-shot/privacy.html) (Korean).
+
+## When it is not a fit
+
+Automatic analysis can miss a shot depending on video quality, background and camera angle. Draw it by hand when that happens.
+
+## Build from source
+
+```bash
 flutter pub get
-flutter run -d chrome
+flutter run            # a connected iOS 16+ or Android device
+flutter run -d chrome  # web editor
 ```
 
-연결된 iOS 16 이상 또는 Android 기기에서는 `flutter devices`로 ID를 확인한 뒤 `flutter run -d <ID>`를 실행합니다.
+Checks: `flutter analyze` and `flutter test`. Code rules: [CONVENTIONS.md](docs/architecture/CONVENTIONS.md). Terms: [glossary](docs/glossary.md). Questions and bugs: [Issues](https://github.com/Cassiiopeia/ballpen-shot/issues).
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## 최신 버전 : v0.51.3 (2026-12-10)
+## Latest version : v0.52.0 (2026-12-10)
 
-[전체 버전 기록 보기](CHANGELOG.md)
+[View full version history](CHANGELOG.md)
