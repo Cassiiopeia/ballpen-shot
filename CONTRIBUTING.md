@@ -11,12 +11,12 @@ Thanks for your interest. BallPinShot draws the golf ball flight on a swing vide
 
 ## Set up
 
-You need Flutter **3.38.9** (stable, Dart 3.10 or newer) and Git. `flutter doctor` must pass for the platform you want to run.
+You need Flutter **3.38.9** (stable, Dart 3.10.8 or newer) and Git. `flutter doctor` must pass for the platform you want to run.
 
 | Your system | Can run | Install |
 |---|---|---|
 | macOS | iOS 16+, Android, web | [Flutter](https://docs.flutter.dev/get-started/install/macos), Xcode and CocoaPods for iOS, Android Studio for Android |
-| Windows | Android, web | [Flutter](https://docs.flutter.dev/get-started/install/windows), Android Studio (JDK 17 is bundled) |
+| Windows | Android, web | [Flutter](https://docs.flutter.dev/get-started/install/windows), Android Studio (its bundled JDK works; the app targets Java 17) |
 | Linux | Android, web | [Flutter](https://docs.flutter.dev/get-started/install/linux), Android Studio |
 
 ```bash
