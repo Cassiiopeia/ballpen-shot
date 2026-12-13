@@ -359,6 +359,12 @@ jobs:
           flutter analyze --no-fatal-infos
           echo "✅ Code analysis done"
 
+      # Tells a contributor how to fix a failure
+      - name: How to fix an analyze failure
+        if: failure() && steps.analyze.outcome == 'failure'
+        run: |
+          echo "::error title=flutter analyze failed::Run 'flutter pub get' then 'flutter analyze' locally to see the same errors and fix them. See CONTRIBUTING.md."
+
       # Record the analysis result
       - name: Record analyze result
         id: result

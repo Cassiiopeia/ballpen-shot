@@ -1,0 +1,34 @@
+name: Contributor checks
+
+# flutter test for pull requests, with a hint on how to fix a failure.
+# (PROJECT-Flutter-CI runs flutter analyze and the app builds, not the tests.)
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contributor-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: flutter test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.9'
+          cache: true
+      - run: flutter pub get
+      - name: Run tests
+        run: flutter test
+      - name: How to fix a failure
+        if: failure()
+        run: |
+          echo "::error title=flutter test failed::Run 'flutter test' locally to see the same failure. If the failing test is in test/architecture, you broke a code rule in docs/architecture/rules/*.rule: fix the code and do not add lines to a .allow file. See CONTRIBUTING.md."
