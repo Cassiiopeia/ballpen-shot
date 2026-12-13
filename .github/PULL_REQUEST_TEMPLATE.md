@@ -1,10 +1,13 @@
-## ✨ 변경 사항
---- 
-<!-- 핵심적으로 변경된 사항들을 간략하게 서술해주세요. -> 예시: S3 업로드 기능 추가 -->
+## Summary
+<!-- What changes and why, in a few lines. -->
 
+Closes #
 
-## ✅ 테스트
----
+## Checks
+- [ ] `flutter analyze` has no issues
+- [ ] `flutter test` passes (including `test/architecture`)
+- [ ] Screens: checked on a device or in the web editor (add a screenshot), or not a UI change
+- [ ] No new lines in `docs/architecture/rules/*.allow`
+- [ ] No videos or personal data of other people in the diff or screenshots
 
-- [ ] 수동 테스트 완료
-- [ ] 테스트 코드 완료
+<!-- 한국어로 적어도 됩니다 / Korean is fine too -->
