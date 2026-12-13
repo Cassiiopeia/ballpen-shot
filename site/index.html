@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BallPinShot: golf shot tracer for your swing videos</title>
+  <meta name="description" content="Golf shot tracer that draws the ball flight path on swing videos, on device. 볼핀샷">
+  <meta property="og:title" content="BallPinShot">
+  <meta property="og:description" content="Draw the ball flight on your swing video.">
+  <meta property="og:image" content="https://cassiiopeia.github.io/ballpen-shot/images/editor.jpg">
+  <link rel="icon" type="image/png" href="images/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <span class="brand"><img src="images/icon.png" alt="" width="32" height="32">BallPinShot</span>
+    <nav aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1 data-i18n="tagline">Draw the ball flight on your swing video.</h1>
+        <p class="lead" data-i18n="lead">BallPinShot finds the shot in the video and traces it, on your device. No sign-up, no upload for analysis.</p>
+        <p class="actions">
+          <a class="button primary" href="https://apps.apple.com/app/id6841714689" data-i18n="appStore">Download on the App Store</a>
+          <a class="button" href="app/" data-i18n="openWeb">Try the web editor</a>
+          <a class="button" href="https://github.com/Cassiiopeia/ballpen-shot" data-i18n="source">Source on GitHub</a>
+        </p>
+      </div>
+      <img class="shot" src="images/editor.jpg" alt="Editor with a red trace on a swing video" width="600" height="1300">
+    </section>
+
+    <section>
+      <h2 data-i18n="whatTitle">What it does</h2>
+      <ul class="cards">
+        <li><h3 data-i18n="f1Title">Automatic trace</h3><p data-i18n="f1Body">Finds the shot and draws the flight path. Pick several videos and they are analysed one by one. (iOS and Android)</p></li>
+        <li><h3 data-i18n="f2Title">Draw and fix by hand</h3><p data-i18n="f2Body">Tap points yourself, drag them with a magnifier, move the landing spot, undo and redo.</p></li>
+        <li><h3 data-i18n="f3Title">Style the line</h3><p data-i18n="f3Body">Presets, colours and effects, plus landing target and score overlay.</p></li>
+        <li><h3 data-i18n="f4Title">Save and share</h3><p data-i18n="f4Body">Export the video with the trace at original, 1080p or 720p, at normal or half speed.</p></li>
+        <li><h3 data-i18n="f5Title">Library</h3><p data-i18n="f5Body">Shots grouped by date, with favourites.</p></li>
+      </ul>
+      <p class="note" data-i18n="limits">Automatic analysis can miss a shot depending on video quality, background and camera angle. Draw it by hand when it does.</p>
+    </section>
+
+    <section>
+      <h2 data-i18n="demoTitle">Screens</h2>
+      <p class="note" data-i18n="demoNote">The app interface is in Korean.</p>
+      <div class="gallery">
+        <figure><img src="images/editor.jpg" alt="" loading="lazy"><figcaption data-i18n="altEditor">Editor with a red trace on a swing video</figcaption></figure>
+        <figure><img src="images/color.jpg" alt="" loading="lazy"><figcaption data-i18n="altColor">Colour picker changing the trace to yellow</figcaption></figure>
+        <figure><img src="images/library.jpg" alt="" loading="lazy"><figcaption data-i18n="altLibrary">Library of saved shots</figcaption></figure>
+        <figure><img src="images/export.jpg" alt="" loading="lazy"><figcaption data-i18n="altExport">Video export options</figcaption></figure>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-i18n="getTitle">Install or play</h2>
+      <ul class="cards">
+        <li><h3><a href="https://apps.apple.com/app/id6841714689" data-i18n="iosTitle">iPhone</a></h3><p data-i18n="iosBody">Free on the App Store. iOS 16 or later.</p></li>
+        <li><h3><a href="app/" data-i18n="webTitle">Web</a></h3><p data-i18n="webBody">Runs in the browser. Manual tracing only, and edits last for the session.</p></li>
+        <li><h3 data-i18n="androidTitle">Android</h3><p data-i18n="androidBody">In closed testing on Google Play, not yet public. You can build it from source.</p></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer><a href="privacy.html" data-i18n="privacy">Privacy policy (Korean)</a></footer>
+  <script src="lang.js"></script>
+  <script src="text.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

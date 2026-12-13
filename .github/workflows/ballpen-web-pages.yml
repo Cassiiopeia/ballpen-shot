@@ -2,7 +2,12 @@ name: 볼핀샷 웹 배포
 
 on:
   push:
-    branches: [deploy]
+    branches: [deploy, main]
+    paths:
+      - 'site/**'
+      - 'docs/images/**'
+      - 'web/**'
+      - '.github/workflows/ballpen-web-pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,13 +26,17 @@ jobs:
         with:
           flutter-version: '3.38.9'
           cache: true
+      - name: 소개 페이지 테스트
+        run: node --test site/test/*.test.js
       - run: flutter pub get
       - run: flutter analyze
-      # 프로젝트 사이트의 하위 경로에서 웹 에셋을 읽도록 경로를 고정한다.
-      - run: flutter build web --release --base-href /ballpen-shot/
+      # 웹 앱은 프로젝트 사이트의 /app/ 하위 경로에서 에셋을 읽는다.
+      - run: flutter build web --release --base-href /ballpen-shot/app/
+      - name: 소개 페이지와 웹 앱 합치기
+        run: bash site/build.sh _site build/web
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: build/web
+          path: _site
   deploy:
     needs: build
     runs-on: ubuntu-latest
