@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
 import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
@@ -103,7 +104,10 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                EditorGuideCard.toMessage(step),
+                // 좁은 폭에서 "보세 / 요"처럼 단어 중간에서 끊지 않음
+                KoreanLineBreak.keepWordsWhole(
+                  EditorGuideCard.toMessage(step),
+                ),
                 maxLines: 2,
                 style: BsTypography.label,
               ),

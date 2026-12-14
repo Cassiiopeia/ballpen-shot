@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
@@ -119,9 +120,14 @@ bool _isLoupeShown(WidgetTester tester) => find
     .evaluate()
     .isNotEmpty;
 
+// 화면에 그리는 점 1개 안내 문구 (단어 단위 줄바꿈 이음표 포함)
+final String _singlePointHintText = KoreanLineBreak.keepWordsWhole(
+  EditorSinglePointHint.message,
+);
+
 /// 점 1개 안내 투명도 (안내가 없으면 null)
 double? _readSinglePointHintOpacity(WidgetTester tester) {
-  final Finder hintText = find.text(EditorSinglePointHint.message);
+  final Finder hintText = find.text(_singlePointHintText);
   if (hintText.evaluate().isEmpty) return null;
   return tester
       .widget<AnimatedOpacity>(
@@ -488,7 +494,7 @@ void main() {
         expect(_readSinglePointHintOpacity(tester), 1);
         // 점보다 위에 표시
         expect(
-          tester.getRect(find.text(EditorSinglePointHint.message)).bottom,
+          tester.getRect(find.text(_singlePointHintText)).bottom,
           lessThan(firstPoint.dy),
         );
         // 2개가 되면 선이 생기므로 안내 없음
