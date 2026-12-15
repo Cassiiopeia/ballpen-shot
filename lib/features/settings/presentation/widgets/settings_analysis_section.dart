@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_row.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
@@ -67,6 +68,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
                 ],
               ),
             ),
+            const DeviceTuningRow(),
             BsAnimatedSize(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

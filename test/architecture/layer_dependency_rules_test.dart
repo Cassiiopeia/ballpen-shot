@@ -36,7 +36,9 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
       },
       'field_feedback': <String>{'auto_track', 'library', 'trajectory'},
       // intro (첫 실행 소개·질문 2개): 답을 분석 정확도(auto_track)·거리 단위(shot_overlay)에 저장하고, 기존 사용자는 editor·library 기록으로 판정
+      'device_tuning': <String>{'auto_track'},
       'intro': <String>{
+        'device_tuning',
         'auto_track',
         'editor',
         'library',
@@ -44,6 +46,7 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
         'trajectory',
       },
       'settings': <String>{
+        'device_tuning',
         'analysis_queue',
         'intro',
         'auto_track',
@@ -62,6 +65,7 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
         'trajectory',
       },
       'home': <String>{
+        'device_tuning',
         'analysis_queue',
         'editor',
         'intro',
