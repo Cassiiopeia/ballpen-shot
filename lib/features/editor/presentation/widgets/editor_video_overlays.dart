@@ -125,6 +125,7 @@ class EditorVideoOverlays extends StatelessWidget {
             ],
           ),
         ),
+        _buildTopNotice(videoRect),
         // 타구·상황 줄: 기본은 영상 위쪽, 확대하면 영역 맨 위, 칩은 영상 가운데 (선택 상황은 아이콘이 많아 영상 폭을 넘을 수 있음)
         ValueListenableBuilder<CanvasZoom>(
           valueListenable: canvasZoom,
@@ -152,6 +153,16 @@ class EditorVideoOverlays extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+
+  /// 위쪽 알림: 아래쪽 점을 가리지 않도록 타구·상황 줄 아래
+  Widget _buildTopNotice(Rect videoRect) {
+    return Positioned(
+      left: BsSpacing.screenEdge,
+      right: BsSpacing.screenEdge,
+      top: videoRect.top + BsSizes.touchTarget + BsSpacing.md,
+      child: const EditorNoticeToast(isAtTop: true),
     );
   }
 
