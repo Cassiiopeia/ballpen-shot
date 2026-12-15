@@ -70,48 +70,20 @@ class ShotNumberPainter extends CustomPainter {
     double scale,
   ) {
     final BallFlight flight = flights[window.flightIndex];
-    final double progress = window.progressAt(time);
-    // 줄 2개: 비거리 > 비행 시간 (없는 값은 빠짐, 비행 시간만 있으면 큰 숫자)
-    final List<({String text, String finalText})> lines =
-        <({String text, String finalText})>[
-          if (flight.carryDistance case final FlightDistance carry)
-            (
-              text: ShotMarkerTexts.toCountedDistanceLabel(
-                carry,
-                distanceUnit,
-                progress,
-              ),
-              finalText: ShotMarkerTexts.toDistanceLabel(carry, distanceUnit),
-            ),
-          if (window.flightTime case final Duration flightTime)
-            (
-              text: ShotMarkerTexts.toFlightTimeLabel(flightTime * progress),
-              finalText: ShotMarkerTexts.toFlightTimeLabel(flightTime),
-            ),
-        ];
+    final List<({String text, String finalText})> lines = _linesOf(
+      window,
+      window.progressAt(time),
+    );
     final List<TextPainter> painters = <TextPainter>[
       for (final (int lineIndex, ({String text, String finalText}) line)
           in lines.indexed)
         _layoutText(line.text, isHeadline: lineIndex == 0, scale: scale),
     ];
-    double width = 0;
-    double height = _verticalPadding * scale * 2;
-    for (final (int lineIndex, ({String text, String finalText}) line)
-        in lines.indexed) {
-      final TextPainter finalPainter = _layoutText(
-        line.finalText,
-        isHeadline: lineIndex == 0,
-        scale: scale,
-      );
-      if (finalPainter.width > width) width = finalPainter.width;
-      height += finalPainter.height;
-      finalPainter.dispose();
-    }
     final Rect plate = _placePlate(
       size,
       flight,
       time,
-      Size(width + _horizontalPadding * scale * 2, height),
+      _plateSizeOf(lines, scale),
       scale,
     );
 
@@ -134,6 +106,67 @@ class ShotNumberPainter extends CustomPainter {
       painter.dispose();
     }
     canvas.restore();
+  }
+
+  /// 타구마다 최종 값 판 자리 (올라가기가 끝난 시각 기준, 스코어 판이 피할 영역)
+  List<Rect> finalPlatesOn(Size size) {
+    final double scale = size.width / _referenceWidthPixels;
+    return <Rect>[
+      for (final ShotNumberWindow window in windows)
+        if (window.flightIndex < flights.length)
+          _placePlate(
+            size,
+            flights[window.flightIndex],
+            window.countEnd,
+            _plateSizeOf(_linesOf(window, 1), scale),
+            scale,
+          ),
+    ];
+  }
+
+  /// 줄 2개: 비거리 > 비행 시간 (없는 값은 빠짐, 비행 시간만 있으면 큰 숫자)
+  List<({String text, String finalText})> _linesOf(
+    ShotNumberWindow window,
+    double progress,
+  ) {
+    final BallFlight flight = flights[window.flightIndex];
+    return <({String text, String finalText})>[
+      if (flight.carryDistance case final FlightDistance carry)
+        (
+          text: ShotMarkerTexts.toCountedDistanceLabel(
+            carry,
+            distanceUnit,
+            progress,
+          ),
+          finalText: ShotMarkerTexts.toDistanceLabel(carry, distanceUnit),
+        ),
+      if (window.flightTime case final Duration flightTime)
+        (
+          text: ShotMarkerTexts.toFlightTimeLabel(flightTime * progress),
+          finalText: ShotMarkerTexts.toFlightTimeLabel(flightTime),
+        ),
+    ];
+  }
+
+  /// 최종 값 글자에 안 여백을 더한 판 크기
+  Size _plateSizeOf(
+    List<({String text, String finalText})> lines,
+    double scale,
+  ) {
+    double width = 0;
+    double height = _verticalPadding * scale * 2;
+    for (final (int lineIndex, ({String text, String finalText}) line)
+        in lines.indexed) {
+      final TextPainter finalPainter = _layoutText(
+        line.finalText,
+        isHeadline: lineIndex == 0,
+        scale: scale,
+      );
+      if (finalPainter.width > width) width = finalPainter.width;
+      height += finalPainter.height;
+      finalPainter.dispose();
+    }
+    return Size(width + _horizontalPadding * scale * 2, height);
   }
 
   /// 착지 점(타깃이 있으면 그 꼭대기) 위 가운데, 화면 안으로 제한

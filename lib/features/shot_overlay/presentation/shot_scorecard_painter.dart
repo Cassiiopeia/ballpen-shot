@@ -1,15 +1,17 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 스코어 표시 그리기 (편집 화면 층·영상 저장 겹침 그림·모양 카드 미리보기 공용): 띠·카드·점수판, 위·아래
-/// 크기는 영상 폭 기준 비율, 화면에 고정되는 요소라 좌우 반전 캔버스에서는 통째로 되뒤집어 그림
+/// 크기는 영상 짧은 변 기준 비율, 자리는 고른 위·아래에서 궤적 선·수치 판을 피함, 화면에 고정되는 요소라 좌우 반전 캔버스에서는 통째로 되뒤집어 그림
 class ShotScorecardPainter extends CustomPainter {
   ShotScorecardPainter({
     required this.scorecard,
@@ -17,12 +19,13 @@ class ShotScorecardPainter extends CustomPainter {
     required this.readPosition,
     required this.isMirrored,
     this.fixedScale,
+    this.avoidedAreas = ShotScorecardAvoidedAreas.none,
     super.repaint,
   });
 
-  // 크기 기준 영상 폭 (표식·수치와 같음)
-  static const double _referenceWidthPixels = 390;
-  // 영상 가장자리 간격, 안 여백, 줄 간격, 모서리, 칸 최소 폭 (영상 폭 390일 때 픽셀)
+  // 크기 기준 영상 짧은 변 (가로 영상에서 판이 커지지 않게)
+  static const double _referenceShortSidePixels = 390;
+  // 영상 가장자리 간격, 안 여백, 줄 간격, 모서리, 칸 최소 폭 (영상 짧은 변 390일 때 픽셀)
   static const double _edgeInset = 12;
   static const double _padding = 10;
   static const double _lineGap = 3;
@@ -36,8 +39,9 @@ class ShotScorecardPainter extends CustomPainter {
   // 매 프레임 현재 영상 시각
   final Duration Function() readPosition;
   final bool isMirrored;
-  // 모양 카드 미리보기 배율 (null: 영상 폭 비율)
+  // 모양 카드 미리보기 배율 (null: 영상 짧은 변 비율)
   final double? fixedScale;
+  final ShotScorecardAvoidedAreas avoidedAreas;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -55,7 +59,8 @@ class ShotScorecardPainter extends CustomPainter {
         Paint()..color = BsColors.sceneMarkerStroke.withValues(alpha: opacity),
       );
     }
-    final double scale = fixedScale ?? size.width / _referenceWidthPixels;
+    final double scale =
+        fixedScale ?? size.shortestSide / _referenceShortSidePixels;
     switch (scorecard.style) {
       case ScorecardStyle.band:
         _drawBand(canvas, size, scale);
@@ -88,9 +93,9 @@ class ShotScorecardPainter extends CustomPainter {
     final double fit = math.min(1, available / math.max(1, contentWidth));
     final double height =
         math.max(title.height, summary.height) + _padding * scale * 2;
-    final double top = scorecard.placement == ScorecardPlacement.top
-        ? _edgeInset * scale
-        : size.height - _edgeInset * scale - height;
+    final double top = _findOrigin(size, Size(size.width, height), <double>[
+      0,
+    ], scale).dy;
     canvas.drawRect(
       Rect.fromLTWH(0, top, size.width, height),
       Paint()..color = BsColors.sceneMarkerLabelFill,
@@ -142,12 +147,10 @@ class ShotScorecardPainter extends CustomPainter {
         ) +
         _lineGap * scale * (lines.length - 1) +
         _padding * scale * 2;
-    final Offset origin = Offset(
+    final Offset origin = _findOrigin(size, Size(width, height), <double>[
       _edgeInset * scale,
-      scorecard.placement == ScorecardPlacement.top
-          ? _edgeInset * scale
-          : size.height - _edgeInset * scale - height,
-    );
+      size.width - _edgeInset * scale - width,
+    ], scale);
     _drawPlate(canvas, origin & Size(width, height), scale);
     double top = origin.dy + _padding * scale;
     for (final TextPainter line in lines) {
@@ -189,14 +192,13 @@ class ShotScorecardPainter extends CustomPainter {
         : cells.first.$1.height + cells.first.$2.height + _padding * scale;
     final double height =
         titleHeight + cellHeight + (cells.isEmpty ? _padding * scale : 0);
-    final Rect plate = Rect.fromLTWH(
-      (size.width - width) / 2,
-      scorecard.placement == ScorecardPlacement.top
-          ? _edgeInset * scale
-          : size.height - _edgeInset * scale - height,
-      width,
-      height,
-    );
+    final Rect plate =
+        _findOrigin(size, Size(width, height), <double>[
+          (size.width - width) / 2,
+          _edgeInset * scale,
+          size.width - _edgeInset * scale - width,
+        ], scale) &
+        Size(width, height);
     _drawPlate(canvas, plate, scale);
     title?.paint(
       canvas,
@@ -237,6 +239,20 @@ class ShotScorecardPainter extends CustomPainter {
     title?.dispose();
   }
 
+  Offset _findOrigin(
+    Size canvasSize,
+    Size plateSize,
+    List<double> horizontalLefts,
+    double scale,
+  ) => ShotScorecardPlacement.findOrigin(
+    canvasSize: canvasSize,
+    plateSize: plateSize,
+    preferred: scorecard.placement,
+    horizontalLefts: horizontalLefts,
+    edgeInset: _edgeInset * scale,
+    avoidedAreas: avoidedAreas.areasOn(canvasSize, isMirrored: isMirrored),
+  );
+
   void _drawPlate(Canvas canvas, Rect plate, double scale) {
     canvas.drawRRect(
       RRect.fromRectAndRadius(plate, Radius.circular(_cornerRadius * scale)),
@@ -267,5 +283,10 @@ class ShotScorecardPainter extends CustomPainter {
   bool shouldRepaint(ShotScorecardPainter oldDelegate) =>
       oldDelegate.scorecard != scorecard ||
       oldDelegate.window != window ||
-      oldDelegate.isMirrored != isMirrored;
+      oldDelegate.isMirrored != isMirrored ||
+      !identical(oldDelegate.avoidedAreas.flights, avoidedAreas.flights) ||
+      !listEquals(
+        oldDelegate.avoidedAreas.numberWindows,
+        avoidedAreas.numberWindows,
+      );
 }
