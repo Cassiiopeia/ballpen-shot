@@ -15,12 +15,15 @@ class HomePickVideoAction extends StatelessWidget {
     super.key,
     required this.isOpeningVideo,
     required this.hasOpenFailed,
+    this.skippedVideoCount = 0,
     required this.onPressed,
     this.isFloating = false,
   });
 
   final bool isOpeningVideo;
   final bool hasOpenFailed;
+  // 고른 영상 중 복사하지 못해 건너뛴 수 (0이면 안 보임)
+  final int skippedVideoCount;
   final VoidCallback onPressed;
 
   // 격자 위에 떠 있는 자리: 오류 글이 묻히지 않게 단색 패널에 담음
@@ -38,14 +41,18 @@ class HomePickVideoAction extends StatelessWidget {
     );
   }
 
+  /// 한 줄 안내: 열기 실패 > 건너뛴 영상 수 (둘 다 아니면 안 보임)
   Widget _buildOpenFailedMessage() {
+    final bool hasMessage = hasOpenFailed || skippedVideoCount > 0;
     final Widget message = Text(
-      _openFailedMessage,
+      hasOpenFailed
+          ? _openFailedMessage
+          : '영상 $skippedVideoCount개를 가져오지 못했어요. 저장 공간이 부족하거나 사진 보관함에서 내려받지 못했어요.',
       textAlign: TextAlign.center,
       style: BsTypography.label.copyWith(color: BsColors.danger),
     );
     return BsAnimatedSize(
-      child: hasOpenFailed
+      child: hasMessage
           ? Padding(
               padding: const EdgeInsets.only(
                 bottom: BsSpacing.floatingStackGap,

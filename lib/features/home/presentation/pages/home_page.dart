@@ -58,6 +58,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   bool _isOpeningVideo = false;
   bool _hasOpenFailed = false;
+  // 마지막으로 고른 영상 중 가져오지 못해 건너뛴 수
+  int _skippedVideoCount = 0;
 
   /// 되돌리기 기간 중인 삭제를 지금 실행 (알림이 가려지는 화면 이동)
   void _commitPendingDeletion() {
@@ -268,6 +270,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() {
       _isOpeningVideo = true;
       _hasOpenFailed = false;
+      _skippedVideoCount = 0;
     });
     final SwingVideoPickResult pickResult = await openVideo();
     final controller = pickResult.controller;
@@ -287,6 +290,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() {
       _isOpeningVideo = false;
       _hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
+      _skippedVideoCount = pickResult.skippedCount;
     });
     if (controller == null || session == null) return;
     ref.read(editorSessionProvider.notifier).open(session);
@@ -406,6 +410,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return HomePickVideoAction(
       isOpeningVideo: _isOpeningVideo,
       hasOpenFailed: _hasOpenFailed,
+      skippedVideoCount: _skippedVideoCount,
       onPressed: _onPickVideoPressed,
       isFloating: isFloating,
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -74,9 +75,11 @@ class AnalysisContinuationSession {
         _hasAttemptedStart = false;
         if (_queue.isPaused) _queue.resume();
         _startIfNeeded();
+        _syncScreenAwake();
       case AppLifecycleState.paused:
         _isAppInForeground = false;
         if (_progress.hasActiveJob && !_mode.isRunning) _pauseQueue();
+        _syncScreenAwake();
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
@@ -114,6 +117,7 @@ class AnalysisContinuationSession {
   void _onProgressChanged(AnalysisContinuationProgress progress) {
     final bool didHaveActiveJob = _progress.hasActiveJob;
     _progress = progress;
+    _syncScreenAwake();
     if (progress.hasActiveJob) {
       if (_mode.isRunning) {
         unawaited(_platform.update(progress));
@@ -219,5 +223,19 @@ class AnalysisContinuationSession {
   void _pauseQueue() {
     AppLogger.info(_logTag, 'queue paused outside app');
     _queue.pause();
+    _syncScreenAwake();
+  }
+
+  /// 화면 켜 두기: 앱이 앞이고 분석이 돌 때만 (끝·멈춤·뒤로 가면 끔, 잠금으로 분석이 끊기는 것 방지)
+  void _syncScreenAwake() {
+    final bool shouldKeepScreenAwake =
+        _isAppInForeground && _progress.hasActiveJob && !_queue.isPaused;
+    // 화면 켜기 실패는 분석에 영향 없음 (기록만)
+    unawaited(
+      WakelockPlus.toggle(enable: shouldKeepScreenAwake).catchError(
+        (Object error) =>
+            AppLogger.warning(_logTag, 'screen awake failed', error: error),
+      ),
+    );
   }
 }

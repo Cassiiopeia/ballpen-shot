@@ -34,17 +34,23 @@ class SwingVideoPicker {
         AppLogger.info(_logTag, 'pick cancelled');
         return const SwingVideoPickResult.cancelled();
       }
-      final PlatformFile file = files.first;
+      // 못 가져온 영상은 경로 없는 자리표시로 옴 (file_picker_darwin 포크, third_party)
+      final List<PlatformFile> loadedFiles = <PlatformFile>[
+        for (final PlatformFile pickedFile in files)
+          if (kIsWeb || pickedFile.path != null) pickedFile,
+      ];
+      final int skippedCount = files.length - loadedFiles.length;
       AppLogger.info(
         _logTag,
-        'picked : count=${files.length} ${LogValueSanitizer.describeVideoFile(file.name)}',
+        'picked : count=${files.length} skipped=$skippedCount'
+        '${loadedFiles.isEmpty ? '' : ' ${LogValueSanitizer.describeVideoFile(loadedFiles.first.name)}'}',
       );
       if (files.length > 1) {
         return SwingVideoPickResult.multiple(<String>[
-          for (final PlatformFile pickedFile in files)
-            if (pickedFile.path != null) pickedFile.path!,
-        ]);
+          for (final PlatformFile pickedFile in loadedFiles) pickedFile.path!,
+        ], skippedCount: skippedCount);
       }
+      final PlatformFile file = loadedFiles.single;
       // 웹은 파일 경로가 없어 blob 주소로 재생
       controller = kIsWeb
           ? VideoPlayerController.networkUrl(file.uri)
