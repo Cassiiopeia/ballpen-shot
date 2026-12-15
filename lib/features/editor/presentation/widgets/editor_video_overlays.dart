@@ -2,6 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
@@ -118,15 +125,71 @@ class EditorVideoOverlays extends StatelessWidget {
             ],
           ),
         ),
-        // 타구·상황 줄: 영상 위쪽 가장자리, 칩은 영상 가운데 (선택 상황은 아이콘이 많아 영상 폭을 넘을 수 있음)
-        Positioned(
-          left: BsSpacing.sm,
-          right: BsSpacing.sm,
-          top: videoRect.top + BsSpacing.xs,
+        // 타구·상황 줄: 기본은 영상 위쪽, 확대하면 영역 맨 위, 칩은 영상 가운데 (선택 상황은 아이콘이 많아 영상 폭을 넘을 수 있음)
+        ValueListenableBuilder<CanvasZoom>(
+          valueListenable: canvasZoom,
           child: EditorContextRow(playback: playback),
+          builder: (context, zoom, row) {
+            // 확대 중에는 위쪽 여백을 먼저 쓰고, 여백이 좁으면 손잡이에 터치 우선권을 줌
+            final double top =
+                (zoom.isZoomed ? 0 : videoRect.top) + BsSpacing.xs;
+            return Positioned(
+              left: BsSpacing.sm,
+              right: BsSpacing.sm,
+              top: top,
+              child: _HandlePriority(
+                hitsHandle: (position) =>
+                    zoom.isZoomed &&
+                    _isHandleHit(
+                      context,
+                      zoom,
+                      videoRect,
+                      position + Offset(BsSpacing.sm, top),
+                    ),
+                child: row!,
+              ),
+            );
+          },
         ),
       ],
     );
+  }
+
+  /// 줄과 겹친 점 중심만 양보해 바로 옆 버튼은 계속 누를 수 있게 함
+  bool _isHandleHit(
+    BuildContext context,
+    CanvasZoom zoom,
+    Rect video,
+    Offset position,
+  ) {
+    if (!video.contains(position) || playback.isPlaying.value) return false;
+    final EditorState state = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(editorProvider);
+    if (!state.isTrajectoryVisible) return false;
+    final bool isTarget = EditorTargetEditing.isActive(state);
+    final flight = state.selectedFlight;
+    if (!isTarget && flight == null) return false;
+    final CanvasViewTransform transform = CanvasViewTransform(
+      viewportSize: video.size,
+      zoom: zoom,
+      isMirrored: state.isMirrored,
+    );
+    final time = playback.position.value;
+    return transform.findNearestPointIndex(
+          points: transform.toHandlePoints(
+            isTarget
+                ? EditorTargetEditing.handlePointsAt(state, time)
+                : flight!.pointsInFrameAt(time),
+            landingIndex: isTarget ? 0 : flight!.landingIndex,
+            edgeMarginPixels: BsSizes.handleHitRadius,
+          ),
+          viewportPosition: position - video.topLeft,
+          hitRadius: BsSizes.handleBracketHalfExtent,
+          hasHandle: isTarget ? null : flight!.hasPointHandle,
+        ) !=
+        null;
   }
 
   /// 타구·상황 줄 아래 한 줄: 원래 크기(오른쪽) > 후보 알림(가운데)
@@ -166,4 +229,33 @@ class EditorVideoOverlays extends StatelessWidget {
       ),
     );
   }
+}
+
+// 제스처 경쟁이 시작되기 전에 점 위 입력을 아래 영상으로 전달
+class _HandlePriority extends SingleChildRenderObjectWidget {
+  const _HandlePriority({required this.hitsHandle, required super.child});
+
+  final bool Function(Offset) hitsHandle;
+
+  @override
+  _HandlePriorityBox createRenderObject(BuildContext context) =>
+      _HandlePriorityBox(hitsHandle);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _HandlePriorityBox renderObject,
+  ) {
+    renderObject.hitsHandle = hitsHandle;
+  }
+}
+
+class _HandlePriorityBox extends RenderProxyBox {
+  _HandlePriorityBox(this.hitsHandle);
+
+  bool Function(Offset) hitsHandle;
+
+  @override
+  hitTest(BoxHitTestResult hitPath, {required Offset position}) =>
+      !hitsHandle(position) && super.hitTest(hitPath, position: position);
 }
