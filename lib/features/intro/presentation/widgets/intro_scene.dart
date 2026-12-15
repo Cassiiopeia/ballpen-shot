@@ -24,6 +24,8 @@ class IntroScene extends StatelessWidget {
 
   // 공 캐릭터 한 변 (장면 폭 비율): 티 위 큰 모습, 날아가는 중 시작과 끝
   static const double _heroBallWidthRatio = 0.3;
+  // 낮은 장면에서 돋보기 공이 아래로 잘리지 않는 높이 비율 (티 위치 세로 0.8 기준 아래 여백 포함)
+  static const double _heroBallMaxHeightRatio = 0.36;
   static const double _flyingBallWidthRatio = 0.13;
   static const double _landedBallWidthRatio = 0.07;
   // 멈춘 뒤 공 크기 (착지 크기의 1.5배, 눈이 읽힘)
@@ -108,7 +110,12 @@ class IntroScene extends StatelessWidget {
                       IntroFlightPath.settleProgressAt(timelineProgress)
             : _flyingBallWidthRatio +
                   (_landedBallWidthRatio - _flyingBallWidthRatio) * flight;
-        final double ballSize = size.width * widthRatio;
+        final double ballSize = isLooking
+            ? math.min(
+                size.width * widthRatio,
+                size.height * _heroBallMaxHeightRatio,
+              )
+            : size.width * widthRatio;
         return Stack(
           children: <Widget>[
             Positioned(

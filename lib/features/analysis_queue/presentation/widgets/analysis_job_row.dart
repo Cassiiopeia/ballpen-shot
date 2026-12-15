@@ -86,7 +86,8 @@ class AnalysisJobRow extends StatelessWidget {
         const SizedBox(height: BsSpacing.xxs),
         Text(
           AnalysisStatusLabels.formatJobStatus(job, waitingPosition),
-          maxLines: 1,
+          // 실패 이유는 큰 글자에서도 잘리지 않게 줄바꿈
+          maxLines: job.status == AnalysisJobStatus.failed ? 3 : 1,
           overflow: TextOverflow.ellipsis,
           style: BsTypography.caption.copyWith(
             color: job.status == AnalysisJobStatus.failed
