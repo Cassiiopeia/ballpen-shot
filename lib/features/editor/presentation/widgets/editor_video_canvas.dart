@@ -187,7 +187,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
         tween: Tween<double>(
           end: isMirrored ? _mirroredScaleX : _originalScaleX,
         ),
-        duration: BsMotion.normal,
+        duration: BsMotion.resolve(context, BsMotion.normal),
         curve: BsMotion.curve,
         builder: (BuildContext context, double scaleX, Widget? child) {
           return Transform.scale(scaleX: scaleX, child: child);
@@ -252,7 +252,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
       builder: (BuildContext context, Widget? layer) {
         return AnimatedOpacity(
           opacity: widget.playback.isPlaying.value ? 0 : 1,
-          duration: BsMotion.fast,
+          duration: BsMotion.resolve(context, BsMotion.fast),
           child: layer,
         );
       },

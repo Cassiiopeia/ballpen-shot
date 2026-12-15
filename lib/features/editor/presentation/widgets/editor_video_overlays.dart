@@ -218,7 +218,7 @@ class EditorVideoOverlays extends StatelessWidget {
       valueListenable: canvasZoom,
       builder: (BuildContext context, CanvasZoom zoom, Widget? button) {
         return AnimatedSwitcher(
-          duration: BsMotion.fast,
+          duration: BsMotion.resolve(context, BsMotion.fast),
           child: zoom.isZoomed ? button : const SizedBox.shrink(),
         );
       },

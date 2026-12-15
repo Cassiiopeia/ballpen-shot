@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.da
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
@@ -140,8 +141,9 @@ class EditorExportSheet extends ConsumerWidget {
     }
     final BsIllustrationKind? illustration = switch (status) {
       VideoExportStatus.completed => BsIllustrationKind.taskSucceeded,
-      VideoExportStatus.failed ||
-      VideoExportStatus.cancelled => BsIllustrationKind.taskFailed,
+      VideoExportStatus.failed => BsIllustrationKind.taskFailed,
+      // 취소는 실패가 아니라 원본을 그대로 둔 상태
+      VideoExportStatus.cancelled => BsIllustrationKind.photoSavePermission,
       // 만드는 동안은 날아가는 공
       VideoExportStatus.running => BsIllustrationKind.homeFlight,
       VideoExportStatus.idle => null,
@@ -150,9 +152,12 @@ class EditorExportSheet extends ConsumerWidget {
       if (illustration != null) ...<Widget>[
         // 낮은 화면에서는 그림이 줄어듦
         Flexible(
-          child: BsIllustration(
-            kind: illustration,
-            size: BsSizes.sheetIllustration,
+          child: BsRiseIn(
+            key: ValueKey<VideoExportStatus>(status),
+            child: BsIllustration(
+              kind: illustration,
+              size: BsSizes.sheetIllustration,
+            ),
           ),
         ),
         const SizedBox(height: BsSpacing.md),

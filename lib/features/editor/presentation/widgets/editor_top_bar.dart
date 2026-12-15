@@ -103,7 +103,7 @@ class EditorTopBar extends ConsumerWidget {
         ],
         if (onDonePressed != null) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
-          _buildDoneButton(),
+          _buildDoneButton(ref.context),
         ],
       ],
     );
@@ -125,9 +125,9 @@ class EditorTopBar extends ConsumerWidget {
   }
 
   /// 완료 버튼(주): 저장 중에는 같은 자리에서 진행 표시
-  Widget _buildDoneButton() {
+  Widget _buildDoneButton(BuildContext context) {
     return AnimatedSwitcher(
-      duration: BsMotion.fast,
+      duration: BsMotion.resolve(context, BsMotion.fast),
       child: isSavingShot
           ? const SizedBox.square(
               key: ValueKey<String>('savingShot'),

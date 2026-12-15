@@ -10,13 +10,14 @@ import 'package:ballpen_shot/features/editor/application/canvas_view_transform.d
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
-/// 점 1개 안내: 선택한 타구의 점이 1개가 되면 점 위에 "한 점 더 찍으면 궤적이 그려져요" 3초
+/// 점 1개 안내: 선택한 타구의 점이 1개가 되면 점 위에 "다음 장면에서 빈 곳을 길게 눌러요" 3초
 /// 확대·반전 밖(뷰포트 좌표)에 그려 글자가 뒤집히지 않음, 재생 중·선 숨기기 중·점이 1개가 아니면 숨김
 class EditorSinglePointHint extends ConsumerStatefulWidget {
   const EditorSinglePointHint({
@@ -26,7 +27,7 @@ class EditorSinglePointHint extends ConsumerStatefulWidget {
     required this.isPlaying,
   });
 
-  static const String message = '한 점 더 찍으면 궤적이 그려져요';
+  static const String message = '다음 장면에서 빈 곳을 길게 눌러요';
   // 안내를 보여 주는 시간
   static const Duration visibleDuration = Duration(seconds: 3);
 
@@ -93,7 +94,10 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
     );
     // 점 1개 상태면 자리는 유지 (3초 뒤·재생 중에는 투명도로 사라짐)
     final bool hasSinglePoint =
-        isTrajectoryVisible && flight != null && flight.points.length == 1;
+        isTrajectoryVisible &&
+        flight != null &&
+        flight.points.length == 1 &&
+        !ref.watch(impactPickProvider.select((state) => state.isPlacingPoints));
     return IgnorePointer(
       child: ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[
