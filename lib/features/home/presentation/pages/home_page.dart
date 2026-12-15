@@ -20,6 +20,8 @@ import 'package:ballpen_shot/features/home/presentation/widgets/analysis_outside
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
+import 'package:ballpen_shot/features/intro/application/intro_gate_notifier.dart';
+import 'package:ballpen_shot/features/intro/presentation/pages/intro_page.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
@@ -33,6 +35,7 @@ import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -49,8 +52,8 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-/// 홈 본문 종류: loading 보관함 읽는 중, start 시작 화면, library 보관함
-enum _HomeBody { loading, start, library }
+/// 홈 본문 종류: loading 보관함 읽는 중, intro 첫 실행 소개, start 시작 화면, library 보관함
+enum _HomeBody { loading, intro, start, library }
 
 class _HomePageState extends ConsumerState<HomePage> {
   static const String _settingsLabel = '설정';
@@ -68,6 +71,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   BackgroundAnalysisCoordinator get _analysisCoordinator =>
       ref.read(backgroundAnalysisCoordinatorProvider);
+
+  /// 소개 마지막 버튼: 소개 끝냄 저장 > 영상 고르기 (권한은 고르기에서 처음 물음)
+  Future<void> _onIntroFinished() async {
+    await ref.read(introGateProvider.notifier).finish();
+    if (mounted) await _onPickVideoPressed();
+  }
 
   Future<void> _onPickVideoPressed() => _openImportedVideo(
     openVideo: widget.videoPicker.pickAndOpen,
@@ -306,6 +315,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   /// 삭제 대기 중인 샷만 남았으면 시작 화면 (되돌리면 보관함으로)
   _HomeBody _watchHomeBody() {
+    // 첫 실행 소개: 읽는 동안은 로딩, 새 사용자만 소개 (기존 사용자는 조용히 건너뜀)
+    final AsyncValue<IntroGate> introGate = ref.watch(introGateProvider);
+    if (introGate.isLoading) return _HomeBody.loading;
+    if (introGate.value == IntroGate.show) return _HomeBody.intro;
     if (!ref.watch(isShotLibrarySupportedProvider)) return _HomeBody.start;
     final Set<String> hiddenShotIds = ref.watch(
       shotDeletionProvider.select(
@@ -363,6 +376,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         key: ValueKey<_HomeBody>(homeBody),
         child: switch (homeBody) {
           _HomeBody.loading => const ShotLibrarySkeleton(),
+          _HomeBody.intro => IntroPage(
+            finishLabel: BsLabels.pickVideo,
+            onFinished: _onIntroFinished,
+            onSkipped: () => ref.read(introGateProvider.notifier).finish(),
+          ),
           _HomeBody.start => HomeStartView(
             analysisBar: _buildAnalysisBar(),
             pickVideoAction: _buildPickVideoAction(isFloating: false),

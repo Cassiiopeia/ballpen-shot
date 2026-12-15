@@ -25,6 +25,8 @@ const Set<String> _curveBuilderPaths = <String>{
   'lib/features/trajectory/domain/trajectory_curve.dart',
   // 자동 감지 편집 점 고르기: 그려질 곡선과 같은 곡선으로 평활 경로 이탈을 잼
   'lib/features/auto_track/application/observed_track_point_picker.dart',
+  // 첫 실행 소개 장면의 고정 비행 궤적
+  'lib/features/intro/domain/intro_flight_path.dart',
   // 정적 미리보기용 고정 포물선
   'lib/features/trajectory/presentation/trajectory_painter.dart',
 };

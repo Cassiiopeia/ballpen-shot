@@ -157,4 +157,8 @@ abstract final class BsSizes {
   static const double sheetIllustration = 144;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
+  // 첫 실행 소개: 질문 이름 칸 폭, 장면 높이 비율(처음 / 질문 판 위로 물러난 뒤)
+  static const double introQuestionLabelWidth = 56;
+  static const double introSceneHeightFraction = 0.58;
+  static const double introSceneSteppedBackHeightFraction = 0.34;
 }

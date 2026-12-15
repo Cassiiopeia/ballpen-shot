@@ -5,6 +5,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
@@ -29,7 +30,6 @@ class HomePickVideoAction extends StatelessWidget {
   // 격자 위에 떠 있는 자리: 오류 글이 묻히지 않게 단색 패널에 담음
   final bool isFloating;
 
-  static const String _pickVideoLabel = '영상 고르기';
   static const String _openingMessage = '영상 여는 중';
   static const String _openFailedMessage = '영상을 열지 못했어요. 다른 영상을 골라 주세요.';
 
@@ -88,7 +88,7 @@ class HomePickVideoAction extends StatelessWidget {
                 ],
               )
             : BsPillButton(
-                label: _pickVideoLabel,
+                label: BsLabels.pickVideo,
                 icon: Icons.video_library_rounded,
                 isPrimary: true,
                 isExpanded: true,
