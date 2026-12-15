@@ -1,0 +1,56 @@
+BallPinShot (볼핀샷) — Proprietary License
+
+Copyright (c) 2026 SUH SAECHAN. All rights reserved.
+
+1. Ownership
+   All code, documentation, the name "BallPinShot" and "볼핀샷", icons,
+   illustrations, images, sounds, models and other assets in this repository
+   (the "Software") are the exclusive property of SUH SAECHAN (the
+   "Copyright Holder"). The Software is not open source and is not licensed
+   under an open source license.
+
+2. What you may do without asking
+   Because this repository is public on GitHub, you may:
+   a. view and read the source code;
+   b. fork the repository on GitHub, as allowed by the GitHub Terms of Service;
+   c. build and run the Software on your own devices, only to prepare or
+      test a contribution to this project (see CONTRIBUTING.md).
+
+3. What needs written permission
+   Everything else needs the prior written permission of the Copyright Holder.
+   This includes using, copying, modifying, merging, publishing, distributing,
+   sublicensing, selling, hosting or offering the Software, or a work derived
+   from it, and any commercial use (including publishing an app built from it
+   to any store). It also includes using the name, icons, illustrations and
+   sounds, and using the Software to train or fine-tune a model.
+
+4. Contributions
+   Contributions are governed by CONTRIBUTING.md. Submitting a contribution
+   does not give you any right in the Software.
+
+5. Third-party components
+   Third-party packages, fonts, sounds and other components keep their own
+   original licenses, which stay valid and are not changed by this license.
+   See pubspec.lock, the in-app "오픈소스 라이선스" screen, and
+   third_party/ (for example third_party/pro_video_editor/LICENSE, BSD-3).
+
+6. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+To ask for permission, open an issue at
+https://github.com/Cassiiopeia/ballpen-shot/issues.
+
+---------------------------------------------------------------------------
+한국어 요약 (참고용입니다. 해석이 다르면 위 영어 본문이 우선합니다.)
+
+- 이 저장소의 코드·문서·이름(BallPinShot, 볼핀샷)·아이콘·그림·소리·모델 등
+  모든 것은 저작권자 SUH SAECHAN 의 독점 소유입니다 (모든 권리 보유).
+  오픈소스가 아닙니다.
+- 허락 없이 할 수 있는 것: 공개 저장소 열람, GitHub 약관에 따른 fork,
+  기여 준비·테스트 목적의 로컬 빌드.
+- 그 밖의 사용·복제·수정·배포·판매·호스팅·스토어 게시 등 상업적 이용은
+  저작권자의 서면 허락이 필요합니다.
+- 기여 조건은 CONTRIBUTING.md 를 따릅니다.
+- 제3자 패키지·폰트·소리의 원래 라이선스는 그대로 유효합니다.
