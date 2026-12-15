@@ -118,17 +118,20 @@ class _IntroPageState extends ConsumerState<IntroPage>
         animation: _pageController,
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            final double sceneFraction =
-                BsSizes.introSceneHeightFraction +
-                (BsSizes.introSceneSteppedBackHeightFraction -
-                        BsSizes.introSceneHeightFraction) *
-                    _pagePosition.clamp(0.0, 1.0);
+            // 글 영역을 뺀 나머지는 모두 장면 (쪽 위치에 따라 글 영역 높이가 변함)
+            final double textBlockHeight =
+                BsSizes.introSceneTextBlockHeight +
+                (BsSizes.introQuestionsBlockHeight -
+                        BsSizes.introSceneTextBlockHeight) *
+                    _pagePosition.clamp(0.0, 1.0) +
+                MediaQuery.paddingOf(context).bottom;
+            final double sceneHeight = math.max(
+              constraints.maxHeight - textBlockHeight,
+              constraints.maxHeight * BsSizes.introSceneMinimumHeightFraction,
+            );
             return Column(
               children: <Widget>[
-                SizedBox(
-                  height: constraints.maxHeight * sceneFraction,
-                  child: _buildSceneWithSkip(unit),
-                ),
+                SizedBox(height: sceneHeight, child: _buildSceneWithSkip(unit)),
                 Expanded(child: _buildContent()),
               ],
             );

@@ -86,9 +86,11 @@ class IntroScene extends StatelessWidget {
         final double flight = IntroFlightPath.flightProgressAt(
           timelineProgress,
         );
+        // 착지 뒤에는 한 번 튀고 굴러 멈춤
         final Offset normalized =
-            IntroFlightPath.curve.positionAt(IntroFlightPath.timeAt(flight)) ??
-            IntroFlightPath.teePosition;
+            (IntroFlightPath.curve.positionAt(IntroFlightPath.timeAt(flight)) ??
+                IntroFlightPath.teePosition) +
+            IntroFlightPath.settleOffsetAt(timelineProgress);
         final bool isLooking = timelineProgress < IntroFlightPath.lookEnd;
         final bool isLanded = timelineProgress >= IntroFlightPath.flightEnd;
         final BsIllustrationKind kind = isLooking

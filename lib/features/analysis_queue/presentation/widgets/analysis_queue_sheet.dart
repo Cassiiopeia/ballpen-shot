@@ -82,6 +82,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
           AnalysisProgressScene(
             progressFraction: summary.overallFraction,
             isDone: !summary.hasActiveJob,
+            hasFoundBall: _hasFoundBall(summary),
             semanticLabel: _sceneSemanticLabel,
           )
         else
@@ -92,7 +93,10 @@ class AnalysisQueueSheet extends ConsumerWidget {
             ),
           ),
         _buildHeader(ref, summary),
-        if (summary.hasActiveJob) _buildBackgroundLine(),
+        if (summary.hasActiveJob)
+          _buildNoteLine(rowSource.readBackgroundLine())
+        else if (summary.failedCount == 0 && !_hasFoundBall(summary))
+          _buildNoteLine(AnalysisStatusLabels.nothingFoundLine),
         const SizedBox(height: BsSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(
@@ -134,11 +138,19 @@ class AnalysisQueueSheet extends ConsumerWidget {
         : BsIllustrationKind.taskSucceeded;
   }
 
-  Widget _buildBackgroundLine() => Padding(
+  /// 끝난 묶음에서 공(타구·후보)을 찾은 영상이 하나라도 있는지
+  static bool _hasFoundBall(AnalysisQueueSummary summary) =>
+      summary.batchJobs.any(
+        (AnalysisJob job) =>
+            job.outcome == AnalysisJobOutcome.foundShots ||
+            job.outcome == AnalysisJobOutcome.foundPossibles,
+      );
+
+  /// 머리 줄 아래 안내 한 줄: 제목과 같은 왼쪽 선
+  Widget _buildNoteLine(String line) => Padding(
     padding: const EdgeInsets.only(bottom: BsSpacing.sm),
     child: Text(
-      rowSource.readBackgroundLine(),
-      textAlign: TextAlign.center,
+      line,
       style: BsTypography.label.copyWith(color: BsColors.textSecondary),
     ),
   );

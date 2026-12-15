@@ -163,6 +163,9 @@ abstract final class BsSizes {
   static const double introQuestionLabelWidth = 56;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
   static const double introContentMaxWidth = 560;
-  static const double introSceneHeightFraction = 0.58;
-  static const double introSceneSteppedBackHeightFraction = 0.34;
+  // 소개 아래 글 영역 높이: 장면 글 쪽, 질문 쪽 (남는 높이는 모두 장면이 가짐, 안전 영역 제외)
+  static const double introSceneTextBlockHeight = 236;
+  static const double introQuestionsBlockHeight = 380;
+  // 장면이 가질 최소 높이 비율
+  static const double introSceneMinimumHeightFraction = 0.3;
 }
