@@ -14,6 +14,17 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
 
   String? _runningTaskId;
 
+  /// 뒤집기를 겹침·축소보다 먼저 영상에만 적용할지 (iOS·macOS)
+  /// 플러그인 Apple 합성기의 기본 순서는 축소 전 중심으로 뒤집어, 축소 저장에서 화면이 (원본 폭 - 출력 폭)만큼 밀림 (#484)
+  /// Android 합성기는 뒤집기가 겹침·축소보다 먼저라 그대로
+  @visibleForTesting
+  static bool shouldFlipBeforeOverlay({
+    required bool isMirrored,
+    required TargetPlatform platform,
+  }) =>
+      isMirrored &&
+      (platform == TargetPlatform.iOS || platform == TargetPlatform.macOS);
+
   @override
   Future<void> render({
     required String sourceVideoPath,
@@ -65,6 +76,10 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
             endTime: frame.endTime,
           ),
       ],
+      imageBytesWithCropping: shouldFlipBeforeOverlay(
+        isMirrored: isMirrored,
+        platform: defaultTargetPlatform,
+      ),
       transform: isMirrored || resolutionScale != 1
           ? ExportTransform(
               flipX: isMirrored,
