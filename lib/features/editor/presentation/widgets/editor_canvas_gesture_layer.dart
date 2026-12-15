@@ -93,10 +93,13 @@ class _EditorCanvasGestureLayerState
   bool _hasShownAddHint = false;
   bool _hasShownSpeedHint = false;
 
-  bool _tryShowHint(String message) {
+  // 한 줄에 들어가는 길이 (두 줄로 꺾여 글자 하나가 남지 않게)
+  static const String _speedHintMessage = '점 간격이 바뀌면 속도도 달라져요';
+
+  bool _tryShowHint(String message, {bool isAtTop = false}) {
     // 삭제 직후의 되돌리기와 적용 제안을 밀어내지 않음
     if (ref.read(editorNoticeProvider) != null) return false;
-    ref.read(editorNoticeProvider.notifier).showInfo(message);
+    ref.read(editorNoticeProvider.notifier).showInfo(message, isAtTop: isAtTop);
     return true;
   }
 
@@ -230,10 +233,18 @@ class _EditorCanvasGestureLayerState
     _gestureMode = CanvasGestureMode.none;
     _draggingPointIndex = null;
     widget.isPointDragging.value = false;
+    // 놓은 점이 아래쪽 절반이면 안내를 위쪽에 띄움
+    final Offset? releasedPosition = widget.dragFocalPoint.value;
+    final bool isReleasedInLowerHalf =
+        releasedPosition != null &&
+        releasedPosition.dy > (context.size?.height ?? 0) / 2;
     widget.dragFocalPoint.value = null;
     _editorNotifier.endPointDrag();
     if (_hasRecordedPointDrag && !_isTargetEditing && !_hasShownSpeedHint) {
-      _hasShownSpeedHint = _tryShowHint('점 사이 거리가 바뀌면 공의 속도도 달라질 수 있어요');
+      _hasShownSpeedHint = _tryShowHint(
+        _speedHintMessage,
+        isAtTop: isReleasedInLowerHalf,
+      );
     }
   }
 

@@ -20,6 +20,7 @@ class EditorNotice {
     required this.isUndoable,
     this.actionLabel,
     this.onAction,
+    this.isAtTop = false,
   });
 
   final int id;
@@ -29,6 +30,8 @@ class EditorNotice {
   // 되돌리기 말고 권하는 동작의 버튼 문구와 동작 (둘 다 있을 때만 버튼 표시)
   final String? actionLabel;
   final VoidCallback? onAction;
+  // true: 영상 위쪽에 표시 (아래쪽 점을 가리지 않게)
+  final bool isAtTop;
 
   @override
   bool operator ==(Object other) => other is EditorNotice && other.id == id;
@@ -83,7 +86,8 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
   }
 
   /// 안내만 (버튼 없음)
-  void showInfo(String message) => _show(message: message, isUndoable: false);
+  void showInfo(String message, {bool isAtTop = false}) =>
+      _show(message: message, isUndoable: false, isAtTop: isAtTop);
 
   /// 권하는 동작 알림: 버튼을 누르면 onAction 실행 > 알림 내림 (suggestionDuration 동안 표시)
   void showSuggestion({
@@ -107,6 +111,7 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
     String? actionLabel,
     VoidCallback? onAction,
     Duration duration = noticeDuration,
+    bool isAtTop = false,
   }) {
     _hideTimer?.cancel();
     state = EditorNotice(
@@ -115,6 +120,7 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
       isUndoable: isUndoable,
       actionLabel: actionLabel,
       onAction: onAction,
+      isAtTop: isAtTop,
     );
     _hideTimer = Timer(duration, dismiss);
   }
