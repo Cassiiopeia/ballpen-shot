@@ -37,10 +37,16 @@ abstract final class IntroFlightPath {
   // 시간선(0..1) 구간 경계: 살펴봄 끝, 날아감 끝
   static const double lookEnd = 0.22;
   static const double flightEnd = 0.62;
-  // 착지 뒤 한 번 튀고 굴러 멈추는 구간 끝, 튐 높이(장면 높이 비율)와 구른 거리(장면 폭 비율)
-  static const double settleEnd = 0.74;
+  // 착지 뒤 한 번 튀고 굴러 목표 고리 옆에 멈추는 구간 끝, 튐 높이(장면 높이 비율)와 구른 거리(장면 폭 비율, 고리에 닿지 않는 거리)
+  static const double settleEnd = 0.8;
   static const double bounceHeightRatio = 0.035;
-  static const double rollDistanceRatio = 0.02;
+  static const double rollDistanceRatio = 0.093;
+
+  /// 시간선 > 착지 뒤 공이 쉬는 크기로 커지는 정도 (0 착지 크기 > 1 쉬는 크기)
+  static double settleProgressAt(double timelineValue) =>
+      Curves.easeOut.transform(
+        ((timelineValue - flightEnd) / (settleEnd - flightEnd)).clamp(0.0, 1.0),
+      );
 
   /// 시간선 > 착지 뒤 공의 자리 변화 (한 번 튐 + 굴러 멈춤, 착지 전은 0)
   static Offset settleOffsetAt(double timelineValue) {
