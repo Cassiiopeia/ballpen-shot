@@ -25,7 +25,8 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
       'auto_track': <String>{'trajectory'},
       'library': <String>{'shot_overlay', 'trajectory'},
       'shot_overlay': <String>{'trajectory'},
-      'analysis_queue': <String>{'auto_track'},
+      // analysis_queue: 분석 목록 시트가 소개 장면(intro)을 진행 장면으로 다시 씀
+      'analysis_queue': <String>{'auto_track', 'intro'},
       'editor': <String>{
         'auto_track',
         'field_feedback',
@@ -34,8 +35,17 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
         'trajectory',
       },
       'field_feedback': <String>{'auto_track', 'library', 'trajectory'},
+      // intro (첫 실행 소개·질문 2개): 답을 분석 정확도(auto_track)·거리 단위(shot_overlay)에 저장하고, 기존 사용자는 editor·library 기록으로 판정
+      'intro': <String>{
+        'auto_track',
+        'editor',
+        'library',
+        'shot_overlay',
+        'trajectory',
+      },
       'settings': <String>{
         'analysis_queue',
+        'intro',
         'auto_track',
         'editor',
         'library',
@@ -54,6 +64,7 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
       'home': <String>{
         'analysis_queue',
         'editor',
+        'intro',
         'library',
         'settings',
         'trajectory',
