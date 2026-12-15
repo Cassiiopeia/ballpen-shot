@@ -42,6 +42,9 @@
 
 ## 소스에서 빌드
 
+로컬 빌드는 기여 준비·테스트 목적에만 허용됩니다 ([라이선스](#라이선스) 참고).
+
+
 ```bash
 flutter pub get
 flutter run            # 연결된 iOS 16 이상 또는 Android 기기
@@ -51,3 +54,7 @@ flutter run -d chrome  # 웹 편집기
 점검은 `flutter analyze`, `flutter test`. 코드 규칙 [CONVENTIONS.md](docs/architecture/CONVENTIONS.md), 용어 [glossary](docs/glossary.md), 문의와 버그는 [Issues](https://github.com/Cassiiopeia/ballpen-shot/issues).
 
 [전체 버전 기록](CHANGELOG.md) · [최신 릴리스](https://github.com/Cassiiopeia/ballpen-shot/releases/latest)
+
+## 라이선스
+
+볼핀샷은 오픈소스가 아닌 독점(상용) 소프트웨어입니다. 저작권 (c) 2026 SUH SAECHAN, 모든 권리 보유. 코드 열람, GitHub 약관에 따른 fork, 기여 준비용 로컬 빌드는 허락 없이 할 수 있고, 그 밖의 사용은 서면 허락이 필요합니다. [LICENSE](LICENSE), [CONTRIBUTING.md](CONTRIBUTING.md) 참고. 제3자 패키지·폰트·소리는 각자의 라이선스를 따릅니다.

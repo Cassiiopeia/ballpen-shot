@@ -44,6 +44,9 @@ Automatic analysis can miss a shot depending on video quality, background and ca
 
 ## Build from source
 
+Local builds are allowed only to prepare or test a contribution (see [License](#license)).
+
+
 ```bash
 flutter pub get
 flutter run            # a connected iOS 16+ or Android device
@@ -56,3 +59,7 @@ Checks: `flutter analyze` and `flutter test`. Code rules: [CONVENTIONS.md](docs/
 ## Latest version : v0.52.0 (2026-12-10)
 
 [View full version history](CHANGELOG.md)
+
+## License
+
+BallPinShot is proprietary software, not open source. Copyright (c) 2026 SUH SAECHAN, all rights reserved. You may read the code, fork it on GitHub and build it locally to prepare a contribution; any other use needs written permission. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). Third-party packages, fonts and sounds keep their own licenses.

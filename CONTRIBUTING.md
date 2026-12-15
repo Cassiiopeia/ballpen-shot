@@ -2,7 +2,13 @@
 
 Thanks for your interest. BallPinShot draws the golf ball flight on a swing video, on the device. The app is a Flutter project.
 
-> **License:** this repository does not have a license yet, and no decision has been made. Until one is chosen, all rights stay with the authors. Opening a pull request does not promise that your change will be accepted, and we make no promise now about how future contributions will be licensed. If that is a problem for you, please open an issue before you start work.
+> **License:** BallPinShot is proprietary software, not open source. All rights belong to SUH SAECHAN (see [LICENSE](LICENSE)). You may read the code, fork it on GitHub and build it locally to prepare a contribution. Any other use needs written permission. Opening a pull request does not promise that your change will be accepted.
+
+## Your contribution and its license
+
+By opening a pull request or otherwise submitting a contribution, you confirm that you wrote it (or have the right to submit it) and you grant SUH SAECHAN a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, copy, modify, sublicense and distribute your contribution as part of BallPinShot, including in commercial products and under any license the project chooses. You keep the copyright in your contribution. If you cannot agree to this, please do not submit a contribution.
+
+(한국어 요약: 기여물을 제출하면 본인이 쓴 것임을 확인하고, 프로젝트가 그 기여물을 상업적 제품을 포함해 영구적·무상으로 쓰고 수정·배포할 수 있도록 허락한 것으로 봅니다. 저작권은 기여자에게 남습니다.)
 
 ## Language
 
