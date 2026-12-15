@@ -42,7 +42,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
   @override
   void initState() {
     super.initState();
-    _messageController.addListener(() => setState(() {}));
+    _messageController.addListener(() => setState(() => _resultMessage = null));
   }
 
   @override
@@ -56,8 +56,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
     shouldIncludeDiagnostics: _shouldIncludeDiagnostics,
   );
 
-  /// 체크 상태에 따른 본문 (진단을 아직 못 읽었으면 null)
+  /// 체크 상태에 따른 본문 (진단을 포함할 때만 수집 결과를 기다림)
   String? _buildBody(DiagnosticReport? report) {
+    if (!_shouldIncludeDiagnostics) return _messageController.text.trim();
     if (report == null) return null;
     return FeedbackMessageBuilder.buildBody(
       userMessage: _messageController.text,
@@ -86,9 +87,23 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
     setState(() => _resultMessage = _copiedMessage);
   }
 
+  /// 선택한 진단을 넣을 수 없는 동안에는 전송 버튼 옆에 이유 표시
+  String? _statusMessage(AsyncValue<DiagnosticReport> diagnostics) {
+    if (!_shouldIncludeDiagnostics || diagnostics.value != null) {
+      return _resultMessage;
+    }
+    return diagnostics.hasError
+        ? '진단 정보를 불러오지 못했어요. 진단을 끄면 글만 보낼 수 있어요.'
+        : '진단 정보를 불러오고 있어요';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final DiagnosticReport? report = ref.watch(diagnosticReportProvider).value;
+    final AsyncValue<DiagnosticReport> diagnostics = ref.watch(
+      diagnosticReportProvider,
+    );
+    final DiagnosticReport? report = diagnostics.value;
+    final String? status = _statusMessage(diagnostics);
     final String? body = _buildBody(report);
     final bool canSubmit = _canSubmit && body != null;
     return SettingsScreenScaffold(
@@ -100,7 +115,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
         children: <Widget>[
           const Center(
             child: BsIllustration(
-              kind: BsIllustrationKind.analysisNotificationPermission,
+              kind: BsIllustrationKind.analysisSearching,
               size: BsSizes.sheetIllustration,
             ),
           ),
@@ -109,8 +124,10 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           const SizedBox(height: BsSpacing.md),
           FeedbackDiagnosticsToggle(
             isChecked: _shouldIncludeDiagnostics,
-            onChanged: (bool isChecked) =>
-                setState(() => _shouldIncludeDiagnostics = isChecked),
+            onChanged: (bool isChecked) => setState(() {
+              _shouldIncludeDiagnostics = isChecked;
+              _resultMessage = null;
+            }),
           ),
           if (_shouldIncludeDiagnostics && report != null) ...<Widget>[
             const SizedBox(height: BsSpacing.md),
@@ -118,22 +135,26 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           ],
           const SizedBox(height: BsSpacing.md),
           Text(
-            _privacyNote,
+            _shouldIncludeDiagnostics ? _privacyNote : '작성한 글만 보내요.',
             style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
           ),
-          if (_resultMessage != null) ...<Widget>[
-            const SizedBox(height: BsSpacing.md),
-            Text(
-              _resultMessage!,
-              style: BsTypography.label.copyWith(color: BsColors.accent),
-            ),
-          ],
           const SizedBox(height: BsSpacing.lg),
         ],
       ),
       bottomAction: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          if (status != null) ...<Widget>[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                status,
+                textAlign: TextAlign.center,
+                style: BsTypography.caption,
+              ),
+            ),
+            const SizedBox(height: BsSpacing.sm),
+          ],
           BsPillButton(
             label: _sendLabel,
             icon: Icons.send_rounded,
