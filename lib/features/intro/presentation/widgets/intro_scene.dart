@@ -26,6 +26,8 @@ class IntroScene extends StatelessWidget {
   static const double _heroBallWidthRatio = 0.3;
   static const double _flyingBallWidthRatio = 0.13;
   static const double _landedBallWidthRatio = 0.07;
+  // 멈춘 뒤 공 크기 (착지 크기의 1.5배, 눈이 읽힘)
+  static const double _restingBallWidthRatio = 0.105;
 
   // 소개 선 스타일: 앱의 기본 프리셋(투어)을 그대로 씀
   static final TrajectoryStyle _trajectoryStyle = trajectoryPresets.first.style;
@@ -101,7 +103,9 @@ class IntroScene extends StatelessWidget {
         final double widthRatio = isLooking
             ? _heroBallWidthRatio
             : isLanded
-            ? _landedBallWidthRatio
+            ? _landedBallWidthRatio +
+                  (_restingBallWidthRatio - _landedBallWidthRatio) *
+                      IntroFlightPath.settleProgressAt(timelineProgress)
             : _flyingBallWidthRatio +
                   (_landedBallWidthRatio - _flyingBallWidthRatio) * flight;
         final double ballSize = size.width * widthRatio;
