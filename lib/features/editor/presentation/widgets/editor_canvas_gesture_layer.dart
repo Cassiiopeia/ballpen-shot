@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/editor/application/canvas_empty_space_acti
 import 'package:ballpen_shot/features/editor/application/canvas_gesture_mode.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
+import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -87,6 +88,17 @@ class _EditorCanvasGestureLayerState
   );
 
   late final AppLifecycleListener _lifecycleListener;
+
+  // 편집을 반복해도 같은 설명이 영상을 계속 가리지 않도록 화면당 한 번
+  bool _hasShownAddHint = false;
+  bool _hasShownSpeedHint = false;
+
+  bool _tryShowHint(String message) {
+    // 삭제 직후의 되돌리기와 적용 제안을 밀어내지 않음
+    if (ref.read(editorNoticeProvider) != null) return false;
+    ref.read(editorNoticeProvider.notifier).showInfo(message);
+    return true;
+  }
 
   EditorNotifier get _editorNotifier => ref.read(editorProvider.notifier);
   Duration get _displayTime => widget.playback.position.value;
@@ -220,6 +232,9 @@ class _EditorCanvasGestureLayerState
     widget.isPointDragging.value = false;
     widget.dragFocalPoint.value = null;
     _editorNotifier.endPointDrag();
+    if (_hasRecordedPointDrag && !_isTargetEditing && !_hasShownSpeedHint) {
+      _hasShownSpeedHint = _tryShowHint('점 사이 거리가 바뀌면 공의 속도도 달라질 수 있어요');
+    }
   }
 
   /// 터치 위치에서 가장 가까운 타구 번호 (선 반경 안, 없으면 null)
@@ -253,6 +268,11 @@ class _EditorCanvasGestureLayerState
     final int? tappedFlightIndex = _findFlightIndexAt(details.localPosition);
     if (tappedFlightIndex != null) {
       _editorNotifier.selectFlight(tappedFlightIndex);
+      if (!_hasShownAddHint &&
+          !_isTargetEditing &&
+          !ref.read(impactPickProvider).isPlacingPoints) {
+        _hasShownAddHint = _tryShowHint('빈 곳을 길게 눌러 점을 추가해요');
+      }
       return;
     }
     final CanvasEmptySpaceAction emptySpaceAction =
@@ -283,7 +303,14 @@ class _EditorCanvasGestureLayerState
 
   /// 손잡이 길게 누르기: 끌기 시작 + 햅틱, 옮기지 않으면 점 위 X / 선 길게 누르기: 타구 선택 + 햅틱 / 빈 곳 길게 누르기: 점 추가
   void _onLongPressStart(LongPressStartDetails details) {
-    if (!_canEditPoints) return;
+    if (!_canEditPoints) {
+      _tryShowHint(
+        widget.playback.isPlaying.value
+            ? '영상을 멈추면 점을 편집할 수 있어요'
+            : '눈 아이콘을 눌러 선을 표시하면 편집할 수 있어요',
+      );
+      return;
+    }
     final int? pressedPointIndex = _pressedPointIndex;
     if (pressedPointIndex != null) {
       _heldPointIndex = pressedPointIndex;

@@ -38,6 +38,7 @@ class EditorNoticeToast extends ConsumerWidget {
   Widget _buildPanel(WidgetRef ref, EditorNotice notice) {
     return BsNoticeToast(
       message: notice.message,
+      maxLines: 3,
       style: BsSurfaceStyle.videoOverlay,
       onUndoPressed: notice.isUndoable
           ? ref.read(editorNoticeProvider.notifier).undoRemoval
