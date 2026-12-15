@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_job_row.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_progress_scene.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -23,6 +24,7 @@ class AnalysisJobRowSource {
     required this.onOpenPressed,
     required this.onRetryPressed,
     required this.onCancelPressed,
+    required this.readBackgroundLine,
   });
 
   final String Function(AnalysisJob job) readTitle;
@@ -30,6 +32,8 @@ class AnalysisJobRowSource {
   final ValueChanged<AnalysisJob> onOpenPressed;
   final ValueChanged<AnalysisJob> onRetryPressed;
   final ValueChanged<AnalysisJob> onCancelPressed;
+  // 앱 밖 분석 안내 한 줄 (지금 이어 가기 방식에 맞는 문구, 진행 중에만 보임)
+  final String Function() readBackgroundLine;
 }
 
 /// 분석 목록 시트 열기: 분석 줄을 눌렀을 때
@@ -44,13 +48,14 @@ Future<void> showAnalysisQueueSheet(
   );
 }
 
-/// 분석 목록: 마스코트 > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 지금 묶음 작업 줄들 (실시간 갱신)
+/// 분석 목록: 진행 장면(실패가 있으면 마스코트) > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 앱 밖 분석 안내 한 줄 > 지금 묶음 작업 줄들 (실시간 갱신)
 /// 편집 열기는 시트를 닫은 뒤 실행, 볼 것이 없어지면 시트를 닫음
 class AnalysisQueueSheet extends ConsumerWidget {
   const AnalysisQueueSheet({super.key, required this.rowSource});
 
   static const String title = '분석';
   static const String dismissAllLabel = '모두 지우기';
+  static const String _sceneSemanticLabel = '공이 날아가며 분석 진행을 보여 주는 장면';
 
   final AnalysisJobRowSource rowSource;
 
@@ -72,14 +77,22 @@ class AnalysisQueueSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // 낮은 화면에서는 그림이 줄어듦
-        Flexible(
-          child: BsIllustration(
-            kind: _illustrationOf(summary),
-            size: BsSizes.sheetIllustration,
+        // 실패가 없으면 진행·완료 장면, 실패가 있으면 시무룩한 공 (낮은 화면에서는 그림이 줄어듦)
+        if (summary.failedCount == 0)
+          AnalysisProgressScene(
+            progressFraction: summary.overallFraction,
+            isDone: !summary.hasActiveJob,
+            semanticLabel: _sceneSemanticLabel,
+          )
+        else
+          Flexible(
+            child: BsIllustration(
+              kind: _illustrationOf(summary),
+              size: BsSizes.sheetIllustration,
+            ),
           ),
-        ),
         _buildHeader(ref, summary),
+        if (summary.hasActiveJob) _buildBackgroundLine(),
         const SizedBox(height: BsSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(
@@ -113,13 +126,22 @@ class AnalysisQueueSheet extends ConsumerWidget {
     );
   }
 
-  /// 진행 중 = 찾는 공, 다 끝남 = 기뻐하는 공, 실패가 있으면 시무룩한 공
+  /// 실패가 있는 묶음의 마스코트: 진행 중 = 찾는 공, 끝남 = 시무룩한 공 (실패 없는 묶음은 장면이 그림)
   static BsIllustrationKind _illustrationOf(AnalysisQueueSummary summary) {
     if (summary.hasActiveJob) return BsIllustrationKind.analysisSearching;
     return summary.failedCount > 0
         ? BsIllustrationKind.taskFailed
         : BsIllustrationKind.taskSucceeded;
   }
+
+  Widget _buildBackgroundLine() => Padding(
+    padding: const EdgeInsets.only(bottom: BsSpacing.sm),
+    child: Text(
+      rowSource.readBackgroundLine(),
+      textAlign: TextAlign.center,
+      style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+    ),
+  );
 
   /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
   Widget _buildHeader(WidgetRef ref, AnalysisQueueSummary summary) {

@@ -1,4 +1,4 @@
-import 'package:flutter/animation.dart';
+import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -35,11 +35,9 @@ abstract final class IntroFlightPath {
   static const double lookEnd = 0.22;
   static const double flightEnd = 0.62;
 
-  /// 시간선 > 날아감 진행률(0..1, 속도 변화 포함)
+  /// 시간선 > 날아감 진행률(0..1): 시간에 비례, 곡선이 포물선이라 정점에서 느리고 떠나고 닿을 때 빠름
   static double flightProgressAt(double timelineValue) =>
-      Curves.easeInOutSine.transform(
-        ((timelineValue - lookEnd) / (flightEnd - lookEnd)).clamp(0.0, 1.0),
-      );
+      ((timelineValue - lookEnd) / (flightEnd - lookEnd)).clamp(0.0, 1.0);
 
   /// 비행 진행률(0..1) > 영상 시각
   static Duration timeAt(double flightProgress) => Duration(

@@ -25,7 +25,8 @@ const Map<String, Set<String>> _allowedFeatureDependencies =
       'auto_track': <String>{'trajectory'},
       'library': <String>{'shot_overlay', 'trajectory'},
       'shot_overlay': <String>{'trajectory'},
-      'analysis_queue': <String>{'auto_track'},
+      // analysis_queue: 분석 목록 시트가 소개 장면(intro)을 진행 장면으로 다시 씀
+      'analysis_queue': <String>{'auto_track', 'intro'},
       'editor': <String>{
         'auto_track',
         'field_feedback',

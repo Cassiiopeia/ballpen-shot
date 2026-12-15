@@ -7,6 +7,10 @@ abstract final class AnalysisStatusLabels {
   // 분석 줄 제목과 상태 글 사이 구분 (단계 · 진행률과 같은 글자)
   static const String barSegmentSeparator = ' · ';
 
+  // 앱 밖 분석 안내: 이어 가는 방식(continued)일 때만 약속, 아니면 앱을 켜 둬야 함
+  static const String continuesInBackgroundLine = '다른 앱을 써도 계속 분석해요';
+  static const String needsAppOpenLine = '앱을 켜 두면 끝까지 분석해요';
+
   static String formatWaitingPosition(int waitingPosition) =>
       '대기 · $waitingPosition번째';
 

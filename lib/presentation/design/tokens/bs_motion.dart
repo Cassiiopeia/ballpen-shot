@@ -20,6 +20,12 @@ abstract final class BsMotion {
   // 재생 버튼 숨쉬기 주기, 선택 표시 맥동 주기
   static const Duration breathingPeriod = Duration(milliseconds: 2400);
   static const Duration markerPulsePeriod = Duration(milliseconds: 2600);
+  // 나타나는 페이드, 판·글 첫 진입 (design-system: motion-fade-in 200ms, motion-enter 320ms, 위로 8)
+  static const Duration fadeIn = Duration(milliseconds: 200);
+  static const Duration enter = Duration(milliseconds: 320);
+  static const double enterRiseDistance = 8;
+  // 막대·진행 장면이 값을 따라가는 시간 (motion-fill 600ms)
+  static const Duration fill = Duration(milliseconds: 600);
   // 순서대로 등장할 때 항목 사이 지연
   static const Duration staggerStep = Duration(milliseconds: 40);
   // 분석이 끝난 칸에 궤적이 그려지며 나타나는 시간

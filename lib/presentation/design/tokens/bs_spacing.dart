@@ -155,10 +155,14 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
+  // 분석 장면 높이 (분석 목록 시트 위)
+  static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
   // 첫 실행 소개: 질문 이름 칸 폭, 장면 높이 비율(처음 / 질문 판 위로 물러난 뒤)
   static const double introQuestionLabelWidth = 56;
+  // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
+  static const double introContentMaxWidth = 560;
   static const double introSceneHeightFraction = 0.58;
   static const double introSceneSteppedBackHeightFraction = 0.34;
 }

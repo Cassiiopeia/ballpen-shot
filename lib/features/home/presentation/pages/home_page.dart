@@ -20,6 +20,9 @@ import 'package:ballpen_shot/features/home/presentation/widgets/analysis_outside
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
+import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
+import 'package:ballpen_shot/features/home/application/analysis_continuation_session.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/features/intro/application/intro_gate_notifier.dart';
 import 'package:ballpen_shot/features/intro/presentation/pages/intro_page.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -39,7 +42,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 홈 화면: 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
+/// 홈 화면: 첫 실행이면 소개, 그다음 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
 /// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동
 /// 고른 영상은 바로 샷이 되어 대기열에서 분석 (한 개면 편집 화면으로, 여러 개면 보관함에 남음)
 /// 샷 삭제 알림은 본문 위 층(ShotDeletionToastLayer), 다른 화면으로 이동하면 예약된 삭제를 바로 실행
@@ -238,9 +241,17 @@ class _HomePageState extends ConsumerState<HomePage> {
         onOpenPressed: _onJobPressed,
         onRetryPressed: _onRetryJobPressed,
         onCancelPressed: _onCancelJobPressed,
+        readBackgroundLine: _readBackgroundLine,
       ),
     );
   }
+
+  /// 지금 이어 가기 방식 > 앱 밖 분석 안내 (이어 가는 방식일 때만 "계속"을 약속)
+  String _readBackgroundLine() =>
+      ref.read(analysisContinuationSessionProvider).mode ==
+          AnalysisContinuationMode.continued
+      ? AnalysisStatusLabels.continuesInBackgroundLine
+      : AnalysisStatusLabels.needsAppOpenLine;
 
   Widget _buildJobLeading(AnalysisJob job) {
     final Shot? shot = _findJobShot(job);
