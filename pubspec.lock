@@ -194,12 +194,11 @@ packages:
     source: hosted
     version: "13.4.1"
   file_picker_darwin:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: file_picker_darwin
-      sha256: daeb0219f6279c73eb9c63ae9a566beef04ae13d59b8feba0be2a7f3b258d3d4
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/file_picker_darwin"
+      relative: true
+    source: path
     version: "2.4.2"
   file_picker_linux:
     dependency: transitive

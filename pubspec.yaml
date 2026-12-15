@@ -41,3 +41,8 @@ flutter:
     - assets/models/
     # 마스코트 그림 (BsIllustrationKind 로만 참조)
     - assets/illustrations/
+
+dependency_overrides:
+  # 고른 영상 56개를 동시에 읽어 복사하던 file_picker_darwin 을 하나씩 읽게 고침 (#383)
+  file_picker_darwin:
+    path: third_party/file_picker_darwin
