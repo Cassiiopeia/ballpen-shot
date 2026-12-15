@@ -168,27 +168,32 @@ final class SequentialFrameSession {
     return SequentialFrameSession.pack(rgba, imageWidth: renderSize.width, region: region, isGray: isGray)
   }
 
+  /// RGBA > 영역만 회색 또는 RGB 로 포장 (결과 Data 에 바로 써서 중간 배열·Data 복사 없음)
   private static func pack(_ rgba: [UInt8], imageWidth: Int, region: CGRect, isGray: Bool) -> Data {
     let left = Int(region.minX), top = Int(region.minY)
     let width = Int(region.width), height = Int(region.height)
-    var output = [UInt8](repeating: 0, count: width * height * (isGray ? 1 : 3))
-    var outputIndex = 0
-    for row in top..<(top + height) {
-      var index = (row * imageWidth + left) * 4
-      for _ in 0..<width {
-        let red = Int(rgba[index]), green = Int(rgba[index + 1]), blue = Int(rgba[index + 2])
-        if isGray {
-          output[outputIndex] = UInt8((redLumaWeight * red + greenLumaWeight * green + blueLumaWeight * blue) >> 8)
-          outputIndex += 1
-        } else {
-          output[outputIndex] = UInt8(red)
-          output[outputIndex + 1] = UInt8(green)
-          output[outputIndex + 2] = UInt8(blue)
-          outputIndex += 3
+    var output = Data(count: width * height * (isGray ? 1 : 3))
+    rgba.withUnsafeBufferPointer { source in
+      output.withUnsafeMutableBytes { (destination: UnsafeMutableRawBufferPointer) in
+        var outputIndex = 0
+        for row in top..<(top + height) {
+          var index = (row * imageWidth + left) * 4
+          for _ in 0..<width {
+            let red = Int(source[index]), green = Int(source[index + 1]), blue = Int(source[index + 2])
+            if isGray {
+              destination[outputIndex] = UInt8((redLumaWeight * red + greenLumaWeight * green + blueLumaWeight * blue) >> 8)
+              outputIndex += 1
+            } else {
+              destination[outputIndex] = UInt8(red)
+              destination[outputIndex + 1] = UInt8(green)
+              destination[outputIndex + 2] = UInt8(blue)
+              outputIndex += 3
+            }
+            index += 4
+          }
         }
-        index += 4
       }
     }
-    return Data(output)
+    return output
   }
 }
