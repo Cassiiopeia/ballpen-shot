@@ -369,8 +369,6 @@ class EditorNotifier extends Notifier<EditorState>
 
   void closeOptionSheet() => state = state.copyWith(isOptionSheetOpen: false);
 
-  void toggleMirror() => state = state.copyWith(isMirrored: !state.isMirrored);
-
   void toggleTrajectoryVisibility() =>
       state = state.copyWith(isTrajectoryVisible: !state.isTrajectoryVisible);
 
