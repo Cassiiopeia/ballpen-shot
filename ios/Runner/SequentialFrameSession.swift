@@ -164,33 +164,31 @@ final class SequentialFrameSession {
   ) throws -> Data {
     guard let pixelBuffer = CMSampleBufferGetImageBuffer(sample) else { throw SequentialFrameError.noFrame }
     let rgba = try FrameImageConverter.drawRotated(
-      pixelBuffer, transform: preferredTransform, width: renderSize.width, height: renderSize.height)
-    return SequentialFrameSession.pack(rgba, imageWidth: renderSize.width, region: region, isGray: isGray)
+      pixelBuffer, transform: preferredTransform, width: renderSize.width, height: renderSize.height,
+      region: region)
+    return SequentialFrameSession.pack(rgba, regionWidth: Int(region.width), isGray: isGray)
   }
 
-  /// RGBA > 영역만 회색 또는 RGB 로 포장 (결과 Data 에 바로 써서 중간 배열·Data 복사 없음)
-  private static func pack(_ rgba: [UInt8], imageWidth: Int, region: CGRect, isGray: Bool) -> Data {
-    let left = Int(region.minX), top = Int(region.minY)
-    let width = Int(region.width), height = Int(region.height)
-    var output = Data(count: width * height * (isGray ? 1 : 3))
+  /// 영역 RGBA > 회색 또는 RGB 로 포장 (결과 Data 에 바로 써서 중간 배열·Data 복사 없음)
+  private static func pack(_ rgba: [UInt8], regionWidth: Int, isGray: Bool) -> Data {
+    let pixelCount = rgba.count / 4
+    var output = Data(count: pixelCount * (isGray ? 1 : 3))
     rgba.withUnsafeBufferPointer { source in
       output.withUnsafeMutableBytes { (destination: UnsafeMutableRawBufferPointer) in
         var outputIndex = 0
-        for row in top..<(top + height) {
-          var index = (row * imageWidth + left) * 4
-          for _ in 0..<width {
-            let red = Int(source[index]), green = Int(source[index + 1]), blue = Int(source[index + 2])
-            if isGray {
-              destination[outputIndex] = UInt8((redLumaWeight * red + greenLumaWeight * green + blueLumaWeight * blue) >> 8)
-              outputIndex += 1
-            } else {
-              destination[outputIndex] = UInt8(red)
-              destination[outputIndex + 1] = UInt8(green)
-              destination[outputIndex + 2] = UInt8(blue)
-              outputIndex += 3
-            }
-            index += 4
+        var index = 0
+        for _ in 0..<pixelCount {
+          let red = Int(source[index]), green = Int(source[index + 1]), blue = Int(source[index + 2])
+          if isGray {
+            destination[outputIndex] = UInt8((redLumaWeight * red + greenLumaWeight * green + blueLumaWeight * blue) >> 8)
+            outputIndex += 1
+          } else {
+            destination[outputIndex] = UInt8(red)
+            destination[outputIndex + 1] = UInt8(green)
+            destination[outputIndex + 2] = UInt8(blue)
+            outputIndex += 3
           }
+          index += 4
         }
       }
     }
