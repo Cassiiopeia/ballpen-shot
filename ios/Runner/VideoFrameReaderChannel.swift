@@ -95,7 +95,8 @@ final class VideoFrameReaderChannel {
     }
     return FrameReadRequest(
       timestampsMicroseconds: timestamps.map { $0.int64Value }, outputWidth: outputWidth,
-      outputHeight: outputHeight, isGray: pixelFormat == "gray", cropRegion: cropRegion)
+      outputHeight: outputHeight, isGray: pixelFormat == "gray", cropRegion: cropRegion,
+      decodeLongSidePixels: arguments["decodeLongSidePixels"] as? Int)
   }
 
   /// 요청 세션 상한 (없거나 허용 범위 밖이면 기본 2)

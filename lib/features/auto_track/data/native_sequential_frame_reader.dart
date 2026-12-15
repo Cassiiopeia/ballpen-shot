@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import 'package:ballpen_shot/core/config/native_channel_names.dart';
 
+import '../domain/foot_roi_settings.dart';
 import '../domain/region_frame.dart';
 
 /// 네이티브가 넘기는 화소 형식: gray 1바이트(앱 밝기 가중치), rgb 3바이트
@@ -46,6 +47,10 @@ class NativeSequentialFrameReader {
     NativeChannelNames.videoFrameReader,
   );
   static const String _readFramesMethod = 'readFrames';
+  // iOS 디코더를 분석이 읽는 가장 큰 크기(긴 변)로 디코드: 4K 영상의 디코드·복사 비용 감소, 꺼짐이 기본 (--dart-define=BALLPEN_DECODE_AT_ANALYSIS_SIZE=true 로 시험)
+  static const bool isDecodeAtAnalysisSizeEnabled = bool.fromEnvironment(
+    'BALLPEN_DECODE_AT_ANALYSIS_SIZE',
+  );
   static const String _releaseVideoMethod = 'releaseVideo';
 
   final String videoPath;
@@ -73,6 +78,8 @@ class NativeSequentialFrameReader {
           'outputWidth': outputWidth,
           'outputHeight': outputHeight,
           'pixelFormat': pixelFormat.name,
+          if (isDecodeAtAnalysisSizeEnabled)
+            'decodeLongSidePixels': FootRoiSettings.maximumSourceLongSidePixels,
           // 동시에 열어 둘 디코더 세션 수 (#223 메모리 예산 등급, 없으면 네이티브 기본 2)
           'maximumSessionCount': ?maximumSessionCount,
           if (cropRegion != null)

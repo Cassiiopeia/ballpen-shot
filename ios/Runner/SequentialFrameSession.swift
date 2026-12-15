@@ -3,12 +3,14 @@ import CoreGraphics
 import Foundation
 
 /// 프레임 읽기 요청: 시각(마이크로초, 요청 순서), 목표 크기(contain), 화소 형식(gray·rgb), 표시 화면 영역(없으면 전체)
+/// decodeLongSidePixels: 디코더 출력 긴 변 상한 (없으면 원본 크기로 디코드)
 struct FrameReadRequest {
   let timestampsMicroseconds: [Int64]
   let outputWidth: Int
   let outputHeight: Int
   let isGray: Bool
   let cropRegion: CGRect?
+  let decodeLongSidePixels: Int?
 }
 
 /// 읽은 프레임: 표시 화면 크기, 영역을 잘랐는지, 요청 순서 화소
@@ -47,6 +49,8 @@ final class SequentialFrameSession {
   // 지금 위치 표본, 미리 꺼낸 다음 표본 (다음 표본을 봐야 지금 표본이 요청 시각에 보이는 프레임인지 앎)
   private var currentSample: CMSampleBuffer?
   private var lookaheadSample: CMSampleBuffer?
+  // 지금 읽기의 디코드 긴 변 상한 (없으면 원본 크기)
+  private var activeDecodeLongSidePixels: Int?
 
   init(videoPath: String) throws {
     asset = AVURLAsset(url: URL(fileURLWithPath: videoPath))
@@ -61,6 +65,11 @@ final class SequentialFrameSession {
 
   /// 요청 시각 > 그 시각에 보이는 프레임 > 목표 크기로 그려 포장 (못 읽으면 실패)
   func readFrames(_ request: FrameReadRequest) throws -> FrameReadResult {
+    // 디코드 크기가 달라지면 읽기를 새로 만듦 (출력 크기는 읽기 시작 때만 정해짐)
+    if request.decodeLongSidePixels != activeDecodeLongSidePixels {
+      release()
+      activeDecodeLongSidePixels = request.decodeLongSidePixels
+    }
     let renderSize = renderSizeOf(request.outputWidth, request.outputHeight)
     let crop = request.cropRegion.flatMap { region in
       CGRect(x: 0, y: 0, width: renderSize.width, height: renderSize.height).contains(region) && !region.isEmpty
@@ -137,9 +146,7 @@ final class SequentialFrameSession {
   private func restartReading(at target: CMTime) throws {
     release()
     let newReader = try AVAssetReader(asset: asset)
-    let output = AVAssetReaderTrackOutput(
-      track: track,
-      outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: decoderOutputSettings())
     output.alwaysCopiesSampleData = false
     let frameDuration = track.minFrameDuration.isValid ? track.minFrameDuration : CMTime(value: 1, timescale: 30)
     let start = CMTimeMaximum(.zero, target - frameDuration)
@@ -150,6 +157,18 @@ final class SequentialFrameSession {
     }
     reader = newReader
     trackOutput = output
+  }
+
+  /// 디코더 출력 설정: BGRA, 긴 변 상한이 있고 원본이 더 크면 그 크기로 디코드 (원본 방향 기준, 짝수)
+  private func decoderOutputSettings() -> [String: Any] {
+    var settings: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+    let natural = track.naturalSize
+    let naturalLongSide = max(natural.width, natural.height)
+    guard let limit = activeDecodeLongSidePixels, CGFloat(limit) < naturalLongSide else { return settings }
+    let scale = CGFloat(limit) / naturalLongSide
+    settings[kCVPixelBufferWidthKey as String] = Int(natural.width * scale) / 2 * 2
+    settings[kCVPixelBufferHeightKey as String] = Int(natural.height * scale) / 2 * 2
+    return settings
   }
 
   /// 목표 크기 (contain, 썸네일 경로와 같은 계산·버림)
