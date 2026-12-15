@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
@@ -133,9 +134,11 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
             pointPosition: pointPosition,
             pointGapPixels: _pointGapPixels,
           ),
-          child: const BsNoticeToast(
-            message: EditorSinglePointHint.message,
-            // 좁은 세로 영상 위에서도 잘리지 않게 두 줄까지
+          child: BsNoticeToast(
+            message: KoreanLineBreak.keepWordsWhole(
+              EditorSinglePointHint.message,
+            ),
+            // 좁은 세로 영상 위에서도 잘리지 않게 두 줄까지 (단어 중간에서 끊지 않음)
             maxLines: 2,
             style: BsSurfaceStyle.videoOverlay,
           ),
