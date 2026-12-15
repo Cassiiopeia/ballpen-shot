@@ -1,14 +1,46 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-10T15:24:45Z",
-    "currentVersion": "0.52.0",
+    "lastUpdated": "2026-12-15T12:49:07Z",
+    "currentVersion": "0.53.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 54
+    "totalReleases": 55
   },
   "releases": [
+    {
+      "version": "0.53.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-15",
+      "pr_number": 469,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 영상을 여러 개 한꺼번에 골라도 하나씩 차례로 가져와요\n\n* **개선**\n  * 분석하는 동안 화면이 꺼지지 않아요\n  * 저장 공간이 부족하거나 가져오지 못한 영상이 있으면 몇 개인지 알려줘요\n\n* **버그 수정**\n  * 편집 화면 안내 문구가 두 줄로 넘어갈 때 단어가 잘리던 것을 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "영상을 여러 개 한꺼번에 골라도 하나씩 차례로 가져와요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석하는 동안 화면이 꺼지지 않아요",
+            "저장 공간이 부족하거나 가져오지 못한 영상이 있으면 몇 개인지 알려줘요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "편집 화면 안내 문구가 두 줄로 넘어갈 때 단어가 잘리던 것을 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.52.0",
       "project_type": "flutter",
