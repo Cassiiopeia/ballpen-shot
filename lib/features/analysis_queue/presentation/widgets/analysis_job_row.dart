@@ -37,8 +37,9 @@ class AnalysisJobRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget content = SizedBox(
-      height: BsSizes.queueRowHeight,
+    // 최소 높이만 고정: 큰 글자에서 줄바꿈한 실패 이유가 잘리지 않게 늘어남
+    final Widget content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: BsSizes.queueRowHeight),
       child: Row(
         children: <Widget>[
           ClipRRect(
@@ -86,7 +87,8 @@ class AnalysisJobRow extends StatelessWidget {
         const SizedBox(height: BsSpacing.xxs),
         Text(
           AnalysisStatusLabels.formatJobStatus(job, waitingPosition),
-          maxLines: 1,
+          // 실패 이유는 큰 글자에서도 잘리지 않게 줄바꿈
+          maxLines: job.status == AnalysisJobStatus.failed ? 3 : 1,
           overflow: TextOverflow.ellipsis,
           style: BsTypography.caption.copyWith(
             color: job.status == AnalysisJobStatus.failed
