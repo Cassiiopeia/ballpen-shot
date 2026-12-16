@@ -18,7 +18,7 @@ class DeviceTuningRow extends ConsumerWidget {
 
   static const String title = '휴대폰 최적화';
   static const String runningLine = '최적화하고 있어요';
-  static const String doneLine = '이 휴대폰에 맞게 최적화됨';
+  static const String doneLine = '이 휴대폰에 맞춰 뒀어요';
   // 아직 안 했거나 도중에 멈춘 상태
   static const String notYetLine = '아직 최적화 전이에요';
   static const String runAgainLabel = '다시 최적화';

@@ -39,7 +39,7 @@ class DeviceTuningPill extends ConsumerStatefulWidget {
   static const double largeTextScaleThreshold = 1.2;
   static const String doneLine = '준비됐어요';
   // 이 시간 안에 끝나면 진행 중 모습을 띄우지 않음
-  static const Duration runningShowDelay = Duration(milliseconds: 500);
+  static const Duration runningShowDelay = Duration(milliseconds: 600);
   static const Duration doneHold = Duration(seconds: 2);
 
   @override
@@ -128,6 +128,8 @@ class _DeviceTuningPillState extends ConsumerState<DeviceTuningPill> {
     // 높이·폭이 부드럽게 변해 아래 배치가 튀지 않음
     return BsAnimatedSize(
       alignment: Alignment.bottomCenter,
+      // 둥근 판이 네모로 잘리지 않게 자르지 않고 페이드로 나타남
+      clipBehavior: Clip.none,
       child: AnimatedSwitcher(
         duration: duration,
         switchInCurve: BsMotion.curve,
@@ -180,26 +182,67 @@ class _DeviceTuningPillState extends ConsumerState<DeviceTuningPill> {
         : isLargeText
         ? DeviceTuningPill.runningLineForLargeText
         : DeviceTuningPill.runningLine;
+    return _SequencedLine(line: line, duration: duration);
+  }
+}
+
+/// 글이 바뀔 때: 이전 글이 완전히 사라진 뒤 폭이 변하고 새 글이 나타남 (잘린 글이 보이지 않게)
+class _SequencedLine extends StatefulWidget {
+  const _SequencedLine({required this.line, required this.duration});
+
+  final String line;
+  final Duration duration;
+
+  @override
+  State<_SequencedLine> createState() => _SequencedLineState();
+}
+
+class _SequencedLineState extends State<_SequencedLine> {
+  late String _shownLine = widget.line;
+  double _opacity = 1;
+  Timer? _swapTimer;
+
+  @override
+  void didUpdateWidget(_SequencedLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.line == _shownLine) return;
+    _swapTimer?.cancel();
+    if (widget.duration == Duration.zero) {
+      setState(() => _shownLine = widget.line);
+      return;
+    }
+    // 1단계: 이전 글 페이드 아웃 (폭은 그대로)
+    setState(() => _opacity = 0);
+    _swapTimer = Timer(widget.duration ~/ 2, () {
+      if (!mounted) return;
+      // 2단계: 글 교체(폭이 변함, 보이지 않는 동안) > 3단계: 새 글 페이드 인
+      setState(() {
+        _shownLine = widget.line;
+        _opacity = 1;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _swapTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isSwapping = _opacity == 0;
     return BsAnimatedSize(
       alignment: Alignment.centerLeft,
-      child: AnimatedSwitcher(
-        duration: duration,
-        // 이전 글이 다 사라진 뒤 새 글 (겹쳐 뭉개지지 않게)
-        switchInCurve: const Interval(0.5, 1, curve: BsMotion.curve),
-        switchOutCurve: const Interval(0.5, 1),
-        // 폭은 새 글 기준, 이전 글은 위에서 사라지기만 함
-        layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
-          children: <Widget>[
-            for (final Widget child in previous)
-              Positioned(left: 0, top: 0, child: child),
-            ?current,
-          ],
-        ),
-        child: Text(
-          line,
-          key: ValueKey<String>(line),
-          style: BsTypography.caption,
-        ),
+      clipBehavior: Clip.none,
+      child: AnimatedOpacity(
+        duration: isSwapping ? widget.duration ~/ 2 : widget.duration,
+        // 새 글은 폭이 맞춰진 뒤 나타나도록 느리게 시작
+        curve: isSwapping
+            ? Curves.linear
+            : const Interval(0.4, 1, curve: BsMotion.curve),
+        opacity: _opacity,
+        child: Text(_shownLine, style: BsTypography.caption),
       ),
     );
   }
