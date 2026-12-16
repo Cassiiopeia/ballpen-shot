@@ -37,32 +37,30 @@ abstract final class AutoTrackStatusLabels {
   static String formatAnalyzingPill(AnalysisProgress progress) =>
       '분석 ${formatPercent(progress)}';
 
-  // 접힌 알약 뒤 닫기 동작: 분석 대기열 분석(닫아도 계속), 편집 화면 안 분석(샷 생성 실패 > 닫으면 취소)
-  static const String continuesAfterCloseLabel = '닫아도 계속돼요';
-  static const String stopsOnCloseLabel = '닫으면 분석이 멈춰요';
+  // 접힌 알약 뒤 닫기 동작: 분석 대기열 분석(앱 밖에서도 계속), 편집 화면 안 분석(샷 생성 실패 > 앱을 켜 둬야 함)
+  static const String continuesAfterCloseLabel = '다른 앱을 써도 계속 분석해요';
+  static const String stopsOnCloseLabel = '앱을 켜 두면 끝까지 분석해요';
 
-  /// 알약 문구 + 닫기 동작: "분석 42% · 닫아도 계속돼요"
+  /// 알약 문구 + 닫기 동작: "분석 42% · 다른 앱을 써도 계속 분석해요"
   static String withCloseBehavior(
     String pillLabel, {
     required bool isContinuedAfterClose,
   }) =>
       '$pillLabel · ${isContinuedAfterClose ? continuesAfterCloseLabel : stopsOnCloseLabel}';
 
-  /// 초안 타구가 있는 접힌 알약 (#314): 찾는 중 "타구 1개 찾음 · 계속 찾는 중 41%", 다듬는 중 "타구 2개 · 다듬는 중 92%"
+  /// 초안 타구가 있는 접힌 알약 (#314): "타구 2개 · 92%"
   static String formatDraftPill(int draftCount, AnalysisProgress progress) =>
-      progress.stage == AutoTrackStage.buildingTrajectory
-      ? '타구 $draftCount개 · 다듬는 중 ${formatPercent(progress)}'
-      : '타구 $draftCount개 찾음 · 계속 찾는 중 ${formatPercent(progress)}';
+      '타구 $draftCount개 · ${formatPercent(progress)}';
 
   static String formatPercent(AnalysisProgress progress) =>
       PercentLabelFormatter.format(progress.fraction);
 
   /// 세부 단계 > 지금 하는 일 한 줄 (펼친 분석 표시)
   static String toActivityLine(AutoTrackStage stage) => switch (stage) {
-    AutoTrackStage.readingSound => '소리에서 타격음을 찾고 있어요',
-    AutoTrackStage.findingBall => '영상에서 공이 놓인 자리를 찾고 있어요',
-    AutoTrackStage.confirmingImpact => '공이 떠나는 순간을 확인하고 있어요',
-    AutoTrackStage.buildingTrajectory => '날아간 길을 따라 궤적을 만들고 있어요',
+    AutoTrackStage.readingSound => '공 찾는 중',
+    AutoTrackStage.findingBall => '공 찾는 중',
+    AutoTrackStage.confirmingImpact => '치는 순간 확인',
+    AutoTrackStage.buildingTrajectory => '궤적 그리는 중',
   };
 
   static String formatElapsed(Duration elapsed) =>
@@ -70,12 +68,6 @@ abstract final class AutoTrackStatusLabels {
 
   static String formatEstimatedRemaining(Duration remaining) =>
       '약 ${DurationLabelFormatter.format(remaining)} 남음';
-
-  /// 앞에 남은 분석 수 > 대기 제목 (남은 것이 없으면 수 생략)
-  static String formatWaitingAhead(int aheadCount) =>
-      aheadCount > 0 ? '앞에 $aheadCount개 분석 중' : waitingTitle;
-
-  static String formatRemaining(int remainingCount) => '남은 영상 $remainingCount개';
 
   /// 실패 사유 > 한 줄 (사유를 모르면 일반 문구)
   static String toFailureLine(FailureReason? reason) => switch (reason) {

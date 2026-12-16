@@ -33,7 +33,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
     final int? waitingAheadCount = state.waitingAheadCount;
     return switch (state.status) {
       AutoTrackStatus.failed => _buildFailed(),
-      _ when waitingAheadCount != null => _buildWaiting(waitingAheadCount),
+      _ when waitingAheadCount != null => _buildWaiting(),
       _ => _buildAnalyzing(),
     };
   }
@@ -56,12 +56,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
         ),
         Row(
           children: <Widget>[
-            Expanded(
-              child: _AnalysisTimeLine(
-                progress: progress,
-                remainingJobCount: state.remainingJobCount,
-              ),
-            ),
+            Expanded(child: _AnalysisTimeLine(progress: progress)),
             _buildCancelButton(),
           ],
         ),
@@ -69,12 +64,12 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildWaiting(int waitingAheadCount) {
+  Widget _buildWaiting() {
     return Row(
       children: <Widget>[
         Expanded(
           child: Text(
-            AutoTrackStatusLabels.formatWaitingAhead(waitingAheadCount),
+            AutoTrackStatusLabels.waitingTitle,
             style: BsTypography.sectionTitle,
           ),
         ),
@@ -132,13 +127,9 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
 
 /// 시간 한 줄: 남은 시간 신호가 있으면 "약 3분 남음", 없으면 "1분 12초 지남" (1초마다 갱신) + 남은 영상 수
 class _AnalysisTimeLine extends StatefulWidget {
-  const _AnalysisTimeLine({
-    required this.progress,
-    required this.remainingJobCount,
-  });
+  const _AnalysisTimeLine({required this.progress});
 
   final AnalysisProgress progress;
-  final int remainingJobCount;
 
   @override
   State<_AnalysisTimeLine> createState() => _AnalysisTimeLineState();
@@ -166,16 +157,13 @@ class _AnalysisTimeLineState extends State<_AnalysisTimeLine> {
   Widget build(BuildContext context) {
     final Duration? remaining = widget.progress.estimatedRemaining;
     final Duration? elapsed = widget.progress.elapsedAt(DateTime.now());
-    final List<String> parts = <String>[
-      if (remaining != null)
-        AutoTrackStatusLabels.formatEstimatedRemaining(remaining)
-      else if (elapsed != null)
-        AutoTrackStatusLabels.formatElapsed(elapsed),
-      if (widget.remainingJobCount > 0)
-        AutoTrackStatusLabels.formatRemaining(widget.remainingJobCount),
-    ];
+    final String timeLine = remaining != null
+        ? AutoTrackStatusLabels.formatEstimatedRemaining(remaining)
+        : elapsed != null
+        ? AutoTrackStatusLabels.formatElapsed(elapsed)
+        : '';
     return Text(
-      parts.join(' · '),
+      timeLine,
       style: BsTypography.label.copyWith(
         color: BsColors.textSecondary,
         fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],

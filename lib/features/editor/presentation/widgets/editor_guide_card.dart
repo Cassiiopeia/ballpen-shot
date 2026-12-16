@@ -23,9 +23,9 @@ class EditorGuideCard extends ConsumerStatefulWidget {
   static const String skipLabel = '건너뛰기';
 
   static String toMessage(EditorGuideStep step) => switch (step) {
-    EditorGuideStep.play => '영상을 눌러 선과 공을 맞춰 보세요',
-    EditorGuideStep.selectLine => '선을 누르면 점을 끌어 고칠 수 있어요',
-    EditorGuideStep.save => '마음에 들면 위의 저장 버튼을 눌러요',
+    EditorGuideStep.play => '영상을 눌러 공과 선을 맞춰요',
+    EditorGuideStep.selectLine => '선을 눌러 고쳐요',
+    EditorGuideStep.save => '저장해요',
   };
 
   @override
@@ -105,9 +105,7 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
               liveRegion: true,
               child: Text(
                 // 좁은 폭에서 "보세 / 요"처럼 단어 중간에서 끊지 않음
-                KoreanLineBreak.keepWordsWhole(
-                  EditorGuideCard.toMessage(step),
-                ),
+                KoreanLineBreak.keepWordsWhole(EditorGuideCard.toMessage(step)),
                 maxLines: 2,
                 style: BsTypography.label,
               ),

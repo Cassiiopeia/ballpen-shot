@@ -34,7 +34,7 @@ class EditorImpactPickRow extends ConsumerWidget {
   final EditorSituation situation;
 
   static const String pickHint = '공이 맞기 직전에 멈춰 주세요';
-  static const String notFoundPickHint = '타구를 못 찾았어요\n$pickHint';
+  static const String notFoundPickHint = '타구를 못 찾았어요';
   static const String analyzeHereLabel = '여기서 분석';
   static const String placingHint = '공을 눌러 점을 찍어 주세요';
   static const String finishPlacingLabel = '점 찍기 끝';

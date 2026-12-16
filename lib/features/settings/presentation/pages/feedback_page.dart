@@ -32,8 +32,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
   static const String _copyLabel = '내용 복사';
   static const String _copiedMessage = '내용을 복사했어요.';
   static const String _copiedNoMailAppMessage = '메일 앱을 열 수 없어 내용을 복사했어요.';
-  static const String _privacyNote =
-      '영상 내용·사진·계정 정보는 보내지 않아요. 진단 정보에는 영상 파일 이름이 포함돼요.';
+  static const String _privacyNote = '영상 내용은 보내지 않아요. 영상 파일 이름은 진단 정보에 들어가요.';
 
   final TextEditingController _messageController = TextEditingController();
   bool _shouldIncludeDiagnostics = true;

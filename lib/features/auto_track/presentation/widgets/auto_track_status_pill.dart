@@ -45,17 +45,17 @@ class AutoTrackStatusPill extends StatelessWidget {
     return switch (state.notice) {
       AutoTrackNotice.shotsApplied => BsStatusPill(
         key: const ValueKey<String>('applied'),
-        label: '타구 ${state.noticeCount}개를 찾았어요',
+        label: '타구 ${state.noticeCount}개',
         icon: Icons.check_rounded,
       ),
       AutoTrackNotice.pickedPointsFound => BsStatusPill(
         key: const ValueKey<String>('pickedPoints'),
-        label: '점 ${state.noticeCount}개 찾았어요',
+        label: '점 ${state.noticeCount}개',
         icon: Icons.check_rounded,
       ),
       AutoTrackNotice.possiblesMarked => BsStatusPill(
         key: const ValueKey<String>('possibles'),
-        label: '임팩트 후보 ${state.noticeCount}개를 표시했어요',
+        label: '후보 ${state.noticeCount}개',
       ),
       AutoTrackNotice.notFound => const BsStatusPill(
         key: ValueKey<String>('notFound'),

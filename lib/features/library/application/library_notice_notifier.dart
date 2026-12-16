@@ -24,9 +24,8 @@ class LibraryNotice {
 
 /// 보관함 알림 2개: 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝 (잠시 보인 뒤 사라짐)
 class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
-  static const String editSavedWhileAnalyzingMessage = '편집을 저장했어요. 분석은 계속돼요';
-  static const String analysisFinishedWithPendingMessage =
-      '분석이 끝났어요. 적용 대기 칸을 열어 적용할 수 있어요';
+  static const String editSavedWhileAnalyzingMessage = '저장했어요';
+  static const String analysisFinishedWithPendingMessage = '분석이 끝났어요';
 
   // 알림·칸 강조가 보이는 시간
   static const Duration noticeDuration = Duration(seconds: 4);
