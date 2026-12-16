@@ -52,9 +52,11 @@ class AutoTrackService {
       ? AnalysisMethodSettings.quickest
       : methodSettings;
 
+  // 읽기 1건이 이만큼 답이 없으면 멈춘 것으로 판단 (느린 휴대폰의 정상 읽기는 실패로 보지 않음)
+  static const Duration standstillTimeout = Duration(minutes: 3);
   // 시간 제한: 영상 정보, 프레임 묶음 하나
-  static const Duration infoTimeout = Duration(seconds: 15);
-  static const Duration chunkTimeout = Duration(seconds: 30);
+  static const Duration infoTimeout = standstillTimeout;
+  static const Duration chunkTimeout = standstillTimeout;
   // 진행률 중 거친 탐색 마무리까지의 끝 (나머지는 구간 분석)
   static const double coarseFinishProgressEnd = 0.75;
 

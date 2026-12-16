@@ -35,6 +35,8 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   int _nextJobId = 0;
   int _batchNumber = 0;
   bool _isRunningJob = false;
+  // 새 분석 시작을 미루는 작업 수 (영상 가져오기와 디코더를 다투지 않게)
+  int _startHoldCount = 0;
   bool _isDisposed = false;
   bool _isPaused = false;
   AutoTrackRun? _currentRun;
@@ -331,8 +333,21 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   }
 
   /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영(앱 밖 실패는 멈춤) > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
+  /// 작업이 끝날 때까지 새 분석 시작을 미룸 (진행 중 분석은 그대로, 성공·실패 공통으로 다시 시작)
+  Future<T> holdStartWhile<T>(Future<T> Function() task) async {
+    _startHoldCount++;
+    try {
+      return await task();
+    } finally {
+      _startHoldCount--;
+      unawaited(_startNextJob());
+    }
+  }
+
   Future<void> _startNextJob() async {
-    if (_isRunningJob || _isDisposed || _isPaused) return;
+    if (_isRunningJob || _isDisposed || _isPaused || _startHoldCount > 0) {
+      return;
+    }
     final int waitingPosition = state.indexWhere(
       (AnalysisJob job) => job.status == AnalysisJobStatus.waiting,
     );

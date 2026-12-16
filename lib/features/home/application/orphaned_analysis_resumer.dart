@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -25,7 +26,8 @@ final interruptedAnalysisResumeDelayProvider = Provider<Duration>(
 
 /// 끝나지 않은 분석 재예약: 대기열에 작업이 없는데 pending 인 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷)을 다시 대기열에 넣거나 실패로 기록
 /// 순서(앱 실행당 한 번): 직전 종료가 샷 처리와 무관하면 시도 되돌림 > 분석 중 표식이 남았으면 그 샷의 꺼진 횟수 +1·재개 지연 (#203)
-/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 꺼진 횟수 상한이면 건너뛰고 실패(직전 종료가 메모리 부족이면 낮은 메모리 설정으로 한 번 더, #281), 시도 상한이면 실패 기록·알림
+/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 꺼진 횟수 상한이면 낮은 메모리 설정으로 한 번 더(#281), 그 뒤에도 꺼지면 건너뛰고 실패, 시도 상한이면 실패 기록·알림
+/// 사유를 모르는 종료는 시도로 세지 않고 실패로 끝내지 않음: 보관함 알림 뒤 계속 재예약 (#526)
 class OrphanedAnalysisResumer {
   OrphanedAnalysisResumer(
     this._ref, {
@@ -115,7 +117,15 @@ class OrphanedAnalysisResumer {
         .where((Shot shot) => shot.id == interruptedShotId)
         .firstOrNull;
     if (interruptedShot == null) return false;
+    // 사유를 모르는 종료는 시작 횟수를 되돌림 (시도 상한으로 실패하지 않게)
+    if (!previousExit.canBeShotFault) {
+      await _recorder.recordAttemptReverted(interruptedShotId);
+    }
     await _recorder.recordInterrupted(interruptedShotId);
+    if (!_ref.mounted) return false;
+    _ref
+        .read(libraryNoticeProvider.notifier)
+        .showAnalysisResumedAfterExit(interruptedShotId);
     _ref.read(interruptedPreviousRunCallbackProvider)?.call();
     AppLogger.warning(
       _logTag,
@@ -139,7 +149,7 @@ class OrphanedAnalysisResumer {
     await Future<void>.delayed(resumeDelay);
   }
 
-  /// 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 처리: 꺼진 횟수 상한이면 건너뛰고 실패, 시도 상한 전이면 대기열에, 상한이면 실패
+  /// 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 처리: 샷 탓일 수 있는 종료로 꺼진 횟수 상한이면 건너뛰고 실패, 시도 상한 전이면 대기열에, 상한이면 실패
   Future<void> _requeueOrFail(PreviousProcessExit previousExit) async {
     int requeuedCount = 0;
     int exhaustedCount = 0;
@@ -156,7 +166,8 @@ class OrphanedAnalysisResumer {
           ' attempts=${analysis.attemptCount}',
         );
         _enqueueShot(shot.withAnalysisLowMemoryRetryUsed());
-      } else if (analysis.hasRepeatedInterruptions) {
+      } else if (analysis.hasRepeatedInterruptions &&
+          previousExit.canBeShotFault) {
         skippedCount++;
         await _failShot(
           shot,

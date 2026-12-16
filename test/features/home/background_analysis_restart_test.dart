@@ -5,6 +5,7 @@ import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
@@ -99,10 +100,18 @@ void main() {
           shots: <Shot>[createPendingShot('crashing', 9, 0)],
         ),
       );
+      final List<Override> crashOverrides = <Override>[
+        previousProcessExitProvider.overrideWith(
+          (Ref ref) async => const PreviousProcessExit(
+            reason: PreviousProcessExitReason.crash,
+          ),
+        ),
+      ];
       // 실행 1·2: 분석 시작 > 분석 중 표식을 남긴 채 꺼짐
       for (int launch = 1; launch <= 2; launch++) {
         final ProviderContainer container = await harness.createContainer(
           repository: repository,
+          extraOverrides: crashOverrides,
         );
         expect(harness.readJobs(container), hasLength(1));
         final ShotAnalysis analysis = harness
@@ -115,10 +124,12 @@ void main() {
       // 실행 3: 두 번 꺼졌어도 낮은 메모리 마지막 시도 (#496), 실행 4: 또 꺼졌으면 건너뛰어 실패
       final ProviderContainer lastTryLaunch = await harness.createContainer(
         repository: repository,
+          extraOverrides: crashOverrides,
       );
       expect(harness.readJobs(lastTryLaunch).single.isLowMemoryRetry, isTrue);
       final ProviderContainer thirdLaunch = await harness.createContainer(
         repository: repository,
+          extraOverrides: crashOverrides,
       );
       expect(harness.readJobs(thirdLaunch), isEmpty);
       expect(harness.service.analyzeCallCount, 3);
@@ -143,6 +154,32 @@ void main() {
           .analysis!;
       expect(restarted.attemptCount, 1);
       expect(restarted.interruptedAttemptCount, 0);
+    },
+    '사유를 모르는 종료가 거듭돼도 실패로 끝내지 않고 알림 뒤 이어서 분석 (#526)': () async {
+      harness.reset();
+      final MemoryShotRepository repository = MemoryShotRepository(
+        readNow: () => harness.now,
+        initialIndex: ShotLibraryIndex(
+          shots: <Shot>[createPendingShot('swiped', 9, 0)],
+        ),
+      );
+      for (int launch = 1; launch <= 5; launch++) {
+        final ProviderContainer container = await harness.createContainer(
+          repository: repository,
+        );
+        expect(harness.readJobs(container), hasLength(1), reason: '$launch');
+        final ShotAnalysis analysis = harness
+            .readShot(container, 'swiped')
+            .analysis!;
+        expect(analysis.status, ShotAnalysisStatus.pending);
+        expect(analysis.attemptCount, 1, reason: '$launch');
+        expect(
+          container.read(libraryNoticeProvider)?.message,
+          launch == 1
+              ? isNull
+              : LibraryNoticeNotifier.analysisResumedAfterExitMessage,
+        );
+      }
     },
     '두 번 꺼진 샷은 종료 사유(메모리 부족·크래시)와 무관하게 낮은 메모리 설정으로 한 번 더, 또 꺼지면 실패 (#281, #496)':
         () async {
