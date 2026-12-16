@@ -102,6 +102,7 @@ abstract final class AddressModelStage {
       frames.length,
       lastCoarsePosition,
       isReuseAllowedAt,
+      onHeatmap: reader.run.zeroShotTrace.addRestHeatmap,
     );
     final List<RgbPlane> halves = await chunks.all();
     final List<ModelCrop> crops = AddressCropPlanner.planCrops(
@@ -170,8 +171,9 @@ abstract final class AddressModelStage {
     AlignedBandChunks chunks,
     int frameCount,
     int lastPosition,
-    bool Function(int position)? isReuseAllowedAt,
-  ) async {
+    bool Function(int position)? isReuseAllowedAt, {
+    required void Function(List<double> heatmap) onHeatmap,
+  }) async {
     final ModelInputChangeGate gate = ModelInputChangeGate();
     final List<HeatmapPeak> peaks = <HeatmapPeak>[];
     for (
@@ -201,6 +203,7 @@ abstract final class AddressModelStage {
           width: width,
         ),
       );
+      onHeatmap(heatmap);
       peaks.addAll(
         RestBallEventFinder.findFramePeaks(
           HeatmapPlane(width: width, height: height, values: heatmap),

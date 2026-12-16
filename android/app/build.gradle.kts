@@ -63,3 +63,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // 네이티브 순수 로직의 JVM 단위 테스트 (앱 산출물에는 안 들어감)
+    testImplementation("junit:junit:4.13.2")
+}

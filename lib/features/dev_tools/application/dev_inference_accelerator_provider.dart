@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -12,14 +11,7 @@ final devInferenceAcceleratorProvider =
       DevInferenceAcceleratorNotifier.new,
     );
 
-/// 테스트 빌드 추론 실행 장치 기본값 (#320, main 에서 개발 도구 가능 빌드만 1회): 플랫폼 권장 가속 장치, 직전 가속 분석 중 앱 종료면 CPU
-/// 웹은 모델 실행기를 쓰지 않아 그대로
-void applyDevDefaultInferenceAccelerator() {
-  if (kIsWeb) return;
-  OnnxBallModelRuntime.shared.applyTestBuildDefaultAccelerator();
-}
-
-/// 개발자 도구 추론 실행 장치 (#320): 고르면 공유 모델 실행기에 적용 (저장하지 않음: 앱을 다시 켜면 테스트 빌드 기본값)
+/// 개발자 도구 추론 실행 장치 (#320): 고르면 공유 모델 실행기에 적용 (저장하지 않음: 앱을 다시 켜면 첫 실행 측정이 고른 값)
 class DevInferenceAcceleratorNotifier extends Notifier<InferenceAccelerator> {
   @override
   InferenceAccelerator build() => OnnxBallModelRuntime.shared.activeAccelerator;

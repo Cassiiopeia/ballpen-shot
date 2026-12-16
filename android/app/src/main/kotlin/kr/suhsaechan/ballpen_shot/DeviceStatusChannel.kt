@@ -5,11 +5,12 @@ import android.content.Context
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.StatFs
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * 기기 상태 읽기 채널 (#184 현장 디버깅, 테스트 빌드에서만 호출): 모델, 남은 메모리, 배터리, 발열
+ * 기기 상태 읽기 채널 (#184 현장 디버깅, 영상 가져오기 전 남은 저장 공간 확인 #472): 모델, 남은 메모리, 남은 저장 공간, 배터리, 발열
  * 채널 이름·메서드는 lib/core/config/native_channel_names.dart, platform_field_feedback_meta_reader.dart 와 같아야 함
  */
 object DeviceStatusChannel {
@@ -41,6 +42,9 @@ object DeviceStatusChannel {
             status["totalMemoryMb"] = memoryInfo.totalMem / BYTES_PER_MEGABYTE
             status["isLowMemory"] = memoryInfo.lowMemory
         }
+        // 앱 저장 공간 남은 양 (영상 가져오기 전 확인용)
+        runCatching { StatFs(context.filesDir.path).availableBytes / BYTES_PER_MEGABYTE }
+            .onSuccess { status["freeDiskMb"] = it }
         val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val batteryPercent = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         if (batteryPercent != null && batteryPercent >= 0) status["batteryPercent"] = batteryPercent

@@ -17,7 +17,7 @@ import 'ort_single_output_runner.dart';
 /// 앱 번들 ONNX 모델 실행 (flutter_onnxruntime, 추론은 네이티브 백그라운드 스레드)
 /// 히트맵 모델은 시드 3개 평균을 한 그래프로 합친 모델 1개 = 세션 1개 (원본: M5 동결 frozen/, 시드 평균 = torch.stack(...).mean(0), #205)
 /// 히트맵 세션은 분석 1건 동안 유지, 쓰는 분석이 없으면 닫아 ORT 메모리 영역 반환 (#205). 소리 세션은 작아 앱 수명 동안 유지
-/// 히트맵 실행 장치는 고른 값 (정식 빌드 CPU, 테스트 빌드 권장 장치, #320)
+/// 히트맵 실행 장치는 첫 실행 측정이 고른 값, 측정 전에는 CPU (#320, #488)
 /// 가속 장치 실패·비정상 출력은 CPU 로 바꿔 같은 추론 다시 실행, CPU 실패는 호출자에게 그대로 던짐 (규칙 방식으로 물러남)
 /// CoreML: 비행 모델 576 이하 입력만 고정 크기 네이티브 세션, 그 외 입력과 앱이 뒤에 있을 때는 CPU 세션
 class OnnxBallModelRuntime implements BallModelRuntime {
@@ -46,7 +46,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   static const List<int> logMelShape = <int>[1, 1, 64, 40];
   // 세션 설정 3개: KleidiAI 끔(SME 기기에서 입력 크기가 바뀌면 메모리 증가),
   // 스레드 바쁜 대기 끔(intra·inter: 프레임 디코드·정렬 isolate 와 코어를 다툴 때 대기 스레드가 CPU 를 잡아 추론이 수 배 느려짐, #166)
-  static const Map<String, String> _sessionConfigs = <String, String>{
+  static const Map<String, String> sessionConfigs = <String, String>{
     'mlas.disable_kleidiai': '1',
     'session.intra_op.allow_spinning': '0',
     'session.inter_op.allow_spinning': '0',
@@ -61,6 +61,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   final List<Future<OrtSession>> _retiredSessions = <Future<OrtSession>>[];
   final HeatmapAcceleratorSelection _acceleratorSelection =
       HeatmapAcceleratorSelection();
+  AppLifecycleListener? _lifecycleListener;
   // CoreML 고정 크기 비행 세션 (CoreML 로 처음 추론할 때 만듦, 히트맵 세션과 함께 닫음)
   CoreMlHeatmapSession? _coreMlFlightSession;
 
@@ -71,14 +72,19 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   @override
   String get acceleratorLabel => activeAccelerator.label;
 
-  /// 테스트 빌드 기본값 (앱 시작 1회): 플랫폼 권장 장치, 직전 실행이 가속 분석 중 꺼졌으면 CPU > 앱 앞뒤 전환 구독
-  void applyTestBuildDefaultAccelerator() {
-    _acceleratorSelection.applyTestBuildDefault(
-      recommended: InferenceAccelerator.recommendedFor(isIos: Platform.isIOS),
-      marker: InferenceAcceleratorRunMarker.inApplicationSupport(),
+  /// 히트맵 분석이 돌고 있는지 (첫 실행 측정은 분석과 겹치지 않음)
+  bool get isAnalyzing => _heatmapUserCount > 0;
+
+  /// 첫 실행 측정이 고른 가속 장치 적용: 표식 연결 > 앱 앞뒤 전환 구독 (구독은 1회, 앱 수명 동안 유지)
+  void applyChosenAccelerator(
+    InferenceAccelerator accelerator,
+    InferenceAcceleratorRunMarker marker,
+  ) {
+    _acceleratorSelection.applyChosenAccelerator(
+      recommended: accelerator,
+      marker: marker,
     );
-    // 앱 수명 동안 유지 (해제하지 않음)
-    AppLifecycleListener(
+    _lifecycleListener ??= AppLifecycleListener(
       onStateChange: (AppLifecycleState state) => unawaited(
         _acceleratorSelection.handleForegroundChanged(
           isForeground: state == AppLifecycleState.resumed,
@@ -99,8 +105,30 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       'ortIntraOpThreads=${HeatmapSessionOptions.intraOpThreadsOf(activeAccelerator) ?? 'default'} spinning=off processors=${Platform.numberOfProcessors}'
       ' accelerator=${activeAccelerator.label}';
 
+  // 진행 중 추론 수 (0 일 때만 세션을 닫음)
+  int _runningPredictionCount = 0;
+
+  @override
+  Future<void> releaseIdleSessions() async {
+    if (_runningPredictionCount == 0) await _closeHeatmapSessions();
+  }
+
   @override
   Future<Float32List> predictHeatmap(
+    BallHeatmapModelKind kind,
+    Float32List frames, {
+    required int height,
+    required int width,
+  }) async {
+    _runningPredictionCount++;
+    try {
+      return await _predictHeatmap(kind, frames, height: height, width: width);
+    } finally {
+      _runningPredictionCount--;
+    }
+  }
+
+  Future<Float32List> _predictHeatmap(
     BallHeatmapModelKind kind,
     Float32List frames, {
     required int height,
@@ -279,7 +307,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       asset,
       options: OrtSessionOptions(
         intraOpNumThreads: HeatmapSessionOptions.intraOpThreadsOf(accelerator),
-        sessionConfigs: _sessionConfigs,
+        sessionConfigs: sessionConfigs,
         providers: HeatmapSessionOptions.providersOf(accelerator),
       ),
     );

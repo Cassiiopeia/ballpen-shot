@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.d
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_number_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -106,6 +107,12 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
       window: _scorecardWindow,
       readPosition: () => sampleTime,
       isMirrored: isMirrored,
+      avoidedAreas: ShotScorecardAvoidedAreas(
+        flights: flights,
+        numberWindows: _numberWindows,
+        markers: markers,
+        distanceUnit: distanceUnit,
+      ),
     ).paint(canvas, size);
     final ui.Picture picture = recorder.endRecording();
     final ui.Image image = await picture.toImage(widthPixels, heightPixels);

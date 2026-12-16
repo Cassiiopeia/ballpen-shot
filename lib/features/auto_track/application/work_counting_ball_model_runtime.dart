@@ -13,6 +13,9 @@ class WorkCountingBallModelRuntime implements BallModelRuntime {
   final AutoTrackRun _run;
 
   @override
+  Future<void> releaseIdleSessions() => _inner.releaseIdleSessions();
+
+  @override
   String get threadSettingLabel => _inner.threadSettingLabel;
 
   @override

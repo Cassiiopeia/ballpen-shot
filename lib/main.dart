@@ -8,7 +8,7 @@ import 'package:ballpen_shot/core/logging/app_error_boundary.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
-import 'package:ballpen_shot/features/dev_tools/application/dev_inference_accelerator_provider.dart';
+import 'package:ballpen_shot/core/failure/interrupted_previous_run_callback.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_tools_overrides.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_installer.dart';
@@ -21,8 +21,6 @@ void main() {
   AppLogger.info('app launch', 'started');
   // 메모리 경고 받기 (#223): 분석 중이면 즉시 속도 값 등급 한 단계 낮춤, 분석 밖이면 다음 분석 시작 등급에 반영
   MemoryBudgetController.shared.startListeningMemoryWarnings();
-  // 테스트 빌드 추론 실행 장치 기본값: 플랫폼 권장 가속 장치 (#320, 정식 빌드는 CPU)
-  if (AppBuildFlavor.canUseDevTools) applyDevDefaultInferenceAccelerator();
   runApp(
     ProviderScope(
       // 개발 도구 가능 빌드(상수)에서만 상황 흉내 덮개, 현장 피드백 빌드(상수)에서만 분석 기록·전송 (#184)
@@ -33,6 +31,10 @@ void main() {
         ),
         shotAnalysisMethodLabelerProvider.overrideWithValue(
           AnalysisMethodLabels.toResultKeyLabel,
+        ),
+        // 직전 실행이 분석 중 꺼졌으면 이 실행의 분석을 한 단계 낮춰 시작 (#496)
+        interruptedPreviousRunCallbackProvider.overrideWithValue(
+          MemoryBudgetController.shared.noteInterruptedPreviousRun,
         ),
         if (AppBuildFlavor.canUseDevTools) ...buildDevToolsOverrides(),
         if (AppBuildFlavor.canSendFieldFeedback)

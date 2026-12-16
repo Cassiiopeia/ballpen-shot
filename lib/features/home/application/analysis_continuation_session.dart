@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_pause_provider.dart';
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
@@ -95,13 +96,16 @@ class AnalysisContinuationSession {
 
   void _startListening() {
     if (!_ref.read(isAnalysisContinuationSupportedProvider)) return;
-    _progress = AnalysisContinuationProgress.fromJobs(
-      _ref.read(analysisQueueProvider),
+    _progress = _readProgress(_ref.read(analysisQueueProvider));
+    _ref.listen<List<AnalysisJob>>(
+      analysisQueueProvider,
+      (_, List<AnalysisJob> jobs) => _onProgressChanged(_readProgress(jobs)),
     );
-    _ref.listen<AnalysisContinuationProgress>(
-      analysisQueueProvider.select(AnalysisContinuationProgress.fromJobs),
-      (_, AnalysisContinuationProgress progress) =>
-          _onProgressChanged(progress),
+    // 메모리 대기로 멈추거나 풀리면 알림 문구 갱신
+    _ref.listen<bool>(
+      isAnalysisQueuePausedProvider,
+      (_, _) =>
+          _onProgressChanged(_readProgress(_ref.read(analysisQueueProvider))),
     );
     final AnalysisContinuationPlatform platform = _platform;
     final StreamSubscription<AnalysisContinuationNativeEvent>
@@ -113,8 +117,17 @@ class AnalysisContinuationSession {
     _startIfNeeded();
   }
 
+  /// 대기열 진행 + 메모리 대기 멈춤
+  AnalysisContinuationProgress _readProgress(List<AnalysisJob> jobs) =>
+      AnalysisContinuationProgress.fromJobs(
+        jobs,
+        isPaused: _ref.read(isAnalysisQueuePausedProvider),
+      );
+
   /// 진행 변화: 진행 중이면 갱신 또는 시작, 묶음이 끝나면 끝내기
   void _onProgressChanged(AnalysisContinuationProgress progress) {
+    // 같은 % 는 알림을 다시 보내지 않음
+    if (progress == _progress) return;
     final bool didHaveActiveJob = _progress.hasActiveJob;
     _progress = progress;
     _syncScreenAwake();

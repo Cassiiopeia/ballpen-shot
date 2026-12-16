@@ -3,7 +3,7 @@ import 'package:ballpen_shot/features/auto_track/data/inference_accelerator_run_
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
 import 'package:ballpen_shot/features/auto_track/domain/inference_accelerator.dart';
 
-/// 히트맵 실행 장치 상태 (#320): 고른 장치, CPU 복귀, 테스트 빌드 기본값, 가속 분석 표식
+/// 히트맵 실행 장치 상태 (#320, #488): 고른 장치, CPU 복귀, 가속 분석 표식
 /// 복귀 3가지: 세션 생성·추론 실패, 비정상 출력(NaN·무한대), 직전 실행이 가속 분석 중 꺼짐 (표식)
 /// 앱이 뒤에 있는 동안: GPU 장치는 CPU 로 추론, 표식 지움, 백그라운드 전환에 걸린 실패는 고장으로 보지 않음
 class HeatmapAcceleratorSelection {
@@ -11,13 +11,13 @@ class HeatmapAcceleratorSelection {
   static const String acceleratorNotePrefix = 'inference accelerator : ';
   static const String _logTag = 'ball model runtime';
 
-  // 고른 실행 장치 (정식 빌드 CPU, 테스트 빌드 기본값·개발자 도구), 다음 히트맵 세션부터 적용
+  // 고른 실행 장치 (기본 CPU, 첫 실행 측정·개발자 도구가 바꿈), 다음 히트맵 세션부터 적용
   InferenceAccelerator _selectedAccelerator = InferenceAccelerator.cpu;
   // 가속 장치가 실패해 CPU 로 돌아갔는지 (다시 고르기 전까지 CPU)
   bool _hasFallenBackToCpu = false;
-  // 가속 분석 표식 (테스트 빌드 기본값을 쓸 때만, 정식 빌드는 null)
+  // 가속 분석 표식 (측정이 가속 장치를 골랐을 때만, 그 외 null)
   InferenceAcceleratorRunMarker? _runMarker;
-  // 테스트 빌드 기본값 판정 (표식 읽기) 끝, 분석 시작 전에 기다림
+  // 고른 장치 적용 (표식 읽기) 끝, 분석 시작 전에 기다림
   Future<void> _defaultApplied = Future<void>.value();
   // 이번 분석이 표식을 남겼는지
   bool _isRunMarked = false;
@@ -58,8 +58,8 @@ class HeatmapAcceleratorSelection {
     );
   }
 
-  /// 테스트 빌드 기본값: 직전 실행이 가속 분석 중 꺼졌으면 CPU, 아니면 권장 장치
-  void applyTestBuildDefault({
+  /// 첫 실행 측정이 고른 장치 적용: 직전 실행이 가속 분석 중 꺼졌으면 CPU, 아니면 고른 장치
+  void applyChosenAccelerator({
     required InferenceAccelerator recommended,
     required InferenceAcceleratorRunMarker marker,
   }) {
@@ -98,10 +98,17 @@ class HeatmapAcceleratorSelection {
     await _syncRunMarker();
   }
 
-  /// 분석 끝 (마지막 분석, 성공·실패·취소 공통): 표식 지움
+  /// 분석 끝 (마지막 분석, 성공·실패·취소 공통): 표식 지움, 가속 분석이었으면 끊긴 횟수 0
   Future<void> endAnalysis() async {
     _isAnalyzing = false;
+    final bool hasMarkedRun = _isRunMarked;
     await _clearRunMarker();
+    // 가속 분석이 앱 종료 없이 끝남 > 연달아 끊긴 횟수 0
+    if (hasMarkedRun) {
+      await _writeMarker(
+        (InferenceAcceleratorRunMarker marker) => marker.resetInterruptions(),
+      );
+    }
   }
 
   /// 표식 맞추기: 앞 화면 + 가속 장치면 남김, 아니면 지움

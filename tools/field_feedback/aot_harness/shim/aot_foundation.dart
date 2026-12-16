@@ -63,3 +63,12 @@ Future<R> compute<M, R>(FutureOr<R> Function(M) callback, M message, {String? de
   computeCallCountByCallback[callback] = (computeCallCountByCallback[callback] ?? 0) + 1;
   return result;
 }
+
+// 앱 memory_budget_controller.dart 가 쓰는 flutter ValueNotifier 대체 (구독 없음)
+class ValueNotifier<T> {
+  ValueNotifier(this.value);
+  T value;
+  void addListener(void Function() listener) {}
+  void removeListener(void Function() listener) {}
+  void dispose() {}
+}

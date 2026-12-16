@@ -72,15 +72,31 @@ class AutoTrackService {
     if (budget != null) {
       await budget.beginAnalysis(isLowMemoryRetry: run.isLowMemoryRetry);
       run.useMemoryBudget(() => budget.currentSettings);
+      run.useMemoryPauseGate(
+        isPaused: () => budget.isPausedForMemory.value,
+        waitUntilResumed: budget.waitWhilePausedForMemory,
+        releaseMemory: () async {
+          // 디코더·프레임 캐시·모델 세션 (실측 약 230MB)
+          await _releaseSourceResources(frameSource, audioSource);
+          await ballModelRuntime?.releaseIdleSessions();
+        },
+      );
     }
     try {
-      return await _analyzeWithDiagnostics(
+      final AutoTrackResult autoTrackResult = await _analyzeWithDiagnostics(
         frameSource: frameSource,
         audioSource: audioSource,
         run: run,
         videoFileName: videoFileName,
         pickedImpactTime: pickedImpactTime,
       );
+      if (run.isStoppedForMemory) throw const AutoTrackOutOfMemoryException();
+      return autoTrackResult;
+    } catch (error) {
+      if (run.isStoppedForMemory && !run.isCancelled) {
+        throw const AutoTrackOutOfMemoryException();
+      }
+      rethrow;
     } finally {
       await _releaseSourceResources(frameSource, audioSource);
       budget?.endAnalysis();
@@ -125,6 +141,12 @@ class AutoTrackService {
         diagnostics: diagnostics,
         pickedImpactTime: pickedImpactTime,
       );
+      if (autoTrackResult.confirmedShots.isEmpty &&
+          autoTrackResult.possibleShots.isEmpty) {
+        final String zeroShotLine = run.zeroShotTrace.describe();
+        AppLogger.info(autoTrackAnalyzeLogTag, zeroShotLine);
+        diagnostics.recordZeroShot(zeroShotLine);
+      }
       diagnostics.finishSuccess(autoTrackResult);
       return autoTrackResult;
     } on AutoTrackCancelledException {

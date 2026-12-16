@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_scene.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_settings_sheet.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
@@ -14,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
 /// 첫 실행 소개: 한 장면(공이 날아가 선이 남음) > 장면이 위로 물러나며 두 질문 > 마지막 버튼
 /// 언제든 건너뛰기, 동작 줄이기면 장면은 마지막 모습으로 바로 보임
@@ -92,11 +95,16 @@ class _IntroPageState extends ConsumerState<IntroPage>
   /// 주 버튼: 0쪽이면 다음 쪽으로 (움직이는 중에도 바로 반응), 1쪽이면 끝내기
   void _onPrimaryPressed() {
     if (_pagePosition < 0.5) {
-      _pageController.animateToPage(
-        1,
-        duration: BsMotion.resolve(context, BsMotion.slow),
-        curve: BsMotion.curve,
-      );
+      // 동작 줄이기: animateToPage는 0초를 받지 않아 바로 옮김
+      if (BsMotion.isReduced(context)) {
+        _pageController.jumpToPage(1);
+      } else {
+        _pageController.animateToPage(
+          1,
+          duration: BsMotion.slow,
+          curve: BsMotion.curve,
+        );
+      }
       return;
     }
     widget.onFinished();
@@ -119,11 +127,17 @@ class _IntroPageState extends ConsumerState<IntroPage>
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             // 글 영역을 뺀 나머지는 모두 장면 (쪽 위치에 따라 글 영역 높이가 변함)
+            // 큰 글자는 글 영역이 그만큼 자라고 장면이 줄어듦 (#506)
+            final double textGrowth = math.max(
+              MediaQuery.textScalerOf(context).scale(1),
+              1,
+            );
             final double textBlockHeight =
-                BsSizes.introSceneTextBlockHeight +
-                (BsSizes.introQuestionsBlockHeight -
-                        BsSizes.introSceneTextBlockHeight) *
-                    _pagePosition.clamp(0.0, 1.0) +
+                (BsSizes.introSceneTextBlockHeight +
+                        (BsSizes.introQuestionsBlockHeight -
+                                BsSizes.introSceneTextBlockHeight) *
+                            _pagePosition.clamp(0.0, 1.0)) *
+                    textGrowth +
                 MediaQuery.paddingOf(context).bottom;
             final double sceneHeight = math.max(
               constraints.maxHeight - textBlockHeight,
@@ -153,6 +167,20 @@ class _IntroPageState extends ConsumerState<IntroPage>
             timeline: _timeline,
             semanticLabel: _sceneSemanticLabel,
             distanceLabel: _buildDistanceLabel(unit),
+          ),
+        ),
+        // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
+        const SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: BsSpacing.screenEdge,
+                top: BsSizes.touchTarget + BsSpacing.md,
+                right: BsSpacing.screenEdge,
+              ),
+              child: DeviceTuningPill(style: BsSurfaceStyle.videoOverlay),
+            ),
           ),
         ),
         SafeArea(
@@ -224,20 +252,24 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
+  // 장면을 더 줄일 수 없을 만큼 글이 크면 글 영역 안에서 스크롤
   Widget _buildScenePage() {
-    return Column(
-      children: <Widget>[
-        _buildEntrance(index: 0, child: _buildTitle(_sceneTitle)),
-        const SizedBox(height: BsSpacing.md),
-        _buildEntrance(
-          index: 1,
-          child: Text(
-            _sceneLine,
-            textAlign: TextAlign.center,
-            style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+    return SingleChildScrollView(
+      child: Column(
+        children: <Widget>[
+          _buildEntrance(index: 0, child: _buildTitle(_sceneTitle)),
+          const SizedBox(height: BsSpacing.md),
+          _buildEntrance(
+            index: 1,
+            child: Text(
+              KoreanLineBreak.keepWordsWhole(_sceneLine),
+              semanticsLabel: _sceneLine,
+              textAlign: TextAlign.center,
+              style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -256,7 +288,8 @@ class _IntroPageState extends ConsumerState<IntroPage>
   Widget _buildTitle(String text) => Semantics(
     header: true,
     child: Text(
-      text,
+      KoreanLineBreak.keepWordsWhole(text),
+      semanticsLabel: text,
       textAlign: TextAlign.center,
       style: BsTypography.headline,
     ),

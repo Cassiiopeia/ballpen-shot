@@ -51,6 +51,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
   // 첫 장면을 그리기 위한 탐색 위치 (약 1프레임)
   static const int _firstFrameSeekMicroseconds = 33000;
   static const String _closeConfirmMessage = '저장하지 않은 변경은 사라져요';
+  static const String _closeConfirmNewVideoMessage = '저장하지 않은 편집과 분석 결과가 사라져요';
   static const String _discardAndCloseLabel = '저장 안 하고 닫기';
   static const String _keepEditingLabel = '계속 편집';
   static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
@@ -261,7 +262,24 @@ class _EditorPageState extends ConsumerState<EditorPage>
   /// 편집 시작 뒤 바뀌었고, 보관함에 저장된 샷 내용과도 다른지
   static bool _hasUnstoredChanges(EditorState state, ShotContent? stored) =>
       state.hasUnsavedChanges &&
-      !(stored != null && state.currentContent.hasSameEditAs(stored));
+      !(stored != null && state.currentContent.hasSameUserEditAs(stored));
+
+  /// 손대지 않은 분석 결과뿐인 새 영상: 묻지 않고 닫을 수 있는지 (#385)
+  /// 분석 목록에서 연 결과는 목록에서 다시 열 수 있어 그대로 닫고, 그 외는 샷으로 저장해 보존 (저장 실패면 false)
+  Future<bool> _keepAutoResultOnClose() async {
+    final EditorSession session = ref.read(editorSessionProvider);
+    final bool isNewVideo = session.shotId == null;
+    if (!isNewVideo ||
+        !ref.read(editorProvider.notifier).hasOnlyUntouchedAutoResults) {
+      return false;
+    }
+    if (session.analysisResult != null) return true;
+    if (!ref.read(isShotLibrarySupportedProvider)) return false;
+    setState(() => _isSavingShot = true);
+    final bool isSaved = await _saveShot();
+    if (mounted) setState(() => _isSavingShot = false);
+    return isSaved;
+  }
 
   /// 닫기: 저장 안 한 변경이 있으면 확인 후 닫음
   Future<void> _onClosePressed() async {
@@ -270,11 +288,18 @@ class _EditorPageState extends ConsumerState<EditorPage>
       ref.read(editorProvider),
       _readStoredContent(),
     );
+    if (hasUnstoredChanges && await _keepAutoResultOnClose()) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    if (!mounted) return;
     if (hasUnstoredChanges) {
       final bool isCloseConfirmed = await showBsConfirmDialog(
         context: context,
         title: _closeConfirmTitle,
-        message: _closeConfirmMessage,
+        message: ref.read(editorSessionProvider).shotId == null
+            ? _closeConfirmNewVideoMessage
+            : _closeConfirmMessage,
         confirmLabel: _discardAndCloseLabel,
         cancelLabel: _keepEditingLabel,
         isDestructive: true,
