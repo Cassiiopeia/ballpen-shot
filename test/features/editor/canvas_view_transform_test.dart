@@ -131,6 +131,20 @@ void main() {
       expect(resolve(isZoomed: true), CanvasGestureMode.transformCanvas);
       expect(resolve(hasUsedMultiplePointers: true), CanvasGestureMode.none);
     },
+    '손잡이 판정(#379): 확대로 뷰포트 밖에 중심이 있는 점은 가장자리 탭에서도 선택 안 됨': () {
+      // 2배 + 이동 > 점 중심 (-10, 280)은 뷰포트 밖, 탭 (5, 280)과는 반경 22 안
+      const List<TrajectoryPoint> points = <TrajectoryPoint>[
+        TrajectoryPoint(time: Duration.zero, position: Offset(0.1, 0.5)),
+      ];
+      expect(
+        _buildTransform(zoom: _doubleZoom).findNearestPointIndex(
+          points: points,
+          viewportPosition: const Offset(5, 280),
+          hitRadius: 22,
+        ),
+        isNull,
+      );
+    },
     '손잡이 판정 반경은 확대해도 화면 거리 기준': () {
       const List<TrajectoryPoint> points = <TrajectoryPoint>[
         TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.5)),

@@ -408,5 +408,35 @@ void main() {
       }
       expect(undoCount, EditorNotifier.maximumUndoDepth);
     },
+    '새 영상: 손대지 않은 분석 결과는 점 선택으로 편집이 되지 않고, 점을 옮기거나 스타일을 바꾸면 편집(#385)': () {
+      resetFixture();
+      notifier.addFlights(<BallFlight>[
+        BallFlight(
+          impactTime: Duration.zero,
+          points: const <TrajectoryPoint>[
+            TrajectoryPoint(time: Duration.zero, position: Offset(0.2, 0.8)),
+            TrajectoryPoint(
+              time: Duration(seconds: 1),
+              position: Offset(0.8, 0.4),
+            ),
+          ],
+        ),
+      ], shouldSelectAdded: false);
+      expect(readState().hasUnsavedChanges, isTrue);
+      expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
+
+      notifier.selectFlight(0);
+      notifier.selectPoint(1);
+      expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
+
+      notifier.applyPreset(trajectoryPresets.last);
+      expect(notifier.hasOnlyUntouchedAutoResults, isFalse);
+      notifier.undo();
+      expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
+
+      notifier.beginPointDrag(1);
+      notifier.movePoint(1, const Offset(0.7, 0.4));
+      expect(notifier.hasOnlyUntouchedAutoResults, isFalse);
+    },
   });
 }
