@@ -92,144 +92,84 @@ void main() {
         ShotAnalysisStatus.finished,
       );
     },
-    '분석 도중 두 번 꺼진 샷은 시도 상한(3) 전에 건너뛰어 실패, 보관함 다시 분석은 새로 시작': () async {
-      harness.reset();
-      final MemoryShotRepository repository = MemoryShotRepository(
-        readNow: () => harness.now,
-        initialIndex: ShotLibraryIndex(
-          shots: <Shot>[createPendingShot('crashing', 9, 0)],
-        ),
-      );
-      final List<Override> crashOverrides = <Override>[
-        previousProcessExitProvider.overrideWith(
-          (Ref ref) async => const PreviousProcessExit(
-            reason: PreviousProcessExitReason.crash,
+    '두 번 꺼진 샷은 실패가 아닌 멈춤: 자동 시작 없이 다음 샷 진행, 눌러서 낮은 메모리로 이어 함 (#526)': () async {
+      for (final PreviousProcessExitReason exitReason
+          in <PreviousProcessExitReason>[
+            PreviousProcessExitReason.unknown,
+            PreviousProcessExitReason.crash,
+            PreviousProcessExitReason.lowMemory,
+          ]) {
+        harness.reset();
+        await harness.markerStore.writeString(
+          AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+          'crashing',
+        );
+        final MemoryShotRepository repository = MemoryShotRepository(
+          readNow: () => harness.now,
+          initialIndex: ShotLibraryIndex(
+            shots: <Shot>[
+              createPendingShot('next', 10, 0),
+              createTestShot(
+                id: 'crashing',
+                createdAt: DateTime(2026, 12, 1, 9),
+                content: createTestShotContent(
+                  points: const <TrajectoryPoint>[],
+                ),
+                analysis: const ShotAnalysis(
+                  status: ShotAnalysisStatus.pending,
+                  attemptCount: 2,
+                  interruptedAttemptCount: 1,
+                ),
+              ),
+            ],
           ),
-        ),
-      ];
-      // 실행 1·2: 분석 시작 > 분석 중 표식을 남긴 채 꺼짐
-      for (int launch = 1; launch <= 2; launch++) {
+        );
         final ProviderContainer container = await harness.createContainer(
           repository: repository,
-          extraOverrides: crashOverrides,
+          extraOverrides: <Override>[
+            previousProcessExitProvider.overrideWith(
+              (Ref ref) async => PreviousProcessExit(reason: exitReason),
+            ),
+          ],
         );
-        expect(harness.readJobs(container), hasLength(1));
-        final ShotAnalysis analysis = harness
-            .readShot(container, 'crashing')
-            .analysis!;
-        expect(analysis.attemptCount, launch);
-        expect(analysis.interruptedAttemptCount, launch - 1);
-      }
-
-      // 실행 3: 두 번 꺼졌어도 낮은 메모리 마지막 시도 (#496), 실행 4: 또 꺼졌으면 건너뛰어 실패
-      final ProviderContainer lastTryLaunch = await harness.createContainer(
-        repository: repository,
-          extraOverrides: crashOverrides,
-      );
-      expect(harness.readJobs(lastTryLaunch).single.isLowMemoryRetry, isTrue);
-      final ProviderContainer thirdLaunch = await harness.createContainer(
-        repository: repository,
-          extraOverrides: crashOverrides,
-      );
-      expect(harness.readJobs(thirdLaunch), isEmpty);
-      expect(harness.service.analyzeCallCount, 3);
-      final ShotAnalysis skipped = harness
-          .readShot(thirdLaunch, 'crashing')
-          .analysis!;
-      expect(skipped.status, ShotAnalysisStatus.failed);
-      expect(skipped.failureReasonName, FailureReason.incompleteOperation.name);
-      expect(
-        skipped.attemptCount,
-        lessThanOrEqualTo(ShotAnalysis.maximumAttemptCount),
-      );
-      expect(skipped.interruptedAttemptCount, 3);
-
-      await harness.readCoordinator(thirdLaunch).reanalyzeShots(<String>[
-        'crashing',
-      ]);
-      await settleBackgroundWork();
-      expect(harness.readJobs(thirdLaunch), hasLength(1));
-      final ShotAnalysis restarted = harness
-          .readShot(thirdLaunch, 'crashing')
-          .analysis!;
-      expect(restarted.attemptCount, 1);
-      expect(restarted.interruptedAttemptCount, 0);
-    },
-    '사유를 모르는 종료가 거듭돼도 실패로 끝내지 않고 알림 뒤 이어서 분석 (#526)': () async {
-      harness.reset();
-      final MemoryShotRepository repository = MemoryShotRepository(
-        readNow: () => harness.now,
-        initialIndex: ShotLibraryIndex(
-          shots: <Shot>[createPendingShot('swiped', 9, 0)],
-        ),
-      );
-      for (int launch = 1; launch <= 5; launch++) {
-        final ProviderContainer container = await harness.createContainer(
-          repository: repository,
+        expect(
+          <String?>[
+            for (final AnalysisJob job in harness.readJobs(container))
+              job.shotId,
+          ],
+          <String?>['next'],
+          reason: exitReason.name,
         );
-        expect(harness.readJobs(container), hasLength(1), reason: '$launch');
-        final ShotAnalysis analysis = harness
-            .readShot(container, 'swiped')
-            .analysis!;
-        expect(analysis.status, ShotAnalysisStatus.pending);
-        expect(analysis.attemptCount, 1, reason: '$launch');
+        expect(
+          harness
+              .readShot(container, 'crashing')
+              .analysis!
+              .isPausedByInterruptions,
+          isTrue,
+        );
         expect(
           container.read(libraryNoticeProvider)?.message,
-          launch == 1
-              ? isNull
-              : LibraryNoticeNotifier.analysisResumedAfterExitMessage,
+          LibraryNoticeNotifier.analysisPausedMessage,
+        );
+
+        await harness.readCoordinator(container).resumePausedShot('crashing');
+        await settleBackgroundWork();
+        expect(
+          harness
+              .readJobs(container)
+              .singleWhere((AnalysisJob job) => job.shotId == 'crashing')
+              .isLowMemoryRetry,
+          isTrue,
+        );
+        expect(
+          harness
+              .readShot(container, 'crashing')
+              .analysis!
+              .interruptedAttemptCount,
+          1,
         );
       }
     },
-    '두 번 꺼진 샷은 종료 사유(메모리 부족·크래시)와 무관하게 낮은 메모리 설정으로 한 번 더, 또 꺼지면 실패 (#281, #496)':
-        () async {
-          for (final PreviousProcessExitReason exitReason
-              in <PreviousProcessExitReason>[
-                PreviousProcessExitReason.lowMemory,
-                PreviousProcessExitReason.crash,
-              ]) {
-            harness.reset();
-            final MemoryShotRepository repository = MemoryShotRepository(
-              readNow: () => harness.now,
-              initialIndex: ShotLibraryIndex(
-                shots: <Shot>[createPendingShot('low_memory', 9, 0)],
-              ),
-            );
-            final List<Override> exitOverrides = <Override>[
-              previousProcessExitProvider.overrideWith(
-                (Ref ref) async => PreviousProcessExit(reason: exitReason),
-              ),
-            ];
-            // 실행 1·2: 일반 시도, 실행 3: 낮은 메모리 마지막 시도, 실행 4: 실패
-            final List<bool?> expectedRetryJobs = <bool?>[
-              false,
-              false,
-              true,
-              null,
-            ];
-            for (final bool? isLowMemoryRetry in expectedRetryJobs) {
-              final ProviderContainer container = await harness.createContainer(
-                repository: repository,
-                extraOverrides: exitOverrides,
-              );
-              final List<AnalysisJob> jobs = harness.readJobs(container);
-              final ShotAnalysis analysis = harness
-                  .readShot(container, 'low_memory')
-                  .analysis!;
-              if (isLowMemoryRetry == null) {
-                expect(jobs, isEmpty, reason: exitReason.name);
-                expect(analysis.status, ShotAnalysisStatus.failed);
-              } else {
-                expect(
-                  jobs.single.isLowMemoryRetry,
-                  isLowMemoryRetry,
-                  reason: exitReason.name,
-                );
-                expect(analysis.hasUsedLowMemoryRetry, isLowMemoryRetry);
-              }
-            }
-          }
-        },
     '분석 중 표식이 남았으면 재개를 늦추고 꺼진 샷은 맨 뒤로, 13개도 하나씩 분석': () async {
       harness.reset();
       harness.interruptedResumeDelay = const Duration(milliseconds: 100);

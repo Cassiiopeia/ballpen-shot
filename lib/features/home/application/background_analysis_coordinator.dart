@@ -153,6 +153,17 @@ class BackgroundAnalysisCoordinator {
     );
   }
 
+  /// 거듭 꺼져 멈춘 샷 이어 하기: 낮은 메모리 설정으로 대기 줄 맨 앞 (#526)
+  Future<void> resumePausedShot(String shotId) async {
+    AppLogger.info(_logTag, 'paused shot resumed');
+    await _runRequest(() async {
+      await _recorder.recordPausedResumed(shotId);
+      if (!_ref.mounted) return;
+      final Shot? shot = _readLibrary()?.findShot(shotId);
+      if (shot != null) _enqueueShot(shot, shouldRunNext: true);
+    });
+  }
+
   /// 보관함 다시 분석: 받은 순서대로 대기 줄 끝에, 끝나면 확인된 타구로 궤적 교체 (이미 대기·분석 중인 샷은 건너뜀)
   Future<void> reanalyzeShots(List<String> shotIds) async {
     final Set<String> activeShotIds = ShotAnalysisJobReader.toProgressByShotId(
@@ -323,7 +334,9 @@ class BackgroundAnalysisCoordinator {
     }
     for (final String shotId in previous.difference(hiddenShotIds)) {
       final Shot? shot = _readLibrary()?.findShot(shotId);
-      if (shot?.analysis?.status == ShotAnalysisStatus.pending) {
+      final ShotAnalysis? analysis = shot?.analysis;
+      if (analysis?.status == ShotAnalysisStatus.pending &&
+          !analysis!.isPausedByInterruptions) {
         _enqueueShot(shot!);
       }
     }

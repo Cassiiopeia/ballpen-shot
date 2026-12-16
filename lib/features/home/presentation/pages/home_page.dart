@@ -138,8 +138,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집
+  /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집 (거듭 꺼져 멈춘 샷은 열지 않고 이어서 분석)
   Future<void> _onShotPressed(Shot shot) {
+    if (shot.analysis?.isPausedByInterruptions ?? false) {
+      return _analysisCoordinator.resumePausedShot(shot.id);
+    }
     final String? videoFilePath = _resolveVideoFilePath(shot);
     return _openEditor(
       openVideo: () async => videoFilePath == null

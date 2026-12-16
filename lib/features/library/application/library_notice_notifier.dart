@@ -22,12 +22,14 @@ class LibraryNotice {
   final String highlightedShotId;
 }
 
-/// 보관함 알림 3개: 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기 (잠시 보인 뒤 사라짐)
+/// 보관함 알림 4개: 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기, 거듭 꺼져 멈춤 (잠시 보인 뒤 사라짐)
 class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   static const String editSavedWhileAnalyzingMessage = '저장했어요';
   static const String analysisFinishedWithPendingMessage = '분석이 끝났어요';
 
   static const String analysisResumedAfterExitMessage = '앱이 꺼졌던 영상을 이어서 분석해요';
+
+  static const String analysisPausedMessage = '앱이 두 번 꺼져 멈췄어요. 눌러서 이어 하세요';
 
   // 알림·칸 강조가 보이는 시간
   static const Duration noticeDuration = Duration(seconds: 4);
@@ -52,6 +54,10 @@ class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   /// 직전 실행이 분석 중 꺼져 다시 대기하는 샷
   void showAnalysisResumedAfterExit(String shotId) =>
       _show(analysisResumedAfterExitMessage, shotId);
+
+  /// 거듭 꺼져 자동 시작을 멈춘 샷
+  void showAnalysisPaused(String shotId) =>
+      _show(analysisPausedMessage, shotId);
 
   void _show(String message, String shotId) {
     _hideTimer?.cancel();

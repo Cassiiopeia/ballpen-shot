@@ -31,7 +31,7 @@ class ShotAnalysis {
   // 끝나지 않은 분석을 다시 시작하는 횟수 상한 (앱이 분석 도중 꺼진 경우)
   static const int maximumAttemptCount = 3;
 
-  // 분석 도중 앱이 꺼진 횟수 상한: 닿으면 자동 재개에서 건너뛰고 실패로 기록 (크래시 루프 방지, #203)
+  // 분석 도중 앱이 꺼진 횟수 상한: 닿으면 자동 시작하지 않고 멈춤, 칸을 눌러 이어 함 (크래시 루프 방지, #203, #526)
   static const int maximumInterruptedAttemptCount = 2;
 
   // JSON 키
@@ -76,13 +76,14 @@ class ShotAnalysis {
   /// 끝나면 확인된 타구로 저장된 궤적을 교체 (보관함 다시 분석, pending일 때만 의미, 이전 저장분은 false)
   final bool shouldReplaceFlights;
 
-  /// 메모리 부족으로 거듭 꺼진 뒤 낮은 메모리 설정 마지막 시도를 이미 썼는지 (#281, pending 동안만 의미, 이전 저장분은 false)
+  /// 거듭 꺼진 뒤 사용자가 이어 하기를 눌러 낮은 메모리 설정으로 도는지 (#281, #526, pending 동안만 의미, 이전 저장분은 false)
   final bool hasUsedLowMemoryRetry;
 
   bool get canRetry => attemptCount < maximumAttemptCount;
 
-  /// 분석 도중 앱이 상한만큼 꺼졌는지 (자동 재개에서 건너뜀)
-  bool get hasRepeatedInterruptions =>
+  /// 분석 도중 앱이 상한만큼 꺼져 멈춘 상태 (실패 아님, 자동 시작하지 않음)
+  bool get isPausedByInterruptions =>
+      status == ShotAnalysisStatus.pending &&
       interruptedAttemptCount >= maximumInterruptedAttemptCount;
 
   /// 분석 시작: 시도 횟수 +1
@@ -103,9 +104,12 @@ class ShotAnalysis {
   ShotAnalysis withAttemptInterrupted() =>
       _copyWithCounts(interruptedAttemptCount: interruptedAttemptCount + 1);
 
-  /// 낮은 메모리 설정 마지막 시도 시작 표시 (한 번만)
-  ShotAnalysis withLowMemoryRetryUsed() =>
-      _copyWithCounts(hasUsedLowMemoryRetry: true);
+  /// 멈춤에서 이어 하기: 낮은 메모리 설정, 시도 0회, 한 번 더 꺼지면 다시 멈춤
+  ShotAnalysis withPausedResumed() => _copyWithCounts(
+    attemptCount: 0,
+    interruptedAttemptCount: maximumInterruptedAttemptCount - 1,
+    hasUsedLowMemoryRetry: true,
+  );
 
   ShotAnalysis withoutPendingFlights() => ShotAnalysis(
     status: status,
