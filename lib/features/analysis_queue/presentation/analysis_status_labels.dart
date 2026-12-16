@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
@@ -46,9 +47,11 @@ abstract final class AnalysisStatusLabels {
   };
 
   /// 분석 줄 제목: 진행 중이면 "분석 중 2/5", 끝났으면 "분석 끝 5개"
-  static String formatBarTitle(AnalysisQueueSummary summary) =>
-      summary.hasActiveJob
-      ? '분석 중 ${summary.endedCount + 1}/${summary.totalCount}'
+  static String formatBarTitle(
+    AnalysisQueueSummary summary, {
+    bool isPaused = false,
+  }) => summary.hasActiveJob
+      ? '${isPaused ? AnalysisPauseLabels.title : '분석 중'} ${summary.endedCount + 1}/${summary.totalCount}'
       : '분석 끝 ${summary.totalCount}개';
 
   /// 분석 줄 보조 글: 진행 중이면 단계 · 진행률, 끝났으면 실패 수 (없으면 빈 글)
@@ -58,10 +61,9 @@ abstract final class AnalysisStatusLabels {
   }) {
     final AnalysisJob? analyzingJob = summary.analyzingJob;
     if (analyzingJob != null) {
+      // 멈춤이면 제목이 상태를 말하므로 진행률만
       if (isPaused) {
-        return AutoTrackStatusLabels.formatPausedProgress(
-          analyzingJob.progress,
-        );
+        return AutoTrackStatusLabels.formatPercent(analyzingJob.progress);
       }
       return AutoTrackStatusLabels.formatAnalyzing(analyzingJob.progress);
     }

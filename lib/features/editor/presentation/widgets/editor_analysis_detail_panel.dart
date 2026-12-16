@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -68,7 +69,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
             Expanded(
               child: isPaused
                   ? Text(
-                      AutoTrackStatusLabels.pausedResumeLine,
+                      AnalysisPauseLabels.resumeLine,
                       style: BsTypography.label.copyWith(
                         color: BsColors.textSecondary,
                       ),

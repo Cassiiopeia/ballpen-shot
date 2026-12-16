@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
@@ -119,22 +120,19 @@ class AnalysisContinuationProgress {
 abstract final class AnalysisContinuationTexts {
   // 진행 알림의 취소 버튼 (Android)
   static const String cancelAction = '취소';
-  // 메모리를 기다리며 멈춘 동안의 제목 앞 글·한 줄
-  static const String pausedTitle = '잠시 멈춤';
-  static const String pausedDetail = '곧 이어서 할게요';
   // 메모리 부족으로 멈춘 영상이 있는 완료 알림 제목
   static const String memoryStoppedTitle = '메모리가 부족해 멈췄어요';
   static const String memoryStoppedDetail = '앱에서 다시 분석해 주세요';
 
   /// 진행 제목: "분석 중 2/5", 메모리를 기다리면 "잠시 멈춤 2/5"
   static String toProgressTitle(AnalysisContinuationProgress progress) =>
-      '${progress.isPaused ? pausedTitle : '분석 중'}'
+      '${progress.isPaused ? AnalysisPauseLabels.title : '분석 중'}'
       ' ${progress.currentNumber}/${progress.totalCount}';
 
-  /// 진행 한 줄: "57%", 멈춤이면 "57% · 곧 이어서 할게요"
+  /// 진행 한 줄: "57%", 멈춤이면 "57% · 여유가 생기면 이어서 할게요"
   static String toProgressDetail(AnalysisContinuationProgress progress) =>
       progress.isPaused
-      ? '${progress.percent}% · $pausedDetail'
+      ? '${progress.percent}% · ${AnalysisPauseLabels.resumeLine}'
       : '${progress.percent}%';
 
   /// 완료 제목: 메모리로 멈춘 영상이 있으면 그 사유, 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"

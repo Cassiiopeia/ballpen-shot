@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
@@ -95,6 +97,14 @@ void main() {
             container.read(analysisQueueProvider),
             isPaused: true,
           ),
+        ),
+        '잠시 멈춤 1/2',
+      );
+      // 분석 줄도 알림과 같은 말
+      expect(
+        AnalysisStatusLabels.formatBarTitle(
+          AnalysisQueueSummary.fromJobs(container.read(analysisQueueProvider)),
+          isPaused: true,
         ),
         '잠시 멈춤 1/2',
       );

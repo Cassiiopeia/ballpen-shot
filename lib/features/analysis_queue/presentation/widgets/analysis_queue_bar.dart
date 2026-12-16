@@ -97,7 +97,10 @@ class AnalysisQueueBar extends ConsumerWidget {
   }
 
   Widget _buildBar(AnalysisQueueSummary summary, {required bool isPaused}) {
-    final String title = AnalysisStatusLabels.formatBarTitle(summary);
+    final String title = AnalysisStatusLabels.formatBarTitle(
+      summary,
+      isPaused: isPaused,
+    );
     final String detail = AnalysisStatusLabels.formatBarDetail(
       summary,
       isPaused: isPaused,
