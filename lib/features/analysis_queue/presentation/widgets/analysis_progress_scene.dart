@@ -1,7 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/intro/domain/intro_flight_path.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_scene.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -15,6 +16,7 @@ class AnalysisProgressScene extends StatefulWidget {
     required this.isDone,
     required this.hasFoundBall,
     required this.semanticLabel,
+    this.isPaused = false,
   });
 
   // 묶음 전체 진행률 0..1
@@ -23,6 +25,8 @@ class AnalysisProgressScene extends StatefulWidget {
   // 끝난 묶음에서 공을 찾은 영상이 하나라도 있는지 (없으면 도착 장면 대신 조용한 끝)
   final bool hasFoundBall;
   final String semanticLabel;
+  // 잠시 멈춤: 장면을 어둡게 눌러 두고 가운데에 멈춤 표시 (실패가 아니라 쉬는 모습)
+  final bool isPaused;
 
   @override
   State<AnalysisProgressScene> createState() => _AnalysisProgressSceneState();
@@ -62,13 +66,55 @@ class _AnalysisProgressSceneState extends State<AnalysisProgressScene>
 
   @override
   Widget build(BuildContext context) {
+    final Duration fadeDuration = BsMotion.resolve(context, BsMotion.normal);
     return ClipRRect(
       borderRadius: BorderRadius.circular(BsRadius.card),
       child: SizedBox(
         height: BsSizes.analysisSceneHeight,
-        child: IntroScene(
-          timeline: _timeline,
-          semanticLabel: widget.semanticLabel,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            AnimatedOpacity(
+              opacity: widget.isPaused ? BsMotion.pausedSceneOpacity : 1,
+              duration: fadeDuration,
+              curve: BsMotion.curve,
+              child: IntroScene(
+                timeline: _timeline,
+                semanticLabel: widget.semanticLabel,
+              ),
+            ),
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: widget.isPaused ? 1 : 0,
+                duration: fadeDuration,
+                curve: BsMotion.curve,
+                child: const Center(child: _PausedBadge()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 멈춤 표시: 영상 위 조작부와 같은 반투명 검정 원 + 멈춤 아이콘
+class _PausedBadge extends StatelessWidget {
+  const _PausedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return const DecoratedBox(
+      decoration: BoxDecoration(
+        color: BsColors.videoOverlayFill,
+        shape: BoxShape.circle,
+      ),
+      child: SizedBox.square(
+        dimension: BsSizes.buttonHeight,
+        child: Icon(
+          Icons.pause_rounded,
+          size: BsSizes.icon,
+          color: BsColors.textPrimary,
         ),
       ),
     );

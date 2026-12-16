@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
@@ -34,7 +35,7 @@ class EditorImpactPickRow extends ConsumerWidget {
   final EditorSituation situation;
 
   static const String pickHint = '공이 맞기 직전에 멈춰 주세요';
-  static const String notFoundPickHint = '타구를 못 찾았어요\n$pickHint';
+  static const String notFoundPickHint = '타구를 못 찾았어요';
   static const String analyzeHereLabel = '여기서 분석';
   static const String placingHint = '공을 눌러 점을 찍어 주세요';
   static const String finishPlacingLabel = '점 찍기 끝';
@@ -60,6 +61,7 @@ class EditorImpactPickRow extends ConsumerWidget {
         ref.watch(autoTrackProvider),
         autoTrackNotifier,
         impactPickNotifier,
+        isPaused: ref.watch(isAnalysisPausedForMemoryProvider),
       ),
       EditorSituation.placingPoints => _buildPlacingRow(
         ref.watch(editorProvider.select((state) => state.points.length)),
@@ -162,13 +164,26 @@ class EditorImpactPickRow extends ConsumerWidget {
   Widget _buildAnalyzingRow(
     AutoTrackState autoTrackState,
     AutoTrackNotifier autoTrackNotifier,
-    ImpactPickNotifier impactPickNotifier,
-  ) {
+    ImpactPickNotifier impactPickNotifier, {
+    required bool isPaused,
+  }) {
+    // 메모리를 기다리는 동안은 고리 대신 일시정지 표시
     return EditorContextLine(
       children: <Widget>[
-        BsActivityRing(progress: autoTrackState.progress.fraction),
+        if (isPaused)
+          const Icon(
+            Icons.pause_circle_outline_rounded,
+            size: BsSizes.iconSmall,
+            color: BsColors.textSecondary,
+          )
+        else
+          BsActivityRing(progress: autoTrackState.progress.fraction),
         _buildHint(
-          AutoTrackStatusLabels.formatAnalyzing(autoTrackState.progress),
+          isPaused
+              ? AutoTrackStatusLabels.formatPausedProgress(
+                  autoTrackState.progress,
+                )
+              : AutoTrackStatusLabels.formatAnalyzing(autoTrackState.progress),
         ),
         BsPillButton(
           label: BsLabels.cancel,

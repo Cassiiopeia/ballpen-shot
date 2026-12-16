@@ -129,13 +129,13 @@ class SettingsAnalysisSection extends ConsumerWidget {
                 : AnalysisMethodLabels.toModeLabel(mode),
             style: BsTypography.sectionTitle,
           ),
-          const SizedBox(height: BsSpacing.xs),
-          Text(
-            mode == null
-                ? AnalysisMethodLabels.customDescription
-                : AnalysisMethodLabels.toModeDescription(mode),
-            style: BsTypography.body.copyWith(color: BsColors.textSecondary),
-          ),
+          if (mode != null) ...<Widget>[
+            const SizedBox(height: BsSpacing.xs),
+            Text(
+              AnalysisMethodLabels.toModeDescription(mode),
+              style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+            ),
+          ],
           if (estimate != null) ...<Widget>[
             const SizedBox(height: BsSpacing.md),
             Text(

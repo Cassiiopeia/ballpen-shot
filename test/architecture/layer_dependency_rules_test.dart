@@ -19,61 +19,64 @@ final RegExp _presentationImport = RegExp(r'/presentation/');
 // trajectory <- auto_track / library <- analysis_queue / editor <- settings(내 상태·기본값) <- home, dev_tools (테스트 빌드 전용, 아무도 의존하지 않음) / auto_track <- device_tuning <- home, settings, editor
 // field_feedback (테스트 빌드 전용 현장 디버깅): auto_track·library·trajectory 만 알고, editor 가 상수 판정 안에서 버튼만 씀
 // shot_overlay (영상 위 부가 요소: 표식·수치): trajectory 만 알고, library(저장 형식)·editor(편집·영상 저장)·settings(거리 단위)가 씀
-const Map<String, Set<String>> _allowedFeatureDependencies =
-    <String, Set<String>>{
-      'trajectory': <String>{},
-      'auto_track': <String>{'trajectory'},
-      'library': <String>{'shot_overlay', 'trajectory'},
-      'shot_overlay': <String>{'trajectory'},
-      // analysis_queue: 분석 목록 시트가 소개 장면(intro)을 진행 장면으로 다시 씀
-      'analysis_queue': <String>{'auto_track', 'intro'},
-      'editor': <String>{
-        'auto_track',
-        'field_feedback',
-        'library',
-        'shot_overlay',
-        'trajectory',
-      },
-      'field_feedback': <String>{'auto_track', 'library', 'trajectory'},
-      // intro (첫 실행 소개·질문 2개): 답을 분석 정확도(auto_track)·거리 단위(shot_overlay)에 저장하고, 기존 사용자는 editor·library 기록으로 판정
-      'device_tuning': <String>{'auto_track'},
-      'intro': <String>{
-        'device_tuning',
-        'auto_track',
-        'editor',
-        'library',
-        'shot_overlay',
-        'trajectory',
-      },
-      'settings': <String>{
-        'device_tuning',
-        'analysis_queue',
-        'intro',
-        'auto_track',
-        'editor',
-        'library',
-        'shot_overlay',
-        'trajectory',
-      },
-      'dev_tools': <String>{
-        'analysis_queue',
-        'auto_track',
-        'editor',
-        'home',
-        'library',
-        'settings',
-        'trajectory',
-      },
-      'home': <String>{
-        'device_tuning',
-        'analysis_queue',
-        'editor',
-        'intro',
-        'library',
-        'settings',
-        'trajectory',
-      },
-    };
+const Map<String, Set<String>>
+_allowedFeatureDependencies = <String, Set<String>>{
+  'trajectory': <String>{},
+  'auto_track': <String>{'trajectory'},
+  'library': <String>{'shot_overlay', 'trajectory'},
+  'shot_overlay': <String>{'trajectory'},
+  // video_import (고른 영상 하나씩 가져오기 상태·취소·공간 확인): core 만 알고, 분석 줄(analysis_queue)·홈(home)이 씀
+  'video_import': <String>{},
+  // analysis_queue: 분석 목록 시트가 소개 장면(intro)을 진행 장면으로 다시 씀
+  'analysis_queue': <String>{'auto_track', 'intro', 'video_import'},
+  'editor': <String>{
+    'auto_track',
+    'field_feedback',
+    'library',
+    'shot_overlay',
+    'trajectory',
+  },
+  'field_feedback': <String>{'auto_track', 'library', 'trajectory'},
+  // intro (첫 실행 소개·질문 2개): 답을 분석 정확도(auto_track)·거리 단위(shot_overlay)에 저장하고, 기존 사용자는 editor·library 기록으로 판정
+  'device_tuning': <String>{'auto_track'},
+  'intro': <String>{
+    'device_tuning',
+    'auto_track',
+    'editor',
+    'library',
+    'shot_overlay',
+    'trajectory',
+  },
+  'settings': <String>{
+    'device_tuning',
+    'analysis_queue',
+    'intro',
+    'auto_track',
+    'editor',
+    'library',
+    'shot_overlay',
+    'trajectory',
+  },
+  'dev_tools': <String>{
+    'analysis_queue',
+    'auto_track',
+    'editor',
+    'home',
+    'library',
+    'settings',
+    'trajectory',
+  },
+  'home': <String>{
+    'device_tuning',
+    'analysis_queue',
+    'editor',
+    'intro',
+    'library',
+    'settings',
+    'trajectory',
+    'video_import',
+  },
+};
 final RegExp _featureImportPath = RegExp(r'features/([a-z_]+)/');
 
 List<String> _readImports(File file) => importPathPattern

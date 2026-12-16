@@ -37,9 +37,9 @@ class EditorContextRow extends ConsumerWidget {
 
   final EditorPlayback playback;
 
-  static const String _noTrajectoryHint = '공이 맞는 장면에서 멈추고\n점을 찍어 궤적을 만들어요';
+  static const String _noTrajectoryHint = '공이 맞는 장면에서 멈춰 주세요';
   static const String playingHint = '멈추면 점을 찍을 수 있어요';
-  static const String _candidateHint = '이 장면에서 공이 출발한 것 같아요';
+  static const String _candidateHint = '여기가 맞나요?';
   static const String addPointLabel = '점 찍기';
   static const String previousPointLabel = '이전 점';
   static const String nextPointLabel = '다음 점';

@@ -4,6 +4,12 @@ enum MemoryBudgetTier {
   medium,
   high;
 
+  /// 한 단계 높은 등급 (이미 high 면 high)
+  MemoryBudgetTier get higherTier =>
+      MemoryBudgetTier.values[index == MemoryBudgetTier.values.length - 1
+          ? index
+          : index + 1];
+
   /// 한 단계 낮은 등급 (이미 low 면 low)
   MemoryBudgetTier get lowerTier =>
       MemoryBudgetTier.values[index == 0 ? 0 : index - 1];

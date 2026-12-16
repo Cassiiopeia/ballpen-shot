@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +11,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_bar.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -69,6 +72,13 @@ class _HomePageState extends ConsumerState<HomePage> {
   // 마지막으로 고른 영상 중 가져오지 못해 건너뛴 수
   int _skippedVideoCount = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // 지난 실행이 가져오는 중에 끊겼으면 빠진 영상 수를 한 번 안내
+    unawaited(ref.read(videoImportProvider.notifier).restoreInterruptedRun());
+  }
+
   /// 되돌리기 기간 중인 삭제를 지금 실행 (알림이 가려지는 화면 이동)
   void _commitPendingDeletion() {
     ref.read(shotDeletionProvider.notifier).commitPendingDeletion();
@@ -83,10 +93,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (mounted) await _onPickVideoPressed();
   }
 
-  Future<void> _onPickVideoPressed() => _openImportedVideo(
-    openVideo: widget.videoPicker.pickAndOpen,
-    shouldRunNext: true,
-  );
+  Future<void> _onPickVideoPressed() {
+    final VideoImportNotifier importNotifier = ref.read(
+      videoImportProvider.notifier,
+    );
+    importNotifier.dismissNotice();
+    return _openImportedVideo(
+      openVideo: () => widget.videoPicker.pickAndOpen(
+        onCopyStarted: importNotifier.beginPreparing,
+      ),
+      shouldRunNext: true,
+    );
+  }
 
   /// 공유받은 영상: 고른 영상과 같은 흐름, 분석은 대기 줄 끝 (분석 중인 묶음의 순서 유지, #332)
   Future<void> _onSharedVideosReceived(List<String> videoPaths) =>
@@ -281,7 +299,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ref.read(shotLibraryProvider).value;
   }
 
-  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 샷으로 만들어 분석 예약, 한 개면 편집 화면, 실패 시 오류 한 줄
+  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 가져오기 시작(기다리지 않음, 진행은 분석 줄), 한 개면 편집 화면, 실패 시 오류 한 줄
   Future<void> _openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
     required Future<EditorSession> Function(SwingVideoPickResult pickResult)
@@ -298,12 +316,16 @@ class _HomePageState extends ConsumerState<HomePage> {
     final controller = pickResult.controller;
     EditorSession? session;
     if (pickResult.status == SwingVideoPickStatus.multiple) {
-      await _analysisCoordinator.importVideos(
-        pickResult.videoPaths,
-        readVideoAspectRatio: widget.videoPicker.readVideoAspectRatio,
+      // 하나씩 넣는 동안 홈을 막지 않음 (진행·취소는 분석 줄 자리)
+      unawaited(
+        _analysisCoordinator.importVideos(
+          pickResult.videoPaths,
+          readVideoAspectRatio: widget.videoPicker.readVideoAspectRatio,
+        ),
       );
-    } else if (controller != null) {
-      session = await createSession(pickResult);
+    } else {
+      ref.read(videoImportProvider.notifier).resetToIdle();
+      if (controller != null) session = await createSession(pickResult);
     }
     if (!mounted) {
       await controller?.dispose();
@@ -312,7 +334,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() {
       _isOpeningVideo = false;
       _hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
-      _skippedVideoCount = pickResult.skippedCount;
+      // 취소로 남은 복사를 멈춘 경우는 건너뛴 영상 안내를 따로 하지 않음 (분석 줄이 개수를 알림)
+      _skippedVideoCount =
+          ref.read(videoImportProvider.notifier).isCancelRequested
+          ? 0
+          : pickResult.skippedCount;
     });
     if (controller == null || session == null) return;
     ref.read(editorSessionProvider.notifier).open(session);
@@ -449,7 +475,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _buildPickVideoAction({required bool isFloating}) {
     return HomePickVideoAction(
-      isOpeningVideo: _isOpeningVideo,
+      // 가져오는 중 표시는 분석 줄 자리가 맡음 (같은 말을 두 번 하지 않음)
+      isOpeningVideo:
+          _isOpeningVideo && !ref.watch(videoImportProvider).isRunning,
       hasOpenFailed: _hasOpenFailed,
       skippedVideoCount: _skippedVideoCount,
       onPressed: _onPickVideoPressed,

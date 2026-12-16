@@ -75,7 +75,7 @@ import os
     }
   }
 
-  // 기기 상태 (테스트 빌드 현장 디버깅에서만 호출): 모델 식별자, 남은 메모리, 배터리, 발열 (읽지 못한 값은 뺌)
+  // 기기 상태 (현장 디버깅, 영상 가져오기 전 저장 공간 확인): 모델 식별자, 남은 메모리, 남은 저장 공간, 배터리, 발열 (읽지 못한 값은 뺌)
   private func registerDeviceStatusChannel(with registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "DeviceStatusChannel") else { return }
     let channel = FlutterMethodChannel(
@@ -109,6 +109,12 @@ import os
     let freeMemoryMb = os_proc_available_memory() / (1024 * 1024)
     if freeMemoryMb > 0 {
       status["freeMemoryMb"] = freeMemoryMb
+    }
+    // 앱 저장 공간 남은 양 (영상 가져오기 전 확인용, 읽지 못하면 뺌)
+    if let freeBytes = try? URL(fileURLWithPath: NSHomeDirectory())
+      .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+      .volumeAvailableCapacityForImportantUsage {
+      status["freeDiskMb"] = Int(freeBytes / (1024 * 1024))
     }
     let device = UIDevice.current
     let wasMonitoring = device.isBatteryMonitoringEnabled

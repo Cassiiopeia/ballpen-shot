@@ -23,13 +23,21 @@ class SwingVideoPicker {
   }
 
   /// 실패 시 만든 컨트롤러 dispose 후 failed 반환 (웹은 분석 대기열이 없어 한 개만 고름)
-  Future<SwingVideoPickResult> pickAndOpen() async {
+  /// onCopyStarted: 영상을 골라 기기로 복사하기 시작할 때 (여러 개면 시간이 걸려 가져오는 중 표시용)
+  Future<SwingVideoPickResult> pickAndOpen({
+    VoidCallback? onCopyStarted,
+  }) async {
     VideoPlayerController? controller;
     try {
       // pickFiles는 여러 개 선택, pickFile은 한 개 선택
       final List<PlatformFile> files = kIsWeb
           ? <PlatformFile>[?await FilePicker.pickFile(type: FileType.video)]
-          : await FilePicker.pickFiles(type: FileType.video);
+          : await FilePicker.pickFiles(
+              type: FileType.video,
+              onFileLoading: (FilePickerStatus status) {
+                if (status == FilePickerStatus.picking) onCopyStarted?.call();
+              },
+            );
       if (files.isEmpty) {
         AppLogger.info(_logTag, 'pick cancelled');
         return const SwingVideoPickResult.cancelled();
