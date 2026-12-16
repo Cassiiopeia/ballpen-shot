@@ -10,6 +10,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -135,19 +136,28 @@ class HomePickVideoAction extends ConsumerWidget {
                   Text(_openingMessage, style: BsTypography.label),
                 ],
               )
-            : IgnorePointer(
-                ignoring: isImportRunning,
-                child: AnimatedOpacity(
-                  opacity: isImportRunning
-                      ? BsMotion.disabledControlOpacity
-                      : 1,
-                  duration: BsMotion.fast,
-                  child: BsPillButton(
-                    label: BsLabels.pickVideo,
-                    icon: Icons.video_library_rounded,
-                    isPrimary: true,
-                    isExpanded: true,
-                    onPressed: onPressed,
+            // 흐린 버튼 뒤로 격자가 비치지 않게 바탕을 깐 뒤 흐림
+            : DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: BsColors.background,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(BsRadius.pill),
+                  ),
+                ),
+                child: IgnorePointer(
+                  ignoring: isImportRunning,
+                  child: AnimatedOpacity(
+                    opacity: isImportRunning
+                        ? BsMotion.disabledControlOpacity
+                        : 1,
+                    duration: BsMotion.fast,
+                    child: BsPillButton(
+                      label: BsLabels.pickVideo,
+                      icon: Icons.video_library_rounded,
+                      isPrimary: true,
+                      isExpanded: true,
+                      onPressed: onPressed,
+                    ),
                   ),
                 ),
               ),
