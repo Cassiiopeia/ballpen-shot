@@ -31,7 +31,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
 
   static const String deleteLabel = '삭제';
   static const String removeFavoriteSemanticLabel = '즐겨찾기 해제';
-  static const String overwriteEditedFlightsMessage = '직접 고친 선이 새 분석 결과로 바뀌어요';
+  static const String overwriteEditedFlightsMessage = '고친 선이 바뀌어요';
 
   // 패널 높이: 아래 떠 있는 주 요소 공통 (영상 고르기와 같음)
   static const double barHeight = BsSizes.floatingBarHeight;
@@ -46,8 +46,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   final VoidCallback? onSaveVideoPressed;
   final VoidCallback onDeletePressed;
 
-  static String formatReanalyzeConfirmTitle(int shotCount) =>
-      '샷 $shotCount개를 다시 분석할까요?';
+  static String formatReanalyzeConfirmTitle(int shotCount) => '다시 분석할까요?';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

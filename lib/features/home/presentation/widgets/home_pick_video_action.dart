@@ -37,7 +37,7 @@ class HomePickVideoAction extends ConsumerWidget {
   final bool isFloating;
 
   static const String _openingMessage = '영상 여는 중';
-  static const String _openFailedMessage = '영상을 열지 못했어요. 다른 영상을 골라 주세요.';
+  static const String _openFailedMessage = '영상을 열지 못했어요';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -96,7 +96,7 @@ class HomePickVideoAction extends ConsumerWidget {
         Text(
           hasOpenFailed
               ? _openFailedMessage
-              : '영상 $skippedVideoCount개를 가져오지 못했어요. 저장 공간이 부족하거나 사진 보관함에서 내려받지 못했어요.',
+              : '영상 $skippedVideoCount개를 가져오지 못했어요',
           textAlign: TextAlign.center,
           style: BsTypography.label.copyWith(color: BsColors.danger),
         );

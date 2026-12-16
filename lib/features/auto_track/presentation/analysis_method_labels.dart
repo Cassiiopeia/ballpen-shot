@@ -9,27 +9,20 @@ abstract final class AnalysisMethodLabels {
   static const String title = '분석 방식';
   static const String customTitle = '직접 설정';
   static const String resultChangeBadge = '결과 바뀜';
-  // 직접 설정이 프리셋 3개 어느 것과도 다를 때
-  static const String newCombinationNotice = '프리셋에 없는 조합이라 정확도가 달라질 수 있어요';
-  // 규칙으로 찾을 때 범위·거르기 항목 대신
-  static const String modelOnlyItemsNotice = '찾는 범위와 디봇 거르기는 학습 모델일 때만 써요';
   // 예상 시간 근거가 없을 때 (규칙 분석 기록 전)
   static const String unmeasuredEstimate = '측정 전';
 
   static const String searchMethodTitle = '공 찾는 방법';
-  static const String searchMethodDescription =
-      '학습 모델은 실내·방송 영상에서 더 정확하고, 더 오래 걸려요';
+  static const String searchMethodDescription = '더 정확해요 · 더 오래 걸려요';
   static const String searchRangeTitle = '찾는 범위';
-  static const String searchRangeDescription =
-      '영상 전체는 타격음이 안 잡힌 스윙도 찾고, 더 오래 걸려요';
+  static const String searchRangeDescription = '더 많이 찾아요 · 더 오래 걸려요';
   static const String restBallCheckTitle = '디봇·연습 스윙 거르기';
-  static const String restBallCheckDescription =
-      '떠난 자리에 공이 남아 있는지 보는 길이예요, 길수록 더 걸러요';
+  static const String restBallCheckDescription = '길수록 오검출이 줄어요';
 
   static String toModeLabel(AnalysisAccuracyMode mode) => switch (mode) {
-    AnalysisAccuracyMode.quickest => '초고속',
-    AnalysisAccuracyMode.fast => '빠름',
-    AnalysisAccuracyMode.best => '정확',
+    AnalysisAccuracyMode.quickest => '가장 빠르게',
+    AnalysisAccuracyMode.fast => '빠르게',
+    AnalysisAccuracyMode.best => '가장 정확하게',
   };
 
   // 설정 화면 단계 설명 한 줄
@@ -38,8 +31,6 @@ abstract final class AnalysisMethodLabels {
     AnalysisAccuracyMode.fast => '타격음 주변에서 공을 찾아요',
     AnalysisAccuracyMode.best => '영상 전체에서 꼼꼼히 찾아요',
   };
-
-  static const String customDescription = '아래에서 고른 방법대로 찾아요';
 
   static String toSearchMethodLabel(BallSearchMethod method) =>
       switch (method) {
