@@ -82,6 +82,8 @@ class MemoryBudgetController {
   MemoryBudgetTier _currentTier = MemoryBudgetTierTable.unknownBudgetTier;
   int _activeAnalysisCount = 0;
   Timer? _refreshTimer;
+  // 멈춤 한도를 넘긴 분석은 다시 멈추지 않음 (멈춤 반복으로 끝나지 않는 상태 방지)
+  bool _hasReachedPauseLimit = false;
   DateTime? _lastWarningAt;
   MemoryBudgetAnalysisRecord? _analysisRecord;
   bool _isListeningWarnings = false;
@@ -121,6 +123,7 @@ class MemoryBudgetController {
   Future<void> beginAnalysis({bool isLowMemoryRetry = false}) async {
     _activeAnalysisCount++;
     if (_activeAnalysisCount > 1) return;
+    _hasReachedPauseLimit = false;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
     final int? budgetMegabytes = budget?.budgetMegabytes;
     final MemoryBudgetTier selectedTier = MemoryBudgetTierTable.selectTier(
@@ -237,12 +240,13 @@ class MemoryBudgetController {
     }
     final DateTime? pausedAt = _pausedAt;
     if (pausedAt != null && now.difference(pausedAt) >= maximumPauseDuration) {
+      _hasReachedPauseLimit = true;
       _leaveMemoryPause('maximumPause', budgetMegabytes);
     }
   }
 
   void _enterMemoryPause(int? budgetMegabytes) {
-    if (isPausedForMemory.value) return;
+    if (isPausedForMemory.value || _hasReachedPauseLimit) return;
     _pausedAt = _readNow();
     _roomSince = null;
     _resumeSignal = Completer<void>();

@@ -48,7 +48,7 @@ abstract final class MemoryBudgetTierTable {
   static const int mediumMinimumBudgetMegabytes = 1650;
 
   // 바닥 (#471): 가장 낮은 등급에서도 남은 예산(MB)이 이 값 아래면 분석을 멈추고, 이 값 이상이 되면 이어 감
-  // 측정 전 임시값: 실기기에서 등급별 증가 최고치(구간당 약 230MB)보다 넉넉히 잡음
+  // Galaxy 실측(5.5GB): 압박 없는 분석의 최저 628MB, 압박 시 2초에 1081 > 295MB, 76MB 까지 앱 생존
   static const int pauseBelowBudgetMegabytes = 500;
   static const int resumeAtBudgetMegabytes = 800;
   // 등급을 올릴 때 다음 등급 경계에 더하는 여유 비율 (오르내림 반복 방지)

@@ -325,6 +325,28 @@ void main() {
           controller.endAnalysis();
           expect(controller.isPausedForMemory.value, isFalse);
         },
+    '멈춤 한도: 메모리가 끝내 안 돌아오면 10분 뒤 이어 가고 그 분석에서는 다시 멈추지 않음 (#471)': () async {
+      DateTime now = DateTime(2026, 12, 16, 10);
+      final _FakeMemoryBudgetReader reader = _FakeMemoryBudgetReader(300);
+      final MemoryBudgetController controller = _controllerWith(
+        reader,
+        readNow: () => now,
+      );
+      await controller.beginAnalysis();
+      await controller.refreshDuringAnalysis();
+      now = now.add(MemoryBudgetController.maximumPauseDuration);
+      await controller.refreshDuringAnalysis();
+      expect(controller.isPausedForMemory.value, isFalse);
+      await controller.refreshDuringAnalysis();
+      reader.sendWarning('androidTrimMemory:15');
+      expect(controller.isPausedForMemory.value, isFalse);
+      controller.endAnalysis();
+      // 다음 분석은 다시 멈출 수 있음
+      await controller.beginAnalysis();
+      await controller.refreshDuringAnalysis();
+      expect(controller.isPausedForMemory.value, isTrue);
+      controller.endAnalysis();
+    },
     '현장 피드백 debug.json: 선택 등급·예산·경고 횟수·변경 이력 (분석 중 세션에만)': () async {
       final _FakeMemoryBudgetReader reader = _FakeMemoryBudgetReader(9000);
       final MemoryBudgetController controller = _controllerWith(reader);
