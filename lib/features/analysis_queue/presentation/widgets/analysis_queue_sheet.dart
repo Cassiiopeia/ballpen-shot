@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
@@ -173,7 +174,8 @@ class AnalysisQueueSheet extends ConsumerWidget {
         ? const EdgeInsets.only(bottom: BsSpacing.sm)
         : EdgeInsets.zero,
     child: Text(
-      line,
+      // 좁은 폭·큰 글자에서 단어 중간에 끊지 않음
+      KoreanLineBreak.keepWordsWhole(line),
       style: BsTypography.label.copyWith(color: BsColors.textSecondary),
     ),
   );
