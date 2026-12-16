@@ -10,6 +10,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_probe.dart';
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_state.dart';
 import 'package:ballpen_shot/features/auto_track/data/inference_accelerator_run_marker.dart';
@@ -273,6 +274,15 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
   }
 
   Future<void> _finish(String version, InferenceAccelerator chosen) async {
+    // 장치가 바뀌면 예상 시간 기록을 비움 (저장한 선택이 없으면 CPU 로 잰 기록)
+    final String previousChoice =
+        await _store.readString(choicePreferenceKey) ?? '';
+    final bool isPreviousAccelerated =
+        previousChoice.isNotEmpty &&
+        !previousChoice.contains('"${InferenceAccelerator.cpu.name}"');
+    if (isPreviousAccelerated != (chosen != InferenceAccelerator.cpu) && ref.mounted) {
+      await ref.read(analysisSpeedRecordProvider.notifier).clear();
+    }
     await _store.writeString(
       choicePreferenceKey,
       jsonEncode(<String, String>{

@@ -164,7 +164,7 @@ class _DeviceTuningPillState extends ConsumerState<DeviceTuningPill> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               BsStatusMark(isDone: isDone, progress: progress),
-              const SizedBox(width: BsSpacing.xs),
+              const SizedBox(width: BsSpacing.sm),
               Flexible(child: _buildLine(isDone, duration)),
             ],
           ),

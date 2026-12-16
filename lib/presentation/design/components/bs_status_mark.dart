@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_motion.dart';
+import '../tokens/bs_opacity.dart';
 import '../tokens/bs_spacing.dart';
 
 /// 상태 표시 하나: 도는 호(또는 실제 진행률) > 호가 원으로 닫힘 > 확인 표시
@@ -125,6 +126,16 @@ class _StatusMarkPainter extends CustomPainter {
     );
     final double startFraction = progress ?? _spinningSweepFraction;
     final double sweep = startFraction + (1 - startFraction) * closing;
+    // 실제 진행률일 때만 남은 부분 원
+    if (progress != null && checking < 1) {
+      canvas.drawOval(
+        circle,
+        Paint.from(stroke)
+          ..color = stroke.color.withValues(
+            alpha: BsOpacity.progressTrack * (1 - checking),
+          ),
+      );
+    }
     // 확인 표시가 그려지는 동안 원은 흐려져 사라짐
     canvas.drawArc(
       circle,

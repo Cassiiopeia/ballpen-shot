@@ -102,6 +102,8 @@ void main() {
     },
     '측정은 진행 중을 거쳐 끝, 다음 실행은 바로 끝': () async {
       final AppPreferenceStore store = MemoryAppPreferenceStore();
+      // CPU 때 잰 예상 시간 기록은 가속 장치를 고르면 비움
+      await store.writeString('analysisSpeedRecords', '{"a": [3.0]}');
       expect(
         await _launch(store, _FakeProbe()).then((result) => result.$1),
         <DeviceOptimizationStatus>[
@@ -114,6 +116,7 @@ void main() {
         DeviceOptimizationStatus.done,
       ]);
       expect(applied, _coreMl);
+      expect(await store.readString('analysisSpeedRecords'), '{}');
     },
     '가속 추론 실패는 CPU 로 끝': () async {
       final (statuses, applied) = await _launch(
