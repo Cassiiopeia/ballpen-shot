@@ -98,10 +98,17 @@ class HeatmapAcceleratorSelection {
     await _syncRunMarker();
   }
 
-  /// 분석 끝 (마지막 분석, 성공·실패·취소 공통): 표식 지움
+  /// 분석 끝 (마지막 분석, 성공·실패·취소 공통): 표식 지움, 가속 분석이었으면 끊긴 횟수 0
   Future<void> endAnalysis() async {
     _isAnalyzing = false;
+    final bool hasMarkedRun = _isRunMarked;
     await _clearRunMarker();
+    // 가속 분석이 앱 종료 없이 끝남 > 연달아 끊긴 횟수 0
+    if (hasMarkedRun) {
+      await _writeMarker(
+        (InferenceAcceleratorRunMarker marker) => marker.resetInterruptions(),
+      );
+    }
   }
 
   /// 표식 맞추기: 앞 화면 + 가속 장치면 남김, 아니면 지움

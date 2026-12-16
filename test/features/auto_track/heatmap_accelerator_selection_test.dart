@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/table_test_runner.dart';
 
-/// 앱 실행 1회 흉내: 같은 표식 저장소로 테스트 빌드 기본값 적용 > 분석 시작 (기본값 판정 끝)
+/// 앱 실행 1회 흉내: 같은 표식 저장소로 고른 장치(CoreML) 적용 > 분석 시작 (표식 읽기 끝)
 Future<HeatmapAcceleratorSelection> _launchAndBeginAnalysis(
   AppPreferenceStore store,
 ) async {

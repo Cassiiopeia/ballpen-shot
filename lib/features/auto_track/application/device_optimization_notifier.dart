@@ -57,6 +57,8 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
   static const String _logTag = 'device optimization';
   // 진행 단계 = 장치마다 준비 추론 1 + 입력 수
   static const int _warmUpStepCount = 1;
+  // 가속 중 연달아 이만큼 끊기면 이 버전은 CPU 로 확정
+  static const int maximumInterruptionCount = 2;
 
   Future<void> _restored = Future<void>.value();
   Future<void>? _measurement;
@@ -97,6 +99,7 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
     await _measurement;
     if (!ref.mounted) return;
     await _store.writeString(choicePreferenceKey, '');
+    await ref.read(inferenceRunMarkerProvider).resetInterruptions();
     await ref
         .read(deviceOptimizationProbeProvider)
         .apply(InferenceAccelerator.cpu);
@@ -137,9 +140,15 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
           await marker.readInterruptedAccelerator() != null ||
           await _store.readString(measuringPreferenceKey) == version;
       if (hasInterruption) {
-        await _finish(version, InferenceAccelerator.cpu);
+        final int interruptionCount = await marker.recordInterruption(version);
         await marker.clear();
         await _store.writeString(measuringPreferenceKey, '');
+        // 처음 끊김: 이번 실행만 CPU, 저장한 선택은 두어 다음 실행에 한 번 더 시도
+        if (interruptionCount < maximumInterruptionCount) {
+          if (ref.mounted) _publish(DeviceOptimizationStatus.done);
+          return;
+        }
+        await _finish(version, InferenceAccelerator.cpu);
         return;
       }
       final InferenceAccelerator? stored = await _readChoice(version);
@@ -280,7 +289,8 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
     final bool isPreviousAccelerated =
         previousChoice.isNotEmpty &&
         !previousChoice.contains('"${InferenceAccelerator.cpu.name}"');
-    if (isPreviousAccelerated != (chosen != InferenceAccelerator.cpu) && ref.mounted) {
+    if (isPreviousAccelerated != (chosen != InferenceAccelerator.cpu) &&
+        ref.mounted) {
       await ref.read(analysisSpeedRecordProvider.notifier).clear();
     }
     await _store.writeString(

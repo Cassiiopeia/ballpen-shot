@@ -90,6 +90,32 @@ Future<(List<DeviceOptimizationStatus>, InferenceAccelerator?)> _launch(
   return (statuses, probe.appliedAccelerator);
 }
 
+/// 저장된 선택(CoreML)에서 시작해 첫 실행은 끊김 흔적이 있음 > 이어지는 실행마다 적용한 장치
+/// steps: cut 끊김 흔적 남기고 실행, finish 가속 분석이 끝까지 돈 뒤, try 그냥 실행
+Future<List<InferenceAccelerator?>> _appliedAfterRuns(String steps) async {
+  final AppPreferenceStore store = MemoryAppPreferenceStore();
+  final AppPreferenceStore markerStore = MemoryAppPreferenceStore();
+  final InferenceAcceleratorRunMarker marker = InferenceAcceleratorRunMarker(
+    markerStore,
+  );
+  Future<InferenceAccelerator?> run() async =>
+      (await _launch(store, _FakeProbe(), markerStore: markerStore)).$2;
+  await run();
+  await marker.markRunning('CoreML');
+  final List<InferenceAccelerator?> applied = <InferenceAccelerator?>[
+    await run(),
+  ];
+  for (final String step in steps.split(' ')) {
+    if (step == 'finish') {
+      await marker.resetInterruptions();
+      continue;
+    }
+    if (step == 'cut') await marker.markRunning('CoreML');
+    applied.add(await run());
+  }
+  return applied;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -125,6 +151,26 @@ void main() {
       );
       expect(statuses.last, DeviceOptimizationStatus.done);
       expect(applied, isNull);
+    },
+    '한 번 끊기면 그 실행만 CPU, 다음 실행에 다시 시도': () async {
+      expect(await _appliedAfterRuns('try'), <InferenceAccelerator?>[
+        null,
+        _coreMl,
+      ]);
+    },
+    '연달아 두 번 끊기면 CPU 유지': () async {
+      expect(await _appliedAfterRuns('cut try'), <InferenceAccelerator?>[
+        null,
+        null,
+        _cpu,
+      ]);
+    },
+    '사이에 가속 분석이 끝나면 다시 첫 번째로 셈': () async {
+      expect(await _appliedAfterRuns('finish cut try'), <InferenceAccelerator?>[
+        null,
+        null,
+        _coreMl,
+      ]);
     },
     '가속 분석 중 꺼진 흔적이 있으면 재지 않고 CPU': () async {
       final AppPreferenceStore markerStore = MemoryAppPreferenceStore();
