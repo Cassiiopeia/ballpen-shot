@@ -25,6 +25,5 @@ class DeviceOptimizationState {
           other.totalStepCount == totalStepCount;
 
   @override
-  int get hashCode =>
-      Object.hash(status, completedStepCount, totalStepCount);
+  int get hashCode => Object.hash(status, completedStepCount, totalStepCount);
 }

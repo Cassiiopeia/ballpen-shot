@@ -13,7 +13,7 @@ Future<HeatmapAcceleratorSelection> _launchAndBeginAnalysis(
   AppPreferenceStore store,
 ) async {
   final HeatmapAcceleratorSelection selection = HeatmapAcceleratorSelection()
-    ..applyTestBuildDefault(
+    ..applyChosenAccelerator(
       recommended: InferenceAccelerator.coreMl,
       marker: InferenceAcceleratorRunMarker(store),
     );
