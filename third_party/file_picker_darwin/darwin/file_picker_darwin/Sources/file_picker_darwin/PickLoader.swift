@@ -24,6 +24,8 @@ struct PickLoader {
         // 볼핀샷 보정(#383): 고른 항목을 동시에 56개씩 읽어 복사하지 않고 하나씩 차례로 (메모리·디스크 동시 사용 제한)
         var resolved = [[String: Any]?](repeating: nil, count: items.count)
         var failures: [LoadFailure] = []
+        // 볼핀샷 보정(#472): 이전 선택의 취소 요청을 이어받지 않음
+        PickCopyCancellation.reset()
 
         func loadItem(at index: Int) {
             guard index < items.count else {
@@ -32,8 +34,8 @@ struct PickLoader {
                 queue.async { completion(resolved.map { $0 ?? skippedPlaceholder }, failures) }
                 return
             }
-            // 빈 공간이 바닥 아래면 이 항목부터 남은 항목은 복사하지 않고 실패로 알림
-            if !hasEnoughFreeSpace() {
+            // 볼핀샷 보정(#472): 앱이 취소를 요청했거나 빈 공간이 바닥 아래면 이 항목부터 남은 항목은 복사하지 않고 실패로 알림
+            if PickCopyCancellation.isRequested || !hasEnoughFreeSpace() {
                 for rest in index..<items.count {
                     failures.append(LoadFailure(index: rest, error: CocoaError(.fileWriteOutOfSpace)))
                 }
@@ -197,5 +199,29 @@ struct PickLoader {
             "name": fileURL.lastPathComponent,
             "size": size,
         ]
+    }
+}
+
+/// 볼핀샷 보정(#472): 앱이 "남은 복사 멈춤"을 요청했는지 (메서드 cancelPickCopy, 복사 콜백은 임의 스레드라 잠금)
+enum PickCopyCancellation {
+    private static let lock = NSLock()
+    private static var isCancelRequested = false
+
+    static var isRequested: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return isCancelRequested
+    }
+
+    static func request() {
+        lock.lock()
+        isCancelRequested = true
+        lock.unlock()
+    }
+
+    static func reset() {
+        lock.lock()
+        isCancelRequested = false
+        lock.unlock()
     }
 }

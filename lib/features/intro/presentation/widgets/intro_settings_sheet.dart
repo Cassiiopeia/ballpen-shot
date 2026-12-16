@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
@@ -77,7 +78,8 @@ class IntroSettingsSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         Text(
-          changeLaterHint,
+          KoreanLineBreak.keepWordsWhole(changeLaterHint),
+          semanticsLabel: changeLaterHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textMeta),
         ),
@@ -98,7 +100,10 @@ class _QuestionRow extends StatelessWidget {
     return Row(
       children: <Widget>[
         SizedBox(
-          width: BsSizes.introQuestionLabelWidth,
+          // 질문 이름 칸은 글자 크기를 따라 넓어짐 (두 글자가 세로로 갈리지 않게)
+          width: MediaQuery.textScalerOf(
+            context,
+          ).scale(BsSizes.introQuestionLabelWidth),
           child: Text(
             question,
             style: BsTypography.label.copyWith(color: BsColors.textSecondary),

@@ -37,6 +37,8 @@ class FileShotRepository implements ShotRepository {
   static const String thumbnailFileExtension = 'jpg';
   // 확장자를 알 수 없는 영상에 쓰는 확장자
   static const String fallbackVideoFileExtension = 'mp4';
+  // 복사 중인 영상 임시 이름 끝 (shots/{id}.mp4.part): 끝나면 이름 변경, 앱이 꺼지면 다음 실행에 삭제
+  static const String partialFileSuffix = '.part';
   static const int _maximumVideoFileExtensionLength = 5;
   static const String _shotIdPrefix = 'shot';
   // id 끝 난수 범위 (16진수 4자리)
@@ -75,7 +77,10 @@ class FileShotRepository implements ShotRepository {
       final String thumbnailRelativePath = _thumbnailRelativePath(shotId);
 
       // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
-      await File(sourceVideoPath).copy(_toAbsolutePath(videoRelativePath));
+      await _copyVideoAtomically(
+        sourceVideoPath,
+        _toAbsolutePath(videoRelativePath),
+      );
       final bool hasThumbnail = await _thumbnailWriter.write(
         videoPath: _toAbsolutePath(videoRelativePath),
         thumbnailPath: _toAbsolutePath(thumbnailRelativePath),
@@ -186,6 +191,7 @@ class FileShotRepository implements ShotRepository {
       '${documentsDirectory.path}/$shotsDirectoryName',
     );
     await shotsDirectory.create(recursive: true);
+    await _deletePartialVideoFiles(shotsDirectory);
     final ShotIndexFile indexFile = ShotIndexFile(
       '${shotsDirectory.path}/$indexFileName',
     );
@@ -271,6 +277,34 @@ class FileShotRepository implements ShotRepository {
 
   String _toAbsolutePath(String relativePath) =>
       '$_storageRootPath/$relativePath';
+
+  /// 지난 실행이 복사 중에 꺼져 남은 반쪽 영상(.part) 삭제 (실패 무시)
+  Future<void> _deletePartialVideoFiles(Directory shotsDirectory) async {
+    try {
+      await for (final FileSystemEntity entity in shotsDirectory.list()) {
+        if (entity is File && entity.path.endsWith(partialFileSuffix)) {
+          await entity.delete();
+        }
+      }
+    } on FileSystemException catch (_) {}
+  }
+
+  /// 임시 이름(.part)으로 복사 후 이름 변경: 앱이 중간에 꺼져도 반쪽 영상이 샷 이름으로 남지 않음 (실패 시 .part 삭제)
+  Future<void> _copyVideoAtomically(
+    String sourceVideoPath,
+    String destinationPath,
+  ) async {
+    final String partialPath = '$destinationPath$partialFileSuffix';
+    try {
+      await File(sourceVideoPath).copy(partialPath);
+      await File(partialPath).rename(destinationPath);
+    } catch (_) {
+      try {
+        await File(partialPath).delete();
+      } on FileSystemException catch (_) {}
+      rethrow;
+    }
+  }
 
   /// 예: shot_1764650000000000_3fa9
   String _createShotId(DateTime now) {
