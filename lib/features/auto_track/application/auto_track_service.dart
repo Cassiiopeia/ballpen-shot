@@ -78,13 +78,20 @@ class AutoTrackService {
       );
     }
     try {
-      return await _analyzeWithDiagnostics(
+      final AutoTrackResult autoTrackResult = await _analyzeWithDiagnostics(
         frameSource: frameSource,
         audioSource: audioSource,
         run: run,
         videoFileName: videoFileName,
         pickedImpactTime: pickedImpactTime,
       );
+      if (run.isStoppedForMemory) throw const AutoTrackOutOfMemoryException();
+      return autoTrackResult;
+    } catch (error) {
+      if (run.isStoppedForMemory && !run.isCancelled) {
+        throw const AutoTrackOutOfMemoryException();
+      }
+      rethrow;
     } finally {
       await _releaseSourceResources(frameSource, audioSource);
       budget?.endAnalysis();

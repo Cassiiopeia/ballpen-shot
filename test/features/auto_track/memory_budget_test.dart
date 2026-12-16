@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -325,26 +326,44 @@ void main() {
           controller.endAnalysis();
           expect(controller.isPausedForMemory.value, isFalse);
         },
-    '멈춤 한도: 메모리가 끝내 안 돌아오면 10분 뒤 이어 가고 그 분석에서는 다시 멈추지 않음 (#471)': () async {
+    '멈춤 한도: 10분 뒤에도 부족하면 기다리던 읽기를 메모리 부족으로 끝내고, 돌아와 있으면 이어 감 (#471)': () async {
       DateTime now = DateTime(2026, 12, 16, 10);
       final _FakeMemoryBudgetReader reader = _FakeMemoryBudgetReader(300);
       final MemoryBudgetController controller = _controllerWith(
         reader,
         readNow: () => now,
       );
+      final AutoTrackRun run = AutoTrackRun()
+        ..useMemoryPauseGate(
+          isPaused: () => controller.isPausedForMemory.value,
+          waitUntilResumed: controller.waitWhilePausedForMemory,
+        );
+      Future<int> readFrame() =>
+          run.guard<int>(Future<int>.value(7), const Duration(seconds: 5));
       await controller.beginAnalysis();
       await controller.refreshDuringAnalysis();
+      final Future<void> stoppedRead = expectLater(
+        readFrame(),
+        throwsA(isA<AutoTrackOutOfMemoryException>()),
+      );
+      now = now.add(MemoryBudgetController.maximumPauseDuration);
+      await controller.refreshDuringAnalysis();
+      await stoppedRead;
+      expect(run.isStoppedForMemory, isTrue);
+      expect(
+        AutoTrackFailureClassifier.classify(
+          const AutoTrackOutOfMemoryException(),
+        ),
+        FailureReason.lowMemory,
+      );
+      controller.endAnalysis();
+      // 한도 시점에 메모리가 돌아와 있으면 이어 감
+      await controller.beginAnalysis();
+      await controller.refreshDuringAnalysis();
+      reader.budgetMegabytes = 900;
       now = now.add(MemoryBudgetController.maximumPauseDuration);
       await controller.refreshDuringAnalysis();
       expect(controller.isPausedForMemory.value, isFalse);
-      await controller.refreshDuringAnalysis();
-      reader.sendWarning('androidTrimMemory:15');
-      expect(controller.isPausedForMemory.value, isFalse);
-      controller.endAnalysis();
-      // 다음 분석은 다시 멈출 수 있음
-      await controller.beginAnalysis();
-      await controller.refreshDuringAnalysis();
-      expect(controller.isPausedForMemory.value, isTrue);
       controller.endAnalysis();
     },
     '현장 피드백 debug.json: 선택 등급·예산·경고 횟수·변경 이력 (분석 중 세션에만)': () async {

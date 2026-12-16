@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/data/platform_memory_budget_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/device_memory_budget.dart';
@@ -82,8 +83,8 @@ class MemoryBudgetController {
   MemoryBudgetTier _currentTier = MemoryBudgetTierTable.unknownBudgetTier;
   int _activeAnalysisCount = 0;
   Timer? _refreshTimer;
-  // 멈춤 한도를 넘긴 분석은 다시 멈추지 않음 (멈춤 반복으로 끝나지 않는 상태 방지)
-  bool _hasReachedPauseLimit = false;
+  // 멈춤 한도까지 메모리가 안 돌아와 분석을 끝내기로 함 (분석이 끝날 때까지 읽기를 거절)
+  bool _isStoppedForMemory = false;
   DateTime? _lastWarningAt;
   MemoryBudgetAnalysisRecord? _analysisRecord;
   bool _isListeningWarnings = false;
@@ -123,7 +124,7 @@ class MemoryBudgetController {
   Future<void> beginAnalysis({bool isLowMemoryRetry = false}) async {
     _activeAnalysisCount++;
     if (_activeAnalysisCount > 1) return;
-    _hasReachedPauseLimit = false;
+    _isStoppedForMemory = false;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
     final int? budgetMegabytes = budget?.budgetMegabytes;
     final MemoryBudgetTier selectedTier = MemoryBudgetTierTable.selectTier(
@@ -220,6 +221,7 @@ class MemoryBudgetController {
 
   /// 바닥(가장 낮은 등급)에서 예산 부족·경고면 멈춤, 예산이 돌아와 일정 시간 이어지면 이어 감, 너무 오래면 이어 감
   void _updateMemoryPause(int budgetMegabytes) {
+    if (_isStoppedForMemory) return;
     final DateTime now = _readNow();
     if (!isPausedForMemory.value) {
       if (_currentTier == MemoryBudgetTier.low &&
@@ -239,14 +241,30 @@ class MemoryBudgetController {
       return;
     }
     final DateTime? pausedAt = _pausedAt;
-    if (pausedAt != null && now.difference(pausedAt) >= maximumPauseDuration) {
-      _hasReachedPauseLimit = true;
-      _leaveMemoryPause('maximumPause', budgetMegabytes);
+    if (pausedAt == null || now.difference(pausedAt) < maximumPauseDuration) {
+      return;
+    }
+    if (hasRoom) {
+      _leaveMemoryPause('memoryBack', budgetMegabytes);
+    } else {
+      _stopForMemory(budgetMegabytes);
     }
   }
 
+  /// 멈춘 채로 끝내기: 기다리던 읽기에 메모리 부족 예외 전달 (그대로 이어 가면 시스템이 앱을 종료)
+  void _stopForMemory(int budgetMegabytes) {
+    _isStoppedForMemory = true;
+    final Completer<void>? resumeSignal = _resumeSignal;
+    if (resumeSignal != null && !resumeSignal.isCompleted) {
+      // 기다리는 읽기가 없을 때 처리되지 않은 오류가 되지 않게
+      resumeSignal.future.ignore();
+      resumeSignal.completeError(const AutoTrackOutOfMemoryException());
+    }
+    _recordPauseChange('stoppedForMemory', budgetMegabytes);
+  }
+
   void _enterMemoryPause(int? budgetMegabytes) {
-    if (isPausedForMemory.value || _hasReachedPauseLimit) return;
+    if (isPausedForMemory.value) return;
     _pausedAt = _readNow();
     _roomSince = null;
     _resumeSignal = Completer<void>();
