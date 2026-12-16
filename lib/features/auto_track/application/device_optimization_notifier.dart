@@ -44,6 +44,11 @@ final deviceOptimizationVersionProvider = FutureProvider<String>((
   return '${packageInfo.version}+${packageInfo.buildNumber}|${Platform.operatingSystemVersion}';
 });
 
+/// 지금 시각 (재시도 대기 7일 판정, 시험에서 교체)
+final deviceOptimizationClockProvider = Provider<DateTime Function()>(
+  (Ref ref) => DateTime.now,
+);
+
 final deviceOptimizationProvider =
     NotifierProvider<DeviceOptimizationNotifier, DeviceOptimizationState>(
       DeviceOptimizationNotifier.new,
@@ -61,6 +66,8 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
   static const int _warmUpStepCount = 1;
   // 가속 중 연달아 이만큼 끊기면 이 버전은 CPU 로 확정
   static const int maximumInterruptionCount = 2;
+  // 사유를 모르는 끊김으로 CPU 가 된 뒤 가속을 1회 다시 시도하기까지 (#523)
+  static const Duration acceleratorRetryDelay = Duration(days: 7);
 
   Future<void> _restored = Future<void>.value();
   Future<void>? _measurement;
@@ -151,10 +158,16 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
           final int interruptionCount = await marker.recordInterruption(
             version,
           );
+          final bool isRetryInterrupted = await _blockInterruptedRetry(version);
           // 처음 끊김: 이번 실행만 CPU, 저장한 선택은 두어 다음 실행에 한 번 더 시도
-          if (interruptionCount < maximumInterruptionCount) {
+          if (!isRetryInterrupted &&
+              interruptionCount < maximumInterruptionCount) {
             if (ref.mounted) _publish(DeviceOptimizationStatus.done);
             return;
+          }
+          if (!isRetryInterrupted &&
+              exit.reason == PreviousProcessExitReason.unknown) {
+            await _scheduleRetry(version);
           }
           await _finish(version, InferenceAccelerator.cpu);
           return;
@@ -165,6 +178,7 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
           'interruption not counted : reason=${exit.reason.name}',
         );
       }
+      await _applyRetryState(version);
       final InferenceAccelerator? stored = await _readChoice(version);
       if (stored == null || !ref.mounted) return;
       await ref.read(deviceOptimizationProbeProvider).apply(stored);
@@ -173,6 +187,77 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
       AppLogger.warning(_logTag, 'restore failed > CPU', error: error);
     }
   }
+
+  /// CPU 로 바꾸기 전: 가속 장치를 고른 상태면 7일 뒤 1회 재시도를 예약
+  Future<void> _scheduleRetry(String version) async {
+    final InferenceAccelerator? interrupted = await _readChoice(version);
+    if (interrupted == null || interrupted == InferenceAccelerator.cpu) return;
+    await ref.read(inferenceRunMarkerProvider).writeRetry((
+      phase: AcceleratorRetryPhase.waiting,
+      appVersion: _appVersionOf(version),
+      accelerator: interrupted.name,
+      decidedAt: ref.read(deviceOptimizationClockProvider)(),
+    ));
+  }
+
+  /// 재시도 중 다시 끊김 > 앱 업데이트까지 CPU (끊긴 것이 재시도면 true)
+  Future<bool> _blockInterruptedRetry(String version) async {
+    final InferenceAcceleratorRunMarker marker = ref.read(
+      inferenceRunMarkerProvider,
+    );
+    final AcceleratorRetry? retry = await marker.readRetry();
+    if (retry == null ||
+        retry.phase != AcceleratorRetryPhase.trying ||
+        retry.appVersion != _appVersionOf(version)) {
+      return false;
+    }
+    await marker.writeRetry(_withPhase(retry, AcceleratorRetryPhase.blocked));
+    return true;
+  }
+
+  /// 같은 앱 버전의 재시도 상태: blocked 는 OS 업데이트 뒤에도 CPU, waiting 은 7일 지나면 가속 선택을 되살림
+  Future<void> _applyRetryState(String version) async {
+    final InferenceAcceleratorRunMarker marker = ref.read(
+      inferenceRunMarkerProvider,
+    );
+    final AcceleratorRetry? retry = await marker.readRetry();
+    if (retry == null || retry.appVersion != _appVersionOf(version)) return;
+    if (retry.phase == AcceleratorRetryPhase.blocked) {
+      await _finish(version, InferenceAccelerator.cpu);
+      return;
+    }
+    if (retry.phase != AcceleratorRetryPhase.waiting) return;
+    final DateTime now = ref.read(deviceOptimizationClockProvider)();
+    // 시계를 뒤로 돌림: 지금부터 다시 7일 (미래 시각에 묶이지 않게)
+    if (now.isBefore(retry.decidedAt)) {
+      await marker.writeRetry((
+        phase: retry.phase,
+        appVersion: retry.appVersion,
+        accelerator: retry.accelerator,
+        decidedAt: now,
+      ));
+      return;
+    }
+    if (now.difference(retry.decidedAt) < acceleratorRetryDelay) return;
+    final InferenceAccelerator? accelerator = InferenceAccelerator.values
+        .asNameMap()[retry.accelerator];
+    if (accelerator == null) return;
+    await marker.writeRetry(_withPhase(retry, AcceleratorRetryPhase.trying));
+    await _finish(version, accelerator);
+  }
+
+  static AcceleratorRetry _withPhase(
+    AcceleratorRetry retry,
+    AcceleratorRetryPhase phase,
+  ) => (
+    phase: phase,
+    appVersion: retry.appVersion,
+    accelerator: retry.accelerator,
+    decidedAt: retry.decidedAt,
+  );
+
+  /// '{앱 버전+빌드}|{OS}' > 앱 버전+빌드
+  static String _appVersionOf(String version) => version.split('|').first;
 
   Future<InferenceAccelerator?> _readChoice(String version) async {
     final String? savedJson = await _store.readString(choicePreferenceKey);
