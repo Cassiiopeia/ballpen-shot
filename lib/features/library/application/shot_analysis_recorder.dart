@@ -51,11 +51,11 @@ class ShotAnalysisRecorder {
     (Shot latestShot, _) => latestShot.withAnalysisInterrupted(),
   );
 
-  /// 메모리 부족으로 거듭 꺼진 샷의 낮은 메모리 설정 마지막 시도 시작 (#281)
-  Future<void> recordLowMemoryRetryUsed(String shotId) => _changeShot(
-    'analysis low memory retry',
+  /// 거듭 꺼져 멈춘 샷 이어 하기 (#526)
+  Future<void> recordPausedResumed(String shotId) => _changeShot(
+    'analysis paused resumed',
     shotId,
-    (Shot latestShot, _) => latestShot.withAnalysisLowMemoryRetryUsed(),
+    (Shot latestShot, _) => latestShot.withAnalysisPausedResumed(),
   );
 
   /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음 (방식 결과 키·걸린 시간은 정보 보기용)

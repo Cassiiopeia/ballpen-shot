@@ -44,12 +44,6 @@ class PreviousProcessExit {
       reason == PreviousProcessExitReason.packageUpdated ||
       reason == PreviousProcessExitReason.userRequested;
 
-  /// 분석 중이던 샷 탓으로 볼 수 있는 종료: 크래시·ANR, 메모리 부족, 그 외
-  /// 알 수 없음은 제외 (iOS 는 화면 밀어 끄기와 강제 종료를 구분하지 못함) (#526)
-  bool get canBeShotFault =>
-      !isUnrelatedToShotProcessing &&
-      reason != PreviousProcessExitReason.unknown;
-
   /// 가속 장치 탓일 수 있는 종료: 크래시·ANR, 사유를 모르면 포함 (iOS, Android 11 미만) (#520)
   bool get canBeAcceleratorFault =>
       reason == PreviousProcessExitReason.crash ||
