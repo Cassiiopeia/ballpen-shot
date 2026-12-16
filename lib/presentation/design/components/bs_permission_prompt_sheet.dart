@@ -14,7 +14,7 @@ Future<void> showBsPermissionPromptSheet({
   required BuildContext context,
   required BsIllustrationKind illustration,
   required String title,
-  required String message,
+  String? message,
   required String primaryLabel,
   required VoidCallback onPrimaryPressed,
   required String secondaryLabel,
@@ -46,7 +46,7 @@ class BsPermissionPromptSheet extends StatelessWidget {
     super.key,
     required this.illustration,
     required this.title,
-    required this.message,
+    this.message,
     required this.primaryLabel,
     required this.onPrimaryPressed,
     required this.secondaryLabel,
@@ -55,7 +55,8 @@ class BsPermissionPromptSheet extends StatelessWidget {
 
   final BsIllustrationKind illustration;
   final String title;
-  final String message;
+  // null이면 제목만
+  final String? message;
   final String primaryLabel;
   final VoidCallback onPrimaryPressed;
   final String secondaryLabel;
@@ -70,11 +71,12 @@ class BsPermissionPromptSheet extends StatelessWidget {
         const SizedBox(height: BsSpacing.lg),
         BsHeadline(title),
         const SizedBox(height: BsSpacing.sm),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
-        ),
+        if (message != null)
+          Text(
+            message!,
+            textAlign: TextAlign.center,
+            style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+          ),
         const SizedBox(height: BsSpacing.xl),
         BsPillButton(
           label: primaryLabel,
