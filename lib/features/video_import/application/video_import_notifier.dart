@@ -21,6 +21,8 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
   static const String runningRecordPreferenceKey = 'runningVideoImport';
   // 취소 안내를 보여 주는 시간
   static const Duration cancelledNoticeDuration = Duration(seconds: 3);
+  // 끝까지 넣은 뒤 12/12 가득을 보여 주는 시간 (분석 줄로 바뀌기 전)
+  static const Duration completedHoldDuration = Duration(milliseconds: 900);
 
   Timer? _noticeTimer;
   bool _isCancelRequested = false;
@@ -77,11 +79,16 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
     }
   }
 
-  /// 끝까지 넣음: 안내 없이 처음 상태 (분석 줄이 이어받음)
+  /// 끝까지 넣음: 전체/전체를 가득 채워 잠깐 보인 뒤 처음 상태 (분석 줄이 이어받음)
   Future<void> finish() async {
     _isCancelRequested = false;
-    state = const VideoImportState();
     await _clearRecord();
+    if (state.phase != VideoImportPhase.importing) {
+      state = const VideoImportState();
+      return;
+    }
+    state = state.copyWith(phase: VideoImportPhase.completed);
+    _scheduleReturnToIdle(VideoImportPhase.completed, completedHoldDuration);
   }
 
   /// 취소로 멈춤: "n개 가져왔어요"를 잠깐 보이고 처음 상태로
@@ -89,11 +96,14 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
     _isCancelRequested = false;
     state = state.copyWith(phase: VideoImportPhase.cancelled);
     await _clearRecord();
+    _scheduleReturnToIdle(VideoImportPhase.cancelled, cancelledNoticeDuration);
+  }
+
+  /// 일정 시간 뒤 그 단계가 아직이면 처음 상태로 (그 사이 새 가져오기가 시작됐으면 그대로)
+  void _scheduleReturnToIdle(VideoImportPhase phase, Duration delay) {
     _noticeTimer?.cancel();
-    _noticeTimer = Timer(cancelledNoticeDuration, () {
-      if (state.phase == VideoImportPhase.cancelled) {
-        state = const VideoImportState();
-      }
+    _noticeTimer = Timer(delay, () {
+      if (state.phase == phase) state = const VideoImportState();
     });
   }
 

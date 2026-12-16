@@ -53,7 +53,7 @@ class BsLinearProgress extends StatelessWidget {
   }
 }
 
-/// 값을 모를 때의 바탕 줄: 밝기만 천천히 오르내림
+/// 값을 모를 때의 바탕 줄: 채움 없이 옅은 빛이 줄을 따라 천천히 지나감 (동작 줄이기면 막대를 그리지 않음)
 class _WaitingTrack extends StatefulWidget {
   const _WaitingTrack();
 
@@ -63,18 +63,23 @@ class _WaitingTrack extends StatefulWidget {
 
 class _WaitingTrackState extends State<_WaitingTrack>
     with SingleTickerProviderStateMixin {
+  // 빛이 줄 한 번 지나가는 시간
+  static const Duration _sweepPeriod = Duration(milliseconds: 1800);
+  // 빛 폭 (줄 폭 대비)
+  static const double _lightWidthFraction = 0.35;
+
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: BsMotion.breathingPeriod,
+    duration: _sweepPeriod,
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (BsMotion.isReduced(context)) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat(reverse: true);
+      _controller.repeat();
     }
   }
 
@@ -86,19 +91,39 @@ class _WaitingTrackState extends State<_WaitingTrack>
 
   @override
   Widget build(BuildContext context) {
+    if (BsMotion.isReduced(context)) {
+      return const SizedBox(height: BsSizes.progressBarThickness);
+    }
     return SizedBox(
       height: BsSizes.progressBarThickness,
-      child: AnimatedBuilder(
-        animation: CurvedAnimation(
-          parent: _controller,
-          curve: Curves.easeInOut,
-        ),
-        builder: (BuildContext context, Widget? track) =>
-            Opacity(opacity: 0.45 + 0.55 * _controller.value, child: track),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            color: BsColors.trackInactive,
-            borderRadius: BorderRadius.all(Radius.circular(BsRadius.pill)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(BsRadius.pill),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(color: BsColors.trackInactive),
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (BuildContext context, Widget? _) {
+              // 빛 중심이 줄 밖 왼쪽에서 밖 오른쪽까지 지나감 (끝에서 부드럽게 들어오고 나감)
+              final double position =
+                  -_lightWidthFraction +
+                  Curves.easeInOut.transform(_controller.value) *
+                      (1 + 2 * _lightWidthFraction);
+              return FractionallySizedBox(
+                alignment: Alignment(position * 2 - 1, 0),
+                widthFactor: _lightWidthFraction,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: <Color>[
+                        BsColors.transparent,
+                        BsColors.trackActive,
+                        BsColors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),

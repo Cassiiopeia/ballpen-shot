@@ -15,6 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
@@ -42,9 +43,16 @@ class AnalysisQueueBar extends ConsumerWidget {
               padding: const EdgeInsets.only(
                 bottom: BsSpacing.floatingStackGap,
               ),
-              child: isImportShown
-                  ? _buildImportBar(ref, importState)
-                  : _buildBar(summary),
+              // 가져오기 줄 <-> 분석 줄은 서로 흐려지며 바뀜 (순간 사라지지 않게)
+              child: AnimatedSwitcher(
+                duration: BsMotion.resolve(context, BsMotion.normal),
+                child: KeyedSubtree(
+                  key: ValueKey<bool>(isImportShown),
+                  child: isImportShown
+                      ? _buildImportBar(ref, importState)
+                      : _buildBar(summary),
+                ),
+              ),
             )
           : const SizedBox(width: double.infinity),
     );
@@ -53,7 +61,8 @@ class AnalysisQueueBar extends ConsumerWidget {
   /// 가져오는 줄: 개수를 알면 끝낸 수 / 전체 + 진행 막대, 모르면 잔잔한 대기 막대, 취소는 줄 안 칩
   Widget _buildImportBar(WidgetRef ref, VideoImportState importState) {
     final String title = switch (importState.phase) {
-      VideoImportPhase.importing => VideoImportLabels.formatImporting(
+      VideoImportPhase.importing ||
+      VideoImportPhase.completed => VideoImportLabels.formatImporting(
         importState.importedCount,
         importState.totalCount,
       ),
@@ -68,9 +77,12 @@ class AnalysisQueueBar extends ConsumerWidget {
       detail: '',
       progress: importState.progressFraction,
       isProgressWaiting: importState.isCountUnknown,
+      hasProgressBar: importState.hasProgressBar,
       trailing: importState.isRunning
           ? BsPillButton(
               label: BsLabels.cancel,
+              // 알약 바탕(보조 버튼 색)과 같은 색이면 묻혀서 흰 칩
+              isPrimary: true,
               isCompact: true,
               isDense: true,
               onPressed: () =>
@@ -108,6 +120,7 @@ class AnalysisQueueBar extends ConsumerWidget {
     required String detail,
     required double? progress,
     bool isProgressWaiting = false,
+    bool hasProgressBar = true,
     bool isDanger = false,
     VoidCallback? onPressed,
     Widget? trailing,
