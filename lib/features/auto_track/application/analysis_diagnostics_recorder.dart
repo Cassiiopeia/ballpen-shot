@@ -63,6 +63,8 @@ class AnalysisDiagnosticsRecorder {
     _addMetaLine('foot region : windows=$windowCount vanished=$ballCount');
   }
 
+  void recordZeroShot(String zeroShotLine) => _addMetaLine(zeroShotLine);
+
   void recordCoarse({
     required int frameCount,
     required int restBallCount,

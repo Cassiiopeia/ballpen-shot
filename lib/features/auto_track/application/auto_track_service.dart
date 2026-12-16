@@ -136,6 +136,12 @@ class AutoTrackService {
         diagnostics: diagnostics,
         pickedImpactTime: pickedImpactTime,
       );
+      if (autoTrackResult.confirmedShots.isEmpty &&
+          autoTrackResult.possibleShots.isEmpty) {
+        final String zeroShotLine = run.zeroShotTrace.describe();
+        AppLogger.info(autoTrackAnalyzeLogTag, zeroShotLine);
+        diagnostics.recordZeroShot(zeroShotLine);
+      }
       diagnostics.finishSuccess(autoTrackResult);
       return autoTrackResult;
     } on AutoTrackCancelledException {

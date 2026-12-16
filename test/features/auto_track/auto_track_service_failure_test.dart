@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -79,6 +80,11 @@ void main() {
           run: AutoTrackRun(),
         );
         expect(result.confirmedShots, isEmpty);
+        // 타구 0개: 단계별 값 한 줄이 분석 요약에 남음 (#380)
+        expect(
+          DiagnosticSummaryLog.recentSummaries(maximumCount: 1).single,
+          contains('zero shot : sound=- restPeak=- footAreas='),
+        );
       },
       '취소하면 다음 읽기에서 중단': () async {
         final SyntheticSwingSource source = SyntheticSwingSource(scene);
