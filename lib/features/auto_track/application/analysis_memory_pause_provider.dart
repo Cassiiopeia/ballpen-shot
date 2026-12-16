@@ -1,5 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// 분석이 메모리를 기다리며 잠시 멈춰 있는지 (스스로 false로 돌아옴)
-/// 임시 자리표시 (#482): 실제 멈춤 판정은 #471이 이 제공자를 덮어 채움
-final isAnalysisPausedForMemoryProvider = Provider<bool>((Ref ref) => false);
+import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
+
+/// 메모리 바닥에서 분석이 멈춰 있는지 (#471): 이어 갈 수 있으면 스스로 false 로 돌아옴, 화면이 읽기만 함
+final isAnalysisPausedForMemoryProvider = Provider<bool>((Ref ref) {
+  final ValueNotifier<bool> source =
+      MemoryBudgetController.shared.isPausedForMemory;
+  void onChanged() => ref.invalidateSelf();
+  source.addListener(onChanged);
+  ref.onDispose(() => source.removeListener(onChanged));
+  return source.value;
+});

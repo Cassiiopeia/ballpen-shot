@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/data/platform_memory_budget_reader.dart';
 import 'package:ballpen_shot/features/auto_track/domain/device_memory_budget.dart';
@@ -62,7 +65,14 @@ class MemoryBudgetController {
   );
 
   // 분석 중 예산 다시 읽는 간격
-  static const Duration defaultRefreshInterval = Duration(seconds: 5);
+  static const Duration defaultRefreshInterval = Duration(seconds: 2);
+  // 등급을 올리기 전 조건이 이어져야 하는 시간, 바닥에서 이어 가기 전 여유가 이어져야 하는 시간
+  static const Duration tierRaiseStableDuration = Duration(seconds: 10);
+  static const Duration resumeStableDuration = Duration(seconds: 5);
+  // 바닥에서 경고를 받은 뒤 이 시간 안에는 이어 가지 않음
+  static const Duration hardWarningQuietDuration = Duration(seconds: 10);
+  // 멈춤 최대 시간: 넘으면 이어 감 (실패로 끝내지 않음)
+  static const Duration maximumPauseDuration = Duration(minutes: 10);
   // 분석 시작 직전 이 시간 안에 경고가 있었으면 선택 등급에서 한 단계 낮춤
   static const Duration recentWarningWindow = Duration(seconds: 60);
   static const String _logTag = 'memory budget';
@@ -73,11 +83,20 @@ class MemoryBudgetController {
   MemoryBudgetTier _currentTier = MemoryBudgetTierTable.unknownBudgetTier;
   int _activeAnalysisCount = 0;
   Timer? _refreshTimer;
+  // 멈춤 한도까지 메모리가 안 돌아와 분석을 끝내기로 함 (분석이 끝날 때까지 읽기를 거절)
+  bool _isStoppedForMemory = false;
   DateTime? _lastWarningAt;
   MemoryBudgetAnalysisRecord? _analysisRecord;
   bool _isListeningWarnings = false;
   // 직전 실행이 분석 중 꺼졌는지 (이 실행의 분석은 한 단계 낮춰 시작, #496)
   bool _hasInterruptedPreviousRun = false;
+  // 바닥 멈춤 (#471): 멈춘 동안 true, 읽기는 waitWhilePausedForMemory 에서 기다림
+  final ValueNotifier<bool> isPausedForMemory = ValueNotifier<bool>(false);
+  Completer<void>? _resumeSignal;
+  DateTime? _pausedAt;
+  DateTime? _roomSince;
+  DateTime? _raiseEligibleSince;
+  DateTime? _hardWarningAt;
 
   /// 기록이 바뀔 때 (현장 피드백 기록기가 연결, 테스트 빌드 전용)
   void Function(Map<String, Object?> recordJson)? onRecordChanged;
@@ -105,6 +124,7 @@ class MemoryBudgetController {
   Future<void> beginAnalysis({bool isLowMemoryRetry = false}) async {
     _activeAnalysisCount++;
     if (_activeAnalysisCount > 1) return;
+    _isStoppedForMemory = false;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
     final int? budgetMegabytes = budget?.budgetMegabytes;
     final MemoryBudgetTier selectedTier = MemoryBudgetTierTable.selectTier(
@@ -156,20 +176,140 @@ class MemoryBudgetController {
     if (_activeAnalysisCount > 0) return;
     _refreshTimer?.cancel();
     _refreshTimer = null;
+    _raiseEligibleSince = null;
+    _leaveMemoryPause('analysisEnded', null);
   }
 
-  /// 분석 중 예산 재확인: 더 낮은 등급이 맞으면 내림 (올리지 않음: 경고 뒤 다시 늘어나는 것 방지)
+  /// 분석 중 예산 재확인: 더 낮은 등급이 맞으면 바로 내림, 올리는 건 한 단계씩 조건이 이어질 때만, 바닥이면 멈춤·이어 가기
   Future<void> refreshDuringAnalysis() async {
     if (_activeAnalysisCount == 0) return;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
     final int? budgetMegabytes = budget?.budgetMegabytes;
-    if (budgetMegabytes == null) return;
+    if (budgetMegabytes == null || _activeAnalysisCount == 0) return;
+    _updateMemoryPause(budgetMegabytes);
     final MemoryBudgetTier refreshedTier = MemoryBudgetTierTable.selectTier(
       budgetMegabytes,
     );
-    if (refreshedTier.index >= _currentTier.index) return;
-    _changeTier(refreshedTier, 'periodicRefresh', budgetMegabytes);
+    if (refreshedTier.index < _currentTier.index) {
+      _raiseEligibleSince = null;
+      _changeTier(refreshedTier, 'periodicRefresh', budgetMegabytes);
+      return;
+    }
+    _raiseTierIfRoomStays(budgetMegabytes);
   }
+
+  /// 한 단계 위 경계 + 여유를 넘는 상태가 일정 시간 이어지면 한 단계 올림 (멈춤 중·경고 직후는 올리지 않음)
+  void _raiseTierIfRoomStays(int budgetMegabytes) {
+    final MemoryBudgetTier candidateTier = _currentTier.higherTier;
+    final DateTime now = _readNow();
+    final bool hasRoom =
+        candidateTier != _currentTier &&
+        !isPausedForMemory.value &&
+        !_hasRecentWarning() &&
+        budgetMegabytes >=
+            MemoryBudgetTierTable.minimumBudgetMegabytesOf(candidateTier) *
+                MemoryBudgetTierTable.raiseTierMarginRatio;
+    if (!hasRoom) {
+      _raiseEligibleSince = null;
+      return;
+    }
+    final DateTime eligibleSince = _raiseEligibleSince ??= now;
+    if (now.difference(eligibleSince) < tierRaiseStableDuration) return;
+    _raiseEligibleSince = null;
+    _changeTier(candidateTier, 'periodicRefreshUp', budgetMegabytes);
+  }
+
+  /// 바닥(가장 낮은 등급)에서 예산 부족·경고면 멈춤, 예산이 돌아와 일정 시간 이어지면 이어 감, 너무 오래면 이어 감
+  void _updateMemoryPause(int budgetMegabytes) {
+    if (_isStoppedForMemory) return;
+    final DateTime now = _readNow();
+    if (!isPausedForMemory.value) {
+      if (_currentTier == MemoryBudgetTier.low &&
+          (budgetMegabytes < MemoryBudgetTierTable.pauseBelowBudgetMegabytes ||
+              _hasHardWarning())) {
+        _enterMemoryPause(budgetMegabytes);
+      }
+      return;
+    }
+    final bool hasRoom =
+        budgetMegabytes >= MemoryBudgetTierTable.resumeAtBudgetMegabytes &&
+        !_hasHardWarning();
+    if (!hasRoom) {
+      _roomSince = null;
+    } else if (now.difference(_roomSince ??= now) >= resumeStableDuration) {
+      _leaveMemoryPause('memoryBack', budgetMegabytes);
+      return;
+    }
+    final DateTime? pausedAt = _pausedAt;
+    if (pausedAt == null || now.difference(pausedAt) < maximumPauseDuration) {
+      return;
+    }
+    if (hasRoom) {
+      _leaveMemoryPause('memoryBack', budgetMegabytes);
+    } else {
+      _stopForMemory(budgetMegabytes);
+    }
+  }
+
+  /// 멈춘 채로 끝내기: 기다리던 읽기에 메모리 부족 예외 전달 (그대로 이어 가면 시스템이 앱을 종료)
+  void _stopForMemory(int budgetMegabytes) {
+    _isStoppedForMemory = true;
+    final Completer<void>? resumeSignal = _resumeSignal;
+    if (resumeSignal != null && !resumeSignal.isCompleted) {
+      // 기다리는 읽기가 없을 때 처리되지 않은 오류가 되지 않게
+      resumeSignal.future.ignore();
+      resumeSignal.completeError(const AutoTrackOutOfMemoryException());
+    }
+    _recordPauseChange('stoppedForMemory', budgetMegabytes);
+  }
+
+  void _enterMemoryPause(int? budgetMegabytes) {
+    if (isPausedForMemory.value) return;
+    _pausedAt = _readNow();
+    _roomSince = null;
+    _resumeSignal = Completer<void>();
+    isPausedForMemory.value = true;
+    _recordPauseChange('pausedForMemory', budgetMegabytes);
+  }
+
+  void _leaveMemoryPause(String reason, int? budgetMegabytes) {
+    if (!isPausedForMemory.value) return;
+    isPausedForMemory.value = false;
+    _pausedAt = null;
+    _roomSince = null;
+    final Completer<void>? resumeSignal = _resumeSignal;
+    _resumeSignal = null;
+    if (resumeSignal != null && !resumeSignal.isCompleted) {
+      resumeSignal.complete();
+    }
+    _recordPauseChange('resumed:$reason', budgetMegabytes);
+  }
+
+  void _recordPauseChange(String reason, int? budgetMegabytes) {
+    if (_activeAnalysisCount > 0) {
+      _analysisRecord?.addTierChange(
+        from: _currentTier,
+        to: _currentTier,
+        reason: reason,
+        budgetMegabytes: budgetMegabytes,
+      );
+    }
+    AppLogger.info(
+      _logTag,
+      '$reason : tier=${_currentTier.name} budget=${budgetMegabytes ?? 'unknown'}MB',
+    );
+    _notifyRecordChanged();
+  }
+
+  bool _hasHardWarning() {
+    final DateTime? hardWarningAt = _hardWarningAt;
+    return hardWarningAt != null &&
+        _readNow().difference(hardWarningAt) <= hardWarningQuietDuration;
+  }
+
+  /// 멈춤 중이면 이어 갈 때까지 기다림 (읽기 시작 전 호출, 멈춤이 아니면 바로 끝)
+  Future<void> waitWhilePausedForMemory() =>
+      _resumeSignal?.future ?? Future<void>.value();
 
   /// 메모리 경고: 즉시 한 단계 낮춤 (분석 밖이면 다음 분석 시작 등급에 반영)
   void onMemoryWarning(String source) {
@@ -184,6 +324,9 @@ class MemoryBudgetController {
     );
     final MemoryBudgetTier lowered = _currentTier.lowerTier;
     if (lowered == _currentTier) {
+      // 이미 가장 낮은 등급에서 받은 경고: 바닥, 분석 중이면 바로 멈춤
+      _hardWarningAt = _readNow();
+      if (_activeAnalysisCount > 0) _enterMemoryPause(null);
       _notifyRecordChanged();
       return;
     }

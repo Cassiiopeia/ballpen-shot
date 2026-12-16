@@ -379,7 +379,9 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     } catch (error) {
       if (run.isCancelled) {
         // 취소·멈춤으로 끝난 실행은 결과를 남기지 않음
-      } else if (ref.read(isAppInForegroundProvider)()) {
+      } else if (error is AutoTrackOutOfMemoryException ||
+          ref.read(isAppInForegroundProvider)()) {
+        // 메모리 부족 멈춤은 백그라운드여도 실패로 남김 (스스로 다시 시작하면 되풀이)
         _markJobFailed(job, error);
       } else {
         _pauseAfterBackgroundFailure(job, error);

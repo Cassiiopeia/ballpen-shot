@@ -86,6 +86,7 @@ abstract final class AutoTrackStatusLabels {
     FailureReason.invalidData => '영상 형식을 읽지 못했어요',
     FailureReason.platformCall => '영상을 열지 못했어요',
     FailureReason.incompleteOperation => '분석을 끝내지 못했어요',
+    FailureReason.lowMemory => '메모리가 부족해 멈췄어요',
     FailureReason.invalidState ||
     FailureReason.unknown ||
     null => '영상을 분석하지 못했어요',

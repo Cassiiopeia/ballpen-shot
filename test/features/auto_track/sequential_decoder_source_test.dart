@@ -82,49 +82,67 @@ void main() {
     },
     '큰 영역을 여러 장 읽어도 채널 응답 하나는 16MiB 이하로 나눠 받고, 순서·값은 같으며 동시 읽기가 섞이지 않음 (#375)':
         () async {
-          final List<({int left, List<int> frames, int replyBytes})> calls =
-              installSizedNative();
-          final SequentialFramePixelStore store = SequentialFramePixelStore(
-            const NativeSequentialFrameReader('/videos/swing.mp4'),
-          );
-          // 현장 종료 때 영역 크기: 906x1080 RGB (장당 약 2.8MiB)
-          SequentialFrameRequest requestAt(int left) => (
-            cacheKey: 'rgb:$left',
-            outputWidth: 1920,
-            outputHeight: 1080,
-            pixelFormat: NativeFramePixelFormat.rgb,
-            cropRegion: PixelRegion(
-              left: left,
-              top: 0,
-              width: 906,
-              height: 1080,
-            ),
-            batchFrames: 12,
-            storedBytes: 16 * 1024 * 1024,
-            maximumDecoderSessionCount: 2,
-          );
-          final List<int> firstFrames = List<int>.generate(13, (int i) => i);
-          final List<int> secondFrames = List<int>.generate(
-            7,
-            (int i) => 30 + i,
-          );
-          final results = await Future.wait(
-            <Future<({SequentialFrameShape shape, List<Uint8List> pixels})>>[
-              store.read(requestAt(0), firstFrames, syntheticVideoInfo),
-              store.read(requestAt(2), secondFrames, syntheticVideoInfo),
-            ],
-          );
-          expect(
-            calls.map((call) => call.replyBytes),
-            everyElement(lessThanOrEqualTo(16 * 1024 * 1024)),
-          );
-          expect(results[0].pixels.map((Uint8List p) => p.first), firstFrames);
-          expect(results[1].pixels.map((Uint8List p) => p.first), secondFrames);
-          // 앞 읽기의 나눈 호출이 모두 끝난 뒤 다음 읽기 (디코더가 왕복 이동하지 않게)
-          expect(calls.expand((call) => call.frames), <int>[
-            ...firstFrames,
-            ...secondFrames,
-          ]);
+          // 현장 종료 때 영역 906x1080(1080p), 4K 원본 영역 1800x2160 (RGB 장당 약 11.1MiB, 응답당 1장)
+          for (final (
+                int outputWidth,
+                int outputHeight,
+                int regionWidth,
+                int regionHeight,
+              )
+              shape
+              in <(int, int, int, int)>[
+                (1920, 1080, 906, 1080),
+                (3840, 2160, 1800, 2160),
+              ]) {
+            final List<({int left, List<int> frames, int replyBytes})> calls =
+                installSizedNative();
+            final SequentialFramePixelStore store = SequentialFramePixelStore(
+              const NativeSequentialFrameReader('/videos/swing.mp4'),
+            );
+            SequentialFrameRequest requestAt(int left) => (
+              cacheKey: 'rgb:$left',
+              outputWidth: shape.$1,
+              outputHeight: shape.$2,
+              pixelFormat: NativeFramePixelFormat.rgb,
+              cropRegion: PixelRegion(
+                left: left,
+                top: 0,
+                width: shape.$3,
+                height: shape.$4,
+              ),
+              batchFrames: 12,
+              storedBytes: 16 * 1024 * 1024,
+              maximumDecoderSessionCount: 2,
+            );
+            final List<int> firstFrames = List<int>.generate(13, (int i) => i);
+            final List<int> secondFrames = List<int>.generate(
+              7,
+              (int i) => 30 + i,
+            );
+            final results = await Future.wait(
+              <Future<({SequentialFrameShape shape, List<Uint8List> pixels})>>[
+                store.read(requestAt(0), firstFrames, syntheticVideoInfo),
+                store.read(requestAt(2), secondFrames, syntheticVideoInfo),
+              ],
+            );
+            expect(
+              calls.map((call) => call.replyBytes),
+              everyElement(lessThanOrEqualTo(16 * 1024 * 1024)),
+            );
+            expect(
+              results[0].pixels.map((Uint8List p) => p.first),
+              firstFrames,
+            );
+            expect(
+              results[1].pixels.map((Uint8List p) => p.first),
+              secondFrames,
+            );
+            // 앞 읽기의 나눈 호출이 모두 끝난 뒤 다음 읽기 (디코더가 왕복 이동하지 않게)
+            expect(calls.expand((call) => call.frames), <int>[
+              ...firstFrames,
+              ...secondFrames,
+            ]);
+          }
         },
     '영역이 화면 밖이면 자르지 않은 전체를 받아 썸네일 경로 자르기와 같은 결과(밖은 같은 범위 오류)': () async {
       installFakeSequentialNative();
