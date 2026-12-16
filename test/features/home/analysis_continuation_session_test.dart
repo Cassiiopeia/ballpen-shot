@@ -98,6 +98,20 @@ void main() {
         ),
         '잠시 멈춤 1/2',
       );
+      expect(
+        AnalysisContinuationTexts.toCompletionTitle(
+          const AnalysisContinuationProgress(
+            currentNumber: 1,
+            totalCount: 1,
+            percent: 100,
+            finishedCount: 0,
+            failedCount: 1,
+            hasActiveJob: false,
+            memoryStoppedCount: 1,
+          ),
+        ),
+        '메모리가 부족해 멈췄어요',
+      );
 
       harness.service.complete(0, createTestResult());
       await settleBackgroundWork();
