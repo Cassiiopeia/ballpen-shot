@@ -55,6 +55,16 @@ class ShotContent {
       overlay == other.overlay &&
       trim == other.trim;
 
+  /// 저장 대상 비교에서 자동 예측 꼬리는 제외 (열 때마다 다시 붙으므로 사용자 편집이 아님, #385)
+  bool hasSameUserEditAs(ShotContent other) =>
+      _withoutAutoTails().hasSameEditAs(other._withoutAutoTails());
+
+  ShotContent _withoutAutoTails() => copyWith(
+    flights: <BallFlight>[
+      for (final BallFlight flight in flights) flight.withoutAutoTail(),
+    ],
+  );
+
   /// 타구 목록에서 before와 같은 타구를 after로 바꾼 목록 (없으면 같은 내용)
   static List<BallFlight> replaceFlight(
     List<BallFlight> flights,

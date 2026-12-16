@@ -472,6 +472,59 @@ void main() {
         await tester.pumpAndSettle();
         expect(readEditorState(tester).selectedFlightIndex, 0);
       },
+      '확대해 꼭짓점이 타구 줄 밑으로 들어가도 그 점 탭이 점을 선택(#417)': () async {
+        await tester.pumpWidget(const SizedBox());
+        await pumpEditorLayout(
+          tester,
+          overrides: [
+            appPreferenceStoreProvider.overrideWithValue(
+              MemoryAppPreferenceStore(),
+            ),
+          ],
+        );
+        readEditorContainer(tester).read(editorProvider.notifier)
+          ..closeOptionSheet()
+          ..addFlights(<BallFlight>[
+            BallFlight(
+              impactTime: Duration.zero,
+              points: const <TrajectoryPoint>[
+                TrajectoryPoint(
+                  time: Duration.zero,
+                  position: Offset(0.5, 0.1),
+                ),
+                TrajectoryPoint(
+                  time: Duration(seconds: 1),
+                  position: Offset(0.8, 0.5),
+                ),
+              ],
+            ),
+          ]);
+        await tester.pumpAndSettle();
+        final Size viewportSize = tester.getSize(
+          find.byType(EditorCanvasGestureLayer),
+        );
+        // 2배 > 꼭짓점(0.5, 0.1)이 뷰포트 위쪽 가운데 (영상 위 줄 자리)
+        const double apexFromTop = 24;
+        tester
+            .widget<EditorVideoCanvas>(find.byType(EditorVideoCanvas))
+            .canvasZoom
+            .value = CanvasZoom(
+          scale: 2,
+          translation: Offset(
+            -viewportSize.width / 2,
+            apexFromTop - 2 * 0.1 * viewportSize.height,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final Rect viewportRect = tester.getRect(
+          find.byType(EditorCanvasGestureLayer),
+        );
+        await tester.tapAt(
+          viewportRect.topLeft + Offset(viewportSize.width / 2, apexFromTop),
+        );
+        await tester.pumpAndSettle();
+        expect(readEditorState(tester).selectedPointIndex, 0);
+      },
       '점 1개 안내: 점이 1개가 되면 점 위에 3초, 2개가 되면 바로 사라짐': () async {
         // 이전 행의 화면·상태를 버림
         await tester.pumpWidget(const SizedBox());
