@@ -105,8 +105,30 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       'ortIntraOpThreads=${HeatmapSessionOptions.intraOpThreadsOf(activeAccelerator) ?? 'default'} spinning=off processors=${Platform.numberOfProcessors}'
       ' accelerator=${activeAccelerator.label}';
 
+  // 진행 중 추론 수 (0 일 때만 세션을 닫음)
+  int _runningPredictionCount = 0;
+
+  @override
+  Future<void> releaseIdleSessions() async {
+    if (_runningPredictionCount == 0) await _closeHeatmapSessions();
+  }
+
   @override
   Future<Float32List> predictHeatmap(
+    BallHeatmapModelKind kind,
+    Float32List frames, {
+    required int height,
+    required int width,
+  }) async {
+    _runningPredictionCount++;
+    try {
+      return await _predictHeatmap(kind, frames, height: height, width: width);
+    } finally {
+      _runningPredictionCount--;
+    }
+  }
+
+  Future<Float32List> _predictHeatmap(
     BallHeatmapModelKind kind,
     Float32List frames, {
     required int height,

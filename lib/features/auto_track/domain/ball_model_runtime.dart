@@ -25,4 +25,7 @@ abstract class BallModelRuntime {
 
   /// 분석 1건 동안 히트맵 모델 자원 유지 > 끝나면 쓰는 분석이 없을 때 반환 (#205, 큐 연속 분석에 메모리가 쌓이지 않게)
   Future<T> useHeatmapSessions<T>(Future<T> Function() analysis);
+
+  /// 추론 중이 아니면 모델 세션 닫기 (다음 추론이 다시 만듦)
+  Future<void> releaseIdleSessions();
 }
