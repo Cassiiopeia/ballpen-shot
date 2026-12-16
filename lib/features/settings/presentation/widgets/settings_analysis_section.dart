@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/device_optimization_notifier.dart';
 import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_row.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
@@ -68,7 +69,9 @@ class SettingsAnalysisSection extends ConsumerWidget {
                 ],
               ),
             ),
-            const DeviceTuningRow(),
+            // 비교할 가속 장치가 없는 휴대폰은 최적화한 적이 없으므로 줄을 숨김
+            if (ref.watch(hasDeviceOptimizationCandidateProvider))
+              const DeviceTuningRow(),
             BsAnimatedSize(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
