@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
@@ -458,7 +460,17 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _buildAnalysisBar() {
-    return AnalysisQueueBar(onPressed: _onAnalysisBarPressed);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        // 업데이트 뒤 다시 측정하는 동안의 조용한 한 줄
+        const DeviceTuningPill(
+          style: BsSurfaceStyle.floatingBar,
+          padding: EdgeInsets.only(bottom: BsSpacing.md),
+        ),
+        AnalysisQueueBar(onPressed: _onAnalysisBarPressed),
+      ],
+    );
   }
 
   Widget _buildPickVideoAction({required bool isFloating}) {
