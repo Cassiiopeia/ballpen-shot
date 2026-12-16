@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'align_kernels.dart';
 import 'gray_frame.dart';
 import 'plane_transform.dart';
 
@@ -23,8 +24,47 @@ abstract final class FrameWarper {
     final Uint8List pixels = Uint8List(width * height);
     final Uint8List from = source.pixels;
     final Uint8List outside = Uint8List(width * height);
-    // 행렬 값·행마다 같은 곱은 반복 밖에서 한 번 (식과 연산 순서는 그대로: 결과 비트 동일)
     final List<double> m = transform.matrix;
+    final int outsideCount = AlignKernels.isUsable
+        ? AlignKernels.warp(
+            from,
+            source.width,
+            source.height,
+            Float64List.fromList(m),
+            left,
+            top,
+            width,
+            height,
+            pixels,
+            outside,
+          )
+        : _warpInDart(source, m, left, top, width, height, pixels, outside);
+    return (
+      frame: GrayFrame(
+        width: width,
+        height: height,
+        pixels: pixels,
+        timeSeconds: source.timeSeconds,
+      ),
+      outside: outside,
+      outsideRatio: outsideCount / pixels.length,
+    );
+  }
+
+  /// 정사각 평균 축소
+  /// C 코드가 없을 때: 화소마다 좌표 변환 > 이중 선형 (밖 화소 수 반환)
+  static int _warpInDart(
+    GrayFrame source,
+    List<double> m,
+    int left,
+    int top,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List outside,
+  ) {
+    final Uint8List from = source.pixels;
+    // 행렬 값·행마다 같은 곱은 반복 밖에서 한 번 (식과 연산 순서는 그대로: 결과 비트 동일)
     final double m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4];
     final double m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
     final int sourceWidth = source.width;
@@ -56,19 +96,9 @@ abstract final class FrameWarper {
                 .round();
       }
     }
-    return (
-      frame: GrayFrame(
-        width: width,
-        height: height,
-        pixels: pixels,
-        timeSeconds: source.timeSeconds,
-      ),
-      outside: outside,
-      outsideRatio: outsideCount / pixels.length,
-    );
+    return outsideCount;
   }
 
-  /// 정사각 평균 축소
   static GrayFrame shrink(GrayFrame source, int factor) {
     final int width = source.width ~/ factor, height = source.height ~/ factor;
     final Uint8List pixels = Uint8List(width * height);

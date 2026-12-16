@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'align_kernels.dart';
 import 'gray_frame.dart';
 import 'subpixel_shift_refiner.dart';
 
@@ -176,6 +177,18 @@ abstract final class PlaneShiftEstimator {
     final int top = shiftY < 0 ? -shiftY : 0;
     final int bottom = shiftY > 0 ? height - shiftY : height;
     final int stride = level == 0 ? finestSampleStride : 1;
+    if (AlignKernels.isUsable) {
+      return _costInC(
+        previous,
+        current,
+        level,
+        (left: left, right: right, top: top, bottom: bottom),
+        shiftX: shiftX,
+        shiftY: shiftY,
+        stride: stride,
+        stopAtOrAbove: stopAtOrAbove,
+      );
+    }
     if (!previous.hasExcludedPixelsByLevel[level] &&
         !current.hasExcludedPixelsByLevel[level]) {
       return _costWithoutExclusions(
@@ -212,6 +225,52 @@ abstract final class PlaneShiftEstimator {
 
   /// 제외 화소 없는 평균 차이: 화소 수 = 겹침 크기 (합·순서는 _cost 와 같아 결과 비트 동일)
   /// 줄마다 지금까지 합 / 전체 화소 수 >= stopAtOrAbove 면 끝까지 더해도 그 이상이라 무한대 반환
+  /// _cost 의 C 계산 (#509): 제외 화소가 없으면 중간에 멈추는 쪽
+  static double _costInC(
+    ShiftPyramid previous,
+    ShiftPyramid current,
+    int level,
+    ({int left, int right, int top, int bottom}) span, {
+    required int shiftX,
+    required int shiftY,
+    required int stride,
+    required double stopAtOrAbove,
+  }) {
+    final Uint8List fromPixels = previous.planes[level].pixels;
+    final Uint8List toPixels = current.planes[level].pixels;
+    final int width = previous.planes[level].width;
+    if (!previous.hasExcludedPixelsByLevel[level] &&
+        !current.hasExcludedPixelsByLevel[level]) {
+      return AlignKernels.cost(
+        fromPixels,
+        toPixels,
+        width,
+        span.left,
+        span.right,
+        span.top,
+        span.bottom,
+        shiftX,
+        shiftY,
+        stride,
+        stopAtOrAbove,
+      );
+    }
+    return AlignKernels.costExcluded(
+      fromPixels,
+      toPixels,
+      previous.masks[level],
+      current.masks[level],
+      width,
+      span.left,
+      span.right,
+      span.top,
+      span.bottom,
+      shiftX,
+      shiftY,
+      stride,
+    );
+  }
+
   static double _costWithoutExclusions(
     Uint8List fromPixels,
     Uint8List toPixels, {
