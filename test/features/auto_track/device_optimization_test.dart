@@ -1,0 +1,140 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
+import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/device_optimization_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/device_optimization_probe.dart';
+import 'package:ballpen_shot/features/auto_track/data/inference_accelerator_run_marker.dart';
+import 'package:ballpen_shot/features/auto_track/domain/device_optimization_decision.dart';
+import 'package:ballpen_shot/features/auto_track/domain/inference_accelerator.dart';
+import '../../support/table_test_runner.dart';
+
+const InferenceAccelerator _cpu = InferenceAccelerator.cpu;
+const InferenceAccelerator _coreMl = InferenceAccelerator.coreMl;
+
+AcceleratorMeasurement _measurement(int microseconds, double probability) => (
+  totalMicroseconds: microseconds,
+  heatmaps: <Float32List>[
+    Float32List.fromList(<double>[probability]),
+  ],
+);
+
+InferenceAccelerator _choose(int microseconds, double probability) =>
+    DeviceOptimizationDecision.choose(
+      cpu: _measurement(1000, 0.5),
+      candidates: <InferenceAccelerator, AcceleratorMeasurement>{
+        _coreMl: _measurement(microseconds, probability),
+      },
+    );
+
+/// CoreML 은 바로, CPU 는 30ms 뒤에 답하는 실행기 (isFailing: CoreML 추론 실패)
+class _FakeProbe implements DeviceOptimizationProbe {
+  _FakeProbe({this.isFailing = false});
+
+  final bool isFailing;
+  InferenceAccelerator? appliedAccelerator;
+
+  @override
+  List<InferenceAccelerator> get candidates => <InferenceAccelerator>[_coreMl];
+  @override
+  int get inputCount => 2;
+  @override
+  bool get isAnalyzing => false;
+
+  @override
+  Future<Float32List> run(InferenceAccelerator accelerator, int input) async {
+    if (accelerator == _cpu) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    } else if (isFailing) {
+      throw StateError('core ml failed');
+    }
+    return Float32List.fromList(<double>[0.5]);
+  }
+
+  @override
+  Future<void> close(InferenceAccelerator accelerator) async {}
+  @override
+  Future<void> apply(InferenceAccelerator accelerator) async =>
+      appliedAccelerator = accelerator;
+}
+
+/// 앱 실행 1회 > 상태 변화 기록과 고른 장치 (저장소는 실행 사이에 유지)
+Future<(List<DeviceOptimizationStatus>, InferenceAccelerator?)> _launch(
+  AppPreferenceStore store,
+  _FakeProbe probe, {
+  AppPreferenceStore? markerStore,
+}) async {
+  final ProviderContainer container = ProviderContainer(
+    overrides: [
+      appPreferenceStoreProvider.overrideWithValue(store),
+      deviceOptimizationProbeProvider.overrideWithValue(probe),
+      deviceOptimizationVersionProvider.overrideWith((Ref ref) => '1|iOS 1'),
+      inferenceRunMarkerProvider.overrideWithValue(
+        InferenceAcceleratorRunMarker(
+          markerStore ?? MemoryAppPreferenceStore(),
+        ),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  final List<DeviceOptimizationStatus> statuses = <DeviceOptimizationStatus>[];
+  container.listen(deviceOptimizationProvider, (_, state) {
+    if (statuses.isEmpty || statuses.last != state.status) {
+      statuses.add(state.status);
+    }
+  });
+  await container.read(deviceOptimizationProvider.notifier).start();
+  return (statuses, probe.appliedAccelerator);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testRows('첫 실행 측정: 판정, 저장 복원, 실패·중단은 CPU', <String, Future<void> Function()>{
+    '15% 이상 빠르고 출력이 같을 때만 가속': () async {
+      expect(_choose(850, 0.505), _coreMl);
+      expect(_choose(860, 0.5), _cpu);
+      expect(_choose(500, 0.52), _cpu);
+      expect(_choose(500, double.nan), _cpu);
+    },
+    '측정은 진행 중을 거쳐 끝, 다음 실행은 바로 끝': () async {
+      final AppPreferenceStore store = MemoryAppPreferenceStore();
+      expect(
+        await _launch(store, _FakeProbe()).then((result) => result.$1),
+        <DeviceOptimizationStatus>[
+          DeviceOptimizationStatus.running,
+          DeviceOptimizationStatus.done,
+        ],
+      );
+      final (statuses, applied) = await _launch(store, _FakeProbe());
+      expect(statuses, <DeviceOptimizationStatus>[
+        DeviceOptimizationStatus.done,
+      ]);
+      expect(applied, _coreMl);
+    },
+    '가속 추론 실패는 CPU 로 끝': () async {
+      final (statuses, applied) = await _launch(
+        MemoryAppPreferenceStore(),
+        _FakeProbe(isFailing: true),
+      );
+      expect(statuses.last, DeviceOptimizationStatus.done);
+      expect(applied, isNull);
+    },
+    '가속 분석 중 꺼진 흔적이 있으면 재지 않고 CPU': () async {
+      final AppPreferenceStore markerStore = MemoryAppPreferenceStore();
+      await InferenceAcceleratorRunMarker(markerStore).markRunning('CoreML');
+      final (statuses, applied) = await _launch(
+        MemoryAppPreferenceStore(),
+        _FakeProbe(),
+        markerStore: markerStore,
+      );
+      expect(statuses, <DeviceOptimizationStatus>[
+        DeviceOptimizationStatus.done,
+      ]);
+      expect(applied, isNull);
+    },
+  });
+}

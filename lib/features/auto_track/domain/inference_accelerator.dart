@@ -18,8 +18,8 @@ enum InferenceAccelerator {
   static List<InferenceAccelerator> availableFor({required bool isIos}) =>
       <InferenceAccelerator>[cpu, xnnpack, if (isIos) coreMl else nnapi];
 
-  /// 테스트 빌드 기본 장치: iOS CoreML(고정 크기 MLProgram), Android XNNPACK
-  /// Android NNAPI 는 고르지 않음: 히트맵 모델이 가변 크기라 ORT NNAPI 가 연산을 CPU 로 돌리고, Android 15 부터 지원 중단
-  static InferenceAccelerator recommendedFor({required bool isIos}) =>
-      isIos ? coreMl : xnnpack;
+  /// 첫 실행 측정에서 CPU 와 비교할 후보 (#488): iOS CoreML, Android 는 실측 이득이 없어 비움
+  /// Android NNAPI 는 후보에서 뺌: 히트맵 모델이 가변 크기라 ORT NNAPI 가 연산을 CPU 로 돌리고, Android 15 부터 지원 중단
+  static List<InferenceAccelerator> measuredCandidates({required bool isIos}) =>
+      isIos ? <InferenceAccelerator>[coreMl] : <InferenceAccelerator>[];
 }
