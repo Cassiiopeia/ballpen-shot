@@ -76,6 +76,8 @@ class MemoryBudgetController {
   DateTime? _lastWarningAt;
   MemoryBudgetAnalysisRecord? _analysisRecord;
   bool _isListeningWarnings = false;
+  // 직전 실행이 분석 중 꺼졌는지 (이 실행의 분석은 한 단계 낮춰 시작, #496)
+  bool _hasInterruptedPreviousRun = false;
 
   /// 기록이 바뀔 때 (현장 피드백 기록기가 연결, 테스트 빌드 전용)
   void Function(Map<String, Object?> recordJson)? onRecordChanged;
@@ -96,6 +98,9 @@ class MemoryBudgetController {
     _reader.listenMemoryWarnings(onMemoryWarning);
   }
 
+  /// 직전 실행이 분석 도중 꺼짐 (앱 시작 때 한 번): 이 실행의 분석은 시작 등급을 한 단계 낮춤
+  void noteInterruptedPreviousRun() => _hasInterruptedPreviousRun = true;
+
   /// 분석 시작: 첫 분석이면 예산 읽어 등급 선택(최근 경고 있으면 한 단계 낮춤, 메모리 부족 재시도면 low) + 주기 재확인 시작
   Future<void> beginAnalysis({bool isLowMemoryRetry = false}) async {
     _activeAnalysisCount++;
@@ -106,9 +111,11 @@ class MemoryBudgetController {
       budgetMegabytes,
     );
     final bool hasRecentWarning = _hasRecentWarning();
+    final bool shouldStartLower =
+        hasRecentWarning || _hasInterruptedPreviousRun;
     final MemoryBudgetTier startTier = isLowMemoryRetry
         ? MemoryBudgetTier.low
-        : hasRecentWarning
+        : shouldStartLower
         ? selectedTier.lowerTier
         : selectedTier;
     final MemoryBudgetTier previousTier = _currentTier;
@@ -122,6 +129,8 @@ class MemoryBudgetController {
                 ? 'lowMemoryRetry'
                 : hasRecentWarning
                 ? 'recentWarning'
+                : _hasInterruptedPreviousRun
+                ? 'previousRunEnded'
                 : 'analysisStart',
             budgetMegabytes: budgetMegabytes,
           );

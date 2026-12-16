@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/failure/interrupted_previous_run_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
@@ -115,6 +116,7 @@ class OrphanedAnalysisResumer {
         .firstOrNull;
     if (interruptedShot == null) return false;
     await _recorder.recordInterrupted(interruptedShotId);
+    _ref.read(interruptedPreviousRunCallbackProvider)?.call();
     AppLogger.warning(
       _logTag,
       'previous run ended during analysis : shot=$interruptedShotId'
@@ -144,7 +146,7 @@ class OrphanedAnalysisResumer {
     int skippedCount = 0;
     for (final Shot shot in _orderInterruptedShotsLast(_findOrphanedShots())) {
       final ShotAnalysis analysis = shot.analysis!;
-      if (_canStartLowMemoryRetry(analysis, previousExit)) {
+      if (_canStartLowMemoryRetry(analysis)) {
         requeuedCount++;
         await _recorder.recordLowMemoryRetryUsed(shot.id);
         AppLogger.warning(
@@ -186,13 +188,10 @@ class OrphanedAnalysisResumer {
     );
   }
 
-  /// 꺼진 횟수 상한 + 직전 종료가 메모리 부족 + 낮은 메모리 마지막 시도를 아직 안 씀 (시도 상한 전)
-  static bool _canStartLowMemoryRetry(
-    ShotAnalysis analysis,
-    PreviousProcessExit previousExit,
-  ) =>
+  /// 꺼진 횟수 상한 + 낮은 메모리 마지막 시도를 아직 안 씀 (시도 상한 전)
+  /// 종료 사유는 묻지 않음: 안드로이드 자바 힙 부족은 크래시로 보고되므로 (#496)
+  static bool _canStartLowMemoryRetry(ShotAnalysis analysis) =>
       analysis.hasRepeatedInterruptions &&
-      previousExit.reason == PreviousProcessExitReason.lowMemory &&
       !analysis.hasUsedLowMemoryRetry &&
       analysis.canRetry;
 
