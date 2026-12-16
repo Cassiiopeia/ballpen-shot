@@ -44,6 +44,11 @@ class PreviousProcessExit {
       reason == PreviousProcessExitReason.packageUpdated ||
       reason == PreviousProcessExitReason.userRequested;
 
+  /// 가속 장치 탓일 수 있는 종료: 크래시·ANR, 사유를 모르면 포함 (iOS, Android 11 미만) (#520)
+  bool get canBeAcceleratorFault =>
+      reason == PreviousProcessExitReason.crash ||
+      reason == PreviousProcessExitReason.unknown;
+
   /// 채널 응답 > 종료 정보 (모양이 다르거나 모르는 이름이면 unknown, 크래시 스택은 그때도 유지)
   static PreviousProcessExit fromChannelMap(Object? channelValue) {
     if (channelValue is! Map) return unknown;
