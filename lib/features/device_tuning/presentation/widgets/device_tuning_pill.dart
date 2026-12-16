@@ -237,10 +237,8 @@ class _SequencedLineState extends State<_SequencedLine> {
       clipBehavior: Clip.none,
       child: AnimatedOpacity(
         duration: isSwapping ? widget.duration ~/ 2 : widget.duration,
-        // 새 글은 폭이 맞춰진 뒤 나타나도록 느리게 시작
-        curve: isSwapping
-            ? Curves.linear
-            : const Interval(0.4, 1, curve: BsMotion.curve),
+        // 이전 글은 선형으로 사라지고, 새 글은 폭이 줄어드는 동안 바로 나타남 (알약이 빈 채로 보이지 않게)
+        curve: isSwapping ? Curves.linear : BsMotion.curve,
         opacity: _opacity,
         child: Text(_shownLine, style: BsTypography.caption),
       ),
