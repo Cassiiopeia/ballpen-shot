@@ -48,11 +48,12 @@ class SharedVideoCopier(private val context: Context) {
         val totalBytes = if (sources.all { it.sizeBytes != null }) sources.sumOf { it.sizeBytes!! } else 0L
         var copiedBytes = 0L
         var lastPercent = -1
-        val videoPaths = mutableListOf<String>()
-        sources.forEachIndexed { position, source ->
-            val directory = File(sharedRoot, "${System.currentTimeMillis()}_$position")
-            val target = File(directory, source.fileName)
-            try {
+        // 사본 폴더 이름의 앞부분 (묶음마다 다름)
+        val batchStartedAt = System.currentTimeMillis()
+        val videoPaths = copyEachSource(
+            sources,
+            copyOne = { position, source ->
+                val target = File(File(sharedRoot, "${batchStartedAt}_$position"), source.fileName)
                 copyFile(source.uri, target) { chunkBytes ->
                     copiedBytes += chunkBytes
                     if (totalBytes <= 0) return@copyFile
@@ -62,14 +63,15 @@ class SharedVideoCopier(private val context: Context) {
                         onProgress(percent)
                     }
                 }
-                videoPaths.add(target.absolutePath)
-            } catch (error: Exception) {
-                // 저장 공간 부족, 클라우드 영상 내려받기 실패 등: 반쯤 쓴 파일 삭제
+                target.absolutePath
+            },
+            // 저장 공간 부족, 클라우드 영상 내려받기 실패, 메모리 부족 등: 반쯤 쓴 파일 삭제
+            onFailure = { position, _, error ->
                 logFailure(error)
-                directory.deleteRecursively()
+                File(sharedRoot, "${batchStartedAt}_$position").deleteRecursively()
                 failedCount++
-            }
-        }
+            },
+        )
         return SharedVideoCopyResult(videoPaths, rejectedCount, failedCount)
     }
 
@@ -127,7 +129,7 @@ class SharedVideoCopier(private val context: Context) {
         sharedRoot.listFiles()?.filter { it.lastModified() < expiredBefore }?.forEach { it.deleteRecursively() }
     }
 
-    private fun logFailure(error: Exception) {
+    private fun logFailure(error: Throwable) {
         Log.w(LOG_TAG, "[shared video] source failed : ${error.javaClass.simpleName}")
     }
 
