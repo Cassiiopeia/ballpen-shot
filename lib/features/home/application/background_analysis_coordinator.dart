@@ -18,6 +18,9 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/video_import/application/free_disk_space_reader.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_runner.dart';
 
 /// 앱이 켜져 있는 동안 유지 (홈 화면이 구독)
 final backgroundAnalysisCoordinatorProvider =
@@ -40,6 +43,8 @@ class BackgroundAnalysisCoordinator {
   final Ref _ref;
   // 샷 기록을 바꾼 뒤 대기열에 넣기 전인 요청 수 (그 사이 보관함 변화로 같은 샷을 두 번 넣지 않게)
   int _requestsInFlightCount = 0;
+  // 영상 가져오기는 한 번에 하나씩 (뒤에 온 요청은 앞이 끝난 뒤)
+  Future<void> _importTail = Future<void>.value();
 
   late final OrphanedAnalysisResumer _orphanedResumer = OrphanedAnalysisResumer(
     _ref,
@@ -87,24 +92,40 @@ class BackgroundAnalysisCoordinator {
     });
   }
 
-  /// 영상 여러 개: 고른 순서대로 샷을 만들어 대기열에 넣기 (샷을 만들 수 없는 영상은 샷 없이 분석)
+  /// 영상 여러 개: 고른 순서대로 하나씩 샷을 만들어 대기열에 넣기 (샷 저장이 실패하면 거기서 멈추고 안내)
+  /// 진행·취소·저장 공간 확인은 VideoImportRunner, 이미 가져오는 중이면 끝난 뒤 이어서 (겹치지 않게)
   Future<void> importVideos(
     List<String> sourceVideoPaths, {
     required Future<double?> Function(String videoFilePath)
     readVideoAspectRatio,
-  }) async {
-    for (final String sourceVideoPath in sourceVideoPaths) {
-      final Shot? shot = isAvailable
-          ? await importVideo(
-              sourceVideoPath: sourceVideoPath,
-              videoAspectRatio:
-                  await readVideoAspectRatio(sourceVideoPath) ??
-                  Shot.defaultVideoAspectRatio,
-            )
-          : null;
-      if (!_ref.mounted) return;
-      if (shot == null) _queue.enqueue(<String>[sourceVideoPath]);
-    }
+  }) {
+    final Future<void> previousImport = _importTail;
+    final Future<void> thisImport = previousImport.then(
+      (_) => VideoImportRunner(
+        notifier: _ref.read(videoImportProvider.notifier),
+        diskSpaceReader: _ref.read(freeDiskSpaceReaderProvider),
+        isActive: () => _ref.mounted,
+        importOne: (String sourceVideoPath) async {
+          // 보관함이 없는 환경(웹)만 샷 없이 분석, 그 밖의 저장 실패는 조용히 넘기지 않음 (#499)
+          if (!isAvailable) {
+            _queue.enqueue(<String>[sourceVideoPath]);
+            return ImportedVideoResult.analyzedOnly;
+          }
+          final Shot? shot = await importVideo(
+            sourceVideoPath: sourceVideoPath,
+            videoAspectRatio:
+                await readVideoAspectRatio(sourceVideoPath) ??
+                Shot.defaultVideoAspectRatio,
+          );
+          return shot == null
+              ? ImportedVideoResult.saveFailed
+              : ImportedVideoResult.savedAsShot;
+        },
+      ).run(sourceVideoPaths),
+    );
+    // 앞 실행이 실패해도 다음 요청은 이어서
+    _importTail = thisImport.catchError((Object _) {});
+    return thisImport;
   }
 
   /// 편집기가 그 샷의 분석을 따라가고 다시 분석·취소할 연결 (쓸 수 없는 환경이면 null)
