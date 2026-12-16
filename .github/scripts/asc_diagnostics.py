@@ -86,8 +86,8 @@ def main() -> int:
         return 1
     out_dir = Path(os.environ.get("OUTPUT_DIR", "asc-diagnostics"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    builds_page = _get(asc_client._url(f"/v1/apps/{app_id}/builds", {
-        "limit": RECENT_BUILD_COUNT, "sort": "-uploadedDate"}), token) or {}
+    builds_page = _get(asc_client._url("/v1/builds", {
+        "filter[app]": app_id, "limit": RECENT_BUILD_COUNT, "sort": "-uploadedDate"}), token) or {}
     rows = [_collect_build(build, token, out_dir) for build in builds_page.get("data") or []]
     result = {"builds": rows, "crash_feedback": _collect_crash_feedback(app_id, token)}
     (out_dir / "summary.json").write_text(json.dumps(result, indent=1))
