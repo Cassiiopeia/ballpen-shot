@@ -125,7 +125,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
   }
 }
 
-/// 시간 한 줄: 남은 시간 신호가 있으면 "약 3분 남음", 없으면 "1분 12초 지남" (1초마다 갱신) + 남은 영상 수
+/// 시간 한 줄: 남은 시간 신호가 있으면 "약 3분 남음", 없으면 "1분 12초 지남" (1초마다 갱신)
 class _AnalysisTimeLine extends StatefulWidget {
   const _AnalysisTimeLine({required this.progress});
 
