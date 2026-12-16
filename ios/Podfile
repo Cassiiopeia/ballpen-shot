@@ -48,10 +48,21 @@ post_install do |installer|
       if target.name == 'flutter_onnxruntime'
         config.build_settings['HEADER_SEARCH_PATHS'] = '$(inherited) "${PODS_XCFRAMEWORKS_BUILD_DIR}/onnxruntime-c/Headers/onnxruntime" "${PODS_XCFRAMEWORKS_BUILD_DIR}/onnxruntime-c/Headers"'
       end
+      # 시뮬레이터는 arm64만 (#475)
+      config.build_settings['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'i386 x86_64'
       minimum = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
       if minimum && Gem::Version.new(minimum) < Gem::Version.new('16.0')
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
       end
     end
+  end
+  # 시뮬레이터 슬라이스의 ORT 라이브러리 이름이 달라 링크 실패 (onnxruntime-ios > onnxruntime-sim, #475)
+  # $(inherited)는 기존 -lonnxruntime-ios를 다시 끌어오므로 뺌
+  Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', 'Pods-Runner', 'Pods-Runner.*.xcconfig')).each do |path|
+    contents = File.read(path)
+    linker_line = contents.lines.find { |line| line.start_with?('OTHER_LDFLAGS =') }
+    next if linker_line.nil? || contents.include?('OTHER_LDFLAGS[sdk=iphonesimulator*]')
+    simulator_line = linker_line.sub('OTHER_LDFLAGS =', 'OTHER_LDFLAGS[sdk=iphonesimulator*] =').gsub('-l"onnxruntime-ios"', '-l"onnxruntime-sim"').sub('$(inherited) ', '')
+    File.write(path, contents.rstrip + "\n" + simulator_line)
   end
 end
