@@ -10,6 +10,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
+import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
+import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_probe.dart';
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_state.dart';
@@ -127,7 +129,7 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
     if (ref.mounted) await start();
   }
 
-  /// 저장값 복원: 분석 중 또는 측정 중 꺼진 흔적이 있으면 CPU 로 확정, 같은 버전의 선택이 있으면 적용
+  /// 저장값 복원: 가속 중 꺼진 흔적이 장치 탓일 수 있으면 세어 CPU (2회 연속이면 확정), 아니면 같은 버전의 선택 적용
   Future<void> _restore() async {
     try {
       final String version = await ref.read(
@@ -140,16 +142,28 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
           await marker.readInterruptedAccelerator() != null ||
           await _store.readString(measuringPreferenceKey) == version;
       if (hasInterruption) {
-        final int interruptionCount = await marker.recordInterruption(version);
+        final PreviousProcessExit exit = await ref.read(
+          previousProcessExitProvider.future,
+        );
         await marker.clear();
         await _store.writeString(measuringPreferenceKey, '');
-        // 처음 끊김: 이번 실행만 CPU, 저장한 선택은 두어 다음 실행에 한 번 더 시도
-        if (interruptionCount < maximumInterruptionCount) {
-          if (ref.mounted) _publish(DeviceOptimizationStatus.done);
+        if (exit.canBeAcceleratorFault) {
+          final int interruptionCount = await marker.recordInterruption(
+            version,
+          );
+          // 처음 끊김: 이번 실행만 CPU, 저장한 선택은 두어 다음 실행에 한 번 더 시도
+          if (interruptionCount < maximumInterruptionCount) {
+            if (ref.mounted) _publish(DeviceOptimizationStatus.done);
+            return;
+          }
+          await _finish(version, InferenceAccelerator.cpu);
           return;
         }
-        await _finish(version, InferenceAccelerator.cpu);
-        return;
+        // 메모리 부족·사용자 종료 등은 장치 탓이 아님: 세지 않고 저장한 선택 그대로
+        AppLogger.info(
+          _logTag,
+          'interruption not counted : reason=${exit.reason.name}',
+        );
       }
       final InferenceAccelerator? stored = await _readChoice(version);
       if (stored == null || !ref.mounted) return;

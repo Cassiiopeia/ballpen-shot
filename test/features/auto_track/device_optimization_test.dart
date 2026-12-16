@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
+import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
+import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_probe.dart';
 import 'package:ballpen_shot/features/auto_track/data/inference_accelerator_run_marker.dart';
@@ -66,11 +68,15 @@ Future<(List<DeviceOptimizationStatus>, InferenceAccelerator?)> _launch(
   AppPreferenceStore store,
   _FakeProbe probe, {
   AppPreferenceStore? markerStore,
+  PreviousProcessExitReason exitReason = PreviousProcessExitReason.unknown,
 }) async {
   final ProviderContainer container = ProviderContainer(
     overrides: [
       appPreferenceStoreProvider.overrideWithValue(store),
       deviceOptimizationProbeProvider.overrideWithValue(probe),
+      previousProcessExitProvider.overrideWith(
+        (Ref ref) => PreviousProcessExit(reason: exitReason),
+      ),
       deviceOptimizationVersionProvider.overrideWith((Ref ref) => '1|iOS 1'),
       inferenceRunMarkerProvider.overrideWithValue(
         InferenceAcceleratorRunMarker(
@@ -92,14 +98,22 @@ Future<(List<DeviceOptimizationStatus>, InferenceAccelerator?)> _launch(
 
 /// 저장된 선택(CoreML)에서 시작해 첫 실행은 끊김 흔적이 있음 > 이어지는 실행마다 적용한 장치
 /// steps: cut 끊김 흔적 남기고 실행, finish 가속 분석이 끝까지 돈 뒤, try 그냥 실행
-Future<List<InferenceAccelerator?>> _appliedAfterRuns(String steps) async {
+Future<List<InferenceAccelerator?>> _appliedAfterRuns(
+  String steps, {
+  PreviousProcessExitReason exitReason = PreviousProcessExitReason.unknown,
+}) async {
   final AppPreferenceStore store = MemoryAppPreferenceStore();
   final AppPreferenceStore markerStore = MemoryAppPreferenceStore();
   final InferenceAcceleratorRunMarker marker = InferenceAcceleratorRunMarker(
     markerStore,
   );
   Future<InferenceAccelerator?> run() async =>
-      (await _launch(store, _FakeProbe(), markerStore: markerStore)).$2;
+      (await _launch(
+        store,
+        _FakeProbe(),
+        markerStore: markerStore,
+        exitReason: exitReason,
+      )).$2;
   await run();
   await marker.markRunning('CoreML');
   final List<InferenceAccelerator?> applied = <InferenceAccelerator?>[
@@ -164,6 +178,21 @@ void main() {
         null,
         _cpu,
       ]);
+    },
+    '종료 사유별: 크래시·알 수 없음만 끊김으로 셈': () async {
+      for (final PreviousProcessExitReason reason
+          in PreviousProcessExitReason.values) {
+        final bool isCounted =
+            reason == PreviousProcessExitReason.crash ||
+            reason == PreviousProcessExitReason.unknown;
+        expect(
+          await _appliedAfterRuns('cut try', exitReason: reason),
+          isCounted
+              ? <InferenceAccelerator?>[null, null, _cpu]
+              : <InferenceAccelerator?>[_coreMl, _coreMl, _coreMl],
+          reason: reason.name,
+        );
+      }
     },
     '사이에 가속 분석이 끝나면 다시 첫 번째로 셈': () async {
       expect(await _appliedAfterRuns('finish cut try'), <InferenceAccelerator?>[
