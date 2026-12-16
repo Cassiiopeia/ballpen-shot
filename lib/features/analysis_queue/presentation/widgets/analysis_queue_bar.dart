@@ -142,13 +142,15 @@ class AnalysisQueueBar extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     _buildTexts(title, detail),
-                    const SizedBox(height: BsSpacing.sm),
-                    // 진행 중: 묶음 전체 진행률(영상이 바뀌어도 앞으로만), 끝남: 가득(실패가 있으면 위험 색)
-                    BsLinearProgress(
-                      progress: progress,
-                      isDanger: isDanger,
-                      isWaiting: isProgressWaiting,
-                    ),
+                    if (hasProgressBar) ...<Widget>[
+                      const SizedBox(height: BsSpacing.sm),
+                      // 진행 중: 묶음 전체 진행률(영상이 바뀌어도 앞으로만), 끝남: 가득(실패가 있으면 위험 색)
+                      BsLinearProgress(
+                        progress: progress,
+                        isDanger: isDanger,
+                        isWaiting: isProgressWaiting,
+                      ),
+                    ],
                   ],
                 ),
               ),
