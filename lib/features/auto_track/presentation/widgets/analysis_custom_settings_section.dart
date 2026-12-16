@@ -55,13 +55,7 @@ class AnalysisCustomSettingsSection extends StatelessWidget {
               onChanged: (RestBallCheckLength length) =>
                   onChanged(settings.copyWith(restBallCheckLength: length)),
             ),
-          ] else
-            const _NoticeLine(AnalysisMethodLabels.modelOnlyItemsNotice),
-          if (settings.matchingPreset == null)
-            const _NoticeLine(
-              AnalysisMethodLabels.newCombinationNotice,
-              icon: Icons.info_outline_rounded,
-            ),
+          ],
         ],
       ),
     );
@@ -113,39 +107,6 @@ class _CustomSettingItem<T> extends StatelessWidget {
           Text(
             description,
             style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 안내 한 줄 (아이콘 선택)
-class _NoticeLine extends StatelessWidget {
-  const _NoticeLine(this.message, {this.icon});
-
-  final String message;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final IconData? icon = this.icon;
-    return Padding(
-      padding: const EdgeInsets.only(top: BsSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          if (icon != null) ...<Widget>[
-            Icon(icon, size: BsSizes.iconSmall, color: BsColors.textSecondary),
-            const SizedBox(width: BsSpacing.xs),
-          ],
-          Expanded(
-            child: Text(
-              message,
-              style: BsTypography.caption.copyWith(
-                color: BsColors.textSecondary,
-              ),
-            ),
           ),
         ],
       ),

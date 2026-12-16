@@ -41,6 +41,13 @@ final class IOSFilePickerHandler: NSObject,
             return
         }
 
+        // 볼핀샷 보정(#472): 복사 중인 선택의 남은 항목 복사 멈춤 (진행 중인 요청은 그대로 결과를 돌려줌)
+        if call.method == "cancelPickCopy" {
+            PickCopyCancellation.request()
+            result(nil)
+            return
+        }
+
         if self.result != nil {
             let isStale = PendingRequest.isStale(
                 wasPresented: pickerWasPresented,

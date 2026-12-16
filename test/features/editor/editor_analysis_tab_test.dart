@@ -102,12 +102,12 @@ void main() {
         );
         notifier.showEditSavedWhileAnalyzing('shot-1');
         LibraryNotice? notice = container.read(libraryNoticeProvider);
-        expect(notice?.message, '편집을 저장했어요. 분석은 계속돼요');
+        expect(notice?.message, '저장했어요');
         expect(notice?.highlightedShotId, 'shot-1');
 
         notifier.showAnalysisFinishedWithPending('shot-2');
         notice = container.read(libraryNoticeProvider);
-        expect(notice?.message, '분석이 끝났어요. 적용 대기 칸을 열어 적용할 수 있어요');
+        expect(notice?.message, '분석이 끝났어요');
         expect(notice?.highlightedShotId, 'shot-2');
 
         await tester.pump(LibraryNoticeNotifier.noticeDuration);
@@ -133,7 +133,7 @@ void main() {
           _createShot(const ShotAnalysis(status: ShotAnalysisStatus.failed)),
         );
         expect(readEditorState(tester).selectedTab, EditorTab.analysis);
-        expect(find.text('지난 분석 · 분석하지 못했어요'), findsOneWidget);
+        expect(find.text('분석하지 못했어요'), findsOneWidget);
 
         await _openSavedShot(tester, _createShot(null, hasFlights: false));
         expect(readEditorState(tester).selectedTab, EditorTab.analysis);
@@ -145,7 +145,7 @@ void main() {
           tester,
         ).read(autoTrackProvider.notifier).prepare('video.mp4');
         await tester.pumpAndSettle();
-        for (final String label in <String>['초고속', '빠름', '정확']) {
+        for (final String label in <String>['가장 빠르게', '빠르게', '가장 정확하게']) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
         expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
@@ -155,7 +155,7 @@ void main() {
         // 방식 4칸이 375x667에서도 스크롤 없이 패널 안에 다 보임
         final Rect panelRect = tester.getRect(find.byType(AnalysisOptionPanel));
         final List<Finder> visibleFinders = <Finder>[
-          find.text('초고속'),
+          find.text('가장 빠르게'),
           find.byIcon(Icons.tune_rounded),
           find.text(AnalysisOptionPanel.analyzeLabel),
         ];
