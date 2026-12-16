@@ -23,6 +23,11 @@ final deviceOptimizationProbeProvider = Provider<DeviceOptimizationProbe>(
   (Ref ref) => OnnxDeviceOptimizationProbe(),
 );
 
+/// 비교할 가속 장치가 있는지 (false 면 화면은 최적화 안내·설정 줄을 보이지 않음)
+final hasDeviceOptimizationCandidateProvider = Provider<bool>(
+  (Ref ref) => ref.watch(deviceOptimizationProbeProvider).candidates.isNotEmpty,
+);
+
 final inferenceRunMarkerProvider = Provider<InferenceAcceleratorRunMarker>(
   (Ref ref) => InferenceAcceleratorRunMarker.inApplicationSupport(),
 );
