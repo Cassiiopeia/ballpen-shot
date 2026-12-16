@@ -48,6 +48,8 @@ abstract final class BsMotion {
   static const double surfacePressedScale = 0.98;
   // 동작 줄이기에서 눌림을 알리는 불투명도
   static const double reducedMotionPressedOpacity = 0.6;
+  // 잠시 멈춘 분석 장면의 밝기 (실패처럼 꺼 보이지 않게 절반보다 조금 밝게)
+  static const double pausedSceneOpacity = 0.55;
   // 화면·대화상자 등장 시작 배율
   static const double enterScale = 0.96;
   // 고른 격자 칸 축소 배율
