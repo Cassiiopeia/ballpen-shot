@@ -102,6 +102,7 @@ abstract final class BallModelStage {
       'modelSound',
       () => _scoreSoundsOrPicked(runtime, audio, soundTimes),
     );
+    run.zeroShotTrace.soundScores = soundScores;
     // 찾는 범위: 영상 전체 > 최고 정확도 모음, 타격음 주변·고른 타격 순간 > 빠르게 모음 (규칙은 실행기 없이 규칙 경로라 여기 오지 않음)
     final bool isBestMode =
         methodSettings.isWholeVideoSearched && !sound.isPickedImpact;

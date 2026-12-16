@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/application/zero_shot_trace.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
@@ -83,6 +84,8 @@ class AutoTrackRun {
   /// 지금 등급 값 (속도·메모리 값만, 판정 결과는 바꾸지 않음)
   MemoryBudgetTierSettings get memoryBudgetSettings =>
       _readMemoryBudgetSettings();
+
+  final ZeroShotTrace zeroShotTrace = ZeroShotTrace();
 
   /// 메모리 예산 연결 (분석 시작 시 서비스가 한 번)
   void useMemoryBudget(MemoryBudgetTierSettings Function() readSettings) =>
