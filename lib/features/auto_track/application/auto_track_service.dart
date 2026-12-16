@@ -75,6 +75,11 @@ class AutoTrackService {
       run.useMemoryPauseGate(
         isPaused: () => budget.isPausedForMemory.value,
         waitUntilResumed: budget.waitWhilePausedForMemory,
+        releaseMemory: () async {
+          // 디코더·프레임 캐시·모델 세션 (실측 약 230MB)
+          await _releaseSourceResources(frameSource, audioSource);
+          await ballModelRuntime?.releaseIdleSessions();
+        },
       );
     }
     try {

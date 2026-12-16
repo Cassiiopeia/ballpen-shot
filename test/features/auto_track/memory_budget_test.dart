@@ -276,10 +276,12 @@ void main() {
             reader,
             readNow: () => now,
           );
+          int releaseCount = 0;
           final AutoTrackRun run = AutoTrackRun()
             ..useMemoryPauseGate(
               isPaused: () => controller.isPausedForMemory.value,
               waitUntilResumed: controller.waitWhilePausedForMemory,
+              releaseMemory: () async => releaseCount++,
             );
           await controller.beginAnalysis();
           expect(controller.currentTier, MemoryBudgetTier.low);
@@ -295,6 +297,8 @@ void main() {
               });
           await Future<void>.delayed(Duration.zero);
           expect(isReadDone, isFalse);
+          // 진행 중이던 읽기가 끝나면 멈춘 동안 자원을 비움
+          expect(releaseCount, 1);
           // 여유가 돌아와도 5초 이어져야 이어 감
           reader.budgetMegabytes = 900;
           await controller.refreshDuringAnalysis();

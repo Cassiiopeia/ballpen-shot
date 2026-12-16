@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -91,6 +92,8 @@ class AutoTrackRun {
   // 메모리 바닥 멈춤 연결 (#471): 멈춤 중인지, 이어 갈 때까지 기다리기 (기본 = 멈춤 없음)
   bool Function() _isMemoryPaused = () => false;
   Future<void> Function() _waitForMemory = () => Future<void>.value();
+  // 멈춤 중 반환 가능한 자원 비우기 (다음 사용 때 다시 만들어짐)
+  Future<void> Function() _releaseMemory = () => Future<void>.value();
 
   // 멈춤 한도를 넘겨 거절된 읽기가 있음 (선택 단계가 예외를 삼켜도 분석은 실패로 끝냄)
   bool _isStoppedForMemory = false;
@@ -100,7 +103,9 @@ class AutoTrackRun {
   void useMemoryPauseGate({
     required bool Function() isPaused,
     required Future<void> Function() waitUntilResumed,
+    Future<void> Function()? releaseMemory,
   }) {
+    if (releaseMemory != null) _releaseMemory = releaseMemory;
     _isMemoryPaused = isPaused;
     _waitForMemory = waitUntilResumed;
   }
@@ -242,6 +247,11 @@ class AutoTrackRun {
   ) async {
     // 기다리는 동안 먼저 끝나는 읽기의 오류가 처리되지 않은 오류로 번지지 않게
     unawaited(pending.then<void>((_) {}, onError: (Object _) {}));
+    // 진행 중 읽기가 끝난 뒤 비움 (먼저 비우면 그 읽기가 디코더를 다시 엶)
+    await Future.any<void>(<Future<void>>[
+      _releaseAfterRead(pending, timeout),
+      _cancelSignal.future,
+    ]);
     try {
       await Future.any<void>(<Future<void>>[
         _waitForMemory(),
@@ -252,6 +262,21 @@ class AutoTrackRun {
       rethrow;
     }
     return guard(pending, timeout);
+  }
+
+  /// 읽기가 끝나길 기다린 뒤 아직 멈춤이면 자원 비우기 (실패해도 멈춤 흐름은 그대로)
+  Future<void> _releaseAfterRead<T>(Future<T> pending, Duration timeout) async {
+    try {
+      await pending.timeout(timeout);
+    } catch (_) {
+      // 읽기 오류는 이어 간 뒤 guard 가 전달
+    }
+    if (!_isMemoryPaused() || isCancelled) return;
+    try {
+      await _releaseMemory();
+    } catch (error) {
+      AppLogger.warning('memory pause', 'release failed', error: error);
+    }
   }
 
   /// 단계 실행 시간 누적 (취소됐으면 시작하지 않음)
