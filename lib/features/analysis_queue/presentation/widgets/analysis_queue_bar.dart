@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_linear_progress.dart';
@@ -27,6 +28,9 @@ class AnalysisQueueBar extends ConsumerWidget {
     final AnalysisQueueSummary summary = ref.watch(
       analysisQueueProvider.select(AnalysisQueueSummary.fromJobs),
     );
+    // 분석이 메모리를 기다리는 동안은 단계 대신 "잠시 멈춤"
+    final bool isPaused =
+        summary.hasActiveJob && ref.watch(isAnalysisPausedForMemoryProvider);
     return BsAnimatedSize(
       alignment: Alignment.bottomCenter,
       child: summary.isVisible
@@ -34,15 +38,18 @@ class AnalysisQueueBar extends ConsumerWidget {
               padding: const EdgeInsets.only(
                 bottom: BsSpacing.floatingStackGap,
               ),
-              child: _buildBar(summary),
+              child: _buildBar(summary, isPaused: isPaused),
             )
           : const SizedBox(width: double.infinity),
     );
   }
 
-  Widget _buildBar(AnalysisQueueSummary summary) {
+  Widget _buildBar(AnalysisQueueSummary summary, {required bool isPaused}) {
     final String title = AnalysisStatusLabels.formatBarTitle(summary);
-    final String detail = AnalysisStatusLabels.formatBarDetail(summary);
+    final String detail = AnalysisStatusLabels.formatBarDetail(
+      summary,
+      isPaused: isPaused,
+    );
     return BsPressable(
       semanticLabel: '$title $detail',
       onPressed: () {

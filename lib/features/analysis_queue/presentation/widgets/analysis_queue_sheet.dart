@@ -99,7 +99,10 @@ class AnalysisQueueSheet extends ConsumerWidget {
           ),
         _buildHeader(ref, summary),
         if (isPaused)
-          _buildNoteLine(AnalysisStatusLabels.pausedForMemoryLine)
+          _buildNoteLines(const <String>[
+            AnalysisStatusLabels.pausedForMemoryLine,
+            AnalysisStatusLabels.pausedResumeLine,
+          ])
         else if (summary.hasActiveJob)
           _buildNoteLine(rowSource.readBackgroundLine())
         else if (summary.failedCount == 0 && !_hasFoundBall(summary))
@@ -120,6 +123,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
                   title: rowSource.readTitle(job),
                   leading: rowSource.buildLeading(job),
                   waitingPosition: summary.waitingPositionOf(job),
+                  isPaused: isPaused,
                   onOpenPressed: () {
                     Navigator.of(context).pop();
                     rowSource.onOpenPressed(job);
@@ -153,9 +157,20 @@ class AnalysisQueueSheet extends ConsumerWidget {
             job.outcome == AnalysisJobOutcome.foundPossibles,
       );
 
+  /// 머리 줄 아래 안내 두 줄 이하 (짧은 문장 하나씩)
+  Widget _buildNoteLines(List<String> lines) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: <Widget>[
+      for (int index = 0; index < lines.length; index++)
+        _buildNoteLine(lines[index], hasBottomGap: index == lines.length - 1),
+    ],
+  );
+
   /// 머리 줄 아래 안내 한 줄: 제목과 같은 왼쪽 선
-  Widget _buildNoteLine(String line) => Padding(
-    padding: const EdgeInsets.only(bottom: BsSpacing.sm),
+  Widget _buildNoteLine(String line, {bool hasBottomGap = true}) => Padding(
+    padding: hasBottomGap
+        ? const EdgeInsets.only(bottom: BsSpacing.sm)
+        : EdgeInsets.zero,
     child: Text(
       line,
       style: BsTypography.label.copyWith(color: BsColors.textSecondary),
