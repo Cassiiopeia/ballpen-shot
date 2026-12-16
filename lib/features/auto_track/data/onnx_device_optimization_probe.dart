@@ -14,8 +14,9 @@ import 'ort_single_output_runner.dart';
 
 /// 비행 모델을 분석 세션과 따로 열어 재는 실행기: 입력은 코드로 만든 잔디·공 무늬 (영상·권한 불필요)
 class OnnxDeviceOptimizationProbe implements DeviceOptimizationProbe {
-  // 잴 입력 한 변: 전체 분석이 비행 모델에 넣는 상자 크기 분포를 따름 (heatmap_inference_planner.dart 64 단위)
-  static const List<int> inputSides = <int>[256, 256, 576];
+  // 잴 입력 한 변: 비행 모델 호출 상자 분포(256x256 21%, 576x576 15%, 나머지 직사각형 448~576) 대표 4건
+  // 12 mini 실측: 이 묶음 CoreML -26%, 영상 전체 -18% (작은 상자만 재면 CoreML 이 느려 보임)
+  static const List<int> inputSides = <int>[256, 256, 448, 576];
 
   final OnnxRuntime _onnxRuntime = OnnxRuntime();
   OrtSession? _session;

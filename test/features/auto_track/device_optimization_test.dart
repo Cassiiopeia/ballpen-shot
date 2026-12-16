@@ -97,7 +97,7 @@ void main() {
     '15% 이상 빠르고 출력이 같을 때만 가속': () async {
       expect(_choose(850, 0.505), _coreMl);
       expect(_choose(860, 0.5), _cpu);
-      expect(_choose(500, 0.52), _cpu);
+      expect(_choose(500, 0.53), _cpu);
       expect(_choose(500, double.nan), _cpu);
     },
     '측정은 진행 중을 거쳐 끝, 다음 실행은 바로 끝': () async {

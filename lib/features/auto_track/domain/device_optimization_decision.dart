@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'heatmap_output_comparison.dart';
 import 'inference_accelerator.dart';
 
 /// 장치 하나의 측정 결과: 준비 뒤 추론 시간 합, 입력별 히트맵
@@ -8,12 +9,10 @@ typedef AcceleratorMeasurement = ({
   List<Float32List> heatmaps,
 });
 
-/// 측정값 > 쓸 장치: 가속 장치가 분명히 빠르고 출력이 CPU 와 같을 때만 가속, 그 외 CPU
+/// 측정값 > 쓸 장치: 가속 장치가 분명히 빠르고 앱이 읽는 출력(봉우리 위치·확률)이 CPU 와 같을 때만 가속, 그 외 CPU
 abstract final class DeviceOptimizationDecision {
   // 분명히 빠름: CPU 시간의 85% 이하 (15% 이상 단축)
   static const double requiredTimeRatio = 0.85;
-  // 같은 출력: 화소 확률 차 0.01 이하 (GPU 와 CPU 의 부동소수점 차 허용)
-  static const double maximumProbabilityDifference = 0.01;
 
   static InferenceAccelerator choose({
     required AcceleratorMeasurement cpu,
@@ -32,21 +31,27 @@ abstract final class DeviceOptimizationDecision {
     return chosen;
   }
 
-  static bool _isSameOutput(
+  /// 입력별 비교 (개수가 다르면 하나도 같지 않음)
+  static List<HeatmapComparison> compareOutputs(
     List<Float32List> expected,
     List<Float32List> actual,
   ) {
-    if (expected.length != actual.length) return false;
-    for (int input = 0; input < expected.length; input++) {
-      if (expected[input].length != actual[input].length) return false;
-      for (int pixel = 0; pixel < expected[input].length; pixel++) {
-        // NaN 은 비교가 거짓이라 같지 않음으로 판정
-        if (!((expected[input][pixel] - actual[input][pixel]).abs() <=
-            maximumProbabilityDifference)) {
-          return false;
-        }
-      }
+    if (expected.length != actual.length) {
+      return <HeatmapComparison>[
+        HeatmapOutputComparison.compare(Float32List(0), Float32List(0)),
+      ];
     }
-    return true;
+    return <HeatmapComparison>[
+      for (int input = 0; input < expected.length; input++)
+        HeatmapOutputComparison.compare(expected[input], actual[input]),
+    ];
   }
+
+  static bool _isSameOutput(
+    List<Float32List> expected,
+    List<Float32List> actual,
+  ) => compareOutputs(
+    expected,
+    actual,
+  ).every((HeatmapComparison comparison) => comparison.isSame);
 }

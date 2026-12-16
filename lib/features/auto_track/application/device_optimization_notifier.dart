@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/auto_track/application/device_optimization
 import 'package:ballpen_shot/features/auto_track/data/inference_accelerator_run_marker.dart';
 import 'package:ballpen_shot/features/auto_track/data/onnx_device_optimization_probe.dart';
 import 'package:ballpen_shot/features/auto_track/domain/device_optimization_decision.dart';
+import 'package:ballpen_shot/features/auto_track/domain/heatmap_output_comparison.dart';
 import 'package:ballpen_shot/features/auto_track/domain/inference_accelerator.dart';
 
 export 'package:ballpen_shot/features/auto_track/application/device_optimization_state.dart';
@@ -190,6 +191,12 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
         _logTag,
         'measured : ${<String>[for (final MapEntry<InferenceAccelerator, AcceleratorMeasurement> entry in _measurements.entries) '${entry.key.label}=${entry.value.totalMicroseconds ~/ 1000}ms'].join(' ')} > ${chosen.label} in ${watch.elapsedMilliseconds}ms',
       );
+      for (final InferenceAccelerator candidate in probe.candidates) {
+        AppLogger.info(
+          _logTag,
+          '${candidate.label} output vs CPU : ${DeviceOptimizationDecision.compareOutputs(_measurements[InferenceAccelerator.cpu]!.heatmaps, _measurements[candidate]!.heatmaps).map((HeatmapComparison comparison) => '${comparison.isSame ? 'same' : 'DIFFERENT'} peaks=${comparison.peakCount} position=${comparison.worstPositionPixels.toStringAsFixed(2)}px confidence=${comparison.worstConfidenceDifference.toStringAsFixed(4)} raw=${comparison.worstRawDifference.toStringAsFixed(4)}').join(' | ')}',
+        );
+      }
       await probe.apply(chosen);
       await _finish(version, chosen);
     } on Object catch (error) {
@@ -247,6 +254,10 @@ class DeviceOptimizationNotifier extends Notifier<DeviceOptimizationState> {
         final Stopwatch inference = Stopwatch()..start();
         heatmaps.add(await probe.run(accelerator, step - _warmUpStepCount));
         totalMicroseconds += inference.elapsedMicroseconds;
+        AppLogger.info(
+          _logTag,
+          '${accelerator.label} input ${step - _warmUpStepCount} : ${inference.elapsedMilliseconds}ms',
+        );
       }
       _measurements[accelerator] = (
         totalMicroseconds: totalMicroseconds,
