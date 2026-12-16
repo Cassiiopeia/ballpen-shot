@@ -23,6 +23,7 @@ class AnalysisJobRow extends StatelessWidget {
     required this.onOpenPressed,
     required this.onRetryPressed,
     required this.onCancelPressed,
+    this.isPaused = false,
   });
 
   final AnalysisJob job;
@@ -34,6 +35,8 @@ class AnalysisJobRow extends StatelessWidget {
   final VoidCallback onOpenPressed;
   final VoidCallback onRetryPressed;
   final VoidCallback onCancelPressed;
+  // 메모리를 기다리며 멈춘 중 (분석 중인 줄이 "잠시 멈춤 · 45%"로 바뀜)
+  final bool isPaused;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +89,11 @@ class AnalysisJobRow extends StatelessWidget {
         ),
         const SizedBox(height: BsSpacing.xxs),
         Text(
-          AnalysisStatusLabels.formatJobStatus(job, waitingPosition),
+          AnalysisStatusLabels.formatJobStatus(
+            job,
+            waitingPosition,
+            isPaused: isPaused,
+          ),
           // 실패 이유는 큰 글자에서도 잘리지 않게 줄바꿈
           maxLines: job.status == AnalysisJobStatus.failed ? 3 : 1,
           overflow: TextOverflow.ellipsis,

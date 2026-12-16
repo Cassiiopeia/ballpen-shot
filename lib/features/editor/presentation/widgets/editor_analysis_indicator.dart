@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -93,6 +94,11 @@ class _EditorAnalysisIndicatorState
   }
 
   Widget _buildIndicator(AutoTrackState state) {
+    // 분석 중인데 메모리를 기다리는 동안만 (대기·실패는 제외)
+    final bool isPaused =
+        state.status == AutoTrackStatus.analyzing &&
+        state.waitingAheadCount == null &&
+        ref.watch(isAnalysisPausedForMemoryProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         BsSpacing.screenEdge,
@@ -108,7 +114,7 @@ class _EditorAnalysisIndicatorState
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              _buildPill(state),
+              _buildPill(state, isPaused: isPaused),
               // 펼치면 단계 줄이 진행을 보여 줘 접힌 상태에서만
               if (state.status == AutoTrackStatus.analyzing && !_isExpanded)
                 _buildProgressBar(state.progress.fraction),
@@ -121,6 +127,7 @@ class _EditorAnalysisIndicatorState
                   ),
                   child: EditorAnalysisDetailPanel(
                     state: state,
+                    isPaused: isPaused,
                     onCancelPressed: _onCancelPressed,
                     onReanalyzePressed: _onReanalyzePressed,
                     onDismissFailurePressed: ref
@@ -160,16 +167,15 @@ class _EditorAnalysisIndicatorState
       BsAnimatedSize(alignment: Alignment.topLeft, child: child);
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 touchTarget)
-  Widget _buildPill(AutoTrackState state) {
+  Widget _buildPill(AutoTrackState state, {required bool isPaused}) {
     final bool isContinuedAfterClose = ref.watch(
       editorSessionProvider.select(
         (EditorSession session) => session.analysisLink != null,
       ),
     );
-    final String label = _toPillLabel(
-      state,
-      isContinuedAfterClose: isContinuedAfterClose,
-    );
+    final String label = isPaused
+        ? AutoTrackStatusLabels.formatPausedProgress(state.progress)
+        : _toPillLabel(state, isContinuedAfterClose: isContinuedAfterClose);
     return BsPressable(
       semanticLabel: label,
       semanticValue: _isExpanded ? '펼침' : '접힘',
@@ -183,7 +189,7 @@ class _EditorAnalysisIndicatorState
           ),
           child: Row(
             children: <Widget>[
-              _buildStatusMark(state),
+              _buildStatusMark(state, isPaused: isPaused),
               const SizedBox(width: BsSpacing.sm),
               Expanded(
                 child: Text(
@@ -214,8 +220,15 @@ class _EditorAnalysisIndicatorState
     );
   }
 
-  /// 상태 표시: 분석 중 = 진행률 고리(돎), 대기 = 시계, 실패 = 경고
-  Widget _buildStatusMark(AutoTrackState state) {
+  /// 상태 표시: 분석 중 = 진행률 고리(돎), 멈춤 = 일시정지, 대기 = 시계, 실패 = 경고
+  Widget _buildStatusMark(AutoTrackState state, {required bool isPaused}) {
+    if (isPaused) {
+      return const Icon(
+        Icons.pause_circle_outline_rounded,
+        size: BsSizes.iconSmall,
+        color: BsColors.textSecondary,
+      );
+    }
     if (state.status == AutoTrackStatus.failed) {
       return const Icon(
         Icons.error_outline_rounded,

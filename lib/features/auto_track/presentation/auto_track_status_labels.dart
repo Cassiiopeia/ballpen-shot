@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/format/duration_label_formatter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
@@ -51,6 +52,13 @@ abstract final class AutoTrackStatusLabels {
   /// 초안 타구가 있는 접힌 알약 (#314): "타구 2개 · 92%"
   static String formatDraftPill(int draftCount, AnalysisProgress progress) =>
       '타구 $draftCount개 · ${formatPercent(progress)}';
+
+  // 분석이 메모리를 기다리며 쉬는 중: 앱은 기다릴 뿐이고 스스로 이어짐 (실패 문구가 아님)
+  static const String pausedForMemoryLine = '메모리가 부족해 잠시 멈췄어요';
+
+  /// 멈춘 분석 한 줄: "잠시 멈춤 · 45%" (단계 이름 대신, 진행률은 그대로)
+  static String formatPausedProgress(AnalysisProgress progress) =>
+      '${AnalysisPauseLabels.title} · ${formatPercent(progress)}';
 
   static String formatPercent(AnalysisProgress progress) =>
       PercentLabelFormatter.format(progress.fraction);

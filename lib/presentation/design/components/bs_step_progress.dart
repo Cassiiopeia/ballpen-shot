@@ -14,10 +14,13 @@ class BsStepProgress extends StatelessWidget {
     super.key,
     required this.stepLabels,
     required this.currentStepIndex,
+    this.isPaused = false,
   });
 
   final List<String> stepLabels;
   final int currentStepIndex;
+  // 진행이 멈춘 동안 빛 조각 고정
+  final bool isPaused;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +40,7 @@ class BsStepProgress extends StatelessWidget {
     return Column(
       children: <Widget>[
         if (stepIndex == currentStepIndex)
-          const _ActiveStepBar()
+          _ActiveStepBar(isPaused: isPaused)
         else
           BsLinearProgress(progress: stepIndex < currentStepIndex ? 1 : 0),
         const SizedBox(height: BsSpacing.xs),
@@ -56,9 +59,11 @@ class BsStepProgress extends StatelessWidget {
   }
 }
 
-/// 지금 단계 칸: 흐린 줄 위로 짧은 빛 조각이 왼쪽 > 오른쪽 반복 (동작 줄이기면 가운데 고정)
+/// 지금 단계 칸: 흐린 줄 위로 짧은 빛 조각이 왼쪽 > 오른쪽 반복 (동작 줄이기·멈춤이면 가운데 고정)
 class _ActiveStepBar extends StatefulWidget {
-  const _ActiveStepBar();
+  const _ActiveStepBar({required this.isPaused});
+
+  final bool isPaused;
 
   // 빛 조각 길이 (칸 폭 비율)
   static const double glintWidthFactor = 0.35;
@@ -77,7 +82,17 @@ class _ActiveStepBarState extends State<_ActiveStepBar>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (BsMotion.isReduced(context)) {
+    _syncMotion();
+  }
+
+  @override
+  void didUpdateWidget(_ActiveStepBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncMotion();
+  }
+
+  void _syncMotion() {
+    if (widget.isPaused || BsMotion.isReduced(context)) {
       _controller
         ..stop()
         ..value = 0.5;

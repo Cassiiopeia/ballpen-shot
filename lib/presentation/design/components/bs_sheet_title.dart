@@ -15,19 +15,23 @@ class BsSheetTitle extends StatelessWidget {
     final Widget? trailing = this.trailing;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: BsSizes.touchTarget),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: BsTypography.headline),
+      // 큰 글자에서도 위 내용과 붙지 않음 (기본 글자에서는 최소 높이 안)
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: BsTypography.headline),
+              ),
             ),
-          ),
-          if (trailing != null) ...<Widget>[
-            const SizedBox(width: BsSpacing.md),
-            trailing,
+            if (trailing != null) ...<Widget>[
+              const SizedBox(width: BsSpacing.md),
+              trailing,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
@@ -48,7 +52,7 @@ Future<void> showAnalysisQueueSheet(
   );
 }
 
-/// 분석 목록: 진행 장면(실패가 있으면 마스코트) > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 앱 밖 분석 안내 한 줄 > 지금 묶음 작업 줄들 (실시간 갱신)
+/// 분석 목록: 진행 장면(실패가 있으면 마스코트) > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 안내 한 줄(메모리 대기 중이면 멈춤 안내, 아니면 앱 밖 분석 안내) > 지금 묶음 작업 줄들 (실시간 갱신)
 /// 편집 열기는 시트를 닫은 뒤 실행, 볼 것이 없어지면 시트를 닫음
 class AnalysisQueueSheet extends ConsumerWidget {
   const AnalysisQueueSheet({super.key, required this.rowSource});
@@ -64,6 +68,9 @@ class AnalysisQueueSheet extends ConsumerWidget {
     final AnalysisQueueSummary summary = ref.watch(
       analysisQueueProvider.select(AnalysisQueueSummary.fromJobs),
     );
+    // 분석이 메모리를 기다리는 동안만 (진행 중인 작업이 있을 때)
+    final bool isPaused =
+        summary.hasActiveJob && ref.watch(isAnalysisPausedForMemoryProvider);
     ref.listen<bool>(
       analysisQueueProvider.select(
         (List<AnalysisJob> jobs) =>
@@ -84,6 +91,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
             isDone: !summary.hasActiveJob,
             hasFoundBall: _hasFoundBall(summary),
             semanticLabel: _sceneSemanticLabel,
+            isPaused: isPaused,
           )
         else
           Flexible(
@@ -93,7 +101,12 @@ class AnalysisQueueSheet extends ConsumerWidget {
             ),
           ),
         _buildHeader(ref, summary),
-        if (summary.hasActiveJob)
+        if (isPaused)
+          _buildNoteLines(const <String>[
+            AutoTrackStatusLabels.pausedForMemoryLine,
+            AnalysisPauseLabels.resumeLine,
+          ])
+        else if (summary.hasActiveJob)
           _buildNoteLine(rowSource.readBackgroundLine())
         else if (summary.failedCount == 0 && !_hasFoundBall(summary))
           _buildNoteLine(AnalysisStatusLabels.nothingFoundLine),
@@ -113,6 +126,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
                   title: rowSource.readTitle(job),
                   leading: rowSource.buildLeading(job),
                   waitingPosition: summary.waitingPositionOf(job),
+                  isPaused: isPaused,
                   onOpenPressed: () {
                     Navigator.of(context).pop();
                     rowSource.onOpenPressed(job);
@@ -146,11 +160,23 @@ class AnalysisQueueSheet extends ConsumerWidget {
             job.outcome == AnalysisJobOutcome.foundPossibles,
       );
 
+  /// 머리 줄 아래 안내 두 줄 이하 (짧은 문장 하나씩)
+  Widget _buildNoteLines(List<String> lines) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: <Widget>[
+      for (int index = 0; index < lines.length; index++)
+        _buildNoteLine(lines[index], hasBottomGap: index == lines.length - 1),
+    ],
+  );
+
   /// 머리 줄 아래 안내 한 줄: 제목과 같은 왼쪽 선
-  Widget _buildNoteLine(String line) => Padding(
-    padding: const EdgeInsets.only(bottom: BsSpacing.sm),
+  Widget _buildNoteLine(String line, {bool hasBottomGap = true}) => Padding(
+    padding: hasBottomGap
+        ? const EdgeInsets.only(bottom: BsSpacing.sm)
+        : EdgeInsets.zero,
     child: Text(
-      line,
+      // 좁은 폭·큰 글자에서 단어 중간에 끊지 않음
+      KoreanLineBreak.keepWordsWhole(line),
       style: BsTypography.label.copyWith(color: BsColors.textSecondary),
     ),
   );
