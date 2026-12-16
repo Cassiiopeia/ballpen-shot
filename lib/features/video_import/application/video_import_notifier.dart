@@ -107,6 +107,16 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
     await _clearRecord();
   }
 
+  /// 저장 실패로 멈춤: 이미 들어온 영상은 그대로, 안내는 다음에 고를 때까지 남김
+  Future<void> finishForSaveFailure() async {
+    _isCancelRequested = false;
+    state = state.copyWith(
+      phase: VideoImportPhase.stoppedForSaveFailure,
+      notImportedCount: state.totalCount - state.importedCount,
+    );
+    await _clearRecord();
+  }
+
   /// 시작할 때 한 번: 지난 실행이 중간에 끊겼고 빠진 영상이 있으면 그 수 안내 (없으면 아무 말 없음)
   Future<void> restoreInterruptedRun() async {
     if (state.phase != VideoImportPhase.idle) return;
@@ -136,6 +146,7 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
   /// 안내를 닫음 (새로 고르기 시작 등)
   void dismissNotice() {
     if (state.phase == VideoImportPhase.stoppedForLowSpace ||
+        state.phase == VideoImportPhase.stoppedForSaveFailure ||
         state.phase == VideoImportPhase.interrupted) {
       state = const VideoImportState();
     }

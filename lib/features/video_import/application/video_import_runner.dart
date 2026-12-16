@@ -4,6 +4,9 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/video_import/application/free_disk_space_reader.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 
+/// 영상 하나를 넣은 결과: savedAsShot 보관함에 샷으로 저장, analyzedOnly 보관함이 없는 환경이라 분석만, saveFailed 저장 실패
+enum ImportedVideoResult { savedAsShot, analyzedOnly, saveFailed }
+
 /// 고른 영상 하나씩 보관함에 넣기: 취소 확인 > 빈 공간 확인 > 넣기 > 기기로 가져온 임시 사본 지우기
 /// 취소·공간 부족이면 남은 영상의 임시 사본도 지우고 멈춤 (이미 들어온 영상은 그대로)
 class VideoImportRunner {
@@ -20,8 +23,8 @@ class VideoImportRunner {
 
   final VideoImportNotifier notifier;
   final FreeDiskSpaceReader diskSpaceReader;
-  // 영상 하나 넣기 (보관함에 샷을 만들었으면 true, 샷 없이 분석만 하면 false)
-  final Future<bool> Function(String sourceVideoPath) importOne;
+  // 영상 하나 넣기 (저장 실패는 조용히 분석으로 넘기지 않고 결과로 알림, #499)
+  final Future<ImportedVideoResult> Function(String sourceVideoPath) importOne;
   // 상태를 쓸 수 있는 동안만 true (제공자가 닫히면 멈춤)
   final bool Function() isActive;
 
@@ -49,10 +52,19 @@ class VideoImportRunner {
         await _stopWith(sourceVideoPaths, index, notifier.finishForLowSpace);
         return;
       }
-      final bool isSavedAsShot = await importOne(sourceVideoPaths[index]);
+      final ImportedVideoResult importedVideoResult = await importOne(
+        sourceVideoPaths[index],
+      );
       if (!isActive()) return;
+      if (importedVideoResult == ImportedVideoResult.saveFailed) {
+        AppLogger.warning(_logTag, 'stopped : save failed at $index');
+        await _stopWith(sourceVideoPaths, index, notifier.finishForSaveFailure);
+        return;
+      }
       // 샷이 만들어졌을 때만 임시 사본을 지움 (샷 없이 분석하는 영상은 그 파일을 씀)
-      if (isSavedAsShot) await deleteTemporaryCopy(sourceVideoPaths[index]);
+      if (importedVideoResult == ImportedVideoResult.savedAsShot) {
+        await deleteTemporaryCopy(sourceVideoPaths[index]);
+      }
       await notifier.markImported();
     }
     await notifier.finish();

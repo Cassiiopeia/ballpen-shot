@@ -57,6 +57,10 @@ class HomePickVideoAction extends ConsumerWidget {
         VideoImportLabels.lowSpaceTitle,
         VideoImportLabels.formatLowSpaceBody(importState.importedCount),
       ),
+      VideoImportPhase.stoppedForSaveFailure => (
+        VideoImportLabels.saveFailureTitle,
+        VideoImportLabels.formatSaveFailureBody(importState.importedCount),
+      ),
       VideoImportPhase.interrupted => (
         VideoImportLabels.formatInterrupted(importState.notImportedCount),
         null,

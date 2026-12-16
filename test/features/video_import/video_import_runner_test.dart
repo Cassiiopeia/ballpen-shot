@@ -50,7 +50,7 @@ List<String> _createTemporaryVideos(int count) {
 
 void main() {
   testRows(
-    '가져오기: 취소·저장 공간 부족·앱 종료는 들어온 영상을 남기고 반쪽·임시 파일을 남기지 않음',
+    '가져오기: 취소·저장 공간 부족·저장 실패·앱 종료는 들어온 영상을 남기고 반쪽·임시 파일을 남기지 않음',
     <String, Function()>{
       '취소: 지금 영상까지 넣고 멈춤, 남은 영상 임시 사본 삭제, 들어온 수 안내': () async {
         final environment = _newContainer();
@@ -66,7 +66,7 @@ void main() {
           importOne: (String path) async {
             imported.add(path);
             if (imported.length == 2) notifier.requestCancel();
-            return true;
+            return ImportedVideoResult.savedAsShot;
           },
         ).run(paths);
         final VideoImportState state = environment.container.read(
@@ -92,7 +92,7 @@ void main() {
           isActive: () => true,
           importOne: (String path) async {
             importedCount++;
-            return true;
+            return ImportedVideoResult.savedAsShot;
           },
         ).run(paths);
         final VideoImportState state = environment.container.read(
@@ -102,6 +102,33 @@ void main() {
         expect(state.phase, VideoImportPhase.stoppedForLowSpace);
         expect(state.importedCount, 2);
         expect(state.notImportedCount, 2);
+        expect(paths.where((String path) => File(path).existsSync()), isEmpty);
+        environment.container.dispose();
+      },
+      '저장 실패(#499): 조용히 분석으로 넘기지 않고 거기서 멈춤, 들어온 영상은 그대로, 안내 단계': () async {
+        final environment = _newContainer();
+        final VideoImportNotifier notifier = environment.container.read(
+          videoImportProvider.notifier,
+        );
+        final List<String> paths = _createTemporaryVideos(4);
+        int attemptedCount = 0;
+        await VideoImportRunner(
+          notifier: notifier,
+          diskSpaceReader: _FakeDiskSpaceReader(<int?>[null]),
+          isActive: () => true,
+          importOne: (String path) async {
+            attemptedCount++;
+            return attemptedCount == 3
+                ? ImportedVideoResult.saveFailed
+                : ImportedVideoResult.savedAsShot;
+          },
+        ).run(paths);
+        final VideoImportState state = environment.container.read(
+          videoImportProvider,
+        );
+        expect(attemptedCount, 3);
+        expect(state.phase, VideoImportPhase.stoppedForSaveFailure);
+        expect(state.importedCount, 2);
         expect(paths.where((String path) => File(path).existsSync()), isEmpty);
         environment.container.dispose();
       },
@@ -129,7 +156,7 @@ void main() {
           notifier: notifier,
           diskSpaceReader: _FakeDiskSpaceReader(<int?>[null]),
           isActive: () => true,
-          importOne: (String path) async => false,
+          importOne: (String path) async => ImportedVideoResult.analyzedOnly,
         ).run(<String>['a.mp4', 'b.mp4']);
         // 끝까지 넣었으면 기록이 비어 다음 실행에 안내 없음
         final nextStart = ProviderContainer(

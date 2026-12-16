@@ -17,6 +17,13 @@ abstract final class VideoImportLabels {
   static String formatLowSpaceBody(int importedCount) =>
       '$importedCount개만 가져왔어요. $lowSpaceAction';
 
+  // 복사·저장 실패 안내 제목 (본문은 formatSaveFailureBody)
+  static const String saveFailureTitle = '영상을 저장하지 못했어요';
+
+  /// 저장 실패로 멈춘 뒤: 들어온 수 + 다음 행동
+  static String formatSaveFailureBody(int importedCount) =>
+      '$importedCount개만 가져왔어요. 다시 골라 주세요.';
+
   /// 지난 실행이 중간에 끊겨 빠진 영상이 있을 때 (한 번만)
   static String formatInterrupted(int missingCount) =>
       '영상 $missingCount개를 가져오지 못했어요. 다시 골라 주세요.';

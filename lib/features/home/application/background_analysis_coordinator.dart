@@ -92,7 +92,7 @@ class BackgroundAnalysisCoordinator {
     });
   }
 
-  /// 영상 여러 개: 고른 순서대로 하나씩 샷을 만들어 대기열에 넣기 (샷을 만들 수 없는 영상은 샷 없이 분석)
+  /// 영상 여러 개: 고른 순서대로 하나씩 샷을 만들어 대기열에 넣기 (샷 저장이 실패하면 거기서 멈추고 안내)
   /// 진행·취소·저장 공간 확인은 VideoImportRunner, 이미 가져오는 중이면 끝난 뒤 이어서 (겹치지 않게)
   Future<void> importVideos(
     List<String> sourceVideoPaths, {
@@ -106,18 +106,20 @@ class BackgroundAnalysisCoordinator {
         diskSpaceReader: _ref.read(freeDiskSpaceReaderProvider),
         isActive: () => _ref.mounted,
         importOne: (String sourceVideoPath) async {
-          final Shot? shot = isAvailable
-              ? await importVideo(
-                  sourceVideoPath: sourceVideoPath,
-                  videoAspectRatio:
-                      await readVideoAspectRatio(sourceVideoPath) ??
-                      Shot.defaultVideoAspectRatio,
-                )
-              : null;
-          if (_ref.mounted && shot == null) {
+          // 보관함이 없는 환경(웹)만 샷 없이 분석, 그 밖의 저장 실패는 조용히 넘기지 않음 (#499)
+          if (!isAvailable) {
             _queue.enqueue(<String>[sourceVideoPath]);
+            return ImportedVideoResult.analyzedOnly;
           }
-          return shot != null;
+          final Shot? shot = await importVideo(
+            sourceVideoPath: sourceVideoPath,
+            videoAspectRatio:
+                await readVideoAspectRatio(sourceVideoPath) ??
+                Shot.defaultVideoAspectRatio,
+          );
+          return shot == null
+              ? ImportedVideoResult.saveFailed
+              : ImportedVideoResult.savedAsShot;
         },
       ).run(sourceVideoPaths),
     );

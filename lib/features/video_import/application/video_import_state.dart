@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
 
 /// 가져오기 단계: idle 없음, preparing 고른 영상을 기기로 가져오는 중(개수 모름), importing 하나씩 보관함에 넣는 중,
-/// cancelled 취소로 멈춤(잠깐 안내), stoppedForLowSpace 저장 공간 부족으로 멈춤, interrupted 지난 실행이 중간에 끊김
+/// cancelled 취소로 멈춤(잠깐 안내), stoppedForLowSpace 복사 전 저장 공간 부족으로 멈춤, stoppedForSaveFailure 복사·저장이 실패해 멈춤,
+/// interrupted 지난 실행이 중간에 끊김
 enum VideoImportPhase {
   idle,
   preparing,
   importing,
   cancelled,
   stoppedForLowSpace,
+  stoppedForSaveFailure,
   interrupted,
 }
 
