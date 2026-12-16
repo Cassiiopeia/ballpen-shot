@@ -8,6 +8,7 @@ import 'package:ballpen_shot/core/logging/app_error_boundary.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
+import 'package:ballpen_shot/core/failure/interrupted_previous_run_callback.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_tools_overrides.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_installer.dart';
@@ -30,6 +31,10 @@ void main() {
         ),
         shotAnalysisMethodLabelerProvider.overrideWithValue(
           AnalysisMethodLabels.toResultKeyLabel,
+        ),
+        // 직전 실행이 분석 중 꺼졌으면 이 실행의 분석을 한 단계 낮춰 시작 (#496)
+        interruptedPreviousRunCallbackProvider.overrideWithValue(
+          MemoryBudgetController.shared.noteInterruptedPreviousRun,
         ),
         if (AppBuildFlavor.canUseDevTools) ...buildDevToolsOverrides(),
         if (AppBuildFlavor.canSendFieldFeedback)

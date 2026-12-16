@@ -10,6 +10,8 @@ abstract final class AtomicFileWriter {
 
   static Future<void> replaceString(File target, String contents) async {
     final File temporaryFile = temporaryFileFor(target);
+    // 폴더가 아직 없으면 임시 파일 쓰기가 PathNotFoundException 으로 실패 (#490)
+    await target.parent.create(recursive: true);
     await temporaryFile.writeAsString(contents, flush: true);
     await temporaryFile.rename(target.path);
   }
