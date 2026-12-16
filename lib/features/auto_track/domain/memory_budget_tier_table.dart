@@ -47,6 +47,20 @@ abstract final class MemoryBudgetTierTable {
   static const int highMinimumBudgetMegabytes = 2000;
   static const int mediumMinimumBudgetMegabytes = 1650;
 
+  // 바닥 (#471): 가장 낮은 등급에서도 남은 예산(MB)이 이 값 아래면 분석을 멈추고, 이 값 이상이 되면 이어 감
+  // 측정 전 임시값: 실기기에서 등급별 증가 최고치(구간당 약 230MB)보다 넉넉히 잡음
+  static const int pauseBelowBudgetMegabytes = 500;
+  static const int resumeAtBudgetMegabytes = 800;
+  // 등급을 올릴 때 다음 등급 경계에 더하는 여유 비율 (오르내림 반복 방지)
+  static const double raiseTierMarginRatio = 1.1;
+
+  /// 등급 > 그 등급으로 시작할 수 있는 최소 예산(MB), 저는 0
+  static int minimumBudgetMegabytesOf(MemoryBudgetTier tier) => switch (tier) {
+    MemoryBudgetTier.low => 0,
+    MemoryBudgetTier.medium => mediumMinimumBudgetMegabytes,
+    MemoryBudgetTier.high => highMinimumBudgetMegabytes,
+  };
+
   // 예산을 읽지 못했을 때 등급 (기기 정보 없음: 중간으로 안전하게)
   static const MemoryBudgetTier unknownBudgetTier = MemoryBudgetTier.medium;
 

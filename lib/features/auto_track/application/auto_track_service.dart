@@ -72,6 +72,10 @@ class AutoTrackService {
     if (budget != null) {
       await budget.beginAnalysis(isLowMemoryRetry: run.isLowMemoryRetry);
       run.useMemoryBudget(() => budget.currentSettings);
+      run.useMemoryPauseGate(
+        isPaused: () => budget.isPausedForMemory.value,
+        waitUntilResumed: budget.waitWhilePausedForMemory,
+      );
     }
     try {
       return await _analyzeWithDiagnostics(
