@@ -150,6 +150,11 @@ final class AnalysisContinuationChannel {
     #endif
   }
 
+  /// 앱이 끝나기 직전: 대기열은 다음 실행에서 이어지므로 성공으로 닫아 시스템 카드가 "작업 실패"로 남지 않게 함
+  func endContinuationBeforeTermination() {
+    finishContinuation(isSuccess: true)
+  }
+
   /// 이어 가기 끝내기 (두 방식 공통, 없으면 아무것도 안 함)
   private func finishContinuation(isSuccess: Bool) {
     isContinuedTaskWanted = false
