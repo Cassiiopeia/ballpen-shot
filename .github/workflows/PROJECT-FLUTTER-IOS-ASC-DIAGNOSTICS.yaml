@@ -1,0 +1,43 @@
+# ===================================================================
+# Flutter iOS App Store Connect diagnostics lookup (manual run, read-only)
+# ===================================================================
+#
+# Reads per-build diagnostic signatures (hangs, memory, disk writes, launches), performance
+# metrics and the TestFlight crash-submission counts. Counts only: no tester email, comment or crash log text.
+# Changes nothing. Sibling of PROJECT-FLUTTER-IOS-ASC-STATUS. (#491)
+
+name: PROJECT-FLUTTER-IOS-ASC-DIAGNOSTICS
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_id:
+        description: "App Store Connect app id"
+        required: false
+        default: "6841714689"
+
+permissions:
+  contents: read
+
+jobs:
+  asc-diagnostics:
+    name: App Store Connect diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read diagnostics
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          ASC_APP_ID: ${{ github.event.inputs.app_id }}
+          OUTPUT_DIR: asc-diagnostics
+        run: python3 .github/scripts/asc_diagnostics.py | tee "$GITHUB_STEP_SUMMARY" > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asc-diagnostics
+          path: asc-diagnostics/
+          retention-days: 7
