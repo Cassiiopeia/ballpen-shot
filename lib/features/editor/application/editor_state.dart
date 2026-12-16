@@ -139,8 +139,8 @@ class EditorState {
     trim: trim,
   );
 
-  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간이 바뀌었는지
-  bool get hasUnsavedChanges => !currentContent.hasSameEditAs(savedContent);
+  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간이 바뀌었는지 (자동 예측 꼬리 차이는 제외)
+  bool get hasUnsavedChanges => !currentContent.hasSameUserEditAs(savedContent);
 
   static List<BallFlight> _withoutEmptyFlights(List<BallFlight> flights) =>
       <BallFlight>[

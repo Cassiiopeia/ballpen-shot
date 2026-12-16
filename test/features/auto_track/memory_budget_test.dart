@@ -232,6 +232,12 @@ void main() {
         await controller.beginAnalysis();
         expect(controller.currentTier, MemoryBudgetTier.medium);
         controller.endAnalysis();
+        // 직전 실행이 분석 중 꺼졌으면 경고 없이도 한 단계 낮춰 시작 (#496)
+        reader.budgetMegabytes = 9000;
+        controller.noteInterruptedPreviousRun();
+        await controller.beginAnalysis();
+        expect(controller.currentTier, MemoryBudgetTier.medium);
+        controller.endAnalysis();
       },
       '현장 피드백 debug.json: 선택 등급·예산·경고 횟수·변경 이력 (분석 중 세션에만)': () async {
         final _FakeMemoryBudgetReader reader = _FakeMemoryBudgetReader(9000);
