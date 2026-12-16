@@ -43,10 +43,14 @@ class AnalysisContinuationProgress {
     required this.finishedCount,
     required this.failedCount,
     required this.hasActiveJob,
+    this.isPaused = false,
   });
 
   /// 대기열 > 지금 묶음 진행 (분석 중인 영상의 진행률을 전체에 반영)
-  factory AnalysisContinuationProgress.fromJobs(List<AnalysisJob> jobs) {
+  factory AnalysisContinuationProgress.fromJobs(
+    List<AnalysisJob> jobs, {
+    bool isPaused = false,
+  }) {
     final AnalysisQueueSummary summary = AnalysisQueueSummary.fromJobs(jobs);
     final int totalCount = summary.totalCount;
     final int endedCount = summary.endedCount;
@@ -59,6 +63,7 @@ class AnalysisContinuationProgress {
           .length,
       failedCount: summary.failedCount,
       hasActiveJob: summary.hasActiveJob,
+      isPaused: isPaused && summary.hasActiveJob,
     );
   }
 
@@ -69,6 +74,8 @@ class AnalysisContinuationProgress {
   final int finishedCount;
   final int failedCount;
   final bool hasActiveJob;
+  // 메모리를 기다리며 분석이 멈춰 있는지
+  final bool isPaused;
 
   bool get hasEndedJob => finishedCount + failedCount > 0;
 
@@ -80,7 +87,8 @@ class AnalysisContinuationProgress {
       other.percent == percent &&
       other.finishedCount == finishedCount &&
       other.failedCount == failedCount &&
-      other.hasActiveJob == hasActiveJob;
+      other.hasActiveJob == hasActiveJob &&
+      other.isPaused == isPaused;
 
   @override
   int get hashCode => Object.hash(
@@ -90,6 +98,7 @@ class AnalysisContinuationProgress {
     finishedCount,
     failedCount,
     hasActiveJob,
+    isPaused,
   );
 }
 
@@ -97,14 +106,20 @@ class AnalysisContinuationProgress {
 abstract final class AnalysisContinuationTexts {
   // 진행 알림의 취소 버튼 (Android)
   static const String cancelAction = '취소';
+  // 메모리를 기다리며 멈춘 동안의 제목 앞 글·한 줄
+  static const String pausedTitle = '잠시 멈춤';
+  static const String pausedDetail = '곧 이어서 할게요';
 
-  /// 진행 제목: "분석 중 2/5"
+  /// 진행 제목: "분석 중 2/5", 메모리를 기다리면 "잠시 멈춤 2/5"
   static String toProgressTitle(AnalysisContinuationProgress progress) =>
-      '분석 중 ${progress.currentNumber}/${progress.totalCount}';
+      '${progress.isPaused ? pausedTitle : '분석 중'}'
+      ' ${progress.currentNumber}/${progress.totalCount}';
 
-  /// 진행 한 줄: "57%"
+  /// 진행 한 줄: "57%", 멈춤이면 "57% · 곧 이어서 할게요"
   static String toProgressDetail(AnalysisContinuationProgress progress) =>
-      '${progress.percent}%';
+      progress.isPaused
+      ? '${progress.percent}% · $pausedDetail'
+      : '${progress.percent}%';
 
   /// 완료 제목: 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"
   static String toCompletionTitle(AnalysisContinuationProgress progress) =>

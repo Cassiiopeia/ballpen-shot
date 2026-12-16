@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
@@ -100,8 +101,8 @@ class AnalysisQueueSheet extends ConsumerWidget {
         _buildHeader(ref, summary),
         if (isPaused)
           _buildNoteLines(const <String>[
-            AnalysisStatusLabels.pausedForMemoryLine,
-            AnalysisStatusLabels.pausedResumeLine,
+            AutoTrackStatusLabels.pausedForMemoryLine,
+            AutoTrackStatusLabels.pausedResumeLine,
           ])
         else if (summary.hasActiveJob)
           _buildNoteLine(rowSource.readBackgroundLine())

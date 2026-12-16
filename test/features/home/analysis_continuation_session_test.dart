@@ -88,6 +88,16 @@ void main() {
         AnalysisContinuationTexts.toProgressTitle(platform.updates.last),
         '분석 중 1/2',
       );
+      // 메모리를 기다리면 알림이 분석 중이라고 하지 않음
+      expect(
+        AnalysisContinuationTexts.toProgressTitle(
+          AnalysisContinuationProgress.fromJobs(
+            container.read(analysisQueueProvider),
+            isPaused: true,
+          ),
+        ),
+        '잠시 멈춤 1/2',
+      );
 
       harness.service.complete(0, createTestResult());
       await settleBackgroundWork();

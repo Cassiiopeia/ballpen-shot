@@ -52,6 +52,16 @@ abstract final class AutoTrackStatusLabels {
   static String formatDraftPill(int draftCount, AnalysisProgress progress) =>
       '타구 $draftCount개 · ${formatPercent(progress)}';
 
+  // 분석이 메모리를 기다리며 쉬는 중: 앱은 기다릴 뿐이고 스스로 이어짐 (실패 문구가 아님)
+  static const String pausedForMemoryLine = '휴대폰 메모리가 부족해 잠시 멈췄어요';
+  static const String pausedResumeLine = '곧 이어서 할게요';
+  // 멈춘 영상의 상태 앞 글 (진행률은 그대로 뒤에 붙음)
+  static const String pausedStatusLabel = '잠시 멈춤';
+
+  /// 멈춘 분석 한 줄: "잠시 멈춤 · 45%" (단계 이름 대신, 진행률은 그대로)
+  static String formatPausedProgress(AnalysisProgress progress) =>
+      '$pausedStatusLabel · ${formatPercent(progress)}';
+
   static String formatPercent(AnalysisProgress progress) =>
       PercentLabelFormatter.format(progress.fraction);
 

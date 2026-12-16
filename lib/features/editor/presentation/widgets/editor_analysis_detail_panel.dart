@@ -18,12 +18,15 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
   const EditorAnalysisDetailPanel({
     super.key,
     required this.state,
+    this.isPaused = false,
     required this.onCancelPressed,
     required this.onReanalyzePressed,
     required this.onDismissFailurePressed,
   });
 
   final AutoTrackState state;
+  // 메모리를 기다리며 멈춘 동안: 멈춤 안내로 바꾸고 시간 줄은 갱신하지 않음
+  final bool isPaused;
   final VoidCallback onCancelPressed;
   final VoidCallback onReanalyzePressed;
   final VoidCallback onDismissFailurePressed;
@@ -48,15 +51,27 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
         BsStepProgress(
           stepLabels: AutoTrackStatusLabels.stepShortLabels,
           currentStepIndex: AutoTrackStatusLabels.toStepIndex(progress.stage),
+          isPaused: isPaused,
         ),
         const SizedBox(height: BsSpacing.md),
         Text(
-          AutoTrackStatusLabels.toActivityLine(progress.stage),
+          isPaused
+              ? AutoTrackStatusLabels.pausedForMemoryLine
+              : AutoTrackStatusLabels.toActivityLine(progress.stage),
           style: BsTypography.label,
         ),
         Row(
           children: <Widget>[
-            Expanded(child: _AnalysisTimeLine(progress: progress)),
+            Expanded(
+              child: isPaused
+                  ? Text(
+                      AutoTrackStatusLabels.pausedResumeLine,
+                      style: BsTypography.label.copyWith(
+                        color: BsColors.textSecondary,
+                      ),
+                    )
+                  : _AnalysisTimeLine(progress: progress),
+            ),
             _buildCancelButton(),
           ],
         ),

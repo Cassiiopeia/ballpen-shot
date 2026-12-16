@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
@@ -60,6 +61,7 @@ class EditorImpactPickRow extends ConsumerWidget {
         ref.watch(autoTrackProvider),
         autoTrackNotifier,
         impactPickNotifier,
+        isPaused: ref.watch(isAnalysisPausedForMemoryProvider),
       ),
       EditorSituation.placingPoints => _buildPlacingRow(
         ref.watch(editorProvider.select((state) => state.points.length)),
@@ -162,13 +164,26 @@ class EditorImpactPickRow extends ConsumerWidget {
   Widget _buildAnalyzingRow(
     AutoTrackState autoTrackState,
     AutoTrackNotifier autoTrackNotifier,
-    ImpactPickNotifier impactPickNotifier,
-  ) {
+    ImpactPickNotifier impactPickNotifier, {
+    required bool isPaused,
+  }) {
+    // 메모리를 기다리는 동안은 고리 대신 일시정지 표시
     return EditorContextLine(
       children: <Widget>[
-        BsActivityRing(progress: autoTrackState.progress.fraction),
+        if (isPaused)
+          const Icon(
+            Icons.pause_circle_outline_rounded,
+            size: BsSizes.iconSmall,
+            color: BsColors.textSecondary,
+          )
+        else
+          BsActivityRing(progress: autoTrackState.progress.fraction),
         _buildHint(
-          AutoTrackStatusLabels.formatAnalyzing(autoTrackState.progress),
+          isPaused
+              ? AutoTrackStatusLabels.formatPausedProgress(
+                  autoTrackState.progress,
+                )
+              : AutoTrackStatusLabels.formatAnalyzing(autoTrackState.progress),
         ),
         BsPillButton(
           label: BsLabels.cancel,
