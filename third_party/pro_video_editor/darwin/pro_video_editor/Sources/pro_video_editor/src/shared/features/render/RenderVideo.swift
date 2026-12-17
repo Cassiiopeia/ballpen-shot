@@ -307,6 +307,12 @@ class RenderVideo {
           // Build the final AVMutableVideoComposition
           let videoComposition = AVMutableVideoComposition()
           videoComposition.frameDuration = outputFrameDuration
+          if workingConfig.composition == nil {
+            videoComposition.sourceTrackIDForFrameTiming = try await addFrameTimingTrack(
+              to: composition, videoTrackID: sourceTrackID,
+              instructions: videoCompConfig.instructions, renderSize: finalRenderSize,
+              frameDuration: outputFrameDuration)
+          }
           videoComposition.renderSize = finalRenderSize
           videoComposition.instructions = videoCompConfig.instructions
           videoComposition.customVideoCompositorClass = makeVideoCompositorSubclass(

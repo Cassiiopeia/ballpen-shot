@@ -526,9 +526,14 @@ internal class CustomVideoCompositionInstruction: NSObject, AVVideoCompositionIn
   /// Per-layer placement for layered instructions, ordered bottom-to-top.
   let layerPlacements: [LayerPlacement]
 
-  private let _requiredSourceTrackIDs: [NSValue]
+  private var _requiredSourceTrackIDs: [NSValue]
   var requiredSourceTrackIDs: [NSValue]? {
     return _requiredSourceTrackIDs
+  }
+
+  /// 프레임 타이밍 전용 트랙 추가 (내보내기 시작 전에만 호출)
+  func requireTimingTrack(_ trackID: CMPersistentTrackID) {
+    _requiredSourceTrackIDs.append(NSNumber(value: trackID))
   }
 
   var passthroughTrackID: CMPersistentTrackID {
