@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
@@ -230,6 +231,40 @@ void main() {
           curves[(column, row)] = curve;
         }
       }
+      // 관측 선 끝에서 닿을 수 없는 착지(더 높이, 뒤로): 착지는 끈 자리 그대로, 그리는 비율만 줄어듦
+      for (final Offset far in const <Offset>[
+        Offset(0, -0.3),
+        Offset(0.3, 0),
+        Offset(0.3, -0.2),
+      ]) {
+        final BallFlight moved = TrajectoryLandingBend.moveLanding(
+          base,
+          landing + far,
+        );
+        expect(
+          (moved.curve.positionAtProgress(1) - (landing + far)).distance,
+          lessThan(0.01),
+          reason: '$far',
+        );
+        expect(moved.points.take(5), base.points.take(5));
+        expect(
+          moved.extrapolatedTail!.seenLine,
+          nudged.extrapolatedTail!.seenLine,
+        );
+      }
+      // 평평하게 날던 관측 선: 앞 아래는 전부, 위·뒤 착지는 갈라지는 자리를 앞으로
+      final List<Offset> flatLine = <Offset>[
+        for (int index = 0; index <= 20; index++)
+          Offset(
+            0.8 - index * 0.03,
+            0.4 + 0.3 * math.pow(1 - index / 20, 4).toDouble(),
+          ),
+      ];
+      double ratioTo(Offset target) =>
+          TrajectorySeenSplit.toRatio(flatLine, target);
+      expect(ratioTo(const Offset(0.05, 0.5)), 1);
+      expect(ratioTo(const Offset(0.05, 0.25)), lessThan(1));
+      expect(ratioTo(const Offset(0.4, 0.41)), lessThan(1));
       Duration landingTime(double horizontalShift) =>
           TrajectoryLandingBend.moveLanding(
             base,

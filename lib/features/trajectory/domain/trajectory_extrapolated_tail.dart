@@ -12,6 +12,7 @@ class TrajectoryExtrapolatedTail {
     this.isLandingMoved = false,
     this.isPredictionRemoved = false,
     this.seenLine = const <Offset>[],
+    this.seenRatio = 1,
   });
 
   // JSON 키 (외삽 시작 시각 마이크로초, 착지 도달, 사용자가 옮긴 착지, 사용자가 지운 예측)
@@ -22,6 +23,10 @@ class TrajectoryExtrapolatedTail {
   static const String _isPredictionRemovedKey = 'isPredictionRemoved';
 
   static const String _seenLineKey = 'seenLine';
+  static const String _seenRatioKey = 'seenRatio';
+
+  // 관측 선 중 그리는 비율 (0..1): 착지가 관측 끝에서 닿을 수 없는 자리면 그 앞에서 예측 구간 시작 (선 데이터는 그대로)
+  final double seenRatio;
 
   // 착지를 처음 고칠 때 화면에 보이던 관측 구간 선: 길이 균등 간격의 저장 좌표 (빈 목록 = 점으로 계산)
   // 꼬리를 고쳐도 다시 계산하지 않음 (#555)
@@ -42,13 +47,16 @@ class TrajectoryExtrapolatedTail {
   bool isExtrapolated(Duration time) => !isPredictionRemoved && time > start;
 
   /// 편집에서 옮긴 착지 (사용자가 정한 끝이라 착지까지 닿은 꼬리로 봄)
-  TrajectoryExtrapolatedTail withLandingMoved([List<Offset>? shownLine]) =>
-      TrajectoryExtrapolatedTail(
-        start: start,
-        isLandingReached: true,
-        isLandingMoved: true,
-        seenLine: shownLine ?? seenLine,
-      );
+  TrajectoryExtrapolatedTail withLandingMoved([
+    List<Offset>? shownLine,
+    double? shownRatio,
+  ]) => TrajectoryExtrapolatedTail(
+    start: start,
+    isLandingReached: true,
+    isLandingMoved: true,
+    seenLine: shownLine ?? seenLine,
+    seenRatio: shownRatio ?? seenRatio,
+  );
 
   /// 점을 고친 타구: 저장한 관측 선을 버리고 점에서 다시 계산
   TrajectoryExtrapolatedTail withoutSeenLine() => TrajectoryExtrapolatedTail(
@@ -68,6 +76,7 @@ class TrajectoryExtrapolatedTail {
         for (final Offset position in seenLine)
           <double>[position.dx, position.dy],
       ],
+    if (seenRatio < 1) _seenRatioKey: seenRatio,
   };
 
   /// JSON > 꼬리 (읽을 수 없으면 null)
@@ -81,6 +90,10 @@ class TrajectoryExtrapolatedTail {
       isLandingMoved: json[_isLandingMovedKey] == true,
       isPredictionRemoved: json[_isPredictionRemovedKey] == true,
       seenLine: _readSeenLine(json[_seenLineKey]),
+      seenRatio: switch (json[_seenRatioKey]) {
+        final num ratio when ratio >= 0 && ratio <= 1 => ratio.toDouble(),
+        _ => 1,
+      },
     );
   }
 
@@ -111,6 +124,7 @@ class TrajectoryExtrapolatedTail {
           other.isLandingReached == isLandingReached &&
           other.isLandingMoved == isLandingMoved &&
           other.isPredictionRemoved == isPredictionRemoved &&
+          other.seenRatio == seenRatio &&
           listEquals(other.seenLine, seenLine);
 
   @override
@@ -119,6 +133,7 @@ class TrajectoryExtrapolatedTail {
     isLandingReached,
     isLandingMoved,
     isPredictionRemoved,
+    seenRatio,
     Object.hashAll(seenLine),
   );
 }
