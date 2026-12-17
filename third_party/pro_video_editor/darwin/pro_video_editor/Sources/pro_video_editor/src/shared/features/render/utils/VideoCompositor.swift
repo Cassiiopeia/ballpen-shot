@@ -455,7 +455,13 @@ class VideoCompositor: NSObject, AVVideoCompositing {
       // Try to get source buffer from the first available track
       var sourceBuffer: CVPixelBuffer?
 
-      if !request.sourceTrackIDs.isEmpty {
+      // 요구 트랙에 타이밍 전용 트랙이 섞일 수 있어 층 지시의 영상 트랙 우선
+      let layerTrackID = (request.videoCompositionInstruction as? CustomVideoCompositionInstruction)?
+        .layerInstructions.first?.trackID
+      if let layerTrackID = layerTrackID, layerTrackID != kCMPersistentTrackID_Invalid {
+        sourceBuffer = request.sourceFrame(byTrackID: layerTrackID)
+      }
+      if sourceBuffer == nil, !request.sourceTrackIDs.isEmpty {
         sourceBuffer = request.sourceFrame(byTrackID: request.sourceTrackIDs[0].int32Value)
       }
 
