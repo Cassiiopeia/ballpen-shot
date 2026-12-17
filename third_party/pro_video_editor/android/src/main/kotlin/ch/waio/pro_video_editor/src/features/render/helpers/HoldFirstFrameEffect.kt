@@ -29,6 +29,9 @@ class HoldFirstFrameEffect(
     override fun getDurationAfterEffectApplied(durationUs: Long): Long = holdDurationUs
 }
 
+// 배속한 소리는 끝 40ms 가량이 빠짐 > 영상도 그만큼 먼저 끝냄 (소리와 영상 길이 차 20ms 안)
+private const val AUDIO_TAIL_LOSS_US = 40_000L
+
 /** 입력 텍스처를 그대로 여러 번 내보냄 (그리기 없음, 다음 단계가 반납하면 다음 장) */
 @UnstableApi
 private class HoldFirstFrameShaderProgram(
@@ -73,7 +76,7 @@ private class HoldFirstFrameShaderProgram(
         firstTimeUs = presentationTimeUs
         firstGridFrame = Math.round(presentationTimeUs / framePeriodUs)
         // 첫 장 + 구간 끝 반 프레임 앞까지의 격자 시각
-        frameCount = (Math.round(holdEndUs / framePeriodUs) - firstGridFrame)
+        frameCount = (Math.round((holdEndUs - AUDIO_TAIL_LOSS_US) / framePeriodUs) - firstGridFrame)
             .toInt().coerceAtLeast(1)
         emittedCount = 0
         emitNextFrame()

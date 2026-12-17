@@ -30,6 +30,9 @@ class VideoExportPlan {
   /// 겹침 그림 초당 장수 상한 (60fps 영상까지 프레임마다 한 장)
   static const double maximumOverlayFramesPerSecond = 60;
 
+  /// 영상 끝을 넘어 착지하는 선: 착지 모습(고리)을 보여 주며 더 멈춰 있는 시간 (#532)
+  static const Duration landingLookDuration = Duration(milliseconds: 700);
+
   /// 겹침 그림 최대 장수 (60fps 10초, 긴 구간은 여러 프레임에 한 장)
   static const int maximumOverlayFrameCount = 600;
 
@@ -139,7 +142,11 @@ class VideoExportPlan {
       flights: drawnFlights,
       videoDuration: videoDuration,
     );
-    final Duration totalDuration = videoDuration + overrun.holdDuration;
+    // 유지 시간 = 남은 궤적 + 착지 모습 (끝에서 바로 끊기면 착지가 한 번도 안 보임)
+    final Duration holdDuration = overrun.isActive
+        ? overrun.holdDuration + landingLookDuration
+        : Duration.zero;
+    final Duration totalDuration = videoDuration + holdDuration;
     final ({Duration start, Duration end})? cameraSpan = _cameraMotionSpan(
       drawnFlights,
       totalDuration,
@@ -181,7 +188,7 @@ class VideoExportPlan {
     if (slots.isEmpty) return const VideoExportPlan._(<OverlayFrameSlot>[]);
     return VideoExportPlan._(
       slots,
-      lastFrameHoldDuration: overrun.holdDuration,
+      lastFrameHoldDuration: holdDuration,
     );
   }
 
