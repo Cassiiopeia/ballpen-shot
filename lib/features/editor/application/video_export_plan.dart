@@ -141,11 +141,15 @@ class VideoExportPlan {
     final TrajectoryOverrun overrun = TrajectoryOverrun.measure(
       flights: drawnFlights,
       videoDuration: videoDuration,
+      isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
     );
-    // 유지 시간 = 남은 궤적 + 착지 모습 (끝에서 바로 끊기면 착지가 한 번도 안 보임)
-    final Duration holdDuration = overrun.isActive
-        ? overrun.holdDuration + landingLookDuration
+    // 유지 시간 = 남은 궤적 + 착지 모습 (끝에서 바로 끊기면 착지가 한 번도 안 보임), 지우기가 더 길면 지우기 끝까지
+    final Duration landingLookEnd = overrun.remainingDuration > Duration.zero
+        ? overrun.landingHoldDuration + landingLookDuration
         : Duration.zero;
+    final Duration holdDuration = overrun.holdDuration > landingLookEnd
+        ? overrun.holdDuration
+        : landingLookEnd;
     final Duration totalDuration = videoDuration + holdDuration;
     final ({Duration start, Duration end})? cameraSpan = _cameraMotionSpan(
       drawnFlights,
