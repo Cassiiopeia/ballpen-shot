@@ -65,12 +65,11 @@ void main() {
           expect(plan.slots[index].startTime, plan.slots[index - 1].endTime);
         }
       },
-      '각 구간의 그림 시각은 구간 가운데': () {
+      '각 구간의 그림 시각은 구간 시작: 타구 시각 프레임에 선이 앞서 나타나지 않음 (#532)': () {
         final VideoExportPlan plan = _buildPlan(style: fadingStyle);
 
         for (final OverlayFrameSlot slot in plan.slots) {
-          expect(slot.sampleTime, greaterThan(slot.startTime));
-          expect(slot.sampleTime, lessThan(slot.endTime));
+          expect(slot.sampleTime, slot.startTime);
         }
       },
       '페이드 아웃 끄면 마지막 모습이 영상 끝까지 남는 유지 구간 하나가 붙음': () {

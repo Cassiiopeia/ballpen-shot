@@ -138,11 +138,8 @@ abstract final class OverlaySlotBuilder {
           OverlayFrameSlot(
             startTime: startTime,
             endTime: _min(startTime + interval, span.end),
-            // 구간 가운데 시각: 보이는 동안의 평균 모습 (영상 끝 뒤 구간은 그리기 시각으로 변환)
-            sampleTime: overrun.toDrawTime(
-              startTime +
-                  (_min(startTime + interval, span.end) - startTime) ~/ 2,
-            ),
+            // 구간 시작 = 영상 프레임 시각: 화면 재생과 같은 모습, 앞서 그리지 않음 (#532, 영상 끝 뒤는 그리기 시각으로 변환)
+            sampleTime: overrun.toDrawTime(startTime),
           ),
     ];
   }
