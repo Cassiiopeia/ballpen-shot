@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'tiled_heatmap_canvas.dart';
+import 'heatmap_window_peaks.dart';
 
 /// 두 히트맵 비교 결과: 앱이 읽는 것(봉우리 위치·확률)이 같은지와 가장 어긋난 값
 typedef HeatmapComparison = ({
@@ -13,7 +13,7 @@ typedef HeatmapComparison = ({
 });
 
 /// 가속 장치 출력 비교: 앱이 히트맵을 읽는 방식 그대로 봉우리(7x7 국소 최대, 확률 >= 문턱)가 같은지 봄
-/// 한계 근거: 히트맵 한 칸 = 원본 영상 1px, 봉우리 최소 확률 TiledHeatmapCanvas.peakFloor 0.03,
+/// 한계 근거: 히트맵 한 칸 = 원본 영상 1px, 봉우리 최소 확률 HeatmapWindowPeaks.peakFloor 0.03,
 /// 연결 문 기본 반경 10px (FlightDotSettings.gateBasePixels), 후보 봉우리 평균 문턱 0.4 (BallModelSettings)
 abstract final class HeatmapOutputComparison {
   // 확인 대상 봉우리 최소 확률: 봉우리 최소 확률 0.03 + 확률 차 한계 0.02 (이보다 높으면 차이만으로 문턱 아래로 못 내려감)
@@ -101,7 +101,7 @@ abstract final class HeatmapOutputComparison {
 
   /// 7x7 창 국소 최대이면서 확인 대상 확률 이상인 칸 (앱의 봉우리 판정과 같은 창 반경)
   static List<_Peak> _findPeaks(Float32List values, int side) {
-    final int radius = TiledHeatmapCanvas.peakRadius;
+    final int radius = HeatmapWindowPeaks.peakRadius;
     final List<_Peak> peaks = <_Peak>[];
     for (int y = 0; y < side; y++) {
       for (int x = 0; x < side; x++) {

@@ -2,8 +2,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'ball_flight_tracker.dart';
+import 'flight_heatmap_tile_cache.dart';
 import 'heatmap_inference_planner.dart';
 import 'heatmap_plane.dart';
+import 'heatmap_window_peaks.dart';
 
 /// 비행 추적용 히트맵: 프레임마다 160px 타일 단위로 필요한 곳만 추론해 드문드문 저장 (원본 m5_flight_tiles.TiledPeaks)
 /// 빠진 타일 외곽 + 여유 40px 상자 추론(3행 x 3열 타일 묶음마다, 최대 640x640) > 빠진 타일만 복사 (상자 봉우리 = 영역 전체 추론 봉우리)
@@ -13,6 +15,8 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     required int regionHeight,
     required List<int> frameNumbers,
     required this.inferBox,
+    this.tileCache,
+    this.onInferenceReused,
   }) : width = regionWidth ~/ strideUnit * strideUnit,
        height = regionHeight ~/ strideUnit * strideUnit,
        _positionByFrame = <int, int>{
@@ -25,10 +29,6 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   static const int tileSize = HeatmapInferencePlanner.tileSize;
   // 모델 전체 보폭 (영역 크기를 이 배수로 내림)
   static const int strideUnit = 8;
-  // 봉우리 판정 7x7 창 반경 (px)
-  static const int peakRadius = 3;
-  // 봉우리 최소 확률 (float32 비교, 원본 flight_infer.PEAK_FLOOR 0.03)
-  static final double peakFloor = Float32List.fromList(<double>[0.03])[0];
 
   /// 추론 상자 (frame, 위, 왼쪽, 높이, 너비) > 히트맵 (높이 x 너비, 행 우선)
   final Future<Float32List> Function(
@@ -39,6 +39,10 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     int width,
   )
   inferBox;
+  // 다시 잇기와 나눠 쓰는 타일 (없으면 늘 추론)
+  final FlightHeatmapTileCache? tileCache;
+  // 추론을 건너뛴 프레임 알림: 프레임 읽기·정렬은 추론할 때와 같게
+  final Future<void> Function(int frame)? onInferenceReused;
   // 영역 크기 (8 배수 내림, px)
   final int width;
   final int height;
@@ -53,6 +57,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
 
   // 비용 통계: 추론 호출 수, 추론 화소 수 (여유·모양 단위 포함)
   int inferenceCallCount = 0;
+  int reusedInferenceCount = 0;
   int computedPixelCount = 0;
 
   /// 상자 안 봉우리: 정수 화소 범위 > 타일 확보 > 7x7 국소 최대 > 확률 내림차순 (동률은 행 우선)
@@ -77,20 +82,20 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     final int boxBottom = math.min(height - 1, bottom.floor());
     if (boxRight < boxLeft || boxBottom < boxTop) return const <HeatmapPeak>[];
     // 봉우리 판정에 상자 바깥 3px 까지 (영역 경계에서 자름 = 가장자리 복제 최대와 같음)
-    final _PixelSpan part = (
-      left: math.max(0, boxLeft - peakRadius),
-      top: math.max(0, boxTop - peakRadius),
-      right: math.min(width, boxRight + 1 + peakRadius),
-      bottom: math.min(height, boxBottom + 1 + peakRadius),
+    final PixelSpan part = (
+      left: math.max(0, boxLeft - HeatmapWindowPeaks.peakRadius),
+      top: math.max(0, boxTop - HeatmapWindowPeaks.peakRadius),
+      right: math.min(width, boxRight + 1 + HeatmapWindowPeaks.peakRadius),
+      bottom: math.min(height, boxBottom + 1 + HeatmapWindowPeaks.peakRadius),
     );
     await _ensureTiles(frame, part);
     final Float32List partValues = _copyPart(frame, part);
-    final Float32List localMaximums = _computeLocalMaximums(
+    final Float32List localMaximums = HeatmapWindowPeaks.computeLocalMaximums(
       partValues,
       part.right - part.left,
       part.bottom - part.top,
     );
-    return _collectPeaks(partValues, localMaximums, part, (
+    return HeatmapWindowPeaks.collectPeaks(partValues, localMaximums, part, (
       left: boxLeft,
       top: boxTop,
       right: boxRight + 1,
@@ -108,7 +113,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   }
 
   /// 범위를 덮는 빠진 타일 계산: 추론 계획(640x640 이하 타일 묶음, #205) > 계획마다 1회 추론 > 빠진 타일만 저장
-  Future<void> _ensureTiles(int frame, _PixelSpan span) async {
+  Future<void> _ensureTiles(int frame, PixelSpan span) async {
     final List<(int, int)> missingTiles = _findMissingTiles(frame, span);
     if (missingTiles.isEmpty) return;
     for (final HeatmapInferencePlan plan in _planner.plan(missingTiles)) {
@@ -119,9 +124,30 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   /// 상자 1회 추론 > 계획 타일 잘라 저장
   Future<void> _inferTiles(
     int frame,
-    _PixelSpan inferred,
+    PixelSpan inferred,
     List<(int, int)> tilesToStore,
   ) async {
+    final FlightInferenceKey key = (
+      frame: frame,
+      left: inferred.left,
+      top: inferred.top,
+      right: inferred.right,
+      bottom: inferred.bottom,
+    );
+    final Map<int, Float32List> tiles = _tilesByFrame.putIfAbsent(
+      frame,
+      () => <int, Float32List>{},
+    );
+    final Map<int, Float32List>? cached = tileCache?.find(key, <int>[
+      for (final (int row, int column) in tilesToStore)
+        row * columnCount + column,
+    ]);
+    if (cached != null) {
+      await onInferenceReused?.call(frame);
+      reusedInferenceCount++;
+      tiles.addAll(cached);
+      return;
+    }
     final int inferredWidth = inferred.right - inferred.left;
     final int inferredHeight = inferred.bottom - inferred.top;
     final Float32List heatmap = await inferBox(
@@ -138,22 +164,16 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     }
     inferenceCallCount++;
     computedPixelCount += inferredWidth * inferredHeight;
-    final Map<int, Float32List> tiles = _tilesByFrame.putIfAbsent(
-      frame,
-      () => <int, Float32List>{},
-    );
-    for (final (int row, int column) in tilesToStore) {
-      tiles[row * columnCount + column] = _cutTile(
-        heatmap,
-        inferred,
-        row,
-        column,
-      );
-    }
+    final Map<int, Float32List> cut = <int, Float32List>{
+      for (final (int row, int column) in tilesToStore)
+        row * columnCount + column: _cutTile(heatmap, inferred, row, column),
+    };
+    tiles.addAll(cut);
+    tileCache?.store(key, cut);
   }
 
   /// 범위를 덮는 타일 중 저장 안 된 (행, 열)
-  List<(int, int)> _findMissingTiles(int frame, _PixelSpan span) {
+  List<(int, int)> _findMissingTiles(int frame, PixelSpan span) {
     final Map<int, Float32List> storedTiles =
         _tilesByFrame[frame] ?? const <int, Float32List>{};
     return <(int, int)>[
@@ -175,7 +195,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   /// 추론 히트맵 > 타일 1개 (영역 밖 칸은 0)
   Float32List _cutTile(
     Float32List heatmap,
-    _PixelSpan inferred,
+    PixelSpan inferred,
     int row,
     int column,
   ) {
@@ -199,7 +219,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   }
 
   /// 저장 타일 > 범위 화소 (행 우선, 타일 경계마다 이어 붙임)
-  Float32List _copyPart(int frame, _PixelSpan span) {
+  Float32List _copyPart(int frame, PixelSpan span) {
     final Map<int, Float32List> tiles = _tilesByFrame[frame]!;
     final int partWidth = span.right - span.left;
     final Float32List part = Float32List(partWidth * (span.bottom - span.top));
@@ -223,77 +243,6 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     }
     return part;
   }
-
-  /// 7x7 국소 최대 (가로 > 세로 분리, 범위 밖은 제외)
-  static Float32List _computeLocalMaximums(
-    Float32List part,
-    int partWidth,
-    int partHeight,
-  ) {
-    final Float32List horizontal = Float32List(part.length);
-    for (int y = 0; y < partHeight; y++) {
-      for (int x = 0; x < partWidth; x++) {
-        double maximum = part[y * partWidth + x];
-        for (
-          int near = math.max(0, x - peakRadius);
-          near <= math.min(partWidth - 1, x + peakRadius);
-          near++
-        ) {
-          maximum = math.max(maximum, part[y * partWidth + near]);
-        }
-        horizontal[y * partWidth + x] = maximum;
-      }
-    }
-    final Float32List both = Float32List(part.length);
-    for (int y = 0; y < partHeight; y++) {
-      for (int x = 0; x < partWidth; x++) {
-        double maximum = horizontal[y * partWidth + x];
-        for (
-          int near = math.max(0, y - peakRadius);
-          near <= math.min(partHeight - 1, y + peakRadius);
-          near++
-        ) {
-          maximum = math.max(maximum, horizontal[near * partWidth + x]);
-        }
-        both[y * partWidth + x] = maximum;
-      }
-    }
-    return both;
-  }
-
-  /// 상자 안 봉우리 (국소 최대와 같고 바닥 이상) > 확률 내림차순, 동률은 행 우선
-  static List<HeatmapPeak> _collectPeaks(
-    Float32List part,
-    Float32List localMaximums,
-    _PixelSpan partSpan,
-    _PixelSpan box,
-  ) {
-    final int partWidth = partSpan.right - partSpan.left;
-    final List<HeatmapPeak> peaks = <HeatmapPeak>[];
-    for (int y = box.top; y < box.bottom; y++) {
-      for (int x = box.left; x < box.right; x++) {
-        final int index = (y - partSpan.top) * partWidth + x - partSpan.left;
-        final double probability = part[index];
-        if (probability >= peakFloor && probability == localMaximums[index]) {
-          peaks.add(
-            HeatmapPeak(
-              x: x.toDouble(),
-              y: y.toDouble(),
-              probability: probability,
-            ),
-          );
-        }
-      }
-    }
-    peaks.sort((HeatmapPeak first, HeatmapPeak second) {
-      final int byProbability = second.probability.compareTo(first.probability);
-      if (byProbability != 0) return byProbability;
-      final int byRow = first.y.compareTo(second.y);
-      return byRow != 0 ? byRow : first.x.compareTo(second.x);
-    });
-    return peaks;
-  }
 }
 
-/// 화소 범위 [left, right) x [top, bottom)
-typedef _PixelSpan = ({int left, int top, int right, int bottom});
+typedef PixelSpan = ({int left, int top, int right, int bottom});
