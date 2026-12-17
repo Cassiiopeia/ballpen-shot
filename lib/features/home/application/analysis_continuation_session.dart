@@ -79,6 +79,7 @@ class AnalysisContinuationSession {
         _syncScreenAwake();
       case AppLifecycleState.paused:
         _isAppInForeground = false;
+        _queue.noteAppLeftForeground();
         if (_progress.hasActiveJob && !_mode.isRunning) _pauseQueue();
         _syncScreenAwake();
       case AppLifecycleState.inactive:
