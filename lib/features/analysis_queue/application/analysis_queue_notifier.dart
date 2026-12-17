@@ -39,6 +39,8 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   int _startHoldCount = 0;
   bool _isDisposed = false;
   bool _isPaused = false;
+  // 지금 도는 분석 중에 앱이 뒤로 간 적이 있는지
+  bool _didLeaveAppDuringRun = false;
   AutoTrackRun? _currentRun;
 
   @override
@@ -152,6 +154,9 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       ),
     );
   }
+
+  /// 앱이 뒤로 감: 지금 도는 분석이 실패하면 실패로 남기지 않고 다시 분석 (#556)
+  void noteAppLeftForeground() => _didLeaveAppDuringRun = true;
 
   /// 멈춤 풀기: 대기 중 첫 영상부터 이어서 분석
   void resume() {
@@ -321,8 +326,25 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       error: error,
     );
     _isPaused = true;
+    _returnToWaiting(job.id);
+  }
+
+  /// 앱을 나갔다 온 분석의 실패: 복귀한 뒤에 오류가 도착해도 대기 줄로 되돌려 처음부터 다시 (#556)
+  /// 다시 하는 분석은 앱 안에서만 돌면 실패가 그대로 남음 (되풀이 없음)
+  void _requeueAfterAppReturn(AnalysisJob job, Object error) {
+    AppLogger.warning(
+      _logTag,
+      'job failed after leaving app > requeued : job=${job.id}'
+      ' reason=${AutoTrackFailureClassifier.classify(error).name}',
+      error: error,
+    );
+    _returnToWaiting(job.id);
+  }
+
+  /// 분석 중이던 영상 > 대기 (진행률·초안 타구 비움)
+  void _returnToWaiting(int jobId) {
     _updateJob(
-      job.id,
+      jobId,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
         progress: AnalysisProgress.notStarted,
@@ -354,6 +376,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     if (waitingPosition < 0) return;
     final AnalysisJob job = state[waitingPosition];
     _isRunningJob = true;
+    _didLeaveAppDuringRun = !ref.read(isAppInForegroundProvider)();
     final AutoTrackRun run = _createRunFor(job);
     _currentRun = run;
     AppLogger.info(
@@ -394,12 +417,15 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     } catch (error) {
       if (run.isCancelled) {
         // 취소·멈춤으로 끝난 실행은 결과를 남기지 않음
-      } else if (error is AutoTrackOutOfMemoryException ||
-          ref.read(isAppInForegroundProvider)()) {
+      } else if (error is AutoTrackOutOfMemoryException) {
         // 메모리 부족 멈춤은 백그라운드여도 실패로 남김 (스스로 다시 시작하면 되풀이)
         _markJobFailed(job, error);
-      } else {
+      } else if (!ref.read(isAppInForegroundProvider)()) {
         _pauseAfterBackgroundFailure(job, error);
+      } else if (_didLeaveAppDuringRun) {
+        _requeueAfterAppReturn(job, error);
+      } else {
+        _markJobFailed(job, error);
       }
     } finally {
       _currentRun = null;

@@ -29,6 +29,9 @@ final class AnalysisContinuationChannel {
   private var isContinuedTaskWanted = false
   private var latestTitle = ""
   private var latestDetail = ""
+  // 시스템이 작업을 끝낼 때의 제목·한 줄
+  private var pausedTitle = ""
+  private var pausedDetail = ""
   private var latestPercent: Int64 = 0
 
   init(messenger: FlutterBinaryMessenger) {
@@ -119,7 +122,9 @@ final class AnalysisContinuationChannel {
           guard let self, self.continuedTask === continuedTask else { return }
           self.continuedTask = nil
           self.channel.invokeMethod(AnalysisContinuationChannel.eventContinuationEnded, arguments: nil)
-          continuedTask.setTaskCompleted(success: false)
+          // 분석은 앱에서 이어지므로 실패 줄을 남기지 않음 (#556)
+          continuedTask.updateTitle(self.pausedTitle, subtitle: self.pausedDetail)
+          continuedTask.setTaskCompleted(success: true)
         }
       }
       publishProgress()
@@ -166,6 +171,8 @@ final class AnalysisContinuationChannel {
   private func storeProgress(_ arguments: [String: Any]?) {
     latestTitle = arguments?["title"] as? String ?? latestTitle
     latestDetail = arguments?["detail"] as? String ?? latestDetail
+    pausedTitle = arguments?["pausedTitle"] as? String ?? pausedTitle
+    pausedDetail = arguments?["pausedDetail"] as? String ?? pausedDetail
     latestPercent = Int64(arguments?["percent"] as? Int ?? Int(latestPercent))
   }
 
