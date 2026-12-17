@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 
 /// 물리 외삽 꼬리 (#249): 이 시각 뒤 점은 원근 비행 맞춤으로 이은 정점·하강·착지 (관측 아님)
@@ -9,6 +11,7 @@ class TrajectoryExtrapolatedTail {
     required this.isLandingReached,
     this.isLandingMoved = false,
     this.isPredictionRemoved = false,
+    this.seenLine = const <Offset>[],
   });
 
   // JSON 키 (외삽 시작 시각 마이크로초, 착지 도달, 사용자가 옮긴 착지, 사용자가 지운 예측)
@@ -17,6 +20,12 @@ class TrajectoryExtrapolatedTail {
   static const String _isLandingMovedKey = 'isLandingMoved';
 
   static const String _isPredictionRemovedKey = 'isPredictionRemoved';
+
+  static const String _seenLineKey = 'seenLine';
+
+  // 착지를 처음 고칠 때 화면에 보이던 관측 구간 선: 길이 균등 간격의 저장 좌표 (빈 목록 = 점으로 계산)
+  // 꼬리를 고쳐도 다시 계산하지 않음 (#555)
+  final List<Offset> seenLine;
 
   // 마지막 관측 점 시각 (이 시각 뒤 점이 외삽)
   final Duration start;
@@ -33,10 +42,20 @@ class TrajectoryExtrapolatedTail {
   bool isExtrapolated(Duration time) => !isPredictionRemoved && time > start;
 
   /// 편집에서 옮긴 착지 (사용자가 정한 끝이라 착지까지 닿은 꼬리로 봄)
-  TrajectoryExtrapolatedTail withLandingMoved() => TrajectoryExtrapolatedTail(
+  TrajectoryExtrapolatedTail withLandingMoved([List<Offset>? shownLine]) =>
+      TrajectoryExtrapolatedTail(
+        start: start,
+        isLandingReached: true,
+        isLandingMoved: true,
+        seenLine: shownLine ?? seenLine,
+      );
+
+  /// 점을 고친 타구: 저장한 관측 선을 버리고 점에서 다시 계산
+  TrajectoryExtrapolatedTail withoutSeenLine() => TrajectoryExtrapolatedTail(
     start: start,
-    isLandingReached: true,
-    isLandingMoved: true,
+    isLandingReached: isLandingReached,
+    isLandingMoved: isLandingMoved,
+    isPredictionRemoved: isPredictionRemoved,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -44,6 +63,11 @@ class TrajectoryExtrapolatedTail {
     if (isLandingReached) _isLandingReachedKey: true,
     if (isLandingMoved) _isLandingMovedKey: true,
     if (isPredictionRemoved) _isPredictionRemovedKey: true,
+    if (seenLine.isNotEmpty)
+      _seenLineKey: <Object?>[
+        for (final Offset position in seenLine)
+          <double>[position.dx, position.dy],
+      ],
   };
 
   /// JSON > 꼬리 (읽을 수 없으면 null)
@@ -56,7 +80,27 @@ class TrajectoryExtrapolatedTail {
       isLandingReached: json[_isLandingReachedKey] == true,
       isLandingMoved: json[_isLandingMovedKey] == true,
       isPredictionRemoved: json[_isPredictionRemovedKey] == true,
+      seenLine: _readSeenLine(json[_seenLineKey]),
     );
+  }
+
+  /// [[x, y], ...] > 관측 선 (읽을 수 없는 값이 있으면 빈 목록)
+  static List<Offset> _readSeenLine(Object? json) {
+    if (json is! List) return const <Offset>[];
+    final List<Offset> positions = <Offset>[];
+    for (final Object? value in json) {
+      if (value is! List || value.length != 2) return const <Offset>[];
+      final Object? horizontal = value.first;
+      final Object? vertical = value.last;
+      if (horizontal is! num ||
+          vertical is! num ||
+          !horizontal.isFinite ||
+          !vertical.isFinite) {
+        return const <Offset>[];
+      }
+      positions.add(Offset(horizontal.toDouble(), vertical.toDouble()));
+    }
+    return List<Offset>.unmodifiable(positions);
   }
 
   @override
@@ -66,9 +110,15 @@ class TrajectoryExtrapolatedTail {
           other.start == start &&
           other.isLandingReached == isLandingReached &&
           other.isLandingMoved == isLandingMoved &&
-          other.isPredictionRemoved == isPredictionRemoved;
+          other.isPredictionRemoved == isPredictionRemoved &&
+          listEquals(other.seenLine, seenLine);
 
   @override
-  int get hashCode =>
-      Object.hash(start, isLandingReached, isLandingMoved, isPredictionRemoved);
+  int get hashCode => Object.hash(
+    start,
+    isLandingReached,
+    isLandingMoved,
+    isPredictionRemoved,
+    Object.hashAll(seenLine),
+  );
 }
