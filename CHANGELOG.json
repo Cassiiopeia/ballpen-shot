@@ -1,14 +1,43 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-16T23:35:15Z",
-    "currentVersion": "0.55.1",
+    "lastUpdated": "2026-12-17T10:58:27Z",
+    "currentVersion": "0.55.2",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 58
+    "totalReleases": 59
   },
   "releases": [
+    {
+      "version": "0.55.2",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 544,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * iPhone에서 HDR 영상을 저장하면 잔디가 회색이 되던 문제를 고쳤어요\n  * 저장한 영상의 끝이 잘려 착지 표시가 안 보이던 문제를 고쳤어요\n  * Android에서 HDR 영상을 저장하면 어두워지던 문제를 고쳤어요\n  * 저장한 영상에서 궤적이 공을 치기 전에 나오지 않게 했어요\n  * 저장한 영상의 소리와 화면 길이가 맞아요\n\n* **개선**\n  * 저장한 영상의 궤적이 더 부드럽게 움직여요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "iPhone에서 HDR 영상을 저장하면 잔디가 회색이 되던 문제를 고쳤어요",
+            "저장한 영상의 끝이 잘려 착지 표시가 안 보이던 문제를 고쳤어요",
+            "Android에서 HDR 영상을 저장하면 어두워지던 문제를 고쳤어요",
+            "저장한 영상에서 궤적이 공을 치기 전에 나오지 않게 했어요",
+            "저장한 영상의 소리와 화면 길이가 맞아요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "저장한 영상의 궤적이 더 부드럽게 움직여요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.55.1",
       "project_type": "flutter",
