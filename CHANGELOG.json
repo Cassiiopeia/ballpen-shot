@@ -1,14 +1,35 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-17T15:46:20Z",
-    "currentVersion": "0.57.0",
+    "lastUpdated": "2026-12-17T22:48:40Z",
+    "currentVersion": "0.58.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 63
+    "totalReleases": 64
   },
   "releases": [
+    {
+      "version": "0.58.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-17",
+      "pr_number": 560,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 분석 중에 앱을 나갔다 와도 분석 실패로 남지 않고 이어서 분석해요\n  * 착지 위치를 끌어 옮겨도 공 궤적이 자연스럽게 이어져요\n  * 보관함 아래 버튼 주변에 영상이 비치지 않아요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석 중에 앱을 나갔다 와도 분석 실패로 남지 않고 이어서 분석해요",
+            "착지 위치를 끌어 옮겨도 공 궤적이 자연스럽게 이어져요",
+            "보관함 아래 버튼 주변에 영상이 비치지 않아요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.57.0",
       "project_type": "flutter",
