@@ -140,32 +140,21 @@ class BallFlight {
   /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 점은 전부 따라감
   late final TrajectoryCurve curve = _buildCurve();
 
-  /// 관측 점만의 곡선 (예측 구간을 붙이는 앞부분)
-  TrajectoryCurve toObservedCurve(List<TrajectoryPoint> observed) =>
-      TrajectoryCurve.fromPoints(
-        observed,
-        isOutlierRejectionEnabled: impactTime != null,
-        isPathFollowing: isPathFollowing,
-        isSmoothFollowing: isObservedTrack,
-      );
-
+  // 저장한 관측 선이 있으면 그 선 + 꼬리 점, 없으면 점으로 계산
   TrajectoryCurve _buildCurve() {
-    // 손으로 고친 꼬리: 관측 곡선은 그대로 두고 꼬리 점을 이어 붙임 (전체를 다시 맞추지 않음)
     final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
-    if (impactTime != null &&
-        !isPathFollowing &&
-        isLandingMoved &&
-        tail!.isExtrapolated(points.last.time)) {
-      final List<TrajectoryPoint> observed = <TrajectoryPoint>[
-        for (final TrajectoryPoint point in points)
-          if (!tail.isExtrapolated(point.time)) point,
-      ];
-      if (observed.length >= 2) {
-        return TrajectoryCurve.withTail(
-          toObservedCurve(observed),
-          points.sublist(observed.length),
-        );
-      }
+    if (tail != null && tail.seenLine.length >= 2) {
+      return TrajectoryCurve.throughSeenLine(
+        seenLine: tail.seenLine,
+        seenPoints: <TrajectoryPoint>[
+          for (final TrajectoryPoint point in points)
+            if (!tail.isExtrapolated(point.time)) point,
+        ],
+        tailPoints: <TrajectoryPoint>[
+          for (final TrajectoryPoint point in points)
+            if (tail.isExtrapolated(point.time)) point,
+        ],
+      );
     }
     return TrajectoryCurve.fromPoints(
       points,
@@ -230,16 +219,16 @@ class BallFlight {
   BallFlight withPoints(
     List<TrajectoryPoint> replacedPoints, {
     TrajectoryExtrapolatedTail? replacedTail,
-    bool? isObservedTrack,
   }) => BallFlight(
     points: replacedPoints,
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
-    isObservedTrack: isObservedTrack ?? this.isObservedTrack,
+    isObservedTrack: isObservedTrack,
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
-    extrapolatedTail: replacedTail ?? extrapolatedTail,
+    // 점만 바꾸면 관측 선은 점에서 다시 계산
+    extrapolatedTail: replacedTail ?? extrapolatedTail?.withoutSeenLine(),
     targetPosition: targetPosition,
     targetDistance: targetDistance,
     carryDistance: carryDistance,

@@ -13,7 +13,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.da
 
 /// 예측 꼬리 고치기 (#249, #312, #326, #371): 착지 옮기기 + 꼬리 모양 점 옮기기, 고친 꼬리는 자동 예측이 덮지 않음(isLandingMoved)
 /// 착지: 외삽 꼬리 있음 > 다시 그림 / 자동 감지 타구의 끝이 공중이거나 예측을 지운 타구 > 끝 뒤에 착지 꼬리 붙임 / 그 외(물리 초안·직접 찍은 끝) > 끝 점만 옮김
-/// 착지 쪽 모양은 TrajectoryLandingArc, 꼬리 모양 점은 TrajectoryTailArc, 관측 점은 바뀌지 않음
+/// 착지 쪽 모양은 TrajectoryLandingArc, 꼬리 모양 점은 TrajectoryTailArc
+/// 관측 점은 바뀌지 않고, 보이던 관측 선은 꼬리에 따로 저장해 다시 계산하지 않음 (#555)
 abstract final class TrajectoryLandingBend {
   // 붙이는 꼬리 점 간격 (초, 자동 외삽 꼬리와 같은 1/15초)
   static const double appendedTailPointSpacingSeconds = 1 / 15;
@@ -41,7 +42,7 @@ abstract final class TrajectoryLandingBend {
           flight.impactTime == null || flight.isPathFollowing
           ? null
           : TrajectoryTailRefit.refit(
-              TrajectoryTailRefit.toSeenFlight(flight),
+              flight,
               tail,
               storedLanding,
               _toLatestLandingTime(flight, latestLandingTime),
@@ -49,10 +50,6 @@ abstract final class TrajectoryLandingBend {
       if (reshaped != null) return reshaped;
     }
     if (flight.isPredictionRemoved || _isAutoEndInAir(flight)) {
-      final BallFlight? shortened = flight.isPredictionRemoved
-          ? null
-          : _shortenToLanding(flight, storedLanding);
-      if (shortened != null) return shortened;
       final BallFlight? appended = _appendTail(
         flight,
         storedLanding,
@@ -90,11 +87,7 @@ abstract final class TrajectoryLandingBend {
         !tail.isExtrapolated(points[pointIndex].time)) {
       return flight;
     }
-    final BallFlight seenFlight =
-        flight.impactTime == null || flight.isPathFollowing
-        ? flight
-        : TrajectoryTailRefit.toSeenFlight(flight);
-    final TrajectoryTailStart start = TrajectoryTailStart.of(seenFlight, tail);
+    final TrajectoryTailStart start = TrajectoryTailStart.of(flight, tail);
     final Offset landing = points.last.position;
     final TrajectoryTailArc arc = start.isRising
         ? TrajectoryTailArc.rising(
@@ -113,7 +106,7 @@ abstract final class TrajectoryLandingBend {
               position: storedTarget,
             ),
           );
-    return _withArc(seenFlight, tail, arc);
+    return _withArc(flight, tail, arc);
   }
 
   /// 꼬리 점 위치를 arc 위로 (착지 점은 arc의 착지)
@@ -121,17 +114,24 @@ abstract final class TrajectoryLandingBend {
     BallFlight flight,
     TrajectoryExtrapolatedTail tail,
     TrajectoryTailArc arc,
-  ) => flight.withPoints(<TrajectoryPoint>[
-    for (final TrajectoryPoint point in flight.points)
-      tail.isExtrapolated(point.time)
-          ? TrajectoryPoint(
-              time: point.time,
-              position: arc.positionAt(
-                _progressOf(point.time, tail, flight.points),
-              ),
-            )
-          : point,
-  ], replacedTail: tail.withLandingMoved());
+  ) => flight.withPoints(
+    <TrajectoryPoint>[
+      for (final TrajectoryPoint point in flight.points)
+        tail.isExtrapolated(point.time)
+            ? TrajectoryPoint(
+                time: point.time,
+                position: arc.positionAt(
+                  _progressOf(point.time, tail, flight.points),
+                ),
+              )
+            : point,
+    ],
+    replacedTail: tail.withLandingMoved(
+      flight.impactTime == null || flight.isPathFollowing
+          ? null
+          : TrajectoryTailRefit.toSeenLine(flight, tail.start),
+    ),
+  );
 
   static double _progressOf(
     Duration time,
@@ -159,8 +159,12 @@ abstract final class TrajectoryLandingBend {
     final List<TrajectoryPoint> seen = flight.points;
     final TrajectoryPoint end = seen.last;
     final Offset velocity = TrajectoryTailStart.toEndVelocity(seen);
+    final List<Offset> seenLine = TrajectoryTailRefit.toSeenLine(
+      flight,
+      end.time,
+    );
     final ({Offset position, Offset direction}) joint =
-        TrajectoryTailRefit.toJoint(seen, flight);
+        TrajectoryTailRefit.toJoint(seenLine);
     final TrajectoryLandingArc arc = TrajectoryLandingArc.natural(
       start: joint.position,
       direction: joint.direction,
@@ -189,77 +193,20 @@ abstract final class TrajectoryLandingBend {
       1,
       (tailSeconds / appendedTailPointSpacingSeconds).ceil(),
     );
-    int probe = 1;
-    final List<TrajectoryPoint> tailPoints = <TrajectoryPoint>[];
-    for (int step = 1; step <= stepCount; step++) {
-      // 낙하 시간표에서 같은 시간 비율의 위치
-      final double wanted = seconds.last * step / stepCount;
-      while (probe < TrajectoryFallTiming.probeCount &&
-          seconds[probe] < wanted) {
-        probe++;
-      }
-      final double span = seconds[probe] - seconds[probe - 1];
-      tailPoints.add(
-        TrajectoryPoint(
-          time:
-              end.time +
-              Duration(
-                microseconds:
-                    (tailSeconds *
-                            step /
-                            stepCount *
-                            Duration.microsecondsPerSecond)
-                        .round(),
-              ),
-          position: Offset.lerp(
-            path[probe - 1],
-            path[probe],
-            span <= 0 ? 1 : ((wanted - seconds[probe - 1]) / span).clamp(0, 1),
-          )!,
-        ),
-      );
-    }
+    final List<TrajectoryPoint> tailPoints = TrajectoryFallTiming.toTailPoints(
+      path: path,
+      seconds: seconds,
+      startTime: end.time,
+      tailSeconds: tailSeconds,
+      stepCount: stepCount,
+    );
     return flight.withPoints(
       <TrajectoryPoint>[...seen, ...tailPoints],
       replacedTail: TrajectoryExtrapolatedTail(
         start: end.time,
         isLandingReached: true,
         isLandingMoved: true,
-      ),
-    );
-  }
-
-  /// 평평하거나 내려가던 끝에서 뒤로 끌기: 지나친 관측 점을 빼고 새 착지에서 끝남 (그 외는 null)
-  static BallFlight? _shortenToLanding(
-    BallFlight flight,
-    Offset storedLanding,
-  ) {
-    List<TrajectoryPoint> seen = flight.points;
-    final Offset lastStep = seen.last.position - seen[seen.length - 2].position;
-    final bool isRising =
-        lastStep.dy <
-        -lastStep.distance * TrajectoryLandingArc.fallingDirection;
-    bool isBehind(Offset step, Offset toLanding) =>
-        step.dx * toLanding.dx + step.dy * toLanding.dy < 0;
-    if (isRising || !isBehind(lastStep, storedLanding - seen.last.position)) {
-      return null;
-    }
-    while (seen.length > 2) {
-      final Offset previous = seen[seen.length - 2].position;
-      if (!isBehind(seen.last.position - previous, storedLanding - previous)) {
-        break;
-      }
-      seen = seen.sublist(0, seen.length - 1);
-    }
-    return flight.withPoints(
-      <TrajectoryPoint>[
-        ...seen.take(seen.length - 1),
-        TrajectoryPoint(time: seen.last.time, position: storedLanding),
-      ],
-      replacedTail: TrajectoryExtrapolatedTail(
-        start: seen.last.time,
-        isLandingReached: true,
-        isLandingMoved: true,
+        seenLine: seenLine,
       ),
     );
   }

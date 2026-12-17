@@ -15,16 +15,20 @@ abstract final class TrajectoryTailRefit {
   static const double _minimumReach = 1e-6;
   static const double _keptDrag = 0.15;
 
-  /// 맞춤 곡선 타구: 점을 지금 보이는 선 위로 옮겨 따라가게 함 (꼬리를 고쳐도 관측 구간 선이 그대로)
-  static BallFlight toSeenFlight(BallFlight flight) {
-    if (flight.isObservedTrack) return flight;
-    return flight.withPoints(<TrajectoryPoint>[
-      for (final TrajectoryPoint point in flight.points)
-        TrajectoryPoint(
-          time: point.time,
-          position: flight.curve.positionAt(point.time) ?? point.position,
+  // 관측 선 표본 수 (길이 균등 간격)
+  static const int _seenLineSampleCount = 96;
+
+  /// 지금 화면에 보이는 선의 관측 구간(첫 점~end): 저장본이 있으면 그대로
+  static List<Offset> toSeenLine(BallFlight flight, Duration end) {
+    final List<Offset>? saved = flight.extrapolatedTail?.seenLine;
+    if (saved != null && saved.length >= 2) return saved;
+    final double endProgress = flight.curve.progressAt(end);
+    return List<Offset>.unmodifiable(<Offset>[
+      for (int index = 0; index < _seenLineSampleCount; index++)
+        flight.curve.positionAtProgress(
+          endProgress * index / (_seenLineSampleCount - 1),
         ),
-    ], isObservedTrack: true);
+    ]);
   }
 
   /// 꼬리를 새 착지까지 다시 풂: 지금 모양을 착지에 맞춰 옮기고 속도는 유지 (멀면 늦게, 가까우면 일찍 닿음)
@@ -44,14 +48,14 @@ abstract final class TrajectoryTailRefit {
       observed.length,
     );
     final TrajectoryPoint start = observed.last;
-    final ({Offset position, Offset direction}) joint = toJoint(
-      observed,
-      flight,
-    );
+    final List<Offset> seenLine = toSeenLine(flight, start.time);
+    final ({Offset position, Offset direction}) joint = toJoint(seenLine);
     final Offset direction = joint.direction;
     final List<Offset> positions = <Offset>[
       joint.position,
-      for (final TrajectoryPoint point in tailPoints) point.position,
+      // 지금 화면에 보이는 꼬리 (맞춤 곡선은 점을 그대로 지나지 않음)
+      for (final TrajectoryPoint point in tailPoints)
+        flight.curve.positionAt(point.time) ?? point.position,
     ];
     final List<Offset> movedPositions = _toMovedPositions(
       positions,
@@ -82,7 +86,7 @@ abstract final class TrajectoryTailRefit {
               ),
           position: movedPositions[index + 1],
         ),
-    ], replacedTail: tail.withLandingMoved());
+    ], replacedTail: tail.withLandingMoved(seenLine));
   }
 
   /// 지금 꼬리 모양(positions, 첫 점 = 이음새)을 storedLanding에 맞춰 옮긴 위치
@@ -147,17 +151,13 @@ abstract final class TrajectoryTailRefit {
     );
   }
 
-  /// 관측 곡선의 끝 자리와 진행 방향 (단위 벡터, 멈춰 있으면 아래)
-  static ({Offset position, Offset direction}) toJoint(
-    List<TrajectoryPoint> observed,
-    BallFlight flight,
-  ) {
-    final List<Offset> samples = flight.toObservedCurve(observed).samples;
+  /// 관측 선의 끝 자리와 진행 방향 (단위 벡터, 멈춰 있으면 아래)
+  static ({Offset position, Offset direction}) toJoint(List<Offset> seenLine) {
     final Offset step =
-        samples.last -
-        samples[math.max(0, samples.length - 1 - _directionSampleSpan)];
+        seenLine.last -
+        seenLine[math.max(0, seenLine.length - 1 - _directionSampleSpan)];
     return (
-      position: samples.last,
+      position: seenLine.last,
       direction: step.distance < _minimumReach
           ? const Offset(0, 1)
           : step / step.distance,
