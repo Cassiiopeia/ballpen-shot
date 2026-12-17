@@ -65,11 +65,25 @@ void main() {
           expect(plan.slots[index].startTime, plan.slots[index - 1].endTime);
         }
       },
-      '각 구간의 그림 시각은 구간 시작: 타구 시각 프레임에 선이 앞서 나타나지 않음 (#532)': () {
-        final VideoExportPlan plan = _buildPlan(style: fadingStyle);
-
-        for (final OverlayFrameSlot slot in plan.slots) {
-          expect(slot.sampleTime, slot.startTime);
+      '영상 프레임마다 한 장, 그 프레임 시각의 모습, 타구 앞 프레임에는 없음 (30·60fps, #532)': () {
+        for (final double fps in <double>[30, 29.93, 60]) {
+          final VideoExportPlan plan = _buildPlan(
+            style: fadingStyle,
+            videoFramesPerSecond: fps,
+          );
+          final double period = 1e6 / fps.roundToDouble();
+          // 타구 1.0s ~ 3.3s 의 모든 프레임 (앞 프레임은 없음)
+          for (int frame = 0; frame * period < 3.29e6; frame++) {
+            final Duration time = Duration(
+              microseconds: (frame * period).round(),
+            );
+            final Iterable<OverlayFrameSlot> shown = plan.slots.where(
+              (OverlayFrameSlot slot) =>
+                  slot.startTime <= time && time < slot.endTime,
+            );
+            expect(shown.length, time < const Duration(seconds: 1) ? 0 : 1);
+            if (shown.isNotEmpty) expect(shown.single.sampleTime, time);
+          }
         }
       },
       '페이드 아웃 끄면 마지막 모습이 영상 끝까지 남는 유지 구간 하나가 붙음': () {

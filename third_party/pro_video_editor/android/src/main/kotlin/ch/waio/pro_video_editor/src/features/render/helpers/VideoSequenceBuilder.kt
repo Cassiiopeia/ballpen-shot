@@ -691,6 +691,7 @@ class VideoSequenceBuilder(
                     HoldFirstFrameEffect(
                         holdDurationUs = clipOutputDurationUs(clip),
                         holdEndUs = outputEndUs,
+                        framePeriodUs = readFramePeriodUs(clip.inputPath),
                     )
                 )
             } else {
