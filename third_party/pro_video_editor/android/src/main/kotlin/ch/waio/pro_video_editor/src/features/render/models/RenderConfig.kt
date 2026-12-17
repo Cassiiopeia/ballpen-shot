@@ -59,7 +59,9 @@ data class VideoClip(
     /** Start position on the layer timeline in microseconds (composition only). */
     val timelineStartUs: Long? = null,
     /** Placement within the composition canvas (composition only). */
-    val transform: SegmentTransformConfig? = null
+    val transform: SegmentTransformConfig? = null,
+    /** ballpen-shot (#533): 첫 프레임을 구간 길이만큼 반복 (멈춘 화면) */
+    val holdsFirstFrame: Boolean = false
 ) {
     companion object {
         /** Parses a clip from a platform-channel map. */
@@ -77,7 +79,8 @@ data class VideoClip(
                 reverseVideo = clipMap["reverseVideo"] as? Boolean ?: false,
                 transition = transitionRaw?.let { TransitionConfig.fromMap(it) },
                 timelineStartUs = (clipMap["timelineStartUs"] as? Number)?.toLong(),
-                transform = transformRaw?.let { SegmentTransformConfig.fromMap(it) }
+                transform = transformRaw?.let { SegmentTransformConfig.fromMap(it) },
+                holdsFirstFrame = clipMap["holdsFirstFrame"] as? Boolean ?: false
             )
         }
     }
