@@ -6,11 +6,12 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 
 /// 있는 예측 꼬리를 새 착지까지 다시 풂: 관측 곡선 고정 + 착지 쪽 모양만 다시 계산 (#555)
 abstract final class TrajectoryTailRefit {
-  // 시작 방향을 재는 곡선 끝 표본 칸 수
-  static const int _directionSampleSpan = 4;
+  // 모양을 늘리는 배율 상한
+  static const double _maximumScale = 3;
   // 거리 0으로 보는 값, 꼬리의 남은 모양을 지우는 끌기 거리 (화면 비율)
   static const double _minimumReach = 1e-6;
   static const double _keptDrag = 0.15;
@@ -49,17 +50,29 @@ abstract final class TrajectoryTailRefit {
     );
     final TrajectoryPoint start = observed.last;
     final List<Offset> seenLine = toSeenLine(flight, start.time);
-    final ({Offset position, Offset direction}) joint = toJoint(seenLine);
-    final Offset direction = joint.direction;
+    final bool isSaved = tail.seenLine.isNotEmpty;
+    final ({Offset position, Offset direction}) joint =
+        TrajectorySeenSplit.toJoint(
+          TrajectorySeenSplit.toLine(seenLine, tail.seenRatio),
+        );
+    final double seenRatio = TrajectorySeenSplit.toRatio(
+      seenLine,
+      storedLanding,
+    );
     final List<Offset> positions = <Offset>[
       joint.position,
       // 지금 화면에 보이는 꼬리 (맞춤 곡선은 점을 그대로 지나지 않음)
       for (final TrajectoryPoint point in tailPoints)
-        flight.curve.positionAt(point.time) ?? point.position,
+        isSaved
+            ? point.position
+            : flight.curve.positionAt(point.time) ?? point.position,
     ];
     final List<Offset> movedPositions = _toMovedPositions(
       positions,
-      direction,
+      joint.direction,
+      TrajectorySeenSplit.toJoint(
+        TrajectorySeenSplit.toLine(seenLine, seenRatio),
+      ),
       storedLanding,
     );
     final Duration previousDuration = tailPoints.last.time - start.time;
@@ -86,13 +99,14 @@ abstract final class TrajectoryTailRefit {
               ),
           position: movedPositions[index + 1],
         ),
-    ], replacedTail: tail.withLandingMoved(seenLine));
+    ], replacedTail: tail.withLandingMoved(seenLine, seenRatio));
   }
 
   /// 지금 꼬리 모양(positions, 첫 점 = 이음새)을 storedLanding에 맞춰 옮긴 위치
   static List<Offset> _toMovedPositions(
     List<Offset> positions,
     Offset direction,
+    ({Offset position, Offset direction}) movedJoint,
     Offset storedLanding,
   ) {
     final Offset start = positions.first;
@@ -107,23 +121,33 @@ abstract final class TrajectoryTailRefit {
     final double previousReach = (positions.last - start).distance;
     final double scale = previousReach < _minimumReach
         ? 1
-        : (storedLanding - start).distance / previousReach;
-    TrajectoryLandingArc arcTo(Offset landing, double arcScale) =>
-        TrajectoryLandingArc.shaped(
-          start: start,
-          direction: direction,
-          landing: landing,
-          handle: fitted.handle * arcScale,
-          secondOffset: fitted.secondOffset * arcScale,
-        );
-    final TrajectoryLandingArc previous = arcTo(positions.last, 1);
-    final TrajectoryLandingArc moved = arcTo(storedLanding, scale);
+        : math.min(
+            _maximumScale,
+            (storedLanding - movedJoint.position).distance / previousReach,
+          );
+    TrajectoryLandingArc arcTo(
+      ({Offset position, Offset direction}) joint,
+      Offset landing,
+      double arcScale,
+    ) => TrajectoryLandingArc.shaped(
+      start: joint.position,
+      direction: joint.direction,
+      landing: landing,
+      handle: fitted.handle * arcScale,
+      secondOffset: fitted.secondOffset * arcScale,
+    );
+    final TrajectoryLandingArc previous = arcTo(
+      (position: start, direction: direction),
+      positions.last,
+      1,
+    );
+    final TrajectoryLandingArc moved = arcTo(movedJoint, storedLanding, scale);
     // 맞춤이 못 담은 모양은 조금 끌 때 남기고 멀리 끌수록 지움 (제자리면 지금 선 그대로)
     final double keptShape =
         math.max(0, 1 - (storedLanding - positions.last).distance / _keptDrag) *
         math.min(1, scale);
     return <Offset>[
-      start,
+      movedJoint.position,
       for (int index = 1; index < positions.length - 1; index++)
         moved.positionAt(ratios[index]) +
             (positions[index] - previous.positionAt(ratios[index])) * keptShape,
@@ -148,19 +172,6 @@ abstract final class TrajectoryTailRefit {
       math
           .max(latestDuration.inMicroseconds, previousDuration.inMicroseconds)
           .toDouble(),
-    );
-  }
-
-  /// 관측 선의 끝 자리와 진행 방향 (단위 벡터, 멈춰 있으면 아래)
-  static ({Offset position, Offset direction}) toJoint(List<Offset> seenLine) {
-    final Offset step =
-        seenLine.last -
-        seenLine[math.max(0, seenLine.length - 1 - _directionSampleSpan)];
-    return (
-      position: seenLine.last,
-      direction: step.distance < _minimumReach
-          ? const Offset(0, 1)
-          : step / step.distance,
     );
   }
 
