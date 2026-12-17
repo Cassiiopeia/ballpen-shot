@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/overlay_png_encoder.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
@@ -117,21 +118,31 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
     final ui.Picture picture = recorder.endRecording();
     final ui.Image image = await picture.toImage(widthPixels, heightPixels);
     try {
-      final ByteData? pngBytes = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (pngBytes == null) {
-        throw const FormatException('overlay frame png encoding failed');
-      }
-      await File(filePath).writeAsBytes(
-        pngBytes.buffer.asUint8List(
-          pngBytes.offsetInBytes,
-          pngBytes.lengthInBytes,
-        ),
-      );
+      await File(filePath).writeAsBytes(await _encodePng(image));
     } finally {
       image.dispose();
       picture.dispose();
     }
+  }
+
+  /// 그림 > PNG: iOS 는 가볍게 직접 인코딩 (#550), 그 외는 Flutter 인코더 (같은 결과를 확인한 곳만 바꿈)
+  Future<Uint8List> _encodePng(ui.Image image) async {
+    final bool isLightEncoding = defaultTargetPlatform == TargetPlatform.iOS;
+    final ByteData? bytes = await image.toByteData(
+      format: isLightEncoding
+          ? ui.ImageByteFormat.rawExtendedRgba128
+          : ui.ImageByteFormat.png,
+    );
+    if (bytes == null) {
+      throw const FormatException('overlay frame png encoding failed');
+    }
+    if (!isLightEncoding) {
+      return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    }
+    return encodeOverlayPng(
+      bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.lengthInBytes ~/ 4),
+      image.width,
+      image.height,
+    );
   }
 }
