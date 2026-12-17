@@ -39,10 +39,7 @@ class TrajectoryLandingArc {
     required Offset secondOffset,
   }) {
     final bool isFalling = direction.dy > fallingDirection;
-    // 내려가던 공은 지금 높이보다 위에 떨어지지 않음
-    final Offset end = isFalling
-        ? Offset(landing.dx, math.max(landing.dy, start.dy + _minimumFallDrop))
-        : landing;
+    final Offset end = _toReachableLanding(start, direction, landing);
     // 착지가 출발 바로 곁이면 고정 길이들도 거리에 비례해 줄임 (제자리면 점 하나)
     final double reach = (end - start).distance;
     double length = math.min(math.max(0, handle), reach);
@@ -85,6 +82,28 @@ class TrajectoryLandingArc {
         vertical,
       ),
       end,
+    );
+  }
+
+  /// 끈 자리 > 공이 닿을 수 있는 착지: 가로로 날던 공은 뒤로 돌아오지 않고, 내려가던 공은 지금 높이보다 위에 떨어지지 않음
+  static Offset _toReachableLanding(
+    Offset start,
+    Offset direction,
+    Offset landing,
+  ) {
+    final bool isLevel =
+        direction.dy > -fallingDirection &&
+        direction.dx.abs() > direction.dy.abs();
+    final double horizontal = !isLevel
+        ? landing.dx
+        : direction.dx > 0
+        ? math.max(landing.dx, start.dx)
+        : math.min(landing.dx, start.dx);
+    return Offset(
+      horizontal,
+      direction.dy > fallingDirection
+          ? math.max(landing.dy, start.dy + _minimumFallDrop)
+          : landing.dy,
     );
   }
 

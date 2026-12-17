@@ -197,6 +197,15 @@ void main() {
               moved.curve.positionAtProgress(sample / 40),
           ];
           final String reason = '$column, $row';
+          // 보이는 구간은 별도 데이터: 관측 점 그대로, 저장한 관측 선은 어디로 끌어도 같음
+          expect(moved.points.take(5), base.points.take(5), reason: reason);
+          if (target != landing) {
+            expect(
+              moved.extrapolatedTail!.seenLine,
+              nudged.extrapolatedTail!.seenLine,
+              reason: reason,
+            );
+          }
           expect((curve.last - target).distance, lessThan(0.01));
           expect(curve.last.dy, greaterThan(curve[38].dy), reason: reason);
           expect(

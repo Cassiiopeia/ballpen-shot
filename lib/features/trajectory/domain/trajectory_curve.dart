@@ -126,57 +126,57 @@ class TrajectoryCurve {
     );
   }
 
-  /// head(관측 곡선) 끝에 tailPoints를 이어 붙인 곡선: head 모양은 그대로
-  factory TrajectoryCurve.withTail(
-    TrajectoryCurve head,
-    List<TrajectoryPoint> tailPoints,
-  ) {
-    final List<Offset> positions = <Offset>[
-      ...head.samples,
+  /// 저장한 관측 선(길이 균등 표본) + 꼬리 점을 그대로 지나는 곡선 (다시 맞추지 않음)
+  /// seenPoints·tailPoints: 선 위에 도달하는 시각 (관측 점은 선에서 가장 가까운 자리)
+  factory TrajectoryCurve.throughSeenLine({
+    required List<Offset> seenLine,
+    required List<TrajectoryPoint> seenPoints,
+    required List<TrajectoryPoint> tailPoints,
+  }) {
+    final FollowedPath path = FollowedPath.through(<Offset>[
+      ...seenLine,
       for (final TrajectoryPoint point in tailPoints) point.position,
-    ];
-    final FollowedPath path = FollowedPath.through(positions);
-    final int lastHeadIndex = head.samples.length - 1;
-    // head 점의 진행률 > 이어 붙인 경로의 매개변수
-    double toParameter(Duration time) {
-      final double index = head.progressAt(time) * lastHeadIndex;
-      final int lower = index.floor().clamp(0, lastHeadIndex);
-      final int upper = (lower + 1).clamp(0, lastHeadIndex);
-      return lerpDouble(
-        path.knotParameters[lower],
-        path.knotParameters[upper],
-        index - lower,
-      )!;
+    ]);
+    final List<TrajectoryPoint> timedPoints =
+        TrajectoryCurveFitting.keepOnePerTime(<TrajectoryPoint>[
+          ...seenPoints,
+          ...tailPoints,
+        ]);
+    final int seenCount = timedPoints.length - tailPoints.length;
+    int nearest = 0;
+    final List<double> progresses = <double>[];
+    for (int index = 0; index < timedPoints.length; index++) {
+      if (index >= seenCount) {
+        progresses.add(
+          path.knotParameters[seenLine.length + index - seenCount],
+        );
+        continue;
+      }
+      // 앞 점보다 뒤에서만 찾아 진행이 되돌아가지 않게, 끝 관측 점은 선 끝
+      final Offset position = timedPoints[index].position;
+      for (int sample = nearest + 1; sample < seenLine.length; sample++) {
+        if ((seenLine[sample] - position).distance <
+            (seenLine[nearest] - position).distance) {
+          nearest = sample;
+        }
+      }
+      if (index == seenCount - 1) nearest = seenLine.length - 1;
+      progresses.add(index == 0 ? 0 : path.knotParameters[nearest]);
     }
-
-    final List<TrajectoryPoint> headPoints = head._keptPoints;
-    final int sampleCount = positions.length * 4;
+    final int sampleCount = (seenLine.length + tailPoints.length) * 4;
     return TrajectoryCurve._(
-      keptPoints: List<TrajectoryPoint>.unmodifiable(<TrajectoryPoint>[
-        ...headPoints,
-        ...tailPoints,
-      ]),
+      keptPoints: List<TrajectoryPoint>.unmodifiable(timedPoints),
       samples: List<Offset>.unmodifiable(<Offset>[
         for (int index = 0; index < sampleCount; index++)
           path.positionAt(index / (sampleCount - 1)),
       ]),
-      droppedPointCount: head.droppedPointCount,
+      droppedPointCount: 0,
       path: path,
       endParameter: 1,
-      progressMap: MonotoneProgressMap(
-        <double>[
-          for (final TrajectoryPoint point in <TrajectoryPoint>[
-            ...headPoints,
-            ...tailPoints,
-          ])
-            TrajectoryCurveFitting.toSeconds(point.time),
-        ],
-        <double>[
-          for (final TrajectoryPoint point in headPoints)
-            toParameter(point.time),
-          ...path.knotParameters.sublist(head.samples.length),
-        ],
-      ),
+      progressMap: MonotoneProgressMap(<double>[
+        for (final TrajectoryPoint point in timedPoints)
+          TrajectoryCurveFitting.toSeconds(point.time),
+      ], progresses),
     );
   }
 
