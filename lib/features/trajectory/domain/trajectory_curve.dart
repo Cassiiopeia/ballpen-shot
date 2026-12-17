@@ -126,6 +126,60 @@ class TrajectoryCurve {
     );
   }
 
+  /// head(관측 곡선) 끝에 tailPoints를 이어 붙인 곡선: head 모양은 그대로
+  factory TrajectoryCurve.withTail(
+    TrajectoryCurve head,
+    List<TrajectoryPoint> tailPoints,
+  ) {
+    final List<Offset> positions = <Offset>[
+      ...head.samples,
+      for (final TrajectoryPoint point in tailPoints) point.position,
+    ];
+    final FollowedPath path = FollowedPath.through(positions);
+    final int lastHeadIndex = head.samples.length - 1;
+    // head 점의 진행률 > 이어 붙인 경로의 매개변수
+    double toParameter(Duration time) {
+      final double index = head.progressAt(time) * lastHeadIndex;
+      final int lower = index.floor().clamp(0, lastHeadIndex);
+      final int upper = (lower + 1).clamp(0, lastHeadIndex);
+      return lerpDouble(
+        path.knotParameters[lower],
+        path.knotParameters[upper],
+        index - lower,
+      )!;
+    }
+
+    final List<TrajectoryPoint> headPoints = head._keptPoints;
+    final int sampleCount = positions.length * 4;
+    return TrajectoryCurve._(
+      keptPoints: List<TrajectoryPoint>.unmodifiable(<TrajectoryPoint>[
+        ...headPoints,
+        ...tailPoints,
+      ]),
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < sampleCount; index++)
+          path.positionAt(index / (sampleCount - 1)),
+      ]),
+      droppedPointCount: head.droppedPointCount,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(
+        <double>[
+          for (final TrajectoryPoint point in <TrajectoryPoint>[
+            ...headPoints,
+            ...tailPoints,
+          ])
+            TrajectoryCurveFitting.toSeconds(point.time),
+        ],
+        <double>[
+          for (final TrajectoryPoint point in headPoints)
+            toParameter(point.time),
+          ...path.knotParameters.sublist(head.samples.length),
+        ],
+      ),
+    );
+  }
+
   static const TrajectoryCurve empty = TrajectoryCurve._(
     keptPoints: <TrajectoryPoint>[],
     samples: <Offset>[],

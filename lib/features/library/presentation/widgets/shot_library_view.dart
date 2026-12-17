@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_bottom_scrim.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_drag_selection.dart';
@@ -238,10 +239,10 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
               ],
             ),
             Positioned(
-              left: BsSpacing.screenEdge,
-              right: BsSpacing.screenEdge,
-              bottom: BsSpacing.screenEdge,
-              child: _buildBottomAction(),
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: BsBottomScrim(child: _buildBottomAction()),
             ),
           ],
         ),

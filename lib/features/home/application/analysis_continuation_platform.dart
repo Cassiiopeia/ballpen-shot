@@ -135,6 +135,14 @@ abstract final class AnalysisContinuationTexts {
       ? '${progress.percent}% · ${AnalysisPauseLabels.resumeLine}'
       : '${progress.percent}%';
 
+  // 시스템이 이어 가기를 끝냈을 때 진행 화면 한 줄
+  static const String resumeOnOpenDetail = '앱을 열면 이어서 할게요';
+
+  /// 시스템이 이어 가기를 끝냈을 때 제목: "잠시 멈춤 2/5"
+  static String toPausedTitle(AnalysisContinuationProgress progress) =>
+      '${AnalysisPauseLabels.title}'
+      ' ${progress.currentNumber}/${progress.totalCount}';
+
   /// 완료 제목: 메모리로 멈춘 영상이 있으면 그 사유, 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"
   static String toCompletionTitle(AnalysisContinuationProgress progress) =>
       progress.memoryStoppedCount > 0
