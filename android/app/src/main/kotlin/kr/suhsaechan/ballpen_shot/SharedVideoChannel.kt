@@ -55,27 +55,27 @@ class SharedVideoChannel(context: Context) {
 
     /** 복사 스레드: 진행률 알림 > 묶음 결과를 대기 목록에 */
     private fun copyAll(videoUris: List<Uri>) {
-        var batch = mapOf<String, Any>(KEY_FAILED_COUNT to videoUris.size)
-        try {
-            val copyResult = copier.copy(videoUris) { percent ->
+        val copyResult = copyResultOrAllFailed(
+            videoUris.size,
+            onFailure = { Log.w(LOG_TAG, "[shared video] copy failed : ${it.javaClass.simpleName}") },
+        ) {
+            copier.copy(videoUris) { percent ->
                 mainHandler.post {
                     copyPercent = percent
                     notifyChanged()
                 }
             }
-            batch = mapOf(
-                KEY_VIDEO_PATHS to copyResult.videoPaths,
-                KEY_REJECTED_COUNT to copyResult.rejectedCount,
-                KEY_FAILED_COUNT to copyResult.failedCount,
+        }
+        mainHandler.post {
+            pendingBatches.add(
+                mapOf(
+                    KEY_VIDEO_PATHS to copyResult.videoPaths,
+                    KEY_REJECTED_COUNT to copyResult.rejectedCount,
+                    KEY_FAILED_COUNT to copyResult.failedCount,
+                ),
             )
-        } catch (error: RuntimeException) {
-            Log.w(LOG_TAG, "[shared video] copy failed : ${error.javaClass.simpleName}")
-        } finally {
-            mainHandler.post {
-                pendingBatches.add(batch)
-                copyingCount--
-                notifyChanged()
-            }
+            copyingCount--
+            notifyChanged()
         }
     }
 

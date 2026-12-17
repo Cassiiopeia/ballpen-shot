@@ -93,7 +93,7 @@ class BackgroundAnalysisCoordinator {
   }
 
   /// 영상 여러 개: 고른 순서대로 하나씩 샷을 만들어 대기열에 넣기 (샷 저장이 실패하면 거기서 멈추고 안내)
-  /// 진행·취소·저장 공간 확인은 VideoImportRunner, 이미 가져오는 중이면 끝난 뒤 이어서 (겹치지 않게)
+  /// 가져오는 동안 분석 시작은 미룸. 진행·취소·저장 공간 확인은 VideoImportRunner, 이미 가져오는 중이면 끝난 뒤 이어서 (겹치지 않게)
   Future<void> importVideos(
     List<String> sourceVideoPaths, {
     required Future<double?> Function(String videoFilePath)
@@ -101,27 +101,29 @@ class BackgroundAnalysisCoordinator {
   }) {
     final Future<void> previousImport = _importTail;
     final Future<void> thisImport = previousImport.then(
-      (_) => VideoImportRunner(
-        notifier: _ref.read(videoImportProvider.notifier),
-        diskSpaceReader: _ref.read(freeDiskSpaceReaderProvider),
-        isActive: () => _ref.mounted,
-        importOne: (String sourceVideoPath) async {
-          // 보관함이 없는 환경(웹)만 샷 없이 분석, 그 밖의 저장 실패는 조용히 넘기지 않음 (#499)
-          if (!isAvailable) {
-            _queue.enqueue(<String>[sourceVideoPath]);
-            return ImportedVideoResult.analyzedOnly;
-          }
-          final Shot? shot = await importVideo(
-            sourceVideoPath: sourceVideoPath,
-            videoAspectRatio:
-                await readVideoAspectRatio(sourceVideoPath) ??
-                Shot.defaultVideoAspectRatio,
-          );
-          return shot == null
-              ? ImportedVideoResult.saveFailed
-              : ImportedVideoResult.savedAsShot;
-        },
-      ).run(sourceVideoPaths),
+      (_) => _queue.holdStartWhile(
+        () => VideoImportRunner(
+          notifier: _ref.read(videoImportProvider.notifier),
+          diskSpaceReader: _ref.read(freeDiskSpaceReaderProvider),
+          isActive: () => _ref.mounted,
+          importOne: (String sourceVideoPath) async {
+            // 보관함이 없는 환경(웹)만 샷 없이 분석, 그 밖의 저장 실패는 조용히 넘기지 않음 (#499)
+            if (!isAvailable) {
+              _queue.enqueue(<String>[sourceVideoPath]);
+              return ImportedVideoResult.analyzedOnly;
+            }
+            final Shot? shot = await importVideo(
+              sourceVideoPath: sourceVideoPath,
+              videoAspectRatio:
+                  await readVideoAspectRatio(sourceVideoPath) ??
+                  Shot.defaultVideoAspectRatio,
+            );
+            return shot == null
+                ? ImportedVideoResult.saveFailed
+                : ImportedVideoResult.savedAsShot;
+          },
+        ).run(sourceVideoPaths),
+      ),
     );
     // 앞 실행이 실패해도 다음 요청은 이어서
     _importTail = thisImport.catchError((Object _) {});
@@ -149,6 +151,17 @@ class BackgroundAnalysisCoordinator {
       shouldReplaceFlights: false,
       shouldRunNext: true,
     );
+  }
+
+  /// 거듭 꺼져 멈춘 샷 이어 하기: 낮은 메모리 설정으로 대기 줄 맨 앞 (#526)
+  Future<void> resumePausedShot(String shotId) async {
+    AppLogger.info(_logTag, 'paused shot resumed');
+    await _runRequest(() async {
+      await _recorder.recordPausedResumed(shotId);
+      if (!_ref.mounted) return;
+      final Shot? shot = _readLibrary()?.findShot(shotId);
+      if (shot != null) _enqueueShot(shot, shouldRunNext: true);
+    });
   }
 
   /// 보관함 다시 분석: 받은 순서대로 대기 줄 끝에, 끝나면 확인된 타구로 궤적 교체 (이미 대기·분석 중인 샷은 건너뜀)
@@ -321,7 +334,9 @@ class BackgroundAnalysisCoordinator {
     }
     for (final String shotId in previous.difference(hiddenShotIds)) {
       final Shot? shot = _readLibrary()?.findShot(shotId);
-      if (shot?.analysis?.status == ShotAnalysisStatus.pending) {
+      final ShotAnalysis? analysis = shot?.analysis;
+      if (analysis?.status == ShotAnalysisStatus.pending &&
+          !analysis!.isPausedByInterruptions) {
         _enqueueShot(shot!);
       }
     }

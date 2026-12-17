@@ -79,6 +79,9 @@ abstract final class BsSizes {
   static const double riseInDistance = 8;
   // 터치 대상 최소 한 변
   static const double touchTarget = 48;
+  // 상태 표시(진행 호·확인) 한 칸과 선 굵기
+  static const double statusMark = 16;
+  static const double statusMarkStroke = 1.75;
   // 세그먼트 보이는 높이가 누름 영역보다 위아래로 들어간 폭
   static const double segmentedTrackInset = 6;
   // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이

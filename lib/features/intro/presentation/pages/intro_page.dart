@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_scene.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_settings_sheet.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
@@ -15,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
 /// 첫 실행 소개: 한 장면(공이 날아가 선이 남음) > 장면이 위로 물러나며 두 질문 > 마지막 버튼
 /// 언제든 건너뛰기, 동작 줄이기면 장면은 마지막 모습으로 바로 보임
@@ -165,6 +167,20 @@ class _IntroPageState extends ConsumerState<IntroPage>
             timeline: _timeline,
             semanticLabel: _sceneSemanticLabel,
             distanceLabel: _buildDistanceLabel(unit),
+          ),
+        ),
+        // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
+        const SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: BsSpacing.screenEdge,
+                top: BsSizes.touchTarget + BsSpacing.md,
+                right: BsSpacing.screenEdge,
+              ),
+              child: DeviceTuningPill(style: BsSurfaceStyle.videoOverlay),
+            ),
           ),
         ),
         SafeArea(

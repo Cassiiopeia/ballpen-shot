@@ -18,6 +18,13 @@ Map<String, Object?> _describeShot(AutoTrackCandidate candidate) => <String, Obj
       'pointCount': candidate.points.length,
       'launchSpeed': candidate.launchSpeedMetersPerSecond,
       'shape': candidate.shotShape?.name,
+      // 결과 점: '시각ms:x,y' (검출 검증의 동일성 비교)
+      'points': candidate.points
+          .map(
+            (p) =>
+                '${p.time.inMilliseconds}:${p.position.dx.toStringAsFixed(4)},${p.position.dy.toStringAsFixed(4)}',
+          )
+          .join(' '),
     };
 
 Future<void> main(List<String> arguments) async {
