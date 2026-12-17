@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart
 import 'package:ballpen_shot/features/auto_track/domain/flight_sharp_turn_check.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_summary.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_tail_trimmer.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_heatmap_tile_cache.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_continuation_tail_trimmer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
@@ -56,6 +57,8 @@ abstract final class BallFlightModelStage {
     );
     final PixelRegion? box = _flightBox(reader, referenceRest);
     if (first < 0 || box == null) return noFlight;
+    // 첫 추적과 다시 잇기는 프레임·비행 상자·기준 프레임이 같아 타일을 나눠 씀 (#530)
+    final FlightHeatmapTileCache tileCache = FlightHeatmapTileCache();
     Future<_TrackedChain> trackWith(
       BallFlightTrackerSettings settings, {
       int impactLeadFrames = 0,
@@ -67,6 +70,7 @@ abstract final class BallFlightModelStage {
         box: box,
         referenceFrame:
             departureFrame + BallModelSettings.flightReferenceOffset,
+        tileCache: tileCache,
       ),
       settings: settings,
       restX: referenceRest.x - box.left,
@@ -121,6 +125,13 @@ abstract final class BallFlightModelStage {
     if (!tracked.summary.isWeak) return tracked;
     final _TrackedChain rescued = await rescue();
     _logRescueAttempt(rescued, departureFrame);
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight chain : departure=$departureFrame'
+      ' inference first=${tracked.source.inferenceCallCount}'
+      ' rescue=${rescued.source.inferenceCallCount}'
+      ' reused=${rescued.source.reusedInferenceCount}',
+    );
     if (rescued.summary.pointCount <
         BallModelSettings.candidateMinimumFlightPoints) {
       return tracked;
