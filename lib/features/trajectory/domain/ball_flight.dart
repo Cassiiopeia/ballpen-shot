@@ -146,6 +146,8 @@ class BallFlight {
     if (tail != null && tail.seenLine.length >= 2) {
       return TrajectoryCurve.throughSeenLine(
         seenLine: tail.seenLine,
+        seenRatio: tail.seenRatio,
+        tailStart: tail.start,
         seenPoints: <TrajectoryPoint>[
           for (final TrajectoryPoint point in points)
             if (!tail.isExtrapolated(point.time)) point,

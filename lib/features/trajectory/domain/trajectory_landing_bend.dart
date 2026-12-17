@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fall_timing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_refit.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.dart';
@@ -163,8 +164,14 @@ abstract final class TrajectoryLandingBend {
       flight,
       end.time,
     );
+    final double seenRatio = TrajectorySeenSplit.toRatio(
+      seenLine,
+      storedLanding,
+    );
     final ({Offset position, Offset direction}) joint =
-        TrajectoryTailRefit.toJoint(seenLine);
+        TrajectorySeenSplit.toJoint(
+          TrajectorySeenSplit.toLine(seenLine, seenRatio),
+        );
     final TrajectoryLandingArc arc = TrajectoryLandingArc.natural(
       start: joint.position,
       direction: joint.direction,
@@ -207,6 +214,7 @@ abstract final class TrajectoryLandingBend {
         isLandingReached: true,
         isLandingMoved: true,
         seenLine: seenLine,
+        seenRatio: seenRatio,
       ),
     );
   }

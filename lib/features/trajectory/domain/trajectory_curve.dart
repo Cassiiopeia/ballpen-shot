@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/followed_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 
@@ -132,7 +133,18 @@ class TrajectoryCurve {
     required List<Offset> seenLine,
     required List<TrajectoryPoint> seenPoints,
     required List<TrajectoryPoint> tailPoints,
+    double seenRatio = 1,
+    Duration tailStart = Duration.zero,
   }) {
+    if (seenRatio < 1) {
+      return TrajectoryCurve._throughSplitLine(
+        seenLine: seenLine,
+        seenPoints: seenPoints,
+        tailPoints: tailPoints,
+        seenRatio: seenRatio,
+        tailStart: tailStart,
+      );
+    }
     final FollowedPath path = FollowedPath.through(<Offset>[
       ...seenLine,
       for (final TrajectoryPoint point in tailPoints) point.position,
@@ -177,6 +189,43 @@ class TrajectoryCurve {
         for (final TrajectoryPoint point in timedPoints)
           TrajectoryCurveFitting.toSeconds(point.time),
       ], progresses),
+    );
+  }
+
+  /// 관측 선을 seenRatio 까지만 그림: 갈라지는 시각은 가장 가까운 관측 점 사이에서 정하고 꼬리 시간을 거기부터로 늘림
+  factory TrajectoryCurve._throughSplitLine({
+    required List<Offset> seenLine,
+    required List<TrajectoryPoint> seenPoints,
+    required List<TrajectoryPoint> tailPoints,
+    required double seenRatio,
+    required Duration tailStart,
+  }) {
+    final List<Offset> drawnLine = TrajectorySeenSplit.toLine(
+      seenLine,
+      seenRatio,
+    );
+    final Duration splitTime = TrajectorySeenSplit.toTime(
+      seenLine,
+      seenPoints,
+      seenRatio,
+    );
+    final Duration end = tailPoints.last.time;
+    final double stretch =
+        (end - splitTime).inMicroseconds / (end - tailStart).inMicroseconds;
+    return TrajectoryCurve.throughSeenLine(
+      seenLine: drawnLine,
+      seenPoints: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in seenPoints)
+          if (point.time < splitTime) point,
+        TrajectoryPoint(time: splitTime, position: drawnLine.last),
+      ],
+      tailPoints: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in tailPoints)
+          TrajectoryPoint(
+            time: splitTime + (point.time - tailStart) * stretch,
+            position: point.position,
+          ),
+      ],
     );
   }
 
