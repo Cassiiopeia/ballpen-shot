@@ -142,11 +142,12 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
           video: sourceVideo,
           startTime: sourceDuration - freezeSourceSpan,
           endTime: sourceDuration,
-          // 원본 끝부분을 유지 시간에 걸쳐 늘려 멈춘 화면처럼
+          // 원본 끝부분을 유지 시간만큼 늘림 (Android 는 첫 프레임 반복, 소리 길이는 배속으로)
           playbackSpeed:
               freezeSourceSpan.inMicroseconds /
               lastFrameHoldDuration.inMicroseconds,
           volume: 0,
+          holdsFirstFrame: true,
         ),
     ];
   }

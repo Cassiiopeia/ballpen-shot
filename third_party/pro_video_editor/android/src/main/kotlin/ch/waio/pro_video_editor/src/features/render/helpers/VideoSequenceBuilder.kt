@@ -324,7 +324,9 @@ class VideoSequenceBuilder(
 
         // Build EditedMediaItems for each clip
         val editedMediaItems = timelineClips.mapIndexed { index, clip ->
-            buildEditedMediaItem(index, clip, normalizedAudioEffects, fadeInfos[index])
+            // ballpen-shot (#533): 이 구간까지의 출력 길이 (멈춘 화면이 끝나는 시각)
+            val outputEndUs = timelineClips.take(index + 1).sumOf(::clipOutputDurationUs)
+            buildEditedMediaItem(index, clip, normalizedAudioEffects, fadeInfos[index], outputEndUs)
         }
 
         Log.d(RENDER_TAG, "Total EditedMediaItems created: ${editedMediaItems.size}")
@@ -538,7 +540,8 @@ class VideoSequenceBuilder(
         index: Int,
         clip: VideoClip,
         normalizedAudioEffects: List<AudioProcessor>,
-        fadeInfo: ClipFadeInfo?
+        fadeInfo: ClipFadeInfo?,
+        outputEndUs: Long
     ): EditedMediaItem {
         Log.d(RENDER_TAG, "Processing clip $index: ${clip.inputPath}")
         val inputFile = File(clip.inputPath)
@@ -681,7 +684,18 @@ class VideoSequenceBuilder(
         val clipSpeed = clip.playbackSpeed
         val finalAudioEffects: List<AudioProcessor> = if (clipSpeed != null && clipSpeed > 0f && clipSpeed != 1.0f) {
             Log.d(RENDER_TAG, "Clip $index playback speed: ${clipSpeed}x")
-            clipVideoEffects += SpeedChangeEffect(clipSpeed)
+            // ballpen-shot (#533): 멈춘 화면 구간은 프레임 반복 (overlay 보다 앞이라야 장마다 선이 그려짐)
+            if (clip.holdsFirstFrame) {
+                clipVideoEffects.add(
+                    0,
+                    HoldFirstFrameEffect(
+                        holdDurationUs = clipOutputDurationUs(clip),
+                        holdEndUs = outputEndUs,
+                    )
+                )
+            } else {
+                clipVideoEffects += SpeedChangeEffect(clipSpeed)
+            }
             perClipAudioProcessors.apply {
                 add(SonicAudioProcessor().apply { setSpeed(clipSpeed) })
             }
