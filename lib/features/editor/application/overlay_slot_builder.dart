@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 
-/// 보이는 구간 목록 > 겹침 그림 구간: 움직임 구간은 간격마다 한 장, 나머지 보이는 구간은 경계마다 한 장
-/// 움직임 구간이 겹치면 합침, 간격 = 프레임 간격 (움직임 구간 합이 최대 장수를 넘으면 넓힘)
+/// 보이는 구간 목록 > 겹침 그림 구간: 움직임 구간은 영상 프레임마다 한 장, 나머지 보이는 구간은 경계마다 한 장
+/// 움직임 구간이 겹치면 합침, 장수 상한을 넘으면 여러 프레임에 한 장
 abstract final class OverlaySlotBuilder {
+  // 프레임률을 모르는 영상의 격자
+  static const double _fallbackFramesPerSecond = 30;
+
   static List<OverlayFrameSlot> build({
     required List<OverlayChangeSpan> spans,
     required Duration totalDuration,
@@ -100,7 +105,8 @@ abstract final class OverlaySlotBuilder {
     return slots;
   }
 
-  /// 움직임 구간 > 같은 간격 구간들 (간격 = 프레임 간격, 움직임 합이 최대 장수를 넘으면 넓힘)
+  /// 움직임 구간 > 영상 프레임마다 한 장 (프레임 시각의 앞뒤 반 프레임을 덮어 시각이 조금 흔들려도 제 장이 나옴)
+  /// 최대 장수를 넘으면 여러 프레임에 한 장 (#532)
   static List<OverlayFrameSlot> _buildMovingSlots(
     List<OverlayChangeSpan> movingSpans,
     double videoFramesPerSecond,
@@ -112,36 +118,50 @@ abstract final class OverlaySlotBuilder {
           total + (span.end - span.start).inMicroseconds,
     );
     if (totalMovingMicroseconds <= 0) return const <OverlayFrameSlot>[];
-    final double overlayFramesPerSecond =
-        videoFramesPerSecond > 0 &&
-            videoFramesPerSecond < VideoExportPlan.maximumOverlayFramesPerSecond
-        ? videoFramesPerSecond
-        : VideoExportPlan.maximumOverlayFramesPerSecond;
-    final Duration interval = _max(
-      Duration(
-        microseconds: (Duration.microsecondsPerSecond / overlayFramesPerSecond)
-            .round(),
-      ),
-      Duration(
-        microseconds:
-            (totalMovingMicroseconds / VideoExportPlan.maximumOverlayFrameCount)
-                .ceil(),
-      ),
+    final double framesPerSecond = _toGridFramesPerSecond(videoFramesPerSecond);
+    final double framePeriod = Duration.microsecondsPerSecond / framesPerSecond;
+    // 몇 프레임에 한 장인지 (장수 상한, 초당 장수 상한)
+    final int stride = math.max(
+      (totalMovingMicroseconds /
+              framePeriod /
+              VideoExportPlan.maximumOverlayFrameCount)
+          .ceil(),
+      (framesPerSecond / VideoExportPlan.maximumOverlayFramesPerSecond).ceil(),
     );
     return <OverlayFrameSlot>[
       for (final OverlayChangeSpan span in movingSpans)
         for (
-          Duration startTime = span.start;
-          startTime < span.end;
-          startTime += interval
+          // 구간 시작 뒤 첫 프레임 (시작 전에는 선이 없음)
+          int frame = (span.start.inMicroseconds / framePeriod - 0.001).ceil();
+          (frame - 0.5) * framePeriod < span.end.inMicroseconds;
+          frame += stride
         )
           OverlayFrameSlot(
-            startTime: startTime,
-            endTime: _min(startTime + interval, span.end),
-            // 구간 시작 = 영상 프레임 시각: 화면 재생과 같은 모습, 앞서 그리지 않음 (#532, 영상 끝 뒤는 그리기 시각으로 변환)
-            sampleTime: overrun.toDrawTime(startTime),
+            startTime: _max(
+              span.start,
+              Duration(microseconds: ((frame - 0.5) * framePeriod).round()),
+            ),
+            endTime: _min(
+              span.end,
+              Duration(
+                microseconds: ((frame + stride - 0.5) * framePeriod).round(),
+              ),
+            ),
+            // 프레임 시각의 모습 = 화면 재생과 같음 (영상 끝 뒤는 그리기 시각으로 변환)
+            sampleTime: overrun.toDrawTime(
+              Duration(microseconds: (frame * framePeriod).round()),
+            ),
           ),
     ];
+  }
+
+  /// 프레임 격자의 초당 장수: 정수에 가까우면 정수 (프레임이 빠진 영상의 평균값은 격자가 밀림), 모르면 30
+  static double _toGridFramesPerSecond(double videoFramesPerSecond) {
+    if (videoFramesPerSecond <= 0) return _fallbackFramesPerSecond;
+    final double rounded = videoFramesPerSecond.roundToDouble();
+    return (rounded - videoFramesPerSecond).abs() < 0.5
+        ? rounded
+        : videoFramesPerSecond;
   }
 
   static Duration _min(Duration first, Duration second) =>

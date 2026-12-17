@@ -27,11 +27,11 @@ class VideoExportPlan {
     this.lastFrameHoldDuration = Duration.zero,
   });
 
-  /// 겹침 그림 초당 장수 상한 (영상 프레임률이 더 낮으면 그 값)
-  static const double maximumOverlayFramesPerSecond = 30;
+  /// 겹침 그림 초당 장수 상한 (60fps 영상까지 프레임마다 한 장)
+  static const double maximumOverlayFramesPerSecond = 60;
 
-  /// 겹침 그림 최대 장수 (긴 구간은 간격을 넓혀 맞춤)
-  static const int maximumOverlayFrameCount = 300;
+  /// 겹침 그림 최대 장수 (60fps 10초, 긴 구간은 여러 프레임에 한 장)
+  static const int maximumOverlayFrameCount = 600;
 
   /// 겹침 그림 없음 (궤적을 입히지 않는 저장)
   static const VideoExportPlan empty = VideoExportPlan._(<OverlayFrameSlot>[]);
