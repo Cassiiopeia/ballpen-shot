@@ -230,8 +230,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
       ref,
       sourceVideoPath: sourceVideoPath,
       videoAspectRatio: videoValue.aspectRatio,
-      // 플레이어는 프레임률을 알려 주지 않음 (겹침 그림 초당 장수 상한을 씀)
       sourceVideo: ExportSourceVideoInfo(
+        // 플레이어가 아니라 영상 정보에서 읽은 값 (겹침 그림을 프레임마다 그리는 기준, #532)
+        framesPerSecond: _playback.videoFramesPerSecond,
         duration: videoValue.duration,
         shortSidePixels: videoValue.size.shortestSide.round(),
         fileBytes: sourceVideoBytes,
