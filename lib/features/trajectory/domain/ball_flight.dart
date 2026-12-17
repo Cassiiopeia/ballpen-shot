@@ -138,13 +138,43 @@ class BallFlight {
 
   /// points로 만든 곡선 (처음 쓸 때 한 번 계산)
   /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 점은 전부 따라감
-  late final TrajectoryCurve curve = TrajectoryCurve.fromPoints(
-    points,
-    isOutlierRejectionEnabled: impactTime != null,
-    isPathFollowing: isPathFollowing,
-    // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
-    isSmoothFollowing: isObservedTrack || _hasHandShapedTail,
-  );
+  late final TrajectoryCurve curve = _buildCurve();
+
+  /// 관측 점만의 곡선 (예측 구간을 붙이는 앞부분)
+  TrajectoryCurve toObservedCurve(List<TrajectoryPoint> observed) =>
+      TrajectoryCurve.fromPoints(
+        observed,
+        isOutlierRejectionEnabled: impactTime != null,
+        isPathFollowing: isPathFollowing,
+        isSmoothFollowing: isObservedTrack,
+      );
+
+  TrajectoryCurve _buildCurve() {
+    // 손으로 고친 꼬리: 관측 곡선은 그대로 두고 꼬리 점을 이어 붙임 (전체를 다시 맞추지 않음)
+    final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
+    if (impactTime != null &&
+        !isPathFollowing &&
+        isLandingMoved &&
+        tail!.isExtrapolated(points.last.time)) {
+      final List<TrajectoryPoint> observed = <TrajectoryPoint>[
+        for (final TrajectoryPoint point in points)
+          if (!tail.isExtrapolated(point.time)) point,
+      ];
+      if (observed.length >= 2) {
+        return TrajectoryCurve.withTail(
+          toObservedCurve(observed),
+          points.sublist(observed.length),
+        );
+      }
+    }
+    return TrajectoryCurve.fromPoints(
+      points,
+      isOutlierRejectionEnabled: impactTime != null,
+      isPathFollowing: isPathFollowing,
+      // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
+      isSmoothFollowing: isObservedTrack || _hasHandShapedTail,
+    );
+  }
 
   bool get _hasHandShapedTail =>
       isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
@@ -200,11 +230,12 @@ class BallFlight {
   BallFlight withPoints(
     List<TrajectoryPoint> replacedPoints, {
     TrajectoryExtrapolatedTail? replacedTail,
+    bool? isObservedTrack,
   }) => BallFlight(
     points: replacedPoints,
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
-    isObservedTrack: isObservedTrack,
+    isObservedTrack: isObservedTrack ?? this.isObservedTrack,
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,

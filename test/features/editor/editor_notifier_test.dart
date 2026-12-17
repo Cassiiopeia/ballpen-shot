@@ -105,10 +105,9 @@ void main() {
 
       final BallFlight moved = readState().selectedFlight!;
       expect(moved.points.take(3), original.points.take(3));
-      expect(
-        moved.points.map((point) => point.time),
-        points.map((point) => point.time),
-      );
+      expect(moved.points, hasLength(points.length));
+      // 더 먼 착지는 속도를 유지해 더 늦게 닿음 (#555)
+      expect(moved.points.last.time, greaterThan(points.last.time));
       expect(moved.points.last.position.dx, closeTo(0.5, 1e-9));
       expect(moved.points.last.position.dy, closeTo(0.8, 1e-9));
       // 착지 직전은 원근 감속으로 직전 구간보다 느림 (#420)

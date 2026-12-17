@@ -168,6 +168,66 @@ void main() {
   }
 
   testRows('공다운 모양 표: 정점 1개, 루프 없음, 필드 모양, 물리 비행 일관', <String, void Function()>{
+    '착지를 조금씩 끌면(#555) 선도 조금씩 변함, 착지 가로를 지나치지 않음, 위에서 내려와 닿음, 멀수록 늦게 닿음': () {
+      final BallFlight base = predictedFlight();
+      final Offset landing = base.points.last.position;
+      // 제자리에 가까운 끌기는 지금 선 그대로
+      final BallFlight nudged = TrajectoryLandingBend.moveLanding(
+        base,
+        landing + const Offset(0.001, -0.001),
+      );
+      for (int index = 0; index < base.points.length; index++) {
+        expect(
+          (nudged.points[index].position - base.points[index].position)
+              .distance,
+          lessThan(0.01),
+        );
+      }
+      const double step = 0.02;
+      final Map<(int, int), List<Offset>> curves = <(int, int), List<Offset>>{};
+      for (int row = -6; row <= 4; row++) {
+        for (int column = -5; column <= 5; column++) {
+          final Offset target = landing + Offset(column * step, row * step);
+          final BallFlight moved = TrajectoryLandingBend.moveLanding(
+            base,
+            target,
+          );
+          final List<Offset> curve = <Offset>[
+            for (int sample = 0; sample <= 40; sample++)
+              moved.curve.positionAtProgress(sample / 40),
+          ];
+          final String reason = '$column, $row';
+          expect((curve.last - target).distance, lessThan(0.01));
+          expect(curve.last.dy, greaterThan(curve[38].dy), reason: reason);
+          expect(
+            curve.map((Offset position) => position.dx).reduce(math.max),
+            lessThan(target.dx + 0.005),
+            reason: reason,
+          );
+          for (final (int, int) neighbor in <(int, int)>[
+            (column - 1, row),
+            (column, row - 1),
+          ]) {
+            final List<Offset>? other = curves[neighbor];
+            if (other == null) continue;
+            for (int sample = 0; sample < curve.length; sample++) {
+              expect(
+                (curve[sample] - other[sample]).distance,
+                lessThan(step * 3),
+                reason: reason,
+              );
+            }
+          }
+          curves[(column, row)] = curve;
+        }
+      }
+      Duration landingTime(double horizontalShift) =>
+          TrajectoryLandingBend.moveLanding(
+            base,
+            landing + Offset(horizontalShift, 0),
+          ).points.last.time;
+      expect(landingTime(0.1), greaterThan(landingTime(-0.1)));
+    },
     '착지를 어디로 끌어도(#371) 관측 점 그대로, 정점 1개, 바늘 꺾임 없음, 내려올수록 빨라짐': () {
       final BallFlight base = predictedFlight();
       const Map<String, Offset> landings = <String, Offset>{
