@@ -77,9 +77,6 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
     TrajectoryStyle style,
     ValueChanged<TrajectoryStyle> save,
   ) {
-    // 프리셋에 포함된 페이드가 사용자의 새 영상 설정을 바꾸지 않도록 분리
-    TrajectoryStyle applyPreset(TrajectoryPreset preset) =>
-        preset.style.copyWith(isFadeOutEnabled: style.isFadeOutEnabled);
     return _TitledPanel(
       title: presetTitle,
       child: SingleChildScrollView(
@@ -95,8 +92,8 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                     color: BsColors.background,
                     child: TrajectoryPresetThumbnail(style: preset.style),
                   ),
-                  isSelected: applyPreset(preset) == style,
-                  onPressed: () => save(applyPreset(preset)),
+                  isSelected: preset.isSameLook(style),
+                  onPressed: () => save(preset.styleKeepingFadeOut(style)),
                 ),
               ),
           ],

@@ -25,13 +25,7 @@ class SettingsTrajectorySection extends ConsumerWidget {
   /// 스타일 > 같은 프리셋 이름 (바꾼 값이 있으면 직접 설정)
   static String toStyleName(TrajectoryStyle style) =>
       trajectoryPresets
-          .where(
-            (TrajectoryPreset preset) =>
-                preset.style.copyWith(
-                  isFadeOutEnabled: style.isFadeOutEnabled,
-                ) ==
-                style,
-          )
+          .where((TrajectoryPreset preset) => preset.isSameLook(style))
           .firstOrNull
           ?.name ??
       customStyleName;
