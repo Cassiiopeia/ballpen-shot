@@ -14,16 +14,16 @@ import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.d
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_activity_ring.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 치는 순간 지정 타구 줄 4가지 (#313)
+/// 치는 순간 지정 타구 줄 4가지
 /// 궤적 없음(분석 가능): (못 찾았으면 안내) > 점 찍기 > 치는 순간 지정 / 고르기: 안내 > 취소, 여기서 분석
-/// 고른 순간 분석 중: 진행 고리 > 단계 · 진행률 > 취소 / 점 이어 찍기: 안내 · 점 수 > 점 찍기 끝
+/// 고른 순간 분석 중: 진행 궤적 > 단계 · 진행률 > 취소 / 점 이어 찍기: 안내 · 점 수 > 점 찍기 끝
 class EditorImpactPickRow extends ConsumerWidget {
   const EditorImpactPickRow({
     super.key,
@@ -160,14 +160,14 @@ class EditorImpactPickRow extends ConsumerWidget {
     );
   }
 
-  /// 진행 고리 > "공 찾는 중 · 42%" > 취소(글자, 다시 고르기)
+  /// 진행 궤적 > "공 찾는 중 · 42%" > 취소(글자, 다시 고르기)
   Widget _buildAnalyzingRow(
     AutoTrackState autoTrackState,
     AutoTrackNotifier autoTrackNotifier,
     ImpactPickNotifier impactPickNotifier, {
     required bool isPaused,
   }) {
-    // 메모리를 기다리는 동안은 고리 대신 일시정지 표시
+    // 메모리를 기다리는 동안은 궤적 대신 일시정지 표시
     return EditorContextLine(
       children: <Widget>[
         if (isPaused)
@@ -177,7 +177,7 @@ class EditorImpactPickRow extends ConsumerWidget {
             color: BsColors.textSecondary,
           )
         else
-          BsActivityRing(progress: autoTrackState.progress.fraction),
+          AnalysisTrajectoryMark(fraction: autoTrackState.progress.fraction),
         _buildHint(
           isPaused
               ? AutoTrackStatusLabels.formatPausedProgress(
