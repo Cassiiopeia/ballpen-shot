@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
+import 'package:ballpen_shot/features/trajectory/domain/scene_transform.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,6 +46,37 @@ void main() {
           expect((back - framePosition).distance, lessThan(_tolerance));
         }
       }
+    },
+    '보관함 칸 착지 링: 카메라가 크게 움직인 샷은 생략, 조금 움직이거나 고정이면 그림': () {
+      BallFlight flightWith(CameraMotionTrack? track) => BallFlight(
+        points: const <TrajectoryPoint>[
+          TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.9)),
+          TrajectoryPoint(
+            time: Duration(milliseconds: 300),
+            position: Offset(0.5, 0.9),
+          ),
+        ],
+        cameraMotion: track,
+      );
+      // createShiftTrack: 끝 프레임에서 착지 자리가 0.1 넘게 옮겨 보임
+      expect(flightWith(createShiftTrack()).isLandingSameInThumbnail, isFalse);
+      expect(flightWith(null).isLandingSameInThumbnail, isTrue);
+      final CameraMotionTrack slightTrack = CameraMotionTrack(
+        layerSplitRatio: 0.5,
+        samples: <CameraMotionSample>[
+          const CameraMotionSample(
+            time: Duration.zero,
+            far: SceneTransform.identity,
+            ground: SceneTransform.identity,
+          ),
+          CameraMotionSample(
+            time: const Duration(seconds: 1),
+            far: createShift(0.02, 0.01),
+            ground: createShift(0.02, 0.01),
+          ),
+        ],
+      );
+      expect(flightWith(slightTrack).isLandingSameInThumbnail, isTrue);
     },
     '표본 사이는 보간, 범위 밖은 끝 값 유지': () {
       final CameraMotionTrack track = createShiftTrack();

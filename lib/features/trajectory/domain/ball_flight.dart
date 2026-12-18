@@ -259,6 +259,26 @@ class BallFlight {
     carryDistance: carryDistance != null ? carryDistance() : this.carryDistance,
   );
 
+  // 보관함 칸 그림: 첫 장면과 끝 프레임의 착지 자리가 이 거리(정규화)를 넘게 다르면 착지 링을 생략
+  static const double maxThumbnailLandingShift = 0.08;
+
+  /// 보관함 칸(첫 장면 위)에 착지 링을 그려도 되는지
+  /// 카메라가 공을 따라 크게 움직였으면 첫 장면 좌표의 착지 자리는 편집 화면 끝 프레임의 자리와 달라 false
+  bool get isLandingSameInThumbnail {
+    final CameraMotionTrack? motion = cameraMotion;
+    if (motion == null || curve.isEmpty) return true;
+    final Offset landing = curve.samples.last;
+    final Offset inFirstScene = motion.toFramePosition(
+      landing,
+      motion.samples.first.time,
+    );
+    final Offset inLastFrame = motion.toFramePosition(
+      landing,
+      motion.samples.last.time,
+    );
+    return (inLastFrame - inFirstScene).distance <= maxThumbnailLandingShift;
+  }
+
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표
   Offset toFramePosition(Offset storedPosition, Duration time) =>
       cameraMotion?.toFramePosition(storedPosition, time) ?? storedPosition;

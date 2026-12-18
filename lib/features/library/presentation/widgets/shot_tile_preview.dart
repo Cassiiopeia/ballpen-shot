@@ -115,7 +115,9 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
               painter: TrajectoryPainter.thumbnail(
                 curve: flight.curve,
                 cameraMotion: flight.cameraMotion,
-                isLandingEnd: flight.isLandingEnd,
+                // 카메라가 따라 움직인 샷은 첫 장면 위 착지 링이 엉뚱한 곳이라 생략
+                isLandingEnd:
+                    flight.isLandingEnd && flight.isLandingSameInThumbnail,
                 style: widget.shot.content.style,
               ),
             ),
