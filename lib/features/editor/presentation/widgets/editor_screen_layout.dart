@@ -91,6 +91,11 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
 
   /// 지금 확대 상태 > 목표 상태로 애니메이션
   void _animateZoomTo(CanvasZoom target) {
+    if (BsMotion.isReduced(context)) {
+      _zoomController.stop();
+      _canvasZoom.value = target;
+      return;
+    }
     _zoomStart = _canvasZoom.value;
     _zoomTarget = target;
     _zoomController.forward(from: 0);

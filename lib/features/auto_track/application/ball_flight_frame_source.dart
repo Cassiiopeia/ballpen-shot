@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.d
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_feature_registration.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_heatmap_tile_cache.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/heatmap_plane.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
@@ -39,6 +40,7 @@ class BallFlightFrameSource implements FlightPeakSource {
     required this.frames,
     required this.box,
     required int referenceFrame,
+    FlightHeatmapTileCache? tileCache,
   }) : _registration = FlightFeatureRegistration(referenceFrame),
        _readArea = _expand(box, reader) {
     _canvas = TiledHeatmapCanvas(
@@ -46,6 +48,8 @@ class BallFlightFrameSource implements FlightPeakSource {
       regionHeight: box.height,
       frameNumbers: frames,
       inferBox: _inferBox,
+      tileCache: tileCache,
+      onInferenceReused: (int frame) => _readThrough(frame + 1),
     );
   }
 
@@ -66,6 +70,9 @@ class BallFlightFrameSource implements FlightPeakSource {
   int _nextReadPosition = 0;
   // 미리 시작한 다음 묶음 (_nextReadPosition 부터)
   Future<_FlightChunkOutput>? _prefetchedChunk;
+
+  int get inferenceCallCount => _canvas.inferenceCallCount;
+  int get reusedInferenceCount => _canvas.reusedInferenceCount;
 
   @override
   Future<List<HeatmapPeak>?> findPeaksInBox(

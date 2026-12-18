@@ -7,10 +7,11 @@ import 'architecture_test_support.dart';
 import 'feature_code_rules.dart';
 import 'trajectory_curve_rules.dart';
 
-// 색 원본: 색 토큰과 glow 토큰 두 파일만 Color(0x 리터럴을 가짐
+// 색 원본: 색 토큰·glow 토큰·소개 장면 색 토큰 세 파일만 Color(0x 리터럴을 가짐
 const Set<String> _colorLiteralOwnerPaths = <String>{
   'lib/presentation/design/tokens/bs_colors.dart',
   'lib/presentation/design/tokens/bs_glow.dart',
+  'lib/presentation/design/tokens/bs_scene_colors.dart',
 };
 final RegExp _colorLiteral = RegExp(r'(?<![A-Za-z_])Color\(0x');
 

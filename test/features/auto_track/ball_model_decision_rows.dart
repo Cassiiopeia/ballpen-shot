@@ -48,6 +48,9 @@ class _ColorFailingSource extends SyntheticSwingSource
 
 /// 소리 점수만 주는 모델 실행기 (히트맵 요청은 오지 않아야 함), 히트맵 세션 사용 범위 기록
 class _SoundOnlyRuntime implements BallModelRuntime {
+  @override
+  Future<void> releaseIdleSessions() async {}
+
   // 사용 범위 시작 횟수, 아직 안 끝난 범위 수
   int heatmapScopeStartCount = 0;
   int openHeatmapScopeCount = 0;

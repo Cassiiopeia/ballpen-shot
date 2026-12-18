@@ -9,10 +9,13 @@ class BsAnimatedSize extends StatelessWidget {
     super.key,
     required this.child,
     this.alignment = Alignment.center,
+    this.clipBehavior = Clip.hardEdge,
   });
 
   final Widget child;
   final AlignmentGeometry alignment;
+  // 자라는 동안 내용을 자를지: 둥근 모양은 Clip.none 으로 두고 다른 쪽에서 페이드
+  final Clip clipBehavior;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +24,7 @@ class BsAnimatedSize extends StatelessWidget {
       duration: BsMotion.normal,
       curve: BsMotion.curve,
       alignment: alignment,
+      clipBehavior: clipBehavior,
       child: child,
     );
   }

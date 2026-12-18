@@ -4,6 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/overlay_light_format_native.dart'
+    if (dart.library.js_interop) 'package:ballpen_shot/features/editor/presentation/export/overlay_light_format_web.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/overlay_png_encoder.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
@@ -14,6 +17,7 @@ import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.d
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_number_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -106,25 +110,40 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
       window: _scorecardWindow,
       readPosition: () => sampleTime,
       isMirrored: isMirrored,
+      avoidedAreas: ShotScorecardAvoidedAreas(
+        flights: flights,
+        numberWindows: _numberWindows,
+        markers: markers,
+        distanceUnit: distanceUnit,
+      ),
     ).paint(canvas, size);
     final ui.Picture picture = recorder.endRecording();
     final ui.Image image = await picture.toImage(widthPixels, heightPixels);
     try {
-      final ByteData? pngBytes = await image.toByteData(
-        format: ui.ImageByteFormat.png,
-      );
-      if (pngBytes == null) {
-        throw const FormatException('overlay frame png encoding failed');
-      }
-      await File(filePath).writeAsBytes(
-        pngBytes.buffer.asUint8List(
-          pngBytes.offsetInBytes,
-          pngBytes.lengthInBytes,
-        ),
-      );
+      await File(filePath).writeAsBytes(await _encodePng(image));
     } finally {
       image.dispose();
       picture.dispose();
     }
+  }
+
+  /// 그림 > PNG: iOS 는 가볍게 직접 인코딩 (#550), 그 외는 Flutter 인코더 (같은 결과를 확인한 곳만 바꿈)
+  Future<Uint8List> _encodePng(ui.Image image) async {
+    final ui.ImageByteFormat? lightFormat =
+        defaultTargetPlatform == TargetPlatform.iOS ? overlayLightFormat : null;
+    final ByteData? bytes = await image.toByteData(
+      format: lightFormat ?? ui.ImageByteFormat.png,
+    );
+    if (bytes == null) {
+      throw const FormatException('overlay frame png encoding failed');
+    }
+    if (lightFormat == null) {
+      return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    }
+    return encodeOverlayPng(
+      bytes.buffer.asFloat32List(bytes.offsetInBytes, bytes.lengthInBytes ~/ 4),
+      image.width,
+      image.height,
+    );
   }
 }

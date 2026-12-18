@@ -105,10 +105,9 @@ void main() {
 
       final BallFlight moved = readState().selectedFlight!;
       expect(moved.points.take(3), original.points.take(3));
-      expect(
-        moved.points.map((point) => point.time),
-        points.map((point) => point.time),
-      );
+      expect(moved.points, hasLength(points.length));
+      // 더 먼 착지는 속도를 유지해 더 늦게 닿음 (#555)
+      expect(moved.points.last.time, greaterThan(points.last.time));
       expect(moved.points.last.position.dx, closeTo(0.5, 1e-9));
       expect(moved.points.last.position.dy, closeTo(0.8, 1e-9));
       // 착지 직전은 원근 감속으로 직전 구간보다 느림 (#420)
@@ -407,6 +406,44 @@ void main() {
         undoCount++;
       }
       expect(undoCount, EditorNotifier.maximumUndoDepth);
+    },
+    '새 영상: 손대지 않은 분석 결과는 점 선택으로 편집이 되지 않고, 점을 옮기거나 스타일을 바꾸면 편집(#385)': () {
+      resetFixture();
+      notifier.addFlights(<BallFlight>[
+        BallFlight(
+          impactTime: Duration.zero,
+          points: const <TrajectoryPoint>[
+            TrajectoryPoint(time: Duration.zero, position: Offset(0.2, 0.8)),
+            TrajectoryPoint(
+              time: Duration(seconds: 1),
+              position: Offset(0.8, 0.4),
+            ),
+          ],
+        ),
+      ], shouldSelectAdded: false);
+      expect(readState().hasUnsavedChanges, isTrue);
+      expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
+
+      notifier.selectFlight(0);
+      notifier.selectPoint(1);
+      expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
+
+      // 프리셋을 골라도 착지 후 페이드 선택은 유지 (#567)
+      notifier.updateStyle((style) => style.copyWith(isFadeOutEnabled: true));
+      notifier.undo();
+      notifier.updateStyle((style) => style.copyWith(isFadeOutEnabled: true));
+      notifier.applyPreset(trajectoryPresets.last);
+      expect(container.read(editorProvider).style.isFadeOutEnabled, isTrue);
+      notifier.undo();
+      notifier.undo();
+      notifier.applyPreset(trajectoryPresets.last);
+      expect(notifier.hasOnlyUntouchedAutoResults, isFalse);
+      notifier.undo();
+      expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
+
+      notifier.beginPointDrag(1);
+      notifier.movePoint(1, const Offset(0.7, 0.4));
+      expect(notifier.hasOnlyUntouchedAutoResults, isFalse);
     },
   });
 }

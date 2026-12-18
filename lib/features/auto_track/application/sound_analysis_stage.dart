@@ -12,7 +12,7 @@ import 'package:ballpen_shot/features/auto_track/domain/picked_impact_times.dart
 /// 소리 단계: 소리 읽기(실패는 무음) > 타구음 후보 찾기(isolate)
 abstract final class SoundAnalysisStage {
   // 소리 추출 시간 제한
-  static const Duration audioTimeout = Duration(seconds: 20);
+  static const Duration audioTimeout = Duration(minutes: 3);
   // 진행률 중 소리 단계의 끝
   static const double soundProgressEnd = 0.05;
 

@@ -16,7 +16,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
 /// 샷 영상 저장 시트 열기 (편집 화면·보관함 공통): 옵션 시트 > 저장 > 그 시점의 편집 내용·옵션으로 내보내기 시작
 /// readContent는 저장을 누를 때 읽음 (편집 화면은 지금 편집 중인 내용, 보관함은 저장된 내용)
-/// canChooseMirror: 편집 화면만 true (좌우 반전은 편집 내용에 속함)
+/// canChooseMirror: 편집 화면에서만 이번 출력의 방향을 선택
 Future<void> showShotVideoExportSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -25,22 +25,32 @@ Future<void> showShotVideoExportSheet(
   required ExportSourceVideoInfo sourceVideo,
   required ShotContent Function() readContent,
   bool canChooseMirror = false,
-}) {
-  return showEditorExportSheet(
-    context,
-    ref,
-    sourceVideoBytes: _toKeptBytes(sourceVideo, readContent().trim),
-    sourceShortSidePixels: sourceVideo.shortSidePixels,
-    canChooseMirror: canChooseMirror,
-    onSavePressed: () => _startExport(
+}) async {
+  // 다시 시도할 때도 같은 방향을 쓰고 시트를 닫으면 선택을 버림
+  final ShotContent initialContent = readContent();
+  final ValueNotifier<bool>? mirrorChoice = canChooseMirror
+      ? ValueNotifier<bool>(initialContent.isMirrored)
+      : null;
+  try {
+    await showEditorExportSheet(
+      context,
       ref,
-      sourceVideoPath: sourceVideoPath,
-      videoAspectRatio: videoAspectRatio,
-      sourceVideo: sourceVideo,
-      content: readContent(),
-      isOverlayMotionEnabled: !BsMotion.isReduced(context),
-    ),
-  );
+      sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent.trim),
+      sourceShortSidePixels: sourceVideo.shortSidePixels,
+      mirrorChoice: mirrorChoice,
+      onSavePressed: () => _startExport(
+        ref,
+        sourceVideoPath: sourceVideoPath,
+        videoAspectRatio: videoAspectRatio,
+        sourceVideo: sourceVideo,
+        content: readContent(),
+        isExportMirrored: mirrorChoice?.value,
+        isOverlayMotionEnabled: !BsMotion.isReduced(context),
+      ),
+    );
+  } finally {
+    mirrorChoice?.dispose();
+  }
 }
 
 /// 예상 크기의 기준: 자른 구간이 있으면 원본 크기 x 남는 비율
@@ -57,6 +67,7 @@ void _startExport(
   required double videoAspectRatio,
   required ExportSourceVideoInfo sourceVideo,
   required ShotContent content,
+  required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
 }) {
   final VideoExportOptions options = ref.read(videoExportOptionsProvider);
@@ -72,7 +83,7 @@ void _startExport(
             flights: content.flights,
             style: content.style,
             options: options,
-            isMirrored: content.isMirrored,
+            isMirrored: isExportMirrored ?? content.isMirrored,
             overlay: content.overlay,
             isOverlayMotionEnabled: isOverlayMotionEnabled,
             trim: content.trim,

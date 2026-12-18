@@ -8,7 +8,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_panel.dart';
 import 'bs_pill_button.dart';
 
-/// 알림 알약: 한 줄 문구 + (있으면) 동작 버튼 ("타구 2를 삭제했어요 · 되돌리기")
+/// 알림 문구와 선택 동작을 한 판에 배치
 /// 면: 영상 위는 videoOverlay, 격자 위는 floatingBar(반투명, 선 없음)
 class BsNoticeToast extends StatelessWidget {
   const BsNoticeToast({
@@ -34,10 +34,10 @@ class BsNoticeToast extends StatelessWidget {
     final VoidCallback? onUndoPressed = this.onUndoPressed;
     return BsPanel(
       style: style,
-      radius: BsRadius.pill,
+      radius: maxLines > 1 ? BsRadius.card : BsRadius.pill,
       padding: EdgeInsets.only(
         left: BsSpacing.lg,
-        right: onUndoPressed != null ? BsSpacing.xs : BsSpacing.lg,
+        right: onUndoPressed != null ? BsSpacing.sm : BsSpacing.lg,
         top: BsSpacing.xs,
         bottom: BsSpacing.xs,
       ),

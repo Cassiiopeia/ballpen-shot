@@ -12,6 +12,8 @@ enum FailureReason {
   timeout,
   // 앱이 정한 사유로 작업을 끝낼 수 없음 (예: 프레임 읽기 실패)
   incompleteOperation,
+  // 분석 중 메모리가 멈춤 한도까지 돌아오지 않아 멈춤 (#471)
+  lowMemory,
   unknown,
 }
 

@@ -8,6 +8,9 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart'
 /// 시험용 모델 실행기: 개발 컴퓨터 Python onnxruntime 서버 (앱과 같은 ONNX 파일, flutter test 에서 플러그인 대신)
 /// 서버 명령 예: `python3 ort_server.py <모델 폴더> 1` (요청 한 줄 JSON + float32 바이트)
 class PythonBallModelRuntime implements BallModelRuntime {
+  @override
+  Future<void> releaseIdleSessions() async {}
+
   PythonBallModelRuntime._(this._process) {
     _process.stdout.listen(_onBytes);
     _process.stderr.transform(utf8.decoder).listen(stderr.write);

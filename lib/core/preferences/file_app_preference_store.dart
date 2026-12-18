@@ -34,8 +34,23 @@ class FileAppPreferenceStore implements AppPreferenceStore {
   Future<void> writeString(String preferenceKey, String preferenceValue) =>
       _writeValue(preferenceKey, preferenceValue);
 
-  /// 키 하나 쓰기: 전체 읽기 > 값 교체 > 파일 교체
-  Future<void> _writeValue(String preferenceKey, Object preferenceValue) async {
+  // 앞선 쓰기의 끝 (동시에 쓰면 서로의 값을 덮어쓰므로 한 줄로 이어 실행)
+  Future<void> _previousWrite = Future<void>.value();
+
+  /// 키 하나 쓰기: 앞선 쓰기가 끝난 뒤 실행 (성공·실패 공통으로 다음 쓰기를 막지 않음)
+  Future<void> _writeValue(String preferenceKey, Object preferenceValue) {
+    final Future<void> currentWrite = _previousWrite
+        .catchError((Object _) {})
+        .then((_) => _replaceValue(preferenceKey, preferenceValue));
+    _previousWrite = currentWrite;
+    return currentWrite;
+  }
+
+  /// 전체 읽기 > 값 교체 > 파일 교체
+  Future<void> _replaceValue(
+    String preferenceKey,
+    Object preferenceValue,
+  ) async {
     final Map<String, Object?> preferences = await _readAll()
       ..[preferenceKey] = preferenceValue;
     await AtomicFileWriter.replaceString(

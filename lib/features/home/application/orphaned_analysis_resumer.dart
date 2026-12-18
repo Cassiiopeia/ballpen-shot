@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/failure/interrupted_previous_run_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
@@ -10,6 +11,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -24,7 +26,8 @@ final interruptedAnalysisResumeDelayProvider = Provider<Duration>(
 
 /// 끝나지 않은 분석 재예약: 대기열에 작업이 없는데 pending 인 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷)을 다시 대기열에 넣거나 실패로 기록
 /// 순서(앱 실행당 한 번): 직전 종료가 샷 처리와 무관하면 시도 되돌림 > 분석 중 표식이 남았으면 그 샷의 꺼진 횟수 +1·재개 지연 (#203)
-/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 꺼진 횟수 상한이면 건너뛰고 실패(직전 종료가 메모리 부족이면 낮은 메모리 설정으로 한 번 더, #281), 시도 상한이면 실패 기록·알림
+/// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 시도 상한이면 실패 기록·알림
+/// 꺼진 횟수 상한이면 실패가 아니라 멈춤: 자동 시작하지 않고 다음 샷 진행, 사용자가 눌러 이어 함 (#526)
 class OrphanedAnalysisResumer {
   OrphanedAnalysisResumer(
     this._ref, {
@@ -115,6 +118,17 @@ class OrphanedAnalysisResumer {
         .firstOrNull;
     if (interruptedShot == null) return false;
     await _recorder.recordInterrupted(interruptedShotId);
+    if (!_ref.mounted) return false;
+    final LibraryNoticeNotifier notice = _ref.read(
+      libraryNoticeProvider.notifier,
+    );
+    if (_findShot(interruptedShotId)?.analysis?.isPausedByInterruptions ??
+        false) {
+      notice.showAnalysisPaused(interruptedShotId);
+    } else {
+      notice.showAnalysisResumedAfterExit(interruptedShotId);
+    }
+    _ref.read(interruptedPreviousRunCallbackProvider)?.call();
     AppLogger.warning(
       _logTag,
       'previous run ended during analysis : shot=$interruptedShotId'
@@ -137,33 +151,15 @@ class OrphanedAnalysisResumer {
     await Future<void>.delayed(resumeDelay);
   }
 
-  /// 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 처리: 꺼진 횟수 상한이면 건너뛰고 실패, 시도 상한 전이면 대기열에, 상한이면 실패
+  /// 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 처리: 멈춘 샷은 그대로, 시도 상한 전이면 대기열에, 상한이면 실패
   Future<void> _requeueOrFail(PreviousProcessExit previousExit) async {
     int requeuedCount = 0;
     int exhaustedCount = 0;
-    int skippedCount = 0;
+    int pausedCount = 0;
     for (final Shot shot in _orderInterruptedShotsLast(_findOrphanedShots())) {
       final ShotAnalysis analysis = shot.analysis!;
-      if (_canStartLowMemoryRetry(analysis, previousExit)) {
-        requeuedCount++;
-        await _recorder.recordLowMemoryRetryUsed(shot.id);
-        AppLogger.warning(
-          _logTag,
-          'repeated low memory exits > low memory retry : shot=${shot.id}'
-          ' interrupted=${analysis.interruptedAttemptCount}'
-          ' attempts=${analysis.attemptCount}',
-        );
-        _enqueueShot(shot.withAnalysisLowMemoryRetryUsed());
-      } else if (analysis.hasRepeatedInterruptions) {
-        skippedCount++;
-        await _failShot(
-          shot,
-          analysis,
-          'repeated interruptions > skipped : shot=${shot.id}'
-          ' interrupted=${analysis.interruptedAttemptCount}'
-          '/${ShotAnalysis.maximumInterruptedAttemptCount}',
-          previousExit,
-        );
+      if (analysis.isPausedByInterruptions) {
+        pausedCount++;
       } else if (analysis.canRetry) {
         requeuedCount++;
         _enqueueShot(shot);
@@ -178,23 +174,13 @@ class OrphanedAnalysisResumer {
         );
       }
     }
-    if (requeuedCount + exhaustedCount + skippedCount == 0) return;
+    if (requeuedCount + exhaustedCount == 0) return;
     AppLogger.info(
       _logTag,
       'resumed : requeued=$requeuedCount exhausted=$exhaustedCount'
-      ' skipped=$skippedCount',
+      ' paused=$pausedCount',
     );
   }
-
-  /// 꺼진 횟수 상한 + 직전 종료가 메모리 부족 + 낮은 메모리 마지막 시도를 아직 안 씀 (시도 상한 전)
-  static bool _canStartLowMemoryRetry(
-    ShotAnalysis analysis,
-    PreviousProcessExit previousExit,
-  ) =>
-      analysis.hasRepeatedInterruptions &&
-      previousExit.reason == PreviousProcessExitReason.lowMemory &&
-      !analysis.hasUsedLowMemoryRetry &&
-      analysis.canRetry;
 
   /// 자동 재개 포기 > 실패 기록·알림 (보관함에서 다시 분석 가능)
   Future<void> _failShot(
@@ -223,6 +209,9 @@ class OrphanedAnalysisResumer {
         );
     await _recorder.recordFailed(shot.id, reason);
   }
+
+  Shot? _findShot(String shotId) =>
+      _ref.read(shotLibraryProvider).value?.findShot(shotId);
 
   /// 꺼진 적 있는 샷을 뒤로 (나머지 순서 유지): 다른 샷을 먼저 진행
   static List<Shot> _orderInterruptedShotsLast(List<Shot> shots) => <Shot>[

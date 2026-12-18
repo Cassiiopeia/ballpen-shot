@@ -128,6 +128,14 @@ abstract final class FootRegionStage {
       ]),
     );
     final List<FootRegion> regions = located.nonNulls.toList();
+    for (final FootRegion region in regions) {
+      run.zeroShotTrace.addFootArea(
+        left: region.area.left,
+        top: region.area.top,
+        width: region.area.width,
+        height: region.area.height,
+      );
+    }
     final List<VanishedBall> balls = <VanishedBall>[];
     // 동시 판정 구간 수는 메모리 예산 등급 (#223, 묶음마다 다시 읽음, 결과는 구간 순서대로 모음)
     int start = 0;

@@ -101,7 +101,9 @@ abstract final class ShotVideoInfoTexts {
   static String _formatOutcome(ShotAnalysis analysis) {
     switch (analysis.status) {
       case ShotAnalysisStatus.pending:
-        return ShotAnalysisStatusOverlay.waitingSemanticLabel;
+        return analysis.isPausedByInterruptions
+            ? ShotAnalysisStatusOverlay.pausedLabel
+            : ShotAnalysisStatusOverlay.waitingSemanticLabel;
       case ShotAnalysisStatus.failed:
         return ShotAnalysisStatusOverlay.failedLabel;
       case ShotAnalysisStatus.finished:

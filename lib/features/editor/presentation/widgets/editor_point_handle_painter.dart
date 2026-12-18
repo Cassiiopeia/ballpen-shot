@@ -60,16 +60,16 @@ class EditorPointHandlePainter extends CustomPainter {
     // 화면 길이 > 캔버스 길이
     final double screenUnit = 1 / canvasZoom.value.scale;
     // 캔버스 크기 = 확대 전 뷰포트 크기
-    final List<TrajectoryPoint> handlePoints =
-        CanvasViewTransform(
-          viewportSize: size,
-          zoom: canvasZoom.value,
-          isMirrored: isMirrored,
-        ).toHandlePoints(
-          points,
-          landingIndex: landingPointIndex,
-          edgeMarginPixels: BsSizes.touchTarget / 2,
-        );
+    final CanvasViewTransform transform = CanvasViewTransform(
+      viewportSize: size,
+      zoom: canvasZoom.value,
+      isMirrored: isMirrored,
+    );
+    final List<TrajectoryPoint> handlePoints = transform.toHandlePoints(
+      points,
+      landingIndex: landingPointIndex,
+      edgeMarginPixels: BsSizes.handleHitRadius,
+    );
     // 끄는 점 (타깃 편집은 선택 없이 착지 점)
     final int? draggedPointIndex = isPointDragging.value
         ? selectedPointIndex ?? landingPointIndex
@@ -79,6 +79,7 @@ class EditorPointHandlePainter extends CustomPainter {
       if (!PointHandleGeometry.isInsideFrame(
             handlePoints[pointIndex].position,
           ) ||
+          !transform.isInViewport(handlePoints[pointIndex].position) ||
           !(hasHandle?.call(pointIndex) ?? true) ||
           (draggedPointIndex != null && pointIndex != draggedPointIndex)) {
         continue;

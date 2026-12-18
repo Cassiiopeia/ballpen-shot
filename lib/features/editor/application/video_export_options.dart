@@ -15,7 +15,7 @@ enum ExportResolution {
 /// 궤적 표시 방식: drawAlongPlayback 재생에 맞춰 그려짐, showFullPath 처음부터 전체 경로 표시
 enum ExportTrajectoryDisplay { drawAlongPlayback, showFullPath }
 
-/// 출력 배속: normal 원속, half 0.5배 (느린 화면)
+/// 출력 배속: normal 원래 속도, half 0.5배 (느린 화면)
 enum ExportPlaybackSpeed {
   normal(1),
   half(0.5);

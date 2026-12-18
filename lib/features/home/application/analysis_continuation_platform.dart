@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 
@@ -43,10 +45,15 @@ class AnalysisContinuationProgress {
     required this.finishedCount,
     required this.failedCount,
     required this.hasActiveJob,
+    this.isPaused = false,
+    this.memoryStoppedCount = 0,
   });
 
   /// 대기열 > 지금 묶음 진행 (분석 중인 영상의 진행률을 전체에 반영)
-  factory AnalysisContinuationProgress.fromJobs(List<AnalysisJob> jobs) {
+  factory AnalysisContinuationProgress.fromJobs(
+    List<AnalysisJob> jobs, {
+    bool isPaused = false,
+  }) {
     final AnalysisQueueSummary summary = AnalysisQueueSummary.fromJobs(jobs);
     final int totalCount = summary.totalCount;
     final int endedCount = summary.endedCount;
@@ -59,6 +66,14 @@ class AnalysisContinuationProgress {
           .length,
       failedCount: summary.failedCount,
       hasActiveJob: summary.hasActiveJob,
+      isPaused: isPaused && summary.hasActiveJob,
+      memoryStoppedCount: summary.batchJobs
+          .where(
+            (AnalysisJob job) =>
+                job.status == AnalysisJobStatus.failed &&
+                job.failureReason == FailureReason.lowMemory,
+          )
+          .length,
     );
   }
 
@@ -69,6 +84,10 @@ class AnalysisContinuationProgress {
   final int finishedCount;
   final int failedCount;
   final bool hasActiveJob;
+  // 메모리를 기다리며 분석이 멈춰 있는지
+  final bool isPaused;
+  // 메모리 부족으로 멈춘 영상 수 (실패 수에 포함)
+  final int memoryStoppedCount;
 
   bool get hasEndedJob => finishedCount + failedCount > 0;
 
@@ -80,7 +99,9 @@ class AnalysisContinuationProgress {
       other.percent == percent &&
       other.finishedCount == finishedCount &&
       other.failedCount == failedCount &&
-      other.hasActiveJob == hasActiveJob;
+      other.hasActiveJob == hasActiveJob &&
+      other.isPaused == isPaused &&
+      other.memoryStoppedCount == memoryStoppedCount;
 
   @override
   int get hashCode => Object.hash(
@@ -90,6 +111,8 @@ class AnalysisContinuationProgress {
     finishedCount,
     failedCount,
     hasActiveJob,
+    isPaused,
+    memoryStoppedCount,
   );
 }
 
@@ -97,24 +120,42 @@ class AnalysisContinuationProgress {
 abstract final class AnalysisContinuationTexts {
   // 진행 알림의 취소 버튼 (Android)
   static const String cancelAction = '취소';
+  // 메모리 부족으로 멈춘 영상이 있는 완료 알림 제목
+  static const String memoryStoppedTitle = '메모리가 부족해 멈췄어요';
+  static const String memoryStoppedDetail = '앱에서 다시 분석해 주세요';
 
-  /// 진행 제목: "분석 중 2/5"
+  /// 진행 제목: "분석 중 2/5", 메모리를 기다리면 "잠시 멈춤 2/5"
   static String toProgressTitle(AnalysisContinuationProgress progress) =>
-      '분석 중 ${progress.currentNumber}/${progress.totalCount}';
+      '${progress.isPaused ? AnalysisPauseLabels.title : '분석 중'}'
+      ' ${progress.currentNumber}/${progress.totalCount}';
 
-  /// 진행 한 줄: "57%"
+  /// 진행 한 줄: "57%", 멈춤이면 "57% · 여유가 생기면 이어서 할게요"
   static String toProgressDetail(AnalysisContinuationProgress progress) =>
-      '${progress.percent}%';
+      progress.isPaused
+      ? '${progress.percent}% · ${AnalysisPauseLabels.resumeLine}'
+      : '${progress.percent}%';
 
-  /// 완료 제목: 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"
+  // 시스템이 이어 가기를 끝냈을 때 진행 화면 한 줄
+  static const String resumeOnOpenDetail = '앱을 열면 이어서 할게요';
+
+  /// 시스템이 이어 가기를 끝냈을 때 제목: "잠시 멈춤 2/5"
+  static String toPausedTitle(AnalysisContinuationProgress progress) =>
+      '${AnalysisPauseLabels.title}'
+      ' ${progress.currentNumber}/${progress.totalCount}';
+
+  /// 완료 제목: 메모리로 멈춘 영상이 있으면 그 사유, 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"
   static String toCompletionTitle(AnalysisContinuationProgress progress) =>
-      progress.finishedCount > 0
+      progress.memoryStoppedCount > 0
+      ? memoryStoppedTitle
+      : progress.finishedCount > 0
       ? '분석 완료 ${progress.finishedCount}개'
       : '분석 실패 ${progress.failedCount}개';
 
-  /// 완료 한 줄: 끝난 샷과 실패가 섞이면 "실패 1개", 아니면 없음
+  /// 완료 한 줄: 메모리 멈춤이면 "앱에서 다시 분석해 주세요", 끝난 샷과 실패가 섞이면 "실패 1개", 아니면 없음
   static String? toCompletionDetail(AnalysisContinuationProgress progress) =>
-      progress.finishedCount > 0 && progress.failedCount > 0
+      progress.memoryStoppedCount > 0
+      ? memoryStoppedDetail
+      : progress.finishedCount > 0 && progress.failedCount > 0
       ? '실패 ${progress.failedCount}개'
       : null;
 }
@@ -133,5 +174,5 @@ abstract interface class AnalysisContinuationPlatform {
   Future<void> stop();
 
   /// 로컬 알림 한 건 (권한 확인은 호출하는 쪽)
-  Future<void> showCompletion({required String title, String? detail});
+  Future<void> showNotification({required String title, String? detail});
 }

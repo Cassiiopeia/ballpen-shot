@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/app_config.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
+import 'package:ballpen_shot/features/intro/presentation/pages/intro_page.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
 import 'package:ballpen_shot/features/settings/application/external_link_opener.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/feedback_page.dart';
@@ -23,6 +24,8 @@ class SettingsInfoSection extends ConsumerWidget {
   static const String sectionTitle = '정보';
   static const String privacyPolicyTitle = '개인정보처리방침';
   static const String appVersionTitle = '앱 버전';
+  static const String replayIntroTitle = '앱 소개 다시 보기';
+  static const String replayIntroFinishLabel = '확인';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,6 +38,11 @@ class SettingsInfoSection extends ConsumerWidget {
         const BsSectionLabel(sectionTitle),
         BsCardGroup(
           children: <Widget>[
+            BsListRow(
+              icon: Icons.slideshow_rounded,
+              title: replayIntroTitle,
+              onPressed: () => openPage(const _ReplayIntroPage()),
+            ),
             const _ReplayEditorGuideRow(),
             BsListRow(
               icon: Icons.mail_outline_rounded,
@@ -102,6 +110,21 @@ class _ReplayEditorGuideRowState extends ConsumerState<_ReplayEditorGuideRow> {
         false => _failedValue,
       },
       onPressed: () => unawaited(_onPressed()),
+    );
+  }
+}
+
+/// 소개 다시 보기 화면: 질문에 답하면 바로 설정에 저장, 끝내거나 건너뛰면 돌아감
+class _ReplayIntroPage extends StatelessWidget {
+  const _ReplayIntroPage();
+
+  @override
+  Widget build(BuildContext context) {
+    void closePage() => Navigator.of(context).pop();
+    return IntroPage(
+      finishLabel: SettingsInfoSection.replayIntroFinishLabel,
+      onFinished: closePage,
+      onSkipped: closePage,
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
@@ -80,9 +81,9 @@ void main() {
         meter.accept(AutoTrackStage.findingBall, 0.2).fraction,
         half.fraction,
       );
-      // 계획을 넘어도 구간 끝 직전에서 멈춤
+      // 계획을 넘으면 빌린 몫(끝 0.5 + 남은 0.5 의 절반) 안에서 계속 참
       final AutoTrackProgressEstimate over = meter.completeWork(50);
-      expect(over.fraction, lessThan(0.5));
+      expect(over.fraction, inExclusiveRange(half.fraction, 0.75));
       expect(
         meter.accept(AutoTrackStage.buildingTrajectory, 1).remaining,
         Duration.zero,
@@ -130,6 +131,47 @@ void main() {
         ModelInputChangeGate.isReuseAllowedFrame(30, <double>[1.5], 30),
         isFalse,
       );
+    },
+    '계획 안 진행률은 그대로, 넘긴 뒤 프레임마다 전진, 100%는 마지막만 (#381)': () async {
+      final AutoTrackProgressMeter meter = AutoTrackProgressMeter(
+        elapsedMilliseconds: () => 10000,
+      );
+      meter.beginWork(
+        AutoTrackStage.confirmingImpact,
+        start: 0.5,
+        end: 0.6,
+        plannedUnits: 280,
+      );
+      double previous = 0.5;
+      for (int units = 1; units <= 2000; units++) {
+        final double next = meter.completeWork(1).fraction;
+        if (units <= 280) {
+          expect(next, 0.5 + (0.6 - 0.5) * math.min(0.98, units / 280));
+        } else {
+          expect(next, greaterThan(previous));
+          expect(next, lessThan(0.7));
+        }
+        previous = next;
+      }
+      // 다음 구간: 시작이 뒤처져도 첫 작업부터 전진
+      expect(
+        meter
+            .beginWork(
+              AutoTrackStage.confirmingImpact,
+              start: 0.6,
+              end: 0.7,
+              plannedUnits: 10,
+            )
+            .fraction,
+        previous,
+      );
+      final double next = meter.completeWork(1).fraction;
+      expect(next, greaterThan(previous));
+      expect(
+        meter.accept(AutoTrackStage.buildingTrajectory, 0.97).fraction,
+        lessThan(1),
+      );
+      expect(meter.accept(AutoTrackStage.buildingTrajectory, 1).fraction, 1);
     },
   });
 }

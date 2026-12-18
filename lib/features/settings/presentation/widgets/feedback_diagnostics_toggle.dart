@@ -5,7 +5,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 
-/// "진단 정보와 함께 보내기" 토글 줄: 판 안의 문구 + 토글, 줄 전체가 눌림 영역
+/// "진단 정보 포함" 토글 줄: 판 안의 문구 + 토글, 줄 전체가 눌림 영역
 class FeedbackDiagnosticsToggle extends StatelessWidget {
   const FeedbackDiagnosticsToggle({
     super.key,
@@ -16,7 +16,7 @@ class FeedbackDiagnosticsToggle extends StatelessWidget {
   final bool isChecked;
   final ValueChanged<bool> onChanged;
 
-  static const String label = '진단 정보와 함께 보내기';
+  static const String label = '진단 정보 포함';
 
   @override
   Widget build(BuildContext context) {

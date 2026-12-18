@@ -7,12 +7,15 @@ import 'package:ballpen_shot/features/library/application/file_shot_repository.d
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../trajectory/camera_motion_test_factory.dart';
 import 'shot_test_factory.dart';
 import '../../support/table_test_runner.dart';
 
@@ -22,11 +25,16 @@ enum _ExtractBehavior { writesFile, returnsFalse, throwsError }
 class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
   _ExtractBehavior behavior = _ExtractBehavior.writesFile;
 
+  // 추출 요청 시각 기록
+  final List<Duration> requestedFrameTimes = <Duration>[];
+
   @override
   Future<bool> extractThumbnail({
     required String videoPath,
     required String thumbnailPath,
+    required Duration frameTime,
   }) async {
+    requestedFrameTimes.add(frameTime);
     switch (behavior) {
       case _ExtractBehavior.writesFile:
         await File(thumbnailPath).writeAsBytes(<int>[1, 2, 3]);
@@ -214,6 +222,44 @@ void main() {
           (await createRepository().loadIndex()).shots.single.updatedAt,
           now,
         );
+      },
+      '카메라가 따라간 샷: 끝 프레임 사진으로 교체하고 옛 사진 삭제, 다시 열어도 그대로 (#598)': () async {
+        await resetFixture();
+        final FileShotRepository repository = createRepository();
+        final Shot created = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        expect(thumbnailExtractor.requestedFrameTimes, <Duration>[
+          const Duration(milliseconds: 100),
+        ]);
+
+        final Shot updated = (await repository.updateShot(
+          created.id,
+          (Shot latestShot, DateTime now) => latestShot.withUserEdit(
+            ShotContent(
+              flights: <BallFlight>[
+                BallFlight(
+                  points: testTrajectoryPoints,
+                  cameraMotion: createShiftTrack(),
+                ),
+              ],
+              style: latestShot.content.style,
+            ),
+            now,
+          ),
+        )).shots.single;
+
+        expect(updated.thumbnailFrameTime, const Duration(seconds: 1));
+        expect(updated.thumbnailRelativePath, 'shots/${created.id}_f1000.jpg');
+        expect(await resolveFile(updated.thumbnailRelativePath!).exists(), isTrue);
+        expect(await resolveFile(created.thumbnailRelativePath!).exists(), isFalse);
+        // 다시 열어도 같은 사진 (재추출 없음)
+        thumbnailExtractor.requestedFrameTimes.clear();
+        final Shot reloaded = (await createRepository().loadIndex()).shots.single;
+        expect(reloaded.thumbnailFrameTime, const Duration(seconds: 1));
+        expect(thumbnailExtractor.requestedFrameTimes, isEmpty);
       },
       '즐겨찾기 켜고 끄기': () async {
         await resetFixture();

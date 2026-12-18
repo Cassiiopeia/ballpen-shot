@@ -195,19 +195,8 @@ internal class VideoTranscoder {
       naturalSize: naturalSize, transform: preferredTransform)
 
     let processImage: (CIImage) -> CIImage = { sourceImage in
-      var image = sourceImage.clampedToExtent()
-
-      if let colorMatrix = CIFilter(name: "CIColorMatrix") {
-        colorMatrix.setValue(image, forKey: kCIInputImageKey)
-        colorMatrix.setValue(CIVector(x: 1, y: 0, z: 0, w: 0), forKey: "inputRVector")
-        colorMatrix.setValue(CIVector(x: 0, y: 1, z: 0, w: 0), forKey: "inputGVector")
-        colorMatrix.setValue(CIVector(x: 0, y: 1, z: 0, w: 0), forKey: "inputBVector")
-        colorMatrix.setValue(CIVector(x: 0, y: 0, z: 0, w: 1), forKey: "inputAVector")
-
-        if let output = colorMatrix.outputImage {
-          image = output
-        }
-      }
+      // 색 보정 없음: 색 변환은 videoComposition 의 709 지정이 맡음
+      let image = sourceImage.clampedToExtent()
 
       return image.cropped(to: CGRect(origin: .zero, size: renderSize))
     }

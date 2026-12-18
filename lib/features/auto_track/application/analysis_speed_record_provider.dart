@@ -60,6 +60,18 @@ class AnalysisSpeedRecordNotifier extends Notifier<Map<String, List<double>>> {
     };
   }
 
+  /// 전체 지움 (추론 장치가 바뀌면 이전 장치로 잰 시간은 예상에 쓰지 않음)
+  Future<void> clear() async {
+    state = const <String, List<double>>{};
+    try {
+      await ref
+          .read(appPreferenceStoreProvider)
+          .writeString(speedRecordPreferenceKey, jsonEncode(state));
+    } catch (error) {
+      _logFailure('clear', error);
+    }
+  }
+
   /// 끝난 분석 1건 기록: 실제 경로 키(실행기 없으면 규칙) > 비율 추가 > 저장 (영상 길이·총 시간 모르면 건너뜀)
   Future<void> recordFinishedAnalysis(
     AutoTrackService service,

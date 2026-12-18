@@ -81,6 +81,15 @@ class CanvasViewTransform {
         : toNormalizedPosition(visiblePosition);
   }
 
+  /// 영상 가장자리에 중심이 걸친 손잡이까지 표시
+  bool isInViewport(Offset position) {
+    final Offset center = toViewportPosition(position);
+    return center.dx >= 0 &&
+        center.dx <= viewportSize.width &&
+        center.dy >= 0 &&
+        center.dy <= viewportSize.height;
+  }
+
   /// 터치 위치에서 화면 기준 hitRadius 안의 가장 가까운 점 번호, 없으면 null
   int? findNearestPointIndex({
     required List<TrajectoryPoint> points,
@@ -90,7 +99,10 @@ class CanvasViewTransform {
   }) {
     return PointHandleGeometry.findNearestPointIndex(
       points: points,
-      hasHandle: hasHandle,
+      // 확대 후 원본 프레임 안에 남아도 뷰포트 밖으로 밀린 점은 선택에서 제외
+      hasHandle: (int index) =>
+          (hasHandle?.call(index) ?? true) &&
+          isInViewport(points[index].position),
       canvasPosition: _flipIfMirrored(zoom.toCanvasPosition(viewportPosition)),
       canvasSize: viewportSize,
       // 캔버스 거리 = 화면 거리 / 배율

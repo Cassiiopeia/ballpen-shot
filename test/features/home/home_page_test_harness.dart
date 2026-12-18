@@ -1,6 +1,7 @@
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
+import 'package:ballpen_shot/features/intro/application/intro_gate_notifier.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -34,6 +35,8 @@ Future<void> pumpHomePage(
           ),
         ),
         isShotLibrarySupportedProvider.overrideWithValue(true),
+        // 첫 실행 소개는 따로 시험: 홈 시험은 소개를 이미 본 사용자로
+        introGateProvider.overrideWith(_AlreadyFinishedIntroGateNotifier.new),
         // 설정 권한 줄이 가장 넓은 상태(꺼짐 + 설정 열기)로 넘침 점검
         photoSaveAccessProvider.overrideWithValue(
           FakePhotoSaveAccess(status: AppPermissionStatus.denied),
@@ -55,4 +58,9 @@ Future<void> pumpHomePage(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+class _AlreadyFinishedIntroGateNotifier extends IntroGateNotifier {
+  @override
+  Future<IntroGate> build() async => IntroGate.hide;
 }

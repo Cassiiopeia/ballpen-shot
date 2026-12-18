@@ -28,7 +28,7 @@ class EditorDefaultStyleButton extends ConsumerWidget {
     );
     final bool isDefaultStyle = style == defaultStyle;
     return AnimatedSwitcher(
-      duration: BsMotion.fast,
+      duration: BsMotion.resolve(context, BsMotion.fast),
       child: BsPillButton(
         key: ValueKey<bool>(isDefaultStyle),
         label: isDefaultStyle ? _isDefaultLabel : _useAsDefaultLabel,

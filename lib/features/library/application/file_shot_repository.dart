@@ -37,6 +37,8 @@ class FileShotRepository implements ShotRepository {
   static const String thumbnailFileExtension = 'jpg';
   // 확장자를 알 수 없는 영상에 쓰는 확장자
   static const String fallbackVideoFileExtension = 'mp4';
+  // 복사 중인 영상 임시 이름 끝 (shots/{id}.mp4.part): 끝나면 이름 변경, 앱이 꺼지면 다음 실행에 삭제
+  static const String partialFileSuffix = '.part';
   static const int _maximumVideoFileExtensionLength = 5;
   static const String _shotIdPrefix = 'shot';
   // id 끝 난수 범위 (16진수 4자리)
@@ -72,10 +74,13 @@ class FileShotRepository implements ShotRepository {
       final String shotId = _createShotId(now);
       final String videoRelativePath =
           '$shotsDirectoryName/$shotId.${_readVideoFileExtension(sourceVideoPath)}';
-      final String thumbnailRelativePath = _thumbnailRelativePath(shotId);
+      final String thumbnailRelativePath = _thumbnailRelativePath(shotId, null);
 
       // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
-      await File(sourceVideoPath).copy(_toAbsolutePath(videoRelativePath));
+      await _copyVideoAtomically(
+        sourceVideoPath,
+        _toAbsolutePath(videoRelativePath),
+      );
       final bool hasThumbnail = await _thumbnailWriter.write(
         videoPath: _toAbsolutePath(videoRelativePath),
         thumbnailPath: _toAbsolutePath(thumbnailRelativePath),
@@ -94,12 +99,14 @@ class FileShotRepository implements ShotRepository {
         createdAt: now,
         updatedAt: now,
       );
+      // 카메라가 따라간 궤적이 이미 있으면 끝 프레임 사진으로 교체
+      final Shot shotWithFrame = await _refreshThumbnail(shot);
 
       // 색인 기록 실패 시 복사한 파일 정리
       try {
-        return await _replaceIndex(_index.withShotAdded(shot));
+        return await _replaceIndex(_index.withShotAdded(shotWithFrame));
       } catch (_) {
-        await _deleteShotFiles(shot);
+        await _deleteShotFiles(shotWithFrame);
         rethrow;
       }
     });
@@ -107,11 +114,13 @@ class FileShotRepository implements ShotRepository {
 
   @override
   Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change) {
-    return _runInOrder(
-      () => _replaceIndex(
-        _index.withShotReplaced(change(_requireShot(shotId), _readNow())),
-      ),
-    );
+    return _runInOrder(() async {
+      final Shot changedShot = change(_requireShot(shotId), _readNow());
+      // 궤적이 바뀌어 바라는 장면이 달라졌으면 사진 교체
+      return _replaceIndex(
+        _index.withShotReplaced(await _refreshThumbnail(changedShot)),
+      );
+    });
   }
 
   @override
@@ -178,7 +187,7 @@ class FileShotRepository implements ShotRepository {
     return operationResult;
   }
 
-  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 빈 미리보기 보충
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 빈·다른 장면 미리보기 보충
   Future<void> _ensureLoaded() async {
     if (_indexFile != null) return;
     final Directory documentsDirectory = await _resolveDocumentsDirectory();
@@ -186,13 +195,14 @@ class FileShotRepository implements ShotRepository {
       '${documentsDirectory.path}/$shotsDirectoryName',
     );
     await shotsDirectory.create(recursive: true);
+    await _deletePartialVideoFiles(shotsDirectory);
     final ShotIndexFile indexFile = ShotIndexFile(
       '${shotsDirectory.path}/$indexFileName',
     );
     _index = await indexFile.read();
     _storageRootPath = documentsDirectory.path;
     _indexFile = indexFile;
-    final ShotLibraryIndex filledIndex = await _thumbnailWriter.fillMissing(
+    final ShotLibraryIndex filledIndex = await _thumbnailWriter.refreshStale(
       _index,
       toThumbnailRelativePath: _thumbnailRelativePath,
       toAbsolutePath: _toAbsolutePath,
@@ -210,9 +220,19 @@ class FileShotRepository implements ShotRepository {
     }
   }
 
-  // 미리보기: shots/{id}.jpg
-  String _thumbnailRelativePath(String shotId) =>
-      '$shotsDirectoryName/$shotId.$thumbnailFileExtension';
+  // 미리보기: 기본 장면 shots/{id}.jpg, 다른 장면 shots/{id}_f{밀리초}.jpg (이름이 달라야 그림 캐시가 옛 사진을 쓰지 않음)
+  String _thumbnailRelativePath(String shotId, Duration? frameTime) {
+    final String frameSuffix = frameTime == null
+        ? ''
+        : '_f${frameTime.inMilliseconds}';
+    return '$shotsDirectoryName/$shotId$frameSuffix.$thumbnailFileExtension';
+  }
+
+  Future<Shot> _refreshThumbnail(Shot shot) => _thumbnailWriter.refreshShot(
+    shot,
+    toThumbnailRelativePath: _thumbnailRelativePath,
+    toAbsolutePath: _toAbsolutePath,
+  );
 
   /// 색인 파일 교체 성공 후에만 메모리 색인 갱신
   Future<ShotLibraryIndex> _replaceIndex(ShotLibraryIndex nextIndex) async {
@@ -271,6 +291,34 @@ class FileShotRepository implements ShotRepository {
 
   String _toAbsolutePath(String relativePath) =>
       '$_storageRootPath/$relativePath';
+
+  /// 지난 실행이 복사 중에 꺼져 남은 반쪽 영상(.part) 삭제 (실패 무시)
+  Future<void> _deletePartialVideoFiles(Directory shotsDirectory) async {
+    try {
+      await for (final FileSystemEntity entity in shotsDirectory.list()) {
+        if (entity is File && entity.path.endsWith(partialFileSuffix)) {
+          await entity.delete();
+        }
+      }
+    } on FileSystemException catch (_) {}
+  }
+
+  /// 임시 이름(.part)으로 복사 후 이름 변경: 앱이 중간에 꺼져도 반쪽 영상이 샷 이름으로 남지 않음 (실패 시 .part 삭제)
+  Future<void> _copyVideoAtomically(
+    String sourceVideoPath,
+    String destinationPath,
+  ) async {
+    final String partialPath = '$destinationPath$partialFileSuffix';
+    try {
+      await File(sourceVideoPath).copy(partialPath);
+      await File(partialPath).rename(destinationPath);
+    } catch (_) {
+      try {
+        await File(partialPath).delete();
+      } on FileSystemException catch (_) {}
+      rethrow;
+    }
+  }
 
   /// 예: shot_1764650000000000_3fa9
   String _createShotId(DateTime now) {

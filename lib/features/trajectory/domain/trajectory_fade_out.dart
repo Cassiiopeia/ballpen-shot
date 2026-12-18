@@ -6,4 +6,22 @@ abstract final class TrajectoryFadeOut {
 
   // 마지막 점 이후 완전히 사라질 때까지 최대 = 유지 + 지우기 (내보내기 끝 시각 계산용)
   static const Duration duration = Duration(milliseconds: 1800);
+
+  /// 타구 시작·착지 시각 > 지우기에 걸리는 시간 (비행 시간과 최대 시간 중 짧은 쪽)
+  static Duration eraseDuration({
+    required Duration startTime,
+    required Duration endTime,
+  }) {
+    final Duration flightDuration = endTime - startTime;
+    return flightDuration < fadeDuration ? flightDuration : fadeDuration;
+  }
+
+  /// 타구 시작·착지 시각 > 선이 다 지워지는 시각
+  static Duration eraseEndTime({
+    required Duration startTime,
+    required Duration endTime,
+  }) =>
+      endTime +
+      holdDuration +
+      eraseDuration(startTime: startTime, endTime: endTime);
 }

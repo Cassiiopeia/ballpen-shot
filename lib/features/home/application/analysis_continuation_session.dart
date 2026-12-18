@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_pause_provider.dart';
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
@@ -74,9 +76,12 @@ class AnalysisContinuationSession {
         _hasAttemptedStart = false;
         if (_queue.isPaused) _queue.resume();
         _startIfNeeded();
+        _syncScreenAwake();
       case AppLifecycleState.paused:
         _isAppInForeground = false;
+        _queue.noteAppLeftForeground();
         if (_progress.hasActiveJob && !_mode.isRunning) _pauseQueue();
+        _syncScreenAwake();
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
@@ -92,13 +97,16 @@ class AnalysisContinuationSession {
 
   void _startListening() {
     if (!_ref.read(isAnalysisContinuationSupportedProvider)) return;
-    _progress = AnalysisContinuationProgress.fromJobs(
-      _ref.read(analysisQueueProvider),
+    _progress = _readProgress(_ref.read(analysisQueueProvider));
+    _ref.listen<List<AnalysisJob>>(
+      analysisQueueProvider,
+      (_, List<AnalysisJob> jobs) => _onProgressChanged(_readProgress(jobs)),
     );
-    _ref.listen<AnalysisContinuationProgress>(
-      analysisQueueProvider.select(AnalysisContinuationProgress.fromJobs),
-      (_, AnalysisContinuationProgress progress) =>
-          _onProgressChanged(progress),
+    // 메모리 대기로 멈추거나 풀리면 알림 문구 갱신
+    _ref.listen<bool>(
+      isAnalysisQueuePausedProvider,
+      (_, _) =>
+          _onProgressChanged(_readProgress(_ref.read(analysisQueueProvider))),
     );
     final AnalysisContinuationPlatform platform = _platform;
     final StreamSubscription<AnalysisContinuationNativeEvent>
@@ -110,10 +118,20 @@ class AnalysisContinuationSession {
     _startIfNeeded();
   }
 
+  /// 대기열 진행 + 메모리 대기 멈춤
+  AnalysisContinuationProgress _readProgress(List<AnalysisJob> jobs) =>
+      AnalysisContinuationProgress.fromJobs(
+        jobs,
+        isPaused: _ref.read(isAnalysisQueuePausedProvider),
+      );
+
   /// 진행 변화: 진행 중이면 갱신 또는 시작, 묶음이 끝나면 끝내기
   void _onProgressChanged(AnalysisContinuationProgress progress) {
+    // 같은 % 는 알림을 다시 보내지 않음
+    if (progress == _progress) return;
     final bool didHaveActiveJob = _progress.hasActiveJob;
     _progress = progress;
+    _syncScreenAwake();
     if (progress.hasActiveJob) {
       if (_mode.isRunning) {
         unawaited(_platform.update(progress));
@@ -178,30 +196,49 @@ class AnalysisContinuationSession {
       await _platform.stop();
     }
     if (_isAppInForeground || !progress.hasEndedJob) return;
-    final AppPermissionStatus notificationStatus = await _ref
-        .read(notificationAccessProvider)
-        .readStatus();
-    if (!notificationStatus.isGranted) return;
     AppLogger.info(
       _logTag,
-      'completion notified : finished=${progress.finishedCount}'
+      'batch ended outside app : finished=${progress.finishedCount}'
       ' failed=${progress.failedCount}',
     );
-    await _platform.showCompletion(
+    await _notifyIfPermitted(
       title: AnalysisContinuationTexts.toCompletionTitle(progress),
       detail: AnalysisContinuationTexts.toCompletionDetail(progress),
     );
   }
 
+  /// 알림 권한이 있을 때만 로컬 알림 한 건
+  Future<void> _notifyIfPermitted({
+    required String title,
+    String? detail,
+  }) async {
+    final AppPermissionStatus notificationStatus = await _ref
+        .read(notificationAccessProvider)
+        .readStatus();
+    if (!notificationStatus.isGranted) return;
+    await _platform.showNotification(title: title, detail: detail);
+  }
+
   /// 네이티브 사건: 취소 버튼은 진행 중 분석 모두 취소, 이어 가기 끝남은 앱이 뒤에 있으면 멈춤
+  /// 허락된 시간이 끝난 멈춤(iOS 16~25)은 알림으로 알림 (시스템 진행 화면이 없음)
   void _onPlatformEvent(AnalysisContinuationNativeEvent event) {
     switch (event.type) {
       case AnalysisContinuationEvent.cancelRequested:
         _ref.read(backgroundAnalysisCoordinatorProvider).cancelAllAnalyses();
       case AnalysisContinuationEvent.continuationEnded:
+        final bool isTimeLimited = _mode == AnalysisContinuationMode.limited;
         _mode = AnalysisContinuationMode.unavailable;
         _notifyModeChanged(_mode, event.reason ?? _systemEndedReason);
-        if (!_isAppInForeground && _progress.hasActiveJob) _pauseQueue();
+        if (_isAppInForeground || !_progress.hasActiveJob) return;
+        final AnalysisContinuationProgress pausedProgress = _progress;
+        _pauseQueue();
+        if (!isTimeLimited) return;
+        unawaited(
+          _notifyIfPermitted(
+            title: AnalysisContinuationTexts.toPausedTitle(pausedProgress),
+            detail: AnalysisContinuationTexts.resumeOnOpenDetail,
+          ),
+        );
     }
   }
 
@@ -219,5 +256,19 @@ class AnalysisContinuationSession {
   void _pauseQueue() {
     AppLogger.info(_logTag, 'queue paused outside app');
     _queue.pause();
+    _syncScreenAwake();
+  }
+
+  /// 화면 켜 두기: 앱이 앞이고 분석이 돌 때만 (끝·멈춤·뒤로 가면 끔, 잠금으로 분석이 끊기는 것 방지)
+  void _syncScreenAwake() {
+    final bool shouldKeepScreenAwake =
+        _isAppInForeground && _progress.hasActiveJob && !_queue.isPaused;
+    // 화면 켜기 실패는 분석에 영향 없음 (기록만)
+    unawaited(
+      WakelockPlus.toggle(enable: shouldKeepScreenAwake).catchError(
+        (Object error) =>
+            AppLogger.warning(_logTag, 'screen awake failed', error: error),
+      ),
+    );
   }
 }

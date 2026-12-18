@@ -11,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 격자 칸 분석 상태 (영상 가림 최소): 아래 얇은 막대 + 왼쪽 아래 작은 표시
-/// 분석 중 = 진행 막대, 대기 = 칸 어둡게 + 빈 막대 + 시계, 실패 = 위험 색 막대 + "실패", 후보만·못 찾음·적용 대기 = 작은 딱지
+/// 분석 중 = 진행 막대, 대기 = 칸 어둡게 + 빈 막대 + 시계, 실패 = 위험 색 막대 + "실패", 멈춤 = 칸 어둡게 + "멈춤" 딱지, 후보만·못 찾음·적용 대기 = 작은 딱지
 /// 타구를 찾아 궤적이 그려진 샷과 분석 기록이 없는 샷은 아무것도 없음
 class ShotAnalysisStatusOverlay extends ConsumerWidget {
   const ShotAnalysisStatusOverlay({super.key, required this.shot});
@@ -20,6 +20,7 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
 
   static const String waitingSemanticLabel = '분석 대기';
   static const String failedLabel = '실패';
+  static const String pausedLabel = '멈춤';
   static const String notFoundLabel = '못 찾음';
   static const String pendingFlightsLabel = '적용 대기';
 
@@ -42,7 +43,11 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
         // 대기 덮개: 장면 형태는 보이게 어둡게만
         IgnorePointer(
           child: AnimatedOpacity(
-            opacity: tileState == _TileAnalysisState.waiting ? 1 : 0,
+            opacity:
+                tileState == _TileAnalysisState.waiting ||
+                    tileState == _TileAnalysisState.paused
+                ? 1
+                : 0,
             duration: switchDuration,
             curve: BsMotion.curve,
             child: const ColoredBox(color: BsColors.waitingTileDim),
@@ -93,6 +98,10 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
   _TileAnalysisState _resolveState(ShotAnalysisProgress? analysisProgress) {
     if (analysisProgress?.progress != null) return _TileAnalysisState.analyzing;
     final ShotAnalysis? analysis = shot.analysis;
+    if (analysisProgress == null &&
+        (analysis?.isPausedByInterruptions ?? false)) {
+      return _TileAnalysisState.paused;
+    }
     if (analysisProgress != null ||
         analysis?.status == ShotAnalysisStatus.pending) {
       return _TileAnalysisState.waiting;
@@ -122,6 +131,11 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
         shadows: <Shadow>[
           Shadow(color: BsColors.handleOutline, blurRadius: BsSpacing.xs),
         ],
+      ),
+      _TileAnalysisState.paused => const BsTileBadge(
+        key: ValueKey<String>('paused'),
+        label: pausedLabel,
+        icon: Icons.play_arrow_rounded,
       ),
       _TileAnalysisState.failed => const BsTileBadge(
         key: ValueKey<String>('failed'),
@@ -154,6 +168,7 @@ enum _TileAnalysisState {
   none,
   waiting,
   analyzing,
+  paused,
   failed,
   pendingFlights,
   possibles,
