@@ -34,6 +34,7 @@ class SequentialFrameSession(private val videoPath: String) {
     private var hasPosition = false
 
     init {
+        renderer.colorTransfer = sampleIndex.colorTransfer
         try {
             extractor.setDataSource(videoPath)
             extractor.selectTrack(sampleIndex.trackIndex)
