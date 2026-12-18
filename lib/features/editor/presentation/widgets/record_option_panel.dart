@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/record_scoreca
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
@@ -81,8 +82,7 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
   }
 
   Widget _buildGroupChips(RecordOptionGroup selectedGroup) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return BsEdgeFadeScroll(
       child: Row(
         spacing: BsSpacing.xs,
         children: <Widget>[

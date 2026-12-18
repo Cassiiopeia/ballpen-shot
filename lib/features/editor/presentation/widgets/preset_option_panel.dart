@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_o
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_preset_thumbnail.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -62,8 +63,7 @@ class PresetOptionPanel extends ConsumerWidget {
       editorProvider.select((EditorState state) => state.selectedPresetId),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return BsEdgeFadeScroll(
       clipBehavior: Clip.none,
       child: Row(
         children: <Widget>[
