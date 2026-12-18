@@ -2,7 +2,7 @@ import Flutter
 import MetricKit
 import UIKit
 
-/// 직전 프로세스 종료 정보 채널 (#224): 앱 버전 비교(정식·테스트 공통) + 진단 수집(테스트 빌드가 시작을 요청할 때만)
+/// 직전 프로세스 종료 정보 채널 (#224): 앱 버전 비교(정식·테스트 공통) + 진단 수집(Dart 가 시작을 요청할 때만, 정식·테스트 빌드 공통 #491)
 /// 채널 이름·메서드는 lib/core/config/native_channel_names.dart, previous_process_exit_reader.dart,
 /// platform_ios_exit_diagnostics_reader.dart 와 같아야 함
 final class ProcessExitChannel {
@@ -94,7 +94,7 @@ final class ProcessExitRecorder: NSObject, MXMetricManagerSubscriber {
     ]
   }
 
-  /// 진단 시작 (테스트 빌드만 호출): 생명주기 기록 + MetricKit 구독 (여러 번 불러도 한 번)
+  /// 진단 시작 (Dart 크래시 보고가 호출, 정식·테스트 공통): 생명주기 기록 + MetricKit 구독 (여러 번 불러도 한 번)
   func startDiagnostics() {
     guard !isDiagnosticsStarted else { return }
     isDiagnosticsStarted = true

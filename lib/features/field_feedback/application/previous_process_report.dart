@@ -1,8 +1,8 @@
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
-import 'package:ballpen_shot/features/field_feedback/application/ios_exit_diagnostics_reader.dart';
-import 'package:ballpen_shot/features/field_feedback/application/ios_previous_exit_estimator.dart';
+import 'package:ballpen_shot/core/process_exit/ios_exit_diagnostics_reader.dart';
+import 'package:ballpen_shot/core/process_exit/ios_previous_exit_estimator.dart';
 import 'package:ballpen_shot/features/field_feedback/data/app_log_file_store.dart';
 import 'package:ballpen_shot/features/field_feedback/data/last_analysis_file_store.dart';
 

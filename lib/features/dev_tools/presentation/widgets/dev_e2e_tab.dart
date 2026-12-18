@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/dev_tools/application/dev_crash_action.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_e2e_actions.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_e2e_inputs.dart';
@@ -95,6 +96,21 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
     );
   }
 
+  /// 확인 > 앱 비정상 종료 (다음 실행에서 크래시 보고 시트 확인)
+  Future<void> _crashApp() async {
+    final bool isConfirmed = await showBsConfirmDialog(
+      context: context,
+      title: '앱을 비정상 종료할까요?',
+      message: '몇 초 뒤 앱이 크래시로 꺼져요. 다시 켜면 보고서 시트가 떠요.',
+      confirmLabel: '종료하기',
+      cancelLabel: BsLabels.cancel,
+      isDestructive: true,
+    );
+    if (!isConfirmed) return;
+    _showMessage('몇 초 뒤 앱이 꺼져요');
+    await DevCrashAction.crashApp();
+  }
+
   /// 시트 닫기 > 아래 화면의 조작 요소 이름 목록 복사 (결과 요약은 로그, 시트가 닫혀 안내 줄 없음)
   Future<void> _copyScreenNames() async {
     Navigator.of(context).pop();
@@ -167,6 +183,18 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
               icon: Icons.label_outline_rounded,
               isExpanded: true,
               onPressed: _copyScreenNames,
+            ),
+          ],
+        ),
+        DevToolsSection(
+          title: '종료',
+          children: <Widget>[
+            BsPillButton(
+              label: '앱 비정상 종료',
+              icon: Icons.error_outline_rounded,
+              isDestructive: true,
+              isExpanded: true,
+              onPressed: _crashApp,
             ),
           ],
         ),

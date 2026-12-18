@@ -14,7 +14,7 @@ enum IosPreviousExitReason {
 /// iOS 마지막 생명주기 상태 (ios ProcessExitChannel.swift 가 기록하는 이름)
 enum IosLifecycleState { foreground, inactive, background, terminated }
 
-/// iOS 직전 종료 추정 (테스트 빌드 전용, #224): 앱 버전 비교 + 네이티브 진단 > previousProcess 모양
+/// iOS 직전 종료 추정 (#224, 정식 빌드의 크래시 보고 #491 도 씀): 앱 버전 비교 + 네이티브 진단 > previousProcess 모양
 /// 우선순위 4단계: 버전 바뀜 > 크래시 진단 > 포그라운드 분석 중 > 백그라운드·비활성·정상 종료
 abstract final class IosPreviousExitEstimator {
   // 진단 채널 응답 키 (ios ProcessExitChannel.swift readDiagnostics 와 같아야 함)
