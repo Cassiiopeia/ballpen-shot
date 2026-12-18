@@ -21,8 +21,8 @@ class SharedVideoBatch {
   }
 
   static const String _rejectedMessage = '영상만 가져올 수 있어요';
-  static const String _failedMessage = '영상을 가져오지 못했어요';
-  static const String _partlyMissedMessage = '일부 영상은 가져오지 못했어요';
+  static const String _failedMessage = '영상을 가져오지 못했어요. 다시 공유해 주세요';
+  static const String _partlyMissedMessage = '일부 영상은 가져오지 못했어요. 다시 공유해 주세요';
 
   // 앱 캐시에 복사한 영상 경로 (받은 순서)
   final List<String> videoPaths;
