@@ -79,6 +79,9 @@ abstract final class BsSizes {
   static const double riseInDistance = 8;
   // 터치 대상 최소 한 변
   static const double touchTarget = 48;
+  // 상태 표시(진행 호·확인) 한 칸과 선 굵기
+  static const double statusMark = 16;
+  static const double statusMarkStroke = 1.75;
   // 세그먼트 보이는 높이가 누름 영역보다 위아래로 들어간 폭
   static const double segmentedTrackInset = 6;
   // 끌기 선택 중 자동 스크롤이 시작되는 위·아래 끝 구간 높이
@@ -136,7 +139,7 @@ abstract final class BsSizes {
   static const double loupeAimWidth = 1.5;
   // 점 손잡이: 괄호 어두운 외곽선 굵기, 선택 안 한 점 반지름·테두리 (굵은 선 위에서도 보이게), 누름 반경
   static const double handleOutlineWidth = 1;
-  static const double handleDotRadius = 4;
+  static const double handleDotRadius = 6;
   static const double handleDotOutlineWidth = 2;
   static const double handleHitRadius = 28;
   // 점 위 삭제(X) 버튼 중심을 점에서 띄우는 거리
@@ -155,6 +158,17 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
+  // 분석 장면 높이 (분석 목록 시트 위)
+  static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
+  // 첫 실행 소개: 질문 이름 칸 폭, 장면 높이 비율(처음 / 질문 판 위로 물러난 뒤)
+  static const double introQuestionLabelWidth = 56;
+  // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
+  static const double introContentMaxWidth = 560;
+  // 소개 아래 글 영역 높이: 장면 글 쪽, 질문 쪽 (남는 높이는 모두 장면이 가짐, 안전 영역 제외)
+  static const double introSceneTextBlockHeight = 236;
+  static const double introQuestionsBlockHeight = 380;
+  // 장면이 가질 최소 높이 비율
+  static const double introSceneMinimumHeightFraction = 0.3;
 }

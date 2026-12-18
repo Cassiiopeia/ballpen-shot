@@ -10,12 +10,14 @@ import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_not
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_window.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_number_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_number_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -133,6 +135,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
       TrajectoryOverrun.measure(
         flights: flights,
         videoDuration: widget.videoDuration,
+        isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
       ),
     );
     return IgnorePointer(
@@ -173,7 +176,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                   ),
                 ),
             _buildNumberLayer(flights),
-            _buildScorecardLayer(),
+            _buildScorecardLayer(flights),
           ],
         ),
       ),
@@ -240,12 +243,13 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
   }
 
   /// 스코어 표시 층: 맨 위, 영상 저장과 같은 ShotScorecardPainter, 칸이 비면 빈 칸
-  Widget _buildScorecardLayer() {
-    final (ShotScorecard scorecard, bool isMirrored) = ref.watch(
+  Widget _buildScorecardLayer(List<BallFlight> flights) {
+    final (ShotOverlay overlay, bool isMirrored) = ref.watch(
       editorProvider.select(
-        (EditorState state) => (state.overlay.scorecard, state.isMirrored),
+        (EditorState state) => (state.overlay, state.isMirrored),
       ),
     );
+    final ShotScorecard scorecard = overlay.scorecard;
     if (!scorecard.hasContent) return const SizedBox.shrink();
     return CustomPaint(
       painter: ShotScorecardPainter(
@@ -256,6 +260,12 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         ),
         readPosition: () => _drawClock.value,
         isMirrored: isMirrored,
+        avoidedAreas: ShotScorecardAvoidedAreas(
+          flights: flights,
+          numberWindows: ShotNumberWindow.windowsOf(flights, overlay.numbers),
+          markers: overlay.markers,
+          distanceUnit: ref.watch(distanceUnitProvider),
+        ),
         repaint: _drawClock,
       ),
     );

@@ -23,28 +23,42 @@ class SwingVideoPicker {
   }
 
   /// 실패 시 만든 컨트롤러 dispose 후 failed 반환 (웹은 분석 대기열이 없어 한 개만 고름)
-  Future<SwingVideoPickResult> pickAndOpen() async {
+  /// onCopyStarted: 영상을 골라 기기로 복사하기 시작할 때 (여러 개면 시간이 걸려 가져오는 중 표시용)
+  Future<SwingVideoPickResult> pickAndOpen({
+    VoidCallback? onCopyStarted,
+  }) async {
     VideoPlayerController? controller;
     try {
       // pickFiles는 여러 개 선택, pickFile은 한 개 선택
       final List<PlatformFile> files = kIsWeb
           ? <PlatformFile>[?await FilePicker.pickFile(type: FileType.video)]
-          : await FilePicker.pickFiles(type: FileType.video);
+          : await FilePicker.pickFiles(
+              type: FileType.video,
+              onFileLoading: (FilePickerStatus status) {
+                if (status == FilePickerStatus.picking) onCopyStarted?.call();
+              },
+            );
       if (files.isEmpty) {
         AppLogger.info(_logTag, 'pick cancelled');
         return const SwingVideoPickResult.cancelled();
       }
-      final PlatformFile file = files.first;
+      // 못 가져온 영상은 경로 없는 자리표시로 옴 (file_picker_darwin 포크, third_party)
+      final List<PlatformFile> loadedFiles = <PlatformFile>[
+        for (final PlatformFile pickedFile in files)
+          if (kIsWeb || pickedFile.path != null) pickedFile,
+      ];
+      final int skippedCount = files.length - loadedFiles.length;
       AppLogger.info(
         _logTag,
-        'picked : count=${files.length} ${LogValueSanitizer.describeVideoFile(file.name)}',
+        'picked : count=${files.length} skipped=$skippedCount'
+        '${loadedFiles.isEmpty ? '' : ' ${LogValueSanitizer.describeVideoFile(loadedFiles.first.name)}'}',
       );
       if (files.length > 1) {
         return SwingVideoPickResult.multiple(<String>[
-          for (final PlatformFile pickedFile in files)
-            if (pickedFile.path != null) pickedFile.path!,
-        ]);
+          for (final PlatformFile pickedFile in loadedFiles) pickedFile.path!,
+        ], skippedCount: skippedCount);
       }
+      final PlatformFile file = loadedFiles.single;
       // 웹은 파일 경로가 없어 blob 주소로 재생
       controller = kIsWeb
           ? VideoPlayerController.networkUrl(file.uri)

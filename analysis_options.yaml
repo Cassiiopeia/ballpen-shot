@@ -1,1 +1,6 @@
 include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    # 외부 패키지 포크 (분석 대상 아님)
+    - third_party/**

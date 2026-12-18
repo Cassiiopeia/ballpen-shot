@@ -6,7 +6,7 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_scr
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -25,7 +25,7 @@ class OpenSourceLicensePage extends ConsumerWidget {
     return SettingsScreenScaffold(
       title: title,
       body: licenses == null
-          ? const Center(child: BsProgressSpinner())
+          ? const Center(child: TrajectoryLoading())
           : ListView(
               padding: const EdgeInsets.all(BsSpacing.screenEdge),
               children: <Widget>[

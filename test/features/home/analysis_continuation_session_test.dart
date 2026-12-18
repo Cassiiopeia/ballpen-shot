@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
@@ -88,6 +90,38 @@ void main() {
         AnalysisContinuationTexts.toProgressTitle(platform.updates.last),
         '분석 중 1/2',
       );
+      // 메모리를 기다리면 알림이 분석 중이라고 하지 않음
+      expect(
+        AnalysisContinuationTexts.toProgressTitle(
+          AnalysisContinuationProgress.fromJobs(
+            container.read(analysisQueueProvider),
+            isPaused: true,
+          ),
+        ),
+        '잠시 멈춤 1/2',
+      );
+      // 분석 줄도 알림과 같은 말
+      expect(
+        AnalysisStatusLabels.formatBarTitle(
+          AnalysisQueueSummary.fromJobs(container.read(analysisQueueProvider)),
+          isPaused: true,
+        ),
+        '잠시 멈춤 1/2',
+      );
+      expect(
+        AnalysisContinuationTexts.toCompletionTitle(
+          const AnalysisContinuationProgress(
+            currentNumber: 1,
+            totalCount: 1,
+            percent: 100,
+            finishedCount: 0,
+            failedCount: 1,
+            hasActiveJob: false,
+            memoryStoppedCount: 1,
+          ),
+        ),
+        '메모리가 부족해 멈췄어요',
+      );
 
       harness.service.complete(0, createTestResult());
       await settleBackgroundWork();
@@ -96,7 +130,7 @@ void main() {
       expect(platform.stopCount, 1);
       expect(platform.startCount, 1);
       // 앱이 앞이면 완료 알림 대신 분석 줄
-      expect(platform.completionTitles, isEmpty);
+      expect(platform.notificationTitles, isEmpty);
       expect(readSession(container).mode, AnalysisContinuationMode.unavailable);
       expect(continuationChanges, <String>[
         'continued:null',
@@ -148,9 +182,10 @@ void main() {
         1,
       );
     },
-    '허락된 시간까지 이어 가다 시스템이 끝내면 멈춤, 앱이 뒤에 있는 동안은 계속': () async {
+    '허락된 시간까지 이어 가다 시스템이 끝내면 멈추고 알림, 앱이 뒤에 있는 동안은 계속': () async {
       final (ProviderContainer container, _) = await createWithTwoShots(
         startMode: AnalysisContinuationMode.limited,
+        notificationStatus: AppPermissionStatus.granted,
       );
       readSession(container).handleAppLifecycleState(AppLifecycleState.paused);
       expect(container.read(analysisQueueProvider.notifier).isPaused, isFalse);
@@ -165,6 +200,7 @@ void main() {
         'limited:null',
         'unavailable:timeout',
       ]);
+      expect(platform.notificationTitles, <String>['잠시 멈춤 1/2']);
 
       readSession(container).handleAppLifecycleState(AppLifecycleState.resumed);
       await settleBackgroundWork();
@@ -198,7 +234,7 @@ void main() {
         await settleBackgroundWork();
         await settleBackgroundWork();
         expect(
-          platform.completionTitles,
+          platform.notificationTitles,
           status.isGranted ? <String>['분석 완료 2개'] : isEmpty,
         );
       }

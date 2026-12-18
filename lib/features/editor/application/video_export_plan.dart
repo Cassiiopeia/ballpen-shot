@@ -27,11 +27,14 @@ class VideoExportPlan {
     this.lastFrameHoldDuration = Duration.zero,
   });
 
-  /// 겹침 그림 초당 장수 상한 (영상 프레임률이 더 낮으면 그 값)
-  static const double maximumOverlayFramesPerSecond = 30;
+  /// 겹침 그림 초당 장수 상한 (60fps 영상까지 프레임마다 한 장)
+  static const double maximumOverlayFramesPerSecond = 60;
 
-  /// 겹침 그림 최대 장수 (긴 구간은 간격을 넓혀 맞춤)
-  static const int maximumOverlayFrameCount = 300;
+  /// 영상 끝을 넘어 착지하는 선: 착지 모습(고리)을 보여 주며 더 멈춰 있는 시간 (#532)
+  static const Duration landingLookDuration = Duration(milliseconds: 700);
+
+  /// 겹침 그림 최대 장수 (60fps 10초, 긴 구간은 여러 프레임에 한 장)
+  static const int maximumOverlayFrameCount = 600;
 
   /// 겹침 그림 없음 (궤적을 입히지 않는 저장)
   static const VideoExportPlan empty = VideoExportPlan._(<OverlayFrameSlot>[]);
@@ -138,8 +141,16 @@ class VideoExportPlan {
     final TrajectoryOverrun overrun = TrajectoryOverrun.measure(
       flights: drawnFlights,
       videoDuration: videoDuration,
+      isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
     );
-    final Duration totalDuration = videoDuration + overrun.holdDuration;
+    // 유지 시간 = 남은 궤적 + 착지 모습 (끝에서 바로 끊기면 착지가 한 번도 안 보임), 지우기가 더 길면 지우기 끝까지
+    final Duration landingLookEnd = overrun.remainingDuration > Duration.zero
+        ? overrun.landingHoldDuration + landingLookDuration
+        : Duration.zero;
+    final Duration holdDuration = overrun.holdDuration > landingLookEnd
+        ? overrun.holdDuration
+        : landingLookEnd;
+    final Duration totalDuration = videoDuration + holdDuration;
     final ({Duration start, Duration end})? cameraSpan = _cameraMotionSpan(
       drawnFlights,
       totalDuration,
@@ -181,7 +192,7 @@ class VideoExportPlan {
     if (slots.isEmpty) return const VideoExportPlan._(<OverlayFrameSlot>[]);
     return VideoExportPlan._(
       slots,
-      lastFrameHoldDuration: overrun.holdDuration,
+      lastFrameHoldDuration: holdDuration,
     );
   }
 

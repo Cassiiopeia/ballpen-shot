@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/application/zero_shot_trace.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -35,12 +37,18 @@ class AutoTrackFailedException implements Exception {
   String toString() => 'AutoTrackFailedException: $reason';
 }
 
+/// 메모리가 멈춤 한도까지 돌아오지 않아 분석을 멈춤 (#471)
+class AutoTrackOutOfMemoryException implements Exception {
+  const AutoTrackOutOfMemoryException();
+}
+
 /// 분석 예외 > 실패 사유 (분석이 스스로 끝내지 못한 경우는 incompleteOperation)
 abstract final class AutoTrackFailureClassifier {
-  static FailureReason classify(Object error) =>
-      error is AutoTrackFailedException
-      ? FailureReason.incompleteOperation
-      : FailureReasonClassifier.classify(error);
+  static FailureReason classify(Object error) => switch (error) {
+    AutoTrackFailedException() => FailureReason.incompleteOperation,
+    AutoTrackOutOfMemoryException() => FailureReason.lowMemory,
+    _ => FailureReasonClassifier.classify(error),
+  };
 }
 
 /// 분석 한 번의 실행 상태: 취소 신호, 진행률 보고(줄지 않음, 작업 구간 단위), 남은 시간 추정, 초안 타구, 단계별 소요 시간, 시간 제한 걸린 대기
@@ -78,9 +86,32 @@ class AutoTrackRun {
   MemoryBudgetTierSettings get memoryBudgetSettings =>
       _readMemoryBudgetSettings();
 
+  final ZeroShotTrace zeroShotTrace = ZeroShotTrace();
+
   /// 메모리 예산 연결 (분석 시작 시 서비스가 한 번)
   void useMemoryBudget(MemoryBudgetTierSettings Function() readSettings) =>
       _readMemoryBudgetSettings = readSettings;
+
+  // 메모리 바닥 멈춤 연결 (#471): 멈춤 중인지, 이어 갈 때까지 기다리기 (기본 = 멈춤 없음)
+  bool Function() _isMemoryPaused = () => false;
+  Future<void> Function() _waitForMemory = () => Future<void>.value();
+  // 멈춤 중 반환 가능한 자원 비우기 (다음 사용 때 다시 만들어짐)
+  Future<void> Function() _releaseMemory = () => Future<void>.value();
+
+  // 멈춤 한도를 넘겨 거절된 읽기가 있음 (선택 단계가 예외를 삼켜도 분석은 실패로 끝냄)
+  bool _isStoppedForMemory = false;
+  bool get isStoppedForMemory => _isStoppedForMemory;
+
+  /// 메모리 바닥 멈춤 연결 (분석 시작 시 서비스가 한 번)
+  void useMemoryPauseGate({
+    required bool Function() isPaused,
+    required Future<void> Function() waitUntilResumed,
+    Future<void> Function()? releaseMemory,
+  }) {
+    if (releaseMemory != null) _releaseMemory = releaseMemory;
+    _isMemoryPaused = isPaused;
+    _waitForMemory = waitUntilResumed;
+  }
 
   bool get isCancelled => _cancelSignal.isCompleted;
 
@@ -155,6 +186,7 @@ class AutoTrackRun {
   /// 끝나면 취소 처리를 빼서 읽은 결과를 붙잡지 않음 (best 전체 탐색에서 읽기마다 프레임이 쌓이던 원인, #223)
   Future<T> guard<T>(Future<T> pending, Duration timeout) {
     throwIfCancelled();
+    if (_isMemoryPaused()) return _guardAfterMemoryPause(pending, timeout);
     final Completer<T> guarded = Completer<T>();
     void onCancelled() {
       if (!guarded.isCompleted) {
@@ -209,6 +241,45 @@ class AutoTrackRun {
       },
     );
     return settled.future;
+  }
+
+  /// 메모리 바닥 멈춤 중이면 이어 갈 때까지 기다린 뒤 읽기 대기 (시간 제한은 이어 간 뒤부터, 취소되면 바로 중단)
+  Future<T> _guardAfterMemoryPause<T>(
+    Future<T> pending,
+    Duration timeout,
+  ) async {
+    // 기다리는 동안 먼저 끝나는 읽기의 오류가 처리되지 않은 오류로 번지지 않게
+    unawaited(pending.then<void>((_) {}, onError: (Object _) {}));
+    // 진행 중 읽기가 끝난 뒤 비움 (먼저 비우면 그 읽기가 디코더를 다시 엶)
+    await Future.any<void>(<Future<void>>[
+      _releaseAfterRead(pending, timeout),
+      _cancelSignal.future,
+    ]);
+    try {
+      await Future.any<void>(<Future<void>>[
+        _waitForMemory(),
+        _cancelSignal.future,
+      ]);
+    } on AutoTrackOutOfMemoryException {
+      _isStoppedForMemory = true;
+      rethrow;
+    }
+    return guard(pending, timeout);
+  }
+
+  /// 읽기가 끝나길 기다린 뒤 아직 멈춤이면 자원 비우기 (실패해도 멈춤 흐름은 그대로)
+  Future<void> _releaseAfterRead<T>(Future<T> pending, Duration timeout) async {
+    try {
+      await pending.timeout(timeout);
+    } catch (_) {
+      // 읽기 오류는 이어 간 뒤 guard 가 전달
+    }
+    if (!_isMemoryPaused() || isCancelled) return;
+    try {
+      await _releaseMemory();
+    } catch (error) {
+      AppLogger.warning('memory pause', 'release failed', error: error);
+    }
   }
 
   /// 단계 실행 시간 누적 (취소됐으면 시작하지 않음)

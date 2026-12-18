@@ -65,12 +65,25 @@ void main() {
           expect(plan.slots[index].startTime, plan.slots[index - 1].endTime);
         }
       },
-      '각 구간의 그림 시각은 구간 가운데': () {
-        final VideoExportPlan plan = _buildPlan(style: fadingStyle);
-
-        for (final OverlayFrameSlot slot in plan.slots) {
-          expect(slot.sampleTime, greaterThan(slot.startTime));
-          expect(slot.sampleTime, lessThan(slot.endTime));
+      '영상 프레임마다 한 장, 그 프레임 시각의 모습, 타구 앞 프레임에는 없음 (30·60fps, #532)': () {
+        for (final double fps in <double>[30, 29.93, 60]) {
+          final VideoExportPlan plan = _buildPlan(
+            style: fadingStyle,
+            videoFramesPerSecond: fps,
+          );
+          final double period = 1e6 / fps.roundToDouble();
+          // 타구 1.0s ~ 3.3s 의 모든 프레임 (앞 프레임은 없음)
+          for (int frame = 0; frame * period < 3.29e6; frame++) {
+            final Duration time = Duration(
+              microseconds: (frame * period).round(),
+            );
+            final Iterable<OverlayFrameSlot> shown = plan.slots.where(
+              (OverlayFrameSlot slot) =>
+                  slot.startTime <= time && time < slot.endTime,
+            );
+            expect(shown.length, time < const Duration(seconds: 1) ? 0 : 1);
+            if (shown.isNotEmpty) expect(shown.single.sampleTime, time);
+          }
         }
       },
       '페이드 아웃 끄면 마지막 모습이 영상 끝까지 남는 유지 구간 하나가 붙음': () {
@@ -246,20 +259,24 @@ void main() {
         );
       },
       '영상 끝을 넘는 궤적: 마지막 프레임을 남은 길이만큼 늘려 착지까지 계획 (#84)': () {
-        final VideoExportPlan plan = _buildPlan(
-          style: fadingStyle,
+        VideoExportPlan planWith(TrajectoryStyle style) => _buildPlan(
+          style: style,
           flights: <BallFlight>[
             createTestFlight(startTime: const Duration(milliseconds: 3600)),
           ],
         );
 
-        // 궤적 끝 4.1s, 영상 4s > 0.1s 늘림
-        expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 100));
-        expect(plan.slots.last.endTime, const Duration(milliseconds: 4100));
-        // 마지막 그림은 착지 직전 모습 (곡선 끝 시각 이하)
+        // 궤적 끝 4.1s, 영상 4s > 0.1s 늘림 + 착지 모습 0.7s (#532)
+        final VideoExportPlan plan = planWith(holdingStyle);
+        expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 800));
+        expect(plan.slots.last.endTime, const Duration(milliseconds: 4800));
+        // 마지막 그림은 착지한 모습
+        expect(plan.slots.last.sampleTime, const Duration(milliseconds: 4100));
+
+        // 페이드 아웃: 착지 4.1s + 유지 1s + 지우기 0.5s까지 늘림 (#545)
         expect(
-          plan.slots.last.sampleTime,
-          lessThanOrEqualTo(const Duration(milliseconds: 4100)),
+          planWith(fadingStyle).lastFrameHoldDuration,
+          const Duration(milliseconds: 1600),
         );
       },
       '남은 길이가 1.2초를 넘으면 늘리는 시간은 1.2초, 그림 시각은 착지까지 압축해 진행': () {
@@ -283,14 +300,10 @@ void main() {
           ],
         );
 
-        expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 1200));
-        expect(plan.slots.last.endTime, const Duration(milliseconds: 5200));
-        // 유지 구간 마지막 그림 시각은 영상 끝(4s)과 착지(6s) 사이
-        expect(plan.slots.last.sampleTime, greaterThan(_videoDuration));
-        expect(
-          plan.slots.last.sampleTime,
-          lessThanOrEqualTo(const Duration(seconds: 6)),
-        );
+        expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 1900));
+        expect(plan.slots.last.endTime, const Duration(milliseconds: 5900));
+        // 마지막 그림 시각은 착지(6s)
+        expect(plan.slots.last.sampleTime, const Duration(seconds: 6));
       },
       '자르기(#415): 구간 밖 구간은 버리고 경계로 자른 뒤 시작을 0으로 당김, 끝을 자르면 늘임 없음, 배속은 자른 뒤 적용':
           () {
@@ -361,8 +374,8 @@ void main() {
           playbackSpeedFactor: 0.5,
         );
 
-        expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 200));
-        expect(plan.slots.last.endTime, const Duration(milliseconds: 8200));
+        expect(plan.lastFrameHoldDuration, const Duration(milliseconds: 3200));
+        expect(plan.slots.last.endTime, const Duration(milliseconds: 11200));
       },
       '전체 경로 고정도 늘린 시간까지 한 장으로 덮음': () {
         final VideoExportPlan plan = _buildPlan(
@@ -372,7 +385,7 @@ void main() {
           ],
         );
 
-        expect(plan.slots.single.endTime, const Duration(milliseconds: 4100));
+        expect(plan.slots.single.endTime, const Duration(milliseconds: 4800));
       },
       '첫 점이 영상 길이 이후면 빈 계획': () {
         final VideoExportPlan plan = _buildPlan(

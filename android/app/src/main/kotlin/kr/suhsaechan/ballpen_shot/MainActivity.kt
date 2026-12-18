@@ -53,6 +53,8 @@ class MainActivity : FlutterActivity() {
         sharedVideoChannel = SharedVideoChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)
         }
+        // 내보내기 전 HLG 변환 채널 (#531)
+        HlgSdrConverter(this).register(flutterEngine.dartExecutor.binaryMessenger)
         // 앱 밖 분석 채널 (#152)
         analysisContinuationChannel = AnalysisContinuationChannel(this).also {
             it.register(flutterEngine.dartExecutor.binaryMessenger)

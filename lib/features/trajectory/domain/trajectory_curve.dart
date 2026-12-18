@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/followed_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 
@@ -123,6 +124,108 @@ class TrajectoryCurve {
           TrajectoryCurveFitting.toSeconds(point.time),
       ], path.knotParameters),
       isPathFollowing: isGroundPath,
+    );
+  }
+
+  /// 저장한 관측 선(길이 균등 표본) + 꼬리 점을 그대로 지나는 곡선 (다시 맞추지 않음)
+  /// seenPoints·tailPoints: 선 위에 도달하는 시각 (관측 점은 선에서 가장 가까운 자리)
+  factory TrajectoryCurve.throughSeenLine({
+    required List<Offset> seenLine,
+    required List<TrajectoryPoint> seenPoints,
+    required List<TrajectoryPoint> tailPoints,
+    double seenRatio = 1,
+    Duration tailStart = Duration.zero,
+  }) {
+    if (seenRatio < 1) {
+      return TrajectoryCurve._throughSplitLine(
+        seenLine: seenLine,
+        seenPoints: seenPoints,
+        tailPoints: tailPoints,
+        seenRatio: seenRatio,
+        tailStart: tailStart,
+      );
+    }
+    final FollowedPath path = FollowedPath.through(<Offset>[
+      ...seenLine,
+      for (final TrajectoryPoint point in tailPoints) point.position,
+    ]);
+    final List<TrajectoryPoint> timedPoints =
+        TrajectoryCurveFitting.keepOnePerTime(<TrajectoryPoint>[
+          ...seenPoints,
+          ...tailPoints,
+        ]);
+    final int seenCount = timedPoints.length - tailPoints.length;
+    int nearest = 0;
+    final List<double> progresses = <double>[];
+    for (int index = 0; index < timedPoints.length; index++) {
+      if (index >= seenCount) {
+        progresses.add(
+          path.knotParameters[seenLine.length + index - seenCount],
+        );
+        continue;
+      }
+      // 앞 점보다 뒤에서만 찾아 진행이 되돌아가지 않게, 끝 관측 점은 선 끝
+      final Offset position = timedPoints[index].position;
+      for (int sample = nearest + 1; sample < seenLine.length; sample++) {
+        if ((seenLine[sample] - position).distance <
+            (seenLine[nearest] - position).distance) {
+          nearest = sample;
+        }
+      }
+      if (index == seenCount - 1) nearest = seenLine.length - 1;
+      progresses.add(index == 0 ? 0 : path.knotParameters[nearest]);
+    }
+    final int sampleCount = (seenLine.length + tailPoints.length) * 4;
+    return TrajectoryCurve._(
+      keptPoints: List<TrajectoryPoint>.unmodifiable(timedPoints),
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < sampleCount; index++)
+          path.positionAt(index / (sampleCount - 1)),
+      ]),
+      droppedPointCount: 0,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(<double>[
+        for (final TrajectoryPoint point in timedPoints)
+          TrajectoryCurveFitting.toSeconds(point.time),
+      ], progresses),
+    );
+  }
+
+  /// 관측 선을 seenRatio 까지만 그림: 갈라지는 시각은 가장 가까운 관측 점 사이에서 정하고 꼬리 시간을 거기부터로 늘림
+  factory TrajectoryCurve._throughSplitLine({
+    required List<Offset> seenLine,
+    required List<TrajectoryPoint> seenPoints,
+    required List<TrajectoryPoint> tailPoints,
+    required double seenRatio,
+    required Duration tailStart,
+  }) {
+    final List<Offset> drawnLine = TrajectorySeenSplit.toLine(
+      seenLine,
+      seenRatio,
+    );
+    final Duration splitTime = TrajectorySeenSplit.toTime(
+      seenLine,
+      seenPoints,
+      seenRatio,
+    );
+    final Duration end = tailPoints.last.time;
+    final double stretch =
+        (end - splitTime).inMicroseconds / (end - tailStart).inMicroseconds;
+    return TrajectoryCurve.throughSeenLine(
+      seenLine: drawnLine,
+      seenPoints: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in seenPoints)
+          if (point.time < splitTime) point,
+        TrajectoryPoint(time: splitTime, position: drawnLine.last),
+      ],
+      tailPoints: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in tailPoints)
+          TrajectoryPoint(
+            time: splitTime + (point.time - tailStart) * stretch,
+            position: point.position,
+          ),
+      ],
     );
   }
 

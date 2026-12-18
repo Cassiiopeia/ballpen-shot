@@ -80,7 +80,7 @@ void main() {
           expect(state.selectedFlightIndex, isNull);
           // 첫 타구의 선이 다 그려진 장면 (마지막 점 시각)
           expect(playback.position.value, const Duration(milliseconds: 1900));
-          expect(find.text('타구 2개를 찾았어요'), findsOneWidget);
+          expect(find.text('타구 2개'), findsWidgets);
           expect(tester.takeException(), isNull);
 
           readEditorContainer(tester).read(editorProvider.notifier).undo();
@@ -184,12 +184,12 @@ void main() {
               await _pumpAnalyzingEditor(tester);
           service.complete(createTestResult(possibleTimes: const <double>[2]));
           await tester.pumpAndSettle();
-          expect(find.text('임팩트 후보 1개를 표시했어요'), findsOneWidget);
+          expect(find.text('후보 1개'), findsWidgets);
           expect(readEditorState(tester).flights, isEmpty);
           // 상황 ④ 바로: 그 장면으로 이동 + 안내 문구 + 궤적 만들기, 상단 알림은 후보 장면 수
           expect(playback.position.value, const Duration(seconds: 2));
-          expect(find.text('이 장면에서 공이 출발한 것 같아요'), findsOneWidget);
-          expect(find.text('후보 1개'), findsOneWidget);
+          expect(find.text('여기가 맞나요?'), findsOneWidget);
+          expect(find.text('후보 1개'), findsWidgets);
           await tester.pump(AutoTrackNotifier.noticeDuration);
           await tester.pumpAndSettle();
 
@@ -231,7 +231,7 @@ void main() {
               await tester.pump(const Duration(milliseconds: 400));
               expect(service.lastPickedImpactTime, pickedTime);
               // 진행은 타구 줄에서 (위 분석 알약 없음)
-              expect(find.textContaining('닫으면 분석이 멈춰요'), findsNothing);
+              expect(find.textContaining('앱을 켜 두면 끝까지 분석해요'), findsNothing);
               service.complete(
                 createTestResult(confirmedTimes: const <double>[1]),
               );
@@ -239,7 +239,7 @@ void main() {
               EditorState state = readEditorState(tester);
               expect(state.flights, hasLength(1));
               expect(state.selectedFlightIndex, 0);
-              expect(find.text('점 3개 찾았어요'), findsOneWidget);
+              expect(find.text('점 3개'), findsOneWidget);
               await tester.pump(AutoTrackNotifier.noticeDuration);
               await tester.pumpAndSettle();
 
@@ -295,7 +295,7 @@ void main() {
               await pumpFrames();
               // 접힌 알약: 단계 카드·취소 버튼은 숨김
               // 화면 밖 분석 연결 없음(편집 화면 안 분석) > 닫으면 멈춤 안내 (#215)
-              expect(find.text('분석 0% · 닫으면 분석이 멈춰요'), findsOneWidget);
+              expect(find.text('분석 0% · 앱을 켜 두면 끝까지 분석해요'), findsOneWidget);
               expect(find.text('분석 취소'), findsNothing);
               await tester.tap(find.textContaining('분석 0%'));
               await pumpFrames();

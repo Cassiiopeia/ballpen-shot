@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
-import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
@@ -12,12 +10,12 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속을 칩 줄로 고름
-/// 편집 화면에서 열면 좌우 반전 줄 추가 (편집 내용에 속해 저장된 샷 목록에서는 없음)
+/// 편집 화면에서 열면 좌우 반전 줄 추가 (이번 출력에만 적용)
 /// 궤적을 빼면 궤적 표시 방식 줄은 숨김 (고를 의미가 없음)
 class EditorExportOptionsPanel extends ConsumerWidget {
-  const EditorExportOptionsPanel({super.key, this.canChooseMirror = false});
+  const EditorExportOptionsPanel({super.key, this.mirrorChoice});
 
-  final bool canChooseMirror;
+  final ValueNotifier<bool>? mirrorChoice;
 
   static const String resolutionTitle = '해상도';
   static const String trajectoryTitle = '궤적';
@@ -40,7 +38,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
       };
   static const Map<ExportPlaybackSpeed, String> speedLabels =
       <ExportPlaybackSpeed, String>{
-        ExportPlaybackSpeed.normal: '원속',
+        ExportPlaybackSpeed.normal: '원래 속도',
         ExportPlaybackSpeed.half: '0.5배',
       };
 
@@ -93,7 +91,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ),
         _OptionGroup(
           title: speedTitle,
-          isLast: !canChooseMirror,
+          isLast: mirrorChoice == null,
           chips: _buildChoiceChips<ExportPlaybackSpeed>(
             labels: speedLabels,
             selected: options.playbackSpeed,
@@ -103,15 +101,17 @@ class EditorExportOptionsPanel extends ConsumerWidget {
             ),
           ),
         ),
-        if (canChooseMirror) _buildMirrorGroup(ref),
+        if (mirrorChoice case final ValueNotifier<bool> choice)
+          ValueListenableBuilder<bool>(
+            valueListenable: choice,
+            builder: (context, isMirrored, child) =>
+                _buildMirrorGroup(choice, isMirrored),
+          ),
       ],
     );
   }
 
-  Widget _buildMirrorGroup(WidgetRef ref) {
-    final bool isMirrored = ref.watch(
-      editorProvider.select((EditorState state) => state.isMirrored),
-    );
+  Widget _buildMirrorGroup(ValueNotifier<bool> choice, bool isMirrored) {
     return _OptionGroup(
       title: mirrorTitle,
       isLast: true,
@@ -121,11 +121,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           true: TrajectoryStyleOptions.onLabel,
         },
         selected: isMirrored,
-        onSelected: (bool isChosen) {
-          if (isChosen != isMirrored) {
-            ref.read(editorProvider.notifier).toggleMirror();
-          }
-        },
+        onSelected: (bool isChosen) => choice.value = isChosen,
       ),
     );
   }

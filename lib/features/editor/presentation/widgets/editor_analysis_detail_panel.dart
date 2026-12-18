@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
@@ -18,12 +20,15 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
   const EditorAnalysisDetailPanel({
     super.key,
     required this.state,
+    this.isPaused = false,
     required this.onCancelPressed,
     required this.onReanalyzePressed,
     required this.onDismissFailurePressed,
   });
 
   final AutoTrackState state;
+  // 메모리를 기다리며 멈춘 동안: 멈춤 안내로 바꾸고 시간 줄은 갱신하지 않음
+  final bool isPaused;
   final VoidCallback onCancelPressed;
   final VoidCallback onReanalyzePressed;
   final VoidCallback onDismissFailurePressed;
@@ -33,7 +38,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
     final int? waitingAheadCount = state.waitingAheadCount;
     return switch (state.status) {
       AutoTrackStatus.failed => _buildFailed(),
-      _ when waitingAheadCount != null => _buildWaiting(waitingAheadCount),
+      _ when waitingAheadCount != null => _buildWaiting(),
       _ => _buildAnalyzing(),
     };
   }
@@ -48,19 +53,28 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
         BsStepProgress(
           stepLabels: AutoTrackStatusLabels.stepShortLabels,
           currentStepIndex: AutoTrackStatusLabels.toStepIndex(progress.stage),
+          isPaused: isPaused,
         ),
         const SizedBox(height: BsSpacing.md),
         Text(
-          AutoTrackStatusLabels.toActivityLine(progress.stage),
+          isPaused
+              ? KoreanLineBreak.keepWordsWhole(
+                  AutoTrackStatusLabels.pausedForMemoryLine,
+                )
+              : AutoTrackStatusLabels.toActivityLine(progress.stage),
           style: BsTypography.label,
         ),
         Row(
           children: <Widget>[
             Expanded(
-              child: _AnalysisTimeLine(
-                progress: progress,
-                remainingJobCount: state.remainingJobCount,
-              ),
+              child: isPaused
+                  ? Text(
+                      AnalysisPauseLabels.resumeLine,
+                      style: BsTypography.label.copyWith(
+                        color: BsColors.textSecondary,
+                      ),
+                    )
+                  : _AnalysisTimeLine(progress: progress),
             ),
             _buildCancelButton(),
           ],
@@ -69,12 +83,12 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildWaiting(int waitingAheadCount) {
+  Widget _buildWaiting() {
     return Row(
       children: <Widget>[
         Expanded(
           child: Text(
-            AutoTrackStatusLabels.formatWaitingAhead(waitingAheadCount),
+            AutoTrackStatusLabels.waitingTitle,
             style: BsTypography.sectionTitle,
           ),
         ),
@@ -130,15 +144,11 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
   }
 }
 
-/// 시간 한 줄: 남은 시간 신호가 있으면 "약 3분 남음", 없으면 "1분 12초 지남" (1초마다 갱신) + 남은 영상 수
+/// 시간 한 줄: 남은 시간 신호가 있으면 "약 3분 남음", 없으면 "1분 12초 지남" (1초마다 갱신)
 class _AnalysisTimeLine extends StatefulWidget {
-  const _AnalysisTimeLine({
-    required this.progress,
-    required this.remainingJobCount,
-  });
+  const _AnalysisTimeLine({required this.progress});
 
   final AnalysisProgress progress;
-  final int remainingJobCount;
 
   @override
   State<_AnalysisTimeLine> createState() => _AnalysisTimeLineState();
@@ -166,16 +176,13 @@ class _AnalysisTimeLineState extends State<_AnalysisTimeLine> {
   Widget build(BuildContext context) {
     final Duration? remaining = widget.progress.estimatedRemaining;
     final Duration? elapsed = widget.progress.elapsedAt(DateTime.now());
-    final List<String> parts = <String>[
-      if (remaining != null)
-        AutoTrackStatusLabels.formatEstimatedRemaining(remaining)
-      else if (elapsed != null)
-        AutoTrackStatusLabels.formatElapsed(elapsed),
-      if (widget.remainingJobCount > 0)
-        AutoTrackStatusLabels.formatRemaining(widget.remainingJobCount),
-    ];
+    final String timeLine = remaining != null
+        ? AutoTrackStatusLabels.formatEstimatedRemaining(remaining)
+        : elapsed != null
+        ? AutoTrackStatusLabels.formatElapsed(elapsed)
+        : '';
     return Text(
-      parts.join(' · '),
+      timeLine,
       style: BsTypography.label.copyWith(
         color: BsColors.textSecondary,
         fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],

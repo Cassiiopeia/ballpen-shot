@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.da
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
@@ -30,7 +31,7 @@ Future<void> showEditorExportSheet(
   required int sourceVideoBytes,
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
-  bool canChooseMirror = false,
+  ValueNotifier<bool>? mirrorChoice,
 }) async {
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
   await showBsBottomSheet<void>(
@@ -48,7 +49,7 @@ Future<void> showEditorExportSheet(
       sourceVideoBytes: sourceVideoBytes,
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
-      canChooseMirror: canChooseMirror,
+      mirrorChoice: mirrorChoice,
     ),
   );
   await notifier.reset();
@@ -61,15 +62,15 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceVideoBytes,
     required this.sourceShortSidePixels,
     required this.onSavePressed,
-    this.canChooseMirror = false,
+    this.mirrorChoice,
   });
 
   // 예상 파일 크기 계산용 원본 영상 크기와 짧은 변
   final int sourceVideoBytes;
   final int sourceShortSidePixels;
   final VoidCallback onSavePressed;
-  // 편집 화면에서 연 경우만 true (좌우 반전 선택)
-  final bool canChooseMirror;
+  // 보관함에서는 저장된 방향을 그대로 사용
+  final ValueNotifier<bool>? mirrorChoice;
 
   static const String optionsTitle = BsLabels.saveVideo;
   static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
@@ -140,8 +141,9 @@ class EditorExportSheet extends ConsumerWidget {
     }
     final BsIllustrationKind? illustration = switch (status) {
       VideoExportStatus.completed => BsIllustrationKind.taskSucceeded,
-      VideoExportStatus.failed ||
-      VideoExportStatus.cancelled => BsIllustrationKind.taskFailed,
+      VideoExportStatus.failed => BsIllustrationKind.taskFailed,
+      // 취소는 실패가 아니라 원본을 그대로 둔 상태
+      VideoExportStatus.cancelled => BsIllustrationKind.photoSavePermission,
       // 만드는 동안은 날아가는 공
       VideoExportStatus.running => BsIllustrationKind.homeFlight,
       VideoExportStatus.idle => null,
@@ -150,9 +152,12 @@ class EditorExportSheet extends ConsumerWidget {
       if (illustration != null) ...<Widget>[
         // 낮은 화면에서는 그림이 줄어듦
         Flexible(
-          child: BsIllustration(
-            kind: illustration,
-            size: BsSizes.sheetIllustration,
+          child: BsRiseIn(
+            key: ValueKey<VideoExportStatus>(status),
+            child: BsIllustration(
+              kind: illustration,
+              size: BsSizes.sheetIllustration,
+            ),
           ),
         ),
         const SizedBox(height: BsSpacing.md),
@@ -207,7 +212,7 @@ class EditorExportSheet extends ConsumerWidget {
           // 칩 줄은 제목과 같은 왼쪽 시작선
           child: SizedBox(
             width: double.infinity,
-            child: EditorExportOptionsPanel(canChooseMirror: canChooseMirror),
+            child: EditorExportOptionsPanel(mirrorChoice: mirrorChoice),
           ),
         ),
       ),

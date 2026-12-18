@@ -366,6 +366,7 @@ void main() {
         id: 'shot_1',
         videoRelativePath: 'shots/shot_1.mov',
         thumbnailRelativePath: 'shots/shot_1.jpg',
+        thumbnailFrameTime: const Duration(milliseconds: 1200),
         videoAspectRatio: 16 / 9,
         content: createTestShotContent(
           style: trajectoryPresets[2].style,
@@ -380,6 +381,12 @@ void main() {
       expect(restored.id, shot.id);
       expect(restored.videoRelativePath, shot.videoRelativePath);
       expect(restored.thumbnailRelativePath, shot.thumbnailRelativePath);
+      expect(restored.thumbnailFrameTime, shot.thumbnailFrameTime);
+      // 키가 없는 이전 저장분은 기본 장면
+      final Map<String, Object?> legacyJson =
+          (_roundTripJson(shot.toJson()) as Map<String, Object?>)
+            ..remove('thumbnailFrameMilliseconds');
+      expect(Shot.fromJson(legacyJson)!.thumbnailFrameTime, isNull);
       expect(restored.videoAspectRatio, shot.videoAspectRatio);
       expect(restored.content.points, shot.content.points);
       expect(restored.content.style, shot.content.style);

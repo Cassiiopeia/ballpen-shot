@@ -15,6 +15,13 @@ class TrajectoryPreset {
   final String id;
   final String name;
   final TrajectoryStyle style;
+
+  /// 프리셋 모양 + 지금의 착지 후 페이드 (페이드는 사용자가 따로 고르는 값)
+  TrajectoryStyle styleKeepingFadeOut(TrajectoryStyle current) =>
+      style.copyWith(isFadeOutEnabled: current.isFadeOutEnabled);
+
+  /// 페이드를 빼고 프리셋 모양 그대로인지
+  bool isSameLook(TrajectoryStyle other) => styleKeepingFadeOut(other) == other;
 }
 
 /// 프리셋 19종: 투어, 중계 2색, 클린, 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저,

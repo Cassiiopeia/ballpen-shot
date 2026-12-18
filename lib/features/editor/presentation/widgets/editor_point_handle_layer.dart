@@ -75,6 +75,10 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
   }
 
   void _onPointDraggingChanged() {
+    if (BsMotion.isReduced(context)) {
+      _dragEmphasisController.value = widget.isPointDragging.value ? 1 : 0;
+      return;
+    }
     if (widget.isPointDragging.value) {
       _dragEmphasisController.forward();
     } else {

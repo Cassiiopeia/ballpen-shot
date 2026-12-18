@@ -10,8 +10,11 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
 /// 영상 아래쪽 알림 알약: "타구 2를 삭제했어요 · 되돌리기"
 /// 알림이 바뀌면 페이드, 없으면 자리 차지 없음
+/// isAtTop: 위쪽 알림만 그리는 자리인지 (알림의 isAtTop 과 같을 때만 표시)
 class EditorNoticeToast extends ConsumerWidget {
-  const EditorNoticeToast({super.key});
+  const EditorNoticeToast({super.key, this.isAtTop = false});
+
+  final bool isAtTop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,7 +23,7 @@ class EditorNoticeToast extends ConsumerWidget {
       duration: BsMotion.resolve(context, BsMotion.normal),
       switchInCurve: BsMotion.curve,
       switchOutCurve: BsMotion.curve,
-      child: notice == null
+      child: notice == null || notice.isAtTop != isAtTop
           ? const SizedBox.shrink()
           : _buildToast(ref, notice),
     );
@@ -38,6 +41,7 @@ class EditorNoticeToast extends ConsumerWidget {
   Widget _buildPanel(WidgetRef ref, EditorNotice notice) {
     return BsNoticeToast(
       message: notice.message,
+      maxLines: 3,
       style: BsSurfaceStyle.videoOverlay,
       onUndoPressed: notice.isUndoable
           ? ref.read(editorNoticeProvider.notifier).undoRemoval

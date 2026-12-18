@@ -73,6 +73,17 @@ class EditorNotifier extends Notifier<EditorState>
     );
   }
 
+  /// 저장 안 한 내용이 손대지 않은 자동 분석 결과뿐인지 (스타일·좌우 반전 등 다른 편집 없음, #385)
+  bool get hasOnlyUntouchedAutoResults =>
+      state.flights.isNotEmpty &&
+      state.flights.every(
+        (BallFlight flight) =>
+            autoBaseline.of(flight) != null && !autoBaseline.isEdited(flight),
+      ) &&
+      state.currentContent
+          .copyWith(flights: state.savedContent.flights)
+          .hasSameEditAs(state.savedContent);
+
   /// 현재 시각 화면 좌표에 점 추가(저장 좌표로 변환), 같은 시각 점이 있으면 위치 교체 (타구가 없으면 새 타구)
   void addOrReplacePoint(Duration time, Offset framePosition) {
     _recordUndoSnapshot();
@@ -312,7 +323,7 @@ class EditorNotifier extends Notifier<EditorState>
     if (state.selectedPresetId == preset.id) return;
     _recordUndoSnapshot();
     state = state.copyWith(
-      style: preset.style,
+      style: preset.styleKeepingFadeOut(state.style),
       selectedPresetId: () => preset.id,
       canUndo: true,
       canRedo: false,
@@ -368,8 +379,6 @@ class EditorNotifier extends Notifier<EditorState>
   }
 
   void closeOptionSheet() => state = state.copyWith(isOptionSheetOpen: false);
-
-  void toggleMirror() => state = state.copyWith(isMirrored: !state.isMirrored);
 
   void toggleTrajectoryVisibility() =>
       state = state.copyWith(isTrajectoryVisible: !state.isTrajectoryVisible);

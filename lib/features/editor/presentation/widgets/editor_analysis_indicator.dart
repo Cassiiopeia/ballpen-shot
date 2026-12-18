@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -8,7 +9,7 @@ import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_detail_panel.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_activity_ring.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -19,11 +20,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 편집 화면 분석 표시: 아래 판 안 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
-/// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
-/// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
-/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 접힌 채 분석 중이면 아래에 진행 막대, 옵션 시트가 닫혀 있어도 보임
-/// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
+/// 분석 상태를 누르면 단계·시간·취소를 펼치고 실패 시 바로 표시
+/// 선택한 타격 순간은 타구 줄에만 표시해 중복 안내 방지
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
 
@@ -93,6 +91,11 @@ class _EditorAnalysisIndicatorState
   }
 
   Widget _buildIndicator(AutoTrackState state) {
+    // 분석 중인데 메모리를 기다리는 동안만 (대기·실패는 제외)
+    final bool isPaused =
+        state.status == AutoTrackStatus.analyzing &&
+        state.waitingAheadCount == null &&
+        ref.watch(isAnalysisPausedForMemoryProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         BsSpacing.screenEdge,
@@ -108,7 +111,7 @@ class _EditorAnalysisIndicatorState
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              _buildPill(state),
+              _buildPill(state, isPaused: isPaused),
               // 펼치면 단계 줄이 진행을 보여 줘 접힌 상태에서만
               if (state.status == AutoTrackStatus.analyzing && !_isExpanded)
                 _buildProgressBar(state.progress.fraction),
@@ -121,6 +124,7 @@ class _EditorAnalysisIndicatorState
                   ),
                   child: EditorAnalysisDetailPanel(
                     state: state,
+                    isPaused: isPaused,
                     onCancelPressed: _onCancelPressed,
                     onReanalyzePressed: _onReanalyzePressed,
                     onDismissFailurePressed: ref
@@ -160,16 +164,15 @@ class _EditorAnalysisIndicatorState
       BsAnimatedSize(alignment: Alignment.topLeft, child: child);
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 touchTarget)
-  Widget _buildPill(AutoTrackState state) {
+  Widget _buildPill(AutoTrackState state, {required bool isPaused}) {
     final bool isContinuedAfterClose = ref.watch(
       editorSessionProvider.select(
         (EditorSession session) => session.analysisLink != null,
       ),
     );
-    final String label = _toPillLabel(
-      state,
-      isContinuedAfterClose: isContinuedAfterClose,
-    );
+    final String label = isPaused
+        ? AutoTrackStatusLabels.formatPausedProgress(state.progress)
+        : _toPillLabel(state, isContinuedAfterClose: isContinuedAfterClose);
     return BsPressable(
       semanticLabel: label,
       semanticValue: _isExpanded ? '펼침' : '접힘',
@@ -183,7 +186,7 @@ class _EditorAnalysisIndicatorState
           ),
           child: Row(
             children: <Widget>[
-              _buildStatusMark(state),
+              _buildStatusMark(state, isPaused: isPaused),
               const SizedBox(width: BsSpacing.sm),
               Expanded(
                 child: Text(
@@ -214,8 +217,15 @@ class _EditorAnalysisIndicatorState
     );
   }
 
-  /// 상태 표시: 분석 중 = 진행률 고리(돎), 대기 = 시계, 실패 = 경고
-  Widget _buildStatusMark(AutoTrackState state) {
+  /// 상태 표시: 분석 중 = 진행 궤적, 멈춤 = 일시정지, 대기 = 시계, 실패 = 경고
+  Widget _buildStatusMark(AutoTrackState state, {required bool isPaused}) {
+    if (isPaused) {
+      return const Icon(
+        Icons.pause_circle_outline_rounded,
+        size: BsSizes.iconSmall,
+        color: BsColors.textSecondary,
+      );
+    }
     if (state.status == AutoTrackStatus.failed) {
       return const Icon(
         Icons.error_outline_rounded,
@@ -230,7 +240,7 @@ class _EditorAnalysisIndicatorState
         color: BsColors.textSecondary,
       );
     }
-    return BsActivityRing(progress: state.progress.fraction);
+    return AnalysisTrajectoryMark(fraction: state.progress.fraction);
   }
 
   /// 실패는 그대로, 초안 타구가 있으면 찾은 수, 그 외 대기·분석 중은 닫기 동작을 붙임

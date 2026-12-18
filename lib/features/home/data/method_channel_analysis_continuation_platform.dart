@@ -64,7 +64,7 @@ class MethodChannelAnalysisContinuationPlatform
   Future<void> stop() => _invoke<void>('stopContinuation');
 
   @override
-  Future<void> showCompletion({required String title, String? detail}) =>
+  Future<void> showNotification({required String title, String? detail}) =>
       _invoke<void>('showCompletionNotification', <String, Object?>{
         'title': title,
         'detail': detail,
@@ -76,6 +76,9 @@ class MethodChannelAnalysisContinuationPlatform
         'title': AnalysisContinuationTexts.toProgressTitle(progress),
         'detail': AnalysisContinuationTexts.toProgressDetail(progress),
         'percent': progress.percent,
+        // iOS: 시스템이 작업을 끝낼 때 보여 줄 문구
+        'pausedTitle': AnalysisContinuationTexts.toPausedTitle(progress),
+        'pausedDetail': AnalysisContinuationTexts.resumeOnOpenDetail,
         'cancelLabel': AnalysisContinuationTexts.cancelAction,
       };
 

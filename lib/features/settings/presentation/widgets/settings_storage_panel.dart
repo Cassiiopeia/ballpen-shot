@@ -21,7 +21,6 @@ class SettingsStoragePanel extends ConsumerWidget {
   static const String cleanupTitle = '임시 파일 정리';
   static const String _measuringLabel = '계산 중';
   static const String _unavailableLabel = '확인 못 함';
-  static const String _nothingLabel = '없음';
   static const String _busyLabel = '작업이 끝나면';
 
   static const Color _libraryColor = BsColors.accent;
@@ -35,26 +34,28 @@ class SettingsStoragePanel extends ConsumerWidget {
     final AppStorageUsage? usage = measured.value;
     final bool canClear = ref.watch(canClearTemporaryFilesProvider);
     final bool hasTemporaryFiles = (usage?.temporaryBytes ?? 0) > 0;
+    // 잰 결과가 0이면 보여 줄 것이 없어 판 전체를 숨김 (재는 중·못 잰 때는 그대로)
+    if (usage != null && usage.totalBytes == 0) return const SizedBox.shrink();
     return BsCardGroup(
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.all(BsSpacing.cardInset),
           child: _buildStatus(usage, hasFailed: measured.hasError),
         ),
-        BsListRow(
-          icon: Icons.cleaning_services_outlined,
-          title: cleanupTitle,
-          valueText: usage == null
-              ? null
-              : !hasTemporaryFiles
-              ? _nothingLabel
-              : !canClear
-              ? _busyLabel
-              : null,
-          onPressed: hasTemporaryFiles && canClear
-              ? () => _onCleanupPressed(context, ref, usage!.temporaryBytes)
-              : null,
-        ),
+        // 임시 파일이 없으면 정리 줄을 숨김
+        if (hasTemporaryFiles || usage == null)
+          BsListRow(
+            icon: Icons.cleaning_services_outlined,
+            title: cleanupTitle,
+            valueText: usage == null
+                ? null
+                : !canClear
+                ? _busyLabel
+                : null,
+            onPressed: hasTemporaryFiles && canClear
+                ? () => _onCleanupPressed(context, ref, usage!.temporaryBytes)
+                : null,
+          ),
       ],
     );
   }

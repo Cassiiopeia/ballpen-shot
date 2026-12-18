@@ -54,6 +54,18 @@ python3 $T rotate-token [--keep-previous]     # 앱 토큰 교체 > ~/.projectop
 - 커밋의 lib 가 shim 에 없는 flutter API 를 쓰면 컴파일이 실패한다. `aot_harness/shim/` 에 필요한 것만 더한다
 - `AnalysisAccuracyMode` 가 없는 옛 커밋(v0.34.0 이전)은 `--commit` 으로 새 커밋을 지정한다
 
+## 검출 검증 (#515)
+
+```bash
+python3 tools/field_feedback/detection_check.py /tmp/detect_main
+python3 tools/field_feedback/detection_check.py /tmp/detect_change --baseline /tmp/detect_main
+```
+
+- 작업 트리 `lib` 를 AOT 하네스로 빌드해 `detection_clips.csv` 의 클립을 빠름 방식으로 분석
+- 묶음: `known_shot` 정답 타구 50, `no_shot` 타구 없는 클립 21, `pre_swing` 타구 클립의 임팩트 1초 전까지 57
+- 목록에는 파일 이름·묶음·임팩트 프레임만. 영상은 레포 밖 fixtures (`BALLPEN_FIXTURES`), 결과 폴더도 레포 밖
+- `--baseline` 은 타구 시각·종류·점이 하나라도 다른 클립을 출력
+
 ## 이슈 대체 경로
 
 서버 이슈 생성은 전용 fine-grained PAT 가 NAS `config/github.env` 에 있을 때만 켜진다. 꺼져 있으면 묶음 응답이 `issue_status: disabled` 이고,
