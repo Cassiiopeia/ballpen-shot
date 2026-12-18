@@ -174,5 +174,5 @@ abstract interface class AnalysisContinuationPlatform {
   Future<void> stop();
 
   /// 로컬 알림 한 건 (권한 확인은 호출하는 쪽)
-  Future<void> showCompletion({required String title, String? detail});
+  Future<void> showNotification({required String title, String? detail});
 }
