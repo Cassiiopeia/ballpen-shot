@@ -22,7 +22,9 @@ class IntroSettingsSheet extends ConsumerWidget {
   static const String analysisQuestion = '분석';
   static const String fastLabel = '빠르게';
   static const String preciseLabel = '정확하게';
-  static const String changeLaterHint = '설정에서 바꿀 수 있어요';
+  // 한 샷 분석 시간: 아이폰 12 mini 실측 (#556), 기기마다 달라서 뒤 줄에 알림
+  static const String timePerShotHint = '한 샷에 빠르게 약 3분 · 정확하게 약 7~12분';
+  static const String changeLaterHint = '휴대폰마다 달라요 · 설정에서 바꿀 수 있어요';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,6 +79,13 @@ class IntroSettingsSheet extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: BsSpacing.md),
+        Text(
+          KoreanLineBreak.keepWordsWhole(timePerShotHint),
+          semanticsLabel: timePerShotHint,
+          textAlign: TextAlign.center,
+          style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+        ),
+        const SizedBox(height: BsSpacing.xs),
         Text(
           KoreanLineBreak.keepWordsWhole(changeLaterHint),
           semanticsLabel: changeLaterHint,
