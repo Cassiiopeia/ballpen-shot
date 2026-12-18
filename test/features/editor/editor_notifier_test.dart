@@ -143,12 +143,10 @@ void main() {
           notifier.movePoint(
             3,
             const Offset(0.7, 0.8),
-            latestLandingTime: const Duration(seconds: 5),
           );
           notifier.movePoint(
             3,
             const Offset(0.75, 0.85),
-            latestLandingTime: const Duration(seconds: 5),
           );
           notifier.endPointDrag();
 
@@ -246,23 +244,13 @@ void main() {
           expect(readState().canUndo, canUndoBefore);
           expect(readState().selectedFlight!.observedPoints, observed);
 
-          // 꼬리 모양 점 = 꼬리 안 최고점 (0.9초), 끌면 꼬리 시작·착지 그대로
-          final int shapeIndex = completed.tailShapeIndex!;
-          expect(completed.points[shapeIndex].time.inMilliseconds, 900);
-          expect(completed.hasPointHandle(shapeIndex - 1), isFalse);
-          notifier.beginPointDrag(shapeIndex);
-          notifier.movePoint(shapeIndex, const Offset(0.38, 0.1));
-          notifier.endPointDrag();
-          final BallFlight bent = readState().selectedFlight!;
-          expect(
-            bent.points[bent.tailShapeIndex!].position.dy,
-            closeTo(0.1, 0.01),
-          );
-          expect(bent.points.take(5), observed);
-          expect(bent.points.last, completed.points.last);
-          expect(bent.isLandingMoved, isTrue);
-          notifier.undo();
-          expect(readState().selectedFlight, completed);
+          // 예측 구간 손잡이는 착지만 (공이 안 보이는 구간에 앱이 정한 점은 숨김, #625)
+          for (int index = 5; index < completed.points.length; index++) {
+            expect(
+              completed.hasPointHandle(index),
+              index == completed.landingIndex,
+            );
+          }
 
           // 꼬리 시각 뒤에 점을 찍으면 자동 꼬리를 걷어 내고 새 점이 관측 끝
           notifier.addOrReplacePoint(
@@ -272,7 +260,7 @@ void main() {
           expect(readState().selectedFlight!.extrapolatedTail, isNull);
           expect(readState().points, hasLength(6));
         },
-    '예측 삭제(#371): 착지·꼬리 모양 점을 지우면 예측 구간 전체, 자동 완성 제외·저장 유지, 되돌리기·착지 예측으로 복구':
+    '예측 삭제(#371): 착지·예측 안쪽 점을 지우면 예측 구간 전체, 자동 완성 제외·저장 유지, 되돌리기·착지 예측으로 복구':
         () {
           resetFixture();
           final List<TrajectoryPoint> observed = <TrajectoryPoint>[
@@ -302,7 +290,7 @@ void main() {
           notifier.applyCompletedFlight(readState().selectedFlight!, completed);
           for (final int pointIndex in <int>[
             completed.landingIndex!,
-            completed.tailShapeIndex!,
+            completed.landingIndex! - 2,
           ]) {
             notifier.removePoint(pointIndex);
             final BallFlight removed = readState().selectedFlight!;

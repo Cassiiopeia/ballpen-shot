@@ -39,10 +39,13 @@ class EditorCanvasGestureLayer extends ConsumerStatefulWidget {
     required this.canvasZoom,
     required this.isPointDragging,
     required this.dragFocalPoint,
+    required this.videoAspectRatio,
     this.onEmptySpaceTapped,
   });
 
   final EditorPlayback playback;
+  // 영상 가로/세로 (착지를 옮길 때 3D 탄도 다시 맞춤의 화면 크기)
+  final double videoAspectRatio;
   final ValueNotifier<CanvasZoom> canvasZoom;
 
   // 점 끄는 중 (손잡이 층·영상 위 겹침 표시용)
@@ -223,7 +226,7 @@ class _EditorCanvasGestureLayerState
       _draggingPointIndex!,
       _viewTransform.toNormalizedPosition(draggedPosition),
       displayTime: _displayTime,
-      latestLandingTime: widget.playback.videoDuration,
+      videoAspectRatio: widget.videoAspectRatio,
     );
   }
 

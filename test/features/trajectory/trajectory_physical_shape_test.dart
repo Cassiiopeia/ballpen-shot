@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
+import 'package:ballpen_shot/features/auto_track/domain/perspective_flight.dart';
+import 'package:ballpen_shot/features/editor/application/perspective_landing_tail.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_simulator.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
@@ -8,7 +11,6 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/table_test_runner.dart';
 
@@ -192,7 +194,7 @@ void main() {
     return maximum;
   }
 
-  /// 하강이 자연스러운지 (#602): 하강/상승 시간 1.0~1.4배, 하강 최고 속도 <= 상승 최고 속도, 3도 이내로 곧은 구간이 하강 길이의 한도 이하
+  /// 하강이 자연스러운지 (#602, #625): 하강/상승 시간 1.0~3.5배(베지어로 옮긴 꼬리는 자동 예측 꼬리 시간을 길이 비례로 이어받음), 하강 최고 속도 <= 상승 최고 속도, 3도 이내로 곧은 구간이 하강 길이의 한도 이하
   void expectDescentLooksNatural(
     BallFlight flight,
     List<Offset> curve, {
@@ -212,8 +214,8 @@ void main() {
         (points.last.time - points[apexIndex].time).inMicroseconds / 1e6;
     expect(
       descentSeconds / ascentSeconds,
-      inInclusiveRange(1.0, 1.4),
-      reason: '$reason 하강/상승 시간',
+      inInclusiveRange(1.0, 3.5),
+      reason: '$reason 하강/상승 시간 ${descentSeconds / ascentSeconds}',
     );
     double ascentPeakSpeed = 0;
     double descentPeakSpeed = 0;
@@ -263,8 +265,8 @@ void main() {
     );
   }
 
-  /// 하강 시간·속도가 자연스러운지 (#602): 하강/상승 시간 1.1~1.4배, 정점 머무름(상승 최고 속도의 10% 미만으로 움직인 시간) 10% 이상,
-  /// 하강 최고 속도 <= 상승 최고 속도의 절반, 하강 후반 속도가 전반보다 빠름
+  /// 하강 시간·속도가 자연스러운지 (#602, #625): 하강/상승 시간 1.8~3.5배, 정점 머무름(상승 최고 속도의 10% 미만으로 움직인 시간) 10% 이상,
+  /// 하강 최고 속도 <= 상승 최고 속도의 절반, 후반은 더 빨라지지 않음 (원근으로 멀어짐)
   void expectDescentTiming(BallFlight flight, {required String reason}) {
     final List<TrajectoryPoint> points = flight.points;
     int apexIndex = 0;
@@ -282,7 +284,7 @@ void main() {
         (points.last.time - points[apexIndex].time).inMicroseconds / 1e6;
     expect(
       descentSeconds / ascentSeconds,
-      inInclusiveRange(1.1, 1.4),
+      inInclusiveRange(1.8, 3.5),
       reason: '$reason 하강/상승 시간 ${descentSeconds / ascentSeconds}',
     );
     double ascentPeak = 0;
@@ -311,7 +313,8 @@ void main() {
       lessThanOrEqualTo(ascentPeak * 0.5),
       reason: '$reason 하강 최고 속도 $descentPeak 상승 $ascentPeak',
     );
-    // 하강 구간을 넷으로 나눈 평균 속도가 단계마다 늘어남
+    // 하강 구간을 넷으로 나눈 평균 속도: 마지막 구간 <= 셋째 구간 x 1.15
+    // (옆으로 되돌아가는 착지는 가로 방향이 바뀌며 조금 빨라짐), 세로 낙하 속도는 마지막 구간 <= 셋째 구간 x 1.02
     final int descentCount = points.length - 1 - apexIndex;
     final List<double> quarterSpeeds = <double>[
       for (int quarter = 0; quarter < 4; quarter++)
@@ -325,13 +328,23 @@ void main() {
           return total / math.max(to - from, 1);
         }(),
     ];
-    for (int quarter = 1; quarter < 4; quarter++) {
-      expect(
-        quarterSpeeds[quarter],
-        greaterThan(quarterSpeeds[quarter - 1] * 1.05),
-        reason: '$reason 하강 가속 $quarterSpeeds',
-      );
-    }
+    double verticalSpeedBetween(int from, int to) =>
+        (points[to].position.dy - points[from].position.dy) /
+        ((points[to].time - points[from].time).inMicroseconds / 1e6);
+    final int lastQuarterStart = apexIndex + descentCount * 3 ~/ 4;
+    final int thirdQuarterStart = apexIndex + descentCount * 2 ~/ 4;
+    expect(
+      verticalSpeedBetween(lastQuarterStart, points.length - 1),
+      lessThanOrEqualTo(
+        verticalSpeedBetween(thirdQuarterStart, lastQuarterStart) * 1.02,
+      ),
+      reason: '$reason 세로 낙하 가속 없음',
+    );
+    expect(
+      quarterSpeeds[3],
+      lessThanOrEqualTo(quarterSpeeds[2] * 1.15),
+      reason: '$reason 후반 가속 없음 $quarterSpeeds',
+    );
   }
 
   /// 꼬리(시작 점 포함)의 방향 전환 횟수, 위 > 아래 순서 확인
@@ -590,7 +603,7 @@ void main() {
         );
       }
     },
-    '하강 시간·속도(#602): 실제 영상 모양 두 개 x 착지 4곳 모두 하강/상승 1.1~1.4배, 정점 머무름 10% 이상, 하강 최고 속도는 상승의 절반 이하, 하강은 점점 빨라짐':
+    '하강 시간·속도(#602): 실제 영상 모양 두 개 x 착지 4곳 모두 하강/상승 1.8~3.5배, 정점 머무름 10% 이상, 하강 최고 속도는 상승의 절반 이하, 후반은 빨라지지 않음 (#625)':
         () {
           // rB: 실제 영상(jp_1127_091902) 관측 17점 (정점 1.3초, 끝이 정점 직후), rA: 곧게 올라 정점 직전에서 끝
           const List<(int, double, double)> realRiseThenApex =
@@ -669,7 +682,7 @@ void main() {
             }
           }
         },
-    '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 정점 꺾임 한도(옆으로 되돌아가는 왼쪽은 완화), 하강/상승 시간 1.0~1.4배, 하강 최고 속도는 상승 이하, 길게 곧은 구간 없음':
+    '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 정점 꺾임 한도(옆으로 되돌아가는 왼쪽은 완화), 하강/상승 시간 1.0~3.5배, 하강 최고 속도는 상승 이하, 길게 곧은 구간 없음':
         () {
           final BallFlight base = projectileFlight();
           final Offset landing = base.points.last.position;
@@ -755,10 +768,14 @@ void main() {
               closeTo(0.2, 0.01),
               reason: move.key,
             );
-            // 정점 뒤 같은 시간 간격의 세로 이동량이 줄지 않음 (내려올수록 빨라짐)
+            // 정점 뒤 같은 시간 간격의 세로 이동량이 10% 넘게 줄지 않음
+            final TrajectoryPoint apex = moved.points.reduce(
+              (TrajectoryPoint highest, TrajectoryPoint point) =>
+                  point.position.dy < highest.position.dy ? point : highest,
+            );
             final List<TrajectoryPoint> descent = <TrajectoryPoint>[
               for (final TrajectoryPoint point in moved.points)
-                if (point.time > const Duration(milliseconds: 600)) point,
+                if (point.time >= apex.time) point,
             ];
             double? previousSpeed;
             for (int index = 1; index < descent.length; index++) {
@@ -839,86 +856,137 @@ void main() {
         );
       }
     },
-    '착지를 시작보다 위(오르막)로 끌어도 고리와 헤어핀 없음 (#371)': () {
-      // 시작 (0.5, 0.5) 에서 오르는 방향 > 착지: 실기기에서 고리가 생긴 자리 (오르는 선 옆, 위쪽)
-      const Map<String, (Offset, Offset)> cases = <String, (Offset, Offset)>{
-        '오른쪽 위': (Offset(0.3, -0.8), Offset(0.65, 0.1)),
-        '왼쪽 위': (Offset(-0.3, -0.8), Offset(0.35, 0.1)),
-        '오르는 선 바로 옆 위': (Offset(0.1, -0.5), Offset(0.55, 0.2)),
-        '화면 맨 위': (Offset(0.1, -0.5), Offset(0.6, 0.0)),
-      };
-      for (final MapEntry<String, (Offset, Offset)> row in cases.entries) {
-        final TrajectoryTailArc arc = TrajectoryTailArc.rising(
-          start: const Offset(0.5, 0.5),
-          direction: row.value.$1,
-          landing: row.value.$2,
-          preferredRiseHeight: 0.3,
+    '착지 편집 3D 꼬리: 엔진 하강 시간, 착지 정확, 상승 선 그대로, 끝에서 빨라지지 않음 (#625)': () {
+      // 피칭 웨지 투어 평균 비행을 세로 영상(1080x1920)에 투영, 화면 정점 직전까지만 관측
+      const double width = 1080;
+      const double height = 1920;
+      final PerspectiveFlight truth = PerspectiveFlight(
+        ballPoint: (timeSeconds: 1.0, x: 540, y: 1500),
+        launchTimeSeconds: 1.0,
+        speedMetersPerSecond: 45.6,
+        elevationRadians: 24.2 * math.pi / 180,
+        headingRadians: 0.03,
+        backspinRpm: 9304,
+        sideLiftRatio: 0.05,
+        horizonY: 900,
+        focalLengthPixels: 1.3 * 1080,
+        cameraHeightMeters: 1.3,
+        frameWidth: width,
+      );
+      TrajectoryPoint stored(double seconds) {
+        final ({double x, double y}) pixel = truth.positionAt(seconds)!;
+        return TrajectoryPoint(
+          time: Duration(microseconds: (seconds * 1e6).round()),
+          position: Offset(pixel.x / width, pixel.y / height),
         );
-        final List<Offset> tail = <Offset>[
-          for (int step = 0; step <= 40; step++) arc.positionAt(step / 40),
-        ];
-        for (int first = 0; first < tail.length - 1; first++) {
-          for (int second = first + 2; second < tail.length - 1; second++) {
-            expect(
-              isCrossing(
-                tail[first],
-                tail[first + 1],
-                tail[second],
-                tail[second + 1],
-              ),
-              isFalse,
-              reason: '${row.key} 고리 $first-$second',
-            );
-          }
-        }
-        for (int index = 2; index < tail.length; index++) {
-          final Offset before = tail[index - 1] - tail[index - 2];
-          final Offset after = tail[index] - tail[index - 1];
-          double turn = (after.direction - before.direction).abs();
-          if (turn > math.pi) turn = 2 * math.pi - turn;
-          // 점 사이 방향 변화 30도 미만 (헤어핀은 이보다 훨씬 큼)
-          expect(turn, lessThan(math.pi / 6), reason: '${row.key} $index');
-        }
       }
-    },
-    '하강 구간 원근 감속: 정점 속도 이음, 착지 시각 불변, 후반 속도 0.6~0.7배 (#420)': () {
-      const Offset start = Offset(0.5, 0.5);
-      final TrajectoryTailArc arc = TrajectoryTailArc.rising(
-        start: start,
-        direction: const Offset(0.2, -0.8),
-        landing: const Offset(0.65, 0.5),
-        preferredRiseHeight: 0.3,
+
+      final BallFlight observed = BallFlight(
+        points: <TrajectoryPoint>[
+          const TrajectoryPoint(
+            time: Duration(seconds: 1),
+            position: Offset(540 / width, 1500 / height),
+          ),
+          for (int frame = 2; frame <= 38; frame++) stored(1 + frame / 30),
+        ],
+        impactTime: const Duration(seconds: 1),
+        isObservedTrack: true,
       );
-      final double apex = arc.apexProgress;
-      const double step = 1e-4;
-      double speedAt(double progress) =>
-          (arc.positionAt(progress + step) - arc.positionAt(progress))
+      final double landingSeconds = truth.landingTimeSeconds - 1e-6;
+      final Offset landing = stored(landingSeconds).position;
+      final BallFlight moved = TrajectoryLandingBend.moveLanding(
+        observed,
+        landing,
+        buildPhysicalTail: (BallFlight flight, Offset storedLanding) =>
+            PerspectiveLandingTail.toTailPoints(
+              flight,
+              storedLanding,
+              videoAspectRatio: width / height,
+            ),
+      );
+      expect((moved.points.last.position - landing).distance, lessThan(1e-6));
+      // 착지 시각 = 엔진 (영상 끝으로 줄이지 않음)
+      expect(
+        TrajectoryCurveFitting.toSeconds(moved.points.last.time),
+        closeTo(landingSeconds, 0.15),
+      );
+      // 관측 점·보이는 상승 선 그대로
+      expect(moved.points.take(observed.points.length), observed.points);
+      // 선 모양은 0.0005 안, 공 머리는 저장 관측 선 표본 간격(96칸) 반 안
+      final List<Offset> movedLine = <Offset>[
+        for (int sample = 0; sample <= 4000; sample++)
+          moved.curve.positionAtProgress(sample / 4000),
+      ];
+      for (final TrajectoryPoint point in observed.points) {
+        final Offset before = observed.curve.positionAt(point.time)!;
+        expect(
+          movedLine
+              .map((Offset position) => (position - before).distance)
+              .reduce(math.min),
+          lessThan(0.0005),
+        );
+        expect(
+          (moved.curve.positionAt(point.time)! - before).distance,
+          lessThan(0.004),
+        );
+      }
+      // 화면 속도: 착지 직전 0.3초 평균 <= 하강 중간의 1.6배 (원근으로 느려짐, 엔진 1.3배)
+      double speedBetween(double from, double to) =>
+          (moved.curve.positionAt(Duration(microseconds: (to * 1e6).round()))! -
+                  moved.curve.positionAt(
+                    Duration(microseconds: (from * 1e6).round()),
+                  )!)
               .distance /
-          step;
-      // 정점 앞뒤 속도 연속 (감속 없는 곡선과 같은 시작 속도)
+          (to - from);
+      final double middle = (2.3 + landingSeconds) / 2;
       expect(
-        speedAt(apex + 1e-3) / speedAt(apex - 1e-3 - step),
-        closeTo(1, 0.1),
+        speedBetween(landingSeconds - 0.3, landingSeconds - 0.01),
+        lessThan(speedBetween(middle - 0.15, middle + 0.15) * 1.6),
       );
-      // 착지 도달: 시간 1에서 착지, 하강 구간 위치는 단조로 내려감
-      expect(arc.positionAt(1), arc.landing);
-      double previousY = arc.positionAt(apex).dy;
-      for (int index = 1; index <= 50; index++) {
-        final double y = arc.positionAt(apex + (1 - apex) * index / 50).dy;
-        expect(y, greaterThanOrEqualTo(previousY));
-        previousY = y;
+    },
+    '2D 대체 꼬리: 정점 뒤 화면 속도가 늘지 않고 하강이 상승보다 김 (#625)': () {
+      final List<TrajectoryPoint> rising = projectileFlight().points
+          .take(8)
+          .toList();
+      for (final Offset landing in const <Offset>[
+        Offset(0.75, 0.8),
+        Offset(0.6, 0.75),
+      ]) {
+        final TrajectoryProjectileTail tail = TrajectoryProjectileTail.fit(
+          observed: rising,
+          shape: const <TrajectoryPoint>[],
+          start: rising.last.position,
+          landing: landing,
+        )!;
+        const int stepCount = 200;
+        final List<Offset> path = <Offset>[
+          for (int step = 0; step <= stepCount; step++)
+            tail.positionAt(step / stepCount),
+        ];
+        int apexIndex = 0;
+        for (int index = 1; index <= stepCount; index++) {
+          if (path[index].dy < path[apexIndex].dy) apexIndex = index;
+        }
+        final double apexSeconds = tail.durationSeconds * apexIndex / stepCount;
+        final double ascentSeconds = 0.7 + apexSeconds; // 관측 0.7초 + 관측 끝 > 정점
+        expect(
+          tail.durationSeconds - apexSeconds,
+          greaterThan(2 * ascentSeconds),
+          reason: '$landing',
+        );
+        // 하강 뒤쪽 60%: 구간 속도가 앞 구간보다 2% 넘게 빨라지지 않음
+        final int cruiseIndex =
+            apexIndex + ((stepCount - apexIndex) * 0.4).round();
+        for (int index = cruiseIndex + 2; index <= stepCount; index++) {
+          expect(
+            (path[index] - path[index - 1]).distance,
+            lessThanOrEqualTo(
+              (path[index - 1] - path[index - 2]).distance * 1.02 + 1e-9,
+            ),
+            reason: '$landing $index',
+          );
+        }
       }
-      // 하강 후반 절반 평균 속도 / 감속 없는 같은 구간 (같은 시간창 기준)
-      final double halfStart = apex + (1 - apex) / 2;
-      final double lateLength =
-          (arc.landing - arc.positionAt(halfStart)).distance;
-      final double apexHeight = arc.landing.dy - (start.dy - arc.riseHeight);
-      final double plainLateHeight = apexHeight * (1 - 0.25);
-      expect(
-        (arc.landing.dy - arc.positionAt(halfStart).dy) / plainLateHeight,
-        inInclusiveRange(0.6, 0.7),
-        reason: '후반 길이 $lateLength',
-      );
     },
     '좌우 방향 반전 없음, 정점은 최대 1개이고 오른 뒤 내려옴': () {
       for (final points in cases) {

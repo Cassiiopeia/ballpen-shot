@@ -5,7 +5,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/weighted_polynomial_fit.dart';
 
 /// 끌어 옮긴 착지까지의 예측 구간: 관측 끝의 위치·속도·가속도를 이어받는 시간 기준 곡선 (#602)
-/// 세로: 정점까지 중력 포물선 > 정점에서 천천히 매달렸다 빨라지는 하강(상승 시간의 1.1~1.4배(기준 1.3), 끝 속도 상한)
+/// 3D 탄도 다시 맞춤(PerspectiveLandingTail)을 못 쓸 때의 2D 대체 꼬리 (#625)
+/// 세로: 정점까지 중력 포물선 > 하강(상승 시간의 약 2.5배): 정점에서 0부터 빨라져 하강 앞 35%에서 일정 속도, 그 뒤로 빨라지지 않음
 /// 가로: 관측 끝의 속도·가속도에 착지까지 필요한 만큼만 0에서 서서히 더함 (모서리·대각선 직선 없음)
 class TrajectoryProjectileTail {
   const TrajectoryProjectileTail._({
@@ -18,7 +19,6 @@ class TrajectoryProjectileTail {
     required double verticalSpeed,
     required double gravity,
     required double apexSeconds,
-    required double descentCurve,
     required double descentSeconds,
     required double apexY,
   }) : _horizontalSpeed = horizontalSpeed,
@@ -27,7 +27,6 @@ class TrajectoryProjectileTail {
        _verticalSpeed = verticalSpeed,
        _gravity = gravity,
        _apexSeconds = apexSeconds,
-       _descentCurve = descentCurve,
        _descentSeconds = descentSeconds,
        _apexY = apexY;
 
@@ -40,18 +39,18 @@ class TrajectoryProjectileTail {
   static const double _minimumGravity = 0.05;
   // 가로 가속도 상한 (중력 대비): 잡음이 곡선을 흔들지 않게
   static const double _maximumHorizontalAccelerationPerGravity = 0.15;
-  // 하강 시간 / 상승 시간: 뒤에서 본 공은 멀어져 화면 속도가 줄어 하강이 더 길게 보임 (실제 1.1~1.4)
-  static const double _descentToAscentTimeRatio = 1.3;
+  // 화면 하강 시간 / 화면 상승 시간: 뒤에서 본 공은 멀어져 하강이 길게 보임 (3D 엔진 드라이버 2.5, 7번 2.6, 피칭 3.0)
+  static const double _descentToAscentTimeRatio = 2.5;
   // 상승 시간 하한 (초): 관측이 정점 가까이일 때 시간이 0으로 무너지지 않게
   static const double _minimumAscentSeconds = 0.4;
-  // 낙차가 달라질 때 하강 시간 배율 범위 (낙차 제곱근 비례): 하강/상승 시간이 1.1~1.4배 안에 머묾
+  // 낙차가 달라질 때 하강 시간 배율 범위 (낙차 제곱근 비례): 기준 하강 시간의 0.93~1.07배
   static const double _minimumDropTimeScale = 0.93;
   static const double _maximumDropTimeScale = 1.07;
   static const double _minimumDescentSeconds = 0.25;
   // 정점이 이보다 가까우면(초) 포물선 + 하강 곡선 대신 현재 상태에서 바로 착지로 잇는 5차식
   static const double _minimumApexAheadSeconds = 0.08;
-  // 하강 곡선 a(위치 = a·u² + (1-a)·u³): 시작 가속도를 중력에 맞추되 끝 가속도가 0 이상이 되는 상한
-  static const double _maximumDescentCurve = 0.9;
+  // 하강 속도가 0에서 일정 속도까지 오르는 구간 (하강 시간 비율): 정점에서 꺾이지 않고, 그 뒤로 빨라지지 않음
+  static const double _descentRampShare = 0.35;
   // 착지 가로 속도 / 평균 가로 속도: 작을수록 끝이 곧게 내려꽂히는 둥근 어깨 (0이면 수직 착지)
   static const double _landingSpeedPerMeanSpeed = 0.5;
   // 중력을 못 믿을 때 세로 속도 상한 (중력 x 초): 정점에서 이 시간 이내
@@ -73,9 +72,8 @@ class TrajectoryProjectileTail {
   final double _horizontalEndSpeed;
   final double _verticalSpeed;
   final double _gravity;
-  // 정점까지 시간 (초, 음수면 이미 지남), 하강 곡선 모양·시간, 정점 높이
+  // 정점까지 시간 (초, 음수면 이미 지남), 하강 시간, 정점 높이
   final double _apexSeconds;
-  final double _descentCurve;
   final double _descentSeconds;
   final double _apexY;
 
@@ -118,21 +116,20 @@ class TrajectoryProjectileTail {
       apexY: apexY,
       landingY: landing.dy,
     );
-    final double dropped = landing.dy - apexY;
+    // 정점이 이미 지났으면(보이며 내려오는 중) 보이는 낙하 속도 그대로 착지까지 (원근으로 더 빨라지지 않음)
+    final bool isFallingAlready =
+        apexSeconds < _minimumApexAheadSeconds && verticalSpeed > 0;
     final double duration = math.max(
       _minimumDescentSeconds,
-      apexSeconds + descentSeconds,
+      isFallingAlready
+          ? (landing.dy - start.dy) / verticalSpeed
+          : apexSeconds + descentSeconds,
     );
     final double horizontalAcceleration = (2 * horizontal[2]).clamp(
       -gravity * _maximumHorizontalAccelerationPerGravity,
       gravity * _maximumHorizontalAccelerationPerGravity,
     );
     final double horizontalSpeed = horizontal[1];
-    final double descentCurve =
-        (gravity * descentSeconds * descentSeconds / (2 * dropped)).clamp(
-          0.0,
-          _maximumDescentCurve,
-        );
     return TrajectoryProjectileTail._(
       start: start,
       landing: landing,
@@ -146,7 +143,6 @@ class TrajectoryProjectileTail {
       verticalSpeed: verticalSpeed,
       gravity: gravity,
       apexSeconds: apexSeconds,
-      descentCurve: descentCurve,
       descentSeconds: descentSeconds,
       apexY: apexY,
     );
@@ -331,22 +327,27 @@ class TrajectoryProjectileTail {
         0.0,
         1.0,
       );
-      final double drop = landing.dy - _apexY;
-      return _apexY +
-          drop *
-              (_descentCurve * unit * unit +
-                  (1 - _descentCurve) * unit * unit * unit);
+      return _apexY + (landing.dy - _apexY) * _toDescentProgress(unit);
     }
-    final double drop = landing.dy - _apexY;
+    // 중력 가속을 잇지 않고 평균 속도로 끝남 (끝에서 빨라지지 않음)
     return _toQuinticPosition(
       seconds: seconds,
       startPosition: start.dy,
       startSpeed: _verticalSpeed,
-      startAcceleration: _gravity,
+      startAcceleration: 0,
       endPosition: landing.dy,
-      endSpeed: (3 - _descentCurve) * drop / _descentSeconds,
+      endSpeed: (landing.dy - start.dy) / durationSeconds,
     );
   }
+
+  // 하강 일정 속도 / 평균 하강 속도 (오르는 구간 넓이만큼 빠름)
+  static const double _descentCruiseSpeedRatio =
+      1 / (1 - _descentRampShare / 2);
+
+  /// 하강 시간 비율 > 낙차 비율: 앞 _descentRampShare 동안 속도 0 > 일정 속도로 오르고 그 뒤 일정 (끝에서 빨라지지 않음)
+  static double _toDescentProgress(double unit) => unit <= _descentRampShare
+      ? _descentCruiseSpeedRatio * unit * unit / (2 * _descentRampShare)
+      : _descentCruiseSpeedRatio * (unit - _descentRampShare / 2);
 
   /// 5차 에르미트: 시작 위치·속도·가속도와 끝 위치·속도를 잇고 끝 가속도 0 (이음새 가속도까지 연속)
   double _toQuinticPosition({

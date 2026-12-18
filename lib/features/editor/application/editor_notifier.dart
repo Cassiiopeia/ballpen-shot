@@ -250,13 +250,13 @@ class EditorNotifier extends Notifier<EditorState>
   }
 
   /// 드래그 중 위치 갱신: displayTime(없으면 점 시각) 화면 좌표 > 저장 좌표 (되돌리기 기록 없음)
-  /// 착지 점이면 그 점만이 아니라 꼬리를 다시 그리거나 붙여 이음 (#249, #312), 꼬리 모양 점이면 정점을 옮김 (#326)
-  /// latestLandingTime: 착지 시각 상한(영상 끝)
+  /// 착지 점이면 그 점만이 아니라 꼬리를 다시 그리거나 붙여 이음 (#249, #312, #625)
+  /// videoAspectRatio: 영상 가로/세로 (착지 꼬리 3D 다시 맞춤용)
   void movePoint(
     int index,
     Offset framePosition, {
     Duration? displayTime,
-    Duration? latestLandingTime,
+    double? videoAspectRatio,
   }) {
     if (!_isValidPointIndex(index)) return;
     final nextPoints = List.of(state.points);
@@ -269,18 +269,12 @@ class EditorNotifier extends Notifier<EditorState>
       state.selectedFlight,
       index,
       storedPosition,
-      latestLandingTime: latestLandingTime,
+      videoAspectRatio: videoAspectRatio,
     );
     if (movedTailFlight != null) {
-      final bool isLandingPoint =
-          _tailDrag.isLandingDrag ||
-          index == state.selectedFlight?.landingIndex;
       state = state.copyWith(
         flights: _flightsWithSelected(movedTailFlight),
-        // 꼬리 모양 점은 다시 그린 꼬리의 정점으로 따라감
-        selectedPointIndex: () => isLandingPoint
-            ? movedTailFlight.landingIndex
-            : movedTailFlight.tailShapeIndex ?? index,
+        selectedPointIndex: () => movedTailFlight.landingIndex,
       );
       return;
     }

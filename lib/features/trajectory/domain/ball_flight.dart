@@ -96,31 +96,10 @@ class BallFlight {
   bool get isPredictionRemoved =>
       extrapolatedTail?.isPredictionRemoved ?? false;
 
-  /// 끌어 고칠 수 있는 예측 꼬리 모양 점 번호 (#326): 꼬리 안 화면 최고점, 꼬리가 내려가기만 하면 꼬리 가운데
-  /// 꼬리 점이 3개 미만(착지 말고 고를 안쪽 점 없음)이면 null
-  int? get tailShapeIndex {
-    final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
-    if (tail == null) return null;
-    final int firstTailIndex = points.indexWhere(
-      (TrajectoryPoint point) => tail.isExtrapolated(point.time),
-    );
-    if (firstTailIndex < 0 || points.length - firstTailIndex < 3) return null;
-    int highestIndex = firstTailIndex;
-    for (int index = firstTailIndex; index < points.length - 1; index++) {
-      if (points[index].position.dy < points[highestIndex].position.dy) {
-        highestIndex = index;
-      }
-    }
-    return highestIndex > firstTailIndex
-        ? highestIndex
-        : (firstTailIndex + points.length - 1) ~/ 2;
-  }
-
-  /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지·꼬리 모양 점만, 나머지 꼬리는 그 두 점 끌기로만 바뀜)
+  /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지만, 공이 안 보이는 구간에 앱이 정한 점은 숨김 #625)
   bool hasPointHandle(int pointIndex) =>
       !(extrapolatedTail?.isExtrapolated(points[pointIndex].time) ?? false) ||
-      pointIndex == landingIndex ||
-      pointIndex == tailShapeIndex;
+      pointIndex == landingIndex;
 
   /// 가상 구간 안쪽·외삽 꼬리 점을 뺀 관측 점 (정확도 지표용)
   List<TrajectoryPoint> get observedPoints =>
