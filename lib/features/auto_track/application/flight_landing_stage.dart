@@ -177,7 +177,7 @@ abstract final class FlightLandingStage {
     final double frameWidth = input.fitRequest.frameWidth;
     final double frameHeight = input.fitRequest.frameHeight;
     final CameraMotionTrack? motion = input.motion;
-    final FlightLandingTail? tail = flight == null
+    final FlightLandingTail? extendedTail = flight == null
         ? null
         : FlightLandingExtrapolator.extend(
             flight: flight,
@@ -186,7 +186,14 @@ abstract final class FlightLandingStage {
             frameHeight: frameHeight,
             videoEndSeconds: videoDurationSeconds,
           );
-    _log(candidate, observed.length, flight, tail);
+    // 점이 적은 관측은 완전 신뢰만 인정
+    final bool isTooShortForPartialTrust =
+        observed.length < PerspectiveFlightFitter.reliablePointCount &&
+        !(extendedTail?.isFullTrust ?? false);
+    final FlightLandingTail? tail = isTooShortForPartialTrust
+        ? null
+        : extendedTail;
+    _log(candidate, observed, flight, tail);
     if (tail == null) return candidate;
     final List<TrajectoryPoint> snappedPoints = _snapPointsToFlight(
       candidate.points,
@@ -341,7 +348,7 @@ abstract final class FlightLandingStage {
 
   static void _log(
     AutoTrackCandidate candidate,
-    int observedCount,
+    List<TimedPixelPoint> observed,
     PerspectiveFlight? flight,
     FlightLandingTail? tail,
   ) {
@@ -361,7 +368,8 @@ abstract final class FlightLandingStage {
     AppLogger.info(
       autoTrackAnalyzeLogTag,
       'flight landing : impact=${candidate.impactTime.inMilliseconds}ms'
-      ' observed=$observedCount $fitSummary > $outcome',
+      ' observed=${observed.length} $fitSummary > $outcome'
+      ' points=${observed.map((TimedPixelPoint point) => '${point.timeSeconds.toStringAsFixed(3)}:${point.x.round()},${point.y.round()}').join(' ')}',
     );
   }
 }
