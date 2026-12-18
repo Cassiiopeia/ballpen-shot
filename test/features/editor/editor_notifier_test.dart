@@ -428,6 +428,14 @@ void main() {
       notifier.selectPoint(1);
       expect(notifier.hasOnlyUntouchedAutoResults, isTrue);
 
+      // 프리셋을 골라도 착지 후 페이드 선택은 유지 (#567)
+      notifier.updateStyle((style) => style.copyWith(isFadeOutEnabled: true));
+      notifier.undo();
+      notifier.updateStyle((style) => style.copyWith(isFadeOutEnabled: true));
+      notifier.applyPreset(trajectoryPresets.last);
+      expect(container.read(editorProvider).style.isFadeOutEnabled, isTrue);
+      notifier.undo();
+      notifier.undo();
       notifier.applyPreset(trajectoryPresets.last);
       expect(notifier.hasOnlyUntouchedAutoResults, isFalse);
       notifier.undo();
