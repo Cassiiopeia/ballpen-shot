@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_thumbnail_frame.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/scene_transform.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -77,6 +80,20 @@ void main() {
         ],
       );
       expect(flightWith(slightTrack).isLandingSameInThumbnail, isTrue);
+      // 보관함 사진 장면: 크게 움직인 샷은 끝 프레임, 그 외는 기본 장면(null)
+      ShotContent contentWith(CameraMotionTrack? track) => ShotContent(
+        flights: <BallFlight>[flightWith(track)],
+        style: trajectoryPresets.first.style,
+      );
+      expect(
+        ShotThumbnailFrame.desiredTimeOf(contentWith(createShiftTrack())),
+        const Duration(seconds: 1),
+      );
+      expect(
+        ShotThumbnailFrame.desiredTimeOf(contentWith(slightTrack)),
+        isNull,
+      );
+      expect(ShotThumbnailFrame.desiredTimeOf(contentWith(null)), isNull);
     },
     '표본 사이는 보간, 범위 밖은 끝 값 유지': () {
       final CameraMotionTrack track = createShiftTrack();
