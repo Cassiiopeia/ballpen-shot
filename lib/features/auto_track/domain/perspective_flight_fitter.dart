@@ -14,8 +14,10 @@ abstract final class PerspectiveFlightFitter {
   static const double cameraHeightMeters = 1.3;
   // 내부 척도: 짧은 변을 이 픽셀로 맞춤 (오차 상한·사전 조건이 분석 해상도와 무관하게)
   static const double canonicalShortSidePixels = 1080;
-  // 맞춤 최소 점 수 (변수 7개 + 여유)
-  static const int minimumPointCount = 8;
+  // 맞춤 최소 점 수 (점마다 x·y 2개 식, 변수 7개): 멀어지며 작아져 일찍 사라지는 공도 맞춤 (#621)
+  static const int minimumPointCount = 6;
+  // 이 수 미만이면 맞춤은 완전 신뢰일 때만 꼬리에 씀 (점이 적을수록 우연히 맞기 쉬움)
+  static const int reliablePointCount = 8;
   // 맞춤 중 적분 간격 (초): 최종 궤적은 PerspectiveFlight 기본 간격으로 다시 적분
   static const double fittingStepSeconds = 0.01;
   // 오차 완만화 폭 (짧은 변 비율): 이보다 크게 어긋난 점은 영향이 줄어듦 (soft L1)

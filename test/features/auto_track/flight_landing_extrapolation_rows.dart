@@ -443,4 +443,36 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
       onMainIsolate.extrapolatedTail!.isLandingReached,
     );
   },
+  '실제 안드로이드 영상(#621): 멀어져 7점만 보인 수직 상승도 맞춰 정점에서 머물다 내려오는 완전 신뢰 꼬리': () {
+    // 삼성 HLG 영상(5.0~5.4초, 360x640 분석 좌표)에서 눈으로 확인한 공 위치와 일치한 관측 점
+    final List<TimedPixelPoint> observed = <TimedPixelPoint>[
+      (timeSeconds: 5.000, x: 230, y: 323),
+      (timeSeconds: 5.033, x: 228, y: 297),
+      (timeSeconds: 5.067, x: 227, y: 280),
+      (timeSeconds: 5.133, x: 225, y: 256),
+      (timeSeconds: 5.167, x: 225, y: 249),
+      (timeSeconds: 5.267, x: 224, y: 231),
+      (timeSeconds: 5.400, x: 223, y: 216),
+    ];
+    final PerspectiveFlight flight = PerspectiveFlightFitter.fit(
+      ballPoint: (timeSeconds: 4.966, x: 237.3, y: 544.1),
+      points: observed,
+      frameWidth: _frameWidth,
+      frameHeight: _frameHeight,
+    )!;
+    final FlightLandingTail tail = FlightLandingExtrapolator.extend(
+      flight: flight,
+      observed: observed,
+      frameWidth: _frameWidth,
+      frameHeight: _frameHeight,
+      videoEndSeconds: 13.69,
+    )!;
+    expect(tail.isFullTrust, isTrue);
+    // 꼬리는 화면에서 더 올라간 뒤(정점) 다시 내려옴
+    final double apexY = tail.points
+        .map((TimedPixelPoint point) => point.y)
+        .reduce(math.min);
+    expect(apexY, lessThan(observed.last.y - 50));
+    expect(tail.points.last.y, greaterThan(apexY + 50));
+  },
 };
