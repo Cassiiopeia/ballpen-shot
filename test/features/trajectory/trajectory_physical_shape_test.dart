@@ -263,6 +263,77 @@ void main() {
     );
   }
 
+  /// 하강 시간·속도가 자연스러운지 (#602): 하강/상승 시간 1.1~1.4배, 정점 머무름(상승 최고 속도의 10% 미만으로 움직인 시간) 10% 이상,
+  /// 하강 최고 속도 <= 상승 최고 속도의 절반, 하강 후반 속도가 전반보다 빠름
+  void expectDescentTiming(BallFlight flight, {required String reason}) {
+    final List<TrajectoryPoint> points = flight.points;
+    int apexIndex = 0;
+    for (int index = 0; index < points.length; index++) {
+      if (points[index].position.dy < points[apexIndex].position.dy) {
+        apexIndex = index;
+      }
+    }
+    double speedAt(int index) =>
+        (points[index].position - points[index - 1].position).distance /
+        ((points[index].time - points[index - 1].time).inMicroseconds / 1e6);
+    final double ascentSeconds =
+        (points[apexIndex].time - points.first.time).inMicroseconds / 1e6;
+    final double descentSeconds =
+        (points.last.time - points[apexIndex].time).inMicroseconds / 1e6;
+    expect(
+      descentSeconds / ascentSeconds,
+      inInclusiveRange(1.1, 1.4),
+      reason: '$reason 하강/상승 시간 ${descentSeconds / ascentSeconds}',
+    );
+    double ascentPeak = 0;
+    double descentPeak = 0;
+    double hangSeconds = 0;
+    for (int index = 1; index < points.length; index++) {
+      if (index <= apexIndex) ascentPeak = math.max(ascentPeak, speedAt(index));
+    }
+    for (int index = 1; index < points.length; index++) {
+      if (index > apexIndex) {
+        descentPeak = math.max(descentPeak, speedAt(index));
+      }
+      if (speedAt(index) < ascentPeak * 0.1) {
+        hangSeconds +=
+            (points[index].time - points[index - 1].time).inMicroseconds / 1e6;
+      }
+    }
+    final double flightSeconds = ascentSeconds + descentSeconds;
+    expect(
+      hangSeconds / flightSeconds,
+      greaterThanOrEqualTo(0.1),
+      reason: '$reason 정점 머무름 ${hangSeconds / flightSeconds}',
+    );
+    expect(
+      descentPeak,
+      lessThanOrEqualTo(ascentPeak * 0.5),
+      reason: '$reason 하강 최고 속도 $descentPeak 상승 $ascentPeak',
+    );
+    // 하강 구간을 넷으로 나눈 평균 속도가 단계마다 늘어남
+    final int descentCount = points.length - 1 - apexIndex;
+    final List<double> quarterSpeeds = <double>[
+      for (int quarter = 0; quarter < 4; quarter++)
+        () {
+          final int from = apexIndex + 1 + descentCount * quarter ~/ 4;
+          final int to = apexIndex + 1 + descentCount * (quarter + 1) ~/ 4;
+          double total = 0;
+          for (int index = from; index < math.max(to, from + 1); index++) {
+            total += speedAt(math.min(index, points.length - 1));
+          }
+          return total / math.max(to - from, 1);
+        }(),
+    ];
+    for (int quarter = 1; quarter < 4; quarter++) {
+      expect(
+        quarterSpeeds[quarter],
+        greaterThan(quarterSpeeds[quarter - 1] * 1.05),
+        reason: '$reason 하강 가속 $quarterSpeeds',
+      );
+    }
+  }
+
   /// 꼬리(시작 점 포함)의 방향 전환 횟수, 위 > 아래 순서 확인
   int countVerticalTurns(List<Offset> positions) {
     int turnCount = 0;
@@ -519,6 +590,85 @@ void main() {
         );
       }
     },
+    '하강 시간·속도(#602): 실제 영상 모양 두 개 x 착지 4곳 모두 하강/상승 1.1~1.4배, 정점 머무름 10% 이상, 하강 최고 속도는 상승의 절반 이하, 하강은 점점 빨라짐':
+        () {
+          // rB: 실제 영상(jp_1127_091902) 관측 17점 (정점 1.3초, 끝이 정점 직후), rA: 곧게 올라 정점 직전에서 끝
+          const List<(int, double, double)> realRiseThenApex =
+              <(int, double, double)>[
+                (0, 0.6889, 0.5771),
+                (100, 0.7148, 0.3370),
+                (200, 0.7250, 0.2422),
+                (300, 0.7306, 0.1917),
+                (400, 0.7352, 0.1609),
+                (500, 0.7389, 0.1396),
+                (600, 0.7426, 0.1250),
+                (700, 0.7463, 0.1146),
+                (800, 0.7491, 0.1068),
+                (900, 0.7528, 0.1010),
+                (1000, 0.7556, 0.0974),
+                (1100, 0.7593, 0.0948),
+                (1200, 0.7620, 0.0938),
+                (1300, 0.7648, 0.0932),
+                (1400, 0.7685, 0.0938),
+                (1500, 0.7713, 0.0948),
+                (1566, 0.7731, 0.0958),
+              ];
+          final Map<String, (List<TrajectoryPoint>, Offset, List<Offset>)>
+          shots = <String, (List<TrajectoryPoint>, Offset, List<Offset>)>{
+            'rB': (
+              <TrajectoryPoint>[
+                for (final (int, double, double) row in realRiseThenApex)
+                  pointAt(row.$1, row.$2, row.$3),
+              ],
+              const Offset(0.9, 0.4),
+              const <Offset>[
+                Offset(-0.12, 0),
+                Offset(0.15, 0),
+                Offset(0.06, 0.08),
+                Offset(-0.05, -0.12),
+              ],
+            ),
+            'rA': (
+              <TrajectoryPoint>[
+                for (int step = 0; step <= 16; step++)
+                  pointAt(
+                    step * 100,
+                    0.3,
+                    0.3 +
+                        0.42 *
+                            math.pow(
+                              math.max(1.0e-9, 1 - step * 100 / 1500),
+                              8,
+                            ) +
+                        0.3 *
+                            math.pow(math.max(0, step * 100 - 1500) / 1000, 2),
+                  ),
+              ],
+              const Offset(0.3, 0.62),
+              const <Offset>[
+                Offset(-0.12, 0),
+                Offset(0.15, 0),
+                Offset(0.06, 0.08),
+                Offset(-0.05, -0.12),
+              ],
+            ),
+          };
+          for (final entry in shots.entries) {
+            final BallFlight observedOnly = BallFlight(
+              points: entry.value.$1,
+              impactTime: Duration.zero,
+              isObservedTrack: true,
+            );
+            for (final Offset move in entry.value.$3) {
+              final String reason = '${entry.key} $move';
+              final BallFlight moved = TrajectoryLandingBend.moveLanding(
+                observedOnly,
+                entry.value.$2 + move,
+              );
+              expectDescentTiming(moved, reason: reason);
+            }
+          }
+        },
     '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 정점 꺾임 한도(옆으로 되돌아가는 왼쪽은 완화), 하강/상승 시간 1.0~1.4배, 하강 최고 속도는 상승 이하, 길게 곧은 구간 없음':
         () {
           final BallFlight base = projectileFlight();
@@ -655,15 +805,16 @@ void main() {
             point.position,
         ];
         expect(countVerticalTurns(tail), 1, reason: landing.key);
-        // 점 사이 방향 변화 135도 미만 (바늘 끝은 180도에 가까움, 정점에서 매달리는 구간은 점이 촘촘해 방향이 더 흔들림)
+        // 점 사이 방향 변화 100도 미만 (바늘 끝은 180도에 가까움), 정점에서 매달려 점이 거의 겹친 구간(0.004 미만)은 방향을 못 재므로 제외
         for (int index = 2; index < tail.length; index++) {
           final Offset before = tail[index - 1] - tail[index - 2];
           final Offset after = tail[index] - tail[index - 1];
+          if (before.distance < 0.004 || after.distance < 0.004) continue;
           double turn = (after.direction - before.direction).abs();
           if (turn > math.pi) turn = 2 * math.pi - turn;
           expect(
             turn,
-            lessThan(math.pi * 3 / 4),
+            lessThan(math.pi * 5 / 9),
             reason: '${landing.key} $index',
           );
         }
