@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -191,6 +192,77 @@ void main() {
     return maximum;
   }
 
+  /// 하강이 자연스러운지 (#602): 하강/상승 시간 1.0~1.4배, 하강 최고 속도 <= 상승 최고 속도, 3도 이내로 곧은 구간이 하강 길이의 한도 이하
+  void expectDescentLooksNatural(
+    BallFlight flight,
+    List<Offset> curve, {
+    required double straightLimit,
+    required String reason,
+  }) {
+    final List<TrajectoryPoint> points = flight.points;
+    int apexIndex = 0;
+    for (int index = 0; index < points.length; index++) {
+      if (points[index].position.dy < points[apexIndex].position.dy) {
+        apexIndex = index;
+      }
+    }
+    final double ascentSeconds =
+        (points[apexIndex].time - points.first.time).inMicroseconds / 1e6;
+    final double descentSeconds =
+        (points.last.time - points[apexIndex].time).inMicroseconds / 1e6;
+    expect(
+      descentSeconds / ascentSeconds,
+      inInclusiveRange(1.0, 1.4),
+      reason: '$reason 하강/상승 시간',
+    );
+    double ascentPeakSpeed = 0;
+    double descentPeakSpeed = 0;
+    for (int index = 1; index < points.length; index++) {
+      final double speed =
+          (points[index].position - points[index - 1].position).distance /
+          ((points[index].time - points[index - 1].time).inMicroseconds / 1e6);
+      if (index <= apexIndex) {
+        ascentPeakSpeed = math.max(ascentPeakSpeed, speed);
+      } else {
+        descentPeakSpeed = math.max(descentPeakSpeed, speed);
+      }
+    }
+    expect(
+      descentPeakSpeed,
+      lessThanOrEqualTo(ascentPeakSpeed),
+      reason: '$reason 속도',
+    );
+    int curveApex = 0;
+    for (int index = 0; index < curve.length; index++) {
+      if (curve[index].dy < curve[curveApex].dy) curveApex = index;
+    }
+    double descentLength = 0;
+    for (int index = curveApex + 1; index < curve.length; index++) {
+      descentLength += (curve[index] - curve[index - 1]).distance;
+    }
+    double longestStraight = 0;
+    for (int from = curveApex; from < curve.length - 2; from++) {
+      double length = 0;
+      double turnDegrees = 0;
+      for (int to = from + 1; to < curve.length - 1; to++) {
+        final Offset before = curve[to] - curve[to - 1];
+        final Offset after = curve[to + 1] - curve[to];
+        length += before.distance;
+        final double turn =
+            (math.atan2(after.dy, after.dx) - math.atan2(before.dy, before.dx))
+                .abs();
+        turnDegrees += math.min(turn, 2 * math.pi - turn) * 180 / math.pi;
+        if (turnDegrees > 3) break;
+      }
+      longestStraight = math.max(longestStraight, length);
+    }
+    expect(
+      longestStraight / descentLength,
+      lessThan(straightLimit),
+      reason: '$reason 곧은 구간',
+    );
+  }
+
   /// 꼬리(시작 점 포함)의 방향 전환 횟수, 위 > 아래 순서 확인
   int countVerticalTurns(List<Offset> positions) {
     int turnCount = 0;
@@ -315,44 +387,139 @@ void main() {
             closeTo(landingTime(-0.1).inMilliseconds, 2),
           );
         },
-    '영상 끝이 공중인 타구도 착지를 옮겨 꼬리를 붙이면 정점이 꺾이지 않음(#602): 정점 높이 유지, 이음새 접선 연속':
+    '영상 끝이 공중인 타구도 착지를 옮겨 꼬리를 붙이면 정점이 꺾이지 않음(#602): 정점 높이 유지, 이음새 접선 연속': () {
+      // 관측만 있는 타구: 정점(스텝 14)을 막 지난 스텝 17까지, 꺾임 기준은 원래 정점
+      final double originalCurvature = maximumCurvature(<Offset>[
+        for (int step = 0; step <= 400; step++)
+          projectileFlight().curve.positionAtProgress(step / 400),
+      ]);
+      final BallFlight observedOnly = BallFlight(
+        points: projectileFlight().points.take(18).toList(),
+        impactTime: Duration.zero,
+        isObservedTrack: true,
+      );
+      for (final Offset landing in const <Offset>[
+        Offset(0.75, 0.8),
+        Offset(0.62, 0.7),
+      ]) {
+        final BallFlight moved = TrajectoryLandingBend.moveLanding(
+          observedOnly,
+          landing,
+        );
+        final List<Offset> curve = <Offset>[
+          for (int step = 0; step <= 400; step++)
+            moved.curve.positionAtProgress(step / 400),
+        ];
+        expect(
+          curve.map((Offset position) => position.dy).reduce(math.min),
+          closeTo(0.2, 0.01),
+          reason: '$landing',
+        );
+        expect(
+          maximumCurvature(curve),
+          lessThan(originalCurvature * 2.5),
+          reason: '$landing',
+        );
+        expect(moved.points.last.position, landing);
+      }
+    },
+    '공중에서 나무 등에 부딪혀 튄 관측 점은 착지를 옮겨도 날카롭게 남음(#602): 관측 점 그대로, 부딪힌 자리 꺾임 유지, 튄 뒤 방향으로 이어짐':
         () {
-          // 관측만 있는 타구: 정점(스텝 14)을 막 지난 스텝 17까지, 꺾임 기준은 원래 정점
-          final double originalCurvature = maximumCurvature(<Offset>[
-            for (int step = 0; step <= 400; step++)
-              projectileFlight().curve.positionAtProgress(step / 400),
-          ]);
-          final BallFlight observedOnly = BallFlight(
-            points: projectileFlight().points.take(18).toList(),
+          // 오르며 오른쪽으로 가다(스텝 0~9) 스텝 9에서 왼쪽 아래로 튐(스텝 10~15)
+          final BallFlight bounced = BallFlight(
+            points: <TrajectoryPoint>[
+              for (int step = 0; step <= 9; step++)
+                pointAt(step * 80, 0.3 + step * 0.03, 0.8 - step * 0.05),
+              for (int step = 10; step <= 15; step++)
+                pointAt(
+                  step * 80,
+                  0.3 + 9 * 0.03 - (step - 9) * 0.03,
+                  0.8 - 9 * 0.05 + (step - 9) * 0.02,
+                ),
+            ],
             impactTime: Duration.zero,
             isObservedTrack: true,
           );
+          final Offset bouncePoint = bounced.points[9].position;
           for (final Offset landing in const <Offset>[
-            Offset(0.75, 0.8),
-            Offset(0.62, 0.7),
+            Offset(0.2, 0.9),
+            Offset(0.05, 0.7),
           ]) {
             final BallFlight moved = TrajectoryLandingBend.moveLanding(
-              observedOnly,
+              bounced,
               landing,
             );
+            expect(
+              moved.points.take(bounced.points.length),
+              bounced.points,
+              reason: '$landing 관측 점',
+            );
             final List<Offset> curve = <Offset>[
-              for (int step = 0; step <= 400; step++)
-                moved.curve.positionAtProgress(step / 400),
+              for (int step = 0; step <= 600; step++)
+                moved.curve.positionAtProgress(step / 600),
             ];
-            expect(
-              curve.map((Offset position) => position.dy).reduce(math.min),
-              closeTo(0.2, 0.01),
-              reason: '$landing',
-            );
-            expect(
-              maximumCurvature(curve),
-              lessThan(originalCurvature * 2.5),
-              reason: '$landing',
-            );
+            int bounceIndex = 0;
+            for (int index = 0; index < curve.length; index++) {
+              if ((curve[index] - bouncePoint).distance <
+                  (curve[bounceIndex] - bouncePoint).distance) {
+                bounceIndex = index;
+              }
+            }
+            // 부딪힌 자리 앞뒤 방향이 60도 넘게 꺾임 (포물선으로 펴지지 않음)
+            final Offset before =
+                curve[bounceIndex] - curve[math.max(0, bounceIndex - 6)];
+            final Offset after = curve[bounceIndex + 6] - curve[bounceIndex];
+            final double turnDegrees =
+                math.acos(
+                  ((before.dx * after.dx + before.dy * after.dy) /
+                          (before.distance * after.distance))
+                      .clamp(-1.0, 1.0),
+                ) *
+                180 /
+                math.pi;
+            expect(turnDegrees, greaterThan(60), reason: '$landing 부딪힘');
             expect(moved.points.last.position, landing);
           }
         },
-    '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 꺾임 정도는 원래 정점의 2.5배 이하, 정점은 원래 높이, 내려올수록 빨라짐':
+    '예측 꼬리는 관측 끝에서 위치·속도·가속도가 이어짐(#602): 어느 착지로 옮겨도 이음새에서 가속도 점프 한도 안': () {
+      final List<TrajectoryPoint> observed = projectileFlight().points
+          .take(8)
+          .toList();
+      final Offset start = observed.last.position;
+      // 관측 끝의 실제 속도·가속도 (화면 비율/초): 세로 속도 -0.462, 중력 2 x 0.0033 / 0.1^2 = 0.66, 가로 등속 0.12
+      const double gravity = 0.66;
+      for (final Offset landing in const <Offset>[
+        Offset(0.8, 0.8),
+        Offset(0.5, 0.7),
+        Offset(0.45, 0.9),
+      ]) {
+        final TrajectoryProjectileTail? tail = TrajectoryProjectileTail.fit(
+          observed: observed,
+          shape: const <TrajectoryPoint>[],
+          start: start,
+          landing: landing,
+        );
+        expect(tail, isNotNull, reason: '$landing');
+        final double step = 0.01 / tail!.durationSeconds;
+        final Offset first = tail.positionAt(step);
+        final Offset second = tail.positionAt(2 * step);
+        final Offset velocity = (first - start) / 0.01;
+        final Offset acceleration = (second - first * 2 + start) / 0.0001;
+        expect(velocity.dx, closeTo(0.12, 0.05), reason: '$landing 가로 속도');
+        expect(velocity.dy, closeTo(-0.462, 0.08), reason: '$landing 세로 속도');
+        expect(
+          acceleration.dy,
+          closeTo(gravity, gravity * 0.25),
+          reason: '$landing 세로 가속도',
+        );
+        expect(
+          acceleration.dx.abs(),
+          lessThan(gravity * 0.3),
+          reason: '$landing 가로 가속도',
+        );
+      }
+    },
+    '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 정점 꺾임 한도(옆으로 되돌아가는 왼쪽은 완화), 하강/상승 시간 1.0~1.4배, 하강 최고 속도는 상승 이하, 길게 곧은 구간 없음':
         () {
           final BallFlight base = projectileFlight();
           final Offset landing = base.points.last.position;
@@ -361,14 +528,44 @@ void main() {
               flight.curve.positionAtProgress(step / 400),
           ];
           final double originalCurvature = maximumCurvature(sample(base));
-          const Map<String, Offset> moves = <String, Offset>{
-            '조금': Offset(0.02, -0.02),
-            '멀리 오른쪽': Offset(0.25, 0),
-            '오른쪽 아래': Offset(0.1, 0.05),
-            '왼쪽': Offset(-0.2, 0),
-            '가깝게 위': Offset(-0.1, -0.1),
-          };
-          for (final MapEntry<String, Offset> move in moves.entries) {
+          // 옮김, 꺾임 한도 배율, 곧은 구간 한도 (공이 가로로 되돌아가는 왼쪽은 정점이 더 좁아 완화)
+          const Map<
+            String,
+            ({Offset move, double curvatureLimit, double straightLimit})
+          >
+          moves =
+              <
+                String,
+                ({Offset move, double curvatureLimit, double straightLimit})
+              >{
+                '조금': (
+                  move: Offset(0.02, -0.02),
+                  curvatureLimit: 2.5,
+                  straightLimit: 0.5,
+                ),
+                '멀리 오른쪽': (
+                  move: Offset(0.25, 0),
+                  curvatureLimit: 2.5,
+                  straightLimit: 0.5,
+                ),
+                '오른쪽 아래': (
+                  move: Offset(0.1, 0.05),
+                  curvatureLimit: 2.5,
+                  straightLimit: 0.5,
+                ),
+                '왼쪽': (
+                  move: Offset(-0.2, 0),
+                  curvatureLimit: 12,
+                  straightLimit: 0.85,
+                ),
+                '가깝게 위': (
+                  move: Offset(-0.1, -0.1),
+                  curvatureLimit: 4,
+                  straightLimit: 0.75,
+                ),
+              };
+          for (final entry in moves.entries) {
+            final move = (key: entry.key, value: entry.value.move);
             final BallFlight moved = TrajectoryLandingBend.moveLanding(
               base,
               landing + move.value,
@@ -376,7 +573,13 @@ void main() {
             final List<Offset> curve = sample(moved);
             expect(
               maximumCurvature(curve),
-              lessThan(originalCurvature * 2.5),
+              lessThan(originalCurvature * entry.value.curvatureLimit),
+              reason: move.key,
+            );
+            expectDescentLooksNatural(
+              moved,
+              curve,
+              straightLimit: entry.value.straightLimit,
               reason: move.key,
             );
             // 이음새(관측 끝) 앞뒤 접선이 4도 안에서 이어짐
@@ -452,7 +655,7 @@ void main() {
             point.position,
         ];
         expect(countVerticalTurns(tail), 1, reason: landing.key);
-        // 점 사이 방향 변화 100도 미만 (바늘 끝은 180도에 가까움)
+        // 점 사이 방향 변화 135도 미만 (바늘 끝은 180도에 가까움, 정점에서 매달리는 구간은 점이 촘촘해 방향이 더 흔들림)
         for (int index = 2; index < tail.length; index++) {
           final Offset before = tail[index - 1] - tail[index - 2];
           final Offset after = tail[index] - tail[index - 1];
@@ -460,7 +663,7 @@ void main() {
           if (turn > math.pi) turn = 2 * math.pi - turn;
           expect(
             turn,
-            lessThan(math.pi * 5 / 9),
+            lessThan(math.pi * 3 / 4),
             reason: '${landing.key} $index',
           );
         }

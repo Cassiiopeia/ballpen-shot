@@ -152,9 +152,6 @@ abstract final class TrajectoryLandingBend {
             points.last.position.dy < points[points.length - 2].position.dy);
   }
 
-  // 관측선을 거의 다 쓰는 착지(끝 근처 보정 0.996 등)는 관측 끝에서 포물선을 이음
-  static const double _minimumProjectileSeenRatio = 0.95;
-
   /// 끝 점 뒤에 착지 꼬리 붙임 (붙일 시간이 모자라면 null)
   static BallFlight? _appendTail(
     BallFlight flight,
@@ -172,7 +169,8 @@ abstract final class TrajectoryLandingBend {
       seenLine,
       storedLanding,
     );
-    final BallFlight? projectile = seenRatio >= _minimumProjectileSeenRatio
+    final BallFlight? projectile =
+        seenRatio >= TrajectoryProjectileTail.minimumSeenRatio
         ? _appendProjectileTail(
             flight,
             storedLanding,

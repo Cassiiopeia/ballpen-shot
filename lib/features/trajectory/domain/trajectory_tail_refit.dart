@@ -114,7 +114,7 @@ abstract final class TrajectoryTailRefit {
   }) {
     final Duration startTime = observed.last.time;
     final ({List<Offset> positions, double seconds})? projectile =
-        seenRatio >= 1
+        seenRatio >= TrajectoryProjectileTail.minimumSeenRatio
         ? _toProjectilePositions(
             observed: observed,
             tailPoints: tailPoints,
