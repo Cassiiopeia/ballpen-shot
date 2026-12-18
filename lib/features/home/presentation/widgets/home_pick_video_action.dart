@@ -96,7 +96,7 @@ class HomePickVideoAction extends ConsumerWidget {
         Text(
           hasOpenFailed
               ? _openFailedMessage
-              : '영상 $skippedVideoCount개를 가져오지 못했어요',
+              : '영상 $skippedVideoCount개를 가져오지 못했어요. 다시 골라 주세요',
           textAlign: TextAlign.center,
           style: BsTypography.label.copyWith(color: BsColors.danger),
         );
