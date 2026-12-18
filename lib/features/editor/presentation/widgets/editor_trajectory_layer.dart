@@ -135,6 +135,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
       TrajectoryOverrun.measure(
         flights: flights,
         videoDuration: widget.videoDuration,
+        isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
       ),
     );
     return IgnorePointer(

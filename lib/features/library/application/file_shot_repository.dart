@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_judgemen
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_writer.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -23,10 +24,12 @@ class FileShotRepository implements ShotRepository {
     required Future<Directory> Function() resolveDocumentsDirectory,
     required ShotThumbnailExtractor thumbnailExtractor,
     ShotVideoInfoReader? videoInfoReader,
+    ShotVideoColorConverter? videoColorConverter,
     DateTime Function() readNow = DateTime.now,
   }) : _resolveDocumentsDirectory = resolveDocumentsDirectory,
        _thumbnailWriter = ShotThumbnailWriter(thumbnailExtractor),
        _videoInfoReader = videoInfoReader,
+       _videoColorConverter = videoColorConverter,
        _readNow = readNow;
 
   // 저장 폴더: {문서 폴더}/shots
@@ -48,6 +51,8 @@ class FileShotRepository implements ShotRepository {
   final ShotThumbnailWriter _thumbnailWriter;
   // null: 영상 정보를 읽지 않음 (정보 보기를 처음 열 때 채움)
   final ShotVideoInfoReader? _videoInfoReader;
+  // null: HDR 영상도 원본 그대로 복사
+  final ShotVideoColorConverter? _videoColorConverter;
   final DateTime Function() _readNow;
   final Random _random = Random();
 
@@ -74,10 +79,10 @@ class FileShotRepository implements ShotRepository {
       final String shotId = _createShotId(now);
       final String videoRelativePath =
           '$shotsDirectoryName/$shotId.${_readVideoFileExtension(sourceVideoPath)}';
-      final String thumbnailRelativePath = _thumbnailRelativePath(shotId);
+      final String thumbnailRelativePath = _thumbnailRelativePath(shotId, null);
 
       // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
-      await _copyVideoAtomically(
+      await _storeVideoAtomically(
         sourceVideoPath,
         _toAbsolutePath(videoRelativePath),
       );
@@ -99,12 +104,14 @@ class FileShotRepository implements ShotRepository {
         createdAt: now,
         updatedAt: now,
       );
+      // 카메라가 따라간 궤적이 이미 있으면 끝 프레임 사진으로 교체
+      final Shot shotWithFrame = await _refreshThumbnail(shot);
 
       // 색인 기록 실패 시 복사한 파일 정리
       try {
-        return await _replaceIndex(_index.withShotAdded(shot));
+        return await _replaceIndex(_index.withShotAdded(shotWithFrame));
       } catch (_) {
-        await _deleteShotFiles(shot);
+        await _deleteShotFiles(shotWithFrame);
         rethrow;
       }
     });
@@ -112,11 +119,13 @@ class FileShotRepository implements ShotRepository {
 
   @override
   Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change) {
-    return _runInOrder(
-      () => _replaceIndex(
-        _index.withShotReplaced(change(_requireShot(shotId), _readNow())),
-      ),
-    );
+    return _runInOrder(() async {
+      final Shot changedShot = change(_requireShot(shotId), _readNow());
+      // 궤적이 바뀌어 바라는 장면이 달라졌으면 사진 교체
+      return _replaceIndex(
+        _index.withShotReplaced(await _refreshThumbnail(changedShot)),
+      );
+    });
   }
 
   @override
@@ -183,7 +192,7 @@ class FileShotRepository implements ShotRepository {
     return operationResult;
   }
 
-  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 빈 미리보기 보충
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 빈·다른 장면 미리보기 보충
   Future<void> _ensureLoaded() async {
     if (_indexFile != null) return;
     final Directory documentsDirectory = await _resolveDocumentsDirectory();
@@ -198,7 +207,7 @@ class FileShotRepository implements ShotRepository {
     _index = await indexFile.read();
     _storageRootPath = documentsDirectory.path;
     _indexFile = indexFile;
-    final ShotLibraryIndex filledIndex = await _thumbnailWriter.fillMissing(
+    final ShotLibraryIndex filledIndex = await _thumbnailWriter.refreshStale(
       _index,
       toThumbnailRelativePath: _thumbnailRelativePath,
       toAbsolutePath: _toAbsolutePath,
@@ -216,9 +225,19 @@ class FileShotRepository implements ShotRepository {
     }
   }
 
-  // 미리보기: shots/{id}.jpg
-  String _thumbnailRelativePath(String shotId) =>
-      '$shotsDirectoryName/$shotId.$thumbnailFileExtension';
+  // 미리보기: 기본 장면 shots/{id}.jpg, 다른 장면 shots/{id}_f{밀리초}.jpg (이름이 달라야 그림 캐시가 옛 사진을 쓰지 않음)
+  String _thumbnailRelativePath(String shotId, Duration? frameTime) {
+    final String frameSuffix = frameTime == null
+        ? ''
+        : '_f${frameTime.inMilliseconds}';
+    return '$shotsDirectoryName/$shotId$frameSuffix.$thumbnailFileExtension';
+  }
+
+  Future<Shot> _refreshThumbnail(Shot shot) => _thumbnailWriter.refreshShot(
+    shot,
+    toThumbnailRelativePath: _thumbnailRelativePath,
+    toAbsolutePath: _toAbsolutePath,
+  );
 
   /// 색인 파일 교체 성공 후에만 메모리 색인 갱신
   Future<ShotLibraryIndex> _replaceIndex(ShotLibraryIndex nextIndex) async {
@@ -287,6 +306,29 @@ class FileShotRepository implements ShotRepository {
         }
       }
     } on FileSystemException catch (_) {}
+  }
+
+  /// HDR 영상은 SDR 사본으로, 그 외는 그대로 복사 (변환 실패도 원본 복사)
+  Future<void> _storeVideoAtomically(
+    String sourceVideoPath,
+    String destinationPath,
+  ) async {
+    final ShotVideoColorConverter? colorConverter = _videoColorConverter;
+    if (colorConverter != null) {
+      final String partialPath = '$destinationPath$partialFileSuffix';
+      final bool isConverted = await colorConverter.convertToSdr(
+        sourcePath: sourceVideoPath,
+        outputPath: partialPath,
+      );
+      if (isConverted && await File(partialPath).exists()) {
+        await File(partialPath).rename(destinationPath);
+        return;
+      }
+      try {
+        await File(partialPath).delete();
+      } on FileSystemException catch (_) {}
+    }
+    await _copyVideoAtomically(sourceVideoPath, destinationPath);
   }
 
   /// 임시 이름(.part)으로 복사 후 이름 변경: 앱이 중간에 꺼져도 반쪽 영상이 샷 이름으로 남지 않음 (실패 시 .part 삭제)

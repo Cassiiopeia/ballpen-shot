@@ -4,26 +4,29 @@ import 'dart:ui';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fall_timing.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_refit.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.dart';
 
 /// 예측 꼬리 고치기 (#249, #312, #326, #371): 착지 옮기기 + 꼬리 모양 점 옮기기, 고친 꼬리는 자동 예측이 덮지 않음(isLandingMoved)
 /// 착지: 외삽 꼬리 있음 > 다시 그림 / 자동 감지 타구의 끝이 공중이거나 예측을 지운 타구 > 끝 뒤에 착지 꼬리 붙임 / 그 외(물리 초안·직접 찍은 끝) > 끝 점만 옮김
-/// 모양은 닫힌 식(TrajectoryTailArc), 관측 점은 바뀌지 않음
+/// 착지 쪽 모양은 TrajectoryLandingArc, 꼬리 모양 점은 TrajectoryTailArc
+/// 관측 점은 바뀌지 않고, 보이던 관측 선은 꼬리에 따로 저장해 다시 계산하지 않음 (#555)
 abstract final class TrajectoryLandingBend {
   // 붙이는 꼬리 점 간격 (초, 자동 외삽 꼬리와 같은 1/15초)
   static const double appendedTailPointSpacingSeconds = 1 / 15;
   // 붙이는 꼬리 길이 범위 (초)
   static const double minimumAppendedTailSeconds = 0.2;
   static const double maximumAppendedTailSeconds = 4;
-  // 끝 속도가 거의 0일 때 꼬리 길이 (초)
-  static const double defaultAppendedTailSeconds = 1;
   // 끝 속도로 볼 최소 빠르기 (화면 비율/초)
   static const double minimumEndSpeedPerSecond = 0.05;
-  // 예측 정점이 없을 때: 상승 속도로 이 시간 동안 감속해 정점 (초), 정점 높이 상한
-  static const double _naturalRiseSeconds = 1;
-  static const double _maximumNaturalRiseHeight = 0.5;
+  // 거리 0으로 보는 값 (화면 비율)
+  static const double _minimumReach = 1e-6;
 
   /// 착지를 storedLanding(저장 좌표)으로 옮긴 타구 (점 2개 미만이면 그대로)
   /// latestLandingTime: 붙이는 꼬리의 착지 시각 상한 (영상 끝, null = 제한 없음), 장면 컷(visibleUntil)도 상한
@@ -34,9 +37,19 @@ abstract final class TrajectoryLandingBend {
   }) {
     if (flight.landingIndex == null) return flight;
     final TrajectoryPoint end = flight.points.last;
+    if ((storedLanding - end.position).distance < _minimumReach) return flight;
     final TrajectoryExtrapolatedTail? tail = flight.extrapolatedTail;
     if (tail != null && tail.isExtrapolated(end.time)) {
-      return _reshapeTail(flight, tail, storedLanding);
+      final BallFlight? reshaped =
+          flight.impactTime == null || flight.isPathFollowing
+          ? null
+          : TrajectoryTailRefit.refit(
+              flight,
+              tail,
+              storedLanding,
+              _toLatestLandingTime(flight, latestLandingTime),
+            );
+      if (reshaped != null) return reshaped;
     }
     if (flight.isPredictionRemoved || _isAutoEndInAir(flight)) {
       final BallFlight? appended = _appendTail(
@@ -98,61 +111,29 @@ abstract final class TrajectoryLandingBend {
     return _withArc(flight, tail, arc);
   }
 
-  /// 꼬리를 새 착지까지 다시 그림 (점 시각 그대로, 정점 높이는 예측 유지)
-  static BallFlight _reshapeTail(
-    BallFlight flight,
-    TrajectoryExtrapolatedTail tail,
-    Offset storedLanding,
-  ) {
-    final TrajectoryTailStart start = TrajectoryTailStart.of(flight, tail);
-    if (!start.isRising) {
-      return _withArc(
-        flight,
-        tail,
-        TrajectoryTailArc.falling(
-          start: start.point.position,
-          direction: start.velocity,
-          landing: storedLanding,
-        ),
-      );
-    }
-    final double predictedRise =
-        start.point.position.dy -
-        flight.points
-            .where((TrajectoryPoint point) => tail.isExtrapolated(point.time))
-            .map((TrajectoryPoint point) => point.position.dy)
-            .reduce(math.min);
-    return _withArc(
-      flight,
-      tail,
-      TrajectoryTailArc.rising(
-        start: start.point.position,
-        direction: start.velocity,
-        landing: storedLanding,
-        // 고친 꼬리는 낮춰진 정점이 남지 않게 자연 높이까지 회복
-        preferredRiseHeight: tail.isLandingMoved
-            ? math.max(predictedRise, _toNaturalRiseHeight(start.velocity))
-            : predictedRise,
-      ),
-    );
-  }
-
   /// 꼬리 점 위치를 arc 위로 (착지 점은 arc의 착지)
   static BallFlight _withArc(
     BallFlight flight,
     TrajectoryExtrapolatedTail tail,
     TrajectoryTailArc arc,
-  ) => flight.withPoints(<TrajectoryPoint>[
-    for (final TrajectoryPoint point in flight.points)
-      tail.isExtrapolated(point.time)
-          ? TrajectoryPoint(
-              time: point.time,
-              position: arc.positionAt(
-                _progressOf(point.time, tail, flight.points),
-              ),
-            )
-          : point,
-  ], replacedTail: tail.withLandingMoved());
+  ) => flight.withPoints(
+    <TrajectoryPoint>[
+      for (final TrajectoryPoint point in flight.points)
+        tail.isExtrapolated(point.time)
+            ? TrajectoryPoint(
+                time: point.time,
+                position: arc.positionAt(
+                  _progressOf(point.time, tail, flight.points),
+                ),
+              )
+            : point,
+    ],
+    replacedTail: tail.withLandingMoved(
+      flight.impactTime == null || flight.isPathFollowing
+          ? null
+          : TrajectoryTailRefit.toSeenLine(flight, tail.start),
+    ),
+  );
 
   static double _progressOf(
     Duration time,
@@ -161,11 +142,6 @@ abstract final class TrajectoryLandingBend {
   ) =>
       (time - tail.start).inMicroseconds /
       (points.last.time - tail.start).inMicroseconds;
-
-  static double _toNaturalRiseHeight(Offset velocity) => math.min(
-    math.max(0, -velocity.dy) * _naturalRiseSeconds / 2,
-    _maximumNaturalRiseHeight,
-  );
 
   /// 자동 감지 타구의 끝이 공중인지: 관측 경로(공을 놓친 자리) 또는 끝이 오르는 중 (화면 y 감소)
   /// 직접 찍은 타구(임팩트 시각 없음)는 찍은 점 그대로 옮김
@@ -182,29 +158,104 @@ abstract final class TrajectoryLandingBend {
     Offset storedLanding,
     Duration? latestLandingTime,
   ) {
-    final TrajectoryPoint end = flight.points.last;
-    final Offset velocity = TrajectoryTailStart.toEndVelocity(flight.points);
-    final bool isRising = velocity.dy < -minimumEndSpeedPerSecond;
-    final TrajectoryTailArc arc = isRising
-        ? TrajectoryTailArc.rising(
-            start: end.position,
-            direction: velocity,
-            landing: storedLanding,
-            preferredRiseHeight: _toNaturalRiseHeight(velocity),
-          )
-        : TrajectoryTailArc.falling(
-            start: end.position,
-            direction: velocity,
-            landing: storedLanding,
-          );
-    final double? tailSeconds = _toAppendedTailSeconds(
-      arc,
-      velocity,
-      latestLandingTime == null
-          ? null
-          : TrajectoryCurveFitting.toSeconds(latestLandingTime - end.time),
+    final List<TrajectoryPoint> seen = flight.points;
+    final TrajectoryPoint end = seen.last;
+    final Offset velocity = TrajectoryTailStart.toEndVelocity(seen);
+    final List<Offset> seenLine = TrajectoryTailRefit.toSeenLine(
+      flight,
+      end.time,
     );
-    if (tailSeconds == null) return null;
+    final double seenRatio = TrajectorySeenSplit.toRatio(
+      seenLine,
+      storedLanding,
+    );
+    final BallFlight? projectile =
+        seenRatio >= TrajectoryProjectileTail.minimumSeenRatio
+        ? _appendProjectileTail(
+            flight,
+            storedLanding,
+            latestLandingTime,
+            seenLine,
+          )
+        : null;
+    if (projectile != null) return projectile;
+    final ({Offset position, Offset direction}) joint =
+        TrajectorySeenSplit.toJoint(
+          TrajectorySeenSplit.toLine(seenLine, seenRatio),
+        );
+    final TrajectoryLandingArc arc = TrajectoryLandingArc.natural(
+      start: joint.position,
+      direction: joint.direction,
+      landing: storedLanding,
+    );
+    final List<Offset> path = <Offset>[
+      for (int step = 0; step <= TrajectoryFallTiming.probeCount; step++)
+        arc.positionAt(step / TrajectoryFallTiming.probeCount),
+    ];
+    final List<double> seconds = TrajectoryFallTiming.toSeconds(
+      path,
+      velocity.distance,
+    );
+    double tailSeconds = seconds.last.clamp(
+      minimumAppendedTailSeconds,
+      maximumAppendedTailSeconds,
+    );
+    if (latestLandingTime != null) {
+      final double remainingSeconds = TrajectoryCurveFitting.toSeconds(
+        latestLandingTime - end.time,
+      );
+      if (remainingSeconds < minimumAppendedTailSeconds) return null;
+      tailSeconds = math.min(tailSeconds, remainingSeconds);
+    }
+    final int stepCount = math.max(
+      1,
+      (tailSeconds / appendedTailPointSpacingSeconds).ceil(),
+    );
+    final List<TrajectoryPoint> tailPoints = TrajectoryFallTiming.toTailPoints(
+      path: path,
+      seconds: seconds,
+      startTime: end.time,
+      tailSeconds: tailSeconds,
+      stepCount: stepCount,
+    );
+    return flight.withPoints(
+      <TrajectoryPoint>[...seen, ...tailPoints],
+      replacedTail: TrajectoryExtrapolatedTail(
+        start: end.time,
+        isLandingReached: true,
+        isLandingMoved: true,
+        seenLine: seenLine,
+        seenRatio: seenRatio,
+      ),
+    );
+  }
+
+  /// 끝 점 뒤에 관측 끝의 속도·휨을 이은 시간 기준 꼬리 붙임 (닿을 수 없거나 시간이 모자라면 null, #602)
+  static BallFlight? _appendProjectileTail(
+    BallFlight flight,
+    Offset storedLanding,
+    Duration? latestLandingTime,
+    List<Offset> seenLine,
+  ) {
+    final TrajectoryPoint end = flight.points.last;
+    final TrajectoryProjectileTail? projectile = TrajectoryProjectileTail.fit(
+      observed: flight.points,
+      shape: const <TrajectoryPoint>[],
+      start: seenLine.last,
+      landing: storedLanding,
+    );
+    if (projectile == null) return null;
+    double tailSeconds = projectile.durationSeconds.clamp(
+      minimumAppendedTailSeconds,
+      maximumAppendedTailSeconds,
+    );
+    if (latestLandingTime != null) {
+      final double remainingSeconds = TrajectoryCurveFitting.toSeconds(
+        latestLandingTime - end.time,
+      );
+      if (remainingSeconds < minimumAppendedTailSeconds) return null;
+      tailSeconds = math.min(tailSeconds, remainingSeconds);
+    }
     final int stepCount = math.max(
       1,
       (tailSeconds / appendedTailPointSpacingSeconds).ceil(),
@@ -219,42 +270,21 @@ abstract final class TrajectoryLandingBend {
                 Duration(
                   microseconds:
                       (tailSeconds *
+                              Duration.microsecondsPerSecond *
                               step /
-                              stepCount *
-                              Duration.microsecondsPerSecond)
+                              stepCount)
                           .round(),
                 ),
-            position: arc.positionAt(step / stepCount),
+            position: projectile.positionAt(step / stepCount),
           ),
       ],
       replacedTail: TrajectoryExtrapolatedTail(
         start: end.time,
         isLandingReached: true,
         isLandingMoved: true,
+        seenLine: seenLine,
       ),
     );
-  }
-
-  /// 꼬리 길이 (초): 상승은 시작 속도가 이어지는 시간, 하강은 거리 / 속도. 남은 시간이 최소보다 짧으면 null
-  static double? _toAppendedTailSeconds(
-    TrajectoryTailArc arc,
-    Offset velocity,
-    double? remainingSeconds,
-  ) {
-    final double speed = velocity.distance;
-    double travelSeconds = defaultAppendedTailSeconds;
-    if (speed >= minimumEndSpeedPerSecond) {
-      travelSeconds = arc.riseHeight > 0
-          ? 2 * arc.riseHeight / (arc.apexProgress * velocity.dy.abs())
-          : (arc.landing - arc.start).distance / speed;
-      travelSeconds = travelSeconds.clamp(
-        minimumAppendedTailSeconds,
-        maximumAppendedTailSeconds,
-      );
-    }
-    if (remainingSeconds == null) return travelSeconds;
-    if (remainingSeconds < minimumAppendedTailSeconds) return null;
-    return math.min(travelSeconds, remainingSeconds);
   }
 
   /// 착지 시각 상한: 영상 끝과 장면 컷 중 이른 쪽 (둘 다 없으면 null)

@@ -23,6 +23,7 @@ class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
   Future<bool> extractThumbnail({
     required String videoPath,
     required String thumbnailPath,
+    required Duration frameTime,
   }) async {
     switch (behavior) {
       case _ExtractBehavior.writesFile:

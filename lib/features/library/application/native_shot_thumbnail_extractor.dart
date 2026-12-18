@@ -12,13 +12,12 @@ class NativeShotThumbnailExtractor implements ShotThumbnailExtractor {
   // JPEG 품질 (0..100)
   static const int thumbnailQuality = 80;
   static const String _thumbnailFormat = 'jpeg';
-  // 추출 시각 (밀리초): 아이폰 영상은 첫 프레임이 0초보다 늦어 0초 추출 실패
-  static const int thumbnailTimeMilliseconds = 100;
 
   @override
   Future<bool> extractThumbnail({
     required String videoPath,
     required String thumbnailPath,
+    required Duration frameTime,
   }) {
     return FcNativeVideoThumbnail().saveThumbnailToFile(
       srcFile: videoPath,
@@ -28,7 +27,7 @@ class NativeShotThumbnailExtractor implements ShotThumbnailExtractor {
       format: _thumbnailFormat,
       quality: thumbnailQuality,
       at: FcVideoThumbnailTime(
-        thumbnailTimeMilliseconds,
+        frameTime.inMilliseconds,
         FcVideoThumbnailTimeUnit.milliseconds,
       ),
     );

@@ -11,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기(저장된 샷)·영상 저장·완료
@@ -132,7 +132,7 @@ class EditorTopBar extends ConsumerWidget {
           ? const SizedBox.square(
               key: ValueKey<String>('savingShot'),
               dimension: BsSizes.iconButton,
-              child: Center(child: BsProgressSpinner()),
+              child: Center(child: TrajectoryLoading(isCompact: true)),
             )
           : BsPillButton(
               label: _doneLabel,

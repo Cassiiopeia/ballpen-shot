@@ -5,14 +5,18 @@ import 'dart:io';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../trajectory/camera_motion_test_factory.dart';
 import 'shot_test_factory.dart';
 import '../../support/table_test_runner.dart';
 
@@ -22,11 +26,16 @@ enum _ExtractBehavior { writesFile, returnsFalse, throwsError }
 class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
   _ExtractBehavior behavior = _ExtractBehavior.writesFile;
 
+  // 추출 요청 시각 기록
+  final List<Duration> requestedFrameTimes = <Duration>[];
+
   @override
   Future<bool> extractThumbnail({
     required String videoPath,
     required String thumbnailPath,
+    required Duration frameTime,
   }) async {
+    requestedFrameTimes.add(frameTime);
     switch (behavior) {
       case _ExtractBehavior.writesFile:
         await File(thumbnailPath).writeAsBytes(<int>[1, 2, 3]);
@@ -36,6 +45,23 @@ class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
       case _ExtractBehavior.throwsError:
         throw StateError('no frame');
     }
+  }
+}
+
+/// HDR 변환 흉내: 변환하면 [5, 5] 사본을 쓰고 true, 아니면 false
+class _FakeVideoColorConverter implements ShotVideoColorConverter {
+  _FakeVideoColorConverter({required this.isHdr});
+
+  final bool isHdr;
+
+  @override
+  Future<bool> convertToSdr({
+    required String sourcePath,
+    required String outputPath,
+  }) async {
+    if (!isHdr) return false;
+    await File(outputPath).writeAsBytes(<int>[5, 5]);
+    return true;
   }
 }
 
@@ -214,6 +240,68 @@ void main() {
           (await createRepository().loadIndex()).shots.single.updatedAt,
           now,
         );
+      },
+      '카메라가 따라간 샷: 끝 프레임 사진으로 교체하고 옛 사진 삭제, 다시 열어도 그대로 (#598)': () async {
+        await resetFixture();
+        final FileShotRepository repository = createRepository();
+        final Shot created = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        expect(thumbnailExtractor.requestedFrameTimes, <Duration>[
+          const Duration(milliseconds: 100),
+        ]);
+
+        final Shot updated = (await repository.updateShot(
+          created.id,
+          (Shot latestShot, DateTime now) => latestShot.withUserEdit(
+            ShotContent(
+              flights: <BallFlight>[
+                BallFlight(
+                  points: testTrajectoryPoints,
+                  cameraMotion: createShiftTrack(),
+                ),
+              ],
+              style: latestShot.content.style,
+            ),
+            now,
+          ),
+        )).shots.single;
+
+        expect(updated.thumbnailFrameTime, const Duration(seconds: 1));
+        expect(updated.thumbnailRelativePath, 'shots/${created.id}_f1000.jpg');
+        expect(await resolveFile(updated.thumbnailRelativePath!).exists(), isTrue);
+        expect(await resolveFile(created.thumbnailRelativePath!).exists(), isFalse);
+        // 다시 열어도 같은 사진 (재추출 없음)
+        thumbnailExtractor.requestedFrameTimes.clear();
+        final Shot reloaded = (await createRepository().loadIndex()).shots.single;
+        expect(reloaded.thumbnailFrameTime, const Duration(seconds: 1));
+        expect(thumbnailExtractor.requestedFrameTimes, isEmpty);
+      },
+      'HDR 영상은 SDR 사본을 저장하고, HDR 가 아니면 원본을 그대로 복사 (#603)': () async {
+        await resetFixture();
+        for (final bool isHdr in <bool>[true, false]) {
+          final Shot shot = (await FileShotRepository(
+            resolveDocumentsDirectory: () async => documentsDirectory,
+            thumbnailExtractor: thumbnailExtractor,
+            videoColorConverter: _FakeVideoColorConverter(isHdr: isHdr),
+            readNow: () => now = now.add(const Duration(seconds: 1)),
+          ).createShot(
+            sourceVideoPath: sourceVideo.path,
+            videoAspectRatio: 0.5625,
+            content: createTestShotContent(),
+          )).shots.last;
+          expect(
+            await resolveFile(shot.videoRelativePath).readAsBytes(),
+            isHdr ? <int>[5, 5] : <int>[9, 8, 7, 6],
+          );
+        }
+        // 변환 중 임시 파일(.part) 남지 않음
+        final List<FileSystemEntity> leftovers = Directory(
+          '${documentsDirectory.path}/shots',
+        ).listSync().where((FileSystemEntity e) => e.path.endsWith('.part')).toList();
+        expect(leftovers, isEmpty);
       },
       '즐겨찾기 켜고 끄기': () async {
         await resetFixture();

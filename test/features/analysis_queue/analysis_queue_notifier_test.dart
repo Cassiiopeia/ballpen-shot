@@ -45,6 +45,18 @@ void main() {
     String,
     FutureOr<void> Function()
   >{
+    '앱을 나갔다 온 분석의 실패는 실패로 남기지 않고 다시 분석': () async {
+      resetFixture();
+      readNotifier().enqueue(<String>['/a/one.mp4']);
+      await _settle();
+      readNotifier().noteAppLeftForeground();
+      service.fail(0, Exception('decoder interrupted'));
+      await _settle();
+      expect(_readStatuses(container), <AnalysisJobStatus>[
+        AnalysisJobStatus.analyzing,
+      ]);
+      expect(service.analyzeCallCount, 2);
+    },
     '여러 영상은 고른 순서대로 하나씩만 분석하고 나머지는 대기': () async {
       resetFixture();
       readNotifier().enqueue(<String>[

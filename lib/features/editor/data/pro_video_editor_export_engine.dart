@@ -1,16 +1,25 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/data/hlg_sdr_source_converter.dart';
 
 /// pro_video_editor로 영상 합성: 겹침 그림 PNG를 구간마다 ImageLayer로 올려 mp4 저장
+/// Android 의 HLG 원본은 SDR 사본을 먼저 만들어 합성 (편집 화면과 같은 밝기, #531)
 /// 영상 끝을 넘는 궤적은 마지막 프레임 근처를 아주 느리게 늘린 구간을 끝에 붙여 멈춘 화면처럼 보이게 함 (소리 없음, #84)
 /// 좌우 반전은 영상에만 적용되고 겹침 그림에는 적용되지 않아(Android 처리 순서) 그림을 미리 뒤집어 받음
 class ProVideoEditorExportEngine implements VideoExportEngine {
   // 멈춘 화면으로 늘릴 원본 끝부분 길이 (프레임 하나쯤)
   static const Duration freezeSourceSpan = Duration(milliseconds: 40);
+
+  // HLG 사본 파일 이름 뒤 글 (결과 파일 옆, 합성 뒤 삭제)
+  static const String _sdrSourceSuffix = '.source-sdr.mp4';
+
+  final HlgSdrSourceConverter _colorConverter = HlgSdrSourceConverter();
 
   String? _runningTaskId;
 
@@ -39,35 +48,23 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required Duration? trimEnd,
     required ValueChanged<double> onProgress,
   }) async {
-    final EditorVideo sourceVideo = EditorVideo.file(sourceVideoPath);
+    final String sdrSourcePath = '$outputVideoPath$_sdrSourceSuffix';
+    final EditorVideo sourceVideo = EditorVideo.file(
+      await _prepareSource(sourceVideoPath, sdrSourcePath),
+    );
     final double resolutionScale = await _readResolutionScale(
       sourceVideo,
       targetShortSidePixels,
     );
     final VideoRenderData renderData = VideoRenderData(
-      videoSegments: <VideoSegment>[
-        VideoSegment(
-          video: sourceVideo,
-          // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 구간 시작이 0인 출력 시간)
-          startTime: trimStart != null && trimStart > Duration.zero
-              ? trimStart
-              : null,
-          endTime: trimEnd,
-          playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
-        ),
-        if (lastFrameHoldDuration > Duration.zero &&
-            sourceDuration > freezeSourceSpan)
-          VideoSegment(
-            video: sourceVideo,
-            startTime: sourceDuration - freezeSourceSpan,
-            endTime: sourceDuration,
-            // 원본 끝부분을 유지 시간에 걸쳐 늘려 멈춘 화면처럼
-            playbackSpeed:
-                freezeSourceSpan.inMicroseconds /
-                lastFrameHoldDuration.inMicroseconds,
-            volume: 0,
-          ),
-      ],
+      videoSegments: _buildVideoSegments(
+        sourceVideo: sourceVideo,
+        playbackSpeedFactor: playbackSpeedFactor,
+        lastFrameHoldDuration: lastFrameHoldDuration,
+        sourceDuration: sourceDuration,
+        trimStart: trimStart,
+        trimEnd: trimEnd,
+      ),
       imageLayers: <ImageLayer>[
         for (final OverlayFrameFile frame in overlayFrames)
           ImageLayer(
@@ -102,7 +99,57 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     } finally {
       _runningTaskId = null;
       await progressSubscription.cancel();
+      // (성공·실패 공통) HLG 사본 삭제
+      final File sdrSource = File(sdrSourcePath);
+      if (sdrSource.existsSync()) sdrSource.deleteSync();
     }
+  }
+
+  /// 합성에 쓸 영상 경로 (HLG 는 SDR 사본, 변환 중 취소면 취소 예외)
+  Future<String> _prepareSource(String sourcePath, String sdrPath) async {
+    try {
+      return await _colorConverter.prepare(
+        sourcePath: sourcePath,
+        outputPath: sdrPath,
+      );
+    } on PlatformException {
+      throw const VideoExportCancelledException();
+    }
+  }
+
+  /// 본 구간 + 멈춘 화면 구간 (유지 시간이 있을 때만)
+  List<VideoSegment> _buildVideoSegments({
+    required EditorVideo sourceVideo,
+    required double playbackSpeedFactor,
+    required Duration lastFrameHoldDuration,
+    required Duration sourceDuration,
+    required Duration? trimStart,
+    required Duration? trimEnd,
+  }) {
+    return <VideoSegment>[
+      VideoSegment(
+        video: sourceVideo,
+        // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 구간 시작이 0인 출력 시간)
+        startTime: trimStart != null && trimStart > Duration.zero
+            ? trimStart
+            : null,
+        endTime: trimEnd,
+        playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
+      ),
+      if (lastFrameHoldDuration > Duration.zero &&
+          sourceDuration > freezeSourceSpan)
+        VideoSegment(
+          video: sourceVideo,
+          startTime: sourceDuration - freezeSourceSpan,
+          endTime: sourceDuration,
+          // 원본 끝부분을 유지 시간만큼 늘림 (Android 는 첫 프레임 반복, 소리 길이는 배속으로)
+          playbackSpeed:
+              freezeSourceSpan.inMicroseconds /
+              lastFrameHoldDuration.inMicroseconds,
+          volume: 0,
+          holdsFirstFrame: true,
+        ),
+    ];
   }
 
   /// 목표 짧은 변 > 축소 배율 (원본이 목표 이하이거나 원본 크기를 읽지 못하면 1)
@@ -122,6 +169,7 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
 
   @override
   Future<void> cancel() async {
+    await _colorConverter.cancel();
     final String? taskId = _runningTaskId;
     if (taskId != null) await ProVideoEditor.instance.cancel(taskId);
   }

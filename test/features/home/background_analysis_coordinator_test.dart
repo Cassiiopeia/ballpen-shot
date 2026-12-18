@@ -191,7 +191,7 @@ void main() {
         },
       );
       expect(batch.videoPaths, <String>['/cache/a.mp4']);
-      expect(batch.problemMessage, '일부 영상은 가져오지 못했어요');
+      expect(batch.problemMessage, '일부 영상은 가져오지 못했어요. 다시 공유해 주세요');
       expect(
         const SharedVideoBatch(rejectedCount: 1).problemMessage,
         '영상만 가져올 수 있어요',

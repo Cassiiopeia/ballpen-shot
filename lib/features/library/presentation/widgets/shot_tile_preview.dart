@@ -105,6 +105,7 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
   /// 타구마다 궤적 전체를 그림 (곡선은 타구가 한 번 계산해 보관)
   Widget _buildTrajectories() {
     final List<BallFlight> flights = widget.shot.content.flights;
+    final Duration? thumbnailFrameTime = widget.shot.thumbnailFrameTime;
     return SizedBox.expand(
       key: ObjectKey(flights),
       child: Stack(
@@ -115,7 +116,12 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
               painter: TrajectoryPainter.thumbnail(
                 curve: flight.curve,
                 cameraMotion: flight.cameraMotion,
-                isLandingEnd: flight.isLandingEnd,
+                thumbnailFrameTime: thumbnailFrameTime,
+                // 사진이 첫 장면인데 카메라가 따라 움직였으면 착지 링이 엉뚱한 곳이라 생략 (끝 프레임 사진으로 바뀌기 전)
+                isLandingEnd:
+                    flight.isLandingEnd &&
+                    (thumbnailFrameTime != null ||
+                        flight.isLandingSameInThumbnail),
                 style: widget.shot.content.style,
               ),
             ),

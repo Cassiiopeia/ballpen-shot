@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -15,11 +18,14 @@ class ShotDeletionToastLayer extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     this.isAnalysisBarVisible = false,
+    this.onNoticeActionPressed,
   });
 
   final Widget child;
   // 주 버튼 위 분석 줄이 보이는지 (보이면 알림을 그 위로)
   final bool isAnalysisBarVisible;
+  // 보관함 알림의 "영상 저장" 버튼: 그 알림의 샷
+  final void Function(Shot shot)? onNoticeActionPressed;
 
   static String formatDeletedMessage(int shotCount) => '샷 $shotCount개를 삭제했어요';
 
@@ -67,6 +73,15 @@ class _ShotDeletionToastLayerState
     );
   }
 
+  void _onSaveVideoPressed(LibraryNotice notice) {
+    ref.read(libraryNoticeProvider.notifier).dismiss();
+    final Shot? shot = ref
+        .read(shotLibraryProvider)
+        .value
+        ?.findShot(notice.highlightedShotId);
+    if (shot != null) widget.onNoticeActionPressed?.call(shot);
+  }
+
   /// 알림 아래 끝: 주 버튼 위, 분석 줄이 보이면 그 위 (쌓기 간격 같음)
   double _calculateToastBottom() {
     return BsSpacing.screenEdge +
@@ -100,6 +115,10 @@ class _ShotDeletionToastLayerState
         (null, final LibraryNotice notice) => BsNoticeToast(
           key: ValueKey<String>('notice-${notice.id}'),
           message: notice.message,
+          actionLabel: BsLabels.saveVideo,
+          onUndoPressed: notice.hasSaveVideoAction
+              ? () => _onSaveVideoPressed(notice)
+              : null,
         ),
         (null, null) => const SizedBox.shrink(),
       },

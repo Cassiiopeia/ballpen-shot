@@ -65,6 +65,9 @@ flutter {
 }
 
 dependencies {
+    // HLG 변환 (#531), pro_video_editor 와 같은 버전
+    implementation("androidx.media3:media3-common:1.10.1")
+    implementation("androidx.media3:media3-transformer:1.10.1")
     // 네이티브 순수 로직의 JVM 단위 테스트 (앱 산출물에는 안 들어감)
     testImplementation("junit:junit:4.13.2")
 }

@@ -65,9 +65,12 @@ abstract final class TrajectoryVisibleRange {
         curve.endTime + TrajectoryFadeOut.holdDuration;
     if (time <= eraseStartTime) return 0;
     final int flightMicroseconds = _flightMicroseconds(curve);
-    final int eraseMicroseconds = math.min(
-      flightMicroseconds,
-      TrajectoryFadeOut.fadeDuration.inMicroseconds,
+    final int eraseMicroseconds = math.max(
+      1,
+      TrajectoryFadeOut.eraseDuration(
+        startTime: curve.startTime,
+        endTime: curve.endTime,
+      ).inMicroseconds,
     );
     final double eraseRatio =
         (time - eraseStartTime).inMicroseconds / eraseMicroseconds;

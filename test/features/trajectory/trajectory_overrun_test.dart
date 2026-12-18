@@ -40,6 +40,7 @@ void main() {
           TrajectoryOverrun.measure(
             flights: <BallFlight>[_flightEndingAt(const Duration(seconds: 4))],
             videoDuration: _videoDuration,
+            isFadeOutEnabled: false,
           ).isActive,
           isFalse,
         );
@@ -48,11 +49,13 @@ void main() {
             _flightEndingAt(const Duration(milliseconds: 4500)),
           ],
           videoDuration: _videoDuration,
+          isFadeOutEnabled: false,
         );
         expect(short.holdDuration, const Duration(milliseconds: 500));
         final TrajectoryOverrun long = TrajectoryOverrun.measure(
           flights: <BallFlight>[_flightEndingAt(const Duration(seconds: 8))],
           videoDuration: _videoDuration,
+          isFadeOutEnabled: false,
         );
         expect(long.holdDuration, TrajectoryOverrun.maximumHoldDuration);
         expect(long.remainingDuration, const Duration(seconds: 4));
@@ -61,6 +64,7 @@ void main() {
         final TrajectoryOverrun overrun = TrajectoryOverrun.measure(
           flights: <BallFlight>[_flightEndingAt(const Duration(seconds: 8))],
           videoDuration: _videoDuration,
+          isFadeOutEnabled: false,
         );
         expect(
           overrun.toDrawTime(const Duration(seconds: 2)),
@@ -76,6 +80,29 @@ void main() {
           overrun.toDrawTime(_videoDuration + const Duration(seconds: 5)),
           const Duration(seconds: 8),
         );
+      },
+      '페이드 아웃: 지우기 끝까지 멈춤 연장, 착지 뒤는 실시간': () {
+        // 착지 8초(유지 1.2초 압축) 뒤 유지 1초 + 지우기 0.8초
+        final TrajectoryOverrun long = TrajectoryOverrun.measure(
+          flights: <BallFlight>[_flightEndingAt(const Duration(seconds: 8))],
+          videoDuration: _videoDuration,
+          isFadeOutEnabled: true,
+        );
+        expect(long.holdDuration, const Duration(seconds: 3));
+        expect(
+          long.toDrawTime(_videoDuration + const Duration(seconds: 2)),
+          const Duration(milliseconds: 8800),
+        );
+        // 영상 안 착지(3.5초): 지우기 끝 5초까지
+        final TrajectoryOverrun inside = TrajectoryOverrun.measure(
+          flights: <BallFlight>[
+            _flightEndingAt(const Duration(milliseconds: 3500)),
+          ],
+          videoDuration: _videoDuration,
+          isFadeOutEnabled: true,
+        );
+        expect(inside.holdDuration, const Duration(seconds: 1));
+        expect(inside.landingHoldDuration, Duration.zero);
       },
       '재생으로 영상 끝에 닿으면 남은 궤적을 진행, 탐색으로 닿으면 한 번에 착지': () async {
         final ValueNotifier<Duration> position = ValueNotifier<Duration>(
@@ -93,6 +120,7 @@ void main() {
                   _flightEndingAt(const Duration(seconds: 8)),
                 ],
                 videoDuration: _videoDuration,
+                isFadeOutEnabled: false,
               ),
             );
         addTearDown(clock.dispose);

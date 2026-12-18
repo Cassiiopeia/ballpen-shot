@@ -12,6 +12,7 @@ class Shot {
     required this.id,
     required this.videoRelativePath,
     this.thumbnailRelativePath,
+    this.thumbnailFrameTime,
     this.videoAspectRatio = defaultVideoAspectRatio,
     this.videoInfo,
     required this.content,
@@ -29,6 +30,8 @@ class Shot {
   static const String _idKey = 'id';
   static const String _videoPathKey = 'videoPath';
   static const String _thumbnailPathKey = 'thumbnailPath';
+  static const String _thumbnailFrameMillisecondsKey =
+      'thumbnailFrameMilliseconds';
   static const String _videoAspectRatioKey = 'videoAspectRatio';
   static const String _videoInfoKey = 'videoInfo';
   static const String _isFavoriteKey = 'isFavorite';
@@ -42,8 +45,11 @@ class Shot {
   /// 저장 폴더 기준 상대 경로: shots/{id}.{확장자}
   final String videoRelativePath;
 
-  /// 저장 폴더 기준 상대 경로: shots/{id}.jpg (추출 실패 시 null)
+  /// 저장 폴더 기준 상대 경로: shots/{id}.jpg, 다른 장면이면 shots/{id}_f{밀리초}.jpg (추출 실패 시 null)
   final String? thumbnailRelativePath;
+
+  /// 미리보기 사진의 영상 시각 (null: 기본 장면, 카메라가 따라간 샷은 끝 프레임, 지워도 영상에서 다시 만드는 파생 값)
+  final Duration? thumbnailFrameTime;
 
   /// 영상 가로 / 세로
   final double videoAspectRatio;
@@ -147,6 +153,25 @@ class Shot {
     ),
   );
 
+  /// 미리보기 교체: 새 사진 위치와 그 사진의 영상 시각 (null: 기본 장면)
+  Shot withThumbnail({
+    required String relativePath,
+    required Duration? frameTime,
+  }) => Shot(
+    id: id,
+    videoRelativePath: videoRelativePath,
+    thumbnailRelativePath: relativePath,
+    thumbnailFrameTime: frameTime,
+    videoAspectRatio: videoAspectRatio,
+    videoInfo: videoInfo,
+    content: content,
+    isFavorite: isFavorite,
+    analysis: analysis,
+    hasUserEditedFlights: hasUserEditedFlights,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+  );
+
   Shot copyWith({
     String? thumbnailRelativePath,
     ShotVideoInfo? videoInfo,
@@ -161,6 +186,7 @@ class Shot {
       videoRelativePath: videoRelativePath,
       thumbnailRelativePath:
           thumbnailRelativePath ?? this.thumbnailRelativePath,
+      thumbnailFrameTime: thumbnailFrameTime,
       videoAspectRatio: videoAspectRatio,
       videoInfo: videoInfo ?? this.videoInfo,
       content: content ?? this.content,
@@ -176,6 +202,8 @@ class Shot {
     _idKey: id,
     _videoPathKey: videoRelativePath,
     _thumbnailPathKey: thumbnailRelativePath,
+    if (thumbnailFrameTime != null)
+      _thumbnailFrameMillisecondsKey: thumbnailFrameTime!.inMilliseconds,
     _videoAspectRatioKey: videoAspectRatio,
     _videoInfoKey: videoInfo?.toJson(),
     ...content.toJson(),
@@ -194,6 +222,7 @@ class Shot {
     if (idValue is! String || idValue.isEmpty) return null;
     if (videoPathValue is! String || videoPathValue.isEmpty) return null;
     final Object? thumbnailPathValue = json[_thumbnailPathKey];
+    final Object? thumbnailFrameValue = json[_thumbnailFrameMillisecondsKey];
     final Object? videoAspectRatioValue = json[_videoAspectRatioKey];
     final DateTime createdAt =
         _readDateTime(json[_createdAtKey]) ??
@@ -208,6 +237,9 @@ class Shot {
       thumbnailRelativePath:
           thumbnailPathValue is String && thumbnailPathValue.isNotEmpty
           ? thumbnailPathValue
+          : null,
+      thumbnailFrameTime: thumbnailFrameValue is int && thumbnailFrameValue > 0
+          ? Duration(milliseconds: thumbnailFrameValue)
           : null,
       videoAspectRatio:
           videoAspectRatioValue is num &&

@@ -182,6 +182,13 @@ class Metadata(private val context: Context) {
                     metadata["frameRate"] = frameRate
                 }
             }
+            // ballpen-shot (#532): 촬영 프레임률 태그는 일반 영상에 없음 > 트랙 프레임률
+            if ("frameRate" !in metadata) {
+                val frameRate = extractTrackFrameRate(tempFile.absolutePath)
+                    ?: countedFrameRate(retriever)
+                android.util.Log.i("ProVideoEditor", "frame rate fallback : $frameRate")
+                frameRate?.let { metadata["frameRate"] = it }
+            }
 
             // Camera make and model are not directly available in MediaMetadataRetriever
             // They would need to be extracted from EXIF data, which is typically for images.
@@ -265,6 +272,38 @@ class Metadata(private val context: Context) {
         }
 
         return Pair(null, null)
+    }
+
+    /** ballpen-shot (#532): 프레임 수 / 길이 (Android 9 이상, 읽지 못하면 null) */
+    private fun countedFrameRate(retriever: MediaMetadataRetriever): Double? {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) return null
+        val frameCount = retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toDoubleOrNull()
+        val durationMs = retriever
+            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toDoubleOrNull()
+        if (frameCount == null || durationMs == null || durationMs <= 0) return null
+        return (frameCount * 1000 / durationMs).takeIf { it > 0 }
+    }
+
+    /** ballpen-shot (#532): 영상 트랙의 초당 프레임 수 (읽지 못하면 null) */
+    private fun extractTrackFrameRate(filePath: String): Double? {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(filePath)
+            (0 until extractor.trackCount)
+                .map(extractor::getTrackFormat)
+                .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                ?.takeIf { it.containsKey(MediaFormat.KEY_FRAME_RATE) }
+                ?.let { format ->
+                    runCatching { format.getInteger(MediaFormat.KEY_FRAME_RATE).toDouble() }
+                        .getOrElse { format.getFloat(MediaFormat.KEY_FRAME_RATE).toDouble() }
+                }
+                ?.takeIf { it > 0 }
+        } catch (error: Exception) {
+            null
+        } finally {
+            extractor.release()
+        }
     }
 
     /**

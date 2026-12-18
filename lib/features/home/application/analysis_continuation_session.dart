@@ -79,6 +79,7 @@ class AnalysisContinuationSession {
         _syncScreenAwake();
       case AppLifecycleState.paused:
         _isAppInForeground = false;
+        _queue.noteAppLeftForeground();
         if (_progress.hasActiveJob && !_mode.isRunning) _pauseQueue();
         _syncScreenAwake();
       case AppLifecycleState.inactive:
@@ -195,30 +196,49 @@ class AnalysisContinuationSession {
       await _platform.stop();
     }
     if (_isAppInForeground || !progress.hasEndedJob) return;
-    final AppPermissionStatus notificationStatus = await _ref
-        .read(notificationAccessProvider)
-        .readStatus();
-    if (!notificationStatus.isGranted) return;
     AppLogger.info(
       _logTag,
-      'completion notified : finished=${progress.finishedCount}'
+      'batch ended outside app : finished=${progress.finishedCount}'
       ' failed=${progress.failedCount}',
     );
-    await _platform.showCompletion(
+    await _notifyIfPermitted(
       title: AnalysisContinuationTexts.toCompletionTitle(progress),
       detail: AnalysisContinuationTexts.toCompletionDetail(progress),
     );
   }
 
+  /// 알림 권한이 있을 때만 로컬 알림 한 건
+  Future<void> _notifyIfPermitted({
+    required String title,
+    String? detail,
+  }) async {
+    final AppPermissionStatus notificationStatus = await _ref
+        .read(notificationAccessProvider)
+        .readStatus();
+    if (!notificationStatus.isGranted) return;
+    await _platform.showNotification(title: title, detail: detail);
+  }
+
   /// 네이티브 사건: 취소 버튼은 진행 중 분석 모두 취소, 이어 가기 끝남은 앱이 뒤에 있으면 멈춤
+  /// 허락된 시간이 끝난 멈춤(iOS 16~25)은 알림으로 알림 (시스템 진행 화면이 없음)
   void _onPlatformEvent(AnalysisContinuationNativeEvent event) {
     switch (event.type) {
       case AnalysisContinuationEvent.cancelRequested:
         _ref.read(backgroundAnalysisCoordinatorProvider).cancelAllAnalyses();
       case AnalysisContinuationEvent.continuationEnded:
+        final bool isTimeLimited = _mode == AnalysisContinuationMode.limited;
         _mode = AnalysisContinuationMode.unavailable;
         _notifyModeChanged(_mode, event.reason ?? _systemEndedReason);
-        if (!_isAppInForeground && _progress.hasActiveJob) _pauseQueue();
+        if (_isAppInForeground || !_progress.hasActiveJob) return;
+        final AnalysisContinuationProgress pausedProgress = _progress;
+        _pauseQueue();
+        if (!isTimeLimited) return;
+        unawaited(
+          _notifyIfPermitted(
+            title: AnalysisContinuationTexts.toPausedTitle(pausedProgress),
+            detail: AnalysisContinuationTexts.resumeOnOpenDetail,
+          ),
+        );
     }
   }
 

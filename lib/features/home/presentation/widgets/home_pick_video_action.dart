@@ -14,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 
 /// 영상 고르기 주 버튼 자리: 열기 실패 한 줄 또는 가져오기 안내(공간 부족·끊김) + 버튼 (여는 중에는 진행 표시, 가져오는 중에는 비활성)
 class HomePickVideoAction extends ConsumerWidget {
@@ -37,7 +37,7 @@ class HomePickVideoAction extends ConsumerWidget {
   final bool isFloating;
 
   static const String _openingMessage = '영상 여는 중';
-  static const String _openFailedMessage = '영상을 열지 못했어요';
+  static const String _openFailedMessage = '영상을 열지 못했어요. 다른 영상을 골라 주세요';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -96,7 +96,7 @@ class HomePickVideoAction extends ConsumerWidget {
         Text(
           hasOpenFailed
               ? _openFailedMessage
-              : '영상 $skippedVideoCount개를 가져오지 못했어요',
+              : '영상 $skippedVideoCount개를 가져오지 못했어요. 다시 골라 주세요',
           textAlign: TextAlign.center,
           style: BsTypography.label.copyWith(color: BsColors.danger),
         );
@@ -131,7 +131,7 @@ class HomePickVideoAction extends ConsumerWidget {
                 key: ValueKey<String>('openingVideo'),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  BsProgressSpinner(),
+                  TrajectoryLoading(isCompact: true),
                   SizedBox(width: BsSpacing.sm),
                   Text(_openingMessage, style: BsTypography.label),
                 ],

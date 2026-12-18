@@ -6,6 +6,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
@@ -28,6 +29,7 @@ ShotRepository createDefaultShotRepository(Ref ref) {
   return FileShotRepository(
     resolveDocumentsDirectory: getApplicationDocumentsDirectory,
     thumbnailExtractor: const NativeShotThumbnailExtractor(),
+    videoColorConverter: const NativeShotVideoColorConverter(),
     videoInfoReader: ref.watch(shotVideoInfoReaderProvider),
   );
 }
@@ -53,8 +55,8 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return _toState(repository, await repository.loadIndex());
   }
 
-  /// 완료: shotId가 있으면 그 샷 갱신, 없으면 새 샷 (실패 시 예외 전달)
-  Future<void> saveShot({
+  /// 완료: shotId가 있으면 그 샷 갱신, 없으면 새 샷 > 저장한 샷 id (실패 시 예외 전달)
+  Future<String> saveShot({
     required String? shotId,
     required String? sourceVideoPath,
     required double videoAspectRatio,
@@ -68,18 +70,18 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
               latestShot.withUserEdit(content, now),
         ),
       );
-      return;
+      return shotId;
     }
     if (sourceVideoPath == null) {
       throw StateError('new shot needs a source video path');
     }
-    _applyIndex(
-      await _repository.createShot(
-        sourceVideoPath: sourceVideoPath,
-        videoAspectRatio: videoAspectRatio,
-        content: content,
-      ),
+    final ShotLibraryIndex createdIndex = await _repository.createShot(
+      sourceVideoPath: sourceVideoPath,
+      videoAspectRatio: videoAspectRatio,
+      content: content,
     );
+    _applyIndex(createdIndex);
+    return createdIndex.shots.last.id;
   }
 
   /// 분석할 새 샷 만들기(분석 기록 pending) > 만든 샷 (실패 시 사유를 기록하고 null)

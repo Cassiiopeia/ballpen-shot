@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_analysis_detail_panel.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_activity_ring.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -20,11 +20,8 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 편집 화면 분석 표시: 아래 판 안 한 줄(도는 고리 + "분석 42% · 닫아도 계속돼요"), 누르면 펼쳐 단계·시간·취소
-/// 닫기 동작 문구: 화면 밖 분석 연결이 있으면 계속, 없으면(편집 화면 안 분석) 멈춤
-/// 초안 타구가 나온 뒤에는 찾은 타구 수와 진행 (#314)
-/// 분석 중·대기·실패일 때만 보임 (실패는 펼친 채), 접힌 채 분석 중이면 아래에 진행 막대, 옵션 시트가 닫혀 있어도 보임
-/// 고른 타격 순간 분석은 타구 줄이 진행을 보여 줘 숨김 (#313)
+/// 분석 상태를 누르면 단계·시간·취소를 펼치고 실패 시 바로 표시
+/// 선택한 타격 순간은 타구 줄에만 표시해 중복 안내 방지
 class EditorAnalysisIndicator extends ConsumerStatefulWidget {
   const EditorAnalysisIndicator({super.key});
 
@@ -220,7 +217,7 @@ class _EditorAnalysisIndicatorState
     );
   }
 
-  /// 상태 표시: 분석 중 = 진행률 고리(돎), 멈춤 = 일시정지, 대기 = 시계, 실패 = 경고
+  /// 상태 표시: 분석 중 = 진행 궤적, 멈춤 = 일시정지, 대기 = 시계, 실패 = 경고
   Widget _buildStatusMark(AutoTrackState state, {required bool isPaused}) {
     if (isPaused) {
       return const Icon(
@@ -243,7 +240,7 @@ class _EditorAnalysisIndicatorState
         color: BsColors.textSecondary,
       );
     }
-    return BsActivityRing(progress: state.progress.fraction);
+    return AnalysisTrajectoryMark(fraction: state.progress.fraction);
   }
 
   /// 실패는 그대로, 초안 타구가 있으면 찾은 수, 그 외 대기·분석 중은 닫기 동작을 붙임
