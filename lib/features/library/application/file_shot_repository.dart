@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/library/domain/shot_thumbnail_frame.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
@@ -42,6 +43,8 @@ class FileShotRepository implements ShotRepository {
   static const String fallbackVideoFileExtension = 'mp4';
   // 복사 중인 영상 임시 이름 끝 (shots/{id}.mp4.part): 끝나면 이름 변경, 앱이 꺼지면 다음 실행에 삭제
   static const String partialFileSuffix = '.part';
+  // 변환 전 HDR 원본 보존 이름: shots/{id}.mp4.hdr_original
+  static const String hdrOriginalSuffix = '.hdr_original';
   static const int _maximumVideoFileExtensionLength = 5;
   static const String _shotIdPrefix = 'shot';
   // id 끝 난수 범위 (16진수 4자리)
@@ -143,6 +146,42 @@ class FileShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> convertStoredVideoToSdrIfHdr(String shotId) {
+    return _runInOrder(() async {
+      final ShotVideoColorConverter? colorConverter = _videoColorConverter;
+      final Shot? shot = _index.findShot(shotId);
+      if (colorConverter == null || shot == null) return _index;
+      final String videoPath = _toAbsolutePath(shot.videoRelativePath);
+      final String partialPath = '$videoPath$partialFileSuffix';
+      // HDR 가 아니거나 변환 실패면 그대로 (변환기는 오류를 던지지 않음)
+      final bool isConverted = await colorConverter.convertToSdr(
+        sourcePath: videoPath,
+        outputPath: partialPath,
+      );
+      if (!isConverted || !await File(partialPath).exists()) {
+        await _deleteQuietly(partialPath);
+        return _index;
+      }
+      // 원본 보존 후 같은 이름으로 SDR 사본 교체 (원본 이름 변경이 실패하면 사본만 버림)
+      try {
+        await File(videoPath).rename('$videoPath$hdrOriginalSuffix');
+        await File(partialPath).rename(videoPath);
+      } on FileSystemException catch (error) {
+        AppLogger.warning(
+          'shot library video color',
+          'swap failed : keep original',
+          error: error.message,
+        );
+        await _deleteQuietly(partialPath);
+        return _index;
+      }
+      return _replaceIndex(
+        _index.withShotReplaced(await _rewriteThumbnailFromVideo(shot)),
+      );
+    });
+  }
+
+  @override
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) {
     return _runInOrder(() async {
       final List<Shot> deletedShots = <Shot>[
@@ -239,6 +278,36 @@ class FileShotRepository implements ShotRepository {
     toAbsolutePath: _toAbsolutePath,
   );
 
+  /// 영상이 바뀐 샷의 사진을 새 이름으로 다시 뽑아 교체 (그림 캐시가 옛 사진을 쓰지 않게 이름에 시각 포함, 실패면 받은 샷 그대로)
+  Future<Shot> _rewriteThumbnailFromVideo(Shot shot) async {
+    final Duration? desiredFrameTime = ShotThumbnailFrame.desiredTimeOf(
+      shot.content,
+    );
+    final String nextRelativePath =
+        '$shotsDirectoryName/${shot.id}_c${_readNow().millisecondsSinceEpoch}.$thumbnailFileExtension';
+    final bool hasThumbnail = await _thumbnailWriter.write(
+      videoPath: _toAbsolutePath(shot.videoRelativePath),
+      thumbnailPath: _toAbsolutePath(nextRelativePath),
+      frameTime: desiredFrameTime ?? ShotThumbnailFrame.defaultTime,
+    );
+    if (!hasThumbnail) return shot;
+    final String? oldRelativePath = shot.thumbnailRelativePath;
+    if (oldRelativePath != null) {
+      await _deleteQuietly(_toAbsolutePath(oldRelativePath));
+    }
+    return shot.withThumbnail(
+      relativePath: nextRelativePath,
+      frameTime: desiredFrameTime,
+    );
+  }
+
+  Future<void> _deleteQuietly(String path) async {
+    try {
+      final File file = File(path);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException catch (_) {}
+  }
+
   /// 색인 파일 교체 성공 후에만 메모리 색인 갱신
   Future<ShotLibraryIndex> _replaceIndex(ShotLibraryIndex nextIndex) async {
     await _indexFile!.write(nextIndex);
@@ -270,6 +339,7 @@ class FileShotRepository implements ShotRepository {
   Future<void> _deleteShotFiles(Shot shot) async {
     final List<String> relativePaths = <String>[
       shot.videoRelativePath,
+      '${shot.videoRelativePath}$hdrOriginalSuffix',
       ?shot.thumbnailRelativePath,
       _analysisJudgementRelativePath(shot.id),
     ];

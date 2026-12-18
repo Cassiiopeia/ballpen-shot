@@ -279,7 +279,7 @@ void main() {
         expect(reloaded.thumbnailFrameTime, const Duration(seconds: 1));
         expect(thumbnailExtractor.requestedFrameTimes, isEmpty);
       },
-      'HDR 영상은 SDR 사본을 저장하고, HDR 가 아니면 원본을 그대로 복사 (#603)': () async {
+      'HDR 영상은 SDR 사본을 저장하고, HDR 가 아니면 원본을 그대로 복사, 예전 HDR 샷은 열 때 교체하며 원본 보존 (#603)': () async {
         await resetFixture();
         for (final bool isHdr in <bool>[true, false]) {
           final Shot shot = (await FileShotRepository(
@@ -297,6 +297,25 @@ void main() {
             isHdr ? <int>[5, 5] : <int>[9, 8, 7, 6],
           );
         }
+        // 예전에 HDR 원본으로 저장된 샷: 열 때 SDR 로 교체하고 원본은 .hdr_original 로 보존
+        final FileShotRepository lazyRepository = FileShotRepository(
+          resolveDocumentsDirectory: () async => documentsDirectory,
+          thumbnailExtractor: thumbnailExtractor,
+          videoColorConverter: _FakeVideoColorConverter(isHdr: true),
+          readNow: () => now = now.add(const Duration(seconds: 1)),
+        );
+        final Shot oldShot = (await lazyRepository.loadIndex()).shots.last;
+        await lazyRepository.convertStoredVideoToSdrIfHdr(oldShot.id);
+        expect(
+          await resolveFile(oldShot.videoRelativePath).readAsBytes(),
+          <int>[5, 5],
+        );
+        expect(
+          await resolveFile(
+            '${oldShot.videoRelativePath}.hdr_original',
+          ).readAsBytes(),
+          <int>[9, 8, 7, 6],
+        );
         // 변환 중 임시 파일(.part) 남지 않음
         final List<FileSystemEntity> leftovers = Directory(
           '${documentsDirectory.path}/shots',
