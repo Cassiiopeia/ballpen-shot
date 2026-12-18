@@ -67,6 +67,7 @@ metadata:
       projects_sync: false   # GitHub Projects 상태 동기화 워크플로우 포함 여부
       close_on_release: true   # 릴리스 머지 때 완료 라벨 이슈를 닫는다 (false/미기재면 닫지 않음)
       language: ko   # 이슈/PR 템플릿 언어 (en | ko)
+      store_locales: ["ko-KR", "en-US", "ja-JP"]   # 스토어 언어 (첫 항목 기본) — 새 기능 노트·등록정보·스크린샷 언어, iOS 는 ko·en-US·ja 로 변환
       issue_comment_language: auto   # issue helper comment follows the language of the issue (repo | auto | en | ko)
       label_style: en   # 상태 라벨 표기 (en: status: todo / ko: 작업전)
       code_review:
