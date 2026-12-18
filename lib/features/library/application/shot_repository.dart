@@ -31,6 +31,9 @@ abstract class ShotRepository {
     required bool isFavorite,
   });
 
+  /// 예전에 가져온 HDR 영상 샷을 SDR 사본으로 교체 (원본은 .hdr_original 로 보존, 미리보기 다시 만듦, 이미 SDR 이거나 실패면 그대로)
+  Future<ShotLibraryIndex> convertStoredVideoToSdrIfHdr(String shotId);
+
   /// 색인에서 제거 > 영상 사본·미리보기·분석 판단값 파일 삭제
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds);
 

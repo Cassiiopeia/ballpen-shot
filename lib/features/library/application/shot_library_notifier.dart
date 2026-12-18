@@ -145,6 +145,21 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return videoInfo;
   }
 
+  /// 샷 열기 직전: 예전 HDR 영상이면 SDR 사본으로 교체 (원본 보존, 실패해도 열기는 계속)
+  Future<void> convertStoredVideoToSdrIfHdr(String shotId) async {
+    try {
+      final ShotLibraryIndex nextIndex = await _repository
+          .convertStoredVideoToSdrIfHdr(shotId);
+      state = AsyncData<ShotLibraryState>(_toState(_repository, nextIndex));
+    } catch (error) {
+      AppLogger.warning(
+        'shot library video color',
+        'lazy convert failed : keep original reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+    }
+  }
+
   Future<void> toggleFavorite(String shotId) async {
     final bool isFavorite = state.value?.findShot(shotId)?.isFavorite ?? false;
     await _applyChange(
