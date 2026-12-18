@@ -408,6 +408,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Scaffold(
           body: ShotDeletionToastLayer(
             isAnalysisBarVisible: isAnalysisBarVisible,
+            onNoticeActionPressed: _onExportShotPressed,
             child: _buildBody(homeBody),
           ),
         ),
