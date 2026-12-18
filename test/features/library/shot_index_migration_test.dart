@@ -28,6 +28,21 @@ void main() {
   );
 
   testRows('색인 승계 표: 버전 1·2 > 3, 상위 버전, 깨진 항목', <String, void Function()>{
+    '새 영상의 착지 후 페이드만 저장하고 이전 기본값은 꺼짐': () {
+      final original = trajectoryPresets.first.style;
+      expect(original.isFadeOutEnabled, isFalse);
+      final saved = const ShotLibraryIndex().withDefaultStyle(
+        original.copyWith(isFadeOutEnabled: true),
+      );
+      final restored = ShotLibraryIndex.fromJson(
+        _roundTripJson(saved.toJson()),
+      );
+      expect(restored.defaultStyle?.isFadeOutEnabled, isTrue);
+      expect(
+        restored.defaultStyle?.copyWith(isFadeOutEnabled: false),
+        original,
+      );
+    },
     '색인 버전은 3': () {
       expect(ShotLibraryIndex.currentSchemaVersion, 3);
       expect(

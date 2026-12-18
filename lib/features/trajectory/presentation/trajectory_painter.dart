@@ -30,28 +30,37 @@ class TrajectoryPainter extends CustomPainter {
     this.visibleUntil,
     this.isLandingEnd = true,
     this.sampleCameraDistances,
-  }) : _referenceWidthPixels = _videoReferenceWidthPixels,
+  }) : _previewProgress = null,
+       _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
 
-  /// 정적 미리보기: 고정 포물선, 꼬리나 잔상이 있는 스타일은 머리가 날아가는 시각에 고정
+  /// 코스 미리보기: 진행값이 없으면 꼬리와 잔상이 보이는 시각에 고정
   /// isVideoScale: 영상 위와 같은 선 굵기 (큰 미리보기)
-  TrajectoryPainter.preview({required this.style, bool isVideoScale = false})
-    : curve = _previewCurve,
-      readPosition = _readPreviewPosition,
-      readIsPlaying = null,
-      cameraMotion = null,
-      visibleUntil = null,
-      isLandingEnd = true,
-      sampleCameraDistances = null,
-      isFullPathVisible =
-          style.tail == TrajectoryTail.full &&
-          style.streakLevel == TrajectoryEffectLevel.off &&
-          style.headEffect == TrajectoryHeadEffect.none,
-      _referenceWidthPixels = isVideoScale
-          ? _videoReferenceWidthPixels
-          : _previewReferenceWidthPixels,
-      _strokeRenderer = TrajectoryStrokeRenderer(style);
+  TrajectoryPainter.preview({
+    required this.style,
+    bool isVideoScale = false,
+    Animation<double>? progress,
+  }) : _previewProgress = progress,
+       curve = _previewCurve,
+       readPosition = progress == null
+           ? _readPreviewPosition
+           : (() => _previewCurve.endTime * progress.value),
+       readIsPlaying = null,
+       cameraMotion = null,
+       visibleUntil = null,
+       isLandingEnd = true,
+       sampleCameraDistances = null,
+       isFullPathVisible =
+           progress == null &&
+           style.tail == TrajectoryTail.full &&
+           style.streakLevel == TrajectoryEffectLevel.off &&
+           style.headEffect == TrajectoryHeadEffect.none,
+       _referenceWidthPixels = isVideoScale
+           ? _videoReferenceWidthPixels
+           : _previewReferenceWidthPixels,
+       _strokeRenderer = TrajectoryStrokeRenderer(style),
+       super(repaint: progress);
 
   /// 보관함 칸 그림: 찍은 궤적 전체를 정적으로 한 번 그림 (카메라 움직임은 미리보기 장면인 0초 기준)
   TrajectoryPainter.thumbnail({
@@ -60,7 +69,8 @@ class TrajectoryPainter extends CustomPainter {
     this.cameraMotion,
     this.isLandingEnd = true,
     this.sampleCameraDistances,
-  }) : visibleUntil = null,
+  }) : _previewProgress = null,
+       visibleUntil = null,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
        isFullPathVisible = true,
@@ -93,6 +103,7 @@ class TrajectoryPainter extends CustomPainter {
           ),
       ]);
 
+  final Animation<double>? _previewProgress;
   final TrajectoryCurve curve;
   final TrajectoryStyle style;
 
@@ -300,6 +311,7 @@ class TrajectoryPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(TrajectoryPainter oldDelegate) =>
+      !identical(oldDelegate._previewProgress, _previewProgress) ||
       !identical(oldDelegate.curve, curve) ||
       oldDelegate.style != style ||
       oldDelegate.cameraMotion != cameraMotion ||
