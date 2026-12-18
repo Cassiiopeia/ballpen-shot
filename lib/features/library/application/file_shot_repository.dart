@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_judgemen
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_writer.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -23,10 +24,12 @@ class FileShotRepository implements ShotRepository {
     required Future<Directory> Function() resolveDocumentsDirectory,
     required ShotThumbnailExtractor thumbnailExtractor,
     ShotVideoInfoReader? videoInfoReader,
+    ShotVideoColorConverter? videoColorConverter,
     DateTime Function() readNow = DateTime.now,
   }) : _resolveDocumentsDirectory = resolveDocumentsDirectory,
        _thumbnailWriter = ShotThumbnailWriter(thumbnailExtractor),
        _videoInfoReader = videoInfoReader,
+       _videoColorConverter = videoColorConverter,
        _readNow = readNow;
 
   // 저장 폴더: {문서 폴더}/shots
@@ -48,6 +51,8 @@ class FileShotRepository implements ShotRepository {
   final ShotThumbnailWriter _thumbnailWriter;
   // null: 영상 정보를 읽지 않음 (정보 보기를 처음 열 때 채움)
   final ShotVideoInfoReader? _videoInfoReader;
+  // null: HDR 영상도 원본 그대로 복사
+  final ShotVideoColorConverter? _videoColorConverter;
   final DateTime Function() _readNow;
   final Random _random = Random();
 
@@ -77,7 +82,7 @@ class FileShotRepository implements ShotRepository {
       final String thumbnailRelativePath = _thumbnailRelativePath(shotId, null);
 
       // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
-      await _copyVideoAtomically(
+      await _storeVideoAtomically(
         sourceVideoPath,
         _toAbsolutePath(videoRelativePath),
       );
@@ -301,6 +306,29 @@ class FileShotRepository implements ShotRepository {
         }
       }
     } on FileSystemException catch (_) {}
+  }
+
+  /// HDR 영상은 SDR 사본으로, 그 외는 그대로 복사 (변환 실패도 원본 복사)
+  Future<void> _storeVideoAtomically(
+    String sourceVideoPath,
+    String destinationPath,
+  ) async {
+    final ShotVideoColorConverter? colorConverter = _videoColorConverter;
+    if (colorConverter != null) {
+      final String partialPath = '$destinationPath$partialFileSuffix';
+      final bool isConverted = await colorConverter.convertToSdr(
+        sourcePath: sourceVideoPath,
+        outputPath: partialPath,
+      );
+      if (isConverted && await File(partialPath).exists()) {
+        await File(partialPath).rename(destinationPath);
+        return;
+      }
+      try {
+        await File(partialPath).delete();
+      } on FileSystemException catch (_) {}
+    }
+    await _copyVideoAtomically(sourceVideoPath, destinationPath);
   }
 
   /// 임시 이름(.part)으로 복사 후 이름 변경: 앱이 중간에 꺼져도 반쪽 영상이 샷 이름으로 남지 않음 (실패 시 .part 삭제)

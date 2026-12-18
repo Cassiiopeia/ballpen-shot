@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
@@ -44,6 +45,23 @@ class _FakeThumbnailExtractor implements ShotThumbnailExtractor {
       case _ExtractBehavior.throwsError:
         throw StateError('no frame');
     }
+  }
+}
+
+/// HDR 변환 흉내: 변환하면 [5, 5] 사본을 쓰고 true, 아니면 false
+class _FakeVideoColorConverter implements ShotVideoColorConverter {
+  _FakeVideoColorConverter({required this.isHdr});
+
+  final bool isHdr;
+
+  @override
+  Future<bool> convertToSdr({
+    required String sourcePath,
+    required String outputPath,
+  }) async {
+    if (!isHdr) return false;
+    await File(outputPath).writeAsBytes(<int>[5, 5]);
+    return true;
   }
 }
 
@@ -260,6 +278,30 @@ void main() {
         final Shot reloaded = (await createRepository().loadIndex()).shots.single;
         expect(reloaded.thumbnailFrameTime, const Duration(seconds: 1));
         expect(thumbnailExtractor.requestedFrameTimes, isEmpty);
+      },
+      'HDR 영상은 SDR 사본을 저장하고, HDR 가 아니면 원본을 그대로 복사 (#603)': () async {
+        await resetFixture();
+        for (final bool isHdr in <bool>[true, false]) {
+          final Shot shot = (await FileShotRepository(
+            resolveDocumentsDirectory: () async => documentsDirectory,
+            thumbnailExtractor: thumbnailExtractor,
+            videoColorConverter: _FakeVideoColorConverter(isHdr: isHdr),
+            readNow: () => now = now.add(const Duration(seconds: 1)),
+          ).createShot(
+            sourceVideoPath: sourceVideo.path,
+            videoAspectRatio: 0.5625,
+            content: createTestShotContent(),
+          )).shots.last;
+          expect(
+            await resolveFile(shot.videoRelativePath).readAsBytes(),
+            isHdr ? <int>[5, 5] : <int>[9, 8, 7, 6],
+          );
+        }
+        // 변환 중 임시 파일(.part) 남지 않음
+        final List<FileSystemEntity> leftovers = Directory(
+          '${documentsDirectory.path}/shots',
+        ).listSync().where((FileSystemEntity e) => e.path.endsWith('.part')).toList();
+        expect(leftovers, isEmpty);
       },
       '즐겨찾기 켜고 끄기': () async {
         await resetFixture();
