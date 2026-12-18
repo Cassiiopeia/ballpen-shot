@@ -10,6 +10,9 @@ class EditorTailDrag {
   BallFlight? _baseFlight;
   int? _pointIndex;
 
+  /// 착지 끌기 중인지 (끌기 중 꼬리 점 수가 바뀌어도 끌기 시작 타구 기준으로 계속)
+  bool get isLandingDrag => _pointIndex != null;
+
   /// 끌기 시작: 착지 점이면 타구와 점 기억
   void begin(BallFlight? selectedFlight, int pointIndex) {
     final bool isLandingPoint = pointIndex == selectedFlight?.landingIndex;

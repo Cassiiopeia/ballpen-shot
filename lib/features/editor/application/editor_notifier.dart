@@ -258,9 +258,13 @@ class EditorNotifier extends Notifier<EditorState>
     Duration? displayTime,
     double? videoAspectRatio,
   }) {
-    if (!_isValidPointIndex(index)) return;
+    // 착지 끌기는 다시 그린 꼬리의 점 수가 줄어 끄는 번호가 범위를 벗어나도 계속 (#625)
+    final bool isValidIndex = _isValidPointIndex(index);
+    if (!isValidIndex && !_tailDrag.isLandingDrag) return;
     final nextPoints = List.of(state.points);
-    final Duration pointTime = nextPoints[index].time;
+    final Duration pointTime = isValidIndex
+        ? nextPoints[index].time
+        : nextPoints.last.time;
     final Offset storedPosition = state.toStoredPosition(
       framePosition,
       displayTime ?? pointTime,
@@ -278,6 +282,7 @@ class EditorNotifier extends Notifier<EditorState>
       );
       return;
     }
+    if (!isValidIndex) return;
     nextPoints[index] = TrajectoryPoint(
       time: pointTime,
       position: storedPosition,

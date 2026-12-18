@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:ballpen_shot/features/auto_track/domain/perspective_flight.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_empty_space_action.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_prediction_actions.dart';
@@ -119,6 +122,75 @@ void main() {
       notifier.undo();
       expect(readState().selectedFlight, original);
     },
+    '3D 착지 끌기(#625): 다시 그린 꼬리의 점 수가 끄는 번호보다 줄어도 끌기가 계속 따라옴': () {
+      resetFixture();
+      // 피칭 웨지 비행을 세로 영상(1080x1920)에 투영: 관측 1~2.27초 + 자동 예측 꼬리 1/15초 간격
+      const double width = 1080;
+      const double height = 1920;
+      final PerspectiveFlight truth = PerspectiveFlight(
+        ballPoint: (timeSeconds: 1.0, x: 540, y: 1500),
+        launchTimeSeconds: 1.0,
+        speedMetersPerSecond: 45.6,
+        elevationRadians: 24.2 * math.pi / 180,
+        headingRadians: 0.03,
+        backspinRpm: 9304,
+        sideLiftRatio: 0.05,
+        horizonY: 900,
+        focalLengthPixels: 1.3 * 1080,
+        cameraHeightMeters: 1.3,
+        frameWidth: width,
+      );
+      TrajectoryPoint stored(double seconds) {
+        final ({double x, double y}) pixel = truth.positionAt(seconds)!;
+        return TrajectoryPoint(
+          time: Duration(microseconds: (seconds * 1e6).round()),
+          position: Offset(pixel.x / width, pixel.y / height),
+        );
+      }
+
+      final double landingSeconds = truth.landingTimeSeconds - 1e-6;
+      final List<TrajectoryPoint> points = <TrajectoryPoint>[
+        const TrajectoryPoint(
+          time: Duration(seconds: 1),
+          position: Offset(540 / width, 1500 / height),
+        ),
+        for (int frame = 2; frame <= 38; frame++) stored(1 + frame / 30),
+        for (
+          double seconds = 1 + 40 / 30;
+          seconds < landingSeconds;
+          seconds += 1 / 15
+        )
+          stored(seconds),
+        stored(landingSeconds),
+      ];
+      notifier.addFlights(<BallFlight>[
+        BallFlight(
+          points: points,
+          impactTime: const Duration(seconds: 1),
+          isObservedTrack: true,
+          extrapolatedTail: TrajectoryExtrapolatedTail(
+            start: points[37].time,
+            isLandingReached: true,
+          ),
+        ),
+      ]);
+      final int landingIndex = readState().selectedFlight!.landingIndex!;
+      notifier.beginPointDrag(landingIndex);
+      // 가까운 착지 > 꼬리 짧아져 점 수 < 끄는 번호 > 한 번 더 끌어도 따라옴
+      for (final Offset target in <Offset>[
+        Offset.lerp(points.last.position, points.first.position, 0.5)!,
+        Offset.lerp(points.last.position, points.first.position, 0.6)!,
+      ]) {
+        notifier.movePoint(
+          landingIndex,
+          target,
+          videoAspectRatio: width / height,
+        );
+        expect(readState().points.last.position, target);
+      }
+      expect(readState().points.length, lessThan(landingIndex));
+      notifier.endPointDrag();
+    },
     '착지 끌기(#312): 꼬리 없는 관측 타구는 끝 뒤에 착지 꼬리를 붙이고 관측 점은 그대로, 원래대로 복원은 꼬리까지 걷어 냄':
         () {
           resetFixture();
@@ -140,14 +212,8 @@ void main() {
           final BallFlight original = readState().selectedFlight!;
           expect(original.landingIndex, 3);
           notifier.beginPointDrag(3);
-          notifier.movePoint(
-            3,
-            const Offset(0.7, 0.8),
-          );
-          notifier.movePoint(
-            3,
-            const Offset(0.75, 0.85),
-          );
+          notifier.movePoint(3, const Offset(0.7, 0.8));
+          notifier.movePoint(3, const Offset(0.75, 0.85));
           notifier.endPointDrag();
 
           final BallFlight moved = readState().selectedFlight!;
