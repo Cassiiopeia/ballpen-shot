@@ -2,15 +2,22 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 
 /// 스윙 영상 열기: 파일 선택(또는 저장된 영상 경로) > 한 개면 컨트롤러 생성 > initialize, 여러 개면 경로만 반환
 class SwingVideoPicker {
-  const SwingVideoPicker();
+  const SwingVideoPicker({
+    this.videoColorConverter = const NativeShotVideoColorConverter(),
+  });
+
+  // HDR 영상을 열기 전에 SDR 사본으로 바꾸는 변환기 (편집 화면 표시·분석·저장이 같은 색을 보게)
+  final ShotVideoColorConverter videoColorConverter;
 
   // 로그 접두사
   static const String _logTag = 'video pick';
@@ -60,9 +67,12 @@ class SwingVideoPicker {
       }
       final PlatformFile file = loadedFiles.single;
       // 웹은 파일 경로가 없어 blob 주소로 재생
+      final String? playPath = kIsWeb
+          ? null
+          : await _toSdrCopyIfHdr(file.path!);
       controller = kIsWeb
           ? VideoPlayerController.networkUrl(file.uri)
-          : VideoPlayerController.file(File(file.path!));
+          : VideoPlayerController.file(File(playPath!));
       await controller.initialize();
       AppLogger.info(
         _logTag,
@@ -70,7 +80,7 @@ class SwingVideoPicker {
       );
       return SwingVideoPickResult.opened(
         controller,
-        sourceVideoPath: kIsWeb ? null : file.path,
+        sourceVideoPath: playPath,
       );
     } catch (error) {
       AppLogger.error(_logTag, 'pick open failed', error: error);
@@ -84,16 +94,29 @@ class SwingVideoPicker {
     List<String> videoPaths,
   ) async {
     if (videoPaths.length > 1) return SwingVideoPickResult.multiple(videoPaths);
-    final SwingVideoPickResult openResult = await openVideoFile(
-      videoPaths.single,
-    );
+    final String playPath = await _toSdrCopyIfHdr(videoPaths.single);
+    final SwingVideoPickResult openResult = await openVideoFile(playPath);
     final VideoPlayerController? controller = openResult.controller;
     return controller == null
         ? openResult
         : SwingVideoPickResult.opened(
             controller,
-            sourceVideoPath: videoPaths.single,
+            sourceVideoPath: playPath,
           );
+  }
+
+  /// HDR 영상이면 임시 폴더에 SDR 사본을 만들어 그 경로, 아니거나 변환 실패면 받은 경로 그대로
+  Future<String> _toSdrCopyIfHdr(String videoPath) async {
+    final Directory temporaryDirectory = await getTemporaryDirectory();
+    final String sdrCopyPath =
+        '${temporaryDirectory.path}/sdr_import_${DateTime.now().microsecondsSinceEpoch}.mp4';
+    final bool isConverted = await videoColorConverter.convertToSdr(
+      sourcePath: videoPath,
+      outputPath: sdrCopyPath,
+    );
+    return isConverted && await File(sdrCopyPath).exists()
+        ? sdrCopyPath
+        : videoPath;
   }
 
   /// 영상 가로 / 세로 비율 읽기: 잠깐 열어 크기만 확인 (열 수 없으면 null)
