@@ -69,6 +69,8 @@ Future<(List<DeviceOptimizationStatus>, InferenceAccelerator?)> _launch(
   _FakeProbe probe, {
   AppPreferenceStore? markerStore,
   PreviousProcessExitReason exitReason = PreviousProcessExitReason.unknown,
+  String version = '1|iOS 1',
+  DateTime Function() clock = DateTime.now,
 }) async {
   final ProviderContainer container = ProviderContainer(
     overrides: [
@@ -77,7 +79,8 @@ Future<(List<DeviceOptimizationStatus>, InferenceAccelerator?)> _launch(
       previousProcessExitProvider.overrideWith(
         (Ref ref) => PreviousProcessExit(reason: exitReason),
       ),
-      deviceOptimizationVersionProvider.overrideWith((Ref ref) => '1|iOS 1'),
+      deviceOptimizationVersionProvider.overrideWith((Ref ref) => version),
+      deviceOptimizationClockProvider.overrideWithValue(clock),
       inferenceRunMarkerProvider.overrideWithValue(
         InferenceAcceleratorRunMarker(
           markerStore ?? MemoryAppPreferenceStore(),
@@ -126,6 +129,58 @@ Future<List<InferenceAccelerator?>> _appliedAfterRuns(
     }
     if (step == 'cut') await marker.markRunning('CoreML');
     applied.add(await run());
+  }
+  return applied;
+}
+
+/// 7일 재시도 (#523): _appliedAfterRuns 에 시계·버전 단계 추가
+/// steps: +Nd / -Nd 시계 이동, app2 앱 업데이트, os2 OS 업데이트 (나머지는 _appliedAfterRuns 와 같음)
+Future<List<InferenceAccelerator?>> _appliedAfterRetryRuns(
+  String steps, {
+  PreviousProcessExitReason exitReason = PreviousProcessExitReason.unknown,
+}) async {
+  final AppPreferenceStore store = MemoryAppPreferenceStore();
+  final AppPreferenceStore markerStore = MemoryAppPreferenceStore();
+  final InferenceAcceleratorRunMarker marker = InferenceAcceleratorRunMarker(
+    markerStore,
+  );
+  DateTime now = DateTime(2026, 12, 1);
+  String appVersion = '1';
+  String osVersion = 'iOS 1';
+  Future<InferenceAccelerator?> run() async =>
+      (await _launch(
+        store,
+        _FakeProbe(),
+        markerStore: markerStore,
+        exitReason: exitReason,
+        version: '$appVersion|$osVersion',
+        clock: () => now,
+      )).$2;
+  await run();
+  await marker.markRunning('CoreML');
+  final List<InferenceAccelerator?> applied = <InferenceAccelerator?>[
+    await run(),
+  ];
+  for (final String step in steps.split(' ')) {
+    final RegExpMatch? clockStep = RegExp(r'^([+-])(\d+)d$').firstMatch(step);
+    if (clockStep != null) {
+      final Duration shift = Duration(days: int.parse(clockStep.group(2)!));
+      now = clockStep.group(1) == '+' ? now.add(shift) : now.subtract(shift);
+      continue;
+    }
+    switch (step) {
+      case 'finish':
+        await marker.resetInterruptions();
+      case 'app2':
+        appVersion = '2';
+      case 'os2':
+        osVersion = 'iOS 2';
+      case 'cut':
+        await marker.markRunning('CoreML');
+        applied.add(await run());
+      default:
+        applied.add(await run());
+    }
   }
   return applied;
 }
@@ -193,6 +248,45 @@ void main() {
           reason: reason.name,
         );
       }
+    },
+    '사유 모를 끊김으로 CPU: 7일 전에는 CPU 유지': () async {
+      expect(
+        await _appliedAfterRetryRuns('cut +6d try'),
+        <InferenceAccelerator?>[null, null, _cpu],
+      );
+    },
+    '7일 뒤 1회 재시도, 끝까지 돌면 끊김 횟수와 재시도 상태 초기화': () async {
+      expect(
+        await _appliedAfterRetryRuns('cut +8d try finish cut try'),
+        <InferenceAccelerator?>[null, null, _coreMl, null, _coreMl],
+      );
+    },
+    '재시도 중 끊기면 앱 업데이트까지 CPU (OS 업데이트 뒤에도)': () async {
+      expect(
+        await _appliedAfterRetryRuns('cut +8d try cut +30d try os2 try'),
+        <InferenceAccelerator?>[null, null, _coreMl, null, _cpu, _cpu],
+      );
+    },
+    '앱 버전이 바뀌면 다시 측정': () async {
+      expect(
+        await _appliedAfterRetryRuns('cut +8d try cut app2 try'),
+        <InferenceAccelerator?>[null, null, _coreMl, null, _coreMl],
+      );
+    },
+    '시계를 되돌리면 그때부터 다시 7일': () async {
+      expect(
+        await _appliedAfterRetryRuns('cut -30d try +6d try +2d try'),
+        <InferenceAccelerator?>[null, null, _cpu, _cpu, _coreMl],
+      );
+    },
+    '크래시로 정한 CPU 는 재시도 없음': () async {
+      expect(
+        await _appliedAfterRetryRuns(
+          'cut +8d try',
+          exitReason: PreviousProcessExitReason.crash,
+        ),
+        <InferenceAccelerator?>[null, null, _cpu],
+      );
     },
     '사이에 가속 분석이 끝나면 다시 첫 번째로 셈': () async {
       expect(await _appliedAfterRuns('finish cut try'), <InferenceAccelerator?>[

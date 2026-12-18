@@ -7,6 +7,7 @@ import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/core/logging/app_error_boundary.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
+import 'package:ballpen_shot/features/auto_track/domain/align_kernels.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/core/failure/interrupted_previous_run_callback.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_tools_overrides.dart';
@@ -19,6 +20,8 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   installAppErrorBoundary();
   AppLogger.info('app launch', 'started');
+  // 화면 정렬 계산 경로 (#509)
+  AppLogger.info('align kernels', AlignKernels.isUsable ? 'native' : 'dart');
   // 메모리 경고 받기 (#223): 분석 중이면 즉시 속도 값 등급 한 단계 낮춤, 분석 밖이면 다음 분석 시작 등급에 반영
   MemoryBudgetController.shared.startListeningMemoryWarnings();
   runApp(
