@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 
 /// 있는 예측 꼬리를 새 착지까지 다시 풂: 관측 곡선 고정 + 착지 쪽 모양만 다시 계산 (#555)
@@ -32,7 +33,7 @@ abstract final class TrajectoryTailRefit {
     ]);
   }
 
-  /// 꼬리를 새 착지까지 다시 풂: 지금 모양을 착지에 맞춰 옮기고 속도는 유지 (멀면 늦게, 가까우면 일찍 닿음)
+  /// 꼬리를 새 착지까지 다시 풂: 관측 끝의 속도·휨을 이어 착지에 맞춤 (닿는 시각은 낙차로 정해지고, 곡선을 못 쓰면 거리에 비례)
   /// 직접 찍은 타구(임팩트 시각 없음)·땅볼은 끝 점만 옮김
   static BallFlight? refit(
     BallFlight flight,
@@ -67,20 +68,19 @@ abstract final class TrajectoryTailRefit {
             ? point.position
             : flight.curve.positionAt(point.time) ?? point.position,
     ];
-    final List<Offset> movedPositions = _toMovedPositions(
-      positions,
-      joint.direction,
-      TrajectorySeenSplit.toJoint(
-        TrajectorySeenSplit.toLine(seenLine, seenRatio),
-      ),
-      storedLanding,
-    );
     final Duration previousDuration = tailPoints.last.time - start.time;
+    final ({List<Offset> positions, double lengthRatio}) moved = _toMovedTail(
+      observed: observed,
+      tailPoints: tailPoints,
+      positions: positions,
+      joint: joint,
+      seenLine: seenLine,
+      seenRatio: seenRatio,
+      storedLanding: storedLanding,
+    );
     final double tailMicroseconds = _toTailMicroseconds(
       previousDuration: previousDuration,
-      lengthRatio: toLength(positions) < _minimumReach
-          ? 1
-          : toLength(movedPositions) / toLength(positions),
+      lengthRatio: moved.lengthRatio,
       latestDuration: latest == null ? null : latest - start.time,
     );
     return flight.withPoints(<TrajectoryPoint>[
@@ -97,9 +97,103 @@ abstract final class TrajectoryTailRefit {
                             previousDuration.inMicroseconds)
                         .round(),
               ),
-          position: movedPositions[index + 1],
+          position: moved.positions[index + 1],
         ),
     ], replacedTail: tail.withLandingMoved(seenLine, seenRatio));
+  }
+
+  /// 옮긴 꼬리 위치 + 꼬리 시간 배율: 관측 끝에서 곧바로 닿을 수 있으면 시간 기준 곡선, 아니면 베지어 (#602)
+  static ({List<Offset> positions, double lengthRatio}) _toMovedTail({
+    required List<TrajectoryPoint> observed,
+    required List<TrajectoryPoint> tailPoints,
+    required List<Offset> positions,
+    required ({Offset position, Offset direction}) joint,
+    required List<Offset> seenLine,
+    required double seenRatio,
+    required Offset storedLanding,
+  }) {
+    final Duration startTime = observed.last.time;
+    final ({List<Offset> positions, double seconds})? projectile =
+        seenRatio >= 1
+        ? _toProjectilePositions(
+            observed: observed,
+            tailPoints: tailPoints,
+            positions: positions,
+            startTime: startTime,
+            storedLanding: storedLanding,
+          )
+        : null;
+    if (projectile != null) {
+      return (
+        positions: projectile.positions,
+        lengthRatio:
+            projectile.seconds *
+            Duration.microsecondsPerSecond /
+            (tailPoints.last.time - startTime).inMicroseconds,
+      );
+    }
+    final List<Offset> movedPositions = _toMovedPositions(
+      positions,
+      joint.direction,
+      TrajectorySeenSplit.toJoint(
+        TrajectorySeenSplit.toLine(seenLine, seenRatio),
+      ),
+      storedLanding,
+    );
+    return (
+      positions: movedPositions,
+      lengthRatio: toLength(positions) < _minimumReach
+          ? 1
+          : toLength(movedPositions) / toLength(positions),
+    );
+  }
+
+  /// 관측 끝의 속도·휨을 이은 시간 기준 곡선으로 옮긴 꼬리 위치 (첫 점 = 이음새), 맞출 수 없으면 null (#602)
+  /// 조금 끌 때는 자동 예측의 남은 모양을 더해 지금 선에서 연속으로 변함
+  static ({List<Offset> positions, double seconds})? _toProjectilePositions({
+    required List<TrajectoryPoint> observed,
+    required List<TrajectoryPoint> tailPoints,
+    required List<Offset> positions,
+    required Duration startTime,
+    required Offset storedLanding,
+  }) {
+    final Offset start = positions.first;
+    final TrajectoryProjectileTail? moved = TrajectoryProjectileTail.fit(
+      observed: observed,
+      shape: tailPoints,
+      start: start,
+      landing: storedLanding,
+    );
+    final TrajectoryProjectileTail? previous = TrajectoryProjectileTail.fit(
+      observed: observed,
+      shape: tailPoints,
+      start: start,
+      landing: positions.last,
+    );
+    if (moved == null || previous == null) return null;
+    final double previousMicroseconds = (tailPoints.last.time - startTime)
+        .inMicroseconds
+        .toDouble();
+    final double keptShape = math.max(
+      0,
+      1 - (storedLanding - positions.last).distance / _keptDrag,
+    );
+    return (
+      positions: <Offset>[
+        start,
+        for (int index = 0; index < tailPoints.length - 1; index++)
+          () {
+            final double progress =
+                (tailPoints[index].time - startTime).inMicroseconds /
+                previousMicroseconds;
+            return moved.positionAt(progress) +
+                (positions[index + 1] - previous.positionAt(progress)) *
+                    keptShape;
+          }(),
+        storedLanding,
+      ],
+      seconds: moved.durationSeconds,
+    );
   }
 
   /// 지금 꼬리 모양(positions, 첫 점 = 이음새)을 storedLanding에 맞춰 옮긴 위치
