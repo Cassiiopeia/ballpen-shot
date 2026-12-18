@@ -38,7 +38,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
       };
   static const Map<ExportPlaybackSpeed, String> speedLabels =
       <ExportPlaybackSpeed, String>{
-        ExportPlaybackSpeed.normal: '원속',
+        ExportPlaybackSpeed.normal: '원래 속도',
         ExportPlaybackSpeed.half: '0.5배',
       };
 
