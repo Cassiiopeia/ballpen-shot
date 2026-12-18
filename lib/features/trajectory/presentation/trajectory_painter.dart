@@ -31,6 +31,7 @@ class TrajectoryPainter extends CustomPainter {
     this.isLandingEnd = true,
     this.sampleCameraDistances,
   }) : _previewProgress = null,
+       thumbnailFrameTime = null,
        _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: repaint);
@@ -48,6 +49,7 @@ class TrajectoryPainter extends CustomPainter {
            : (() => _previewCurve.endTime * progress.value),
        readIsPlaying = null,
        cameraMotion = null,
+       thumbnailFrameTime = null,
        visibleUntil = null,
        isLandingEnd = true,
        sampleCameraDistances = null,
@@ -62,13 +64,14 @@ class TrajectoryPainter extends CustomPainter {
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: progress);
 
-  /// 보관함 칸 그림: 찍은 궤적 전체를 정적으로 한 번 그림 (카메라 움직임은 미리보기 장면인 0초 기준)
+  /// 보관함 칸 그림: 찍은 궤적 전체를 정적으로 한 번 그림 (카메라 움직임은 미리보기 사진의 영상 시각 기준, 없으면 첫 장면)
   TrajectoryPainter.thumbnail({
     required this.curve,
     required this.style,
     this.cameraMotion,
     this.isLandingEnd = true,
     this.sampleCameraDistances,
+    this.thumbnailFrameTime,
   }) : _previewProgress = null,
        visibleUntil = null,
        readPosition = _readThumbnailPosition,
@@ -109,6 +112,9 @@ class TrajectoryPainter extends CustomPainter {
 
   // 매 프레임 현재 영상 시각
   final Duration Function() readPosition;
+
+  // 보관함 칸 사진의 영상 시각 (null: readPosition 시각의 프레임)
+  final Duration? thumbnailFrameTime;
   final bool isFullPathVisible;
 
   // 매 프레임 재생 여부 (정지 중이면 속도 잔상 없음), null이면 항상 재생 중
@@ -170,7 +176,7 @@ class TrajectoryPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    final samples = _samplesInFrameAt(time);
+    final samples = _samplesInFrameAt(thumbnailFrameTime ?? time);
     if (visibleRange != null) {
       _drawLine(canvas, size, samples, visibleRange, time, strokeWidthPixels);
     } else {
@@ -317,6 +323,7 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.cameraMotion != cameraMotion ||
       oldDelegate.visibleUntil != visibleUntil ||
       oldDelegate.isLandingEnd != isLandingEnd ||
+      oldDelegate.thumbnailFrameTime != thumbnailFrameTime ||
       !identical(oldDelegate.sampleCameraDistances, sampleCameraDistances) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }
