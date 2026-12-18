@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-18T02:05:20Z",
-    "currentVersion": "0.60.2",
+    "lastUpdated": "2026-12-18T02:22:23Z",
+    "currentVersion": "0.61.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 74
+    "totalReleases": 75
   },
   "releases": [
+    {
+      "version": "0.61.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-18",
+      "pr_number": 590,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 분석 목록에서 남은 시간을 볼 수 있어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석 목록에서 남은 시간을 볼 수 있어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.60.2",
       "project_type": "flutter",
