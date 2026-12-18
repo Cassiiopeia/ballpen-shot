@@ -1,0 +1,10 @@
+BallPinShot draws your ball's flight over your golf swing videos.
+
+Main features
+- Auto analysis: pick a swing video on your device and it finds the moment of impact and draws the shot's flight.
+- Manual editing: move or add points on the tracer to shape it the way you want.
+- Presets and effects: style your tracer with colors, glow, and head and landing effects.
+- Video export: create a video with the tracer and save it to your gallery or share it.
+- Library: keep your shots together and edit them again.
+
+Videos are processed only on your device. No sign-up, no login, no ads.
