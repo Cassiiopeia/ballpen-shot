@@ -207,7 +207,7 @@ platform :android do
       skip_upload_apk: true,                       # no APK upload
       skip_upload_metadata: true,                  # no metadata upload
       skip_upload_images: true,                    # no image upload
-      skip_upload_screenshots: !has_phone_screenshots?, # 스크린샷 폴더에 파일이 있을 때만 올림 (그 종류의 기존 스크린샷 교체)
+      skip_upload_screenshots: true,               # 스크린샷은 아래 1b 단계에서 따로 (권한 오류가 바이너리를 막지 않게)
       skip_upload_changelogs: false,               # upload the changelog (picked up from the metadata directory)
       # release_status: 'draft',                   # ⚠️ use for Draft Apps (unreleased) - no completed/production promotion
       release_status: 'completed',                 # after the app is published, deploy immediately as completed
@@ -216,6 +216,27 @@ platform :android do
     )
 
     puts "✅ Internal testing upload done!"
+
+    # ── Step 1b: 스토어 스크린샷 (best effort) ──────────────────────
+    # 서비스 계정에 스토어 등록정보 권한이 없으면 거부됨 > 경고만 남기고 배포는 계속
+    if has_phone_screenshots?
+      begin
+        upload_to_play_store(
+          package_name: "kr.suhsaechan.ballpen_shot",
+          track: 'internal',
+          json_key: ENV["GOOGLE_PLAY_JSON_KEY"],
+          skip_upload_apk: true,
+          skip_upload_aab: true,
+          skip_upload_metadata: true,
+          skip_upload_images: true,
+          skip_upload_screenshots: false,          # 그 종류의 기존 스크린샷 교체
+          skip_upload_changelogs: true
+        )
+        puts "✅ Store screenshots uploaded"
+      rescue StandardError => e
+        UI.important("⚠️ Store screenshots skipped (binary already uploaded): #{e.message}")
+      end
+    end
 
     # ── Step 2: intermediate track promotion (only those turned on) ──────────────────────
     # **Independent** of production. It runs even with store_only — personal accounts
