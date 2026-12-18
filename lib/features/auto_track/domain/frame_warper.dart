@@ -51,7 +51,6 @@ abstract final class FrameWarper {
     );
   }
 
-  /// 정사각 평균 축소
   /// C 코드가 없을 때: 화소마다 좌표 변환 > 이중 선형 (밖 화소 수 반환)
   static int _warpInDart(
     GrayFrame source,
@@ -99,6 +98,7 @@ abstract final class FrameWarper {
     return outsideCount;
   }
 
+  /// 정사각 평균 축소
   static GrayFrame shrink(GrayFrame source, int factor) {
     final int width = source.width ~/ factor, height = source.height ~/ factor;
     final Uint8List pixels = Uint8List(width * height);
