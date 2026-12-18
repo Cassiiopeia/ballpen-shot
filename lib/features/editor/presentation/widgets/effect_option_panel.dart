@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/editor/application/trajectory_style_option
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -48,8 +49,7 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
   }
 
   Widget _buildGroupChips() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return BsEdgeFadeScroll(
       child: Row(
         spacing: BsSpacing.sm,
         children: <Widget>[
