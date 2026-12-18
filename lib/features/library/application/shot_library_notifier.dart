@@ -6,6 +6,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
@@ -28,6 +29,7 @@ ShotRepository createDefaultShotRepository(Ref ref) {
   return FileShotRepository(
     resolveDocumentsDirectory: getApplicationDocumentsDirectory,
     thumbnailExtractor: const NativeShotThumbnailExtractor(),
+    videoColorConverter: const NativeShotVideoColorConverter(),
     videoInfoReader: ref.watch(shotVideoInfoReaderProvider),
   );
 }

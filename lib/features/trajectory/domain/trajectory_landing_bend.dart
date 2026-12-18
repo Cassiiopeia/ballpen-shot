@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fall_timing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_refit.dart';
@@ -168,6 +169,16 @@ abstract final class TrajectoryLandingBend {
       seenLine,
       storedLanding,
     );
+    final BallFlight? projectile =
+        seenRatio >= TrajectoryProjectileTail.minimumSeenRatio
+        ? _appendProjectileTail(
+            flight,
+            storedLanding,
+            latestLandingTime,
+            seenLine,
+          )
+        : null;
+    if (projectile != null) return projectile;
     final ({Offset position, Offset direction}) joint =
         TrajectorySeenSplit.toJoint(
           TrajectorySeenSplit.toLine(seenLine, seenRatio),
@@ -215,6 +226,63 @@ abstract final class TrajectoryLandingBend {
         isLandingMoved: true,
         seenLine: seenLine,
         seenRatio: seenRatio,
+      ),
+    );
+  }
+
+  /// 끝 점 뒤에 관측 끝의 속도·휨을 이은 시간 기준 꼬리 붙임 (닿을 수 없거나 시간이 모자라면 null, #602)
+  static BallFlight? _appendProjectileTail(
+    BallFlight flight,
+    Offset storedLanding,
+    Duration? latestLandingTime,
+    List<Offset> seenLine,
+  ) {
+    final TrajectoryPoint end = flight.points.last;
+    final TrajectoryProjectileTail? projectile = TrajectoryProjectileTail.fit(
+      observed: flight.points,
+      shape: const <TrajectoryPoint>[],
+      start: seenLine.last,
+      landing: storedLanding,
+    );
+    if (projectile == null) return null;
+    double tailSeconds = projectile.durationSeconds.clamp(
+      minimumAppendedTailSeconds,
+      maximumAppendedTailSeconds,
+    );
+    if (latestLandingTime != null) {
+      final double remainingSeconds = TrajectoryCurveFitting.toSeconds(
+        latestLandingTime - end.time,
+      );
+      if (remainingSeconds < minimumAppendedTailSeconds) return null;
+      tailSeconds = math.min(tailSeconds, remainingSeconds);
+    }
+    final int stepCount = math.max(
+      1,
+      (tailSeconds / appendedTailPointSpacingSeconds).ceil(),
+    );
+    return flight.withPoints(
+      <TrajectoryPoint>[
+        ...flight.points,
+        for (int step = 1; step <= stepCount; step++)
+          TrajectoryPoint(
+            time:
+                end.time +
+                Duration(
+                  microseconds:
+                      (tailSeconds *
+                              Duration.microsecondsPerSecond *
+                              step /
+                              stepCount)
+                          .round(),
+                ),
+            position: projectile.positionAt(step / stepCount),
+          ),
+      ],
+      replacedTail: TrajectoryExtrapolatedTail(
+        start: end.time,
+        isLandingReached: true,
+        isLandingMoved: true,
+        seenLine: seenLine,
       ),
     );
   }
