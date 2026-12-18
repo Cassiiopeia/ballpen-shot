@@ -156,6 +156,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
               isPointDragging: widget.isPointDragging,
               dragFocalPoint: _dragFocalPoint,
               onEmptySpaceTapped: widget.onEmptySpaceTapped,
+              videoAspectRatio: widget.videoAspectRatio,
             ),
           ),
           EditorPointRemoveBadge(
