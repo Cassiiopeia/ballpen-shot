@@ -21,7 +21,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.38.9'
@@ -34,7 +34,7 @@ jobs:
       - run: flutter build web --release --base-href /ballpen-shot/app/
       - name: 소개 페이지와 웹 앱 합치기
         run: bash site/build.sh _site build/web
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
   deploy:
@@ -49,4 +49,4 @@ jobs:
     steps:
       - name: GitHub Pages에 게시
         id: pages
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
