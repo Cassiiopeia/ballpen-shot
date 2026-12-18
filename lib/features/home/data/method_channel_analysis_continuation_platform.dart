@@ -64,7 +64,7 @@ class MethodChannelAnalysisContinuationPlatform
   Future<void> stop() => _invoke<void>('stopContinuation');
 
   @override
-  Future<void> showCompletion({required String title, String? detail}) =>
+  Future<void> showNotification({required String title, String? detail}) =>
       _invoke<void>('showCompletionNotification', <String, Object?>{
         'title': title,
         'detail': detail,
