@@ -113,7 +113,7 @@ class EditorSession {
   /// 스타일이 그대로인 프리셋의 id (없으면 null)
   static String? _findPresetId(TrajectoryStyle style) {
     for (final TrajectoryPreset preset in trajectoryPresets) {
-      if (preset.style == style) return preset.id;
+      if (preset.isSameLook(style)) return preset.id;
     }
     return null;
   }

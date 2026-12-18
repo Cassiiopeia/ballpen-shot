@@ -25,22 +25,28 @@ class BsSegmentedControl<T> extends StatelessWidget {
     required this.options,
     required this.selectedValue,
     required this.onChanged,
+    this.isCompact = false,
   });
 
+  // 분석 탭은 보이는 판만 칩 높이로 줄이고 누름 영역은 그대로 유지
+  final bool isCompact;
   final List<BsSegmentOption<T>> options;
   final T selectedValue;
   final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final double trackInset = isCompact
+        ? (BsSizes.touchTarget - BsSizes.chipHeight) / 2
+        : BsSizes.segmentedTrackInset;
     final int selectedIndex = options.indexWhere(
       (BsSegmentOption<T> option) => option.value == selectedValue,
     );
     return Stack(
       children: <Widget>[
         Positioned.fill(
-          top: BsSizes.segmentedTrackInset,
-          bottom: BsSizes.segmentedTrackInset,
+          top: trackInset,
+          bottom: trackInset,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: BsColors.raised,
@@ -49,13 +55,15 @@ class BsSegmentedControl<T> extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? BsSpacing.xxs : BsSpacing.xs,
+          ),
           child: Stack(
             children: <Widget>[
               if (selectedIndex >= 0)
                 Positioned.fill(
-                  top: BsSizes.segmentedTrackInset + BsSpacing.xxs,
-                  bottom: BsSizes.segmentedTrackInset + BsSpacing.xxs,
+                  top: trackInset + BsSpacing.xxs,
+                  bottom: trackInset + BsSpacing.xxs,
                   child: _buildIndicator(context, selectedIndex),
                 ),
               Row(
@@ -104,7 +112,9 @@ class BsSegmentedControl<T> extends StatelessWidget {
         height: BsSizes.touchTarget,
         alignment: Alignment.center,
         // 칸 폭이 모자라면 글자를 줄여 옆 칸 글자와 붙지 않게
-        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? BsSpacing.xxs : BsSpacing.xs,
+        ),
         child: _buildSegmentContent(
           option,
           isSelected ? BsColors.onAccent : BsColors.textPrimary,
@@ -121,7 +131,9 @@ class BsSegmentedControl<T> extends StatelessWidget {
       child: Text(
         option.label,
         maxLines: 1,
-        style: BsTypography.label.copyWith(color: color),
+        style: (isCompact ? BsTypography.meta : BsTypography.label).copyWith(
+          color: color,
+        ),
       ),
     );
   }

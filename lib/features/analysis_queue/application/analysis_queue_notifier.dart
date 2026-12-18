@@ -35,8 +35,12 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   int _nextJobId = 0;
   int _batchNumber = 0;
   bool _isRunningJob = false;
+  // 새 분석 시작을 미루는 작업 수 (영상 가져오기와 디코더를 다투지 않게)
+  int _startHoldCount = 0;
   bool _isDisposed = false;
   bool _isPaused = false;
+  // 지금 도는 분석 중에 앱이 뒤로 간 적이 있는지
+  bool _didLeaveAppDuringRun = false;
   AutoTrackRun? _currentRun;
 
   @override
@@ -150,6 +154,9 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       ),
     );
   }
+
+  /// 앱이 뒤로 감: 지금 도는 분석이 실패하면 실패로 남기지 않고 다시 분석 (#556)
+  void noteAppLeftForeground() => _didLeaveAppDuringRun = true;
 
   /// 멈춤 풀기: 대기 중 첫 영상부터 이어서 분석
   void resume() {
@@ -319,8 +326,25 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       error: error,
     );
     _isPaused = true;
+    _returnToWaiting(job.id);
+  }
+
+  /// 앱을 나갔다 온 분석의 실패: 복귀한 뒤에 오류가 도착해도 대기 줄로 되돌려 처음부터 다시 (#556)
+  /// 다시 하는 분석은 앱 안에서만 돌면 실패가 그대로 남음 (되풀이 없음)
+  void _requeueAfterAppReturn(AnalysisJob job, Object error) {
+    AppLogger.warning(
+      _logTag,
+      'job failed after leaving app > requeued : job=${job.id}'
+      ' reason=${AutoTrackFailureClassifier.classify(error).name}',
+      error: error,
+    );
+    _returnToWaiting(job.id);
+  }
+
+  /// 분석 중이던 영상 > 대기 (진행률·초안 타구 비움)
+  void _returnToWaiting(int jobId) {
     _updateJob(
-      job.id,
+      jobId,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
         progress: AnalysisProgress.notStarted,
@@ -330,15 +354,29 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
-  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영(앱 밖 실패는 멈춤) > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
+  /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영(앱 밖 실패는 멈춤, 나갔다 온 실패는 다시) > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
+  /// 작업이 끝날 때까지 새 분석 시작을 미룸 (진행 중 분석은 그대로, 성공·실패 공통으로 다시 시작)
+  Future<T> holdStartWhile<T>(Future<T> Function() task) async {
+    _startHoldCount++;
+    try {
+      return await task();
+    } finally {
+      _startHoldCount--;
+      unawaited(_startNextJob());
+    }
+  }
+
   Future<void> _startNextJob() async {
-    if (_isRunningJob || _isDisposed || _isPaused) return;
+    if (_isRunningJob || _isDisposed || _isPaused || _startHoldCount > 0) {
+      return;
+    }
     final int waitingPosition = state.indexWhere(
       (AnalysisJob job) => job.status == AnalysisJobStatus.waiting,
     );
     if (waitingPosition < 0) return;
     final AnalysisJob job = state[waitingPosition];
     _isRunningJob = true;
+    _didLeaveAppDuringRun = !ref.read(isAppInForegroundProvider)();
     final AutoTrackRun run = _createRunFor(job);
     _currentRun = run;
     AppLogger.info(
@@ -379,12 +417,15 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     } catch (error) {
       if (run.isCancelled) {
         // 취소·멈춤으로 끝난 실행은 결과를 남기지 않음
-      } else if (error is AutoTrackOutOfMemoryException ||
-          ref.read(isAppInForegroundProvider)()) {
+      } else if (error is AutoTrackOutOfMemoryException) {
         // 메모리 부족 멈춤은 백그라운드여도 실패로 남김 (스스로 다시 시작하면 되풀이)
         _markJobFailed(job, error);
-      } else {
+      } else if (!ref.read(isAppInForegroundProvider)()) {
         _pauseAfterBackgroundFailure(job, error);
+      } else if (_didLeaveAppDuringRun) {
+        _requeueAfterAppReturn(job, error);
+      } else {
+        _markJobFailed(job, error);
       }
     } finally {
       _currentRun = null;

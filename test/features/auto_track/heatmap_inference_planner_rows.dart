@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:ballpen_shot/features/auto_track/domain/flight_heatmap_tile_cache.dart';
 import 'package:ballpen_shot/features/auto_track/domain/heatmap_inference_planner.dart';
 import 'package:ballpen_shot/features/auto_track/domain/heatmap_plane.dart';
 import 'package:ballpen_shot/features/auto_track/domain/tiled_heatmap_canvas.dart';
@@ -39,12 +40,31 @@ class _PositionHeatmap {
   }
 }
 
-TiledHeatmapCanvas _canvasOf(_PositionHeatmap heatmap) => TiledHeatmapCanvas(
+TiledHeatmapCanvas _canvasOf(
+  _PositionHeatmap heatmap, {
+  FlightHeatmapTileCache? tileCache,
+}) => TiledHeatmapCanvas(
   regionWidth: _regionWidth,
   regionHeight: _regionHeight,
   frameNumbers: _frames,
   inferBox: heatmap.inferBox,
+  tileCache: tileCache,
 );
+
+/// 씨앗 탐색 상자 봉우리 (frame 6)
+Future<List<(double, double, double)>> _seedPeaks(
+  TiledHeatmapCanvas canvas, {
+  double rightShift = 0,
+}) async => <(double, double, double)>[
+  for (final HeatmapPeak peak in (await canvas.findPeaksInBox(
+    6,
+    _seedSearchBox[0],
+    _seedSearchBox[1],
+    _seedSearchBox[2] + rightShift,
+    _seedSearchBox[3],
+  ))!)
+    (peak.x, peak.y, peak.probability),
+];
 
 // 추론 상자 한 변 상한 (타일 묶음 + 여유 40px x 2 > 64 단위)
 const int _maximumBoxSide = 640;
@@ -186,6 +206,31 @@ TestRows heatmapInferencePlannerRows() {
             (peak.x, peak.y, peak.probability),
         ],
       );
+    },
+    '타일 보관 (#530): 같은 추론 상자는 다시 추론 없이 같은 봉우리, 다른 상자와 상한 초과는 추론': () async {
+      final FlightHeatmapTileCache cache = FlightHeatmapTileCache();
+      final _PositionHeatmap first = _PositionHeatmap();
+      final _PositionHeatmap second = _PositionHeatmap();
+      final List<(double, double, double)> expected = await _seedPeaks(
+        _canvasOf(first, tileCache: cache),
+      );
+      final TiledHeatmapCanvas reusing = _canvasOf(second, tileCache: cache);
+      expect(await _seedPeaks(reusing), expected);
+      expect(second.requestedBoxes, isEmpty);
+      expect(reusing.reusedInferenceCount, first.requestedBoxes.length);
+      // 상자가 달라지면 재사용하지 않음
+      final _PositionHeatmap wider = _PositionHeatmap();
+      await _seedPeaks(_canvasOf(wider, tileCache: cache), rightShift: 200);
+      expect(wider.requestedBoxes, isNotEmpty);
+      // 상한 0: 아무것도 보관하지 않음
+      final FlightHeatmapTileCache full = FlightHeatmapTileCache(
+        maximumBytes: 0,
+      );
+      await _seedPeaks(_canvasOf(_PositionHeatmap(), tileCache: full));
+      final _PositionHeatmap again = _PositionHeatmap();
+      await _seedPeaks(_canvasOf(again, tileCache: full));
+      expect(full.storedBytes, 0);
+      expect(again.requestedBoxes, hasLength(first.requestedBoxes.length));
     },
   };
 }

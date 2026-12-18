@@ -142,11 +142,11 @@ class _EditorPageState extends ConsumerState<EditorPage>
   Future<void> _onDonePressed() async {
     if (_isSavingShot) return;
     setState(() => _isSavingShot = true);
-    final bool isSaved = await _saveShot();
+    final String? savedShotId = await _saveShot();
     if (!mounted) return;
     setState(() => _isSavingShot = false);
-    if (isSaved) {
-      _noticeAnalysisContinuing();
+    if (savedShotId != null) {
+      _noticeSavedToLibrary(savedShotId);
       Navigator.of(context).pop();
       return;
     }
@@ -159,28 +159,37 @@ class _EditorPageState extends ConsumerState<EditorPage>
     if (shouldRetry && mounted) await _onDonePressed();
   }
 
-  /// 화면 밖 분석이 대기·진행 중인 샷 > 보관함 알림 (편집 화면 안 분석은 닫으면 멈춰 제외)
-  void _noticeAnalysisContinuing() {
+  /// 보관함 알림: 화면 밖 분석이 대기·진행 중이면 그 안내 (편집 화면 안 분석은 닫으면 멈춰 제외), 아니면 저장 안내 + 영상 저장 동작
+  void _noticeSavedToLibrary(String savedShotId) {
     final EditorSession session = ref.read(editorSessionProvider);
-    final String? shotId = session.shotId;
+    final LibraryNoticeNotifier notice = ref.read(
+      libraryNoticeProvider.notifier,
+    );
     // 고른 타격 순간 분석은 편집 화면 안이라 닫으면 멈춤
     final AutoTrackState autoTrackState = ref.read(autoTrackProvider);
     final bool isAnalyzing =
         autoTrackState.status == AutoTrackStatus.analyzing &&
         !autoTrackState.isAnalyzingPickedImpact;
-    if (shotId == null || session.analysisLink == null || !isAnalyzing) return;
-    ref
-        .read(libraryNoticeProvider.notifier)
-        .showEditSavedWhileAnalyzing(shotId);
+    if (session.shotId != null && session.analysisLink != null && isAnalyzing) {
+      notice.showEditSavedWhileAnalyzing(savedShotId);
+      return;
+    }
+    // 영상 저장 버튼이 켜지는 조건과 같음 (영상 파일이 있고 궤적이 있음)
+    final bool canSaveVideo =
+        session.analysisVideoPath != null &&
+        !kIsWeb &&
+        ref.read(editorProvider).hasAnyPoint;
+    notice.showShotSaved(savedShotId, canSaveVideo: canSaveVideo);
   }
 
-  Future<bool> _saveShot() async {
+  /// 샷 저장 > 저장한 샷 id (실패면 null)
+  Future<String?> _saveShot() async {
     final EditorSession session = ref.read(editorSessionProvider);
     final ShotContent content = ref
         .read(editorProvider.notifier)
         .contentToSave(shouldLeaveOutDrafts: session.analysisLink != null);
     try {
-      await ref
+      final String savedShotId = await ref
           .read(shotLibraryProvider.notifier)
           .saveShot(
             shotId: session.shotId,
@@ -192,14 +201,14 @@ class _EditorPageState extends ConsumerState<EditorPage>
         'shot library save',
         session.shotId == null ? 'created new shot' : 'updated shot',
       );
-      return true;
+      return savedShotId;
     } catch (error) {
       AppLogger.error(
         'shot library save',
         'failed : reason=${FailureReasonClassifier.classify(error).name}',
         error: error,
       );
-      return false;
+      return null;
     }
   }
 
@@ -230,8 +239,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
       ref,
       sourceVideoPath: sourceVideoPath,
       videoAspectRatio: videoValue.aspectRatio,
-      // 플레이어는 프레임률을 알려 주지 않음 (겹침 그림 초당 장수 상한을 씀)
       sourceVideo: ExportSourceVideoInfo(
+        // 플레이어가 아니라 영상 정보에서 읽은 값 (겹침 그림을 프레임마다 그리는 기준, #532)
+        framesPerSecond: _playback.videoFramesPerSecond,
         duration: videoValue.duration,
         shortSidePixels: videoValue.size.shortestSide.round(),
         fileBytes: sourceVideoBytes,
@@ -276,9 +286,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
     if (session.analysisResult != null) return true;
     if (!ref.read(isShotLibrarySupportedProvider)) return false;
     setState(() => _isSavingShot = true);
-    final bool isSaved = await _saveShot();
+    final String? savedShotId = await _saveShot();
     if (mounted) setState(() => _isSavingShot = false);
-    return isSaved;
+    return savedShotId != null;
   }
 
   /// 닫기: 저장 안 한 변경이 있으면 확인 후 닫음

@@ -15,20 +15,29 @@ class LibraryNotice {
     required this.id,
     required this.message,
     required this.highlightedShotId,
+    this.hasSaveVideoAction = false,
   });
 
   final int id;
   final String message;
   final String highlightedShotId;
+  // 알림 옆 "영상 저장" 동작 버튼을 보일지
+  final bool hasSaveVideoAction;
 }
 
-/// 보관함 알림 2개: 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝 (잠시 보인 뒤 사라짐)
+/// 보관함 알림 5개: 저장 완료(영상 저장 동작), 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기, 거듭 꺼져 멈춤 (잠시 보인 뒤 사라짐)
 class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   static const String editSavedWhileAnalyzingMessage = '저장했어요';
+  static const String shotSavedMessage = '보관함에 저장했어요';
   static const String analysisFinishedWithPendingMessage = '분석이 끝났어요';
 
-  // 알림·칸 강조가 보이는 시간
+  static const String analysisResumedAfterExitMessage = '앱이 꺼졌던 영상을 이어서 분석해요';
+
+  static const String analysisPausedMessage = '앱이 두 번 꺼져 멈췄어요. 눌러서 이어 하세요';
+
+  // 알림·칸 강조가 보이는 시간 (동작 버튼이 있으면 누를 시간까지)
   static const Duration noticeDuration = Duration(seconds: 4);
+  static const Duration actionNoticeDuration = Duration(seconds: 7);
 
   Timer? _hideTimer;
   int _lastNoticeId = 0;
@@ -43,20 +52,42 @@ class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   void showEditSavedWhileAnalyzing(String shotId) =>
       _show(editSavedWhileAnalyzingMessage, shotId);
 
+  /// 편집 화면 완료로 보관함에 저장한 샷: 영상으로도 저장할 수 있으면 "영상 저장" 동작을 붙임
+  void showShotSaved(String shotId, {required bool canSaveVideo}) =>
+      _show(shotSavedMessage, shotId, hasSaveVideoAction: canSaveVideo);
+
+  /// 알림의 동작 버튼을 눌렀거나 더 보일 필요가 없을 때 바로 내림
+  void dismiss() {
+    _hideTimer?.cancel();
+    state = null;
+  }
+
   /// 저장한 선이 있어 결과가 적용 대기로 남은 샷
   void showAnalysisFinishedWithPending(String shotId) =>
       _show(analysisFinishedWithPendingMessage, shotId);
 
-  void _show(String message, String shotId) {
+  /// 직전 실행이 분석 중 꺼져 다시 대기하는 샷
+  void showAnalysisResumedAfterExit(String shotId) =>
+      _show(analysisResumedAfterExitMessage, shotId);
+
+  /// 거듭 꺼져 자동 시작을 멈춘 샷
+  void showAnalysisPaused(String shotId) =>
+      _show(analysisPausedMessage, shotId);
+
+  void _show(String message, String shotId, {bool hasSaveVideoAction = false}) {
     _hideTimer?.cancel();
     _lastNoticeId++;
     state = LibraryNotice(
       id: _lastNoticeId,
       message: message,
       highlightedShotId: shotId,
+      hasSaveVideoAction: hasSaveVideoAction,
     );
-    _hideTimer = Timer(noticeDuration, () {
-      if (ref.mounted) state = null;
-    });
+    _hideTimer = Timer(
+      hasSaveVideoAction ? actionNoticeDuration : noticeDuration,
+      () {
+        if (ref.mounted) state = null;
+      },
+    );
   }
 }

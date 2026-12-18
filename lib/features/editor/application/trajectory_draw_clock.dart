@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 
 /// 궤적 그리기 시각: 영상 시각 > 그리기 시각, 영상 끝에서 재생이 이어지면 마지막 프레임에 멈춘 채 남은 궤적을 마저 진행
-/// 재생으로 끝에 닿으면 Ticker로 유지 시간 동안 진행, 탐색으로 끝에 닿으면 착지까지 한 번에 (#84)
+/// 재생으로 끝에 닿으면 Ticker로 유지 시간(지우기 포함) 동안 진행, 탐색으로 끝에 닿으면 착지까지 한 번에 (#84, #545)
 class TrajectoryDrawClock extends ChangeNotifier
     implements ValueListenable<Duration> {
   TrajectoryDrawClock({
@@ -41,7 +41,7 @@ class TrajectoryDrawClock extends ChangeNotifier
     if (overrun == _overrun) return;
     _overrun = overrun;
     _ticker.stop();
-    _playedHold = _isAtVideoEnd ? overrun.holdDuration : Duration.zero;
+    _playedHold = _isAtVideoEnd ? overrun.landingHoldDuration : Duration.zero;
   }
 
   bool get _isAtVideoEnd =>
@@ -63,7 +63,8 @@ class TrajectoryDrawClock extends ChangeNotifier
     if (_hasPlayedUpToEnd) {
       _ticker.start();
     } else {
-      _playedHold = _overrun.holdDuration;
+      // 탐색으로 끝: 착지 모습에서 멈춤 (지운 뒤 빈 화면 아님)
+      _playedHold = _overrun.landingHoldDuration;
     }
     _hasPlayedUpToEnd = false;
     notifyListeners();

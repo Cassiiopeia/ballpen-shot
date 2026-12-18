@@ -455,7 +455,13 @@ class VideoCompositor: NSObject, AVVideoCompositing {
       // Try to get source buffer from the first available track
       var sourceBuffer: CVPixelBuffer?
 
-      if !request.sourceTrackIDs.isEmpty {
+      // 요구 트랙에 타이밍 전용 트랙이 섞일 수 있어 층 지시의 영상 트랙 우선
+      let layerTrackID = (request.videoCompositionInstruction as? CustomVideoCompositionInstruction)?
+        .layerInstructions.first?.trackID
+      if let layerTrackID = layerTrackID, layerTrackID != kCMPersistentTrackID_Invalid {
+        sourceBuffer = request.sourceFrame(byTrackID: layerTrackID)
+      }
+      if sourceBuffer == nil, !request.sourceTrackIDs.isEmpty {
         sourceBuffer = request.sourceFrame(byTrackID: request.sourceTrackIDs[0].int32Value)
       }
 
@@ -620,11 +626,12 @@ class VideoCompositor: NSObject, AVVideoCompositing {
       let imageRect = outputImage.extent
 
       // Apply time-based overlay layers
+      // 층 구간은 [시작, 끝): 이웃한 층의 경계 프레임에 두 장이 겹치면 선이 두꺼워짐
       let currentTimeUs = Int64(CMTimeGetSeconds(request.compositionTime) * 1_000_000)
       for layer in overlayImageLayers {
         let inTimeRange =
           (layer.startUs == -1 || currentTimeUs >= layer.startUs)
-          && (layer.endUs == -1 || currentTimeUs <= layer.endUs)
+          && (layer.endUs == -1 || currentTimeUs < layer.endUs)
 
         if inTimeRange, let frame = layer.currentFrame(atUs: currentTimeUs) {
           var img = frame
@@ -741,11 +748,12 @@ class VideoCompositor: NSObject, AVVideoCompositing {
     if !imageBytesWithCropping {
       let imageRect = outputImage.extent
 
+      // 층 구간은 [시작, 끝): 이웃한 층의 경계 프레임에 두 장이 겹치면 선이 두꺼워짐
       let currentTimeUs = Int64(CMTimeGetSeconds(request.compositionTime) * 1_000_000)
       for layer in overlayImageLayers {
         let inTimeRange =
           (layer.startUs == -1 || currentTimeUs >= layer.startUs)
-          && (layer.endUs == -1 || currentTimeUs <= layer.endUs)
+          && (layer.endUs == -1 || currentTimeUs < layer.endUs)
         if inTimeRange, let frame = layer.currentFrame(atUs: currentTimeUs) {
           var img = frame
 

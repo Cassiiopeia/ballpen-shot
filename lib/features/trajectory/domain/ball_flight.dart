@@ -138,13 +138,34 @@ class BallFlight {
 
   /// points로 만든 곡선 (처음 쓸 때 한 번 계산)
   /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 점은 전부 따라감
-  late final TrajectoryCurve curve = TrajectoryCurve.fromPoints(
-    points,
-    isOutlierRejectionEnabled: impactTime != null,
-    isPathFollowing: isPathFollowing,
-    // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
-    isSmoothFollowing: isObservedTrack || _hasHandShapedTail,
-  );
+  late final TrajectoryCurve curve = _buildCurve();
+
+  // 저장한 관측 선이 있으면 그 선 + 꼬리 점, 없으면 점으로 계산
+  TrajectoryCurve _buildCurve() {
+    final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
+    if (tail != null && tail.seenLine.length >= 2) {
+      return TrajectoryCurve.throughSeenLine(
+        seenLine: tail.seenLine,
+        seenRatio: tail.seenRatio,
+        tailStart: tail.start,
+        seenPoints: <TrajectoryPoint>[
+          for (final TrajectoryPoint point in points)
+            if (!tail.isExtrapolated(point.time)) point,
+        ],
+        tailPoints: <TrajectoryPoint>[
+          for (final TrajectoryPoint point in points)
+            if (tail.isExtrapolated(point.time)) point,
+        ],
+      );
+    }
+    return TrajectoryCurve.fromPoints(
+      points,
+      isOutlierRejectionEnabled: impactTime != null,
+      isPathFollowing: isPathFollowing,
+      // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
+      isSmoothFollowing: isObservedTrack || _hasHandShapedTail,
+    );
+  }
 
   bool get _hasHandShapedTail =>
       isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
@@ -208,7 +229,8 @@ class BallFlight {
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
-    extrapolatedTail: replacedTail ?? extrapolatedTail,
+    // 점만 바꾸면 관측 선은 점에서 다시 계산
+    extrapolatedTail: replacedTail ?? extrapolatedTail?.withoutSeenLine(),
     targetPosition: targetPosition,
     targetDistance: targetDistance,
     carryDistance: carryDistance,
@@ -236,6 +258,26 @@ class BallFlight {
         : this.targetDistance,
     carryDistance: carryDistance != null ? carryDistance() : this.carryDistance,
   );
+
+  // 보관함 칸 그림: 첫 장면과 끝 프레임의 착지 자리가 이 거리(정규화)를 넘게 다르면 착지 링을 생략
+  static const double maxThumbnailLandingShift = 0.08;
+
+  /// 보관함 칸(첫 장면 위)에 착지 링을 그려도 되는지
+  /// 카메라가 공을 따라 크게 움직였으면 첫 장면 좌표의 착지 자리는 편집 화면 끝 프레임의 자리와 달라 false
+  bool get isLandingSameInThumbnail {
+    final CameraMotionTrack? motion = cameraMotion;
+    if (motion == null || curve.isEmpty) return true;
+    final Offset landing = curve.samples.last;
+    final Offset inFirstScene = motion.toFramePosition(
+      landing,
+      motion.samples.first.time,
+    );
+    final Offset inLastFrame = motion.toFramePosition(
+      landing,
+      motion.samples.last.time,
+    );
+    return (inLastFrame - inFirstScene).distance <= maxThumbnailLandingShift;
+  }
 
   /// 저장 좌표(점·곡선 표본) > time 프레임의 화면 좌표
   Offset toFramePosition(Offset storedPosition, Duration time) =>

@@ -40,6 +40,8 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
+import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -138,8 +140,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집
+  /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집 (거듭 꺼져 멈춘 샷은 열지 않고 이어서 분석)
   Future<void> _onShotPressed(Shot shot) {
+    if (shot.analysis?.isPausedByInterruptions ?? false) {
+      return _analysisCoordinator.resumePausedShot(shot.id);
+    }
     final String? videoFilePath = _resolveVideoFilePath(shot);
     return _openEditor(
       openVideo: () async => videoFilePath == null
@@ -248,6 +253,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     showAnalysisQueueSheet(
       context,
       AnalysisJobRowSource(
+        buildCourse: (Animation<double> progress) => TrajectoryCourse(
+          style: ref.read(defaultTrajectoryStyleProvider),
+          progress: progress,
+        ),
         readTitle: (AnalysisJob job) {
           final Shot? shot = _findJobShot(job);
           return shot == null
@@ -399,6 +408,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Scaffold(
           body: ShotDeletionToastLayer(
             isAnalysisBarVisible: isAnalysisBarVisible,
+            onNoticeActionPressed: _onExportShotPressed,
             child: _buildBody(homeBody),
           ),
         ),

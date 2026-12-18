@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/features/intro/domain/intro_flight_path.dart';
-import 'package:ballpen_shot/features/intro/presentation/widgets/intro_scene.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 분석 장면: 소개와 같은 저녁 장면, 공이 선 위를 진행률만큼 날아가고 공을 찾고 끝나면 그린에 도착 (못 찾으면 티 위에서 조용히 끝)
-/// 진행률이 바뀔 때만 한 번 움직이고 멈춤 (프레임마다 도는 반복 없음, 동작 줄이기면 바로 이동)
+/// 실제 분석 진행량만 코스에 표시하고 미검출은 출발점에 유지
 class AnalysisProgressScene extends StatefulWidget {
   const AnalysisProgressScene({
     super.key,
+    required this.buildCourse,
     required this.progressFraction,
     required this.isDone,
     required this.hasFoundBall,
     required this.semanticLabel,
     this.isPaused = false,
   });
+
+  final Widget Function(Animation<double>) buildCourse;
 
   // 묶음 전체 진행률 0..1
   final double progressFraction;
@@ -40,20 +40,26 @@ class _AnalysisProgressSceneState extends State<AnalysisProgressScene>
     value: _targetTimeline,
   );
 
-  /// 진행률 > 시간선 값: 날아감 구간에서 공이 진행률 위치에 오게 함 (끝나면 그린 도착)
-  double get _targetTimeline {
-    if (widget.isDone) return widget.hasFoundBall ? 1 : 0;
-    return IntroFlightPath.lookEnd +
-        widget.progressFraction.clamp(0.0, 1.0) *
-            (IntroFlightPath.flightEnd - IntroFlightPath.lookEnd);
+  double get _targetTimeline => widget.isDone
+      ? (widget.hasFoundBall ? 1 : 0)
+      : widget.progressFraction.clamp(0.0, 1.0);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (BsMotion.isReduced(context)) _timeline.value = _targetTimeline;
   }
 
   @override
   void didUpdateWidget(AnalysisProgressScene oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (BsMotion.isReduced(context)) {
+    if (widget.isPaused ||
+        widget.isDone ||
+        BsMotion.isReduced(context) ||
+        _targetTimeline < _timeline.value) {
       _timeline.value = _targetTimeline;
-    } else {
+    } else if (widget.progressFraction != oldWidget.progressFraction ||
+        oldWidget.isPaused) {
       _timeline.animateTo(_targetTimeline, curve: BsMotion.curve);
     }
   }
@@ -78,9 +84,10 @@ class _AnalysisProgressSceneState extends State<AnalysisProgressScene>
               opacity: widget.isPaused ? BsMotion.pausedSceneOpacity : 1,
               duration: fadeDuration,
               curve: BsMotion.curve,
-              child: IntroScene(
-                timeline: _timeline,
-                semanticLabel: widget.semanticLabel,
+              child: Semantics(
+                label: widget.semanticLabel,
+                image: true,
+                child: widget.buildCourse(_timeline),
               ),
             ),
             IgnorePointer(
