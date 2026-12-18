@@ -110,6 +110,19 @@ void main() {
         expect(notice?.message, '분석이 끝났어요');
         expect(notice?.highlightedShotId, 'shot-2');
 
+        // 완료 저장 알림: 영상 저장 동작은 저장할 영상이 있을 때만, 동작이 있으면 더 오래 보임
+        notifier.showShotSaved('shot-3', canSaveVideo: true);
+        notice = container.read(libraryNoticeProvider);
+        expect(notice?.message, '보관함에 저장했어요');
+        expect(notice?.hasSaveVideoAction, isTrue);
+        await tester.pump(LibraryNoticeNotifier.noticeDuration);
+        expect(container.read(libraryNoticeProvider), isNotNull);
+        notifier.showShotSaved('shot-4', canSaveVideo: false);
+        expect(
+          container.read(libraryNoticeProvider)?.hasSaveVideoAction,
+          isFalse,
+        );
+
         await tester.pump(LibraryNoticeNotifier.noticeDuration);
         expect(container.read(libraryNoticeProvider), isNull);
       },
