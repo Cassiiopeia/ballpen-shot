@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-18T05:21:26Z",
-    "currentVersion": "0.62.2",
+    "lastUpdated": "2026-12-18T05:45:17Z",
+    "currentVersion": "0.62.3",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 79
+    "totalReleases": 80
   },
   "releases": [
+    {
+      "version": "0.62.3",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-18",
+      "pr_number": 605,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 안드로이드로 찍은 HDR 영상도 분석할 때 화면이 뿌옇지 않게 SDR 색으로 읽어요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "안드로이드로 찍은 HDR 영상도 분석할 때 화면이 뿌옇지 않게 SDR 색으로 읽어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.62.2",
       "project_type": "flutter",
