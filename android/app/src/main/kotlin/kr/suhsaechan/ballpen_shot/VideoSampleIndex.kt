@@ -16,6 +16,8 @@ class VideoSampleIndex private constructor(
     val storedHeight: Int,
     // 표시 회전 (0, 90, 180, 270)
     val rotationDegrees: Int,
+    // 색 전달 함수 (MediaFormat.COLOR_TRANSFER_*: 3 SDR, 6 PQ, 7 HLG, 없으면 SDR)
+    val colorTransfer: Int,
     private val samplePresentationTimes: LongArray,
     private val syncPresentationTimes: TreeSet<Long>,
 ) {
@@ -75,6 +77,11 @@ class VideoSampleIndex private constructor(
                         format.getInteger(MediaFormat.KEY_ROTATION)
                     } else {
                         0
+                    },
+                    colorTransfer = if (format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {
+                        format.getInteger(MediaFormat.KEY_COLOR_TRANSFER)
+                    } else {
+                        MediaFormat.COLOR_TRANSFER_SDR_VIDEO
                     },
                     samplePresentationTimes = sampleTimes.toLongArray(),
                     syncPresentationTimes = syncTimes,
