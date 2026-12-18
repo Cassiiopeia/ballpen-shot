@@ -1,14 +1,37 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-18T11:18:09Z",
-    "currentVersion": "0.64.0",
+    "lastUpdated": "2026-12-18T12:06:14Z",
+    "currentVersion": "0.64.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 86
+    "totalReleases": 87
   },
   "releases": [
+    {
+      "version": "0.64.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-18",
+      "pr_number": 629,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 스토어 소개 이미지를 최신 화면으로 바꿨어요 (착지점 확대경, 보관함 화면 포함)",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "스토어 소개 이미지를 최신 화면으로 바꿨어요 (착지점 확대경, 보관함 화면 포함)"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Refreshed the store screenshots with the latest app screens, including the landing magnifier and the library",
+        "ja-JP": "- ストアの紹介画像を最新の画面に更新しました（着地点ルーペ、ライブラリ画面を含む）"
+      }
+    },
     {
       "version": "0.64.0",
       "project_type": "flutter",
