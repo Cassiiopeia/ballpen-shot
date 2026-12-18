@@ -315,6 +315,43 @@ void main() {
             closeTo(landingTime(-0.1).inMilliseconds, 2),
           );
         },
+    '영상 끝이 공중인 타구도 착지를 옮겨 꼬리를 붙이면 정점이 꺾이지 않음(#602): 정점 높이 유지, 이음새 접선 연속':
+        () {
+          // 관측만 있는 타구: 정점(스텝 14)을 막 지난 스텝 17까지, 꺾임 기준은 원래 정점
+          final double originalCurvature = maximumCurvature(<Offset>[
+            for (int step = 0; step <= 400; step++)
+              projectileFlight().curve.positionAtProgress(step / 400),
+          ]);
+          final BallFlight observedOnly = BallFlight(
+            points: projectileFlight().points.take(18).toList(),
+            impactTime: Duration.zero,
+            isObservedTrack: true,
+          );
+          for (final Offset landing in const <Offset>[
+            Offset(0.75, 0.8),
+            Offset(0.62, 0.7),
+          ]) {
+            final BallFlight moved = TrajectoryLandingBend.moveLanding(
+              observedOnly,
+              landing,
+            );
+            final List<Offset> curve = <Offset>[
+              for (int step = 0; step <= 400; step++)
+                moved.curve.positionAtProgress(step / 400),
+            ];
+            expect(
+              curve.map((Offset position) => position.dy).reduce(math.min),
+              closeTo(0.2, 0.01),
+              reason: '$landing',
+            );
+            expect(
+              maximumCurvature(curve),
+              lessThan(originalCurvature * 2.5),
+              reason: '$landing',
+            );
+            expect(moved.points.last.position, landing);
+          }
+        },
     '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 꺾임 정도는 원래 정점의 2.5배 이하, 정점은 원래 높이, 내려올수록 빨라짐':
         () {
           final BallFlight base = projectileFlight();
