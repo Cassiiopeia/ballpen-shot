@@ -40,6 +40,12 @@ end
 
 default_platform(:android)
 
+# 스토어 휴대전화 스크린샷 > metadata/android/{언어}/images/phoneScreenshots 에 이미지(png·jpg)가 있으면 true (없으면 기존처럼 건너뜀)
+# fastlane 은 android/ 에서 실행 > 경로는 android/fastlane/metadata/android 기준
+def has_phone_screenshots?
+  !Dir.glob(File.join(__dir__, "metadata", "android", "*", "images", "phoneScreenshots", "*.{png,jpg,jpeg}")).empty?
+end
+
 platform :android do
   desc "Build AAB"
   lane :build_aab do
@@ -201,7 +207,7 @@ platform :android do
       skip_upload_apk: true,                       # no APK upload
       skip_upload_metadata: true,                  # no metadata upload
       skip_upload_images: true,                    # no image upload
-      skip_upload_screenshots: true,               # no screenshot upload
+      skip_upload_screenshots: !has_phone_screenshots?, # 스크린샷 폴더에 파일이 있을 때만 올림 (그 종류의 기존 스크린샷 교체)
       skip_upload_changelogs: false,               # upload the changelog (picked up from the metadata directory)
       # release_status: 'draft',                   # ⚠️ use for Draft Apps (unreleased) - no completed/production promotion
       release_status: 'completed',                 # after the app is published, deploy immediately as completed
