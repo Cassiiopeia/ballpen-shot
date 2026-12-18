@@ -5,7 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/weighted_polynomial_fit.dart';
 
 /// 끌어 옮긴 착지까지의 예측 구간: 관측 끝의 위치·속도·가속도를 이어받는 시간 기준 곡선 (#602)
-/// 세로: 정점까지 중력 포물선 > 정점에서 천천히 매달렸다 빨라지는 하강(상승 시간의 1.2배, 끝 속도 상한)
+/// 세로: 정점까지 중력 포물선 > 정점에서 천천히 매달렸다 빨라지는 하강(상승 시간의 1.1~1.4배(기준 1.3), 끝 속도 상한)
 /// 가로: 관측 끝의 속도·가속도에 착지까지 필요한 만큼만 0에서 서서히 더함 (모서리·대각선 직선 없음)
 class TrajectoryProjectileTail {
   const TrajectoryProjectileTail._({
@@ -40,20 +40,22 @@ class TrajectoryProjectileTail {
   static const double _minimumGravity = 0.05;
   // 가로 가속도 상한 (중력 대비): 잡음이 곡선을 흔들지 않게
   static const double _maximumHorizontalAccelerationPerGravity = 0.15;
-  // 하강 시간 / 상승 시간: 뒤에서 본 공은 멀어져 화면 속도가 줄어 하강이 더 길게 보임 (실제 1.0~1.4)
-  static const double _descentToAscentTimeRatio = 1.2;
+  // 하강 시간 / 상승 시간: 뒤에서 본 공은 멀어져 화면 속도가 줄어 하강이 더 길게 보임 (실제 1.1~1.4)
+  static const double _descentToAscentTimeRatio = 1.3;
   // 상승 시간 하한 (초): 관측이 정점 가까이일 때 시간이 0으로 무너지지 않게
   static const double _minimumAscentSeconds = 0.4;
-  // 낙차가 달라질 때 하강 시간 배율 범위 (낙차 제곱근 비례): 하강/상승 시간이 1.0~1.4배 안에 머묾
-  static const double _minimumDropTimeScale = 1 / _descentToAscentTimeRatio;
-  static const double _maximumDropTimeScale = 1.4 / _descentToAscentTimeRatio;
+  // 낙차가 달라질 때 하강 시간 배율 범위 (낙차 제곱근 비례): 하강/상승 시간이 1.1~1.4배 안에 머묾
+  static const double _minimumDropTimeScale = 0.93;
+  static const double _maximumDropTimeScale = 1.07;
   static const double _minimumDescentSeconds = 0.25;
   // 정점이 이보다 가까우면(초) 포물선 + 하강 곡선 대신 현재 상태에서 바로 착지로 잇는 5차식
   static const double _minimumApexAheadSeconds = 0.08;
   // 하강 곡선 a(위치 = a·u² + (1-a)·u³): 시작 가속도를 중력에 맞추되 끝 가속도가 0 이상이 되는 상한
-  static const double _maximumDescentCurve = 1.5;
+  static const double _maximumDescentCurve = 0.9;
   // 착지 가로 속도 / 평균 가로 속도: 작을수록 끝이 곧게 내려꽂히는 둥근 어깨 (0이면 수직 착지)
   static const double _landingSpeedPerMeanSpeed = 0.5;
+  // 중력을 못 믿을 때 세로 속도 상한 (중력 x 초): 정점에서 이 시간 이내
+  static const double _untrustedSpeedPerGravitySeconds = 0.3;
   // 평균 가로 속도가 시작 속도의 이 비율보다 작으면 지나쳤다 되돌아와야 하는 착지
   static const double _overshootMeanPerStartSpeed = 0.5;
   // 방향이 이 각도(도) 넘게 꺾인 관측 점은 부딪힘으로 보고 그 앞은 속도 계산에 쓰지 않음
@@ -88,44 +90,35 @@ class TrajectoryProjectileTail {
     final List<TrajectoryPoint> recent = _toRecentSmoothPoints(observed);
     if (recent.length < _minimumFitPointCount) return null;
     final Duration startTime = recent.last.time;
-    final List<double> seconds = <double>[
-      for (final TrajectoryPoint point in recent)
-        (point.time - startTime).inMicroseconds /
-            Duration.microsecondsPerSecond,
-    ];
-    final List<double> weights = List<double>.filled(recent.length, 1);
-    final List<double>? horizontal = WeightedPolynomialFit.fitQuadratic(
-      <double>[for (final TrajectoryPoint point in recent) point.position.dx],
-      seconds,
-      weights,
-    );
+    final List<double>? horizontal = _fitHorizontal(recent, startTime);
     final List<double>? vertical = _fitVertical(recent, shape, startTime);
     if (horizontal == null || vertical == null) return null;
-    final double gravity = 2 * vertical[2];
-    if (gravity < _minimumGravity) return null;
-    final double verticalSpeed = vertical[1];
+    final ({double gravity, double speed})? state = _toVerticalState(
+      vertical: vertical,
+      observed: observed,
+      start: start,
+      startTime: startTime,
+    );
+    if (state == null) return null;
+    final double gravity = state.gravity;
+    final double verticalSpeed = state.speed;
     // 정점 높이 (시작 기준 위로): 착지가 이보다 위면 닿을 수 없음
     final double apexY =
         start.dy - verticalSpeed * verticalSpeed / (2 * gravity);
     if (landing.dy <= apexY) return null;
-    final double apexSeconds = -verticalSpeed / gravity;
-    // 상승 시간 = 발사(첫 관측 점)부터 정점까지, 하강 시간 = 상승 시간 x 비율 x 낙차 배율
-    final double ascentSeconds = math.max(
-      _minimumAscentSeconds,
-      apexSeconds -
-          (observed.first.time - startTime).inMicroseconds /
-              Duration.microsecondsPerSecond,
+    // 정점 시각: 2차식 정점과 관측에서 가장 높았던 점 중 나중 것 (눈에 보이는 정점 뒤에서 하강을 셈)
+    final double apexSeconds = math.max(
+      -verticalSpeed / gravity,
+      _toHighestObservedSeconds(observed, startTime),
     );
-    final double risen = math.max(0.05, observed.first.position.dy - apexY);
+    final double descentSeconds = _toDescentSeconds(
+      observed: observed,
+      startTime: startTime,
+      apexSeconds: apexSeconds,
+      apexY: apexY,
+      landingY: landing.dy,
+    );
     final double dropped = landing.dy - apexY;
-    final double descentSeconds = math.max(
-      _minimumDescentSeconds,
-      ascentSeconds *
-          _descentToAscentTimeRatio *
-          math
-              .sqrt(dropped / risen)
-              .clamp(_minimumDropTimeScale, _maximumDropTimeScale),
-    );
     final double duration = math.max(
       _minimumDescentSeconds,
       apexSeconds + descentSeconds,
@@ -156,6 +149,91 @@ class TrajectoryProjectileTail {
       descentCurve: descentCurve,
       descentSeconds: descentSeconds,
       apexY: apexY,
+    );
+  }
+
+  /// 가로 2차식 [위치, 속도, 휨/2]: 마지막 관측 점들
+  static List<double>? _fitHorizontal(
+    List<TrajectoryPoint> recent,
+    Duration startTime,
+  ) {
+    return WeightedPolynomialFit.fitQuadratic(
+      <double>[for (final TrajectoryPoint point in recent) point.position.dx],
+      <double>[
+        for (final TrajectoryPoint point in recent)
+          (point.time - startTime).inMicroseconds /
+              Duration.microsecondsPerSecond,
+      ],
+      List<double>.filled(recent.length, 1),
+    );
+  }
+
+  /// 세로 중력·속도: 2차식 그대로, 휨을 못 믿으면(정점 근처) 관측 전체를 상승으로 보고 낙차/시간으로 추정, 못 구하면 null
+  static ({double gravity, double speed})? _toVerticalState({
+    required List<double> vertical,
+    required List<TrajectoryPoint> observed,
+    required Offset start,
+    required Duration startTime,
+  }) {
+    final double fittedGravity = 2 * vertical[2];
+    if (fittedGravity >= _minimumGravity) {
+      return (gravity: fittedGravity, speed: vertical[1]);
+    }
+    final double observedSeconds = math.max(
+      _minimumAscentSeconds,
+      (startTime - observed.first.time).inMicroseconds /
+          Duration.microsecondsPerSecond,
+    );
+    final double rise = observed.first.position.dy - start.dy;
+    if (rise <= 0) return null;
+    final double gravity = math.max(
+      _minimumGravity,
+      2 * rise / (observedSeconds * observedSeconds),
+    );
+    return (
+      gravity: gravity,
+      speed: vertical[1].clamp(
+        -gravity * _untrustedSpeedPerGravitySeconds,
+        gravity * _untrustedSpeedPerGravitySeconds,
+      ),
+    );
+  }
+
+  /// 관측에서 가장 높은(화면 y 최소) 점의 시각 (끝 점 기준 초, 0 이하)
+  static double _toHighestObservedSeconds(
+    List<TrajectoryPoint> observed,
+    Duration startTime,
+  ) {
+    TrajectoryPoint highest = observed.first;
+    for (final TrajectoryPoint point in observed) {
+      if (point.position.dy < highest.position.dy) highest = point;
+    }
+    return (highest.time - startTime).inMicroseconds /
+        Duration.microsecondsPerSecond;
+  }
+
+  /// 하강 시간: 상승 시간(발사 > 정점) x 비율 x 낙차 배율(낙차 제곱근 비례, 범위 제한)
+  static double _toDescentSeconds({
+    required List<TrajectoryPoint> observed,
+    required Duration startTime,
+    required double apexSeconds,
+    required double apexY,
+    required double landingY,
+  }) {
+    final double ascentSeconds = math.max(
+      _minimumAscentSeconds,
+      apexSeconds -
+          (observed.first.time - startTime).inMicroseconds /
+              Duration.microsecondsPerSecond,
+    );
+    final double risen = math.max(0.05, observed.first.position.dy - apexY);
+    return math.max(
+      _minimumDescentSeconds,
+      ascentSeconds *
+          _descentToAscentTimeRatio *
+          math
+              .sqrt((landingY - apexY) / risen)
+              .clamp(_minimumDropTimeScale, _maximumDropTimeScale),
     );
   }
 
