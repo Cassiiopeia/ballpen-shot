@@ -9,6 +9,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_preset_thumbnail.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
@@ -16,7 +18,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리, 누르면 바로 저장
+/// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리·자동 페이드, 누르면 바로 저장
 /// 편집 화면 "기본값으로 사용"과 같은 값
 class TrajectoryDefaultStylePage extends ConsumerWidget {
   const TrajectoryDefaultStylePage({super.key});
@@ -25,6 +27,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
   static const String presetTitle = '프리셋';
   static const String colorTitle = '색';
   static const String thicknessTitle = '두께';
+  static const String fadeTitle = '자동 페이드';
   static const String tailTitle = '꼬리';
 
   @override
@@ -50,6 +53,18 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                 _buildColorPanel(style, save),
                 const SizedBox(height: BsSpacing.md),
                 _buildLinePanel(style, save),
+                const SizedBox(height: BsSpacing.md),
+                BsPanel(
+                  child: BsListRow(
+                    title: fadeTitle,
+                    description: '착지 후 선이 서서히 사라져요',
+                    trailing: BsSwitch(isOn: style.isFadeOutEnabled),
+                    isToggledOn: style.isFadeOutEnabled,
+                    onPressed: () => save(
+                      style.copyWith(isFadeOutEnabled: !style.isFadeOutEnabled),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -62,6 +77,9 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
     TrajectoryStyle style,
     ValueChanged<TrajectoryStyle> save,
   ) {
+    // 프리셋에 포함된 페이드가 사용자의 새 영상 설정을 바꾸지 않도록 분리
+    TrajectoryStyle applyPreset(TrajectoryPreset preset) =>
+        preset.style.copyWith(isFadeOutEnabled: style.isFadeOutEnabled);
     return _TitledPanel(
       title: presetTitle,
       child: SingleChildScrollView(
@@ -77,8 +95,8 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                     color: BsColors.background,
                     child: TrajectoryPresetThumbnail(style: preset.style),
                   ),
-                  isSelected: preset.style == style,
-                  onPressed: () => save(preset.style),
+                  isSelected: applyPreset(preset) == style,
+                  onPressed: () => save(applyPreset(preset)),
                 ),
               ),
           ],

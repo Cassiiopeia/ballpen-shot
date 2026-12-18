@@ -23,6 +23,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 /// 목록 시트 한 줄의 내용과 동작: 샷을 아는 쪽(홈)이 채움
 class AnalysisJobRowSource {
   const AnalysisJobRowSource({
+    required this.buildCourse,
     required this.readTitle,
     required this.buildLeading,
     required this.onOpenPressed,
@@ -31,6 +32,7 @@ class AnalysisJobRowSource {
     required this.readBackgroundLine,
   });
 
+  final Widget Function(Animation<double>) buildCourse;
   final String Function(AnalysisJob job) readTitle;
   final Widget Function(AnalysisJob job) buildLeading;
   final ValueChanged<AnalysisJob> onOpenPressed;
@@ -86,13 +88,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
       children: <Widget>[
         // 실패가 없으면 진행·완료 장면, 실패가 있으면 시무룩한 공 (낮은 화면에서는 그림이 줄어듦)
         if (summary.failedCount == 0)
-          AnalysisProgressScene(
-            progressFraction: summary.overallFraction,
-            isDone: !summary.hasActiveJob,
-            hasFoundBall: _hasFoundBall(summary),
-            semanticLabel: _sceneSemanticLabel,
-            isPaused: isPaused,
-          )
+          _buildProgressScene(summary, isPaused)
         else
           Flexible(
             child: BsIllustration(
@@ -180,6 +176,17 @@ class AnalysisQueueSheet extends ConsumerWidget {
       style: BsTypography.label.copyWith(color: BsColors.textSecondary),
     ),
   );
+
+  /// 분석 결과와 진행 상태를 홈이 제공한 코스 위에 표시
+  Widget _buildProgressScene(AnalysisQueueSummary summary, bool isPaused) =>
+      AnalysisProgressScene(
+        buildCourse: rowSource.buildCourse,
+        progressFraction: summary.overallFraction,
+        isDone: !summary.hasActiveJob,
+        hasFoundBall: _hasFoundBall(summary),
+        semanticLabel: _sceneSemanticLabel,
+        isPaused: isPaused,
+      );
 
   /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
   Widget _buildHeader(WidgetRef ref, AnalysisQueueSummary summary) {

@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/overlay_light_format_native.dart'
+    if (dart.library.js_interop) 'package:ballpen_shot/features/editor/presentation/export/overlay_light_format_web.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/overlay_png_encoder.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
@@ -127,16 +129,15 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
 
   /// 그림 > PNG: iOS 는 가볍게 직접 인코딩 (#550), 그 외는 Flutter 인코더 (같은 결과를 확인한 곳만 바꿈)
   Future<Uint8List> _encodePng(ui.Image image) async {
-    final bool isLightEncoding = defaultTargetPlatform == TargetPlatform.iOS;
+    final ui.ImageByteFormat? lightFormat =
+        defaultTargetPlatform == TargetPlatform.iOS ? overlayLightFormat : null;
     final ByteData? bytes = await image.toByteData(
-      format: isLightEncoding
-          ? ui.ImageByteFormat.rawExtendedRgba128
-          : ui.ImageByteFormat.png,
+      format: lightFormat ?? ui.ImageByteFormat.png,
     );
     if (bytes == null) {
       throw const FormatException('overlay frame png encoding failed');
     }
-    if (!isLightEncoding) {
+    if (lightFormat == null) {
       return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
     }
     return encodeOverlayPng(

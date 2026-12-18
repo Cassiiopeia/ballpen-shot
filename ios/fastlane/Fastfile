@@ -82,6 +82,13 @@ SHOULD_REPLACE_VERSION_IN_REVIEW = (ENV["STORE_REPLACE_IN_REVIEW"] || "true").st
 REVIEW_UNLOCK_POLL_SECONDS = 10
 REVIEW_UNLOCK_POLL_COUNT = 30
 
+# 새 버전 > 심사 중 버전일 때만 true (늦게 끝난 옛 배포가 최신 심사를 취소하지 않게)
+def is_newer_version(new_version, locked_version)
+  Gem::Version.new(new_version.to_s.strip) > Gem::Version.new(locked_version.to_s.strip)
+rescue ArgumentError
+  false
+end
+
 # 진행 중 심사 제출 취소 > 잠금 풀림 대기. 풀리면 true, 아니면 false (호출부가 기존처럼 건너뜀)
 def cancel_review_in_progress(app_id, locked_version)
   app = Spaceship::ConnectAPI::App.find(app_id)
@@ -145,8 +152,8 @@ platform :ios do
     puts "✅ TESTFLIGHT upload done!"
 
     locked_version = prepare_appstore ? find_version_locked_by_review(app_id) : nil
-    # 심사 중인 이전 버전 > 취소하고 새 버전으로 교체 (같은 버전·상태 불명은 건드리지 않음)
-    is_replaceable = locked_version && locked_version != "unknown" && locked_version != ENV["APP_VERSION"]
+    # 심사 중인 이전 버전 > 취소하고 새 버전으로 교체 (더 높은 버전일 때만, 상태 불명은 건드리지 않음)
+    is_replaceable = locked_version && locked_version != "unknown" && is_newer_version(ENV["APP_VERSION"], locked_version)
     if SHOULD_REPLACE_VERSION_IN_REVIEW && is_replaceable && cancel_review_in_progress(app_id, locked_version)
       UI.message("[store replace] replaced: review #{locked_version} -> #{ENV['APP_VERSION']}")
       locked_version = nil

@@ -71,6 +71,7 @@ class AnalysisMethodPicker extends ConsumerWidget {
   /// null = 직접 설정 칸
   Widget _buildSegments(WidgetRef ref, AnalysisMethodSelection selection) {
     return BsSegmentedControl<AnalysisAccuracyMode?>(
+      isCompact: true,
       options: <BsSegmentOption<AnalysisAccuracyMode?>>[
         for (final AnalysisAccuracyMode mode in AnalysisAccuracyMode.values)
           BsSegmentOption<AnalysisAccuracyMode?>(

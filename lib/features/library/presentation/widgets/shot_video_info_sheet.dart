@@ -10,7 +10,7 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_in
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -109,7 +109,7 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
         if (snapshot.connectionState != ConnectionState.done) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: BsSpacing.lg),
-            child: Center(child: BsProgressSpinner()),
+            child: Center(child: TrajectoryLoading(isCompact: true)),
           );
         }
         return Column(
