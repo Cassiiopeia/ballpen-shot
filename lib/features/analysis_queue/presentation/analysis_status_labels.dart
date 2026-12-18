@@ -1,6 +1,7 @@
 import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 
 /// 분석 목록 문구: 작업 상태 한 줄, 결과, 분석 줄 제목·보조 글·구분, 끝난 수, 잠시 멈춤 안내 (단계·실패 문구는 AutoTrackStatusLabels)
@@ -29,6 +30,17 @@ abstract final class AnalysisStatusLabels {
     };
   }
 
+  /// 분석 중 한 줄: "공 찾는 중 · 42% · 약 1분 12초 남음" (측정한 남은 시간이 없거나 0이면 뒤를 생략)
+  static String formatAnalyzingWithRemaining(AnalysisProgress progress) {
+    final Duration? remaining = progress.estimatedRemaining;
+    final String analyzingLine = AutoTrackStatusLabels.formatAnalyzing(
+      progress,
+    );
+    if (remaining == null || remaining.inSeconds <= 0) return analyzingLine;
+    return '$analyzingLine$barSegmentSeparator'
+        '${AutoTrackStatusLabels.formatEstimatedRemaining(remaining)}';
+  }
+
   /// 작업 상태 한 줄 (목록 시트)
   static String formatJobStatus(
     AnalysisJob job,
@@ -39,7 +51,7 @@ abstract final class AnalysisStatusLabels {
     AnalysisJobStatus.analyzing =>
       isPaused
           ? AutoTrackStatusLabels.formatPausedProgress(job.progress)
-          : AutoTrackStatusLabels.formatAnalyzing(job.progress),
+          : formatAnalyzingWithRemaining(job.progress),
     AnalysisJobStatus.finished => formatOutcome(job),
     AnalysisJobStatus.failed => AutoTrackStatusLabels.toFailureLine(
       job.failureReason,
