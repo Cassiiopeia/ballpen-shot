@@ -58,6 +58,13 @@ def resolve_review_notes(path)
 end
 # <<< store-text
 
+# 스토어 스크린샷 폴더 > 언어 폴더에 이미지(png·jpg)가 하나라도 있으면 그 경로, 없으면 nil (기존처럼 건너뜀)
+# 모양: ios/fastlane/screenshots/{언어}/{순번}_{규격}.jpg — 규격은 deliver 가 크기로 판별
+def resolve_screenshots_path(path)
+  return nil unless File.directory?(path)
+  Dir.glob(File.join(path, "*", "*.{png,jpg,jpeg}")).empty? ? nil : path
+end
+
 # Version waiting for review / in review > that version string. A failed lookup counts as locked too (do not touch what is unknown)
 # deliver changes the version label and metadata first and then fails at build selection, so block it before that
 def find_version_locked_by_review(app_id)
@@ -212,6 +219,10 @@ platform :ios do
 
       UI.message("📂 metadata_path=#{metadata_path}")
 
+      # 스크린샷: 폴더에 파일이 있을 때만 올림 (그 언어의 기존 스크린샷은 모두 교체)
+      screenshots_path = resolve_screenshots_path(File.join(workspace, ENV["APP_ROOT"] || ".", "ios", "fastlane", "screenshots"))
+      UI.message(screenshots_path ? "🖼️  Uploading screenshots: #{screenshots_path}" : "⏭️  No screenshots folder — existing ASC screenshots stay")
+
       deliver(
         api_key: api_key,
         app_identifier: app_id,
@@ -224,7 +235,9 @@ platform :ios do
         skip_binary_upload: true,
         skip_metadata: false,
         metadata_path: metadata_path,
-        skip_screenshots: true,
+        skip_screenshots: screenshots_path.nil?,
+        screenshots_path: screenshots_path,
+        overwrite_screenshots: !screenshots_path.nil?,
         precheck_include_in_app_purchases: false,
         submission_information: {
           add_id_info_uses_idfa: false
