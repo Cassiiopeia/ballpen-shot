@@ -235,7 +235,7 @@ void main() {
             else -> 0f
         }
 
-        // HDR(BT.2020 HLG·PQ 부호값) > 선형 빛 (SDR 흰색 203nit = 1) > BT.709 > 하이라이트만 눌러 SDR 부호값
+        // HDR(BT.2020 HLG·PQ 부호값) > 선형 빛 > BT.709 > 최대 채널 Hable 톤맵 > BT.709 OETF (ffmpeg zscale+hable 기준에 맞춤, HdrToSdrLut 와 같은 식)
         const val FRAGMENT_SHADER = """
 #extension GL_OES_EGL_image_external : require
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -247,38 +247,56 @@ varying vec2 vTextureCoord;
 uniform samplerExternalOES sTexture;
 uniform float uTransfer;
 
+// HLG: 장면광 * 휘도^-0.22 * 1.18 (기준 영상 평균 밝기·채도에 맞춘 실측 계수)
 vec3 hlgToDisplayLight(vec3 signal) {
     vec3 low = signal * signal / 3.0;
     vec3 high = (exp((signal - 0.55991073) / 0.17883277) + 0.28466892) / 12.0;
     vec3 scene = mix(low, high, step(vec3(0.5), signal));
-    // 시스템 감마 1.2 (1000nit 기준 OOTF), 1 = 1000nit
     float sceneLuma = dot(scene, vec3(0.2627, 0.678, 0.0593));
-    return scene * pow(max(sceneLuma, 1e-6), 0.2) * (1000.0 / 203.0);
+    return scene * pow(max(sceneLuma, 1e-6), -0.22) * 1.18;
 }
 
+// PQ: 1 = 100nit
 vec3 pqToDisplayLight(vec3 signal) {
     vec3 root = pow(clamp(signal, 0.0, 1.0), vec3(1.0 / 78.84375));
     vec3 numerator = max(root - 0.8359375, 0.0);
     vec3 denominator = 18.8515625 - 18.6875 * root;
-    return pow(numerator / denominator, vec3(1.0 / 0.1593017578125)) * (10000.0 / 203.0);
+    return pow(numerator / denominator, vec3(1.0 / 0.1593017578125)) * 100.0;
 }
 
-// 0.75 까지는 그대로, 그 위는 1 로 부드럽게 수렴
-vec3 softKnee(vec3 light) {
-    vec3 over = max(light - 0.75, 0.0);
-    return min(light, vec3(0.75)) + 0.25 * (1.0 - exp(-over / 0.25));
+float hable(float x) {
+    return (x * (x * 0.15 + 0.05) + 0.004) / (x * (x * 0.15 + 0.5) + 0.06) - 0.02 / 0.3;
+}
+
+// 가장 센 채널로 배율을 정해 색 비율 유지, peak 에서 1
+vec3 toneMapByMaxChannel(vec3 light, float peak) {
+    float signal = max(max(light.r, light.g), max(light.b, 1e-6));
+    return light * (hable(signal) / hable(peak) / signal);
+}
+
+vec3 toBt709Code(vec3 light) {
+    vec3 clamped = clamp(light, 0.0, 1.0);
+    vec3 low = clamped * 4.5;
+    vec3 high = 1.099 * pow(max(clamped, vec3(1e-6)), vec3(0.45)) - 0.099;
+    return mix(high, low, step(clamped, vec3(0.018)));
 }
 
 void main() {
     vec4 color = texture2D(sTexture, vTextureCoord);
     if (uTransfer > 0.5) {
-        vec3 light = uTransfer < 1.5 ? hlgToDisplayLight(color.rgb) : pqToDisplayLight(color.rgb);
-        light = mat3(
+        bool isHlg = uTransfer < 1.5;
+        vec3 light = isHlg ? hlgToDisplayLight(color.rgb) : pqToDisplayLight(color.rgb);
+        light = max(mat3(
             1.6605, -0.1246, -0.0182,
             -0.5876, 1.1329, -0.1006,
             -0.0728, -0.0083, 1.1187
-        ) * light;
-        color.rgb = pow(clamp(softKnee(max(light, 0.0)), 0.0, 1.0), vec3(1.0 / 2.4));
+        ) * light, 0.0);
+        if (!isHlg) {
+            // PQ 만 채도 20% 줄임 (기준 영상 채도에 맞춤)
+            float luma = dot(light, vec3(0.2126, 0.7152, 0.0722));
+            light = max(vec3(luma) + 0.8 * (light - vec3(luma)), 0.0);
+        }
+        color.rgb = toBt709Code(toneMapByMaxChannel(light, isHlg ? 1.0 : 6.0));
     }
     gl_FragColor = color;
 }

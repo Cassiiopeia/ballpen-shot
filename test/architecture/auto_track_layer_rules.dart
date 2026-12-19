@@ -31,6 +31,9 @@ final RegExp _autoTrackDataImport = RegExp(
   r"""import\s+['"][^'"]*features/auto_track/data/""",
 );
 
+// 예외 1건: C 계산 선언 (#509). isolate 안 domain 계산이 바로 불러야 하고, 입출력 없는 계산만 선언
+const String _nativeKernelFile = 'align_kernels_native.dart';
+
 /// 자동 감지 계층 규칙 행
 TestRows readAutoTrackLayerRules() {
   final List<File> featureFiles = listDartFiles('lib/features');
@@ -43,7 +46,9 @@ TestRows readAutoTrackLayerRules() {
           for (final RegExpMatch importMatch in _importLine.allMatches(
             readCodeWithoutComments(file),
           ))
-            if (!_autoTrackDomainAllowedLibraries.contains(
+            if (!(file.path.endsWith(_nativeKernelFile) &&
+                    importMatch.group(1) == 'dart:ffi') &&
+                !_autoTrackDomainAllowedLibraries.contains(
                   importMatch.group(1),
                 ) &&
                 (importMatch.group(1)!.contains(':') ||

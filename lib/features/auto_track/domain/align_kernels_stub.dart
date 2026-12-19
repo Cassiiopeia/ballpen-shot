@@ -1,0 +1,50 @@
+import 'dart:typed_data';
+
+/// dart:ffi 가 없는 플랫폼: C 코드 없음 (align_kernels_native.dart 와 같은 모양)
+abstract final class AlignKernels {
+  static bool isEnabled = false;
+
+  static bool get isUsable => false;
+
+  static int warp(
+    Uint8List from,
+    int sourceWidth,
+    int sourceHeight,
+    Float64List matrix,
+    int left,
+    int top,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List outside,
+  ) => throw UnsupportedError('align kernels');
+
+  static double cost(
+    Uint8List fromPixels,
+    Uint8List toPixels,
+    int width,
+    int left,
+    int right,
+    int top,
+    int bottom,
+    int shiftX,
+    int shiftY,
+    int stride,
+    double stopAtOrAbove,
+  ) => throw UnsupportedError('align kernels');
+
+  static double costExcluded(
+    Uint8List fromPixels,
+    Uint8List toPixels,
+    Uint8List fromMask,
+    Uint8List toMask,
+    int width,
+    int left,
+    int right,
+    int top,
+    int bottom,
+    int shiftX,
+    int shiftY,
+    int stride,
+  ) => throw UnsupportedError('align kernels');
+}

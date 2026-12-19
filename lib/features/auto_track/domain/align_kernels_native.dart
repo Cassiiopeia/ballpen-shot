@@ -1,0 +1,188 @@
+import 'dart:ffi';
+import 'dart:typed_data';
+
+@Native<
+  Int32 Function(
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Pointer<Double>,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+  )
+>(symbol: 'bs_warp', isLeaf: true)
+external int _warp(
+  Pointer<Uint8> from,
+  int sourceWidth,
+  int sourceHeight,
+  Pointer<Double> matrix,
+  int left,
+  int top,
+  int width,
+  int height,
+  Pointer<Uint8> pixels,
+  Pointer<Uint8> outside,
+);
+
+@Native<
+  Double Function(
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Double,
+  )
+>(symbol: 'bs_cost', isLeaf: true)
+external double _cost(
+  Pointer<Uint8> fromPixels,
+  Pointer<Uint8> toPixels,
+  int width,
+  int left,
+  int right,
+  int top,
+  int bottom,
+  int shiftX,
+  int shiftY,
+  int stride,
+  double stopAtOrAbove,
+);
+
+@Native<
+  Double Function(
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+  )
+>(symbol: 'bs_cost_excluded', isLeaf: true)
+external double _costExcluded(
+  Pointer<Uint8> fromPixels,
+  Pointer<Uint8> toPixels,
+  Pointer<Uint8> fromMask,
+  Pointer<Uint8> toMask,
+  int width,
+  int left,
+  int right,
+  int top,
+  int bottom,
+  int shiftX,
+  int shiftY,
+  int stride,
+);
+
+/// native/align_kernels.c 호출 (버퍼는 복사 없이 넘김), 라이브러리가 없으면 Dart 계산
+abstract final class AlignKernels {
+  /// false 면 Dart 계산 (시험에서 두 결과 비교)
+  static bool isEnabled = true;
+
+  // 라이브러리 확인은 isolate 마다 처음 1회: 빈 영역 호출
+  static final bool _isLoaded = _canLoad();
+
+  static bool get isUsable => isEnabled && _isLoaded;
+
+  static bool _canLoad() {
+    try {
+      final Uint8List empty = Uint8List(1);
+      _cost(empty.address, empty.address, 1, 0, 0, 0, 0, 0, 0, 1, 0);
+      return true;
+    } on ArgumentError {
+      return false;
+    }
+  }
+
+  static int warp(
+    Uint8List from,
+    int sourceWidth,
+    int sourceHeight,
+    Float64List matrix,
+    int left,
+    int top,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List outside,
+  ) => _warp(
+    from.address,
+    sourceWidth,
+    sourceHeight,
+    matrix.address,
+    left,
+    top,
+    width,
+    height,
+    pixels.address,
+    outside.address,
+  );
+
+  static double cost(
+    Uint8List fromPixels,
+    Uint8List toPixels,
+    int width,
+    int left,
+    int right,
+    int top,
+    int bottom,
+    int shiftX,
+    int shiftY,
+    int stride,
+    double stopAtOrAbove,
+  ) => _cost(
+    fromPixels.address,
+    toPixels.address,
+    width,
+    left,
+    right,
+    top,
+    bottom,
+    shiftX,
+    shiftY,
+    stride,
+    stopAtOrAbove,
+  );
+
+  static double costExcluded(
+    Uint8List fromPixels,
+    Uint8List toPixels,
+    Uint8List fromMask,
+    Uint8List toMask,
+    int width,
+    int left,
+    int right,
+    int top,
+    int bottom,
+    int shiftX,
+    int shiftY,
+    int stride,
+  ) => _costExcluded(
+    fromPixels.address,
+    toPixels.address,
+    fromMask.address,
+    toMask.address,
+    width,
+    left,
+    right,
+    top,
+    bottom,
+    shiftX,
+    shiftY,
+    stride,
+  );
+}

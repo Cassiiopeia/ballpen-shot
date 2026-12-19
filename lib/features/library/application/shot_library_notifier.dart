@@ -6,6 +6,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
+import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
@@ -28,6 +29,7 @@ ShotRepository createDefaultShotRepository(Ref ref) {
   return FileShotRepository(
     resolveDocumentsDirectory: getApplicationDocumentsDirectory,
     thumbnailExtractor: const NativeShotThumbnailExtractor(),
+    videoColorConverter: const NativeShotVideoColorConverter(),
     videoInfoReader: ref.watch(shotVideoInfoReaderProvider),
   );
 }
@@ -141,6 +143,21 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       (Shot latestShot, _) => latestShot.copyWith(videoInfo: videoInfo),
     );
     return videoInfo;
+  }
+
+  /// 샷 열기 직전: 예전 HDR 영상이면 SDR 사본으로 교체 (원본 보존, 실패해도 열기는 계속)
+  Future<void> convertStoredVideoToSdrIfHdr(String shotId) async {
+    try {
+      final ShotLibraryIndex nextIndex = await _repository
+          .convertStoredVideoToSdrIfHdr(shotId);
+      state = AsyncData<ShotLibraryState>(_toState(_repository, nextIndex));
+    } catch (error) {
+      AppLogger.warning(
+        'shot library video color',
+        'lazy convert failed : keep original reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+    }
   }
 
   Future<void> toggleFavorite(String shotId) async {

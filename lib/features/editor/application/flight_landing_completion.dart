@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/auto_track/domain/projective_parabola.dart
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
+import 'package:ballpen_shot/features/editor/application/perspective_landing_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
 /// 맞춤 요청 (isolate로 넘기는 값): 발사 지점, 관측 점, 화면 크기(픽셀), 끝 시각 상한(초, 장면 컷, 0 = 없음)
@@ -22,9 +23,6 @@ typedef _CompletionRequest = ({
 /// 대상 아님: 땅볼 선, 사용자가 고치거나 지운 꼬리, 이미 착지까지 닿은 꼬리, 관측 점 부족. 관측 점·저장 형식은 그대로 (꼬리는 외삽 꼬리로 표시)
 /// 꼬리 끝: 영상 끝 뒤도 착지까지 (마지막 프레임에서 마저 그림, TrajectoryOverrun), 장면 컷에서 자름, 화면 크기 -1~2배 밖에서 자름
 abstract final class FlightLandingCompletion {
-  // 픽셀로 옮길 때 화면 짧은 변 (맞춤은 짧은 변 기준으로 다시 맞춤이라 값 자체는 상관없음)
-  static const double _shortSidePixels = 1080;
-
   /// 자동 완성 대상인지 (빠른 검사, 맞춤 전)
   static bool isEligible(BallFlight flight) =>
       !flight.isPathFollowing &&
@@ -62,26 +60,15 @@ abstract final class FlightLandingCompletion {
     BallFlight flight,
     double videoAspectRatio,
   ) {
-    final double frameWidth = videoAspectRatio >= 1
-        ? _shortSidePixels * videoAspectRatio
-        : _shortSidePixels;
-    final double frameHeight = videoAspectRatio >= 1
-        ? _shortSidePixels
-        : _shortSidePixels / videoAspectRatio;
-    TimedPixelPoint toPixels(TrajectoryPoint point) => (
-      timeSeconds: TrajectoryCurveFitting.toSeconds(point.time),
-      x: point.position.dx * frameWidth,
-      y: point.position.dy * frameHeight,
+    final PerspectiveFitInput input = PerspectiveLandingTail.toFitInput(
+      flight,
+      videoAspectRatio,
     );
-    final List<TrajectoryPoint> observedPoints = flight.observedPoints;
     return (
-      ballPoint: toPixels(observedPoints.first),
-      observed: <TimedPixelPoint>[
-        for (final TrajectoryPoint point in observedPoints.skip(1))
-          toPixels(point),
-      ],
-      frameWidth: frameWidth,
-      frameHeight: frameHeight,
+      ballPoint: input.ballPoint,
+      observed: input.observed,
+      frameWidth: input.frameWidth,
+      frameHeight: input.frameHeight,
       endLimitSeconds: TrajectoryCurveFitting.toSeconds(
         flight.visibleUntil ?? Duration.zero,
       ),

@@ -66,6 +66,10 @@ class MemoryShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> convertStoredVideoToSdrIfHdr(String shotId) async =>
+      _index;
+
+  @override
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) async {
     _judgementJsonByShotId.removeWhere(
       (String shotId, _) => shotIds.contains(shotId),

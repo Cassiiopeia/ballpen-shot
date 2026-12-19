@@ -5,7 +5,9 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_moved_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_polyline_length.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 
@@ -39,7 +41,6 @@ abstract final class TrajectoryTailRefit {
     BallFlight flight,
     TrajectoryExtrapolatedTail tail,
     Offset storedLanding,
-    Duration? latest,
   ) {
     final List<TrajectoryPoint> observed = <TrajectoryPoint>[
       for (final TrajectoryPoint point in flight.points)
@@ -68,10 +69,24 @@ abstract final class TrajectoryTailRefit {
             ? point.position
             : flight.curve.positionAt(point.time) ?? point.position,
     ];
+    final List<TrajectoryPoint>? projectile =
+        seenRatio >= TrajectoryProjectileTail.minimumSeenRatio
+        ? TrajectoryMovedProjectileTail.toTailPoints(
+            observed: observed,
+            tailPoints: tailPoints,
+            positions: positions,
+            storedLanding: storedLanding,
+            dragShare: (storedLanding - positions.last).distance / _keptDrag,
+          )
+        : null;
+    if (projectile != null) {
+      return flight.withPoints(<TrajectoryPoint>[
+        ...observed,
+        ...projectile,
+      ], replacedTail: tail.withLandingMoved(seenLine, seenRatio));
+    }
     final Duration previousDuration = tailPoints.last.time - start.time;
     final ({List<Offset> positions, double lengthRatio}) moved = _toMovedTail(
-      observed: observed,
-      tailPoints: tailPoints,
       positions: positions,
       joint: joint,
       seenLine: seenLine,
@@ -81,7 +96,6 @@ abstract final class TrajectoryTailRefit {
     final double tailMicroseconds = _toTailMicroseconds(
       previousDuration: previousDuration,
       lengthRatio: moved.lengthRatio,
-      latestDuration: latest == null ? null : latest - start.time,
     );
     return flight.withPoints(<TrajectoryPoint>[
       ...observed,
@@ -102,36 +116,14 @@ abstract final class TrajectoryTailRefit {
     ], replacedTail: tail.withLandingMoved(seenLine, seenRatio));
   }
 
-  /// 옮긴 꼬리 위치 + 꼬리 시간 배율: 관측 끝에서 곧바로 닿을 수 있으면 시간 기준 곡선, 아니면 베지어 (#602)
+  /// 베지어로 옮긴 꼬리 위치 + 꼬리 시간 배율 (길이 비례)
   static ({List<Offset> positions, double lengthRatio}) _toMovedTail({
-    required List<TrajectoryPoint> observed,
-    required List<TrajectoryPoint> tailPoints,
     required List<Offset> positions,
     required ({Offset position, Offset direction}) joint,
     required List<Offset> seenLine,
     required double seenRatio,
     required Offset storedLanding,
   }) {
-    final Duration startTime = observed.last.time;
-    final ({List<Offset> positions, double seconds})? projectile =
-        seenRatio >= 1
-        ? _toProjectilePositions(
-            observed: observed,
-            tailPoints: tailPoints,
-            positions: positions,
-            startTime: startTime,
-            storedLanding: storedLanding,
-          )
-        : null;
-    if (projectile != null) {
-      return (
-        positions: projectile.positions,
-        lengthRatio:
-            projectile.seconds *
-            Duration.microsecondsPerSecond /
-            (tailPoints.last.time - startTime).inMicroseconds,
-      );
-    }
     final List<Offset> movedPositions = _toMovedPositions(
       positions,
       joint.direction,
@@ -142,57 +134,10 @@ abstract final class TrajectoryTailRefit {
     );
     return (
       positions: movedPositions,
-      lengthRatio: toLength(positions) < _minimumReach
+      lengthRatio: TrajectoryPolylineLength.toLength(positions) < _minimumReach
           ? 1
-          : toLength(movedPositions) / toLength(positions),
-    );
-  }
-
-  /// 관측 끝의 속도·휨을 이은 시간 기준 곡선으로 옮긴 꼬리 위치 (첫 점 = 이음새), 맞출 수 없으면 null (#602)
-  /// 조금 끌 때는 자동 예측의 남은 모양을 더해 지금 선에서 연속으로 변함
-  static ({List<Offset> positions, double seconds})? _toProjectilePositions({
-    required List<TrajectoryPoint> observed,
-    required List<TrajectoryPoint> tailPoints,
-    required List<Offset> positions,
-    required Duration startTime,
-    required Offset storedLanding,
-  }) {
-    final Offset start = positions.first;
-    final TrajectoryProjectileTail? moved = TrajectoryProjectileTail.fit(
-      observed: observed,
-      shape: tailPoints,
-      start: start,
-      landing: storedLanding,
-    );
-    final TrajectoryProjectileTail? previous = TrajectoryProjectileTail.fit(
-      observed: observed,
-      shape: tailPoints,
-      start: start,
-      landing: positions.last,
-    );
-    if (moved == null || previous == null) return null;
-    final double previousMicroseconds = (tailPoints.last.time - startTime)
-        .inMicroseconds
-        .toDouble();
-    final double keptShape = math.max(
-      0,
-      1 - (storedLanding - positions.last).distance / _keptDrag,
-    );
-    return (
-      positions: <Offset>[
-        start,
-        for (int index = 0; index < tailPoints.length - 1; index++)
-          () {
-            final double progress =
-                (tailPoints[index].time - startTime).inMicroseconds /
-                previousMicroseconds;
-            return moved.positionAt(progress) +
-                (positions[index + 1] - previous.positionAt(progress)) *
-                    keptShape;
-          }(),
-        storedLanding,
-      ],
-      seconds: moved.durationSeconds,
+          : TrajectoryPolylineLength.toLength(movedPositions) /
+                TrajectoryPolylineLength.toLength(positions),
     );
   }
 
@@ -204,7 +149,7 @@ abstract final class TrajectoryTailRefit {
     Offset storedLanding,
   ) {
     final Offset start = positions.first;
-    final List<double> ratios = _toLengthRatios(positions);
+    final List<double> ratios = TrajectoryPolylineLength.toRatios(positions);
     final ({double handle, Offset secondOffset}) fitted =
         TrajectoryLandingArc.fit(
           start: start,
@@ -249,46 +194,13 @@ abstract final class TrajectoryTailRefit {
     ];
   }
 
-  /// 새 꼬리 시간 (마이크로초): 길이에 비례, 영상 끝을 넘기지 않되 지금 착지 시각보다 앞당기지는 않음
+  /// 새 꼬리 시간 (마이크로초): 길이에 비례, 영상 끝으로 줄이지 않음 (영상 끝 뒤는 마지막 프레임에서 마저 그림)
   static double _toTailMicroseconds({
     required Duration previousDuration,
     required double lengthRatio,
-    required Duration? latestDuration,
-  }) {
-    final double wanted = math.max(
-      previousDuration.inMicroseconds * lengthRatio,
-      TrajectoryLandingBend.minimumAppendedTailSeconds *
-          Duration.microsecondsPerSecond,
-    );
-    if (latestDuration == null) return wanted;
-    return math.min(
-      wanted,
-      math
-          .max(latestDuration.inMicroseconds, previousDuration.inMicroseconds)
-          .toDouble(),
-    );
-  }
-
-  static double toLength(List<Offset> positions) {
-    double length = 0;
-    for (int index = 1; index < positions.length; index++) {
-      length += (positions[index] - positions[index - 1]).distance;
-    }
-    return length;
-  }
-
-  /// 점별 누적 길이 비율 (0..1)
-  static List<double> _toLengthRatios(List<Offset> positions) {
-    final double total = toLength(positions);
-    double length = 0;
-    return <double>[
-      for (int index = 0; index < positions.length; index++)
-        total <= 0
-            ? index / (positions.length - 1)
-            : (length += index == 0
-                      ? 0
-                      : (positions[index] - positions[index - 1]).distance) /
-                  total,
-    ];
-  }
+  }) => math.max(
+    previousDuration.inMicroseconds * lengthRatio,
+    TrajectoryLandingBend.minimumAppendedTailSeconds *
+        Duration.microsecondsPerSecond,
+  );
 }

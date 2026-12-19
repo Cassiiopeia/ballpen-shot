@@ -1,7 +1,7 @@
 name: ballpen_shot
 description: "Draws the golf ball flight path on swing videos, on device."
 publish_to: 'none'
-version: 0.62.4+110
+version: 0.64.1+116
 
 environment:
   sdk: ^3.10.8
@@ -25,6 +25,10 @@ dependencies:
   share_plus: ^13.3.1
   flutter_onnxruntime: ^1.10.0
   wakelock_plus: ^1.6.1
+  # 정렬 계산 C 코드 빌드 (hook/build.dart, native/align_kernels.c)
+  hooks: ^2.0.2
+  code_assets: ^1.2.1
+  native_toolchain_c: ^0.19.2
 
 dev_dependencies:
   flutter_test:

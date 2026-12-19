@@ -60,6 +60,10 @@ class DevSimulatingShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> convertStoredVideoToSdrIfHdr(String shotId) =>
+      _inner.convertStoredVideoToSdrIfHdr(shotId);
+
+  @override
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) {
     _throwIfSaveFailureSimulated();
     return _inner.deleteShots(shotIds);

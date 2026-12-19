@@ -140,16 +140,19 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  /// 샷 열기: 저장된 영상 사본 초기화 > 이어서 편집 (거듭 꺼져 멈춘 샷은 열지 않고 이어서 분석)
+  /// 샷 열기: 예전 HDR 영상 SDR 교체(원본 보존) > 저장된 영상 사본 초기화 > 이어서 편집 (거듭 꺼져 멈춘 샷은 열지 않고 이어서 분석)
   Future<void> _onShotPressed(Shot shot) {
     if (shot.analysis?.isPausedByInterruptions ?? false) {
       return _analysisCoordinator.resumePausedShot(shot.id);
     }
     final String? videoFilePath = _resolveVideoFilePath(shot);
     return _openEditor(
-      openVideo: () async => videoFilePath == null
-          ? const SwingVideoPickResult.failed()
-          : await widget.videoPicker.openVideoFile(videoFilePath),
+      openVideo: () async {
+        if (videoFilePath == null) return const SwingVideoPickResult.failed();
+        final ShotLibraryNotifier notifier = ref.read(shotLibraryProvider.notifier);
+        await notifier.convertStoredVideoToSdrIfHdr(shot.id);
+        return widget.videoPicker.openVideoFile(videoFilePath);
+      },
       createSession: (_) async => _createShotSession(shot),
     );
   }
