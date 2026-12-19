@@ -46,7 +46,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           # 배포 이력만 신뢰하고 이후 Fastlane에는 Git 인증 정보를 남기지 않음
           ref: refs/heads/deploy
@@ -101,7 +101,7 @@ jobs:
 
       - name: Set up Ruby
         if: steps.trusted.outputs.verified == 'true'
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: "3.3"  # fastlane 2.240+ needs Ruby 3.2+
 

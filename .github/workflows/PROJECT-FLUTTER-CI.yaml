@@ -120,7 +120,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -188,7 +188,7 @@ jobs:
       - name: Create progress comment
         id: comment
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ steps.info.outputs.branch_name }}
         with:
@@ -281,7 +281,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -301,13 +301,13 @@ jobs:
 
       - name: Record analyze start time
         id: analyze_start
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             core.setOutput('time', Date.now().toString());
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Compare the template's pinned Flutter/Java versions <-> the repo (pubspec, .fvmrc, Gradle) — warn only on mismatch (#758)
       - name: Check toolchain versions
@@ -339,7 +339,7 @@ jobs:
 
       # Flutter cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -369,7 +369,7 @@ jobs:
       - name: Record analyze result
         id: result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -411,7 +411,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -431,13 +431,13 @@ jobs:
 
       - name: Record build start time
         id: build_start
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             core.setOutput('time', Date.now().toString());
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Create the .env file
       - name: Create .env file
@@ -467,7 +467,7 @@ jobs:
 
       # Flutter cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -475,7 +475,7 @@ jobs:
 
       # Gradle cache (키: Gradle 스크립트·Kotlin DSL, wrapper, pubspec.lock 해시 - 플러그인 의존성 변경 시 캐시 갱신, #236)
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -492,7 +492,7 @@ jobs:
 
       # Set up Java
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: ${{ vars.JAVA_VERSION || env.JAVA_VERSION }}
@@ -532,7 +532,7 @@ jobs:
       - name: Record build result
         id: result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -574,7 +574,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -594,13 +594,13 @@ jobs:
 
       - name: Record build start time
         id: build_start
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             core.setOutput('time', Date.now().toString());
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Empty = latest stable Xcode on the runner; if the pinned version is missing on the runner, print the installed list and fail (#758)
       # Can also be pinned with the repo variable XCODE_VERSION (kept across template updates)
@@ -661,7 +661,7 @@ jobs:
 
       # Flutter cache
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -675,7 +675,7 @@ jobs:
 
       # Set up Ruby and CocoaPods
       - name: Set up Ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: "3.1"
           bundler-cache: true
@@ -715,7 +715,7 @@ jobs:
       - name: Record build result
         id: result
         if: always()
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const { elapsed: formatElapsed } = require(`${process.env.RUNNER_TEMP}/projectops-messages.cjs`);
@@ -748,7 +748,7 @@ jobs:
       # Fetched from the default branch — the merge ref of a PR closed event may already be gone
       - name: Check out the message catalog
         continue-on-error: true
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           sparse-checkout: |
             .github/scripts/i18n
@@ -767,7 +767,7 @@ jobs:
           rm -rf .projectops-messages
 
       - name: Update the final result comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           BRANCH_NAME: ${{ needs.prepare.outputs.branch_name }}
         with:

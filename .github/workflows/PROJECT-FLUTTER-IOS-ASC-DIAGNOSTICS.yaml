@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Read diagnostics
         env:
@@ -36,7 +36,7 @@ jobs:
           OUTPUT_DIR: asc-diagnostics
         run: python3 .github/scripts/asc_diagnostics.py | tee "$GITHUB_STEP_SUMMARY" > /dev/null
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: asc-diagnostics
           path: asc-diagnostics/

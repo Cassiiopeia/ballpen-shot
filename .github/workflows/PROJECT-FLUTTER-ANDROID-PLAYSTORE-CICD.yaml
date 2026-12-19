@@ -204,7 +204,7 @@ jobs:
           echo "✅ Preflight check passed"
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
@@ -239,7 +239,7 @@ jobs:
           cache: true
 
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -303,7 +303,7 @@ jobs:
 
       # Upload release notes as an artifact
       - name: Upload release notes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: final_release_notes.txt
@@ -312,7 +312,7 @@ jobs:
       # Upload project files as an artifact
       # .env is not in the artifact for security; each job recreates it from secrets
       - name: Upload project files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: project-files
           # Artifact actions ignore defaults and always use the repo root, so the APP_ROOT prefix is needed
@@ -332,7 +332,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
@@ -342,7 +342,7 @@ jobs:
 
       # Download project files
       - name: Download project files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: project-files
           path: .
@@ -407,7 +407,7 @@ jobs:
           cache: true
 
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -417,13 +417,13 @@ jobs:
         run: flutter pub get
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: ${{ vars.JAVA_VERSION || env.JAVA_VERSION }}
 
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -661,7 +661,7 @@ jobs:
 
       # Upload the AAB as an artifact
       - name: Upload AAB artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: android-aab
           # Artifact actions ignore defaults and always use the repo root, so the APP_ROOT prefix is needed
@@ -678,7 +678,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
@@ -694,7 +694,7 @@ jobs:
 
       # Download the AAB
       - name: Download AAB artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: android-aab
           # ⚠️ When the upload path is a single file, upload-artifact uses that file's directory as root
@@ -705,14 +705,14 @@ jobs:
 
       # Download release notes
       - name: Download release notes
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-notes
           path: .
 
       # Install Ruby and Fastlane
       - name: Set up Ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: "3.4"  # newest 3.4.x for the runner image; 3.4.1 has no ubuntu-26.04 build
 

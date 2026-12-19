@@ -234,7 +234,7 @@ jobs:
           echo "✅ Preflight check passed"
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}  # 트리거된 deploy 브랜치 기준 빌드 (버전 = 배포 버전)
           fetch-depth: 0
@@ -349,14 +349,14 @@ jobs:
           echo "----------------------------------------"
 
       - name: Upload release notes
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: final_release_notes.txt
           retention-days: 1
 
       - name: Upload project files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: project-files
           # Monorepo support: outputs are relative to APP_ROOT, so the path prefix is needed.
@@ -397,7 +397,7 @@ jobs:
     steps:
       # Check out the commit pinned by the prep job (no pull)
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-build.outputs.commit_sha }}
           fetch-depth: 0
@@ -434,7 +434,7 @@ jobs:
           done
 
       - name: Download project files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: project-files
           # Uploads add the APP_ROOT prefix, so extracting at the repo root restores the original location
@@ -462,7 +462,7 @@ jobs:
           cache: true
 
       - name: Cache Flutter dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-flutter-pub-${{ hashFiles('**/pubspec.lock') }}
@@ -472,7 +472,7 @@ jobs:
         run: flutter pub get
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@14594264cd68ce8a2345dd349bc3d138a4ef85c8 # v1
+        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
         with:
           ruby-version: "3.3"  # fastlane 2.240+ needs Ruby 3.2+ (it reads the Xcode 27 altool upload result correctly)
           bundler-cache: true
@@ -489,7 +489,7 @@ jobs:
           fi
 
       - name: Import Code-Signing Certificates
-        uses: Apple-Actions/import-codesign-certs@8f3fb608891dd2244cdab3d69cd68c0d37a7fe93 # v2
+        uses: Apple-Actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c # v7.2.0
         with:
           p12-file-base64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
           p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -557,7 +557,7 @@ jobs:
           echo "ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8" >> "$GITHUB_ENV"
 
       - name: Download release notes
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: release-notes
           path: .
@@ -764,7 +764,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout scripts
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare-build.outputs.commit_sha }}
           sparse-checkout: .github/scripts
