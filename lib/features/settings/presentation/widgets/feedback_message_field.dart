@@ -9,7 +9,7 @@ class FeedbackMessageField extends StatelessWidget {
   final TextEditingController controller;
 
   static const String _hint = '의견이나 불편한 점을 적어 주세요';
-  static const int _minimumLines = 5;
+  static const int _minimumLines = 8;
   static const int _maximumLines = 10;
 
   @override
