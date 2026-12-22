@@ -29,7 +29,7 @@ class EditorScreenLayout extends ConsumerStatefulWidget {
     required this.video,
     required this.videoAspectRatio,
     required this.onClosePressed,
-    this.onDonePressed,
+    this.isShotSaveSupported = false,
     this.onExportPressed,
     this.isSavingShot = false,
     this.testBuildAction,
@@ -39,8 +39,8 @@ class EditorScreenLayout extends ConsumerStatefulWidget {
   final Widget video;
   final double videoAspectRatio;
   final VoidCallback onClosePressed;
-  // null: 저장 불가 (웹) > 완료·즐겨찾기·기본값 버튼 숨김
-  final VoidCallback? onDonePressed;
+  // false: 보관함 저장 불가 (웹) > 즐겨찾기·기본값 버튼 숨김
+  final bool isShotSaveSupported;
   // null: 영상 저장 불가 (웹, 영상 파일 경로 없음) > 영상 저장 버튼 숨김
   final VoidCallback? onExportPressed;
   final bool isSavingShot;
@@ -193,7 +193,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
         offstage: coveredHeight > 0,
         child: EditorBottomPanel(
           playback: widget.playback,
-          canSaveDefaultStyle: widget.onDonePressed != null,
+          canSaveDefaultStyle: widget.isShotSaveSupported,
         ),
       ),
     ];
@@ -209,7 +209,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       ),
       child: EditorTopBar(
         onClosePressed: widget.onClosePressed,
-        onDonePressed: widget.onDonePressed,
+        isShotSaveSupported: widget.isShotSaveSupported,
         // 저장을 눌렀으면 처음 안내 끝
         onExportPressed: widget.onExportPressed == null
             ? null
