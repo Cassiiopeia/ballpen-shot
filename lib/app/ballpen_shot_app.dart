@@ -4,6 +4,7 @@ import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_host.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/crash_report_prompt_host.dart';
 import 'package:ballpen_shot/presentation/design/theme/bs_theme.dart';
 
 /// 앱 뿌리: 다크 테마 고정, 첫 화면 HomePage
@@ -32,7 +33,8 @@ class _BallpenShotAppState extends State<BallpenShotApp> {
             ? DevToolsHost(navigatorKey: _navigatorKey, child: app)
             : app;
       },
-      home: const HomePage(),
+      // 직전 실행이 크래시로 끝났으면 홈에서 보고서 시트 한 번
+      home: const CrashReportPromptHost(child: HomePage()),
     );
   }
 }
