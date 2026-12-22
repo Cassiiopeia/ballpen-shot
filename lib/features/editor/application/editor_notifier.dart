@@ -473,7 +473,7 @@ class EditorNotifier extends Notifier<EditorState>
     );
   }
 
-  /// 되돌린 뒤에도 점 선택 유지: 되돌린 타구에 그 번호의 점이 있을 때만 (없으면 해제)
+  /// 되돌린 뒤에도 점 선택 유지: 되돌린 타구의 그 번호에 손잡이가 있을 때만 (없으면 해제)
   int? _keepSelectedPointIndex(EditorEditSnapshot snapshot) {
     final int? pointIndex = state.selectedPointIndex;
     final int? flightIndex = snapshot.selectedFlightIndex;
@@ -482,7 +482,9 @@ class EditorNotifier extends Notifier<EditorState>
         flightIndex >= snapshot.flights.length) {
       return null;
     }
-    return pointIndex < snapshot.flights[flightIndex].points.length
+    final BallFlight flight = snapshot.flights[flightIndex];
+    return pointIndex < flight.points.length &&
+            flight.hasPointHandle(pointIndex)
         ? pointIndex
         : null;
   }
