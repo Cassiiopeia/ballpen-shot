@@ -233,6 +233,12 @@ class TrajectoryPainter extends CustomPainter {
         canvas,
         center: _visiblePath.screenSamples.last,
         strokeWidthPixels: strokeWidthPixels,
+        // 전체 선 보기(편집·보관함 칸)는 자리 잡은 모양
+        progress: isFullPathVisible
+            ? 1
+            : TrajectoryAccentTiming.landingMarkerProgressAt(curve, time),
+        // 착지 효과가 있는 스타일은 효과가 퍼짐을 담당
+        isPulseShown: style.landingEffect == TrajectoryLandingEffect.none,
       );
     }
   }
