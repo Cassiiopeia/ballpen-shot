@@ -56,6 +56,7 @@ abstract final class AutoTrackCandidateMapper {
       clubCategoryName: candidate.clubCategory?.name,
       flightTrace: candidate.flightTrace,
       shotShape: candidate.shotShape,
+      isFlightTailDroppedAfterGap: candidate.isFlightTailDroppedAfterGap,
     );
   }
 

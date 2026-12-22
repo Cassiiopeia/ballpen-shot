@@ -190,7 +190,13 @@ abstract final class FlightLandingStage {
     final bool isTooShortForPartialTrust =
         observed.length < PerspectiveFlightFitter.reliablePointCount &&
         !(extendedTail?.isFullTrust ?? false);
-    final FlightLandingTail? tail = isTooShortForPartialTrust
+    // 하강을 못 본 비행(긴 공백 뒤 점 버림)은 비율이 비현실적이면 착지를 내지 않음 (#395)
+    final bool isUnrealisticAfterGap =
+        candidate.isFlightTailDroppedAfterGap &&
+        flight != null &&
+        !PerspectiveFlightFitter.isApexCarryRatioRealistic(flight);
+    final FlightLandingTail? tail =
+        isTooShortForPartialTrust || isUnrealisticAfterGap
         ? null
         : extendedTail;
     _log(candidate, observed, flight, tail);
@@ -209,10 +215,7 @@ abstract final class FlightLandingStage {
         _toFramePoint(point, motion, frameWidth, frameHeight),
     ];
     return candidate.withLandingTail(
-      points: <TrajectoryPoint>[
-        ...snappedPoints,
-        ...tailPoints,
-      ],
+      points: <TrajectoryPoint>[...snappedPoints, ...tailPoints],
       cameraMotion: motion,
       // 끝만 옅게 하던 구간(뒤에 관측 점 없음)은 꼬리가 이어지므로 뺌
       // 완전 신뢰가 아닌 짧은 꼬리는 통째로 옅게 (끝 가상 구간이라 착지 표시 없음)

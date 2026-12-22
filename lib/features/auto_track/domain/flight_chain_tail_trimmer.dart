@@ -22,6 +22,13 @@ abstract final class FlightChainTailTrimmer {
   static List<FlightChainPoint> trim(List<FlightChainPoint> chain) =>
       chain.sublist(0, countReachablePrefix(chain));
 
+  /// 버린 꼬리의 첫 점이 긴 공백 뒤였는지 (공을 놓친 뒤라 하강을 못 본 비행)
+  static bool isCutAfterGap(List<FlightChainPoint> chain) {
+    final int cut = countReachablePrefix(chain);
+    return cut < chain.length &&
+        chain[cut].frame - chain[cut - 1].frame > maximumShortGapFrames;
+  }
+
   /// 직전 움직임으로 도달 가능한 앞쪽 점 수
   static int countReachablePrefix(List<FlightChainPoint> chain) {
     for (int index = velocityPointSpan + 1; index < chain.length; index++) {
