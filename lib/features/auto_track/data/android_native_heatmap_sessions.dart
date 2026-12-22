@@ -9,6 +9,11 @@ import 'package:flutter/services.dart';
 
 import 'ort_bridge_native.dart';
 
+/// 닫는 중인 isolate 에는 요청을 보내지 않음 (정상 닫힘과 겹친 것: 호출자가 새 isolate 로 다시 시도)
+class NativeSessionsClosedException implements Exception {
+  const NativeSessionsClosedException();
+}
+
 /// 안드로이드 CPU 히트맵 추론: ONNX Runtime 직접 호출, 텐서 복사 최소 (#675)
 /// 전용 isolate 1개가 세션을 갖고 요청을 순서대로 실행 (플러그인의 직렬 백그라운드 큐와 같은 순서)
 class AndroidNativeHeatmapSessions {
@@ -22,20 +27,19 @@ class AndroidNativeHeatmapSessions {
   final String outputName;
   final Map<String, String> sessionConfigs;
 
-  Future<SendPort>? _worker;
-  // 세션을 만든(만드는 중인) 모델 자산
-  final Map<String, Future<void>> _openedModels = <String, Future<void>>{};
+  Future<_WorkerHandle>? _worker;
 
-  /// 모델 자산 + 입력 > 히트맵 (실패는 StateError: 호출자가 플러그인 경로로 전환)
+  /// 모델 자산 + 입력 > 히트맵
+  /// 닫힘과 겹치면 [NativeSessionsClosedException], 추론·isolate 실패는 StateError (호출자가 플러그인 경로로 전환)
   Future<Float32List> predict(
     String asset,
     Float32List frames,
     List<int> shape,
   ) async {
-    final SendPort worker = await (_worker ??= _spawnWorker());
-    await (_openedModels[asset] ??= _open(worker, asset));
-    final TransferableTypedData output =
-        await _request<TransferableTypedData>(worker, <Object>[
+    final _WorkerHandle worker = await (_worker ??= _WorkerHandle.spawn());
+    await (worker.openedModels[asset] ??= _open(worker, asset));
+    final TransferableTypedData output = await worker
+        .request<TransferableTypedData>(<Object>[
           'run',
           asset,
           TransferableTypedData.fromList(<TypedData>[frames]),
@@ -45,27 +49,21 @@ class AndroidNativeHeatmapSessions {
   }
 
   /// 세션 전부 해제 > isolate 종료 (만든 적 없으면 아무것도 안 함)
+  /// 먼저 보낸 요청은 순서대로 끝난 뒤 닫힘
   Future<void> close() async {
-    final Future<SendPort>? worker = _worker;
+    final Future<_WorkerHandle>? worker = _worker;
     _worker = null;
-    _openedModels.clear();
     if (worker == null) return;
     try {
-      await _request<bool>(await worker, <Object>['close']);
+      await (await worker).close();
     } on Object {
-      // 시작에 실패한 isolate 는 정리할 것 없음
+      // 시작에 실패했거나 이미 죽은 isolate 는 정리할 것 없음
     }
   }
 
-  Future<SendPort> _spawnWorker() async {
-    final ReceivePort ready = ReceivePort();
-    await Isolate.spawn(_runWorker, ready.sendPort);
-    return await ready.first as SendPort;
-  }
-
-  Future<void> _open(SendPort worker, String asset) async {
+  Future<void> _open(_WorkerHandle worker, String asset) async {
     final ByteData model = await rootBundle.load(asset);
-    await _request<bool>(worker, <Object>[
+    await worker.request<bool>(<Object>[
       'open',
       asset,
       TransferableTypedData.fromList(<TypedData>[
@@ -75,14 +73,84 @@ class AndroidNativeHeatmapSessions {
       sessionConfigs,
     ]);
   }
+}
+
+/// 추론 isolate 1개의 요청·응답 (닫기·종료 뒤에는 대기 요청이 남지 않음)
+class _WorkerHandle {
+  _WorkerHandle._();
+
+  // 응답·종료·오류를 한 포트로 받음 (보낸 순서대로 도착: 응답 처리 뒤에 종료 알림)
+  final ReceivePort _inbox = ReceivePort();
+  final Completer<SendPort> _ready = Completer<SendPort>();
+  final Map<int, Completer<Object?>> _pending = <int, Completer<Object?>>{};
+  // 이 isolate 에 세션을 만든(만드는 중인) 모델 자산
+  final Map<String, Future<void>> openedModels = <String, Future<void>>{};
+  int _nextRequestId = 0;
+  bool _isClosing = false;
+  bool _isDead = false;
+
+  static Future<_WorkerHandle> spawn() async {
+    final _WorkerHandle worker = _WorkerHandle._();
+    worker._inbox.listen(worker._onMessage);
+    try {
+      await Isolate.spawn(
+        _runWorker,
+        worker._inbox.sendPort,
+        onExit: worker._inbox.sendPort,
+        onError: worker._inbox.sendPort,
+      );
+      await worker._ready.future;
+    } on Object {
+      worker._inbox.close();
+      rethrow;
+    }
+    return worker;
+  }
 
   /// 요청 1건 > 응답 (문자열 응답은 오류 문구)
-  static Future<T> _request<T>(SendPort worker, List<Object> command) async {
-    final ReceivePort reply = ReceivePort();
-    worker.send(<Object>[reply.sendPort, ...command]);
-    final Object? response = await reply.first;
+  Future<T> request<T>(List<Object> command) async {
+    if (_isClosing) throw const NativeSessionsClosedException();
+    // 닫지 않았는데 죽은 isolate 는 실패 (다시 시도하지 않음)
+    if (_isDead) throw StateError('native ort: isolate exited');
+    final int id = _nextRequestId++;
+    final Completer<Object?> reply = Completer<Object?>();
+    _pending[id] = reply;
+    (await _ready.future).send(<Object>[id, ...command]);
+    final Object? response = await reply.future;
     if (response is T) return response;
     throw StateError('native ort: $response');
+  }
+
+  /// 닫기 요청 뒤에는 새 요청을 받지 않음
+  Future<void> close() {
+    if (_isClosing) return Future<void>.value();
+    final Future<bool> closed = request<bool>(<Object>['close']);
+    _isClosing = true;
+    return closed;
+  }
+
+  /// SendPort: 준비 끝, [번호, 결과]: 응답, [문구, 스택]: 잡지 못한 오류, null: isolate 종료
+  void _onMessage(Object? message) {
+    if (message is SendPort) {
+      _ready.complete(message);
+    } else if (message is List && message.first is int) {
+      _pending.remove(message[0] as int)?.complete(message[1]);
+    } else if (message == null) {
+      _onExit();
+    }
+  }
+
+  /// isolate 종료: 대기 중 요청 전부 오류 응답
+  void _onExit() {
+    _isDead = true;
+    _inbox.close();
+    if (!_ready.isCompleted) {
+      _ready.completeError(StateError('native ort: isolate exited'));
+    }
+    for (final Completer<Object?> reply in _pending.values) {
+      reply.complete('isolate exited');
+    }
+    _pending.clear();
   }
 }
 
@@ -93,7 +161,8 @@ Future<void> _runWorker(SendPort ready) async {
   final Map<String, _NativeSession> sessions = <String, _NativeSession>{};
   await for (final Object? message in commands) {
     final List<Object?> command = message! as List<Object?>;
-    final SendPort reply = command[0]! as SendPort;
+    final int id = command[0]! as int;
+    void reply(Object result) => ready.send(<Object>[id, result]);
     try {
       switch (command[1]! as String) {
         case 'open':
@@ -104,22 +173,22 @@ Future<void> _runWorker(SendPort ready) async {
             outputName: names[1],
             configs: command[5]! as Map<String, String>,
           );
-          reply.send(true);
+          reply(true);
         case 'run':
           final Float32List output = sessions[command[2]! as String]!.run(
             (command[3]! as TransferableTypedData).materialize().asFloat32List(),
             command[4]! as List<int>,
           );
-          reply.send(TransferableTypedData.fromList(<TypedData>[output]));
+          reply(TransferableTypedData.fromList(<TypedData>[output]));
         case 'close':
           for (final _NativeSession session in sessions.values) {
             session.close();
           }
-          reply.send(true);
+          reply(true);
           commands.close();
       }
     } on Object catch (error) {
-      reply.send('$error');
+      reply('$error');
     }
   }
 }
