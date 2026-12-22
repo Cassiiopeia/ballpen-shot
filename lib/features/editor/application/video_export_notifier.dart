@@ -52,10 +52,12 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   VideoExportState build() => const VideoExportState();
 
   /// 내보내기 시작: 만드는 중 > 완료 / 실패 / 취소됨 (이미 진행 중이면 무시)
+  /// deliveryGate: 저장·공유를 이 일이 끝난 뒤에 실행 (저장 중 광고 위로 권한·공유 창이 뜨지 않게)
   Future<void> start(
     VideoExportRequest request,
-    OverlayFrameRasterizer rasterizer,
-  ) async {
+    OverlayFrameRasterizer rasterizer, {
+    Future<void>? deliveryGate,
+  }) async {
     if (state.isRunning) return;
     _lastRequest = request;
     _lastRasterizer = rasterizer;
@@ -80,6 +82,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         progress: 1,
         outputVideoPath: outputVideoPath,
       );
+      if (deliveryGate != null) await deliveryGate;
       // 옵션의 저장 후 동작을 이어서 실행 (실패해도 완료 화면에서 다시 고를 수 있음)
       await switch (request.options.afterAction) {
         ExportAfterAction.saveToGallery => saveToGallery(),

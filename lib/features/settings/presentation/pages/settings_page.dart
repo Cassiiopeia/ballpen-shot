@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
+import 'package:ballpen_shot/features/ads/presentation/settings_ad_section.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
@@ -37,6 +38,7 @@ class SettingsPage extends ConsumerWidget {
       if (isLibrarySupported) const SettingsExportSection(),
       if (ref.watch(isPermissionSettingsSupportedProvider))
         const PermissionSettingsSection(),
+      const SettingsAdSection(),
       const SettingsInfoSection(),
     ];
     return SettingsScreenScaffold(

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/dev_tools/application/dev_simulating_ad_gateway.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulating_auto_track_service.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulating_shot_repository.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
@@ -24,6 +26,12 @@ List<Override> buildDevToolsOverrides() => <Override>[
       readSimulation: () => ref.read(devSimulationProvider),
     );
   }),
+  adGatewayProvider.overrideWith(
+    (Ref ref) => DevSimulatingAdGateway(
+      inner: createDefaultAdGateway(),
+      readSimulation: () => ref.read(devSimulationProvider),
+    ),
+  ),
   autoTrackServiceProvider.overrideWith(
     (Ref ref) => DevSimulatingAutoTrackService(
       inner: createDefaultAutoTrackService(ref),
