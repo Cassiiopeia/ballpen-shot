@@ -672,4 +672,26 @@ void main() {
           },
     });
   });
+
+  testWidgets('착지 점이 아래 안내 줄 밑에 있어도 다시 끌 수 있음 (#648)', (
+    WidgetTester tester,
+  ) async {
+    await _pumpTwoFlights(tester);
+    await _tapFirstFlight(tester);
+    Future<void> dragLanding(Offset target) async {
+      final Offset from = findViewportPosition(
+        tester,
+        readEditorState(tester).points.last.position,
+      );
+      final TestGesture gesture = await tester.startGesture(from);
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveTo(findViewportPosition(tester, target));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    await dragLanding(const Offset(0.5, 0.9));
+    await dragLanding(const Offset(0.3, 0.4));
+    expect(readEditorState(tester).points.last.position.dy, lessThan(0.6));
+  });
 }
