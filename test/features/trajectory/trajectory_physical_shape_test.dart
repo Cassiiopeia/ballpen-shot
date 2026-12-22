@@ -348,6 +348,31 @@ void main() {
     );
   }
 
+  /// 꺾는 방향이 바뀐 횟수 (S자면 1 이상, 1도 아래 흔들림 제외)
+  int countCurvatureSignChanges(List<Offset> curve) {
+    final List<Offset> spaced = <Offset>[curve.first];
+    for (final Offset position in curve) {
+      if ((position - spaced.last).distance > 0.008) spaced.add(position);
+    }
+    int changes = 0;
+    double previousSign = 0;
+    for (int index = 1; index < spaced.length - 1; index++) {
+      final Offset before = spaced[index] - spaced[index - 1];
+      final Offset after = spaced[index + 1] - spaced[index];
+      final double degrees =
+          math.atan2(
+            before.dx * after.dy - before.dy * after.dx,
+            before.dx * after.dx + before.dy * after.dy,
+          ) *
+          180 /
+          math.pi;
+      if (degrees.abs() < 1) continue;
+      if (previousSign != 0 && degrees.sign != previousSign) changes++;
+      previousSign = degrees.sign;
+    }
+    return changes;
+  }
+
   /// 꼬리(시작 점 포함)의 방향 전환 횟수, 위 > 아래 순서 확인
   int countVerticalTurns(List<Offset> positions) {
     int turnCount = 0;
@@ -683,6 +708,39 @@ void main() {
             }
           }
         },
+    '옆에서 본 타구(#625): 착지를 크게 아래·옆으로 옮겨도 S자 없음(곡률 부호 변화 0회)': () {
+      for (final double speedX in <double>[0.08, 0.15, 0.25]) {
+        // 관측 0.6초까지, 정점 1.4초
+        final BallFlight base = BallFlight(
+          points: <TrajectoryPoint>[
+            for (int step = 0; step <= 6; step++)
+              pointAt(
+                step * 100,
+                0.08 + speedX * step / 10,
+                0.75 - 0.07 * step + 0.0025 * step * step,
+              ),
+          ],
+          impactTime: Duration.zero,
+          isObservedTrack: true,
+        );
+        for (double x = 0.2; x <= 0.96; x += 0.1) {
+          for (double y = 0.4; y <= 0.96; y += 0.1) {
+            final BallFlight moved = TrajectoryLandingBend.moveLanding(
+              base,
+              Offset(x, y),
+            );
+            expect(
+              countCurvatureSignChanges(<Offset>[
+                for (int sample = 0; sample <= 600; sample++)
+                  moved.curve.positionAtProgress(sample / 600),
+              ]),
+              0,
+              reason: '$speedX ($x, $y)',
+            );
+          }
+        }
+      }
+    },
     '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 정점 꺾임 한도(옆으로 되돌아가는 왼쪽은 완화), 하강/상승 시간 1.0~3.5배, 하강 최고 속도는 상승 이하, 길게 곧은 구간 없음':
         () {
           final BallFlight base = projectileFlight();
