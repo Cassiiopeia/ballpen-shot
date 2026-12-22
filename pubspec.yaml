@@ -29,6 +29,8 @@ dependencies:
   hooks: ^2.0.2
   code_assets: ^1.2.1
   native_toolchain_c: ^0.19.2
+  google_mobile_ads: ^9.3.0
+  app_tracking_transparency: ^2.0.7
 
 dev_dependencies:
   flutter_test:
