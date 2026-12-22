@@ -90,9 +90,10 @@ void main() {
         final VideoExportPlan plan = _buildPlan(style: holdingStyle);
 
         expect(plan.slots.last.endTime, _videoDuration);
-        expect(plan.slots.last.startTime, const Duration(milliseconds: 1500));
-        // 유지 구간은 마지막 점 시각의 모습
-        expect(plan.slots.last.sampleTime, const Duration(milliseconds: 1500));
+        // 착지 1.5s + 착지 자리 등장 0.5s (#646)
+        expect(plan.slots.last.startTime, const Duration(milliseconds: 2000));
+        // 유지 구간은 착지 자리가 자리 잡은 시각의 모습
+        expect(plan.slots.last.sampleTime, const Duration(milliseconds: 2000));
       },
       '착지 효과·흐름(#251)은 끝날 때까지 움직임 구간, 그 뒤 유지 구간 (편집 화면과 같은 끝 모습)': () {
         final VideoExportPlan ripplePlan = _buildPlan(
