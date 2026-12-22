@@ -741,6 +741,47 @@ void main() {
         }
       }
     },
+    '실영상 7점(삼성 HLG, #625): 착지를 어디로 옮겨도 이음새에서 진행 방향 그대로, S자 없음': () {
+      // 360x640 분석 좌표: 정지 공 뒤 거의 수직 상승, 왼쪽으로 조금 기움
+      const List<(int, double, double)> rows = <(int, double, double)>[
+        (4966, 237.3, 544.1),
+        (5000, 230, 323),
+        (5033, 228, 297),
+        (5067, 227, 280),
+        (5133, 225, 256),
+        (5167, 225, 249),
+        (5267, 224, 231),
+        (5400, 223, 216),
+      ];
+      final BallFlight base = BallFlight(
+        points: <TrajectoryPoint>[
+          for (final (int time, double x, double y) in rows)
+            pointAt(time, x / 360, y / 640),
+        ],
+        impactTime: const Duration(milliseconds: 4966),
+        isObservedTrack: true,
+      );
+      for (final Offset landing in const <Offset>[
+        Offset(0.9, 0.72),
+        Offset(0.75, 0.6),
+        Offset(0.4, 0.7),
+      ]) {
+        final BallFlight moved = TrajectoryLandingBend.moveLanding(
+          base,
+          landing,
+        );
+        final double from = moved.curve.progressAt(
+          const Duration(milliseconds: 5400),
+        );
+        final List<Offset> tail = <Offset>[
+          for (int sample = 0; sample <= 600; sample++)
+            moved.curve.positionAtProgress(from + (1 - from) * sample / 600),
+        ];
+        expect(countCurvatureSignChanges(tail), 0, reason: '$landing');
+        // 이음새에서 관측 진행(위·왼쪽)을 이어 감
+        expect(tail[20].dx, lessThanOrEqualTo(tail.first.dx + 0.001));
+      }
+    },
     '착지를 옮겨도 정점이 꺾이지 않음(#602): 이음새 접선 연속, 정점 꺾임 한도(옆으로 되돌아가는 왼쪽은 완화), 하강/상승 시간 1.0~3.5배, 하강 최고 속도는 상승 이하, 길게 곧은 구간 없음':
         () {
           final BallFlight base = projectileFlight();

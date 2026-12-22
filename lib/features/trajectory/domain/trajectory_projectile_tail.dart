@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_convex_tail_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.dart';
 import 'package:ballpen_shot/features/trajectory/domain/weighted_polynomial_fit.dart';
 
 /// 끌어 옮긴 착지까지의 예측 구간: 관측 끝의 위치·속도·가속도를 이어받는 시간 기준 곡선 (#602)
@@ -114,7 +115,11 @@ class TrajectoryProjectileTail {
           ? (landing.dy - start.dy) / verticalSpeed
           : apexSeconds + descentSeconds,
     );
-    final double horizontalSpeed = horizontal[1];
+    // 2차 맞춤의 끝 기울기가 보이는 진행 방향과 반대면(정지 공 점의 급한 이동) 끝 속도를 씀: 이음새 꺾임 방지
+    final double endSpeedX = TrajectoryTailStart.toEndVelocity(recent).dx;
+    final double horizontalSpeed = horizontal[1] * endSpeedX < 0
+        ? endSpeedX
+        : horizontal[1];
     return TrajectoryProjectileTail._(
       start: start,
       landing: landing,
