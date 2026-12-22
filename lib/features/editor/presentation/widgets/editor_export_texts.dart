@@ -37,12 +37,10 @@ abstract final class EditorExportTexts {
         VideoExportDeliveryNotice.none => '',
       };
 
-  /// 실패 사유 > 사용자에게 보이는 안내 (사유별로 해야 할 일을 알림)
-  static String failureMessageOf(FailureReason? reason) => switch (reason) {
+  /// 실패 사유 > 해야 할 일을 알리는 안내 (제목 말고 더 알릴 것이 없으면 null)
+  static String? failureMessageOf(FailureReason? reason) => switch (reason) {
     FailureReason.fileAccess => '저장 공간이 부족하거나 영상 파일을 읽을 수 없어요',
-    FailureReason.platformCall => '저장하지 못했어요',
-    FailureReason.timeout => '저장하지 못했어요',
     FailureReason.invalidState => '이 영상 구간에는 입힐 궤적이 없어요',
-    _ => '저장하지 못했어요',
+    _ => null,
   };
 }

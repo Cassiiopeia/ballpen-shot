@@ -84,30 +84,33 @@ class SettingsStoragePanel extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: BsSpacing.md),
-        BsUsageBar(
-          segments: <BsUsageSegment>[
-            (amount: usage?.libraryBytes ?? 0, color: _libraryColor),
-            (amount: usage?.temporaryBytes ?? 0, color: _temporaryColor),
-          ],
-        ),
-        const SizedBox(height: BsSpacing.md),
-        Wrap(
-          spacing: BsSpacing.lg,
-          runSpacing: BsSpacing.xs,
-          children: <Widget>[
-            _Legend(
-              color: _libraryColor,
-              label: libraryLegend,
-              bytes: usage?.libraryBytes,
-            ),
-            _Legend(
-              color: _temporaryColor,
-              label: temporaryLegend,
-              bytes: usage?.temporaryBytes,
-            ),
-          ],
-        ),
+        // 못 잰 때는 비어 있는 막대와 범례를 두지 않음
+        if (!hasFailed) ...<Widget>[
+          const SizedBox(height: BsSpacing.md),
+          BsUsageBar(
+            segments: <BsUsageSegment>[
+              (amount: usage?.libraryBytes ?? 0, color: _libraryColor),
+              (amount: usage?.temporaryBytes ?? 0, color: _temporaryColor),
+            ],
+          ),
+          const SizedBox(height: BsSpacing.md),
+          Wrap(
+            spacing: BsSpacing.lg,
+            runSpacing: BsSpacing.xs,
+            children: <Widget>[
+              _Legend(
+                color: _libraryColor,
+                label: libraryLegend,
+                bytes: usage?.libraryBytes,
+              ),
+              _Legend(
+                color: _temporaryColor,
+                label: temporaryLegend,
+                bytes: usage?.temporaryBytes,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

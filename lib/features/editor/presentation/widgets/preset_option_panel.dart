@@ -72,10 +72,8 @@ class PresetOptionPanel extends ConsumerWidget {
               padding: const EdgeInsets.only(right: BsSpacing.sm),
               child: BsPreviewCard(
                 label: preset.name,
-                preview: ColoredBox(
-                  color: BsColors.background,
-                  child: TrajectoryPresetThumbnail(style: preset.style),
-                ),
+                cardColor: BsColors.background,
+                preview: TrajectoryPresetThumbnail(style: preset.style),
                 isSelected: preset.id == selectedPresetId,
                 onPressed: () => editorNotifier.applyPreset(preset),
               ),
