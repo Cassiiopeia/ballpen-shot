@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_refit.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_shape_rule.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.dart';
 
 /// 예측 꼬리 고치기 (#249, #312, #371, #625): 착지 옮기기, 고친 꼬리는 자동 예측이 덮지 않음(isLandingMoved)
@@ -101,7 +102,7 @@ abstract final class TrajectoryLandingBend {
     );
     if (tailPoints == null) return null;
     final Duration start = seen.last.time;
-    return flight.withPoints(
+    final BallFlight moved = flight.withPoints(
       <TrajectoryPoint>[...seen, ...tailPoints],
       replacedTail: TrajectoryExtrapolatedTail(
         start: start,
@@ -110,6 +111,8 @@ abstract final class TrajectoryLandingBend {
         seenLine: TrajectoryTailRefit.toSeenLine(flight, start),
       ),
     );
+    // 모양 규칙을 어기면 버림 (호출부가 2D 꼬리)
+    return TrajectoryTailShapeRule.isAcceptable(moved, seen) ? moved : null;
   }
 
   /// 자동 감지 타구의 끝이 공중인지: 관측 경로(공을 놓친 자리) 또는 끝이 오르는 중 (화면 y 감소)
