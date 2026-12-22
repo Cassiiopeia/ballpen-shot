@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/core/app_brand.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/home_library_retry.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -52,7 +53,7 @@ class HomeStartView extends StatelessWidget {
               Expanded(child: Center(child: _buildIntroduction())),
               const SizedBox(height: BsSpacing.lg),
               analysisBar,
-              pickVideoAction,
+              HomeLibraryRetry(child: pickVideoAction),
             ],
           ),
         ),
