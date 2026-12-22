@@ -8,7 +8,8 @@ typedef FlightSample = ({double elapsedSeconds, SpaceVector position});
 
 /// 골프공 비행 적분: 중력 + 항력 + 백스핀 양력 > 지면 높이로 돌아올 때까지의 표본
 /// 항력·양력 계수는 스핀 비(회전 표면 속도 / 공 속도)에 따라 변하고, 스핀은 시간에 따라 줄어듦
-/// 계수는 근사식: 투어 평균 드라이버·7번 아이언·피칭 웨지의 캐리와 정점 높이에 맞춰 확인
+/// 공이 느려지면(초속 35m 아래) 항력이 커짐: 내려올 때 각이 섬
+/// 계수는 근사식: 투어 평균 드라이버·7번 아이언·피칭 웨지의 캐리·정점 높이·착지각에 맞춰 확인 (#625)
 abstract final class BallFlightSimulator {
   // 규격 골프공: 질량 45.93g, 지름 42.67mm
   static const double ballMassKilograms = 0.04593;
@@ -16,10 +17,14 @@ abstract final class BallFlightSimulator {
   // 공기 밀도 (kg/m^3, 해수면 15도)
   static const double airDensity = 1.225;
   static const double gravityMetersPerSecondSquared = 9.81;
-  // 항력 계수 = 기본 + 1차 * 스핀 비 + 2차 * 스핀 비^2
+  // 항력 계수 = 기본 + 저속 상승 + 1차 * 스핀 비 + 2차 * 스핀 비^2
   static const double dragBase = 0.21;
   static const double dragSpinLinear = 0.18;
   static const double dragSpinSquare = 0.06;
+  // 저속 항력 상승: 초속 35m에서 0, 21m 이하에서 최대 (사이는 smoothstep)
+  static const double lowSpeedDragRise = 0.12;
+  static const double lowSpeedDragStartMetersPerSecond = 35;
+  static const double lowSpeedDragFullMetersPerSecond = 21;
   // 양력 계수 = 계수 * 스핀 비^지수 (상한 있음)
   static const double liftFactor = 0.43;
   static const double liftExponent = 0.4;
@@ -97,6 +102,7 @@ abstract final class BallFlightSimulator {
         spinRadiansPerSecond * ballRadiusMeters / safeSpeed;
     final double dragCoefficient =
         dragBase +
+        _lowSpeedDragOf(speed) +
         dragSpinLinear * spinRatio +
         dragSpinSquare * spinRatio * spinRatio;
     final double liftCoefficient = math.min(
@@ -128,6 +134,16 @@ abstract final class BallFlightSimulator {
           lift * liftDirection.forward +
           side * (-velocity.right / horizontalSpeed),
     );
+  }
+
+  /// 속도 > 저속 항력 상승분 (35m/s 이상 0, 21m/s 이하 lowSpeedDragRise)
+  static double _lowSpeedDragOf(double speed) {
+    final double share =
+        ((lowSpeedDragStartMetersPerSecond - speed) /
+                (lowSpeedDragStartMetersPerSecond -
+                    lowSpeedDragFullMetersPerSecond))
+            .clamp(0.0, 1.0);
+    return lowSpeedDragRise * share * share * (3 - 2 * share);
   }
 
   /// 양력 방향 단위 벡터: 진행 방향에 수직인 위쪽 성분
