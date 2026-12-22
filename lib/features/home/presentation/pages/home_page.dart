@@ -3,12 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
-import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_bar.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_queue_sheet.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
@@ -22,6 +19,7 @@ import 'package:ballpen_shot/features/home/application/background_analysis_coord
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_outside_app_host.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/home_analysis_bar.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
@@ -149,7 +147,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     return _openEditor(
       openVideo: () async {
         if (videoFilePath == null) return const SwingVideoPickResult.failed();
-        final ShotLibraryNotifier notifier = ref.read(shotLibraryProvider.notifier);
+        final ShotLibraryNotifier notifier = ref.read(
+          shotLibraryProvider.notifier,
+        );
         await notifier.convertStoredVideoToSdrIfHdr(shot.id);
         return widget.videoPicker.openVideoFile(videoFilePath);
       },
@@ -160,9 +160,11 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 보관함 영상 저장: 예약된 삭제 실행 > 저장된 영상 정보 읽기 > 편집 화면과 같은 저장 시트 (저장된 궤적으로 합성, 읽기 실패 시 오류 한 줄)
   Future<void> _onExportShotPressed(Shot shot) async {
     final String? videoFilePath = _resolveVideoFilePath(shot);
-    if (videoFilePath == null || _isOpeningVideo) return;
+    if (_isOpeningVideo) return;
     _commitPendingDeletion();
-    setState(() => _hasOpenFailed = false);
+    // 저장 위치를 모르는 샷은 열기 실패 안내
+    setState(() => _hasOpenFailed = videoFilePath == null);
+    if (videoFilePath == null) return;
     final ExportSourceVideoInfo sourceVideo;
     try {
       sourceVideo = await ref
@@ -434,14 +436,14 @@ class _HomePageState extends ConsumerState<HomePage> {
             onSkipped: () => ref.read(introGateProvider.notifier).finish(),
           ),
           _HomeBody.start => HomeStartView(
-            analysisBar: _buildAnalysisBar(),
+            analysisBar: HomeAnalysisBar(onPressed: _onAnalysisBarPressed),
             pickVideoAction: _buildPickVideoAction(isFloating: false),
             topTrailing: _buildSettingsButton(),
           ),
           _HomeBody.library => ShotLibraryView(
             onShotPressed: _onShotPressed,
             onExportShotPressed: _onExportShotPressed,
-            analysisBar: _buildAnalysisBar(),
+            analysisBar: HomeAnalysisBar(onPressed: _onAnalysisBarPressed),
             headerTrailing: Padding(
               padding: const EdgeInsets.only(right: BsSpacing.sm),
               child: _buildSettingsButton(),
@@ -469,20 +471,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildAnalysisBar() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        // 업데이트 뒤 다시 측정하는 동안의 조용한 한 줄
-        const DeviceTuningPill(
-          style: BsSurfaceStyle.floatingBar,
-          padding: EdgeInsets.only(bottom: BsSpacing.md),
-        ),
-        AnalysisQueueBar(onPressed: _onAnalysisBarPressed),
-      ],
     );
   }
 
