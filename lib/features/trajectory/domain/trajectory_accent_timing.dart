@@ -8,12 +8,21 @@ abstract final class TrajectoryAccentTiming {
   static const Duration rippleDuration = Duration(milliseconds: 900);
   static const Duration burstDuration = Duration(milliseconds: 550);
 
+  // 착지 자리 표시의 등장 길이 (#646)
+  static const Duration landingMarkerDuration = Duration(milliseconds: 500);
+
   // 흐름 빛이 선 끝까지 한 번 지나가는 시간
   static const Duration flowSweepDuration = Duration(milliseconds: 1400);
 
   /// 머리가 날아가는 중인지 (출발 이후, 착지 전)
   static bool isHeadFlying(TrajectoryCurve curve, Duration time) =>
       !curve.isEmpty && time >= curve.startTime && time < curve.endTime;
+
+  /// 착지 자리 등장 진행률 0..1 (착지 뒤 1에서 멈춤)
+  static double landingMarkerProgressAt(TrajectoryCurve curve, Duration time) =>
+      ((time - curve.endTime).inMicroseconds /
+              landingMarkerDuration.inMicroseconds)
+          .clamp(0.0, 1.0);
 
   /// 착지 효과 진행률 0..1 (착지 전·효과가 끝난 뒤·효과 없음·끝이 착지 아님은 null)
   static double? landingProgressAt(
@@ -52,10 +61,19 @@ abstract final class TrajectoryAccentTiming {
     bool isLandingEnd = true,
   }) {
     if (curve.isEmpty) return Duration.zero;
-    final Duration landingSpan =
-        !isLandingEnd || style.landingEffect == TrajectoryLandingEffect.none
+    final Duration effectSpan =
+        style.landingEffect == TrajectoryLandingEffect.none
         ? Duration.zero
         : _landingDurationOf(style.landingEffect);
+    // 착지 자리는 선이 남는 꼬리(전체 유지)에서만 착지 뒤에도 보임
+    final Duration markerSpan = style.tail == TrajectoryTail.full
+        ? landingMarkerDuration
+        : Duration.zero;
+    final Duration landingSpan = !isLandingEnd
+        ? Duration.zero
+        : effectSpan > markerSpan
+        ? effectSpan
+        : markerSpan;
     final Duration flowSpan = style.isFlowEnabled
         ? curve.startTime +
               flowSweepDuration * _flowSweepCountOf(curve) -
