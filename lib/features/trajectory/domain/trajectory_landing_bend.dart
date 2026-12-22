@@ -27,6 +27,8 @@ abstract final class TrajectoryLandingBend {
   static const double maximumAppendedTailSeconds = 4;
   // 끝 속도로 볼 최소 빠르기 (화면 비율/초)
   static const double minimumEndSpeedPerSecond = 0.05;
+  // 관측 경로로 보는 최소 점 수 (2개면 시작과 사용자가 찍은 착지뿐)
+  static const int _minimumSeenPathPoints = 3;
   // 거리 0으로 보는 값 (화면 비율)
   static const double _minimumReach = 1e-6;
 
@@ -111,10 +113,11 @@ abstract final class TrajectoryLandingBend {
   }
 
   /// 자동 감지 타구의 끝이 공중인지: 관측 경로(공을 놓친 자리) 또는 끝이 오르는 중 (화면 y 감소)
-  /// 직접 찍은 타구(임팩트 시각 없음)는 찍은 점 그대로 옮김
+  /// 직접 찍은 타구(임팩트 시각 없음)와 점 2개(시작·착지)는 찍은 점 그대로 옮김 (#653)
   static bool _isAutoEndInAir(BallFlight flight) {
     final List<TrajectoryPoint> points = flight.points;
     return flight.impactTime != null &&
+        points.length >= _minimumSeenPathPoints &&
         (flight.isObservedTrack ||
             points.last.position.dy < points[points.length - 2].position.dy);
   }
