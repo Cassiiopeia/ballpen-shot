@@ -190,6 +190,13 @@ void main() {
       }
       expect(readState().points.length, lessThan(landingIndex));
       notifier.endPointDrag();
+      // 되돌린 타구에서 그 번호가 손잡이 없는 예측 점이면 선택 해제 (#665)
+      final int movedLandingIndex = readState().selectedPointIndex!;
+      notifier.undo();
+      final BallFlight restored = readState().selectedFlight!;
+      final int? keptIndex = readState().selectedPointIndex;
+      expect(movedLandingIndex, greaterThan(0));
+      expect(keptIndex == null || restored.hasPointHandle(keptIndex), isTrue);
     },
     '착지 끌기(#312): 꼬리 없는 관측 타구는 끝 뒤에 착지 꼬리를 붙이고 관측 점은 그대로, 원래대로 복원은 꼬리까지 걷어 냄':
         () {
