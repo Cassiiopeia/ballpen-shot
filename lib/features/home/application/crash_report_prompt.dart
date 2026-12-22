@@ -82,15 +82,15 @@ class CrashReportPromptNotifier extends Notifier<CrashReportPromptState> {
 
   /// 직전 실행 크래시 확인 > 물을 조건이면 시트 요청
   Future<void> _checkPreviousRun() async {
+    // 크래시 판정이 늦어도 이번 실행이 표식을 덮어쓰기 전에 직전 값 읽기
+    final Future<String?> previousAnalyzingShotId = ref
+        .read(analyzingShotMarkerProvider)
+        .readPreviousAnalyzingShotId();
     final PreviousRunCrash? crash = await ref.read(
       previousRunCrashProvider.future,
     );
     if (crash == null || !ref.mounted) return;
-    final bool hasAnalyzingMarkerAtExit =
-        await ref
-            .read(analyzingShotMarkerProvider)
-            .readPreviousAnalyzingShotId() !=
-        null;
+    final bool hasAnalyzingMarkerAtExit = await previousAnalyzingShotId != null;
     final String? answeredFingerprint = await ref
         .read(appPreferenceStoreProvider)
         .readString(answeredFingerprintPreferenceKey);

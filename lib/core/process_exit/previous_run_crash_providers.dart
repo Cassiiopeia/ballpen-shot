@@ -28,12 +28,16 @@ final previousRunCrashProvider = FutureProvider<PreviousRunCrash?>((
 ) async {
   if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
   final PreviousRunLogStore logStore = ref.read(previousRunLogStoreProvider);
+  final PreviousRunLogPersister logPersister = PreviousRunLogPersister(
+    logStore,
+  );
   final PreviousRunCrashDetector detector = PreviousRunCrashDetector(
     readPreviousExit: () => ref.read(previousProcessExitProvider.future),
     logStore: logStore,
     iosDiagnosticsReader: Platform.isIOS
         ? const PlatformIosExitDiagnosticsReader()
         : null,
+    onPreviousLogRotated: logPersister.start,
   );
   try {
     return await detector.detect();
@@ -45,8 +49,8 @@ final previousRunCrashProvider = FutureProvider<PreviousRunCrash?>((
     );
     return null;
   } finally {
-    // 직전 로그를 넘겨받은 뒤에 지금 로그 저장 시작 (덮어쓰기 전에 읽음)
-    PreviousRunLogPersister(logStore).start();
+    // 넘겨받기 전에 실패해도 지금 로그 저장은 시작
+    logPersister.start();
   }
 });
 

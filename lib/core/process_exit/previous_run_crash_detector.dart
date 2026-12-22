@@ -13,9 +13,13 @@ class PreviousRunCrashDetector {
     required Future<PreviousProcessExit> Function() readPreviousExit,
     required PreviousRunLogStore logStore,
     IosExitDiagnosticsReader? iosDiagnosticsReader,
+    void Function()? onPreviousLogRotated,
+    Duration iosDiagnosticsRereadInterval = const Duration(seconds: 2),
   }) : _readPreviousExit = readPreviousExit,
        _logStore = logStore,
-       _iosDiagnosticsReader = iosDiagnosticsReader;
+       _iosDiagnosticsReader = iosDiagnosticsReader,
+       _onPreviousLogRotated = onPreviousLogRotated,
+       _iosDiagnosticsRereadInterval = iosDiagnosticsRereadInterval;
 
   static const String _logTag = 'previous run crash';
   // 종료 사유 이름: Android ApplicationExitInfo 분류 + iOS 추정 (previous_process_exit.dart, ios_previous_exit_estimator.dart)
@@ -32,19 +36,26 @@ class PreviousRunCrashDetector {
     'exceptionCode',
   ];
   static const String _iosCrashCallStackKey = 'callStack';
+  // iOS 크래시 진단을 다시 읽는 최대 횟수 (2초 간격, 약 30초)
+  static const int _iosDiagnosticsRereadCount = 15;
 
   final Future<PreviousProcessExit> Function() _readPreviousExit;
   final PreviousRunLogStore _logStore;
   // iOS 에서만 있음 (Android 는 종료 사유를 시스템에서 바로 읽음)
   final IosExitDiagnosticsReader? _iosDiagnosticsReader;
+  // 직전 로그를 넘겨받은 직후 호출 (지금 실행 로그 저장 시작용)
+  final void Function()? _onPreviousLogRotated;
+  final Duration _iosDiagnosticsRereadInterval;
 
-  /// 종료 사유 읽기 > 직전 로그 넘겨받기 > 크래시 판정 (실행당 한 번, 로그 파일 넘기기가 들어 있어 두 번 부르면 직전 로그를 잃음)
+  /// 종료 사유 읽기 > 직전 로그 넘겨받기 > 진단 기다리기(iOS) > 크래시 판정 (실행당 한 번, 로그 파일 넘기기가 들어 있어 두 번 부르면 직전 로그를 잃음)
   Future<PreviousRunCrash?> detect() async {
     final PreviousProcessExit exit = await _readPreviousExit();
+    // 로그 넘기기 먼저 (진단을 기다리는 동안의 지금 실행 로그도 저장)
+    final List<String> logLines = await _rotateAndReadPreviousLog();
+    _onPreviousLogRotated?.call();
     final Map<String, Object?> previousProcess = await _buildPreviousProcess(
       exit,
     );
-    final List<String> logLines = await _rotateAndReadPreviousLog();
     final PreviousRunCrash? crash = classify(previousProcess, logLines);
     AppLogger.info(
       _logTag,
@@ -91,12 +102,33 @@ class PreviousRunCrashDetector {
     final IosExitDiagnosticsReader? iosReader = _iosDiagnosticsReader;
     if (iosReader == null) return exit.toJson();
     await iosReader.start();
-    final Map<Object?, Object?>? diagnostics = await iosReader.read();
+    final Map<Object?, Object?>? diagnostics = await _readIosDiagnostics(
+      iosReader,
+      isAppVersionChanged:
+          exit.reason == PreviousProcessExitReason.packageUpdated,
+    );
     if (diagnostics == null) return exit.toJson();
     return IosPreviousExitEstimator.toPreviousProcessJson(
       versionExit: exit,
       diagnostics: diagnostics,
     );
+  }
+
+  /// MetricKit 크래시 진단은 구독 뒤에 늦게 도착 > 올 때까지 다시 읽음 (버전이 바뀐 실행은 판정에 안 써 한 번만)
+  Future<Map<Object?, Object?>?> _readIosDiagnostics(
+    IosExitDiagnosticsReader iosReader, {
+    required bool isAppVersionChanged,
+  }) async {
+    Map<Object?, Object?>? diagnostics = await iosReader.read();
+    if (isAppVersionChanged) return diagnostics;
+    for (int count = 0; count < _iosDiagnosticsRereadCount; count++) {
+      if (diagnostics?[IosPreviousExitEstimator.metricKitCrashKey] != null) {
+        break;
+      }
+      await Future<void>.delayed(_iosDiagnosticsRereadInterval);
+      diagnostics = await iosReader.read();
+    }
+    return diagnostics;
   }
 
   Future<List<String>> _rotateAndReadPreviousLog() async {

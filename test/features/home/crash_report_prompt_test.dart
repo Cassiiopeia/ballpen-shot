@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ballpen_shot/core/process_exit/ios_exit_diagnostics_reader.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash_detector.dart';
@@ -17,6 +18,19 @@ PreviousRunCrash _crash(
   reasonName: kind == PreviousRunCrashKind.crash ? 'crash' : 'lowMemory',
   fingerprint: fingerprint,
 );
+
+/// 세 번째 읽기부터 크래시 진단이 있는 진단 채널
+class _LateCrashDiagnosticsReader implements IosExitDiagnosticsReader {
+  int _readCount = 0;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<Map<Object?, Object?>?> read() async => <Object?, Object?>{
+    if (++_readCount >= 3) 'metricKitCrash': <Object?, Object?>{'signal': 6},
+  };
+}
 
 void main() {
   testRows('크래시 보고 (#491): 종료 사유 판정, 보고서 글 상한, 물을 조건, 직전 로그 넘기기', <
@@ -97,6 +111,23 @@ void main() {
           reason: '$kind analyzing=$hasAnalyzingMarker answered=$answered',
         );
       }
+    },
+    'iOS 늦은 크래시 진단: 도착할 때까지 다시 읽어 크래시로 판정': () async {
+      final Directory directory = await Directory.systemTemp.createTemp(
+        'previous_run_crash_detector_test',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final PreviousRunCrash? crash = await PreviousRunCrashDetector(
+        readPreviousExit: () async => const PreviousProcessExit(
+          reason: PreviousProcessExitReason.unknown,
+        ),
+        logStore: PreviousRunLogStore(
+          resolveSupportDirectory: () async => directory,
+        ),
+        iosDiagnosticsReader: _LateCrashDiagnosticsReader(),
+        iosDiagnosticsRereadInterval: Duration.zero,
+      ).detect();
+      expect(crash?.kind, PreviousRunCrashKind.crash);
     },
     '직전 로그 넘기기: 쓴 로그가 다음 실행의 직전 로그가 되고, 저장 전에 또 꺼져도 유지': () async {
       final Directory directory = await Directory.systemTemp.createTemp(
