@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:ffi' as ffi;
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_log_persister.dart';
+import 'package:ballpen_shot/features/dev_tools/application/dev_native_abort_unsupported.dart'
+    if (dart.library.ffi) 'package:ballpen_shot/features/dev_tools/application/dev_native_abort_ffi.dart';
 
 /// 앱 비정상 종료 내기 (크래시 보고 확인용): 로그 저장 뒤 네이티브 abort 호출 > 프로세스가 크래시로 끝남 (Android crash, iOS 크래시 진단)
 abstract final class DevCrashAction {
@@ -15,7 +16,6 @@ abstract final class DevCrashAction {
     await Future<void>.delayed(
       PreviousRunLogPersister.flushInterval + _logSaveWait,
     );
-    ffi.DynamicLibrary.process()
-        .lookupFunction<ffi.Void Function(), void Function()>('abort')();
+    abortNativeProcess();
   }
 }
