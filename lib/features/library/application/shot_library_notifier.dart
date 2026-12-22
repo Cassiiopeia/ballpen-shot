@@ -41,6 +41,8 @@ final shotRepositoryProvider = Provider<ShotRepository>(
 final shotLibraryProvider =
     AsyncNotifierProvider<ShotLibraryNotifier, ShotLibraryState>(
       ShotLibraryNotifier.new,
+      // 자동 재시도 끔: 읽기 실패를 바로 알리고 다시 시도는 시작 화면 버튼으로
+      retry: (int retryCount, Object error) => null,
     );
 
 /// 보관함 상태 변경: 샷 저장·갱신, 즐겨찾기, 삭제, 기본 스타일
