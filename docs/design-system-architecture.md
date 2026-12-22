@@ -43,6 +43,8 @@ lib/
 
 | 테스트 | 막는 것 |
 |---|---|
+| screen_code_rules | features의 `Color(0x`, `Colors.`, 숫자 간격·크기·모서리, `fontSize`, `Image.asset`·`AssetImage`, `ListTile`, `BackdropFilter`, `BoxShadow`, 직접 만든 진행 원 |
+| file_length_rules | `lib/` 의 500줄 넘는 파일 |
 | layer_dependency_rules | 안쪽 계층의 presentation import, 허용 목록 밖 기능 간 import, core·presentation의 features import, domain의 화면·플러그인 import, 자동 감지 domain 순수성, 영상 플러그인 위치 |
 | dev_tools_build_flavor_rules | 개발자 도구 import·빌드 판정 위치, 운영 빌드 노출 |
 

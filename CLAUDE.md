@@ -19,7 +19,7 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 
 ## 아키텍처 규칙 테스트
 
-- 위치: `test/architecture/` (직접 짠 규칙 테스트 2건 + `docs/architecture/rules/*.rule`을 읽는 `architecture_rules_test.dart` 1건)
+- 위치: `test/architecture/` (직접 짠 규칙 테스트 4건: 계층 의존, 개발자 도구, 화면 코드 직접 사용, 500줄 상한 + `docs/architecture/rules/*.rule`을 읽는 `architecture_rules_test.dart` 1건)
 - 실행: `flutter test test/architecture` (전체는 `flutter test`, 정적 분석은 `flutter analyze`)
 - 새 규칙은 먼저 `.rule` 파일로 추가하고, 위반이 있으면 코드를 고친다. 규칙 형식은 `docs/architecture/rules/README.md`
 
