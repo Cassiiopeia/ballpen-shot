@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/weighted_polynomial_fit.
 /// 끌어 옮긴 착지까지의 예측 구간: 관측 끝의 위치·속도·가속도를 이어받는 시간 기준 곡선 (#602)
 /// 3D 탄도 다시 맞춤(PerspectiveLandingTail)을 못 쓸 때의 2D 대체 꼬리 (#625)
 /// 세로: 정점까지 중력 포물선 > 하강(상승 시간의 약 2.5배): 정점에서 0부터 빨라져 하강 앞 35%에서 일정 속도, 그 뒤로 빨라지지 않음
-/// 가로: 변곡점 없는 베지어(TrajectoryConvexTailPath)를 세로 위치로 읽음 (착지를 어디로 옮겨도 S자 없음)
+/// 가로: 관측 끝 방향에서 착지 쪽 한 방향으로 도는 베지어(TrajectoryConvexTailPath)를 세로 위치로 읽음 (착지를 어디로 옮겨도 S자 없음)
 class TrajectoryProjectileTail {
   const TrajectoryProjectileTail._({
     required this.start,
@@ -43,6 +43,10 @@ class TrajectoryProjectileTail {
   static const double _minimumDropTimeScale = 0.93;
   static const double _maximumDropTimeScale = 1.07;
   static const double _minimumDescentSeconds = 0.25;
+  // 정점까지 최소 상승 높이 (관측 상승 높이 대비): 너무 낮으면 정점이 각져 보임
+  static const double _minimumRiseShare = 0.25;
+  // 정점까지 시간 상한 (초): 상승 높이를 올릴 때 속도가 0에 가까워도 무한정 늘지 않게
+  static const double _maximumAscentAheadSeconds = 1.5;
   // 정점이 이보다 가까우면(초) 포물선 + 하강 곡선 대신 현재 상태에서 바로 착지로 잇는 5차식
   static const double _minimumApexAheadSeconds = 0.08;
   // 하강 속도가 0에서 일정 속도까지 오르는 구간 (하강 시간 비율): 정점에서 꺾이지 않고, 그 뒤로 빨라지지 않음
@@ -78,9 +82,8 @@ class TrajectoryProjectileTail {
     final List<TrajectoryPoint> recent = _toRecentSmoothPoints(observed);
     if (recent.length < _minimumFitPointCount) return null;
     final Duration startTime = recent.last.time;
-    final List<double>? horizontal = _fitHorizontal(recent, startTime);
     final List<double>? vertical = _fitVertical(recent, shape, startTime);
-    if (horizontal == null || vertical == null) return null;
+    if (vertical == null) return null;
     final ({double gravity, double speed})? state = _toVerticalState(
       vertical: vertical,
       observed: observed,
@@ -88,8 +91,20 @@ class TrajectoryProjectileTail {
       startTime: startTime,
     );
     if (state == null) return null;
-    final double gravity = state.gravity;
-    final double verticalSpeed = state.speed;
+    double gravity = state.gravity;
+    double verticalSpeed = state.speed;
+    // 정점이 앞인데 남은 상승이 너무 낮으면 높임 (이음새 속도는 방향 유지, 중력으로 맞춤)
+    final double minimumRise =
+        _minimumRiseShare * (observed.first.position.dy - start.dy);
+    if (-verticalSpeed / gravity >= _minimumApexAheadSeconds &&
+        verticalSpeed * verticalSpeed / (2 * gravity) < minimumRise) {
+      final double seconds = math.min(
+        _maximumAscentAheadSeconds,
+        2 * minimumRise / -verticalSpeed,
+      );
+      verticalSpeed = -2 * minimumRise / seconds;
+      gravity = -verticalSpeed / seconds;
+    }
     // 정점 높이 (시작 기준 위로): 착지가 이보다 위면 닿을 수 없음
     final double apexY =
         start.dy - verticalSpeed * verticalSpeed / (2 * gravity);
@@ -115,11 +130,8 @@ class TrajectoryProjectileTail {
           ? (landing.dy - start.dy) / verticalSpeed
           : apexSeconds + descentSeconds,
     );
-    // 2차 맞춤의 끝 기울기가 보이는 진행 방향과 반대면(정지 공 점의 급한 이동) 끝 속도를 씀: 이음새 꺾임 방지
-    final double endSpeedX = TrajectoryTailStart.toEndVelocity(recent).dx;
-    final double horizontalSpeed = horizontal[1] * endSpeedX < 0
-        ? endSpeedX
-        : horizontal[1];
+    // 이음새는 보이는 진행 방향(끝 속도) 그대로
+    final Offset endVelocity = TrajectoryTailStart.toEndVelocity(recent);
     return TrajectoryProjectileTail._(
       start: start,
       landing: landing,
@@ -133,30 +145,14 @@ class TrajectoryProjectileTail {
           ? TrajectoryConvexTailPath.overApex(
               start: start,
               apexY: apexY,
-              horizontalReach: horizontalSpeed * apexSeconds,
+              velocity: endVelocity,
               landing: landing,
             )
           : TrajectoryConvexTailPath.falling(
               start: start,
-              velocity: Offset(horizontalSpeed, verticalSpeed),
+              velocity: Offset(endVelocity.dx, verticalSpeed),
               landing: landing,
             ),
-    );
-  }
-
-  /// 가로 2차식 [위치, 속도, 휨/2]: 마지막 관측 점들
-  static List<double>? _fitHorizontal(
-    List<TrajectoryPoint> recent,
-    Duration startTime,
-  ) {
-    return WeightedPolynomialFit.fitQuadratic(
-      <double>[for (final TrajectoryPoint point in recent) point.position.dx],
-      <double>[
-        for (final TrajectoryPoint point in recent)
-          (point.time - startTime).inMicroseconds /
-              Duration.microsecondsPerSecond,
-      ],
-      List<double>.filled(recent.length, 1),
     );
   }
 

@@ -1,74 +1,126 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// 착지까지 꼬리의 가로 모양 (#625): 2차 베지어(변곡점 없음)로 잇고 세로 위치로 가로를 읽음
-/// 상승 > 정점: 관측 끝의 방향 접선 > 정점 수평 접선, 정점 > 착지: 정점 수평 접선 > 착지
-/// 정점은 착지와 무관하게 고정, 착지가 정점 뒤쪽이면 앞으로 한 번 나갔다 돌아옴 (S자 없음)
+/// 착지까지 꼬리의 가로 모양 (#625): 3차 베지어 2개(상승, 하강)를 잇고 세로 위치로 가로를 읽음
+/// 조절 다각형이 볼록해 한 방향으로만 휨: 관측 끝 접선 > 둥근 정점(수평 접선) > 착지
 class TrajectoryConvexTailPath {
   const TrajectoryConvexTailPath._({
-    required Offset start,
-    required Offset apex,
-    required double ascentControlX,
-    required double descentControlX,
-    required double descentControlY,
-    required Offset landing,
-  }) : _start = start,
-       _apex = apex,
-       _ascentControlX = ascentControlX,
-       _descentControlX = descentControlX,
-       _descentControlY = descentControlY,
-       _landing = landing;
+    required _Cubic ascent,
+    required _Cubic descent,
+  }) : _ascent = ascent,
+       _descent = descent;
 
-  // 착지가 앞일 때 / 뒤일 때 내려오는 쪽 조절점이 정점에서 나가는 비율 (가로 거리 대비)
+  // 접선 교점까지 조절점이 나가는 비율 (원호에 가까운 값)
+  static const double _roundness = 0.55;
+  // 정점 반폭 하한: 상승 높이·하강 낙차 대비 (좁으면 정점이 각져 보임), 착지 가로 거리 대비
+  static const double _minimumApexWidthPerRise = 0.8;
+  static const double _minimumApexWidthPerDrop = 0.18;
+  static const double _apexWidthPerReach = 0.25;
+  // 하강 둘째 조절점의 깊이 상한: 정점에서 나간 길이 대비 (깊으면 정점이 뾰족해짐)
+  static const double _arrivingDepthPerOutward = 2.5;
+  // 관측 끝 방향의 가로/세로 기울기 상한
+  static const double _maximumSlope = 2;
+  // 접선이 가운데보다 더 나갈 때 정점이 접선 교점에서 더 나가는 배율
+  static const double _minimumOvershoot = 1.3;
+  // 하강 끝 조절점의 낙차 비율 (착지로 거의 수직으로 내려옴)
+  static const double _landingControlDropShare = 0.55;
+  // 이미 내려오는 중: 착지가 앞/뒤일 때 조절점이 나가는 비율
   static const double _forwardControlShare = 0.7;
   static const double _backwardControlShare = 1;
-  // 반대쪽으로 돌아설 때 정점이 접선 교점에서 착지 쪽으로 나가는 비율
-  static const double _turningApexShare = 0.25;
   // 낙하 속도가 낙차의 이 비율(/초) 이하면 정점 부근으로 봄
   static const double _flatFallShare = 0.15;
   // 이미 내려오는 중: 조절점이 접선을 따라 내려가는 낙차 비율 상한
   static const double _fallingControlDropShare = 0.6;
 
-  final Offset _start;
-  final Offset _apex;
-  final double _ascentControlX;
-  final double _descentControlX;
-  final double _descentControlY;
-  final Offset _landing;
+  final _Cubic _ascent;
+  final _Cubic _descent;
 
-  /// 정점이 앞에 있는 꼬리: horizontalReach = 관측 끝 가로 속도 x 정점까지 시간
+  /// 정점이 앞에 있는 꼬리: velocity = 관측 끝 속도 (화면 비율/초, 이음새 방향)
   factory TrajectoryConvexTailPath.overApex({
     required Offset start,
     required double apexY,
-    required double horizontalReach,
+    required Offset velocity,
     required Offset landing,
   }) {
-    final double controlX = start.dx + horizontalReach / 2;
-    final double lean = _toDirection(horizontalReach, start, landing);
-    // 착지가 관측 진행의 반대쪽 멀리: 낙하 방향은 착지 쪽 (접선은 그대로, 정점에서 돌아섬)
-    final bool isTurningBack =
-        lean * (landing.dx - start.dx) < 0 &&
-        (landing.dx - start.dx).abs() > 2 * horizontalReach.abs();
-    final double direction = isTurningBack ? -lean : lean;
-    // 상승 구간은 착지와 무관: 관측 끝 속도 그대로의 포물선 (정점 가로 위치 고정)
-    final double apexX = isTurningBack
-        ? controlX +
-              direction *
-                  math.max(
-                    horizontalReach.abs() / 2,
-                    _turningApexShare * (landing.dx - controlX).abs(),
-                  )
-        : start.dx + horizontalReach;
+    final double rise = start.dy - apexY;
+    final double drop = landing.dy - apexY;
+    final double slope = velocity.dy < 0
+        ? (velocity.dx / -velocity.dy).clamp(-_maximumSlope, _maximumSlope)
+        : 0;
+    final double direction = landing.dx >= start.dx ? 1 : -1;
+    final double sideReach = (landing.dx - start.dx).abs();
+    // 접선과 정점 수평선의 교점: 관측 끝 방향을 그대로 잇는 조절점
+    final Offset corner = Offset(start.dx + slope * rise, apexY);
+    final double apexReach = _toApexReach(
+      tangentReach: direction * (corner.dx - start.dx),
+      sideReach: sideReach,
+      rise: rise,
+      drop: drop,
+    );
+    final Offset apex = Offset(start.dx + direction * apexReach, apexY);
+    // 하강은 착지까지의 남은 거리만큼, 접선이 가운데를 넘길 때만 그만큼 더 나감
+    final double beyondMiddle = math.max(
+      0,
+      direction * (corner.dx - start.dx) - sideReach / 2,
+    );
+    final double outward = math.max(
+      _roundness * math.max(0, sideReach - apexReach),
+      math.min(_roundness * direction * (apex.dx - corner.dx), beyondMiddle),
+    );
+    final Offset leaving = Offset(apex.dx + direction * outward, apexY);
+    // 좁은 아치: 관측선이 착지 쪽으로 기울어도 정점 앞 둥근 폭을 남김 (옆으로 멀면 0)
+    final double narrowWidth = math.max(
+      0,
+      math.min(apexReach, 2 * _toMinimumWidth(rise, drop) - sideReach),
+    );
+    final double incoming =
+        _roundness *
+        math.max(apexReach - direction * (corner.dx - start.dx), narrowWidth);
+    final double depth = math.min(
+      _landingControlDropShare * drop,
+      _arrivingDepthPerOutward * outward,
+    );
+    // 착지가 조절점보다 안쪽이면 착지 방향으로 곧게 내려옴 (휨 방향이 뒤집히지 않게)
+    final Offset arriving = direction * (landing.dx - leaving.dx) >= 0
+        ? Offset(landing.dx, apexY + depth)
+        : Offset.lerp(leaving, landing, drop > 0 ? depth / drop : 0.5)!;
     return TrajectoryConvexTailPath._(
-      start: start,
-      apex: Offset(apexX, apexY),
-      ascentControlX: controlX,
-      descentControlX:
-          apexX + direction * _toControlReach(direction, apexX, landing.dx),
-      descentControlY: apexY,
-      landing: landing,
+      ascent: _Cubic(
+        start,
+        Offset.lerp(start, corner, _roundness)!,
+        Offset(apex.dx - direction * incoming, apexY),
+        apex,
+      ),
+      descent: _Cubic(apex, leaving, arriving, landing),
     );
   }
+
+  /// 관측 끝에서 정점까지의 착지 쪽 가로 거리: 옆으로 멀면 거리의 1/4, 가까우면 가운데 (tangentReach 음수 = 반대로 진행)
+  /// 착지가 바로 아래로 갈수록 좌우 어느 쪽 식이든 접선 교점으로 모임 (끌 때 튀지 않음)
+  static double _toApexReach({
+    required double tangentReach,
+    required double sideReach,
+    required double rise,
+    required double drop,
+  }) {
+    final double width = math.max(
+      math.min(_toMinimumWidth(rise, drop), sideReach / 2),
+      _apexWidthPerReach * sideReach,
+    );
+    if (tangentReach < 0) {
+      return tangentReach + math.min(sideReach, -tangentReach) + width;
+    }
+    return math.max(
+      tangentReach * _minimumOvershoot,
+      math.min(tangentReach + width, sideReach / 2),
+    );
+  }
+
+  // 정점 반폭 하한 (높이·낙차 비율)
+  static double _toMinimumWidth(double rise, double drop) => math.max(
+    _minimumApexWidthPerRise * rise,
+    _minimumApexWidthPerDrop * drop,
+  );
 
   /// 이미 내려오는 중인 꼬리: 조절점은 관측 끝 접선 위 (velocity = 화면 비율/초)
   factory TrajectoryConvexTailPath.falling({
@@ -76,20 +128,20 @@ class TrajectoryConvexTailPath {
     required Offset velocity,
     required Offset landing,
   }) {
-    final double direction = _toDirection(velocity.dx, start, landing);
+    final double direction = velocity.dx != 0
+        ? velocity.dx.sign
+        : (landing.dx >= start.dx ? 1 : -1);
     final double drop = landing.dy - start.dy;
     final double forward = direction * (landing.dx - start.dx);
     // 낙하가 거의 시작 전(정점 부근): 접선 방향이 잡음이라 수평 접선의 내려오는 곡선
     if (velocity.dy <= _flatFallShare * drop) {
-      return TrajectoryConvexTailPath._(
-        start: start,
-        apex: start,
-        ascentControlX: start.dx,
-        descentControlX:
-            start.dx +
-            direction * _toControlReach(direction, start.dx, landing.dx),
-        descentControlY: start.dy,
-        landing: landing,
+      final double reach = forward >= 0
+          ? _forwardControlShare * forward
+          : -_backwardControlShare * forward;
+      return _fromQuadratic(
+        start,
+        Offset(start.dx + direction * reach, start.dy),
+        landing,
       );
     }
     double seconds = _fallingControlDropShare * drop / velocity.dy;
@@ -97,53 +149,71 @@ class TrajectoryConvexTailPath {
     if (forward > 0 && velocity.dx.abs() > 0) {
       seconds = math.min(seconds, forward / velocity.dx.abs());
     }
-    final Offset control = start + velocity * seconds;
-    return TrajectoryConvexTailPath._(
-      start: start,
-      apex: start,
-      ascentControlX: start.dx,
-      descentControlX: control.dx,
-      descentControlY: control.dy,
-      landing: landing,
-    );
+    return _fromQuadratic(start, start + velocity * seconds, landing);
   }
 
-  static double _toDirection(double speed, Offset start, Offset landing) {
-    if (speed != 0) return speed.sign;
-    return landing.dx >= start.dx ? 1 : -1;
-  }
-
-  static double _toControlReach(double direction, double fromX, double toX) {
-    final double forward = direction * (toX - fromX);
-    return forward >= 0
-        ? _forwardControlShare * forward
-        : -_backwardControlShare * forward;
-  }
+  /// 2차 베지어를 같은 모양의 3차로 (내려오는 중 꼬리는 상승 구간 없음)
+  static TrajectoryConvexTailPath _fromQuadratic(
+    Offset from,
+    Offset control,
+    Offset to,
+  ) => TrajectoryConvexTailPath._(
+    ascent: _Cubic(from, from, from, from),
+    descent: _Cubic(
+      from,
+      Offset.lerp(from, control, 2 / 3)!,
+      Offset.lerp(to, control, 2 / 3)!,
+      to,
+    ),
+  );
 
   /// 정점 앞(isAscending) 또는 뒤에서 세로 y의 가로 위치
-  double xAt(double y, {required bool isAscending}) {
-    if (isAscending) {
-      final double rise = _start.dy - _apex.dy;
-      final double remaining = rise <= 0
-          ? 0
-          : math.sqrt(((y - _apex.dy) / rise).clamp(0.0, 1.0));
-      return _toBezier(1 - remaining, _start.dx, _ascentControlX, _apex.dx);
+  double xAt(double y, {required bool isAscending}) =>
+      (isAscending ? _ascent : _descent).xAt(y);
+}
+
+/// 세로가 한 방향으로만 변하는 3차 베지어: 세로 y > 가로 x
+class _Cubic {
+  const _Cubic(this.from, this.leaving, this.arriving, this.to);
+
+  // 이분법 횟수 (화면 비율 1e-9 수준)
+  static const int _bisectionCount = 30;
+
+  final Offset from;
+  final Offset leaving;
+  final Offset arriving;
+  final Offset to;
+
+  double xAt(double y) {
+    final bool isRising = to.dy < from.dy;
+    double low = 0;
+    double high = 1;
+    for (int count = 0; count < _bisectionCount; count++) {
+      final double middle = (low + high) / 2;
+      final double value = _toBezier(
+        middle,
+        from.dy,
+        leaving.dy,
+        arriving.dy,
+        to.dy,
+      );
+      if ((value > y) == isRising) {
+        low = middle;
+      } else {
+        high = middle;
+      }
     }
-    // 세로 2차 베지어를 진행 비율 u로 풂: a u^2 + b u + c = 0
-    final double a = _apex.dy - 2 * _descentControlY + _landing.dy;
-    final double b = 2 * (_descentControlY - _apex.dy);
-    final double c = _apex.dy - y;
-    final double u = a.abs() < 1e-9
-        ? (b.abs() < 1e-9 ? 1 : -c / b)
-        : (-b + math.sqrt(math.max(0, b * b - 4 * a * c))) / (2 * a);
     return _toBezier(
-      u.clamp(0.0, 1.0),
-      _apex.dx,
-      _descentControlX,
-      _landing.dx,
+      (low + high) / 2,
+      from.dx,
+      leaving.dx,
+      arriving.dx,
+      to.dx,
     );
   }
 
-  static double _toBezier(double u, double from, double control, double to) =>
-      (1 - u) * (1 - u) * from + 2 * u * (1 - u) * control + u * u * to;
+  static double _toBezier(double u, double a, double b, double c, double d) {
+    final double v = 1 - u;
+    return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d;
+  }
 }
