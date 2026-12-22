@@ -1,14 +1,36 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T11:40:43Z",
-    "currentVersion": "0.67.6",
+    "lastUpdated": "2026-12-22T13:25:38Z",
+    "currentVersion": "0.67.7",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 98
+    "totalReleases": 99
   },
   "releases": [
+    {
+      "version": "0.67.7",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-22",
+      "pr_number": 677,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 편집 화면의 저장 버튼을 `영상 저장` 하나로 모았어요. 닫을 때 편집 내용을 저장할지 물어봐요.\n  * 저장 창에서 바로 저장할 수 있고, 화질·속도 같은 옵션은 `옵션 바꾸기`에 접어 뒀어요.\n  * 타구가 하나뿐이면 타구 이동 버튼을 숨겼어요.\n  * 아래 메뉴 이름을 `선 모양`, `분석 방식`으로 바꿨어요.",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "편집 화면의 저장 버튼을 `영상 저장` 하나로 모았어요. 닫을 때 편집 내용을 저장할지 물어봐요.",
+            "저장 창에서 바로 저장할 수 있고, 화질·속도 같은 옵션은 `옵션 바꾸기`에 접어 뒀어요.",
+            "타구가 하나뿐이면 타구 이동 버튼을 숨겼어요.",
+            "아래 메뉴 이름을 `선 모양`, `분석 방식`으로 바꿨어요."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "0.67.6",
       "project_type": "flutter",
