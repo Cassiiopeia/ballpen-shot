@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/application/model_flight_fallback.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_confidence_scorer.dart';
@@ -25,7 +26,23 @@ ImpactCandidate candidateWith(List<TimedScreenPoint> trackPoints) =>
     );
 
 void main() {
-  testRows('발사 방향 표: 위로 뜨는 발사만 통과, 몸·클럽·아래 방향은 거부', <String, void Function()>{
+  testRows('발사 방향 표: 위로 뜨는 발사만 통과, 몸·클럽·아래 방향은 거부', <String, FutureOr<void> Function()>{
+    '모델 타구 0개의 대체 타구는 발사 비행이 있는 것만 씀 (#515)': () async {
+      ImpactCandidate ruleShot(ImpactCandidateKind kind) =>
+          ImpactCandidate(timeSeconds: 1, confidence: 0.8, kind: kind);
+      final List<ImpactCandidate> kept =
+          await ModelFlightFallback.fillEmptyFlights(
+            modelCandidates: const <ImpactCandidate>[],
+            framesPerSecond: 30,
+            analyzeByRules: () async => <ImpactCandidate>[
+              ruleShot(ImpactCandidateKind.ballMoved),
+              ruleShot(ImpactCandidateKind.ballLaunch),
+            ],
+          );
+      expect(kept.map((ImpactCandidate shot) => shot.kind), <ImpactCandidateKind>[
+        ImpactCandidateKind.ballLaunch,
+      ]);
+    },
     '티에서 위쪽으로 뜨는 발사는 통과': () {
       final candidate = candidateWith(<TimedScreenPoint>[
         screenPoint(1.03, 0.77, 0.50),

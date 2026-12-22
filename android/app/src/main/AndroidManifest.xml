@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 갤러리 저장(gal): Android 9 이하에서만 필요 -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- 앱 밖 분석 (#152): 진행·완료 알림, 포그라운드 서비스(15 이상 mediaProcessing, 14 dataSync), 화면 꺼짐 중 CPU 유지 -->
@@ -65,6 +65,19 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Android 11·12 에서도 시스템 사진 선택기를 쓰도록 Google Play 서비스 모듈 요청 -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            android:enabled="false"
+            android:exported="false"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" />
+            </intent-filter>
+            <meta-data
+                android:name="photopicker_activity:0:required"
+                android:value="" />
+        </service>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

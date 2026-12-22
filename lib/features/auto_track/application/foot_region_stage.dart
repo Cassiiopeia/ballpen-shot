@@ -57,32 +57,51 @@ abstract final class FootRegionStage {
         reader.regionSource.readSourceSize(),
         chunkTimeout,
       );
-      final List<VanishedBall> balls = await _findBalls(reader, windows, size);
-      diagnostics.recordFootRegion(
-        windowCount: windows.length,
-        ballCount: balls.length,
-      );
-      for (final VanishedBall ball in balls) {
+      Future<List<ImpactCandidate>> judge(List<ImpactWindow> targets) async {
+        final List<VanishedBall> balls = await _findBalls(
+          reader,
+          targets,
+          size,
+        );
+        diagnostics.recordFootRegion(
+          windowCount: targets.length,
+          ballCount: balls.length,
+        );
+        for (final VanishedBall ball in balls) {
+          AppLogger.info(
+            autoTrackAnalyzeLogTag,
+            'foot ball : ${ball.describe()}',
+          );
+        }
         AppLogger.info(
           autoTrackAnalyzeLogTag,
-          'foot ball : ${ball.describe()}',
+          'foot region done : windows=${targets.length} vanished=${balls.length}',
+        );
+        return VanishedBallStage.analyze(
+          balls: balls,
+          sourceSize: size,
+          frameSource: frameSource,
+          videoInfo: videoInfo,
+          settings: settings,
+          sound: sound,
+          run: run,
+          diagnostics: diagnostics,
+          chunkTimeout: chunkTimeout,
         );
       }
-      AppLogger.info(
-        autoTrackAnalyzeLogTag,
-        'foot region done : windows=${windows.length} vanished=${balls.length}',
+
+      final List<ImpactCandidate> first = await judge(windows);
+      if (first.any(_hasLaunch)) return first;
+      // 발사 타구 없음: 큰 잡음에 밀린 타구음 구간을 한 번 더 판정 (#380)
+      final List<ImpactWindow> suppressed = ImpactWindow.fromSuppressedSounds(
+        transients: sound.impactSounds,
+        framesPerSecond: videoInfo.framesPerSecond,
+        totalFrameCount: videoInfo.totalFrameCount,
+        videoStartSeconds: videoInfo.videoStartSeconds,
       );
-      return await VanishedBallStage.analyze(
-        balls: balls,
-        sourceSize: size,
-        frameSource: frameSource,
-        videoInfo: videoInfo,
-        settings: settings,
-        sound: sound,
-        run: run,
-        diagnostics: diagnostics,
-        chunkTimeout: chunkTimeout,
-      );
+      if (suppressed.isEmpty) return first;
+      final List<ImpactCandidate> retried = await judge(suppressed);
+      return retried.any(_hasLaunch) ? retried : first;
     } on AutoTrackCancelledException {
       rethrow;
     } catch (error) {
@@ -94,6 +113,9 @@ abstract final class FootRegionStage {
       return const <ImpactCandidate>[];
     }
   }
+
+  static bool _hasLaunch(ImpactCandidate candidate) =>
+      candidate.kind == ImpactCandidateKind.ballLaunch;
 
   /// 골퍼·정렬(저해상도) > 구간별 원본 영역 판정 > 시간순 사라진 공
   static Future<List<VanishedBall>> _findBalls(

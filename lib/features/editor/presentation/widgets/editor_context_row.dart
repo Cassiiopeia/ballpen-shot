@@ -38,7 +38,6 @@ class EditorContextRow extends ConsumerWidget {
   final EditorPlayback playback;
 
   static const String _noTrajectoryHint = '공이 맞는 장면에서 멈춰 주세요';
-  static const String _selectLineHint = '선을 눌러 고쳐요';
   static const String playingHint = '멈추면 점을 찍을 수 있어요';
   static const String _candidateHint = '여기가 맞나요?';
   static const String addPointLabel = '점 찍기';
@@ -101,10 +100,9 @@ class EditorContextRow extends ConsumerWidget {
         _canPickImpact(autoTrackState)
             ? EditorImpactPickRow(playback: playback, situation: situation)
             : _buildNoTrajectoryRow(editorNotifier),
-      EditorSituation.noFlightSelected =>
-        editorState.flights.length < 2
-            ? _buildLine(<Widget>[_buildHint(_selectLineHint)])
-            : EditorFlightNavigator(playback: playback),
+      EditorSituation.noFlightSelected => EditorFlightNavigator(
+        playback: playback,
+      ),
       EditorSituation.trajectorySelected => EditorFlightActionRow(
         playback: playback,
       ),

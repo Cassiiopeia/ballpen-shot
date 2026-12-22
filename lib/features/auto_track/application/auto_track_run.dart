@@ -58,7 +58,15 @@ class AutoTrackRun {
     this.onProgressEstimate,
     this.onDraftShot,
     this.isLowMemoryRetry = false,
-  });
+    @visibleForTesting Duration Function()? readElapsed,
+  }) : _readElapsed = readElapsed;
+
+  // 분석 전체 시간 상한의 바닥: 가장 오래 걸린 정상 분석(29초 영상, 가장 정확하게, S10e 1595초)의 3배 이상 (#381)
+  static const Duration minimumOverallTimeLimit = Duration(minutes: 90);
+  // 긴 영상의 상한: 영상 1초당 분석 시간 상한 (초), 같은 기기 실측 55초/영상초의 3배 이상
+  static const int timeLimitSecondsPerVideoSecond = 200;
+  // 상한에 더하는 시간은 확인 사이 간격당 이만큼까지: 앱이 멈춰 있던 시간(백그라운드, 메모리 대기)은 분석 시간이 아님
+  static const Duration maximumCountedGap = Duration(minutes: 3);
 
   /// 직전 실행이 메모리 부족으로 거듭 꺼져 다시 하는 마지막 시도 (#281): 메모리 예산 low 로 시작, 선택 단계(끊긴 비행 잇기) 끔
   final bool isLowMemoryRetry;
@@ -70,6 +78,12 @@ class AutoTrackRun {
   // 분석 중에 먼저 내보내는 확정 타구 (#314, 다듬기 전 초안)
   final void Function(AutoTrackCandidate draftShot)? onDraftShot;
   final Stopwatch _runWatch = Stopwatch()..start();
+  final Duration Function()? _readElapsed;
+  Duration _overallTimeLimit = minimumOverallTimeLimit;
+  Duration _activeTime = Duration.zero;
+  Duration _lastCheckedAt = Duration.zero;
+  // 시간 초과 기록에 남기는 진행 중 단계 이름
+  String _currentStageName = 'start';
   final Map<String, int> stageMilliseconds = <String, int>{};
   final Completer<void> _cancelSignal = Completer<void>();
   // 기다리는 중인 읽기의 취소 처리 (읽기가 끝나면 바로 빠짐: 취소 신호에 리스너를 쌓으면 읽은 프레임이 분석 끝까지 남음, #223)
@@ -111,6 +125,26 @@ class AutoTrackRun {
     if (releaseMemory != null) _releaseMemory = releaseMemory;
     _isMemoryPaused = isPaused;
     _waitForMemory = waitUntilResumed;
+  }
+
+  /// 영상 길이에 맞춘 전체 시간 상한 (영상 정보를 읽은 뒤 서비스가 한 번)
+  void useVideoDuration(double videoDurationSeconds) {
+    final Duration scaled = Duration(
+      seconds: (videoDurationSeconds * timeLimitSecondsPerVideoSecond).ceil(),
+    );
+    if (scaled > _overallTimeLimit) _overallTimeLimit = scaled;
+  }
+
+  /// 분석한 시간 누적 > 상한을 넘었으면 실패 사유, 아니면 null
+  AutoTrackFailedException? _checkOverallTimeLimit() {
+    final Duration now = _readElapsed?.call() ?? _runWatch.elapsed;
+    final Duration gap = now - _lastCheckedAt;
+    _lastCheckedAt = now;
+    _activeTime += gap > maximumCountedGap ? maximumCountedGap : gap;
+    if (_activeTime <= _overallTimeLimit) return null;
+    return AutoTrackFailedException(
+      'time limit ${_overallTimeLimit.inMinutes}m exceeded at stage $_currentStageName',
+    );
   }
 
   bool get isCancelled => _cancelSignal.isCompleted;
@@ -186,6 +220,12 @@ class AutoTrackRun {
   /// 끝나면 취소 처리를 빼서 읽은 결과를 붙잡지 않음 (best 전체 탐색에서 읽기마다 프레임이 쌓이던 원인, #223)
   Future<T> guard<T>(Future<T> pending, Duration timeout) {
     throwIfCancelled();
+    final AutoTrackFailedException? overTime = _checkOverallTimeLimit();
+    if (overTime != null) {
+      // 이미 시작한 읽기의 결과·오류는 버림
+      pending.then<void>((_) {}, onError: (Object _) {});
+      return Future<T>.error(overTime);
+    }
     if (_isMemoryPaused()) return _guardAfterMemoryPause(pending, timeout);
     final Completer<T> guarded = Completer<T>();
     void onCancelled() {
@@ -289,6 +329,7 @@ class AutoTrackRun {
   ) async {
     throwIfCancelled();
     final Stopwatch stageWatch = Stopwatch()..start();
+    _currentStageName = stageName;
     AnalysisTrace.stageStarted(stageName);
     try {
       return await runStage();

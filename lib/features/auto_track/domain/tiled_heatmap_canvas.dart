@@ -94,12 +94,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
     await _eventLoopYield.yieldIfBusy();
     await _ensureTiles(frame, part);
     final Float32List partValues = _copyPart(frame, part);
-    final Float32List localMaximums = HeatmapWindowPeaks.computeLocalMaximums(
-      partValues,
-      part.right - part.left,
-      part.bottom - part.top,
-    );
-    return HeatmapWindowPeaks.collectPeaks(partValues, localMaximums, part, (
+    return HeatmapWindowPeaks.collectPeaks(partValues, part, (
       left: boxLeft,
       top: boxTop,
       right: boxRight + 1,

@@ -48,6 +48,24 @@ void main() {
           );
         });
       },
+      '전체 시간 상한을 넘으면 실패, 멈춰 있던 긴 간격은 상한에 덜 셈': () async {
+        Duration elapsed = Duration.zero;
+        final AutoTrackRun run = AutoTrackRun(readElapsed: () => elapsed);
+        Future<int> readAfter(Duration wait) {
+          elapsed += wait;
+          return run.guard(Future<int>.value(1), const Duration(seconds: 30));
+        }
+
+        // 하루를 멈춰 있어도 3분으로 셈
+        expect(await readAfter(const Duration(days: 1)), 1);
+        for (int index = 0; index < 29; index++) {
+          await readAfter(const Duration(minutes: 3));
+        }
+        await expectLater(
+          readAfter(const Duration(minutes: 1)),
+          throwsA(isA<AutoTrackFailedException>()),
+        );
+      },
       '소리를 읽지 못하면 무음으로 계속해 타구를 찾음': () async {
         final SyntheticSwingSource source = SyntheticSwingSource(scene);
         final AutoTrackResult result = await const AutoTrackService().analyze(
