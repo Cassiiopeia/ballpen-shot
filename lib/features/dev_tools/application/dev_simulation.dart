@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 
-/// 상황 흉내 값: 처음 실행, 저장 실패, 분석 실패, 분석 지연, 분석 결과 강제, 애니메이션 끄기
+/// 상황 흉내 값: 처음 실행, 저장 실패, 분석 실패, 분석 지연, 분석 결과 강제, 애니메이션 끄기, 광고 못 받음
 /// 메모리에만 있어 앱을 다시 켜면 모두 해제
 @immutable
 class DevSimulation {
@@ -16,6 +16,7 @@ class DevSimulation {
     this.forcedFlightCount = 0,
     this.forcedImpactSeconds = defaultForcedImpactSeconds,
     this.isAnimationDisabled = false,
+    this.isAdUnavailableSimulated = false,
   });
 
   // 느린 기기 흉내: 분석 시작 전 기다리는 시간
@@ -34,6 +35,7 @@ class DevSimulation {
   final int forcedFlightCount;
   final int forcedImpactSeconds;
   final bool isAnimationDisabled;
+  final bool isAdUnavailableSimulated;
 
   /// 버튼 점 표시 대상: 앱 동작을 바꾸는 흉내가 하나라도 켜져 있음
   bool get hasActiveSimulation =>
@@ -42,7 +44,8 @@ class DevSimulation {
       isAnalysisFailureSimulated ||
       isSlowAnalysisSimulated ||
       forcedFlightCount > 0 ||
-      isAnimationDisabled;
+      isAnimationDisabled ||
+      isAdUnavailableSimulated;
 
   /// 켜진 흉내 이름 목록 (상태 JSON용)
   List<String> get activeNames => <String>[
@@ -52,6 +55,7 @@ class DevSimulation {
     if (isSlowAnalysisSimulated) 'slowAnalysis',
     if (forcedFlightCount > 0) 'forcedFlights:$forcedFlightCount',
     if (isAnimationDisabled) 'animationDisabled',
+    if (isAdUnavailableSimulated) 'adUnavailable',
   ];
 
   DevSimulation copyWith({
@@ -62,6 +66,7 @@ class DevSimulation {
     int? forcedFlightCount,
     int? forcedImpactSeconds,
     bool? isAnimationDisabled,
+    bool? isAdUnavailableSimulated,
   }) => DevSimulation(
     isFirstRunSimulated: isFirstRunSimulated ?? this.isFirstRunSimulated,
     isSaveFailureSimulated:
@@ -73,6 +78,8 @@ class DevSimulation {
     forcedFlightCount: forcedFlightCount ?? this.forcedFlightCount,
     forcedImpactSeconds: forcedImpactSeconds ?? this.forcedImpactSeconds,
     isAnimationDisabled: isAnimationDisabled ?? this.isAnimationDisabled,
+    isAdUnavailableSimulated:
+        isAdUnavailableSimulated ?? this.isAdUnavailableSimulated,
   );
 }
 

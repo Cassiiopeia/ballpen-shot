@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
+import 'package:ballpen_shot/features/ads/presentation/save_ad_break.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/trajectory_overlay_rasterizer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
@@ -31,6 +34,18 @@ Future<void> showShotVideoExportSheet(
   final ValueNotifier<bool>? mirrorChoice = canChooseMirror
       ? ValueNotifier<bool>(initialContent.isMirrored)
       : null;
+  final AdCoordinator adCoordinator = ref.read(adCoordinatorProvider.notifier);
+  unawaited(adCoordinator.warmUp());
+  // 시트가 열린 동안 끝까지 만든 저장만 셈 (광고 판정·복귀 광고 기준)
+  final ProviderSubscription<VideoExportStatus> completionWatch = ref
+      .listenManual(
+        videoExportProvider.select((VideoExportState s) => s.status),
+        (_, VideoExportStatus status) {
+          if (status == VideoExportStatus.completed) {
+            unawaited(adCoordinator.noteSaveCompleted());
+          }
+        },
+      );
   try {
     await showEditorExportSheet(
       context,
@@ -40,6 +55,8 @@ Future<void> showShotVideoExportSheet(
       mirrorChoice: mirrorChoice,
       onSavePressed: () => _startExport(
         ref,
+        // 저장은 바로 시작하고 광고는 그 위에서 진행
+        deliveryGate: runSaveAdBreak(context, ref),
         sourceVideoPath: sourceVideoPath,
         videoAspectRatio: videoAspectRatio,
         sourceVideo: sourceVideo,
@@ -49,6 +66,7 @@ Future<void> showShotVideoExportSheet(
       ),
     );
   } finally {
+    completionWatch.close();
     mirrorChoice?.dispose();
   }
 }
@@ -69,6 +87,7 @@ void _startExport(
   required ShotContent content,
   required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
+  required Future<void> deliveryGate,
 }) {
   final VideoExportOptions options = ref.read(videoExportOptionsProvider);
   unawaited(
@@ -98,6 +117,7 @@ void _startExport(
             scorecard: content.overlay.scorecard,
             isOverlayMotionEnabled: isOverlayMotionEnabled,
           ),
+          deliveryGate: deliveryGate,
         ),
   );
 }
