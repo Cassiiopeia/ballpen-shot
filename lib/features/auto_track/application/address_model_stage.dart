@@ -203,6 +203,8 @@ abstract final class AddressModelStage {
           width: width,
         ),
       );
+      // 히트맵 처리·다음 입력 만들기 전에 화면에 차례 넘기기 (#661)
+      await Future<void>.delayed(Duration.zero);
       onHeatmap(heatmap);
       peaks.addAll(
         RestBallEventFinder.findFramePeaks(
@@ -242,6 +244,7 @@ abstract final class AddressModelStage {
         ),
       );
       heatmaps.add(_innerPart(heatmap, crop));
+      await Future<void>.delayed(Duration.zero);
     }
     return heatmaps;
   }

@@ -116,6 +116,8 @@ class BallFlightFrameSource implements FlightPeakSource {
     int width,
   ) async {
     await _readThrough(frame + 1);
+    // 직전 봉우리 계산과 입력 만들기가 한 덩어리로 화면을 막지 않게 차례 넘기기 (#661)
+    await Future<void>.delayed(Duration.zero);
     return runtime.predictHeatmap(
       BallHeatmapModelKind.flight,
       ModelInputBuilder.stackCrop(
