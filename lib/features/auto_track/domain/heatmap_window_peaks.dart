@@ -28,7 +28,8 @@ abstract final class HeatmapWindowPeaks {
           near <= math.min(partWidth - 1, x + peakRadius);
           near++
         ) {
-          maximum = math.max(maximum, part[y * partWidth + near]);
+          final double value = part[y * partWidth + near];
+          if (value > maximum) maximum = value;
         }
         horizontal[y * partWidth + x] = maximum;
       }
@@ -42,7 +43,8 @@ abstract final class HeatmapWindowPeaks {
           near <= math.min(partHeight - 1, y + peakRadius);
           near++
         ) {
-          maximum = math.max(maximum, horizontal[near * partWidth + x]);
+          final double value = horizontal[near * partWidth + x];
+          if (value > maximum) maximum = value;
         }
         both[y * partWidth + x] = maximum;
       }

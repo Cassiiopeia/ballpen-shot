@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'ball_flight_tracker.dart';
+import 'event_loop_yield.dart';
 import 'flight_heatmap_tile_cache.dart';
 import 'heatmap_inference_planner.dart';
 import 'heatmap_plane.dart';
@@ -59,6 +60,8 @@ class TiledHeatmapCanvas implements FlightPeakSource {
   int inferenceCallCount = 0;
   int reusedInferenceCount = 0;
   int computedPixelCount = 0;
+  // 타일이 이미 있으면 봉우리 계산만 연달아 돎 > 차례 넘기기
+  final EventLoopYield _eventLoopYield = EventLoopYield();
 
   /// 상자 안 봉우리: 정수 화소 범위 > 타일 확보 > 7x7 국소 최대 > 확률 내림차순 (동률은 행 우선)
   @override
@@ -88,6 +91,7 @@ class TiledHeatmapCanvas implements FlightPeakSource {
       right: math.min(width, boxRight + 1 + HeatmapWindowPeaks.peakRadius),
       bottom: math.min(height, boxBottom + 1 + HeatmapWindowPeaks.peakRadius),
     );
+    await _eventLoopYield.yieldIfBusy();
     await _ensureTiles(frame, part);
     final Float32List partValues = _copyPart(frame, part);
     final Float32List localMaximums = HeatmapWindowPeaks.computeLocalMaximums(
