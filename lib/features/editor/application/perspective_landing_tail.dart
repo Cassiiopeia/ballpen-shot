@@ -69,21 +69,50 @@ abstract final class PerspectiveLandingTail {
 
   /// 관측 끝 뒤 storedLanding(저장 좌표)까지 꼬리 점 (끝 점 = storedLanding), 대상 아님·맞춤 실패면 null
   /// flight: 꼬리를 다시 그릴 타구 (외삽 꼬리가 있으면 그 앞까지가 관측)
+  /// 같은 스레드에서 끝까지 계산 (상승 맞춤이 수 초라 화면에서는 LandingTailSolver 사용)
   static List<TrajectoryPoint>? toTailPoints(
     BallFlight flight,
     Offset storedLanding, {
     required double videoAspectRatio,
   }) {
-    if (flight.impactTime == null ||
-        flight.isPathFollowing ||
-        videoAspectRatio <= 0 ||
-        flight.observedPoints.length <=
-            FlightLandingCompleter.minimumObservedPointCount) {
-      return null;
-    }
-    final PerspectiveFitInput input = toFitInput(flight, videoAspectRatio);
+    final PerspectiveFitInput? input = toEligibleInput(
+      flight,
+      videoAspectRatio,
+    );
+    if (input == null) return null;
     final PerspectiveFlight? base = _baseFitOf(flight, input);
-    if (base == null) return null;
+    return base == null ? null : solveWithBase(base, input, storedLanding);
+  }
+
+  /// 3D 다시 맞춤 대상이면 맞춤 입력 (직접 찍은 타구·관측 경로 따라가기·관측 점 부족은 null)
+  static PerspectiveFitInput? toEligibleInput(
+    BallFlight flight,
+    double videoAspectRatio,
+  ) =>
+      flight.impactTime == null ||
+          flight.isPathFollowing ||
+          videoAspectRatio <= 0 ||
+          flight.observedPoints.length <=
+              FlightLandingCompleter.minimumObservedPointCount
+      ? null
+      : toFitInput(flight, videoAspectRatio);
+
+  /// 상승 관측 맞춤 (무거움: 수백 ms ~ 수 초)
+  static PerspectiveFlight? fitBase(PerspectiveFitInput input) =>
+      PerspectiveFlightFitter.fit(
+        ballPoint: input.ballPoint,
+        points: input.observed,
+        frameWidth: input.frameWidth,
+        frameHeight: input.frameHeight,
+        minimumPoints: FlightLandingCompleter.minimumObservedPointCount,
+      );
+
+  /// 상승 맞춤 > 사용자 착지로 다시 맞춤 > 꼬리 점, 받을 수 없으면 null
+  static List<TrajectoryPoint>? solveWithBase(
+    PerspectiveFlight base,
+    PerspectiveFitInput input,
+    Offset storedLanding,
+  ) {
     final ({double x, double y}) landing = (
       x: storedLanding.dx * input.frameWidth,
       y: storedLanding.dy * input.frameHeight,
@@ -124,13 +153,7 @@ abstract final class PerspectiveLandingTail {
   ) {
     final ({PerspectiveFlight? flight})? remembered = _baseFitByFlight[flight];
     if (remembered != null) return remembered.flight;
-    final PerspectiveFlight? fitted = PerspectiveFlightFitter.fit(
-      ballPoint: input.ballPoint,
-      points: input.observed,
-      frameWidth: input.frameWidth,
-      frameHeight: input.frameHeight,
-      minimumPoints: FlightLandingCompleter.minimumObservedPointCount,
-    );
+    final PerspectiveFlight? fitted = fitBase(input);
     _baseFitByFlight[flight] = (flight: fitted);
     return fitted;
   }
