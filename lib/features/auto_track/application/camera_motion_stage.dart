@@ -14,16 +14,17 @@ import 'package:ballpen_shot/features/auto_track/domain/camera_motion_estimator.
 import 'package:ballpen_shot/features/auto_track/domain/camera_pose_linker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 
 /// 카메라 움직임 단계 (#135): 궤적이 있는 후보마다 임팩트 프레임 기준 카메라 움직임을 붙임
-/// 구간: 임팩트 ~ 마지막 점 + 페이드 아웃, 3프레임 간격 원본 해상도 > 묶음마다 isolate 추정 > 정규화 저장
+/// 구간: 임팩트 ~ 영상 끝(마지막 점 뒤 상한 있음, 선이 영상 끝까지 남음), 3프레임 간격 원본 해상도 > 묶음마다 isolate 추정 > 정규화 저장
 /// 장면 읽기를 못 하는 소스, 읽기 실패, 정합 실패로 쓸 포즈가 없으면 그 후보는 화면 고정(null)
 abstract final class CameraMotionStage {
   // 추정 간격 (프레임): 사이 시각은 보간 (실측: 3프레임은 매 프레임과 같은 정확도, 6프레임은 줌 급변에서 무너짐)
   static const int frameStride = 3;
   // 한 번에 읽어 isolate로 넘기는 프레임 수 (원본 해상도 메모리 상한)
   static const int chunkFrameCount = 4;
+  // 마지막 점 뒤로 따라가는 상한 (긴 영상의 분석 시간 상한, 그 뒤는 화면 고정)
+  static const Duration maximumTailDuration = Duration(seconds: 20);
   // 진행률 중 이 단계의 구간 (앞 단계는 시작까지만 보고, 뒤는 비행 잇기·착지)
   static const double progressStart = 0.8;
   static const double progressEnd = 0.89;
@@ -216,14 +217,14 @@ abstract final class CameraMotionStage {
     );
   }
 
-  /// 추정 끝 프레임: 마지막 점 + 페이드 아웃 (영상 끝까지)
+  /// 추정 끝 프레임: 마지막 점 + 상한 (영상 끝까지)
   static int _toLastFrameIndex(
     AutoTrackCandidate candidate,
     SwingVideoInfo videoInfo,
   ) => math.min(
     videoInfo.totalFrameCount - 1,
     _toFrameIndex(
-      candidate.points.last.time + TrajectoryFadeOut.duration,
+      candidate.points.last.time + maximumTailDuration,
       videoInfo.framesPerSecond,
     ),
   );
