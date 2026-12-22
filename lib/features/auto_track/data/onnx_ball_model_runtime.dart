@@ -8,6 +8,7 @@ import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import '../domain/analysis_trace.dart';
 import '../domain/ball_model_runtime.dart';
 import '../domain/inference_accelerator.dart';
+import 'android_native_heatmap_sessions.dart';
 import 'core_ml_heatmap_session.dart';
 import 'heatmap_accelerator_selection.dart';
 import 'heatmap_session_options.dart';
@@ -62,6 +63,14 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   final HeatmapAcceleratorSelection _acceleratorSelection =
       HeatmapAcceleratorSelection();
   AppLifecycleListener? _lifecycleListener;
+  // 안드로이드 CPU 추론은 직접 호출 세션, 한 번 실패하면 앱이 끝날 때까지 플러그인 경로 (#675)
+  final AndroidNativeHeatmapSessions _nativeSessions =
+      AndroidNativeHeatmapSessions(
+        inputName: framesInputName,
+        outputName: heatmapOutputName,
+        sessionConfigs: sessionConfigs,
+      );
+  bool _canUseNativeSessions = Platform.isAndroid;
   // CoreML 고정 크기 비행 세션 (CoreML 로 처음 추론할 때 만듦, 히트맵 세션과 함께 닫음)
   CoreMlHeatmapSession? _coreMlFlightSession;
 
@@ -190,22 +199,35 @@ class OnnxBallModelRuntime implements BallModelRuntime {
     return _predictOnSession(kind, frames, height: height, width: width);
   }
 
-  /// 히트맵 세션 (지금 실행 장치) 추론
+  /// 히트맵 세션 (지금 실행 장치) 추론: 안드로이드 CPU 는 직접 호출, 그 외와 직접 호출 실패는 플러그인
   Future<Float32List> _predictOnSession(
     BallHeatmapModelKind kind,
     Float32List frames, {
     required int height,
     required int width,
-  }) async => OrtSingleOutputRunner.run(
-    await _sessionOf(switch (kind) {
+  }) async {
+    final String asset = switch (kind) {
       BallHeatmapModelKind.address => addressModelAsset,
       BallHeatmapModelKind.flight => flightModelAsset,
-    }),
-    framesInputName,
-    frames,
-    <int>[1, 9, height, width],
-    heatmapOutputName,
-  );
+    };
+    final List<int> shape = <int>[1, 9, height, width];
+    if (_canUseNativeSessions && activeAccelerator == InferenceAccelerator.cpu) {
+      try {
+        return await _nativeSessions.predict(asset, frames, shape);
+      } on Object catch (error) {
+        _canUseNativeSessions = false;
+        AnalysisTrace.noted('native-ort-failed $error');
+        await _nativeSessions.close();
+      }
+    }
+    return OrtSingleOutputRunner.run(
+      await _sessionOf(asset),
+      framesInputName,
+      frames,
+      shape,
+      heatmapOutputName,
+    );
+  }
 
   /// 가속 장치 출력 확인: NaN·무한대가 하나라도 있으면 false
   static bool _hasOnlyFiniteValues(Float32List heatmap) {
@@ -261,6 +283,7 @@ class OnnxBallModelRuntime implements BallModelRuntime {
   /// 히트맵 세션·물린 세션·CoreML 세션 닫기 (실패한 생성·닫기는 무시, 다음 분석이 다시 만듦)
   Future<void> _closeHeatmapSessions() async {
     await _closeCoreMlSession();
+    await _nativeSessions.close();
     final List<Future<OrtSession>> closingSessions = <Future<OrtSession>>[
       ..._retiredSessions,
       for (final String asset in <String>[addressModelAsset, flightModelAsset])
