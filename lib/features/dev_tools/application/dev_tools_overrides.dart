@@ -8,12 +8,15 @@ import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart'
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 
 /// 상황 흉내 덮개를 앱 저장소·분석 서비스에 씌우는 provider 교체 목록 (main 에서 개발 도구 가능 빌드만 전달)
-/// 처음 실행 흉내는 켜고 끌 때 보관함을 다시 읽어야 해서 그 값만 구독
+/// 처음 실행·보관함 많음 흉내는 켜고 끌 때 보관함을 다시 읽어야 해서 그 값만 구독
 List<Override> buildDevToolsOverrides() => <Override>[
   shotRepositoryProvider.overrideWith((Ref ref) {
     ref.watch(
       devSimulationProvider.select(
-        (DevSimulation simulation) => simulation.isFirstRunSimulated,
+        (DevSimulation simulation) => (
+          simulation.isFirstRunSimulated,
+          simulation.isLargeLibrarySimulated,
+        ),
       ),
     );
     return DevSimulatingShotRepository(

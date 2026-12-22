@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 
-/// 상황 흉내 값: 처음 실행, 저장 실패, 분석 실패, 분석 지연, 분석 결과 강제, 애니메이션 끄기
+/// 상황 흉내 값: 처음 실행, 보관함 많음, 저장 실패, 분석 실패, 분석 지연, 분석 결과 강제, 애니메이션 끄기
 /// 메모리에만 있어 앱을 다시 켜면 모두 해제
 @immutable
 class DevSimulation {
   const DevSimulation({
     this.isFirstRunSimulated = false,
+    this.isLargeLibrarySimulated = false,
     this.isSaveFailureSimulated = false,
     this.isAnalysisFailureSimulated = false,
     this.isSlowAnalysisSimulated = false,
@@ -26,6 +27,7 @@ class DevSimulation {
   static const int forcedImpactIntervalSeconds = 4;
 
   final bool isFirstRunSimulated;
+  final bool isLargeLibrarySimulated;
   final bool isSaveFailureSimulated;
   final bool isAnalysisFailureSimulated;
   final bool isSlowAnalysisSimulated;
@@ -38,6 +40,7 @@ class DevSimulation {
   /// 버튼 점 표시 대상: 앱 동작을 바꾸는 흉내가 하나라도 켜져 있음
   bool get hasActiveSimulation =>
       isFirstRunSimulated ||
+      isLargeLibrarySimulated ||
       isSaveFailureSimulated ||
       isAnalysisFailureSimulated ||
       isSlowAnalysisSimulated ||
@@ -47,6 +50,7 @@ class DevSimulation {
   /// 켜진 흉내 이름 목록 (상태 JSON용)
   List<String> get activeNames => <String>[
     if (isFirstRunSimulated) 'firstRun',
+    if (isLargeLibrarySimulated) 'largeLibrary',
     if (isSaveFailureSimulated) 'saveFailure',
     if (isAnalysisFailureSimulated) 'analysisFailure',
     if (isSlowAnalysisSimulated) 'slowAnalysis',
@@ -56,6 +60,7 @@ class DevSimulation {
 
   DevSimulation copyWith({
     bool? isFirstRunSimulated,
+    bool? isLargeLibrarySimulated,
     bool? isSaveFailureSimulated,
     bool? isAnalysisFailureSimulated,
     bool? isSlowAnalysisSimulated,
@@ -64,6 +69,8 @@ class DevSimulation {
     bool? isAnimationDisabled,
   }) => DevSimulation(
     isFirstRunSimulated: isFirstRunSimulated ?? this.isFirstRunSimulated,
+    isLargeLibrarySimulated:
+        isLargeLibrarySimulated ?? this.isLargeLibrarySimulated,
     isSaveFailureSimulated:
         isSaveFailureSimulated ?? this.isSaveFailureSimulated,
     isAnalysisFailureSimulated:
