@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
@@ -14,16 +15,14 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 소개의 두 질문 한 판: 거리 단위, 분석 방식 (고르면 바로 보통 설정에 저장, 둘째 사본 없음)
-/// 분석 방식은 두 가지만: 빠르게(fast) 정확하게(best)
+/// 분석 방식은 두 가지만: 빠르게(fast), 가장 정확하게(best)
 class IntroSettingsSheet extends ConsumerWidget {
   const IntroSettingsSheet({super.key});
 
   static const String distanceQuestion = '거리';
   static const String analysisQuestion = '분석';
-  static const String fastLabel = '빠르게';
-  static const String preciseLabel = '정확하게';
   // 한 샷 분석 시간: 아이폰 12 mini 실측 (#556), 기기마다 달라서 뒤 줄에 알림
-  static const String timePerShotHint = '한 샷에 빠르게 약 3분 · 정확하게 약 7~12분';
+  static const String timePerShotHint = '한 샷에 빠르게 약 3분 · 가장 정확하게 약 7~12분';
   static const String changeLaterHint = '휴대폰마다 달라요 · 설정에서 바꿀 수 있어요';
 
   @override
@@ -56,17 +55,18 @@ class IntroSettingsSheet extends ConsumerWidget {
               _QuestionRow(
                 question: analysisQuestion,
                 control: BsSegmentedControl<AnalysisAccuracyMode>(
-                  options: const <BsSegmentOption<AnalysisAccuracyMode>>[
-                    BsSegmentOption<AnalysisAccuracyMode>(
-                      label: fastLabel,
-                      value: AnalysisAccuracyMode.fast,
-                    ),
-                    BsSegmentOption<AnalysisAccuracyMode>(
-                      label: preciseLabel,
-                      value: AnalysisAccuracyMode.best,
-                    ),
+                  options: <BsSegmentOption<AnalysisAccuracyMode>>[
+                    for (final AnalysisAccuracyMode option
+                        in <AnalysisAccuracyMode>[
+                          AnalysisAccuracyMode.fast,
+                          AnalysisAccuracyMode.best,
+                        ])
+                      BsSegmentOption<AnalysisAccuracyMode>(
+                        label: AnalysisMethodLabels.toModeLabel(option),
+                        value: option,
+                      ),
                   ],
-                  // 빠름·정확 밖의 저장값은 '빠르게' 쪽으로 보임 (바꾸기 전에는 저장값 그대로)
+                  // 두 선택지 밖의 저장값은 '빠르게' 쪽으로 보임 (바꾸기 전에는 저장값 그대로)
                   selectedValue: mode == AnalysisAccuracyMode.best
                       ? AnalysisAccuracyMode.best
                       : AnalysisAccuracyMode.fast,

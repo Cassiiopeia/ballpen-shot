@@ -86,13 +86,13 @@ class AnalysisQueueSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // 실패가 없으면 진행·완료 장면, 실패가 있으면 시무룩한 공 (낮은 화면에서는 그림이 줄어듦)
-        if (summary.failedCount == 0)
+        // 진행 중·실패 없음: 장면, 실패를 남기고 끝남: 시무룩한 공 (낮은 화면에서는 그림이 줄어듦)
+        if (summary.hasActiveJob || summary.failedCount == 0)
           _buildProgressScene(summary, isPaused)
         else
-          Flexible(
+          const Flexible(
             child: BsIllustration(
-              kind: _illustrationOf(summary),
+              kind: BsIllustrationKind.taskFailed,
               size: BsSizes.sheetIllustration,
             ),
           ),
@@ -138,14 +138,6 @@ class AnalysisQueueSheet extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  /// 실패가 있는 묶음의 마스코트: 진행 중 = 찾는 공, 끝남 = 시무룩한 공 (실패 없는 묶음은 장면이 그림)
-  static BsIllustrationKind _illustrationOf(AnalysisQueueSummary summary) {
-    if (summary.hasActiveJob) return BsIllustrationKind.analysisSearching;
-    return summary.failedCount > 0
-        ? BsIllustrationKind.taskFailed
-        : BsIllustrationKind.taskSucceeded;
   }
 
   /// 끝난 묶음에서 공(타구·후보)을 찾은 영상이 하나라도 있는지

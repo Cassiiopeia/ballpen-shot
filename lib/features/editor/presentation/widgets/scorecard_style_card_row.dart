@@ -44,18 +44,14 @@ class ScorecardStyleCardRow extends StatelessWidget {
             label: ShotScorecardTexts.toStyleLabel(style),
             isSelected: style == scorecard.style,
             onPressed: () => onSelected(style),
-            preview: Padding(
-              // 아래 모양 이름과 겹치지 않게
-              padding: const EdgeInsets.only(bottom: BsSpacing.xl),
-              child: ClipRect(
-                child: CustomPaint(
-                  painter: ShotScorecardPainter(
-                    scorecard: preview.copyWith(style: style),
-                    window: const OverlayFadeWindow(),
-                    readPosition: () => Duration.zero,
-                    isMirrored: false,
-                    fixedScale: _previewScales[style],
-                  ),
+            preview: ClipRect(
+              child: CustomPaint(
+                painter: ShotScorecardPainter(
+                  scorecard: preview.copyWith(style: style),
+                  window: const OverlayFadeWindow(),
+                  readPosition: () => Duration.zero,
+                  isMirrored: false,
+                  fixedScale: _previewScales[style],
                 ),
               ),
             ),

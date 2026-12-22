@@ -88,10 +88,8 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                 padding: const EdgeInsets.only(right: BsSpacing.sm),
                 child: BsPreviewCard(
                   label: preset.name,
-                  preview: ColoredBox(
-                    color: BsColors.background,
-                    child: TrajectoryPresetThumbnail(style: preset.style),
-                  ),
+                  cardColor: BsColors.background,
+                  preview: TrajectoryPresetThumbnail(style: preset.style),
                   isSelected: preset.isSameLook(style),
                   onPressed: () => save(preset.styleKeepingFadeOut(style)),
                 ),

@@ -196,7 +196,9 @@ class EditorExportSheet extends ConsumerWidget {
         EditorExportDeliveryActions(state: state),
       ],
       VideoExportStatus.failed => <Widget>[
-        _buildMessage(EditorExportTexts.failureMessageOf(state.failureReason)),
+        if (EditorExportTexts.failureMessageOf(state.failureReason)
+            case final String message)
+          _buildMessage(message),
         const SizedBox(height: BsSpacing.xl),
         ..._buildRetryButtons(context, notifier),
       ],

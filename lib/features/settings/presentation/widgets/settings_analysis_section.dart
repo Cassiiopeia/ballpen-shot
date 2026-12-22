@@ -104,7 +104,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
     );
   }
 
-  /// 설명 판: 이름 + 하는 일 + 1분 영상 예상 시간 (근거가 없으면 시간 줄 없음)
+  /// 설명 판: 하는 일(직접 설정이면 이름) + 1분 영상 예상 시간 (근거가 없으면 시간 줄 없음)
   Widget _buildDescription(WidgetRef ref, AnalysisMethodSelection selection) {
     final AnalysisAccuracyMode? mode = selection.presetMode;
     final AnalysisMethodSettings settings = selection.effectiveSettings;
@@ -123,19 +123,17 @@ class SettingsAnalysisSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            mode == null
-                ? AnalysisMethodLabels.customTitle
-                : AnalysisMethodLabels.toModeLabel(mode),
-            style: BsTypography.sectionTitle,
-          ),
-          if (mode != null) ...<Widget>[
-            const SizedBox(height: BsSpacing.xs),
+          // 고른 단계 이름은 바로 위 슬라이더에 있어 되풀이하지 않음
+          if (mode == null)
+            const Text(
+              AnalysisMethodLabels.customTitle,
+              style: BsTypography.sectionTitle,
+            )
+          else
             Text(
               AnalysisMethodLabels.toModeDescription(mode),
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),
-          ],
           if (estimate != null) ...<Widget>[
             const SizedBox(height: BsSpacing.md),
             Text(

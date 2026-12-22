@@ -15,12 +15,18 @@ class BsPreviewCard extends StatelessWidget {
     required this.preview,
     required this.isSelected,
     required this.onPressed,
+    this.cardColor = BsColors.raised,
   });
 
   final String label;
   final Widget preview;
   final bool isSelected;
   final VoidCallback onPressed;
+  // 그림 바탕과 이름 자리가 한 면이 되게 맞춤
+  final Color cardColor;
+
+  // 아래 이름이 그림과 겹치지 않게 비워 두는 높이
+  static const double _labelBandHeight = BsSpacing.xl - BsSpacing.xs;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +40,7 @@ class BsPreviewCard extends StatelessWidget {
         width: BsSizes.presetCardWidth,
         height: BsSizes.presetCardHeight,
         decoration: BoxDecoration(
-          color: BsColors.raised,
+          color: cardColor,
           borderRadius: BorderRadius.circular(BsRadius.inner),
           border: Border.all(
             color: isSelected ? BsColors.selectionRing : BsColors.transparent,
@@ -46,7 +52,7 @@ class BsPreviewCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: <Widget>[
-              preview,
+              Positioned.fill(bottom: _labelBandHeight, child: preview),
               Positioned(
                 left: BsSpacing.sm,
                 bottom: BsSpacing.sm - BsSpacing.xxs,
