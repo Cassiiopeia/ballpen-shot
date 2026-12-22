@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
+import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_ads_section.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_toggle_row.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_section.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -17,6 +18,19 @@ class DevSituationTab extends ConsumerWidget {
     final DevSimulation simulation = ref.watch(devSimulationProvider);
     void update(DevSimulation Function(DevSimulation current) change) =>
         ref.read(devSimulationProvider.notifier).update(change);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const DevAdsSection(),
+        _buildSimulation(simulation, update),
+      ],
+    );
+  }
+
+  Widget _buildSimulation(
+    DevSimulation simulation,
+    void Function(DevSimulation Function(DevSimulation current) change) update,
+  ) {
     return DevToolsSection(
       title: '상황 흉내',
       children: <Widget>[

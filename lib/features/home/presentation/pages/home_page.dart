@@ -11,6 +11,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
+import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
@@ -75,6 +76,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
+    ref.read(adCoordinatorProvider.notifier).scheduleWarmUp();
     // 지난 실행이 가져오는 중에 끊겼으면 빠진 영상 수를 한 번 안내
     unawaited(ref.read(videoImportProvider.notifier).restoreInterruptedRun());
   }
@@ -188,6 +190,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       sourceVideo: sourceVideo,
       readContent: () => shot.content,
     );
+    if (mounted) {
+      await ref.read(adCoordinatorProvider.notifier).showReturnAdIfPending();
+    }
   }
 
   String? _resolveVideoFilePath(Shot shot) =>
@@ -364,6 +369,9 @@ class _HomePageState extends ConsumerState<HomePage> {
         builder: (BuildContext context) => EditorPage(controller: controller),
       ),
     );
+    if (mounted) {
+      await ref.read(adCoordinatorProvider.notifier).showReturnAdIfPending();
+    }
   }
 
   /// 삭제 대기 중인 샷만 남았으면 시작 화면 (되돌리면 보관함으로)

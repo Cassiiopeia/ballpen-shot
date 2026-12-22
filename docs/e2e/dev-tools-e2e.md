@@ -45,3 +45,16 @@
 
 - Maestro 로 이름 누르기 실행 확인은 아직 없음 (시뮬레이터에서 `개발자 도구` > `E2E` > `0:02` 순서로 확인 예정)
 - 실기기·시뮬레이터에서의 동작 확인은 테스트 빌드 설치 후 사람이 확인
+
+## 광고·등급 (상황 탭 > 광고)
+
+| 식별자 | 하는 일 |
+|---|---|
+| dev.ads.pro | PRO 흉내 (광고 없음, 메모리만) |
+| dev.ads.unavailable | 광고를 못 받은 상태 흉내 |
+| dev.ads.show.save / return / optin | 시험 광고를 바로 받아서 띄움 |
+| dev.ads.saved | 저장 1번 한 상태 (다음 저장에 광고 안내) |
+| dev.ads.reset | 광고 기록 초기화 (첫 저장 광고 없음) |
+| dev.ads.copy | 등급·광고 기록을 글자로 복사 |
+
+디버그·테스트 빌드는 Google 시험 광고 ID만 씀 (`lib/core/config/ad_unit_ids.dart`).

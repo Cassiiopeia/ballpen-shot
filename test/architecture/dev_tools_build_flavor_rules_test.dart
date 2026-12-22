@@ -19,6 +19,8 @@ const Set<String> _devToolsImportAllowedPaths = <String>{
 const Set<String> _buildFlavorReadAllowedPaths = <String>{
   // 개발 도구를 쓸 수 없는 빌드에서는 저장된 디버그 모드 값을 무시
   'lib/core/preferences/debug_mode_notifier.dart',
+  // 스토어 빌드만 실제 광고 ID, 테스트 빌드는 시험 ID (#662)
+  'lib/core/config/ad_unit_ids.dart',
 };
 
 // 현장 피드백 코드(lib/features/field_feedback/)를 import 해도 되는 바깥 파일 (이유 포함, #184)

@@ -7,4 +7,4 @@ Main features
 - Video export: create a video with the tracer and save it to your gallery or share it.
 - Library: keep your shots together and edit them again.
 
-Videos are processed only on your device. No sign-up, no login, no ads.
+Videos are processed only on your device. No sign-up, no login. The app is free and shows ads.
