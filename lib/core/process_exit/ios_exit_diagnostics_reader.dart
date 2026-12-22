@@ -1,4 +1,4 @@
-/// iOS 직전 실행 진단 읽기 (테스트 빌드 전용, #224): 수집 시작 + 진단 읽기 (실패는 null)
+/// iOS 직전 실행 진단 읽기: 수집 시작 + 진단 읽기 (실패는 null)
 abstract interface class IosExitDiagnosticsReader {
   /// 생명주기 기록·MetricKit 구독 시작 (앱 실행당 한 번)
   Future<void> start();

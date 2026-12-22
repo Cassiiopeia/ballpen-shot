@@ -8,6 +8,8 @@ import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
+import 'package:ballpen_shot/core/process_exit/previous_run_crash_providers.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report.dart';
 
 // 진단에 넣는 최근 분석 수, 최근 로그 줄 수 (메일 주소 길이 한계 고려)
@@ -40,9 +42,13 @@ final deviceDescriptionProvider = Provider<String>((Ref ref) {
 });
 
 /// 의견 보내기 진단 정보: 열 때마다 최신 값으로 새로 만듦
+/// 크래시 보고에서 보내기를 고른 직전 크래시가 있으면 그 기록도 붙임
 final diagnosticReportProvider = FutureProvider.autoDispose<DiagnosticReport>((
   Ref ref,
 ) async {
+  final PreviousRunCrash? previousCrash = ref.watch(
+    previousRunCrashForReportProvider,
+  );
   return DiagnosticReport(
     appVersion: await ref.watch(appVersionProvider.future),
     deviceDescription: ref.watch(deviceDescriptionProvider),
@@ -50,5 +56,6 @@ final diagnosticReportProvider = FutureProvider.autoDispose<DiagnosticReport>((
       maximumCount: diagnosticAnalysisCount,
     ),
     logLines: AppLogger.recentLines(maximumCount: diagnosticLogLineCount),
+    previousCrashText: previousCrash?.toReportText(),
   );
 });

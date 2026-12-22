@@ -20,7 +20,7 @@ import 'package:ballpen_shot/features/field_feedback/data/file_field_feedback_au
 import 'package:ballpen_shot/features/field_feedback/data/file_field_feedback_outbox_store.dart';
 import 'package:ballpen_shot/features/field_feedback/data/http_field_feedback_server.dart';
 import 'package:ballpen_shot/features/field_feedback/data/last_analysis_file_store.dart';
-import 'package:ballpen_shot/features/field_feedback/data/platform_ios_exit_diagnostics_reader.dart';
+import 'package:ballpen_shot/core/process_exit/platform_ios_exit_diagnostics_reader.dart';
 import 'package:ballpen_shot/features/field_feedback/data/platform_field_feedback_meta_reader.dart';
 
 /// 현장 피드백 설정 (main 이 빌드 상수에서 넘김): 서버 주소, 토큰, 빌드 커밋, 빌드 종류 이름

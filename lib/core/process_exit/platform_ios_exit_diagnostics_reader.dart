@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'package:ballpen_shot/core/config/native_channel_names.dart';
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
-import 'package:ballpen_shot/features/field_feedback/application/ios_exit_diagnostics_reader.dart';
+import 'package:ballpen_shot/core/process_exit/ios_exit_diagnostics_reader.dart';
 
 /// 종료 정보 채널의 iOS 진단 메서드 호출 (ios ProcessExitChannel.swift 와 같은 메서드 이름)
 class PlatformIosExitDiagnosticsReader implements IosExitDiagnosticsReader {
@@ -24,7 +25,11 @@ class PlatformIosExitDiagnosticsReader implements IosExitDiagnosticsReader {
     try {
       await _channel.invokeMethod<void>(_startMethodName).timeout(_callTimeout);
     } catch (error) {
-      AppLogger.warning(_logTag, 'ios diagnostics start failed', error: error);
+      AppLogger.warning(
+        _logTag,
+        'ios diagnostics start failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
     }
   }
 
@@ -35,7 +40,11 @@ class PlatformIosExitDiagnosticsReader implements IosExitDiagnosticsReader {
           .invokeMapMethod<Object?, Object?>(_readMethodName)
           .timeout(_callTimeout);
     } catch (error) {
-      AppLogger.warning(_logTag, 'ios diagnostics read failed', error: error);
+      AppLogger.warning(
+        _logTag,
+        'ios diagnostics read failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
       return null;
     }
   }
