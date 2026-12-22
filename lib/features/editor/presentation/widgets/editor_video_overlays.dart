@@ -62,6 +62,7 @@ class EditorVideoOverlays extends StatelessWidget {
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) =>
             _buildOverlays(
+              context,
               _toVideoRect(constraints.biggest),
               constraints.maxHeight,
             ),
@@ -79,7 +80,11 @@ class EditorVideoOverlays extends StatelessWidget {
     return Alignment.center.inscribe(videoSize, Offset.zero & areaSize);
   }
 
-  Widget _buildOverlays(Rect videoRect, double areaHeight) {
+  Widget _buildOverlays(
+    BuildContext context,
+    Rect videoRect,
+    double areaHeight,
+  ) {
     final double videoBottomInset =
         areaHeight - videoRect.bottom + BsSpacing.xs;
     return Stack(
@@ -92,39 +97,7 @@ class EditorVideoOverlays extends StatelessWidget {
             child: _buildCornerOverlays(),
           ),
         ),
-        // 알림은 문구가 길어 영상 폭에 가두지 않고 영상 아래쪽에 쌓음
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: videoBottomInset,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              // 선 보이기 버튼: 알림이 뜨면 그 위로 밀림
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: EdgeInsets.only(right: BsSpacing.xs),
-                  child: EditorTrajectoryVisibilityButton(),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: BsSpacing.screenEdge,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const EditorNoticeToast(),
-                    EditorAutoTrackLayer(playback: playback),
-                  ],
-                ),
-              ),
-              // 처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
-              EditorGuideCard(playback: playback),
-            ],
-          ),
-        ),
+        _buildBottomOverlays(context, videoRect, videoBottomInset),
         _buildTopNotice(videoRect),
         // 타구·상황 줄: 기본은 영상 위쪽, 확대하면 영역 맨 위, 칩은 영상 가운데 (선택 상황은 아이콘이 많아 영상 폭을 넘을 수 있음)
         ValueListenableBuilder<CanvasZoom>(
@@ -141,18 +114,64 @@ class EditorVideoOverlays extends StatelessWidget {
               child: _HandlePriority(
                 hitsHandle: (position) =>
                     zoom.isZoomed &&
-                    _isHandleHit(
-                      context,
-                      zoom,
-                      videoRect,
-                      position + Offset(BsSpacing.sm, top),
-                    ),
+                    _isHandleHit(context, zoom, videoRect, position),
                 child: row!,
               ),
             );
           },
         ),
       ],
+    );
+  }
+
+  /// 영상 아래쪽: 알림은 문구가 길어 영상 폭에 가두지 않고 쌓음
+  Widget _buildBottomOverlays(
+    BuildContext context,
+    Rect videoRect,
+    double videoBottomInset,
+  ) {
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: videoBottomInset,
+      // 안내·알림에 가려진 착지·점 손잡이는 손잡이 우선 (#648)
+      child: _HandlePriority(
+        hitsHandle: (Offset position) => _isHandleHit(
+          context,
+          canvasZoom.value,
+          videoRect,
+          position,
+          // 아래 겹침은 착지 점을 놓치지 않게 캔버스와 같은 반경
+          hitRadius: BsSizes.handleHitRadius,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            // 선 보이기 버튼: 알림이 뜨면 그 위로 밀림
+            const Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: EdgeInsets.only(right: BsSpacing.xs),
+                child: EditorTrajectoryVisibilityButton(),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: BsSpacing.screenEdge,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const EditorNoticeToast(),
+                  EditorAutoTrackLayer(playback: playback),
+                ],
+              ),
+            ),
+            // 처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
+            EditorGuideCard(playback: playback),
+          ],
+        ),
+      ),
     );
   }
 
@@ -171,8 +190,9 @@ class EditorVideoOverlays extends StatelessWidget {
     BuildContext context,
     CanvasZoom zoom,
     Rect video,
-    Offset position,
-  ) {
+    Offset position, {
+    double hitRadius = BsSizes.handleBracketHalfExtent,
+  }) {
     if (!video.contains(position) || playback.isPlaying.value) return false;
     final EditorState state = ProviderScope.containerOf(
       context,
@@ -197,7 +217,7 @@ class EditorVideoOverlays extends StatelessWidget {
             edgeMarginPixels: BsSizes.handleHitRadius,
           ),
           viewportPosition: position - video.topLeft,
-          hitRadius: BsSizes.handleBracketHalfExtent,
+          hitRadius: hitRadius,
           hasHandle: isTarget ? null : flight!.hasPointHandle,
         ) !=
         null;
@@ -266,7 +286,9 @@ class _HandlePriorityBox extends RenderProxyBox {
 
   bool Function(Offset) hitsHandle;
 
+  // hitsHandle 에는 겹침 Stack 좌표를 넘김 (Positioned 바로 아래에서만 사용)
   @override
   hitTest(BoxHitTestResult hitPath, {required Offset position}) =>
-      !hitsHandle(position) && super.hitTest(hitPath, position: position);
+      !hitsHandle(position + (parentData! as BoxParentData).offset) &&
+      super.hitTest(hitPath, position: position);
 }
