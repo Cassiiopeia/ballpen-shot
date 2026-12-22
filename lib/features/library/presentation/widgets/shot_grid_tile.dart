@@ -56,20 +56,20 @@ class ShotGridTile extends StatelessWidget {
         metaData: ShotHitTag(shot.id),
         child: AnimatedOpacity(
           opacity: isRemoving ? 0 : 1,
-          duration: BsMotion.normal,
+          duration: BsMotion.resolve(context, BsMotion.normal),
           curve: BsMotion.curve,
           child: AnimatedScale(
             scale: _tileScale,
-            duration: BsMotion.normal,
+            duration: BsMotion.resolve(context, BsMotion.normal),
             curve: BsMotion.curve,
-            child: _buildPressableTile(),
+            child: _buildPressableTile(context),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildPressableTile() {
+  Widget _buildPressableTile(BuildContext context) {
     return BsPressable(
       semanticLabel: semanticLabel,
       isSelected: isSelecting ? isSelected : null,
@@ -91,7 +91,7 @@ class ShotGridTile extends StatelessWidget {
               if (shot.videoInfo case final ShotVideoInfo videoInfo)
                 _buildDurationLabel(videoInfo),
               if (shot.isFavorite) _buildFavoriteStar(),
-              _buildSelectionMark(),
+              _buildSelectionMark(context),
               _ShotHighlightRing(shotId: shot.id),
             ],
           ),
@@ -136,13 +136,13 @@ class ShotGridTile extends StatelessWidget {
   }
 
   /// 선택 표시: 선택 모드에 들어갈 때 커지며 나타남
-  Widget _buildSelectionMark() {
+  Widget _buildSelectionMark(BuildContext context) {
     return Positioned(
       top: BsSpacing.xs,
       right: BsSpacing.xs,
       child: AnimatedScale(
         scale: isSelecting ? 1 : 0,
-        duration: BsMotion.normal,
+        duration: BsMotion.resolve(context, BsMotion.normal),
         curve: BsMotion.spring,
         child: BsSelectionMark(isSelected: isSelected),
       ),
