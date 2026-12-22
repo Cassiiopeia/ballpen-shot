@@ -165,6 +165,7 @@ abstract final class CameraMotionStage {
     CameraPoseLinkState linkState = CameraPoseLinker.initialState;
     int failureCount = 0;
     bool isStopped = false;
+    CameraMatchedFrame? lastGood;
     for (
       int chunkStart = referenceIndex + frameStride;
       chunkStart <= lastIndex && !isStopped;
@@ -187,6 +188,7 @@ abstract final class CameraMotionStage {
           linkState: linkState,
           failureCount: failureCount,
           frames: frames,
+          lastGood: lastGood,
         ),
         workName: 'cameraMotion',
       );
@@ -201,6 +203,7 @@ abstract final class CameraMotionStage {
       linkState = output.linkState;
       failureCount = output.failureCount;
       isStopped = output.isStopped;
+      lastGood = output.lastGood;
     }
     AppLogger.info(
       autoTrackAnalyzeLogTag,
