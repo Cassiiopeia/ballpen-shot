@@ -472,7 +472,28 @@ TestRows flightLandingExtrapolationRows() => <String, void Function()>{
     final double apexY = tail.points
         .map((TimedPixelPoint point) => point.y)
         .reduce(math.min);
-    expect(apexY, lessThan(observed.last.y - 50));
+    expect(apexY, lessThan(observed.last.y - 15));
     expect(tail.points.last.y, greaterThan(apexY + 50));
+    // 현실 한계: 정점/캐리 비 0.08~0.16, 발사각 8~20도, 정점 40m 이하
+    expect(
+      flight.apexHeightMeters / flight.carryMeters,
+      inInclusiveRange(0.08, 0.16),
+    );
+    expect(flight.elevationRadians, inInclusiveRange(0.14, 0.35));
+    expect(flight.apexHeightMeters, lessThan(40));
+    // 착지 시각 뒤 점 없음, 정지 공 아래(화면 세로)로 내려가지 않음
+    expect(
+      tail.points.last.timeSeconds,
+      lessThanOrEqualTo(flight.landingTimeSeconds + 1e-6),
+    );
+    expect(tail.isLandingReached, isTrue);
+    // 화면 y는 아래로 커지므로 하강선이 착지 링을 지나 되돌아오면 안 된다.
+    expect(
+      tail.points.map((point) => point.y).reduce(math.max),
+      tail.points.last.y,
+    );
+    // 곧게 나가는 샷: 하강의 화면 길이가 상승 길이보다 짧음 (멀어질수록 화면 움직임이 줄어듦)
+    final double ascentPixels = 544.1 - apexY;
+    expect(tail.points.last.y - apexY, lessThan(ascentPixels));
   },
 };

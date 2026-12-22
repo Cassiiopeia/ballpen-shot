@@ -61,6 +61,14 @@ abstract final class PerspectiveFlightFitter {
   static const List<double> _fallbackFocalLengthsPerShortSide = <double>[
     1.0, 1.7, //
   ];
+  // 관측점이 맞춤 변수 7개보다 많으면 실제 타구의 높이와 거리를 우선한다.
+  static const int _sparsePointLimit = 7;
+  // 비 사전 조건 가중: 범위 이탈 1(=비 1.0) 당 오차 픽셀
+  static const double minimumApexCarryRatio = 0.08;
+  static const double maximumApexCarryRatio = 0.16;
+  static const double apexCarryPriorWeight = 1500;
+  // 비 계산용 전체 비행 적분 간격 (초)
+  static const double apexCarryStepSeconds = 0.03;
   // 지평선은 정지 공보다 이만큼 위 (내부 픽셀, 카메라 앞 지면이 보이는 조건)
   static const double _horizonMarginPixels = 5;
 
@@ -77,7 +85,11 @@ abstract final class PerspectiveFlightFitter {
     if (points.length < minimumPoints) return null;
     final double scale =
         canonicalShortSidePixels / math.min(frameWidth, frameHeight);
-    _FitProblem problemWith(double focalLengthPerShortSide) => _FitProblem(
+    _FitProblem problemWith(
+      double focalLengthPerShortSide, {
+      double apexCarryWeight = 0,
+    }) => _FitProblem(
+      apexCarryWeight: apexCarryWeight,
       ballPoint: _scalePoint(ballPoint, scale),
       points: <TimedPixelPoint>[
         for (final TimedPixelPoint point in points) _scalePoint(point, scale),
@@ -87,16 +99,30 @@ abstract final class PerspectiveFlightFitter {
       focalLengthPerShortSide: focalLengthPerShortSide,
       cameraHeight: cameraHeight,
     );
-    final ({PerspectiveFlight flight, double cost}) assumed = _fitProblem(
-      problemWith(LaunchMotionFitter.assumedFocalLengthPerShortSide),
+    // 정점/캐리 비가 현실 밖이면 비 사전 조건을 더해 한 번 더 맞춤
+    ({PerspectiveFlight flight, double cost}) solveFor(double focalLength) {
+      final ({PerspectiveFlight flight, double cost}) plain = _fitProblem(
+        problemWith(focalLength),
+      );
+      if (points.length > _sparsePointLimit ||
+          isApexCarryRatioRealistic(plain.flight)) {
+        return plain;
+      }
+      return _fitProblem(
+        problemWith(focalLength, apexCarryWeight: apexCarryPriorWeight),
+      );
+    }
+
+    final ({PerspectiveFlight flight, double cost}) assumed = solveFor(
+      LaunchMotionFitter.assumedFocalLengthPerShortSide,
     );
     if (!isPinnedToBound(assumed.flight)) {
       return assumed.flight.rescaled(1 / scale);
     }
     ({PerspectiveFlight flight, double cost})? best;
     for (final double focalLength in _fallbackFocalLengthsPerShortSide) {
-      final ({PerspectiveFlight flight, double cost}) retried = _fitProblem(
-        problemWith(focalLength),
+      final ({PerspectiveFlight flight, double cost}) retried = solveFor(
+        focalLength,
       );
       if (isPinnedToBound(retried.flight) || !isRealistic(retried.flight)) {
         continue;
@@ -131,6 +157,13 @@ abstract final class PerspectiveFlightFitter {
       ),
       cost: best.cost,
     );
+  }
+
+  /// 정점/캐리 비가 현실 범위 안인지 (착지 못 한 비행은 판정 안 함 = 안)
+  static bool isApexCarryRatioRealistic(PerspectiveFlight flight) {
+    if (!flight.hasLanded || flight.carryMeters <= 0) return true;
+    final double ratio = flight.apexHeightMeters / flight.carryMeters;
+    return ratio >= minimumApexCarryRatio && ratio <= maximumApexCarryRatio;
   }
 
   /// 착지까지 적분됐고 캐리·정점 높이가 현실 범위 안인지
@@ -172,6 +205,7 @@ class _FitProblem {
     required this.frameHeight,
     required this.focalLengthPerShortSide,
     required this.cameraHeight,
+    this.apexCarryWeight = 0,
   }) : _lastTimeSeconds = points.last.timeSeconds;
 
   final TimedPixelPoint ballPoint;
@@ -180,6 +214,8 @@ class _FitProblem {
   final double frameHeight;
   final double focalLengthPerShortSide;
   final double cameraHeight;
+  // 0 보다 크면 정점/캐리 비가 현실 범위를 벗어난 만큼 오차 추가
+  final double apexCarryWeight;
   final double _lastTimeSeconds;
 
   double get _softLossWidth =>
@@ -245,6 +281,21 @@ class _FitProblem {
       )
       ..add(variables[5] * PerspectiveFlightFitter._sideLiftPriorWeight)
       ..add(variables[6] * PerspectiveFlightFitter._launchShiftPriorWeight);
+    if (apexCarryWeight > 0) residuals.add(_apexCarryRatioExcess(variables));
     return residuals;
+  }
+
+  /// 전체 비행의 정점/캐리 비가 현실 범위를 벗어난 양 x 가중 (범위 안이면 0)
+  double _apexCarryRatioExcess(List<double> variables) {
+    final PerspectiveFlight fullFlight = toFlight(
+      variables,
+      stepSeconds: PerspectiveFlightFitter.apexCarryStepSeconds,
+    );
+    if (!fullFlight.hasLanded || fullFlight.carryMeters <= 1) return 0;
+    final double ratio = fullFlight.apexHeightMeters / fullFlight.carryMeters;
+    final double excess = ratio > PerspectiveFlightFitter.maximumApexCarryRatio
+        ? ratio - PerspectiveFlightFitter.maximumApexCarryRatio
+        : math.max(PerspectiveFlightFitter.minimumApexCarryRatio - ratio, 0);
+    return excess * apexCarryWeight;
   }
 }
