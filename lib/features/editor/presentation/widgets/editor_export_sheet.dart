@@ -5,8 +5,8 @@ import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_collapsed_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
@@ -206,18 +206,10 @@ class EditorExportSheet extends ConsumerWidget {
     };
   }
 
-  /// 옵션 칩 줄 + 전달 버튼 2개 (누르면 만들고 바로 그 동작, 옵션이 길면 칩 줄만 스크롤)
+  /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)
   List<Widget> _buildOptions(WidgetRef ref) {
     return <Widget>[
-      Flexible(
-        child: SingleChildScrollView(
-          // 칩 줄은 제목과 같은 왼쪽 시작선
-          child: SizedBox(
-            width: double.infinity,
-            child: EditorExportOptionsPanel(mirrorChoice: mirrorChoice),
-          ),
-        ),
-      ),
+      Flexible(child: EditorExportCollapsedOptions(mirrorChoice: mirrorChoice)),
       const SizedBox(height: BsSpacing.lg),
       _buildButton(
         label: saveToGalleryLabel,

@@ -19,6 +19,25 @@ Future<bool> showBsConfirmDialog({
   required String cancelLabel,
   String? message,
   bool isDestructive = false,
+}) async =>
+    await showBsChoiceDialog(
+      context: context,
+      title: title,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      message: message,
+      isDestructive: isDestructive,
+    ) ??
+    false;
+
+/// 두 가지 고르기 대화상자 표시: 확인 true, 취소 버튼 false, 바깥 탭 null
+Future<bool?> showBsChoiceDialog({
+  required BuildContext context,
+  required String title,
+  required String confirmLabel,
+  required String cancelLabel,
+  String? message,
+  bool isDestructive = false,
 }) async {
   final bool? isConfirmed = await showGeneralDialog<bool>(
     context: context,
@@ -35,7 +54,7 @@ Future<bool> showBsConfirmDialog({
     ),
     transitionBuilder: BsFadeScaleRoute.buildFadeScaleTransition,
   );
-  return isConfirmed ?? false;
+  return isConfirmed;
 }
 
 /// 확인 대화상자: 단색 판 안 제목 + 선택 본문 + 위아래 버튼 둘

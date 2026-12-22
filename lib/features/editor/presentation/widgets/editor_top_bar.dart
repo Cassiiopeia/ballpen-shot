@@ -8,27 +8,26 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기(저장된 샷)·영상 저장·완료
-/// 즐겨찾기와 완료는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
+/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기(저장된 샷)·영상 저장(주)
+/// 보관함 저장은 닫기에서 처리, 즐겨찾기는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
     super.key,
     required this.onClosePressed,
-    this.onDonePressed,
+    this.isShotSaveSupported = false,
     this.onExportPressed,
     this.isSavingShot = false,
     this.testBuildAction,
   });
 
   final VoidCallback onClosePressed;
-  // null: 저장 불가 (웹)
-  final VoidCallback? onDonePressed;
+  // false: 보관함 저장 불가 (웹)
+  final bool isShotSaveSupported;
   // null: 영상 저장 불가 (웹, 영상 파일 경로 없음)
   final VoidCallback? onExportPressed;
   final bool isSavingShot;
@@ -37,7 +36,6 @@ class EditorTopBar extends ConsumerWidget {
 
   static const String _undoLabel = BsLabels.undo;
   static const String redoLabel = '다시 실행';
-  static const String _doneLabel = '완료';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,18 +90,14 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: canRedo ? ref.read(editorProvider.notifier).redo : null,
         ),
         // 즐겨찾기: 저장된 샷에서만
-        if (onDonePressed != null && shotId != null) ...<Widget>[
+        if (isShotSaveSupported && shotId != null) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
           _buildFavoriteButton(ref, shotId),
         ],
         if (onExportPressed
             case final VoidCallback onExportPressed) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
-          EditorExportButton(onPressed: onExportPressed),
-        ],
-        if (onDonePressed != null) ...<Widget>[
-          const SizedBox(width: BsSpacing.xs),
-          _buildDoneButton(ref.context),
+          _buildExportButton(ref.context, onExportPressed),
         ],
       ],
     );
@@ -124,8 +118,11 @@ class EditorTopBar extends ConsumerWidget {
     );
   }
 
-  /// 완료 버튼(주): 저장 중에는 같은 자리에서 진행 표시
-  Widget _buildDoneButton(BuildContext context) {
+  /// 영상 저장(주 버튼): 샷 저장 중에는 같은 자리에서 진행 표시
+  Widget _buildExportButton(
+    BuildContext context,
+    VoidCallback onExportPressed,
+  ) {
     return AnimatedSwitcher(
       duration: BsMotion.resolve(context, BsMotion.fast),
       child: isSavingShot
@@ -134,12 +131,7 @@ class EditorTopBar extends ConsumerWidget {
               dimension: BsSizes.iconButton,
               child: Center(child: TrajectoryLoading(isCompact: true)),
             )
-          : BsPillButton(
-              label: _doneLabel,
-              isCompact: true,
-              isPrimary: true,
-              onPressed: onDonePressed,
-            ),
+          : EditorExportButton(onPressed: onExportPressed),
     );
   }
 }

@@ -25,7 +25,7 @@ class EditorGuideCard extends ConsumerStatefulWidget {
   static String toMessage(EditorGuideStep step) => switch (step) {
     EditorGuideStep.play => '영상을 눌러 공과 선을 맞춰요',
     EditorGuideStep.selectLine => '선을 눌러 고쳐요',
-    EditorGuideStep.save => '위의 내려받기 버튼으로 영상을 저장해요',
+    EditorGuideStep.save => '위의 영상 저장을 눌러요',
   };
 
   @override
