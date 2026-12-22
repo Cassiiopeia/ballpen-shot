@@ -40,6 +40,9 @@ class AnalysisJobRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 샷이 있으면 분석 중·대기·실패도 편집 가능 (편집 화면이 분석을 이어 보여 줌)
+    final bool canOpen =
+        job.status == AnalysisJobStatus.finished || job.shotId != null;
     // 최소 높이만 고정: 큰 글자에서 줄바꿈한 실패 이유가 잘리지 않게 늘어남
     final Widget content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: BsSizes.queueRowHeight),
@@ -54,12 +57,16 @@ class AnalysisJobRow extends StatelessWidget {
           ),
           const SizedBox(width: BsSpacing.md),
           Expanded(child: _buildTexts()),
+          // 끝나기 전에도 열 수 있는 줄은 화살표로 표시 (끝난 줄은 오른쪽 동작 칸이 화살표)
+          if (canOpen && job.status != AnalysisJobStatus.finished)
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: BsSizes.icon,
+              color: BsColors.textSecondary,
+            ),
         ],
       ),
     );
-    // 샷이 있으면 분석 중·대기·실패도 편집 가능 (편집 화면이 분석을 이어 보여 줌)
-    final bool canOpen =
-        job.status == AnalysisJobStatus.finished || job.shotId != null;
     return Row(
       children: <Widget>[
         Expanded(
