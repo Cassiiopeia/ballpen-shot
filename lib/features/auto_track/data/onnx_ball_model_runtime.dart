@@ -211,9 +211,12 @@ class OnnxBallModelRuntime implements BallModelRuntime {
       BallHeatmapModelKind.flight => flightModelAsset,
     };
     final List<int> shape = <int>[1, 9, height, width];
-    if (_canUseNativeSessions && activeAccelerator == InferenceAccelerator.cpu) {
+    while (_canUseNativeSessions &&
+        activeAccelerator == InferenceAccelerator.cpu) {
       try {
         return await _nativeSessions.predict(asset, frames, shape);
+      } on NativeSessionsClosedException {
+        // 정상 닫힘과 겹침: 새 세션으로 다시 (다른 추론의 실패로 닫힌 경우는 위 조건에서 플러그인으로)
       } on Object catch (error) {
         _canUseNativeSessions = false;
         AnalysisTrace.noted('native-ort-failed $error');
