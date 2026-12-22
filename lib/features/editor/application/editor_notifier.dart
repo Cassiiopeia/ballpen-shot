@@ -11,6 +11,7 @@ import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
 import 'editor_draft_shot_actions.dart';
+import 'editor_landing_drag_actions.dart';
 import 'editor_draft_shot_sync.dart';
 import 'editor_shot_setting_actions.dart';
 import 'editor_session.dart';
@@ -26,7 +27,10 @@ final editorProvider =
 
 /// 편집 상태 변경: 타구 추가·선택·삭제, 선택한 타구의 점 추가·이동·삭제·예측 꼬리 고치기, 착지 자동 완성 반영, 분석 초안 타구, 스타일, 부가 요소, 자르기 구간, 탭 선택, 되돌리기
 class EditorNotifier extends Notifier<EditorState>
-    with EditorDraftShotActions, EditorShotSettingActions {
+    with
+        EditorDraftShotActions,
+        EditorShotSettingActions,
+        EditorLandingDragActions {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
 
@@ -38,7 +42,8 @@ class EditorNotifier extends Notifier<EditorState>
   /// 자동 감지 타구의 원래 모습 ("자동 결과로 복원" 기준)
   final AutoFlightBaseline autoBaseline = AutoFlightBaseline();
 
-  final EditorTailDrag _tailDrag = EditorTailDrag();
+  @override
+  final EditorTailDrag tailDrag = EditorTailDrag();
 
   @override
   late final EditorDraftShotSync draftShotSync = EditorDraftShotSync(
@@ -49,6 +54,7 @@ class EditorNotifier extends Notifier<EditorState>
   @override
   EditorState build() {
     _undoHistory.clear();
+    attachLandingRedraw();
     return _createInitialState(ref.watch(editorSessionProvider));
   }
 
@@ -122,7 +128,7 @@ class EditorNotifier extends Notifier<EditorState>
     }
     final BallFlight strippedFlight = selectedFlight!.withoutAutoTail();
     if (identical(strippedFlight, selectedFlight)) return;
-    state = state.copyWith(flights: _flightsWithSelected(strippedFlight));
+    state = state.copyWith(flights: flightsWithSelected(strippedFlight));
   }
 
   /// 자동 예측으로 착지까지 이은 타구로 교체 (#326, 되돌리기 기록·변경 표시 없음)
@@ -224,7 +230,7 @@ class EditorNotifier extends Notifier<EditorState>
     if (original == null) return;
     _recordUndoSnapshot();
     state = state.copyWith(
-      flights: _flightsWithSelected(
+      flights: flightsWithSelected(
         original.withRecord(
           targetPosition: () => selectedFlight.targetPosition,
           targetDistance: () => selectedFlight.targetDistance,
@@ -241,7 +247,7 @@ class EditorNotifier extends Notifier<EditorState>
   void beginPointDrag(int index) {
     if (!_isValidPointIndex(index)) return;
     _recordUndoSnapshot();
-    _tailDrag.begin(state.selectedFlight, index);
+    tailDrag.begin(state.selectedFlight, index);
     state = state.copyWith(
       selectedPointIndex: () => index,
       canUndo: true,
@@ -259,7 +265,7 @@ class EditorNotifier extends Notifier<EditorState>
   }) {
     // 착지 끌기는 다시 그린 꼬리의 점 수가 줄어 끄는 번호가 범위를 벗어나도 계속 (#625)
     final bool isValidIndex = _isValidPointIndex(index);
-    if (!isValidIndex && !_tailDrag.isLandingDrag) return;
+    if (!isValidIndex && !tailDrag.isLandingDrag) return;
     final List<TrajectoryPoint> points = state.points;
     final Duration pointTime =
         points[isValidIndex ? index : points.length - 1].time;
@@ -267,19 +273,7 @@ class EditorNotifier extends Notifier<EditorState>
       framePosition,
       displayTime ?? pointTime,
     );
-    final BallFlight? movedTailFlight = _tailDrag.moveTo(
-      state.selectedFlight,
-      index,
-      storedPosition,
-      videoAspectRatio: videoAspectRatio,
-    );
-    if (movedTailFlight != null) {
-      state = state.copyWith(
-        flights: _flightsWithSelected(movedTailFlight),
-        selectedPointIndex: () => movedTailFlight.landingIndex,
-      );
-      return;
-    }
+    if (didApplyLandingMove(index, storedPosition, videoAspectRatio)) return;
     if (!isValidIndex) return;
     state = state.copyWith(
       flights: _flightsWithSelectedPoints(
@@ -292,9 +286,6 @@ class EditorNotifier extends Notifier<EditorState>
       ),
     );
   }
-
-  /// 드래그 끝: 꼬리 끌기 기억 해제
-  void endPointDrag() => _tailDrag.end();
 
   /// 점 삭제 (되돌리기 1회), 예측 점이면 예측 구간 전체 (#371)
   void removePoint(int index) {
@@ -420,11 +411,12 @@ class EditorNotifier extends Notifier<EditorState>
     if (selectedFlight == null) {
       return [...state.flights, BallFlight(points: points)];
     }
-    return _flightsWithSelected(selectedFlight.withPoints(points));
+    return flightsWithSelected(selectedFlight.withPoints(points));
   }
 
   /// 선택한 타구를 replacedFlight로 바꾼 타구 목록
-  List<BallFlight> _flightsWithSelected(BallFlight replacedFlight) {
+  @override
+  List<BallFlight> flightsWithSelected(BallFlight replacedFlight) {
     final BallFlight? selectedFlight = state.selectedFlight;
     return [
       for (final flight in state.flights)
@@ -435,7 +427,7 @@ class EditorNotifier extends Notifier<EditorState>
   /// 선택한 타구 교체 > 점 선택 해제
   void _replaceSelectedFlight(BallFlight replacedFlight) {
     state = state.copyWith(
-      flights: _flightsWithSelected(replacedFlight),
+      flights: flightsWithSelected(replacedFlight),
       selectedPointIndex: () => null,
       canUndo: true,
       canRedo: false,

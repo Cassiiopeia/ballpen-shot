@@ -196,7 +196,13 @@ class _EditorCanvasGestureLayerState
     _gestureMode = CanvasGestureMode.movePoint;
     _draggingPointIndex = pointIndex;
     _hasRecordedPointDrag = false;
-    if (!_isTargetEditing) _editorNotifier.selectPoint(pointIndex);
+    if (!_isTargetEditing) {
+      _editorNotifier.selectPoint(pointIndex);
+      _editorNotifier.prepareLandingDrag(
+        pointIndex,
+        videoAspectRatio: widget.videoAspectRatio,
+      );
+    }
     widget.isPointDragging.value = true;
     widget.dragFocalPoint.value = viewportPosition + _grabOffset;
   }

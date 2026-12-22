@@ -1,34 +1,31 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_convex_tail_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/weighted_polynomial_fit.dart';
 
 /// 끌어 옮긴 착지까지의 예측 구간: 관측 끝의 위치·속도·가속도를 이어받는 시간 기준 곡선 (#602)
 /// 3D 탄도 다시 맞춤(PerspectiveLandingTail)을 못 쓸 때의 2D 대체 꼬리 (#625)
 /// 세로: 정점까지 중력 포물선 > 하강(상승 시간의 약 2.5배): 정점에서 0부터 빨라져 하강 앞 35%에서 일정 속도, 그 뒤로 빨라지지 않음
-/// 가로: 관측 끝의 속도·가속도에 착지까지 필요한 만큼만 0에서 서서히 더함 (모서리·대각선 직선 없음)
+/// 가로: 변곡점 없는 베지어(TrajectoryConvexTailPath)를 세로 위치로 읽음 (착지를 어디로 옮겨도 S자 없음)
 class TrajectoryProjectileTail {
   const TrajectoryProjectileTail._({
     required this.start,
     required this.landing,
     required this.durationSeconds,
-    required double horizontalSpeed,
-    required double horizontalAcceleration,
-    required double horizontalEndSpeed,
     required double verticalSpeed,
     required double gravity,
     required double apexSeconds,
     required double descentSeconds,
     required double apexY,
-  }) : _horizontalSpeed = horizontalSpeed,
-       _horizontalAcceleration = horizontalAcceleration,
-       _horizontalEndSpeed = horizontalEndSpeed,
-       _verticalSpeed = verticalSpeed,
+    required TrajectoryConvexTailPath path,
+  }) : _verticalSpeed = verticalSpeed,
        _gravity = gravity,
        _apexSeconds = apexSeconds,
        _descentSeconds = descentSeconds,
-       _apexY = apexY;
+       _apexY = apexY,
+       _path = path;
 
   // 관측선을 이 비율 넘게 쓰는 착지(끝 근처 보정 0.996 등)는 관측 끝에서 곧바로 이어 붙임
   static const double minimumSeenRatio = 0.95;
@@ -37,8 +34,6 @@ class TrajectoryProjectileTail {
   static const int _minimumFitPointCount = 3;
   // 중력(화면 비율/초^2) 하한: 이보다 작으면 모양을 못 믿음
   static const double _minimumGravity = 0.05;
-  // 가로 가속도 상한 (중력 대비): 잡음이 곡선을 흔들지 않게
-  static const double _maximumHorizontalAccelerationPerGravity = 0.15;
   // 화면 하강 시간 / 화면 상승 시간: 뒤에서 본 공은 멀어져 하강이 길게 보임 (3D 엔진 드라이버 2.5, 7번 2.6, 피칭 3.0)
   static const double _descentToAscentTimeRatio = 2.5;
   // 상승 시간 하한 (초): 관측이 정점 가까이일 때 시간이 0으로 무너지지 않게
@@ -51,12 +46,8 @@ class TrajectoryProjectileTail {
   static const double _minimumApexAheadSeconds = 0.08;
   // 하강 속도가 0에서 일정 속도까지 오르는 구간 (하강 시간 비율): 정점에서 꺾이지 않고, 그 뒤로 빨라지지 않음
   static const double _descentRampShare = 0.35;
-  // 착지 가로 속도 / 평균 가로 속도: 작을수록 끝이 곧게 내려꽂히는 둥근 어깨 (0이면 수직 착지)
-  static const double _landingSpeedPerMeanSpeed = 0.5;
   // 중력을 못 믿을 때 세로 속도 상한 (중력 x 초): 정점에서 이 시간 이내
   static const double _untrustedSpeedPerGravitySeconds = 0.3;
-  // 평균 가로 속도가 시작 속도의 이 비율보다 작으면 지나쳤다 되돌아와야 하는 착지
-  static const double _overshootMeanPerStartSpeed = 0.5;
   // 방향이 이 각도(도) 넘게 꺾인 관측 점은 부딪힘으로 보고 그 앞은 속도 계산에 쓰지 않음
   static const double _bounceTurnDegrees = 60;
   // 부딪힘 판정에 쓰는 최소 구간 길이 (화면 비율): 잡음 흔들림 제외
@@ -66,16 +57,14 @@ class TrajectoryProjectileTail {
   final Offset landing;
   // 시작에서 착지까지 걸리는 시간 (초)
   final double durationSeconds;
-  final double _horizontalSpeed;
-  final double _horizontalAcceleration;
-  // 착지에서의 가로 속도: 시작~착지 평균 속도 (되돌아 흔들리지 않게)
-  final double _horizontalEndSpeed;
   final double _verticalSpeed;
   final double _gravity;
   // 정점까지 시간 (초, 음수면 이미 지남), 하강 시간, 정점 높이
   final double _apexSeconds;
   final double _descentSeconds;
   final double _apexY;
+  // 가로 모양 (변곡점 없음)
+  final TrajectoryConvexTailPath _path;
 
   /// 관측 끝(start)에서 landing까지의 곡선, 맞출 수 없으면 null (착지가 정점보다 높음·점 부족·중력 못 믿음)
   /// observed: 시간순 관측 점 (끝 = start 시각), shape: 정점까지 보여 주는 예측 꼬리 점 (중력 추정 보조, 비어도 됨)
@@ -125,26 +114,28 @@ class TrajectoryProjectileTail {
           ? (landing.dy - start.dy) / verticalSpeed
           : apexSeconds + descentSeconds,
     );
-    final double horizontalAcceleration = (2 * horizontal[2]).clamp(
-      -gravity * _maximumHorizontalAccelerationPerGravity,
-      gravity * _maximumHorizontalAccelerationPerGravity,
-    );
     final double horizontalSpeed = horizontal[1];
     return TrajectoryProjectileTail._(
       start: start,
       landing: landing,
       durationSeconds: duration,
-      horizontalSpeed: horizontalSpeed,
-      horizontalAcceleration: horizontalAcceleration,
-      horizontalEndSpeed: _toHorizontalEndSpeed(
-        meanSpeed: (landing.dx - start.dx) / duration,
-        startSpeed: horizontalSpeed,
-      ),
       verticalSpeed: verticalSpeed,
       gravity: gravity,
       apexSeconds: apexSeconds,
       descentSeconds: descentSeconds,
       apexY: apexY,
+      path: apexSeconds >= _minimumApexAheadSeconds
+          ? TrajectoryConvexTailPath.overApex(
+              start: start,
+              apexY: apexY,
+              horizontalReach: horizontalSpeed * apexSeconds,
+              landing: landing,
+            )
+          : TrajectoryConvexTailPath.falling(
+              start: start,
+              velocity: Offset(horizontalSpeed, verticalSpeed),
+              landing: landing,
+            ),
     );
   }
 
@@ -233,20 +224,6 @@ class TrajectoryProjectileTail {
     );
   }
 
-  /// 착지 가로 속도: 평균의 일부(끝이 곧게 내려꽂힘), 같은 쪽으로 가다 착지를 지나치는 경우는 0 (되돌아간 뒤 다시 휘돌지 않음)
-  static double _toHorizontalEndSpeed({
-    required double meanSpeed,
-    required double startSpeed,
-  }) {
-    final bool isOvershooting =
-        startSpeed * meanSpeed >= 0 &&
-        meanSpeed.abs() < _overshootMeanPerStartSpeed * startSpeed.abs();
-    if (isOvershooting) {
-      return 0;
-    }
-    return _landingSpeedPerMeanSpeed * meanSpeed;
-  }
-
   /// 마지막 부딪힘(방향이 급히 꺾인 곳) 뒤의 관측 점, 최대 8개: 부딪힘 앞 점이 속도 계산에 섞이지 않게
   static List<TrajectoryPoint> _toRecentSmoothPoints(
     List<TrajectoryPoint> observed,
@@ -302,16 +279,14 @@ class TrajectoryProjectileTail {
   Offset positionAt(double progress) {
     if (progress >= 1) return landing;
     final double seconds = durationSeconds * progress.clamp(0.0, 1.0);
+    final double y = _toVerticalPosition(seconds);
     return Offset(
-      _toQuinticPosition(
-        seconds: seconds,
-        startPosition: start.dx,
-        startSpeed: _horizontalSpeed,
-        startAcceleration: _horizontalAcceleration,
-        endPosition: landing.dx,
-        endSpeed: _horizontalEndSpeed,
+      _path.xAt(
+        y,
+        isAscending:
+            _apexSeconds >= _minimumApexAheadSeconds && seconds <= _apexSeconds,
       ),
-      _toVerticalPosition(seconds),
+      y,
     );
   }
 

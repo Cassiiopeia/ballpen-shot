@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:ballpen_shot/features/editor/application/perspective_landing_tail.dart';
+import 'package:ballpen_shot/features/editor/application/landing_tail_solver.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 
@@ -9,6 +9,12 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.
 class EditorTailDrag {
   BallFlight? _baseFlight;
   int? _pointIndex;
+
+  // 3D 꼬리 계산 (별도 isolate), 결과가 오면 refreshed 로 다시 그림
+  final LandingTailSolver solver = LandingTailSolver();
+  // 마지막 착지 이동: 3D 결과가 늦게 오면 같은 입력으로 다시 그림
+  ({BallFlight base, Offset landing, double aspectRatio, BallFlight produced})?
+  _lastMove;
 
   /// 착지 끌기 중인지 (끌기 중 꼬리 점 수가 바뀌어도 끌기 시작 타구 기준으로 계속)
   bool get isLandingDrag => _pointIndex != null;
@@ -20,7 +26,13 @@ class EditorTailDrag {
     _pointIndex = isLandingPoint ? pointIndex : null;
   }
 
+  /// 착지를 누른 순간: 상승 맞춤을 미리 시작
+  void prepare(BallFlight? flight, {required double videoAspectRatio}) =>
+      solver.prepare(flight, videoAspectRatio);
+
+  /// 끌기 끝: 놓은 모양은 그대로 고정 (늦게 온 3D 결과는 버림)
   void end() {
+    if (_pointIndex != null) _lastMove = null;
     _baseFlight = null;
     _pointIndex = null;
   }
@@ -36,17 +48,46 @@ class EditorTailDrag {
     final BallFlight? baseFlight = _baseFlight ?? selectedFlight;
     if (baseFlight == null) return null;
     if ((_pointIndex ?? pointIndex) != baseFlight.landingIndex) return null;
-    return TrajectoryLandingBend.moveLanding(
+    if (videoAspectRatio == null) {
+      return TrajectoryLandingBend.moveLanding(baseFlight, storedPosition);
+    }
+    final BallFlight produced = _toMoved(
       baseFlight,
       storedPosition,
-      buildPhysicalTail: videoAspectRatio == null
-          ? null
-          : (BallFlight flight, Offset landing) =>
-                PerspectiveLandingTail.toTailPoints(
-                  flight,
-                  landing,
-                  videoAspectRatio: videoAspectRatio,
-                ),
+      videoAspectRatio,
     );
+    _lastMove = (
+      base: baseFlight,
+      landing: storedPosition,
+      aspectRatio: videoAspectRatio,
+      produced: produced,
+    );
+    return produced;
   }
+
+  /// 3D 결과가 온 뒤 다시 그린 타구: 마지막 이동 결과가 아직 그대로일 때만 (그 사이 다른 편집이면 null)
+  BallFlight? refreshed(BallFlight? selectedFlight) {
+    final move = _lastMove;
+    if (move == null || !identical(selectedFlight, move.produced)) return null;
+    final BallFlight produced = _toMoved(
+      move.base,
+      move.landing,
+      move.aspectRatio,
+    );
+    _lastMove = (
+      base: move.base,
+      landing: move.landing,
+      aspectRatio: move.aspectRatio,
+      produced: produced,
+    );
+    return produced;
+  }
+
+  BallFlight _toMoved(BallFlight base, Offset landing, double aspectRatio) =>
+      TrajectoryLandingBend.moveLanding(
+        base,
+        landing,
+        buildPhysicalTail: (BallFlight flight, Offset storedLanding) =>
+            solver.tailFor(flight, storedLanding, aspectRatio),
+      );
 }
