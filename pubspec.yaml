@@ -29,6 +29,9 @@ dependencies:
   hooks: ^2.0.2
   code_assets: ^1.2.1
   native_toolchain_c: ^0.19.2
+  image_picker: ^1.2.3
+  image_picker_android: ^0.8.13+17
+  image_picker_platform_interface: ^2.11.1
 
 dev_dependencies:
   flutter_test:
