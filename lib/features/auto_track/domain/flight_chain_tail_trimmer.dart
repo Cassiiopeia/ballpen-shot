@@ -13,10 +13,21 @@ abstract final class FlightChainTailTrimmer {
   static const double deviationFloorPixels = 16;
   // 예상 이동 대비 허용 이탈 비율 (튜닝 영상 정상 연쇄 최대 0.59)
   static const double maximumDeviationShare = 1.0;
+  // 점을 놓친 공백(프레임)이 이보다 길면 2차 외삽의 허용 비율을 좁힘
+  static const int maximumShortGapFrames = velocityPointSpan;
+  // 공백 뒤 2차 외삽 허용 비율: 먼 외삽은 예상 이동이 커져 배경 점까지 받음 (#395)
+  static const double maximumGapDeviationShare = 0.25;
 
   /// 연쇄(프레임순) > 처음으로 갈 수 없는 점 앞까지 (판정할 최근 속도가 없는 앞 점은 항상 유지)
   static List<FlightChainPoint> trim(List<FlightChainPoint> chain) =>
       chain.sublist(0, countReachablePrefix(chain));
+
+  /// 버린 꼬리의 첫 점이 긴 공백 뒤였는지 (공을 놓친 뒤라 하강을 못 본 비행)
+  static bool isCutAfterGap(List<FlightChainPoint> chain) {
+    final int cut = countReachablePrefix(chain);
+    return cut < chain.length &&
+        chain[cut].frame - chain[cut - 1].frame > maximumShortGapFrames;
+  }
 
   /// 직전 움직임으로 도달 가능한 앞쪽 점 수
   static int countReachablePrefix(List<FlightChainPoint> chain) {
@@ -73,6 +84,9 @@ abstract final class FlightChainTailTrimmer {
         predicted.x - previous.x,
         predicted.y - previous.y,
       ),
+      deviationShare: current.frame - previous.frame > maximumShortGapFrames
+          ? maximumGapDeviationShare
+          : maximumDeviationShare,
     );
   }
 
@@ -81,9 +95,10 @@ abstract final class FlightChainTailTrimmer {
     required double predictedX,
     required double predictedY,
     required double expectedStep,
+    double deviationShare = maximumDeviationShare,
   }) =>
       _lengthOf(current.x - predictedX, current.y - predictedY) <=
-      math.max(deviationFloorPixels, maximumDeviationShare * expectedStep);
+      math.max(deviationFloorPixels, deviationShare * expectedStep);
 
   static double _lengthOf(double x, double y) => math.sqrt(x * x + y * y);
 }

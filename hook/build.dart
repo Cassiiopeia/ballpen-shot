@@ -2,7 +2,8 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:native_toolchain_c/native_toolchain_c.dart';
 
-/// 화면 정렬 C 코드 빌드 (#509): 앱 빌드·flutter test 가 대상 플랫폼마다 실행
+/// C 코드 빌드: 화면 정렬 (#509), ONNX Runtime 직접 호출 (#675)
+/// : 앱 빌드·flutter test 가 대상 플랫폼마다 실행
 Future<void> main(List<String> arguments) async {
   await build(arguments, (BuildInput input, BuildOutputBuilder output) async {
     if (!input.config.buildCodeAssets) return;
@@ -14,6 +15,15 @@ Future<void> main(List<String> arguments) async {
       // 곱셈·덧셈 합치기와 빠른 수학 끔: Dart 와 마지막 비트까지 같게
       flags: <String>['-O3', '-ffp-contract=off', '-fno-fast-math'],
       libraries: <String>[if (input.config.code.targetOS == OS.android) 'm'],
+    ).run(input: input, output: output);
+    // ONNX Runtime 직접 호출은 안드로이드만 (#675): 다른 플랫폼은 플러그인 경로
+    if (input.config.code.targetOS != OS.android) return;
+    await CBuilder.library(
+      name: 'ort_bridge',
+      assetName: 'features/auto_track/data/ort_bridge_native.dart',
+      sources: <String>['native/ort_bridge.c'],
+      flags: <String>['-O2'],
+      libraries: <String>['dl'],
     ).run(input: input, output: output);
   });
 }
