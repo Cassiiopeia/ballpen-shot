@@ -17,7 +17,7 @@ class SettingsAdSection extends ConsumerStatefulWidget {
 
   static const String sectionTitle = '광고';
   static const String rowTitle =
-      '광고 보고 저장 ${AdPolicy.rewardedSaveCredits}번 광고 없이';
+      '광고 보고 ${AdPolicy.rewardedSaveCredits}번 광고 없이';
   static const String unavailableValue = '지금은 광고가 없어요';
   static const String privacyRowTitle = '광고 개인정보 설정';
 
