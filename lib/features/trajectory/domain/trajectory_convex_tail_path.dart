@@ -22,6 +22,8 @@ class TrajectoryConvexTailPath {
   // 착지가 앞일 때 / 뒤일 때 내려오는 쪽 조절점이 정점에서 나가는 비율 (가로 거리 대비)
   static const double _forwardControlShare = 0.7;
   static const double _backwardControlShare = 1;
+  // 반대쪽으로 돌아설 때 정점이 접선 교점에서 착지 쪽으로 나가는 비율
+  static const double _turningApexShare = 0.25;
   // 낙하 속도가 낙차의 이 비율(/초) 이하면 정점 부근으로 봄
   static const double _flatFallShare = 0.15;
   // 이미 내려오는 중: 조절점이 접선을 따라 내려가는 낙차 비율 상한
@@ -41,13 +43,26 @@ class TrajectoryConvexTailPath {
     required double horizontalReach,
     required Offset landing,
   }) {
-    final double direction = _toDirection(horizontalReach, start, landing);
+    final double controlX = start.dx + horizontalReach / 2;
+    final double lean = _toDirection(horizontalReach, start, landing);
+    // 착지가 관측 진행의 반대쪽 멀리: 낙하 방향은 착지 쪽 (접선은 그대로, 정점에서 돌아섬)
+    final bool isTurningBack =
+        lean * (landing.dx - start.dx) < 0 &&
+        (landing.dx - start.dx).abs() > 2 * horizontalReach.abs();
+    final double direction = isTurningBack ? -lean : lean;
     // 상승 구간은 착지와 무관: 관측 끝 속도 그대로의 포물선 (정점 가로 위치 고정)
-    final double apexX = start.dx + horizontalReach;
+    final double apexX = isTurningBack
+        ? controlX +
+              direction *
+                  math.max(
+                    horizontalReach.abs() / 2,
+                    _turningApexShare * (landing.dx - controlX).abs(),
+                  )
+        : start.dx + horizontalReach;
     return TrajectoryConvexTailPath._(
       start: start,
       apex: Offset(apexX, apexY),
-      ascentControlX: start.dx + horizontalReach / 2,
+      ascentControlX: controlX,
       descentControlX:
           apexX + direction * _toControlReach(direction, apexX, landing.dx),
       descentControlY: apexY,
