@@ -31,12 +31,24 @@ MODEL_THREAD_COUNT = 2
 WORKING_TREE_KEY = "worktree"
 
 
+def locate_video(file_name: str) -> Path | None:
+    paths = (FIXTURES / directory / file_name for directory in VIDEO_DIRECTORIES)
+    return next((path for path in paths if path.is_file()), None)
+
+
 def find_video(file_name: str) -> Path:
-    for directory in VIDEO_DIRECTORIES:
-        path = FIXTURES / directory / file_name
-        if path.is_file():
-            return path
-    raise SystemExit(f"video not found under fixtures: {file_name}")
+    path = locate_video(file_name)
+    if path is None:
+        raise SystemExit(f"video not found under fixtures: {file_name}")
+    return path
+
+
+def check_videos_present(clips: list[dict[str, str]]) -> None:
+    """분석 전 확인: 없는 영상 전부를 개수·이름으로 알리고 중단"""
+    missing = sorted({clip["file"] for clip in clips if locate_video(clip["file"]) is None})
+    if missing:
+        names = "\n".join(f"  {name}" for name in missing)
+        raise SystemExit(f"videos not found under fixtures: {len(missing)}\n{names}")
 
 
 def read_clips() -> list[dict[str, str]]:
@@ -116,9 +128,11 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4)
     arguments = parser.parse_args()
     arguments.output_directory.mkdir(parents=True, exist_ok=True)
+    clips = read_clips()
+    check_videos_present(clips)
     executable = build_executable()
     with ThreadPoolExecutor(arguments.workers) as pool:
-        results = list(pool.map(lambda clip: analyze_clip(executable, arguments.output_directory, clip), read_clips()))
+        results = list(pool.map(lambda clip: analyze_clip(executable, arguments.output_directory, clip), clips))
     print(summarize(results, arguments.baseline))
 
 

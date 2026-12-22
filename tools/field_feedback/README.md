@@ -62,6 +62,7 @@ python3 tools/field_feedback/detection_check.py /tmp/detect_change --baseline /t
 ```
 
 - 작업 트리 `lib` 를 AOT 하네스로 빌드해 `detection_clips.csv` 의 클립을 빠름 방식으로 분석
+- 목록의 영상이 하나라도 없으면 분석 전에 없는 개수와 파일 이름을 모두 출력하고 중단
 - 묶음: `known_shot` 정답 타구 50, `no_shot` 타구 없는 클립 21, `pre_swing` 타구 클립의 임팩트 1초 전까지 57
 - 목록에는 파일 이름·묶음·임팩트 프레임만. 영상은 레포 밖 fixtures (`BALLPEN_FIXTURES`), 결과 폴더도 레포 밖
 - `--baseline` 은 타구 시각·종류·점이 하나라도 다른 클립을 출력
