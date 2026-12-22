@@ -115,13 +115,13 @@ class AdCoordinator extends Notifier<AdLedger> {
   Future<void> showSaveAd() =>
       _showRewarded(AdPlacement.saveRewardedInterstitial);
 
+  /// 저장 성공 기록만 (동의·추적 창이 완료 화면을 덮지 않게 광고 받기는 시트를 닫은 뒤 warmUp)
   Future<void> noteSaveCompleted() async {
     await _restored;
     await _update(
       state.copyWith(completedSaveCount: state.completedSaveCount + 1),
     );
     _isReturnAdPending = true;
-    await warmUp();
   }
 
   /// 완성 화면·편집 화면을 떠나 보관함으로 돌아온 뒤 한 번

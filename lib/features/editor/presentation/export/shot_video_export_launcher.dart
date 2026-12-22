@@ -67,6 +67,8 @@ Future<void> showShotVideoExportSheet(
     );
   } finally {
     completionWatch.close();
+    // 편집 화면·보관함으로 돌아온 뒤 동의·추적 허용·광고 받기 시작
+    unawaited(adCoordinator.warmUp());
     mirrorChoice?.dispose();
   }
 }
