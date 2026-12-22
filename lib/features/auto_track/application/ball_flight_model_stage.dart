@@ -20,6 +20,7 @@ import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 typedef BallFlightTrack = ({
   List<TimedScreenPoint> screenPoints,
   FlightChainSummary summary,
+  bool isTailDroppedAfterGap,
 });
 
 // 연쇄 1회 추적 산출: 좌표 변환을 가진 프레임 공급, 정리한 연쇄, 요약
@@ -27,6 +28,7 @@ typedef _TrackedChain = ({
   BallFlightFrameSource source,
   List<FlightChainPoint> chain,
   FlightChainSummary summary,
+  bool isTailDroppedAfterGap,
 });
 
 /// 비행 모델 추적 (원본: m5_flight_e2e.extract_event + track_event, 가중치 fv3, 동결 설정 m12 τ0.15·놓침 8, 타일 160)
@@ -41,6 +43,7 @@ abstract final class BallFlightModelStage {
   static const BallFlightTrack noFlight = (
     screenPoints: <TimedScreenPoint>[],
     summary: FlightChainSummary.empty,
+    isTailDroppedAfterGap: false,
   );
 
   /// referenceRest: 이탈 -2 프레임 화면 좌표 정지 공 > 화면 점 + 연쇄 요약
@@ -90,6 +93,7 @@ abstract final class BallFlightModelStage {
       :BallFlightFrameSource source,
       :List<FlightChainPoint> chain,
       :FlightChainSummary summary,
+      :bool isTailDroppedAfterGap,
     ) = tracked;
     final bool isWeakHighRise = summary.isWeakHighRise(
       reader.sourceSize.height,
@@ -113,6 +117,7 @@ abstract final class BallFlightModelStage {
           source.toScreenPoint(point.frame, point.x, point.y),
       ],
       summary: summary,
+      isTailDroppedAfterGap: isTailDroppedAfterGap,
     );
   }
 
@@ -203,6 +208,7 @@ abstract final class BallFlightModelStage {
       source: source,
       chain: chain,
       summary: _summarize(source, chain, departureFrame),
+      isTailDroppedAfterGap: FlightChainTailTrimmer.isCutAfterGap(trackedChain),
     );
   }
 

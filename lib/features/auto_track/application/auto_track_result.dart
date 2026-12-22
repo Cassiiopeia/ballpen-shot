@@ -29,6 +29,7 @@ class AutoTrackCandidate {
     this.virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
     this.extrapolatedTail,
+    this.isFlightTailDroppedAfterGap = false,
   });
 
   final Duration impactTime;
@@ -62,6 +63,8 @@ class AutoTrackCandidate {
   final Duration? visibleUntil;
   // 물리 외삽 꼬리 (#249): 이 시각 뒤 points는 원근 비행 맞춤으로 이은 점 (null = 외삽 없음)
   final TrajectoryExtrapolatedTail? extrapolatedTail;
+  // 긴 공백 뒤의 비행 점을 버린 타구 (착지 외삽 조건 강화, #395)
+  final bool isFlightTailDroppedAfterGap;
 
   /// 카메라 움직임만 붙인 후보 (나머지 값은 그대로)
   AutoTrackCandidate withCameraMotion(CameraMotionTrack? motion) =>
@@ -114,6 +117,7 @@ class AutoTrackCandidate {
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
     extrapolatedTail: extrapolatedTail,
+    isFlightTailDroppedAfterGap: isFlightTailDroppedAfterGap,
   );
 }
 
