@@ -174,6 +174,7 @@ class AutoTrackService {
       run,
       diagnostics,
     );
+    run.useVideoDuration(videoInfo.durationSeconds);
     final AnalysisSettings settings = AnalysisSettings.fromVideo(
       framesPerSecond: videoInfo.framesPerSecond,
       durationSeconds: videoInfo.durationSeconds,
