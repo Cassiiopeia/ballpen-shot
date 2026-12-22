@@ -2,6 +2,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart'
+    show ImagePickerPlatform;
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
@@ -9,6 +14,9 @@ import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
+
+/// 고른 영상 1개: 파일 이름, 기기 경로(웹·못 가져온 영상은 없음), 웹 재생 주소
+typedef _PickedVideo = ({String name, String? path, Uri? webUri});
 
 /// 스윙 영상 열기: 파일 선택(또는 저장된 영상 경로) > 한 개면 컨트롤러 생성 > initialize, 여러 개면 경로만 반환
 class SwingVideoPicker {
@@ -36,22 +44,14 @@ class SwingVideoPicker {
   }) async {
     VideoPlayerController? controller;
     try {
-      // pickFiles는 여러 개 선택, pickFile은 한 개 선택
-      final List<PlatformFile> files = kIsWeb
-          ? <PlatformFile>[?await FilePicker.pickFile(type: FileType.video)]
-          : await FilePicker.pickFiles(
-              type: FileType.video,
-              onFileLoading: (FilePickerStatus status) {
-                if (status == FilePickerStatus.picking) onCopyStarted?.call();
-              },
-            );
+      final List<_PickedVideo> files = await _pickFiles(onCopyStarted);
       if (files.isEmpty) {
         AppLogger.info(_logTag, 'pick cancelled');
         return const SwingVideoPickResult.cancelled();
       }
       // 못 가져온 영상은 경로 없는 자리표시로 옴 (file_picker_darwin 포크, third_party)
-      final List<PlatformFile> loadedFiles = <PlatformFile>[
-        for (final PlatformFile pickedFile in files)
+      final List<_PickedVideo> loadedFiles = <_PickedVideo>[
+        for (final _PickedVideo pickedFile in files)
           if (kIsWeb || pickedFile.path != null) pickedFile,
       ];
       final int skippedCount = files.length - loadedFiles.length;
@@ -62,31 +62,70 @@ class SwingVideoPicker {
       );
       if (files.length > 1) {
         return SwingVideoPickResult.multiple(<String>[
-          for (final PlatformFile pickedFile in loadedFiles) pickedFile.path!,
+          for (final _PickedVideo pickedFile in loadedFiles) pickedFile.path!,
         ], skippedCount: skippedCount);
       }
-      final PlatformFile file = loadedFiles.single;
+      final _PickedVideo file = loadedFiles.single;
       // 웹은 파일 경로가 없어 blob 주소로 재생
       final String? playPath = kIsWeb
           ? null
           : await _toSdrCopyIfHdr(file.path!);
       controller = kIsWeb
-          ? VideoPlayerController.networkUrl(file.uri)
+          ? VideoPlayerController.networkUrl(file.webUri!)
           : VideoPlayerController.file(File(playPath!));
       await controller.initialize();
       AppLogger.info(
         _logTag,
         'opened : ${_describeControllerSize(controller)}',
       );
-      return SwingVideoPickResult.opened(
-        controller,
-        sourceVideoPath: playPath,
-      );
+      return SwingVideoPickResult.opened(controller, sourceVideoPath: playPath);
     } catch (error) {
       AppLogger.error(_logTag, 'pick open failed', error: error);
       await controller?.dispose();
       return const SwingVideoPickResult.failed();
     }
+  }
+
+  /// 영상 고르기 창: Android 는 시스템 사진 선택기(영상만), 그 외는 파일 선택 (웹은 한 개만)
+  Future<List<_PickedVideo>> _pickFiles(VoidCallback? onCopyStarted) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return _pickFromAndroidPhotoPicker(onCopyStarted);
+    }
+    // pickFiles는 여러 개 선택, pickFile은 한 개 선택
+    final List<PlatformFile> files = kIsWeb
+        ? <PlatformFile>[?await FilePicker.pickFile(type: FileType.video)]
+        : await FilePicker.pickFiles(
+            type: FileType.video,
+            onFileLoading: (FilePickerStatus status) {
+              if (status == FilePickerStatus.picking) onCopyStarted?.call();
+            },
+          );
+    return <_PickedVideo>[
+      for (final PlatformFile file in files)
+        (name: file.name, path: kIsWeb ? null : file.path, webUri: file.uri),
+    ];
+  }
+
+  /// file_picker 의 문서 선택기는 삼성에서 파일 관리자 화면이라 사진 선택기를 씀
+  Future<List<_PickedVideo>> _pickFromAndroidPhotoPicker(
+    VoidCallback? onCopyStarted,
+  ) async {
+    final ImagePickerPlatform platform = ImagePickerPlatform.instance;
+    if (platform is ImagePickerAndroid) platform.useAndroidPhotoPicker = true;
+    // 복사 시작 알림이 없어, 선택기가 닫혀 앱이 돌아온 때를 시작으로 봄
+    final AppLifecycleListener pickerClosedListener = AppLifecycleListener(
+      onResume: () => onCopyStarted?.call(),
+    );
+    final List<XFile> videos;
+    try {
+      videos = await ImagePicker().pickMultiVideo();
+    } finally {
+      pickerClosedListener.dispose();
+    }
+    return <_PickedVideo>[
+      for (final XFile video in videos)
+        (name: video.name, path: video.path, webUri: null),
+    ];
   }
 
   /// 다른 앱에서 받은 영상: 여러 개면 경로만, 한 개면 고른 영상과 같게 열기 (샷 저장 원본 경로 포함)
@@ -99,10 +138,7 @@ class SwingVideoPicker {
     final VideoPlayerController? controller = openResult.controller;
     return controller == null
         ? openResult
-        : SwingVideoPickResult.opened(
-            controller,
-            sourceVideoPath: playPath,
-          );
+        : SwingVideoPickResult.opened(controller, sourceVideoPath: playPath);
   }
 
   /// HDR 영상이면 임시 폴더에 SDR 사본을 만들어 그 경로, 아니거나 변환 실패면 받은 경로 그대로
