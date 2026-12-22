@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point_reshape.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -943,6 +944,20 @@ void main() {
         speedBetween(landingSeconds - 0.3, landingSeconds - 0.01),
         lessThan(speedBetween(middle - 0.15, middle + 0.15) * 1.6),
       );
+    },
+    '중간 점 끌기(#645): 끈 점은 손가락 자리, 발사·착지 점 고정, 이웃 점이 따라가 바늘 꺾임 없음': () {
+      final List<TrajectoryPoint> points = predictedFlight().points;
+      final Offset target = points[2].position - const Offset(0, 0.1);
+      final List<TrajectoryPoint> moved = TrajectoryPointReshape.move(
+        points,
+        2,
+        target,
+      );
+      expect(moved[2].position, target);
+      expect(moved.first.position, points.first.position);
+      expect(moved.last.position, points.last.position);
+      expect(moved[1].position.dy, lessThan(points[1].position.dy));
+      expect(moved[3].position.dy, lessThan(points[3].position.dy));
     },
     '2D 대체 꼬리: 정점 뒤 화면 속도가 늘지 않고 하강이 상승보다 김 (#625)': () {
       final List<TrajectoryPoint> rising = projectileFlight().points
