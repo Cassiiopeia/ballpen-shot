@@ -1162,5 +1162,22 @@ void main() {
         expect(directionChangeCount, lessThanOrEqualTo(1), reason: '$spec');
       }
     },
+    '자동 타구의 점 2개(시작·직접 찍은 착지)는 착지를 옮겨도 점이 늘지 않음 (#653)': () {
+      final BallFlight moved = TrajectoryLandingBend.moveLanding(
+        BallFlight(
+          impactTime: Duration.zero,
+          points: const <TrajectoryPoint>[
+            TrajectoryPoint(time: Duration.zero, position: Offset(0.5, 0.8)),
+            TrajectoryPoint(
+              time: Duration(seconds: 1),
+              position: Offset(0.55, 0.3),
+            ),
+          ],
+        ),
+        const Offset(0.7, 0.4),
+      );
+      expect(moved.points.length, 2);
+      expect(moved.points.last.position, const Offset(0.7, 0.4));
+    },
   });
 }
