@@ -97,6 +97,19 @@ class GoogleAdGateway implements AdGateway {
     return AdShowResult(isShown: isShown, isRewarded: isRewarded);
   }
 
+  @override
+  Future<bool> isPrivacyOptionsRequired() async =>
+      await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() ==
+      PrivacyOptionsRequirementStatus.required;
+
+  @override
+  Future<void> showPrivacyOptions() =>
+      ConsentForm.showPrivacyOptionsForm((FormError? error) {
+        if (error != null) {
+          AppLogger.warning(_logTag, 'privacy options : ${error.errorCode}');
+        }
+      });
+
   FullScreenContentCallback<T> _callback<T extends Ad>(
     void Function(bool isShown) finish,
   ) => FullScreenContentCallback<T>(

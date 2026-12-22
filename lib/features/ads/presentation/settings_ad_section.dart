@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
+import 'package:ballpen_shot/features/ads/application/ad_gateway.dart';
 import 'package:ballpen_shot/features/ads/domain/ad_policy.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
@@ -18,6 +19,7 @@ class SettingsAdSection extends ConsumerStatefulWidget {
   static const String rowTitle =
       '광고 보고 저장 ${AdPolicy.rewardedSaveCredits}번 광고 없이';
   static const String unavailableValue = '지금은 광고가 없어요';
+  static const String privacyRowTitle = '광고 개인정보 설정';
 
   @override
   ConsumerState<SettingsAdSection> createState() => _SettingsAdSectionState();
@@ -26,6 +28,20 @@ class SettingsAdSection extends ConsumerStatefulWidget {
 class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
   bool _isBusy = false;
   bool _isUnavailable = false;
+  bool _isPrivacyOptionsRequired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_checkPrivacyOptions());
+  }
+
+  Future<void> _checkPrivacyOptions() async {
+    final AdGateway gateway = ref.read(adGatewayProvider);
+    if (!gateway.isSupported) return;
+    final bool isRequired = await gateway.isPrivacyOptionsRequired();
+    if (mounted) setState(() => _isPrivacyOptionsRequired = isRequired);
+  }
 
   Future<void> _watch() async {
     if (_isBusy) return;
@@ -67,6 +83,13 @@ class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
                   : (credits > 0 ? '남은 $credits번' : null),
               onPressed: () => unawaited(_watch()),
             ),
+            if (_isPrivacyOptionsRequired)
+              BsListRow(
+                icon: Icons.privacy_tip_outlined,
+                title: SettingsAdSection.privacyRowTitle,
+                onPressed: () =>
+                    unawaited(ref.read(adGatewayProvider).showPrivacyOptions()),
+              ),
           ],
         ),
       ],

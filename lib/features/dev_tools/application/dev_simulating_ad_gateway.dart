@@ -26,4 +26,10 @@ class DevSimulatingAdGateway implements AdGateway {
   @override
   Future<AdShowResult> show(AdPlacement placement) async =>
       _isUnavailable ? const AdShowResult() : inner.show(placement);
+
+  @override
+  Future<bool> isPrivacyOptionsRequired() => inner.isPrivacyOptionsRequired();
+
+  @override
+  Future<void> showPrivacyOptions() => inner.showPrivacyOptions();
 }

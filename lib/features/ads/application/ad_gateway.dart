@@ -20,6 +20,12 @@ abstract interface class AdGateway {
 
   /// 받아 둔 광고를 띄우고 닫힐 때까지 기다림
   Future<AdShowResult> show(AdPlacement placement);
+
+  /// 동의를 다시 고르는 입구가 필요한 지역인지 (EEA·영국, 필수 표시)
+  Future<bool> isPrivacyOptionsRequired();
+
+  /// 동의 다시 고르기 화면
+  Future<void> showPrivacyOptions();
 }
 
 /// 광고 없는 플랫폼(웹·데스크톱·시험)
@@ -38,4 +44,10 @@ class NoAdGateway implements AdGateway {
   @override
   Future<AdShowResult> show(AdPlacement placement) async =>
       const AdShowResult();
+
+  @override
+  Future<bool> isPrivacyOptionsRequired() async => false;
+
+  @override
+  Future<void> showPrivacyOptions() async {}
 }
