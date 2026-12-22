@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/application/auto_track_flight_mappe
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_impact_pick_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
@@ -128,6 +129,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref
         .read(editorProvider.notifier)
         .addFlights(flights, shouldSelectAdded: false);
+    _selectLoneStartFlight();
     widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
   }
@@ -141,7 +143,16 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
             ref.read(autoTrackProvider).confirmedShots,
           ),
         );
+    _selectLoneStartFlight();
     _autoTrackNotifier.markApplied();
+  }
+
+  /// 시작점만 찾은 타구 하나뿐이면 선택: 선이 없어도 점 손잡이·착지점 안내가 보이고 길게 눌러 추가 가능 (#654)
+  void _selectLoneStartFlight() {
+    final EditorState state = ref.read(editorProvider);
+    if (state.selectedFlight != null || state.flights.length != 1) return;
+    if (state.flights.single.points.length != 1) return;
+    ref.read(editorProvider.notifier).selectFlight(0);
   }
 
   /// 초안 맞춤: 새 초안 올리기, 확인된 타구 없이 끝남 > 버림, 취소·실패·순간 고르기 > 일반 타구로 남김
