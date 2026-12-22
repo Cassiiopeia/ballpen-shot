@@ -24,7 +24,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
   const TrajectoryDefaultStylePage({super.key});
 
   static const String title = '새 영상의 선';
-  static const String presetTitle = '프리셋';
+  static const String presetTitle = '선 모양';
   static const String colorTitle = '색';
   static const String thicknessTitle = '두께';
   static const String fadeTitle = '자동 페이드';

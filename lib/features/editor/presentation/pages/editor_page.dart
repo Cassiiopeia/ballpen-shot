@@ -33,7 +33,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.da
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 완료 시 샷 저장, 컨트롤러·시계 소유와 정리
+/// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 닫을 때 샷 저장, 컨트롤러·시계 소유와 정리
 /// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
 class EditorPage extends ConsumerStatefulWidget {
   const EditorPage({super.key, required this.controller});
@@ -47,13 +47,11 @@ class EditorPage extends ConsumerStatefulWidget {
 
 class _EditorPageState extends ConsumerState<EditorPage>
     with SingleTickerProviderStateMixin {
-  static const String _closeConfirmTitle = '편집을 닫을까요?';
+  static const String _closeConfirmTitle = '편집을 저장할까요?';
   // 첫 장면을 그리기 위한 탐색 위치 (약 1프레임)
   static const int _firstFrameSeekMicroseconds = 33000;
-  static const String _closeConfirmMessage = '저장하지 않은 변경은 사라져요';
-  static const String _closeConfirmNewVideoMessage = '저장하지 않은 편집과 분석 결과가 사라져요';
+  static const String _saveAndCloseLabel = '저장하고 닫기';
   static const String _discardAndCloseLabel = '저장 안 하고 닫기';
-  static const String _keepEditingLabel = '계속 편집';
   static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
   static const String _retrySaveLabel = BsLabels.retry;
 
@@ -138,8 +136,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
     super.dispose();
   }
 
-  /// 완료: 샷 저장(새 샷 또는 갱신) > 보관함으로 복귀(분석 대기열 분석 중이면 칸 강조 알림), 실패 시 다시 시도 확인
-  Future<void> _onDonePressed() async {
+  /// 저장하고 닫기: 샷 저장(새 샷 또는 갱신) > 보관함으로 복귀(분석 대기열 분석 중이면 칸 강조 알림), 실패 시 다시 시도 확인
+  Future<void> _saveAndClose() async {
     if (_isSavingShot) return;
     setState(() => _isSavingShot = true);
     final String? savedShotId = await _saveShot();
@@ -156,7 +154,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
       confirmLabel: _retrySaveLabel,
       cancelLabel: BsLabels.cancel,
     );
-    if (shouldRetry && mounted) await _onDonePressed();
+    if (shouldRetry && mounted) await _saveAndClose();
   }
 
   /// 보관함 알림: 화면 밖 분석이 대기·진행 중이면 그 안내 (편집 화면 안 분석은 닫으면 멈춰 제외), 아니면 저장 안내 + 영상 저장 동작
@@ -303,20 +301,25 @@ class _EditorPageState extends ConsumerState<EditorPage>
       return;
     }
     if (!mounted) return;
-    if (hasUnstoredChanges) {
-      final bool isCloseConfirmed = await showBsConfirmDialog(
-        context: context,
-        title: _closeConfirmTitle,
-        message: ref.read(editorSessionProvider).shotId == null
-            ? _closeConfirmNewVideoMessage
-            : _closeConfirmMessage,
-        confirmLabel: _discardAndCloseLabel,
-        cancelLabel: _keepEditingLabel,
-        isDestructive: true,
-      );
-      if (!isCloseConfirmed || !mounted) return;
+    if (!hasUnstoredChanges) {
+      Navigator.of(context).pop();
+      return;
     }
-    Navigator.of(context).pop();
+    // 보관함을 못 쓰는 환경(웹)은 버릴지만 확인
+    final bool canSaveShot = ref.read(isShotLibrarySupportedProvider);
+    final bool? isConfirmChosen = await showBsChoiceDialog(
+      context: context,
+      title: _closeConfirmTitle,
+      confirmLabel: canSaveShot ? _saveAndCloseLabel : _discardAndCloseLabel,
+      cancelLabel: canSaveShot ? _discardAndCloseLabel : BsLabels.cancel,
+    );
+    // 바깥 탭 = 계속 편집
+    if (isConfirmChosen == null || !mounted) return;
+    if (canSaveShot && isConfirmChosen) {
+      await _saveAndClose();
+    } else if (canSaveShot || isConfirmChosen) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -362,7 +365,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
           video: VideoPlayer(widget.controller),
           videoAspectRatio: widget.controller.value.aspectRatio,
           onClosePressed: _onClosePressed,
-          onDonePressed: isShotLibrarySupported ? _onDonePressed : null,
+          isShotSaveSupported: isShotLibrarySupported,
           onExportPressed: canExportVideo ? _onExportPressed : null,
           isSavingShot: _isSavingShot,
           testBuildAction: _buildFieldFeedbackButtonOrNull(),

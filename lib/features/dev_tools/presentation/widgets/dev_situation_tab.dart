@@ -43,6 +43,14 @@ class DevSituationTab extends ConsumerWidget {
           ),
         ),
         DevToggleRow(
+          label: '보관함 많음 (있는 샷을 60칸까지 복제)',
+          isOn: simulation.isLargeLibrarySimulated,
+          onChanged: (bool isOn) => update(
+            (DevSimulation current) =>
+                current.copyWith(isLargeLibrarySimulated: isOn),
+          ),
+        ),
+        DevToggleRow(
           label: '샷 저장 실패',
           isOn: simulation.isSaveFailureSimulated,
           onChanged: (bool isOn) => update(
