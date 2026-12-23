@@ -32,6 +32,12 @@ import os
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  // 시스템·사용자가 앱을 끝낼 때(SIGKILL 제외): 이어 가기 카드를 "작업 실패"로 남기지 않음 (#476)
+  override func applicationWillTerminate(_ application: UIApplication) {
+    analysisContinuationChannel?.endContinuationBeforeTermination()
+    super.applicationWillTerminate(application)
+  }
+
   // 암시적 엔진 초기화 시점에 플러그인 등록 (UIScene 방식)
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
