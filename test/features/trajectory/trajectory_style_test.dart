@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,5 +117,29 @@ void main() {
         hasLength(trajectoryPresets.length),
       );
     },
+  });
+
+  test('착지 표시 대상: 착지까지 계산된 꼬리, 직접 찍은 타구, 땅볼만 (#668)', () {
+    const Duration impact = Duration(seconds: 1);
+    TrajectoryExtrapolatedTail tail({required bool isLandingReached}) =>
+        TrajectoryExtrapolatedTail(
+          start: impact,
+          isLandingReached: isLandingReached,
+        );
+    expect(BallFlight().isLandingEnd, isTrue);
+    expect(BallFlight(impactTime: impact).isLandingEnd, isFalse);
+    expect(
+      BallFlight(impactTime: impact, isPathFollowing: true).isLandingEnd,
+      isTrue,
+    );
+    for (final bool isReached in <bool>[true, false]) {
+      expect(
+        BallFlight(
+          impactTime: impact,
+          extrapolatedTail: tail(isLandingReached: isReached),
+        ).isLandingEnd,
+        isReached,
+      );
+    }
   });
 }

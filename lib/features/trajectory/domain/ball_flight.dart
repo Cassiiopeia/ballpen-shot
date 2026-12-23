@@ -149,9 +149,12 @@ class BallFlight {
   bool get _hasHandShapedTail =>
       isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
 
-  /// 끝을 착지로 볼 수 있는지 (착지 자리·착지 효과 대상, 관측·예측 구분 없음)
-  /// 아닌 경우 1가지: 영상 끝·장면 컷·화면 밖 범위에서 착지 전에 자른 외삽 꼬리
-  bool get isLandingEnd => extrapolatedTail?.isLandingReached ?? true;
+  /// 끝을 착지로 볼 수 있는지 (착지 자리·착지 효과·체공 시간 대상)
+  /// 꼬리 있음: 착지까지 계산된 꼬리만. 꼬리 없음: 직접 찍은 타구(임팩트 시각 없음)·땅볼만 (#668)
+  /// 자동 감지 공중 타구의 꼬리 없는 끝은 공을 놓친 자리(공중·화면 밖)라 제외
+  bool get isLandingEnd =>
+      extrapolatedTail?.isLandingReached ??
+      (impactTime == null || isPathFollowing);
 
   /// 자동 예측 꼬리를 걷어 낸 타구 (#326, 사용자가 고치거나 지운 꼬리·꼬리 없음은 그대로)
   /// 꼬리 점과 꼬리 시작 뒤에 걸친 가상 구간을 뺌 (다시 예측하거나 뒤에 점을 이어 찍을 때)
