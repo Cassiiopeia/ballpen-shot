@@ -13,6 +13,7 @@ import androidx.media3.transformer.Transformer
 import ch.waio.pro_video_editor.src.shared.logging.PluginLog as Log
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import mapFormatToMimeType
 import ch.waio.pro_video_editor.src.features.render.helpers.ResilientVideoEncoderFactory
@@ -21,6 +22,7 @@ import ch.waio.pro_video_editor.src.features.render.helpers.VolumeControlAudioMi
 import ch.waio.pro_video_editor.src.features.render.helpers.ConfigurableInAppMp4Muxer
 import ch.waio.pro_video_editor.src.features.render.helpers.VideoTranscoder
 import ch.waio.pro_video_editor.src.features.render.helpers.VideoReverser
+import ch.waio.pro_video_editor.src.features.render.helpers.VideoTimelineDurationCalculator
 import ch.waio.pro_video_editor.src.features.render.helpers.ClipTransitionGeometry
 import ch.waio.pro_video_editor.src.features.render.helpers.ClipTransitionRenderer
 import ch.waio.pro_video_editor.src.features.render.helpers.MediaInfoExtractor
@@ -43,6 +45,11 @@ import ch.waio.pro_video_editor.src.features.render.models.VideoEncoderConfigura
 class RenderVideo(private val context: Context) {
 
     private val effectsProcessor = EffectsProcessor()
+
+    private companion object {
+        // ballpen-shot (#674): 완료 전 진행률 상한
+        const val MAXIMUM_UNFINISHED_PROGRESS = 0.99
+    }
 
     /**
      * Checks if the render configuration includes GPU-intensive effects
@@ -517,8 +524,14 @@ class RenderVideo(private val context: Context) {
 
         // Configure muxer for streaming optimization (moov atom placement)
         // true = moov at start (streamable), false = moov at end (smaller file)
+        // ballpen-shot (#674): Media3 진행률은 입력을 읽은 정도라 인코딩이 남아도 100% > 파일에 쓴 시각으로 계산
+        val writtenVideoTimeUs = AtomicLong(0L)
+        val outputDurationUs = AtomicLong(0L)
         val muxerFactory = ConfigurableInAppMp4Muxer.Factory(
-            attemptStreamableOutput = config.shouldOptimizeForNetworkUse
+            attemptStreamableOutput = config.shouldOptimizeForNetworkUse,
+            onVideoSampleWritten = { timeUs ->
+                writtenVideoTimeUs.accumulateAndGet(timeUs, ::maxOf)
+            }
         )
         transformerBuilder.setMuxerFactory(muxerFactory)
 
@@ -574,6 +587,7 @@ class RenderVideo(private val context: Context) {
         // Create composition (now fast - no manual audio mixing needed, Media3 handles it natively)
         Thread {
             try {
+                outputDurationUs.set(estimateOutputDurationUs(config))
                 val compositionResult = applyComposition(
                     context = context,
                     config = config,
@@ -612,7 +626,14 @@ class RenderVideo(private val context: Context) {
                                 if (shouldStopPolling.get()) return
 
                                 val progressState = transformer.getProgress(progressHolder)
-                                if (progressHolder.progress >= 0) {
+                                val expectedUs = outputDurationUs.get()
+                                if (expectedUs > 0) {
+                                    // 마지막 프레임 뒤 파일 마무리가 남으므로 완료 전에는 99% 까지
+                                    onProgress(
+                                        (writtenVideoTimeUs.get().toDouble() / expectedUs)
+                                            .coerceIn(0.0, MAXIMUM_UNFINISHED_PROGRESS)
+                                    )
+                                } else if (progressHolder.progress >= 0) {
                                     onProgress(progressHolder.progress / 100.0)
                                 }
 
@@ -632,6 +653,23 @@ class RenderVideo(private val context: Context) {
                 }
             }
         }.start()
+    }
+
+    /**
+     * ballpen-shot (#674): 출력 영상 길이 (구간 자르기·배속·멈춘 화면 구간 반영)
+     * 구성 레이어 방식이거나 길이를 못 읽으면 0 (Media3 진행률 사용)
+     */
+    private fun estimateOutputDurationUs(config: RenderConfig): Long {
+        if (config.composition != null) return 0L
+        return config.videoClips.sumOf { clip ->
+            val endUs = clip.endUs ?: MediaInfoExtractor.getVideoDuration(clip.inputPath)
+            if (endUs <= 0) return 0L
+            VideoTimelineDurationCalculator.renderedClipDurationUs(
+                sourceDurationUs = endUs - (clip.startUs ?: 0L),
+                clipPlaybackSpeed = clip.playbackSpeed,
+                globalPlaybackSpeed = config.playbackSpeed
+            )
+        }
     }
 
     /**

@@ -153,7 +153,7 @@ class _FieldFeedbackSheetState extends ConsumerState<FieldFeedbackSheet> {
             Expanded(child: BsLinearProgress(progress: draft.sentFraction)),
             const SizedBox(width: BsSpacing.md),
             Text(
-              PercentLabelFormatter.format(draft.sentFraction),
+              PercentLabelFormatter.formatProgress(draft.sentFraction),
               style: BsTypography.caption.copyWith(
                 color: BsColors.textSecondary,
               ),

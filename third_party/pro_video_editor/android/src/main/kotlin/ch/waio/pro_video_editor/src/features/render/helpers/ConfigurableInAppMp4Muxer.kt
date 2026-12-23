@@ -29,7 +29,8 @@ import java.util.Locale
 @UnstableApi
 class ConfigurableInAppMp4Muxer private constructor(
     private val muxer: Mp4Muxer,
-    private val videoDurationUs: Long
+    private val videoDurationUs: Long,
+    private val onVideoSampleWritten: (Long) -> Unit
 ) : Muxer {
 
     private val metadataEntries: MutableSet<Metadata.Entry> = LinkedHashSet()
@@ -43,7 +44,9 @@ class ConfigurableInAppMp4Muxer private constructor(
     /** Factory for ConfigurableInAppMp4Muxer */
     class Factory(
         private val attemptStreamableOutput: Boolean = true,
-        private val videoDurationUs: Long = C.TIME_UNSET
+        private val videoDurationUs: Long = C.TIME_UNSET,
+        // ballpen-shot (#674): 파일에 쓴 영상 프레임의 시각 (진행률 계산용)
+        private val onVideoSampleWritten: (Long) -> Unit = {}
     ) : Muxer.Factory {
 
         override fun create(path: String): ConfigurableInAppMp4Muxer {
@@ -59,7 +62,7 @@ class ConfigurableInAppMp4Muxer private constructor(
 
             val muxer = builder.build()
 
-            return ConfigurableInAppMp4Muxer(muxer, videoDurationUs)
+            return ConfigurableInAppMp4Muxer(muxer, videoDurationUs, onVideoSampleWritten)
         }
 
         override fun getSupportedSampleMimeTypes(trackType: Int): ImmutableList<String> {
@@ -105,6 +108,7 @@ class ConfigurableInAppMp4Muxer private constructor(
             return
         }
         muxer.writeSampleData(trackId, byteBuffer, bufferInfo)
+        if (trackId == videoTrackId) onVideoSampleWritten(bufferInfo.presentationTimeUs)
     }
 
     override fun addMetadataEntry(metadataEntry: Metadata.Entry) {

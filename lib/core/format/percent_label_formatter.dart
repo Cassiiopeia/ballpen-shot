@@ -5,4 +5,11 @@ abstract final class PercentLabelFormatter {
 
   static String format(double fraction) =>
       '${(fraction * percentScale).round()}%';
+
+  /// 진행률 문구: 내림 (끝나기 전에는 100% 가 안 됨)
+  static String formatProgress(double fraction) =>
+      '${(fraction * percentScale + _roundingSlack).floor()}%';
+
+  // 0.29 * 100 = 28.999... 같은 부동소수점 오차 보정
+  static const double _roundingSlack = 1e-6;
 }

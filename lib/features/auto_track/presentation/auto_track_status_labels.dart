@@ -61,7 +61,7 @@ abstract final class AutoTrackStatusLabels {
       '${AnalysisPauseLabels.title} · ${formatPercent(progress)}';
 
   static String formatPercent(AnalysisProgress progress) =>
-      PercentLabelFormatter.format(progress.fraction);
+      PercentLabelFormatter.formatProgress(progress.fraction);
 
   /// 세부 단계 > 지금 하는 일 한 줄 (펼친 분석 표시)
   static String toActivityLine(AutoTrackStage stage) => switch (stage) {

@@ -302,7 +302,7 @@ class EditorExportSheet extends ConsumerWidget {
         BsProgressSpinner(progress: progress),
         const SizedBox(width: BsSpacing.md),
         Text(
-          PercentLabelFormatter.format(progress),
+          PercentLabelFormatter.formatProgress(progress),
           style: BsTypography.body.copyWith(color: BsColors.textSecondary),
         ),
       ],
