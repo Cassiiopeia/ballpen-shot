@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
 import 'align_kernels.dart';
 import 'gray_frame.dart';
 import 'plane_transform.dart';
@@ -25,7 +26,11 @@ abstract final class FrameWarper {
     final Uint8List from = source.pixels;
     final Uint8List outside = Uint8List(width * height);
     final List<double> m = transform.matrix;
-    final int outsideCount = AlignKernels.isUsable
+    // 출력 버퍼는 위에서 같은 크기로 만듦: 원본 크기와 행렬 길이만 확인
+    final int outsideCount =
+        AlignKernels.isUsable &&
+            m.length >= 9 &&
+            AlignKernelBounds.holds(from, source.width, source.height)
         ? AlignKernels.warp(
             from,
             source.width,
@@ -102,6 +107,41 @@ abstract final class FrameWarper {
   static GrayFrame shrink(GrayFrame source, int factor) {
     final int width = source.width ~/ factor, height = source.height ~/ factor;
     final Uint8List pixels = Uint8List(width * height);
+    if (AlignKernels.isUsable &&
+        AlignKernelBounds.canShrink(
+          source: source.pixels,
+          sourceWidth: source.width,
+          width: width,
+          height: height,
+          factor: factor,
+        )) {
+      AlignKernels.shrink(
+        source.pixels,
+        source.width,
+        width,
+        height,
+        factor,
+        pixels,
+      );
+    } else {
+      _shrinkInDart(source, width, height, factor, pixels);
+    }
+    return GrayFrame(
+      width: width,
+      height: height,
+      pixels: pixels,
+      timeSeconds: source.timeSeconds,
+    );
+  }
+
+  /// C 코드가 없을 때의 축소
+  static void _shrinkInDart(
+    GrayFrame source,
+    int width,
+    int height,
+    int factor,
+    Uint8List pixels,
+  ) {
     final int area = factor * factor;
     for (int row = 0; row < height; row++) {
       for (int column = 0; column < width; column++) {
@@ -115,11 +155,5 @@ abstract final class FrameWarper {
         pixels[row * width + column] = (sum + area ~/ 2) ~/ area;
       }
     }
-    return GrayFrame(
-      width: width,
-      height: height,
-      pixels: pixels,
-      timeSeconds: source.timeSeconds,
-    );
   }
 }

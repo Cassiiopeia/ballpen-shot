@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
+import 'align_kernels.dart';
 import 'gray_frame.dart';
 
 /// 정수 이동량 > 소수점 보정: 밝기 기울기 최소제곱 반복 (차이가 큰 화소는 움직이는 물체로 보고 제외)
@@ -21,6 +23,29 @@ abstract final class SubpixelShiftRefiner {
   }) {
     final Uint8List from = previous.pixels, to = current.pixels;
     final int width = previous.width, height = previous.height;
+    if (AlignKernels.isUsable &&
+        sampleStride >= 1 &&
+        current.width == width &&
+        current.height == height &&
+        AlignKernelBounds.holds(from, width, height) &&
+        AlignKernelBounds.holds(to, width, height) &&
+        AlignKernelBounds.holds(previousMask, width, height) &&
+        AlignKernelBounds.holds(currentMask, width, height)) {
+      final Float64List shift = Float64List(2);
+      AlignKernels.refine(
+        from,
+        to,
+        previousMask,
+        currentMask,
+        width,
+        height,
+        shiftX,
+        shiftY,
+        sampleStride,
+        shift,
+      );
+      return (x: shift[0], y: shift[1]);
+    }
     double x = shiftX.toDouble(), y = shiftY.toDouble();
     for (int iteration = 0; iteration < iterationCount; iteration++) {
       final int wholeX = x.floor(), wholeY = y.floor();
