@@ -88,6 +88,66 @@ external double _costExcluded(
   int stride,
 );
 
+@Native<
+  Void Function(Pointer<Uint8>, Int32, Int32, Int32, Int32, Pointer<Uint8>)
+>(symbol: 'bs_shrink', isLeaf: true)
+external void _shrink(
+  Pointer<Uint8> from,
+  int sourceWidth,
+  int width,
+  int height,
+  int factor,
+  Pointer<Uint8> pixels,
+);
+
+@Native<
+  Int32 Function(
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Int32,
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+  )
+>(symbol: 'bs_halve', isLeaf: true)
+external int _halve(
+  Pointer<Uint8> finerPixels,
+  Pointer<Uint8> finerMask,
+  int finerWidth,
+  int width,
+  int height,
+  Pointer<Uint8> pixels,
+  Pointer<Uint8> mask,
+);
+
+@Native<
+  Void Function(
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Pointer<Double>,
+  )
+>(symbol: 'bs_refine', isLeaf: true)
+external void _refine(
+  Pointer<Uint8> from,
+  Pointer<Uint8> to,
+  Pointer<Uint8> fromMask,
+  Pointer<Uint8> toMask,
+  int width,
+  int height,
+  int shiftX,
+  int shiftY,
+  int stride,
+  Pointer<Double> shift,
+);
+
 /// native/align_kernels.c 호출 (버퍼는 복사 없이 넘김), 라이브러리가 없으면 Dart 계산
 abstract final class AlignKernels {
   /// false 면 Dart 계산 (시험에서 두 결과 비교)
@@ -184,5 +244,57 @@ abstract final class AlignKernels {
     shiftX,
     shiftY,
     stride,
+  );
+
+  static void shrink(
+    Uint8List from,
+    int sourceWidth,
+    int width,
+    int height,
+    int factor,
+    Uint8List pixels,
+  ) =>
+      _shrink(from.address, sourceWidth, width, height, factor, pixels.address);
+
+  static int halve(
+    Uint8List finerPixels,
+    Uint8List finerMask,
+    int finerWidth,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List mask,
+  ) => _halve(
+    finerPixels.address,
+    finerMask.address,
+    finerWidth,
+    width,
+    height,
+    pixels.address,
+    mask.address,
+  );
+
+  static void refine(
+    Uint8List from,
+    Uint8List to,
+    Uint8List fromMask,
+    Uint8List toMask,
+    int width,
+    int height,
+    int shiftX,
+    int shiftY,
+    int stride,
+    Float64List shift,
+  ) => _refine(
+    from.address,
+    to.address,
+    fromMask.address,
+    toMask.address,
+    width,
+    height,
+    shiftX,
+    shiftY,
+    stride,
+    shift.address,
   );
 }

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'align_kernels.dart';
 import 'gray_frame.dart';
 import 'plane_shift_estimator.dart';
 import 'camera_motion_settings.dart';
@@ -40,6 +41,9 @@ class CameraMotionEstimator {
     far: PlaneTransform.identity,
     ground: PlaneTransform.identity,
   );
+
+  // 차이를 재는 화소 간격 (px)
+  static const int _differenceSampleStride = 2;
 
   CameraPose estimate(GrayFrame frame) {
     final PlaneTransform far = _estimateFarLayer(frame);
@@ -103,7 +107,7 @@ class CameraMotionEstimator {
         pyramid,
       );
       final double cost =
-          _shiftedDifference(_coarseReference.planes.first, warped, shift) *
+          _shiftedDifference(_coarseReference, warped, shift) *
           (zoom == 1 ? 1 : CameraMotionSettings.zoomGuessPenalty);
       if (cost < bestCost) {
         bestCost = cost;
@@ -173,10 +177,7 @@ class CameraMotionEstimator {
       differences.add(
         warped.outsideRatio > CameraMotionSettings.maximumOutsideRatio
             ? double.infinity
-            : _shiftedDifference(tile.pyramid.planes.first, warped, (
-                x: 0,
-                y: 0,
-              )),
+            : _shiftedDifference(tile.pyramid, warped, (x: 0, y: 0)),
       );
     }
     differences.sort();
@@ -187,22 +188,38 @@ class CameraMotionEstimator {
 
   /// 겹치는 화소의 평균 차이 (화면 밖 제외, 화소당 상한: 움직이는 물체 억제)
   static double _shiftedDifference(
-    GrayFrame from,
+    ShiftPyramid reference,
     WarpedFrame warped,
     PlaneShift shift,
   ) {
-    final GrayFrame to = warped.frame;
+    final GrayFrame from = reference.planes.first, to = warped.frame;
     final int dx = shift.x.round(), dy = shift.y.round();
+    final int left = math.max(0, -dx), top = math.max(0, -dy);
+    final int right = math.min(from.width, from.width - dx);
+    final int bottom = math.min(from.height, from.height - dy);
+    if (AlignKernels.isUsable) {
+      // 기준 장 마스크는 전부 0 (제외 없이 만든 피라미드)
+      return AlignKernels.costExcluded(
+        from.pixels,
+        to.pixels,
+        reference.masks.first,
+        warped.outside,
+        from.width,
+        left,
+        right,
+        top,
+        bottom,
+        dx,
+        dy,
+        _differenceSampleStride,
+      );
+    }
     int sum = 0, count = 0;
-    for (
-      int row = math.max(0, -dy);
-      row < math.min(from.height, from.height - dy);
-      row += 2
-    ) {
+    for (int row = top; row < bottom; row += _differenceSampleStride) {
       for (
-        int column = math.max(0, -dx);
-        column < math.min(from.width, from.width - dx);
-        column += 2
+        int column = left;
+        column < right;
+        column += _differenceSampleStride
       ) {
         final int target = (row + dy) * to.width + column + dx;
         if (warped.outside[target] != 0) continue;

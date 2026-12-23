@@ -25,27 +25,17 @@ class ShiftPyramid {
       final int width = finer.width ~/ 2, height = finer.height ~/ 2;
       final Uint8List pixels = Uint8List(width * height);
       final Uint8List mask = Uint8List(width * height);
-      int excludedFlags = 0;
-      for (int row = 0; row < height; row++) {
-        for (int column = 0; column < width; column++) {
-          final int source = row * 2 * finer.width + column * 2;
-          final int below = source + finer.width;
-          pixels[row * width + column] =
-              (finer.pixels[source] +
-                  finer.pixels[source + 1] +
-                  finer.pixels[below] +
-                  finer.pixels[below + 1] +
-                  2) >>
-              2;
-          final int flag =
-              finerMask[source] |
-              finerMask[source + 1] |
-              finerMask[below] |
-              finerMask[below + 1];
-          mask[row * width + column] = flag;
-          excludedFlags |= flag;
-        }
-      }
+      final int excludedFlags = AlignKernels.isUsable
+          ? AlignKernels.halve(
+              finer.pixels,
+              finerMask,
+              finer.width,
+              width,
+              height,
+              pixels,
+              mask,
+            )
+          : _halveInDart(finer, finerMask, width, height, pixels, mask);
       planes.add(
         GrayFrame(
           width: width,
@@ -61,6 +51,39 @@ class ShiftPyramid {
   }
 
   static const int levelCount = 3;
+
+  /// C 코드가 없을 때의 반 축소 (반환: 전체 제외 표시 OR)
+  static int _halveInDart(
+    GrayFrame finer,
+    Uint8List finerMask,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List mask,
+  ) {
+    int excludedFlags = 0;
+    for (int row = 0; row < height; row++) {
+      for (int column = 0; column < width; column++) {
+        final int source = row * 2 * finer.width + column * 2;
+        final int below = source + finer.width;
+        pixels[row * width + column] =
+            (finer.pixels[source] +
+                finer.pixels[source + 1] +
+                finer.pixels[below] +
+                finer.pixels[below + 1] +
+                2) >>
+            2;
+        final int flag =
+            finerMask[source] |
+            finerMask[source + 1] |
+            finerMask[below] |
+            finerMask[below + 1];
+        mask[row * width + column] = flag;
+        excludedFlags |= flag;
+      }
+    }
+    return excludedFlags;
+  }
 
   final List<GrayFrame> planes;
   final List<Uint8List> masks;
