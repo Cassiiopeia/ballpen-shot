@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
 import 'align_kernels.dart';
 import 'gray_frame.dart';
 
@@ -22,7 +23,14 @@ abstract final class SubpixelShiftRefiner {
   }) {
     final Uint8List from = previous.pixels, to = current.pixels;
     final int width = previous.width, height = previous.height;
-    if (AlignKernels.isUsable) {
+    if (AlignKernels.isUsable &&
+        sampleStride >= 1 &&
+        current.width == width &&
+        current.height == height &&
+        AlignKernelBounds.holds(from, width, height) &&
+        AlignKernelBounds.holds(to, width, height) &&
+        AlignKernelBounds.holds(previousMask, width, height) &&
+        AlignKernelBounds.holds(currentMask, width, height)) {
       final Float64List shift = Float64List(2);
       AlignKernels.refine(
         from,

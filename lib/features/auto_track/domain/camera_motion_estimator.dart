@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
 import 'align_kernels.dart';
 import 'gray_frame.dart';
 import 'plane_shift_estimator.dart';
@@ -197,7 +198,24 @@ class CameraMotionEstimator {
     final int left = math.max(0, -dx), top = math.max(0, -dy);
     final int right = math.min(from.width, from.width - dx);
     final int bottom = math.min(from.height, from.height - dy);
-    if (AlignKernels.isUsable) {
+    if (AlignKernels.isUsable &&
+        to.width == from.width &&
+        AlignKernelBounds.canCompare(
+          fromLength: from.pixels.length,
+          toLength: to.pixels.length < warped.outside.length
+              ? to.pixels.length
+              : warped.outside.length,
+          width: from.width,
+          span: (left: left, right: right, top: top, bottom: bottom),
+          shiftX: dx,
+          shiftY: dy,
+          stride: _differenceSampleStride,
+        ) &&
+        AlignKernelBounds.holds(
+          reference.masks.first,
+          from.width,
+          from.height,
+        )) {
       // 기준 장 마스크는 전부 0 (제외 없이 만든 피라미드)
       return AlignKernels.costExcluded(
         from.pixels,
