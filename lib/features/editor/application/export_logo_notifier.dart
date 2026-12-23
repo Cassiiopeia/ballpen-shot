@@ -66,21 +66,43 @@ class ExportLogoNotifier extends Notifier<ExportLogo> {
       );
       if (picked == null) return false;
       final Directory directory = await _directory();
-      // 옛 로고 지우기 (그림 캐시가 남지 않게 이름은 매번 새로)
-      if (directory.existsSync()) await directory.delete(recursive: true);
       await directory.create(recursive: true);
+      // 그림 캐시가 남지 않게 이름은 매번 새로
       final String fileName = 'logo_${DateTime.now().microsecondsSinceEpoch}';
-      final String path = '${directory.path}/$fileName';
-      await File(path).writeAsBytes(await picked.readAsBytes());
+      final File file = File('${directory.path}/$fileName');
+      // 새 로고 쓰기 > 이름 저장 > 옛 로고 삭제 (중간에 실패하면 옛 로고 유지)
+      try {
+        await file.writeAsBytes(await picked.readAsBytes(), flush: true);
+        await ref
+            .read(appPreferenceStoreProvider)
+            .writeString(fileNamePreferenceKey, fileName);
+      } catch (_) {
+        if (await file.exists()) await file.delete();
+        rethrow;
+      }
       if (!ref.mounted) return false;
-      state = state.copyWith(imagePath: path, isOn: true);
-      final store = ref.read(appPreferenceStoreProvider);
-      await store.writeString(fileNamePreferenceKey, fileName);
-      await store.writeBool(isOnPreferenceKey, isEnabled: true);
+      state = state.copyWith(imagePath: file.path, isOn: true);
+      await ref
+          .read(appPreferenceStoreProvider)
+          .writeBool(isOnPreferenceKey, isEnabled: true);
+      await _deleteOtherFiles(directory, fileName);
       return true;
     } catch (error) {
       _warn('pick', error);
       return false;
+    }
+  }
+
+  /// 지금 쓰는 로고 말고 남은 파일 삭제 (실패 무시)
+  Future<void> _deleteOtherFiles(Directory directory, String fileName) async {
+    try {
+      await for (final FileSystemEntity entry in directory.list()) {
+        if (entry is File && entry.uri.pathSegments.last != fileName) {
+          await entry.delete();
+        }
+      }
+    } on FileSystemException catch (error) {
+      _warn('cleanup', error);
     }
   }
 
