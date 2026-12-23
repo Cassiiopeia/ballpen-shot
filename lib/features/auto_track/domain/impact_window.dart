@@ -49,8 +49,8 @@ class ImpactWindow {
       ?_fromTime(time - videoStartSeconds, framesPerSecond, totalFrameCount),
   ];
 
-  /// 타구 간 최소 간격 때문에 빠진 타구음의 프레임 구간 (시간순)
-  /// 큰 잡음 하나가 실제 타구음을 밀어낸 경우의 재시도용 (#380)
+  /// 타구 간 최소 간격 때문에 빠진 타구음 중 가장 큰 것 1개의 프레임 구간 (없으면 빈 목록)
+  /// 큰 잡음 하나가 실제 타구음을 밀어낸 경우의 재시도용, 1개만 보는 이유는 분석 시간 (#380)
   static List<ImpactWindow> fromSuppressedSounds({
     required List<SoundTransient> transients,
     required double framesPerSecond,
@@ -58,14 +58,17 @@ class ImpactWindow {
     double videoStartSeconds = 0,
   }) {
     final Set<double> used = _selectImpactTimes(transients).toSet();
-    final List<double> suppressed = <double>[
-      for (final double time in rankSoundTimes(transients))
-        if (!used.contains(time)) time,
-    ]..sort();
-    return <ImpactWindow>[
-      for (final double time in suppressed)
-        ?_fromTime(time - videoStartSeconds, framesPerSecond, totalFrameCount),
-    ];
+    // 소리 크기 순: 영상 밖이라 구간이 안 나오는 소리는 건너뜀
+    for (final double time in rankSoundTimes(transients)) {
+      if (used.contains(time)) continue;
+      final ImpactWindow? window = _fromTime(
+        time - videoStartSeconds,
+        framesPerSecond,
+        totalFrameCount,
+      );
+      if (window != null) return <ImpactWindow>[window];
+    }
+    return const <ImpactWindow>[];
   }
 
   /// 한 타구 간격 안의 작은 소리는 뒤따르는 동작·카메라 이동에서 사라짐을 만들어 오검출이 됨
