@@ -1,14 +1,49 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-22T13:25:38Z",
-    "currentVersion": "0.67.7",
+    "lastUpdated": "2026-12-23T05:09:16Z",
+    "currentVersion": "0.68.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 99
+    "totalReleases": 100
   },
   "releases": [
+    {
+      "version": "0.68.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-23",
+      "pr_number": 712,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * PRO 평생 이용권: 광고 없이 쓰기, 내 로고 넣기, 타구 이어 저장\n\n* **개선**\n  * 영상 분석이 빨라졌어요\n\n* **기타**\n  * 앱에 광고가 생겼어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "PRO 평생 이용권: 광고 없이 쓰기, 내 로고 넣기, 타구 이어 저장"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "영상 분석이 빨라졌어요"
+          ]
+        },
+        "기타": {
+          "title": "기타",
+          "items": [
+            "앱에 광고가 생겼어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- PRO lifetime pass: no ads, your own logo, and joined shots\n- Video analysis is faster\n- The app now shows ads",
+        "ja-JP": "- PRO永久ライセンス：広告なし、自分のロゴ、ショットをつなげて保存\n- 動画の分析が速くなりました\n- アプリに広告が表示されるようになりました"
+      }
+    },
     {
       "version": "0.67.7",
       "project_type": "flutter",
