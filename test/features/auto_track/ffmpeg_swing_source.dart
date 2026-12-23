@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_color_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
+import 'package:ballpen_shot/features/auto_track/data/swing_scene_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/foot_roi_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_sound_finder.dart';
@@ -18,7 +19,11 @@ import 'package:ballpen_shot/features/auto_track/domain/region_frame.dart';
 /// 폰 재현 옵션: JPEG 왕복(isJpegRoundTrip), 프레임 번호 밀림(frameOffset)
 /// 오디오 조건 실험(audioCondition): original 원본, none 트랙 없음, silent 무음 트랙, weak 약화(-30dB, 100Hz 고역 통과)
 class FfmpegSwingSource
-    implements SwingFrameSource, SwingAudioSource, SwingColorRegionSource {
+    implements
+        SwingFrameSource,
+        SwingAudioSource,
+        SwingColorRegionSource,
+        SwingSceneSource {
   FfmpegSwingSource(
     this.videoPath, {
     required this.framesPerSecond,
@@ -234,6 +239,35 @@ class FfmpegSwingSource
             width: region.width,
             height: region.height,
           ),
+          timeSeconds: frameIndices[position] / videoInfo.framesPerSecond,
+        ),
+    ];
+  }
+
+  /// 카메라 움직임 단계용 원본 해상도 회색 (없으면 선이 앱과 다름, #668)
+  @override
+  Future<List<GrayFrame>> readSceneFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+  ) async {
+    final SourceSize size = await readSourceSize();
+    final List<RgbPlane> planes = await readColorRegionFrames(
+      frameIndices,
+      videoInfo,
+      PixelRegion(left: 0, top: 0, width: size.width, height: size.height),
+    );
+    return <GrayFrame>[
+      for (final (int position, RgbPlane plane) in planes.indexed)
+        GrayFrame(
+          width: size.width,
+          height: size.height,
+          pixels: Uint8List.fromList(<int>[
+            for (int i = 0; i < size.width * size.height; i++)
+              (plane.rgb[i * 3] * 299 +
+                      plane.rgb[i * 3 + 1] * 587 +
+                      plane.rgb[i * 3 + 2] * 114) ~/
+                  1000,
+          ]),
           timeSeconds: frameIndices[position] / videoInfo.framesPerSecond,
         ),
     ];

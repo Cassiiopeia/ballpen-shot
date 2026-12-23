@@ -66,6 +66,9 @@ python3 tools/field_feedback/detection_check.py /tmp/detect_change --baseline /t
 - 묶음: `known_shot` 정답 타구 50, `no_shot` 타구 없는 클립 21, `pre_swing` 타구 클립의 임팩트 1초 전까지 57
 - 목록에는 파일 이름·묶음·임팩트 프레임만. 영상은 레포 밖 fixtures (`BALLPEN_FIXTURES`), 결과 폴더도 레포 밖
 - `--baseline` 은 타구 시각·종류·점이 하나라도 다른 클립을 출력
+- 선-공 비교(`flight_check.py`): fixtures `flight_gt/flight_points.csv` 의 영상(known_shot 결과 재사용)에서 고른 점이 정답 32px 안에 80% 이상이면 "공을 따라감"
+  - 원본 라벨·수정 라벨(`flight_gt/corrections/label_overrides.csv`, 원본은 덮지 않음) 수치를 둘 다 출력, 영상별 값은 `<결과 폴더>/flight_gt.json`
+  - 실패(종료 코드 1): 수정 라벨 기준 따라간 영상 26 미만, 또는 `flight_follow_baseline.txt` 영상이 하나라도 공을 놓침
 
 ## 이슈 대체 경로
 
