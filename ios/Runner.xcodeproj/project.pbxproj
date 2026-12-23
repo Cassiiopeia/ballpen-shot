@@ -29,6 +29,7 @@
 		C3D4E5F60718293A4B5C6D7E /* HeatmapCoreMlChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F60718293A4B5C6D7E8F /* HeatmapCoreMlChannel.swift */; };
 		C646A877683A253000E715CF /* SequentialFrameSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC7AC4DDD1C4A44FACFC104 /* SequentialFrameSession.swift */; };
 		D8E2D8CDAD6B50B13800EB04 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6705DE36CD67C44C7BABF180 /* PrivacyInfo.xcprivacy */; };
+		7170000000000000000E0002 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 7170000000000000000E0001 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +113,9 @@
 		DC6BE60BDF7B46FDA23F1B7B /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFA7448086BD62B698EEA901 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		F2FC7F6F7D4968ED9730AA95 /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		7170000000000000000E0005 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		7170000000000000000E0003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		7170000000000000000E0004 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -197,6 +201,7 @@
 			children = (
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
+				7170000000000000000E0001 /* InfoPlist.strings */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
 				6705DE36CD67C44C7BABF180 /* PrivacyInfo.xcprivacy */,
@@ -343,6 +348,8 @@
 			knownRegions = (
 				en,
 				Base,
+				ja,
+				ko,
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
@@ -380,6 +387,7 @@
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				D8E2D8CDAD6B50B13800EB04 /* PrivacyInfo.xcprivacy in Resources */,
+				7170000000000000000E0002 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -546,6 +554,16 @@
 				97C147001CF9000F007C117D /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		7170000000000000000E0001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				7170000000000000000E0003 /* en */,
+				7170000000000000000E0004 /* ja */,
+				7170000000000000000E0005 /* ko */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
