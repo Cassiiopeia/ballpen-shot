@@ -1,4 +1,4 @@
-"""검출 검증 한 번에: 작업 트리 lib 로 AOT 하네스 빌드 > 클립 목록 전부 분석 > 타구 있음·없음 묶음별 타구 수
+"""검출 검증 한 번에: 작업 트리 lib 로 AOT 하네스 빌드 > 클립 목록 전부 분석 > 타구 있음·없음 묶음별 타구 수 > 수작업 정답과 선 비교
 클립 영상은 레포 밖 fixtures 폴더에만 있고 목록(detection_clips.csv)은 파일 이름과 정답만 담음
 사용: python3 tools/field_feedback/detection_check.py <결과 폴더> [--baseline <이전 결과 폴더>] [--workers 4]
 환경: BALLPEN_FIXTURES (영상 폴더), FIELD_FEEDBACK_MODEL_PYTHON (reanalysis.py 와 같음)"""
@@ -10,9 +10,11 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import flight_check
 import reanalysis
 
 CLIP_LIST = Path(__file__).resolve().parent / "detection_clips.csv"
@@ -134,6 +136,12 @@ def main() -> None:
     with ThreadPoolExecutor(arguments.workers) as pool:
         results = list(pool.map(lambda clip: analyze_clip(executable, arguments.output_directory, clip), clips))
     print(summarize(results, arguments.baseline))
+    # 선이 실제 공을 따라가는지 (#668): known_shot 결과 재사용
+    flight_summary, is_passed = flight_check.check_flights(
+        results, FIXTURES, find_video, arguments.output_directory / "flight_gt.json")
+    print(flight_summary)
+    if not is_passed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
