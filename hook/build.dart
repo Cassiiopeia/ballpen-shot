@@ -2,7 +2,7 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:native_toolchain_c/native_toolchain_c.dart';
 
-/// C 코드 빌드: 화면 정렬 (#509), ONNX Runtime 직접 호출 (#675)
+/// C 코드 빌드: 화면 정렬 (#509), ONNX Runtime 직접 호출·프레임 화소 포장 (#675)
 /// : 앱 빌드·flutter test 가 대상 플랫폼마다 실행
 Future<void> main(List<String> arguments) async {
   await build(arguments, (BuildInput input, BuildOutputBuilder output) async {
@@ -18,6 +18,13 @@ Future<void> main(List<String> arguments) async {
     ).run(input: input, output: output);
     // ONNX Runtime 직접 호출은 안드로이드만 (#675): 다른 플랫폼은 플러그인 경로
     if (input.config.code.targetOS != OS.android) return;
+    // 프레임 화소 포장 (#675): Kotlin 이 System.loadLibrary 로 부름 (Dart 선언 없음)
+    await CBuilder.library(
+      name: 'frame_pack',
+      assetName: 'native/frame_pack',
+      sources: <String>['native/frame_pack.c'],
+      flags: <String>['-O3'],
+    ).run(input: input, output: output);
     await CBuilder.library(
       name: 'ort_bridge',
       assetName: 'features/auto_track/data/ort_bridge_native.dart',
