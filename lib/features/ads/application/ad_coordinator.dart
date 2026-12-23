@@ -79,11 +79,20 @@ class AdCoordinator extends Notifier<AdLedger> {
   }
 
   bool get _isAdFree => ref.read(featureAccessProvider).isAdFree;
+
+  /// 광고 기록과 저장된 등급을 모두 읽을 때까지
+  Future<void> get _ready async {
+    await Future.wait(<Future<void>>[
+      _restored,
+      ref.read(featureAccessProvider.notifier).restored,
+    ]);
+  }
+
   AdGateway get _gateway => ref.read(adGatewayProvider);
 
   /// 다음에 쓸 광고 받아 두기. 첫 저장 전에는 SDK를 시작하지 않음 (첫 실행 속도·동의 창)
   Future<void> warmUp() async {
-    await _restored;
+    await _ready;
     if (!ref.mounted || _isAdFree || state.completedSaveCount == 0) return;
     unawaited(_gateway.preload(AdPlacement.saveRewardedInterstitial));
     unawaited(_gateway.preload(AdPlacement.returnInterstitial));
@@ -97,7 +106,7 @@ class AdCoordinator extends Notifier<AdLedger> {
 
   /// 저장을 눌렀을 때: 적립분은 여기서 1회 사용, 광고를 권할 수 있으면 true
   Future<bool> takeSaveAdOffer() async {
-    await _restored;
+    await _ready;
     switch (AdPolicy.decideSave(state, isAdFree: _isAdFree)) {
       case SaveAdDecision.none:
         return false;
@@ -128,6 +137,8 @@ class AdCoordinator extends Notifier<AdLedger> {
   Future<void> showReturnAdIfPending() async {
     if (!_isReturnAdPending) return;
     _isReturnAdPending = false;
+    await _ready;
+    if (!ref.mounted) return;
     final DateTime now = DateTime.now();
     if (!AdPolicy.canShowReturnAd(state, now, isAdFree: _isAdFree)) return;
     final AdShowResult shown = await _gateway.show(
@@ -139,7 +150,8 @@ class AdCoordinator extends Notifier<AdLedger> {
 
   /// 설정에서 직접 보기: 광고를 받지 못하면 false
   Future<bool> watchOptInAd() async {
-    await _restored;
+    await _ready;
+    if (_isAdFree) return false;
     await _gateway.preload(AdPlacement.optInRewarded);
     if (!_gateway.isReady(AdPlacement.optInRewarded)) return false;
     await _showRewarded(AdPlacement.optInRewarded);

@@ -28,6 +28,7 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     required this.onShotPressed,
     required this.bottomAction,
     this.onExportShotPressed,
+    this.onJoinShotsPressed,
     this.onReanalyzeShotsPressed,
     this.analysisBar = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
@@ -37,6 +38,8 @@ class ShotLibraryView extends ConsumerStatefulWidget {
 
   // 선택 모드에서 고른 샷 한 개의 영상 저장 (null이면 비활성)
   final ValueChanged<Shot>? onExportShotPressed;
+  // 촬영 순서(오래된 것부터)로 넘김
+  final ValueChanged<List<Shot>>? onJoinShotsPressed;
 
   // 선택 모드에서 고른 샷 다시 분석 (격자 순서, null이면 비활성)
   final ValueChanged<List<String>>? onReanalyzeShotsPressed;
@@ -167,7 +170,15 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   void _onExportPressed() {
     final ValueChanged<Shot>? onExportShotPressed = widget.onExportShotPressed;
     final List<Shot> selectedShots = _selectedShots;
-    if (onExportShotPressed == null || selectedShots.length != 1) return;
+    if (selectedShots.length > 1) {
+      _setSelecting(false);
+      widget.onJoinShotsPressed?.call(
+        <Shot>[...selectedShots]
+          ..sort((Shot a, Shot b) => a.createdAt.compareTo(b.createdAt)),
+      );
+      return;
+    }
+    if (onExportShotPressed == null || selectedShots.isEmpty) return;
     _setSelecting(false);
     onExportShotPressed(selectedShots.single);
   }

@@ -58,7 +58,7 @@ class _DevToolsHostState extends ConsumerState<DevToolsHost> {
   /// 끌기: 높이는 안전 영역 안, 좌우는 손가락이 있는 쪽 가장자리
   void _moveButton(DragUpdateDetails details, MediaQueryData mediaQuery) {
     setState(() {
-      _buttonTop = ((_buttonTop ?? 0) + details.delta.dy).clamp(
+      _buttonTop = (_resolveButtonTop(mediaQuery) + details.delta.dy).clamp(
         mediaQuery.padding.top,
         mediaQuery.size.height -
             mediaQuery.padding.bottom -
@@ -68,12 +68,15 @@ class _DevToolsHostState extends ConsumerState<DevToolsHost> {
     });
   }
 
+  /// 옮기기 전 높이는 매번 화면 크기에서 계산 (첫 프레임은 크기가 0일 수 있음)
+  double _resolveButtonTop(MediaQueryData mediaQuery) =>
+      _buttonTop ?? mediaQuery.size.height * _initialTopFraction;
+
   @override
   Widget build(BuildContext context) {
     if (!widget.isVisible) return widget.child;
     final MediaQueryData mediaQuery = MediaQuery.of(context);
-    final double buttonTop = _buttonTop ??=
-        mediaQuery.size.height * _initialTopFraction;
+    final double buttonTop = _resolveButtonTop(mediaQuery);
     return Stack(
       children: <Widget>[
         widget.child,

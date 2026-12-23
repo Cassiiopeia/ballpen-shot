@@ -44,8 +44,8 @@ final videoExportProvider =
 
 /// 영상 내보내기 진행: 시작, 취소, 다시 시도, 보관함 저장·공유, 결과 정리
 class VideoExportNotifier extends Notifier<VideoExportState> {
-  VideoExportRequest? _lastRequest;
-  OverlayFrameRasterizer? _lastRasterizer;
+  // 다시 시도에 쓰는 마지막 실행
+  Future<void> Function()? _lastRun;
   bool _isCancelRequested = false;
 
   @override
@@ -57,21 +57,45 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     VideoExportRequest request,
     OverlayFrameRasterizer rasterizer, {
     Future<void>? deliveryGate,
+  }) => _run(
+    afterAction: request.options.afterAction,
+    deliveryGate: deliveryGate,
+    produce: (VideoExportService service) => service.export(
+      request: request,
+      rasterizer: rasterizer,
+      onProgress: _onProgress,
+      onStageChanged: _onStageChanged,
+      isCancelRequested: () => _isCancelRequested,
+    ),
+  );
+
+  /// 여러 타구를 한 영상으로 내보내기
+  Future<void> startJoined(
+    List<(VideoExportRequest, OverlayFrameRasterizer)> clips,
+  ) => _run(
+    afterAction: clips.first.$1.options.afterAction,
+    stage: VideoExportStage.joining,
+    produce: (VideoExportService service) => service.exportJoined(
+      clips: clips,
+      onProgress: _onProgress,
+      isCancelRequested: () => _isCancelRequested,
+    ),
+  );
+
+  Future<void> _run({
+    required ExportAfterAction afterAction,
+    required Future<String> Function(VideoExportService service) produce,
+    VideoExportStage stage = VideoExportStage.preparingOverlay,
+    Future<void>? deliveryGate,
   }) async {
     if (state.isRunning) return;
-    _lastRequest = request;
-    _lastRasterizer = rasterizer;
+    _lastRun = () =>
+        _run(afterAction: afterAction, produce: produce, stage: stage);
     _isCancelRequested = false;
-    state = const VideoExportState(status: VideoExportStatus.running);
+    state = VideoExportState(status: VideoExportStatus.running, stage: stage);
     final VideoExportService service = ref.read(videoExportServiceProvider);
     try {
-      final String outputVideoPath = await service.export(
-        request: request,
-        rasterizer: rasterizer,
-        onProgress: _onProgress,
-        onStageChanged: _onStageChanged,
-        isCancelRequested: () => _isCancelRequested,
-      );
+      final String outputVideoPath = await produce(service);
       if (_isCancelRequested) {
         // 취소 요청 직후 합성이 끝난 경우: 결과를 버림
         await service.deleteExport(outputVideoPath);
@@ -84,7 +108,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       );
       if (deliveryGate != null) await deliveryGate;
       // 옵션의 저장 후 동작을 이어서 실행 (실패해도 완료 화면에서 다시 고를 수 있음)
-      await switch (request.options.afterAction) {
+      await switch (afterAction) {
         ExportAfterAction.saveToGallery => saveToGallery(),
         ExportAfterAction.share => share(),
       };
@@ -109,12 +133,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   }
 
   /// 같은 내용으로 다시 시도 (실패·취소 후)
-  Future<void> retry() async {
-    final VideoExportRequest? request = _lastRequest;
-    final OverlayFrameRasterizer? rasterizer = _lastRasterizer;
-    if (request == null || rasterizer == null) return;
-    await start(request, rasterizer);
-  }
+  Future<void> retry() async => _lastRun?.call();
 
   /// 완료한 영상을 사진 보관함에 저장: 권한 요청(처음이면 OS 창) > 허용이면 저장
   /// 거절·제한이면 galleryAccessDenied 알림 (영상 저장 시트가 권한 시트를 띄움)

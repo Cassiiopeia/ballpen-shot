@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/editor/application/export_logo.dart';
+import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
@@ -10,6 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속을 칩 줄로 고름
+/// 내 로고 줄: 없음, 넣기, 로고 바꾸기
 /// 편집 화면에서 열면 좌우 반전 줄 추가 (이번 출력에만 적용)
 /// 궤적을 빼면 궤적 표시 방식 줄은 숨김 (고를 의미가 없음)
 class EditorExportOptionsPanel extends ConsumerWidget {
@@ -22,6 +28,10 @@ class EditorExportOptionsPanel extends ConsumerWidget {
   static const String displayTitle = '궤적 표시';
   static const String speedTitle = '배속';
   static const String mirrorTitle = '좌우 반전';
+  static const String logoTitle = '내 로고';
+  static const String logoOffLabel = '없음';
+  static const String logoOnLabel = '넣기';
+  static const String logoEditLabel = '로고 바꾸기';
 
   static const Map<ExportResolution, String> resolutionLabels =
       <ExportResolution, String>{
@@ -89,6 +99,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
               ),
             ),
           ),
+        _buildLogoGroup(context, ref),
         _OptionGroup(
           title: speedTitle,
           isLast: mirrorChoice == null,
@@ -106,6 +117,34 @@ class EditorExportOptionsPanel extends ConsumerWidget {
             valueListenable: choice,
             builder: (context, isMirrored, child) =>
                 _buildMirrorGroup(choice, isMirrored),
+          ),
+      ],
+    );
+  }
+
+  /// 없음 / 넣기 (등록 전이면 넣기를 누를 때 로고 시트), 넣는 중이면 바꾸기
+  Widget _buildLogoGroup(BuildContext context, WidgetRef ref) {
+    final ExportLogo logo = ref.watch(exportLogoProvider);
+    final ExportLogoNotifier notifier = ref.read(exportLogoProvider.notifier);
+    return _OptionGroup(
+      title: logoTitle,
+      chips: <Widget>[
+        ..._buildChoiceChips<bool>(
+          labels: const <bool, String>{false: logoOffLabel, true: logoOnLabel},
+          selected: logo.isApplied,
+          onSelected: (bool isOn) {
+            if (isOn && logo.imagePath == null) {
+              unawaited(showExportLogoSheet(context));
+              return;
+            }
+            unawaited(notifier.setOn(isOn: isOn));
+          },
+        ),
+        if (logo.isApplied)
+          BsFilterChip(
+            label: logoEditLabel,
+            isSelected: false,
+            onPressed: () => unawaited(showExportLogoSheet(context)),
           ),
       ],
     );

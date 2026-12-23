@@ -14,6 +14,9 @@ class FeatureAccess {
   final AppTier tier;
 
   bool get isAdFree => tier == AppTier.pro;
+
+  /// 내 로고 넣기, 타구 이어 저장
+  bool get hasProFeatures => tier == AppTier.pro;
 }
 
 final featureAccessProvider =
@@ -30,10 +33,32 @@ class FeatureAccessNotifier extends Notifier<FeatureAccess> {
   AppTier? _simulatedTier;
   AppTier _savedTier = AppTier.free;
 
+  /// 저장된 등급을 다 읽은 뒤 끝남: 광고 요청 전에 기다림 (구매자에게 광고 요청 금지)
+  late final Future<void> restored = _loadSavedTier();
+
   @override
   FeatureAccess build() {
-    _loadSavedTier();
+    restored;
     return const FeatureAccess(AppTier.free);
+  }
+
+  /// 스토어가 확인한 보유 여부 저장 (구매·복원 true, 환불 false)
+  Future<void> setPurchased(bool isPurchased) async {
+    await restored;
+    if (!ref.mounted) return;
+    _savedTier = isPurchased ? AppTier.pro : AppTier.free;
+    _publish();
+    try {
+      await ref
+          .read(appPreferenceStoreProvider)
+          .writeBool(proPreferenceKey, isEnabled: isPurchased);
+    } catch (error) {
+      AppLogger.warning(
+        'feature access',
+        'save failed : reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+    }
   }
 
   Future<void> _loadSavedTier() async {

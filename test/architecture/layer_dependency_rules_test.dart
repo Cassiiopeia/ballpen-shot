@@ -22,8 +22,10 @@ final RegExp _presentationImport = RegExp(r'/presentation/');
 const Map<String, Set<String>>
 _allowedFeatureDependencies = <String, Set<String>>{
   'trajectory': <String>{},
-  // ads (광고 정책·SDK): core 만 알고, editor(저장 중 광고)·home(복귀 광고)·settings(직접 보기)·dev_tools 가 씀
+  // ads (광고 정책·SDK): core 와 trajectory(결과 미리보기)만 알고, editor(저장 중 광고)·home(복귀 광고)·settings(직접 보기)·dev_tools 가 씀
   'ads': <String>{},
+  // pro (평생 이용권 결제·안내): core 만 알고, editor(고급 기능 저장)·home(시작 때 보유 확인)·settings(PRO 줄)가 씀
+  'pro': <String>{'trajectory'},
   'auto_track': <String>{'trajectory'},
   'library': <String>{'shot_overlay', 'trajectory'},
   'shot_overlay': <String>{'trajectory'},
@@ -33,6 +35,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'analysis_queue': <String>{'auto_track', 'intro', 'video_import'},
   'editor': <String>{
     'ads',
+    'pro',
     'auto_track',
     'field_feedback',
     'library',
@@ -52,6 +55,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   },
   'settings': <String>{
     'ads',
+    'pro',
     'device_tuning',
     'analysis_queue',
     'intro',
@@ -73,6 +77,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   },
   'home': <String>{
     'ads',
+    'pro',
     'device_tuning',
     'analysis_queue',
     'editor',

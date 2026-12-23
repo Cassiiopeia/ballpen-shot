@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
+import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
@@ -9,6 +11,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
@@ -32,6 +35,8 @@ Future<void> showEditorExportSheet(
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
   ValueNotifier<bool>? mirrorChoice,
+  String title = EditorExportSheet.optionsTitle,
+  bool isProRequired = false,
 }) async {
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
   await showBsBottomSheet<void>(
@@ -50,6 +55,8 @@ Future<void> showEditorExportSheet(
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
       mirrorChoice: mirrorChoice,
+      title: title,
+      isProRequired: isProRequired,
     ),
   );
   await notifier.reset();
@@ -63,7 +70,14 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceShortSidePixels,
     required this.onSavePressed,
     this.mirrorChoice,
+    this.title = optionsTitle,
+    this.isProRequired = false,
   });
+
+  // 옵션 화면 제목
+  final String title;
+  // 타구 이어 저장처럼 PRO 여야 저장하는 경우
+  final bool isProRequired;
 
   // 예상 파일 크기 계산용 원본 영상 크기와 짧은 변
   final int sourceVideoBytes;
@@ -76,6 +90,7 @@ class EditorExportSheet extends ConsumerWidget {
   static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
   static const String encodeStageLabel = '2/2 영상 합성 중';
   static const String encodeOnlyStageLabel = '영상 합성 중';
+  static const String joinStageLabel = '타구를 이어 붙이는 중';
 
   static const String runningTitle = '영상을 만들고 있어요';
   static const String completedTitle = '영상이 준비됐어요';
@@ -127,7 +142,7 @@ class EditorExportSheet extends ConsumerWidget {
     if (status == VideoExportStatus.idle) {
       return <Widget>[
         BsSheetTitle(
-          optionsTitle,
+          title,
           trailing: Text(
             EditorExportTexts.describeEstimatedSize(
               ref.watch(videoExportOptionsProvider),
@@ -181,7 +196,7 @@ class EditorExportSheet extends ConsumerWidget {
   ) {
     final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
     return switch (state.status) {
-      VideoExportStatus.idle => _buildOptions(ref),
+      VideoExportStatus.idle => _buildOptions(context, ref),
       VideoExportStatus.running => <Widget>[
         _buildProgress(state.progress),
         const SizedBox(height: BsSpacing.sm),
@@ -207,25 +222,36 @@ class EditorExportSheet extends ConsumerWidget {
   }
 
   /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)
-  List<Widget> _buildOptions(WidgetRef ref) {
+  List<Widget> _buildOptions(BuildContext context, WidgetRef ref) {
     return <Widget>[
       Flexible(child: EditorExportCollapsedOptions(mirrorChoice: mirrorChoice)),
       const SizedBox(height: BsSpacing.lg),
       _buildButton(
         label: saveToGalleryLabel,
         isPrimary: true,
-        onPressed: () => _startWith(ref, ExportAfterAction.saveToGallery),
+        onPressed: () =>
+            _startWith(context, ref, ExportAfterAction.saveToGallery),
       ),
       const SizedBox(height: BsSpacing.sm),
       _buildButton(
         label: shareLabel,
-        onPressed: () => _startWith(ref, ExportAfterAction.share),
+        onPressed: () => _startWith(context, ref, ExportAfterAction.share),
       ),
     ];
   }
 
-  /// 고른 전달 동작을 옵션에 담아 내보내기 시작
-  void _startWith(WidgetRef ref, ExportAfterAction afterAction) {
+  /// PRO 기능이면 먼저 확인 > 고른 전달 동작을 옵션에 담아 내보내기 시작
+  Future<void> _startWith(
+    BuildContext context,
+    WidgetRef ref,
+    ExportAfterAction afterAction,
+  ) async {
+    final bool isUsingPro =
+        isProRequired || ref.read(exportLogoProvider).isApplied;
+    if (isUsingPro && !ref.read(featureAccessProvider).hasProFeatures) {
+      final bool isBought = await showProOfferSheet(context, ref);
+      if (!isBought || !context.mounted) return;
+    }
     ref
         .read(videoExportOptionsProvider.notifier)
         .change(
@@ -236,6 +262,7 @@ class EditorExportSheet extends ConsumerWidget {
   }
 
   String _stageLabelOf(VideoExportStage stage, WidgetRef ref) {
+    if (stage == VideoExportStage.joining) return joinStageLabel;
     final bool isTrajectoryIncluded = ref
         .read(videoExportOptionsProvider)
         .isTrajectoryIncluded;

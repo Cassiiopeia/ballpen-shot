@@ -5,13 +5,14 @@ import 'package:flutter/foundation.dart';
 class OverlayFrameFile {
   const OverlayFrameFile({
     required this.filePath,
-    required this.startTime,
-    required this.endTime,
+    this.startTime,
+    this.endTime,
   });
 
   final String filePath;
-  final Duration startTime;
-  final Duration endTime;
+  // null: 영상 처음부터 끝까지
+  final Duration? startTime;
+  final Duration? endTime;
 }
 
 /// 사용자가 내보내기를 취소해 중단됨 (실패가 아님)
@@ -31,6 +32,16 @@ abstract interface class OverlayFrameRasterizer {
 }
 
 /// 영상 합성기: 원본 영상 + 겹침 그림 목록 > 새 영상 파일 (원본은 수정하지 않음)
+/// 영상 전체 크기의 로고 겹침 그림 만들기
+abstract interface class LogoOverlayRasterizer {
+  Future<void> writeToFile({
+    required int widthPixels,
+    required int heightPixels,
+    required bool isMirrored,
+    required String filePath,
+  });
+}
+
 abstract interface class VideoExportEngine {
   /// 취소되면 VideoExportCancelledException
   Future<void> render({
@@ -48,6 +59,13 @@ abstract interface class VideoExportEngine {
     // 남길 구간 (null: 처음부터 / 끝까지), 구간 밖은 읽지 않음
     required Duration? trimStart,
     required Duration? trimEnd,
+    required ValueChanged<double> onProgress,
+  });
+
+  /// 만든 영상들을 순서대로 한 영상으로 (크기가 다르면 첫 영상 크기에 맞춤)
+  Future<void> join({
+    required List<String> videoPaths,
+    required String outputVideoPath,
     required ValueChanged<double> onProgress,
   });
 
