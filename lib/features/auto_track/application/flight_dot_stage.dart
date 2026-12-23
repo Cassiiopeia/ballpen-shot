@@ -9,6 +9,9 @@ import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_dot_scanner.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_dot_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_dot_types.dart';
+import 'package:ballpen_shot/features/auto_track/domain/plane_transform.dart';
+import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_feature_registration.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_progress_trimmer.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_track_check.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_track_selector.dart';
@@ -69,44 +72,89 @@ abstract final class FlightDotStage {
     return _toDrawablePoints(scanner, ball, clock, sourceSize);
   }
 
-  /// 묶음마다 별도 isolate에서 추가, 계산하는 동안 다음 묶음을 미리 읽음 (#728), 추적이 끝나면 멈춤
+  /// 묶음마다 읽기 > 정합 > 추적(각각 별도 isolate), 추적하는 동안 다음 묶음의 읽기·정합을 미리 함 (#728), 추적이 끝나면 멈춤
   static Future<FlightDotScanner> _scan(
     FlightDotScanner initial,
     _SampleClock clock,
     Future<List<RegionFrame>> Function(List<int> frameIndices) read,
   ) async {
     FlightDotScanner scanner = initial;
-    Future<List<RegionFrame>>? prefetched;
-    for (
-      int start = 0;
-      start <= clock.lastSample && !scanner.isFinished;
-      start += chunkSamples
-    ) {
-      final List<int> samples = clock.chunkFrom(start);
-      final List<RegionFrame> frames =
-          await (prefetched ?? read(clock.toFrames(samples)));
-      prefetched = null;
-      if (frames.length != samples.length) break;
-      // 다음 묶음 미리 읽기 (실패·취소는 다음 차례에서 기다릴 때 전달)
-      final List<int> nextSamples = clock.chunkFrom(start + chunkSamples);
-      if (nextSamples.isNotEmpty) {
-        prefetched = read(clock.toFrames(nextSamples))..ignore();
-      }
-      scanner = await tracedCompute(_addChunk, (
-        scanner,
-        <FlightScanFrame>[
+    // 정합 상태는 묶음 순서대로 이어짐 (다음 준비는 앞 준비를 받은 뒤에만 시작)
+    FlightFeatureRegistration registration = FlightFeatureRegistration(
+      initial.setup.referenceSample,
+    );
+    Future<_PreparedChunk?> prepare(List<int> samples) async {
+      final List<RegionFrame> frames = await read(clock.toFrames(samples));
+      if (frames.length != samples.length) return null;
+      // 정합 isolate 에는 밝기만 복사
+      final (
+        FlightFeatureRegistration next,
+        List<Map<int, PlaneTransform>> added,
+      ) = await tracedCompute(_registerChunk, (
+        registration,
+        samples,
+        <GrayFrame>[for (final RegionFrame frame in frames) frame.brightness],
+      ), workName: 'flightRegistration');
+      return (
+        registration: next,
+        frames: <FlightScanFrame>[
           for (final (int position, RegionFrame frame) in frames.indexed)
             (
               sample: samples[position],
               brightness: frame.brightness,
               blue: samples[position] <= lastBlueSample ? frame.blue : null,
+              transforms: added[position],
             ),
         ],
+      );
+    }
+
+    Future<_PreparedChunk?>? prefetched;
+    for (
+      int start = 0;
+      start <= clock.lastSample && !scanner.isFinished;
+      start += chunkSamples
+    ) {
+      final _PreparedChunk? current =
+          await (prefetched ?? prepare(clock.chunkFrom(start)));
+      prefetched = null;
+      if (current == null) break;
+      registration = current.registration;
+      // 다음 묶음 미리 준비 (실패·취소는 다음 차례에서 기다릴 때 전달)
+      final List<int> nextSamples = clock.chunkFrom(start + chunkSamples);
+      if (nextSamples.isNotEmpty) prefetched = prepare(nextSamples)..ignore();
+      scanner = await tracedCompute(_addChunk, (
+        scanner,
+        current.frames,
       ), workName: 'flightDots');
     }
-    // 쓰지 않는 미리 읽기: 끝날 때까지 기다림 (다음 단계의 디코더 사용과 겹치지 않게, 실패는 결과에 영향 없음)
+    // 쓰지 않는 미리 준비: 끝날 때까지 기다림 (다음 단계의 디코더 사용·isolate 와 겹치지 않게, 실패는 결과에 영향 없음)
     await prefetched?.then((_) {}, onError: (Object _) {});
     return scanner;
+  }
+
+  /// 별도 isolate: 묶음 순서대로 정합 > 다음 상태, 장마다 새로 정해진 변환
+  static (FlightFeatureRegistration, List<Map<int, PlaneTransform>>)
+  _registerChunk(
+    (FlightFeatureRegistration, List<int>, List<GrayFrame>) input,
+  ) {
+    final (
+      FlightFeatureRegistration registration,
+      List<int> samples,
+      List<GrayFrame> brightnessFrames,
+    ) = input;
+    final List<Map<int, PlaneTransform>> added = <Map<int, PlaneTransform>>[];
+    for (final (int position, GrayFrame brightness)
+        in brightnessFrames.indexed) {
+      final Set<int> known = registration.transforms.keys.toSet();
+      registration.add(samples[position], brightness);
+      added.add(<int, PlaneTransform>{
+        for (final MapEntry<int, PlaneTransform> entry
+            in registration.transforms.entries)
+          if (!known.contains(entry.key)) entry.key: entry.value,
+      });
+    }
+    return (registration, added);
   }
 
   /// 선택 경로 검사 > 단조 진행·연속 앞부분 > 다시 검사 > 정규화 화면 점, 탈락이면 빈 목록 (결과 한 줄 기록)
@@ -215,6 +263,12 @@ abstract final class FlightDotStage {
     return scanner;
   }
 }
+
+/// 추적 직전 상태의 묶음: 정합을 마친 상태와 변환이 붙은 영역들
+typedef _PreparedChunk = ({
+  FlightFeatureRegistration registration,
+  List<FlightScanFrame> frames,
+});
 
 /// 추적 순번 <-> 영상 프레임: 순번 0 = 임팩트 앞 leadSamples 순번, 간격 = 영상 fps / 30 (반올림)
 class _SampleClock {

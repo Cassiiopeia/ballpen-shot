@@ -5,7 +5,6 @@ import 'flight_dot_finder.dart';
 import 'flight_dot_response.dart';
 import 'flight_dot_settings.dart';
 import 'flight_dot_types.dart';
-import 'flight_feature_registration.dart';
 import 'flight_progress_trimmer.dart';
 import 'flight_search_area_planner.dart';
 import 'flight_track_selector.dart';
@@ -18,12 +17,11 @@ import 'scene_cut_detector.dart';
 typedef _StoredResponse = ({PixelRegion area, Int8List levels});
 
 /// 비행 공 점 추적 (시간 순서대로 영역을 넣음, 상태를 들고 isolate 사이를 오감)
-/// 영역마다: 장면 컷 확인 > 카메라 변환(코너 정합 사슬) > 8장 뒤 프레임의 점 응답 > 후보(12장 전 같은 자리 응답이면 정지 물체) > 빔 추적
+/// 영역마다: 장면 컷 확인 > 카메라 변환 기록(정합은 밖에서 계산 #728) > 8장 뒤 프레임의 점 응답 > 후보(12장 전 같은 자리 응답이면 정지 물체) > 빔 추적
 /// 응답 계산 범위: 시작 탐색 구간은 영역 전체, 그 뒤는 살아 있는 가설의 문 주변만
 class FlightDotScanner {
   FlightDotScanner(this.setup)
-    : _camera = FlightFeatureRegistration(setup.referenceSample),
-      _trackers = <FlightBeamTracker>[
+    : _trackers = <FlightBeamTracker>[
         FlightBeamTracker(
           ballX: setup.ballX,
           ballY: setup.ballY,
@@ -42,7 +40,6 @@ class FlightDotScanner {
   int lastSample = -1;
   // 응답을 계산한 화소 수 합 (비용 기록)
   int computedPixelCount = 0;
-  final FlightFeatureRegistration _camera;
   final List<FlightBeamTracker> _trackers;
   final Map<int, GrayFrame> _frames = <int, GrayFrame>{};
   final Map<int, GrayFrame> _blueFrames = <int, GrayFrame>{};
@@ -91,7 +88,7 @@ class FlightDotScanner {
     lastSample = frame.sample;
     _frames[frame.sample] = frame.brightness;
     if (frame.blue != null) _blueFrames[frame.sample] = frame.blue!;
-    _camera.add(frame.sample, frame.brightness);
+    transforms.addAll(frame.transforms);
     _scanSample(_lastScannedSample);
     _evict();
   }
@@ -128,7 +125,7 @@ class FlightDotScanner {
       );
 
   /// 순번별 기준 좌표 > 프레임 좌표 변환
-  Map<int, PlaneTransform> get transforms => _camera.transforms;
+  final Map<int, PlaneTransform> transforms = <int, PlaneTransform>{};
 
   /// 기준 좌표 점 > 그 순번 프레임의 영역 좌표
   ({double x, double y}) toFramePoint(int sample, double x, double y) =>

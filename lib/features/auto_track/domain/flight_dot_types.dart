@@ -1,4 +1,5 @@
 import 'gray_frame.dart';
+import 'plane_transform.dart';
 
 // 비행 점 추적 공통 자료형 (후보·연결·문·추적 입력·출력 점)
 
@@ -17,8 +18,14 @@ typedef FlightLink = ({List<LinkedFlightDot> points, bool isTerminated});
 /// 후보를 찾을 원: 예측 위치(기준 좌표)와 문 반경 (px)
 typedef GateCircle = ({double x, double y, double radius});
 
-/// 점 추적에 넣는 영역 한 장: 추적 순번(30fps 간격 연속 번호), 밝기, 파랑(갈색 판정 구간만, 그 외 null)
-typedef FlightScanFrame = ({int sample, GrayFrame brightness, GrayFrame? blue});
+/// 점 추적에 넣는 영역 한 장: 추적 순번(30fps 간격 연속 번호), 밝기, 파랑(갈색 판정 구간만, 그 외 null),
+/// 이 장을 정합에 넣으며 새로 정해진 카메라 변환 (기준 앞 순번은 기준 장에 몰림)
+typedef FlightScanFrame = ({
+  int sample,
+  GrayFrame brightness,
+  GrayFrame? blue,
+  Map<int, PlaneTransform> transforms,
+});
 
 /// 추적 설정: 임팩트·카메라 기준 순번, 정지 공 위치(영역 좌표, 기준 프레임), 지면 경계 행
 typedef FlightScanSetup = ({
