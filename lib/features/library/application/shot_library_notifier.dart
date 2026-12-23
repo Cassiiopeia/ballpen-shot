@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
@@ -168,6 +169,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       'favorite',
       () => _repository.setFavorite(shotId, isFavorite: !isFavorite),
     );
+    _notifyIfSaveFailed('favorite', shotId);
   }
 
   /// 여러 샷의 즐겨찾기를 한 값으로 (보관함 선택 모드)
@@ -186,11 +188,15 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       }
       return latestIndex!;
     });
+    _notifyIfSaveFailed('favorite', shotIds.first);
   }
 
   Future<void> deleteShots(Set<String> shotIds) async {
     if (shotIds.isEmpty) return;
     await _applyChange('delete', () => _repository.deleteShots(shotIds));
+    if (ref.mounted && state.value?.lastFailure?.changeName == 'delete') {
+      ref.read(libraryNoticeProvider.notifier).showDeleteFailed(shotIds.first);
+    }
   }
 
   Future<void> saveDefaultStyle(TrajectoryStyle style) async {
@@ -199,6 +205,16 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       'default style',
       () => _repository.saveDefaultStyle(style),
     );
+    // 샷 칸 강조 없음
+    _notifyIfSaveFailed('default style', '');
+  }
+
+  /// 방금 한 변경이 실패했으면 한 줄 안내
+  void _notifyIfSaveFailed(String changeName, String shotId) {
+    if (!ref.mounted || state.value?.lastFailure?.changeName != changeName) {
+      return;
+    }
+    ref.read(libraryNoticeProvider.notifier).showChangeFailed(shotId);
   }
 
   /// 저장소 변경 > 상태 반영 (실패 시 목록은 유지하고 사유만 상태에 기록)

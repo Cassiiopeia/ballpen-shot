@@ -65,7 +65,6 @@ class HomePage extends ConsumerStatefulWidget {
 enum _HomeBody { loading, intro, start, library }
 
 class _HomePageState extends ConsumerState<HomePage> {
-  static const String _settingsLabel = '설정';
   static const ShotLibraryService _libraryService = ShotLibraryService();
 
   bool _isOpeningVideo = false;
@@ -332,7 +331,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ref.read(shotLibraryProvider).value;
   }
 
-  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 가져오기 시작(기다리지 않음, 진행은 분석 줄), 한 개면 편집 화면, 실패 시 오류 한 줄
+  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 가져오기 시작(기다리지 않음, 진행은 분석 줄), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
   Future<void> _openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
     required Future<EditorSession> Function(SwingVideoPickResult pickResult)
@@ -383,6 +382,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         builder: (BuildContext context) => EditorPage(controller: controller),
       ),
     );
+    if (session.shotId != null) await pickResult.releaseTemporaryVideos();
     if (mounted) {
       await ref.read(adCoordinatorProvider.notifier).showReturnAdIfPending();
     }
@@ -481,10 +481,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄), 누르면 예약된 삭제 먼저 실행
-  Widget _buildSettingsButton() => HomeSettingsButton(
-    semanticLabel: _settingsLabel,
-    onBeforeOpen: _commitPendingDeletion,
-  );
+  Widget _buildSettingsButton() =>
+      HomeSettingsButton(onBeforeOpen: _commitPendingDeletion);
 
   Widget _buildPickVideoAction({required bool isFloating}) {
     return HomePickVideoAction(

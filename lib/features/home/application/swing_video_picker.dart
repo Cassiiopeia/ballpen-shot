@@ -14,6 +14,7 @@ import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
+import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 
 /// 고른 영상 1개: 파일 이름, 기기 경로(웹·못 가져온 영상은 없음), 웹 재생 주소
 typedef _PickedVideo = ({String name, String? path, Uri? webUri});
@@ -78,7 +79,11 @@ class SwingVideoPicker {
         _logTag,
         'opened : ${_describeControllerSize(controller)}',
       );
-      return SwingVideoPickResult.opened(controller, sourceVideoPath: playPath);
+      return SwingVideoPickResult.opened(
+        controller,
+        sourceVideoPath: playPath,
+        temporaryVideoPaths: <String>[?playPath, ?file.path],
+      );
     } catch (error) {
       AppLogger.error(_logTag, 'pick open failed', error: error);
       await controller?.dispose();
@@ -138,14 +143,19 @@ class SwingVideoPicker {
     final VideoPlayerController? controller = openResult.controller;
     return controller == null
         ? openResult
-        : SwingVideoPickResult.opened(controller, sourceVideoPath: playPath);
+        : SwingVideoPickResult.opened(
+            controller,
+            sourceVideoPath: playPath,
+            temporaryVideoPaths: <String>{playPath, videoPaths.single}.toList(),
+          );
   }
 
   /// HDR 영상이면 임시 폴더에 SDR 사본을 만들어 그 경로, 아니거나 변환 실패면 받은 경로 그대로
   Future<String> _toSdrCopyIfHdr(String videoPath) async {
     final Directory temporaryDirectory = await getTemporaryDirectory();
     final String sdrCopyPath =
-        '${temporaryDirectory.path}/sdr_import_${DateTime.now().microsecondsSinceEpoch}.mp4';
+        '${temporaryDirectory.path}/${TemporaryVideoCopies.sdrCopyNamePrefix}'
+        '${DateTime.now().microsecondsSinceEpoch}.mp4';
     final bool isConverted = await videoColorConverter.convertToSdr(
       sourcePath: videoPath,
       outputPath: sdrCopyPath,

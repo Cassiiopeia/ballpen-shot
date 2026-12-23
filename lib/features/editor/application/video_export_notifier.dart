@@ -47,6 +47,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   // 다시 시도에 쓰는 마지막 실행
   Future<void> Function()? _lastRun;
   bool _isCancelRequested = false;
+  // 진행 중인 전달: "{동작}:{영상 경로}" (자동 저장 중 저장 버튼을 눌러도 두 번 담지 않음)
+  final Set<String> _runningDeliveries = <String>{};
 
   @override
   VideoExportState build() => const VideoExportState();
@@ -170,6 +172,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   }) async {
     final String? outputVideoPath = state.outputVideoPath;
     if (outputVideoPath == null) return;
+    final String deliveryKey = '$actionName:$outputVideoPath';
+    if (!_runningDeliveries.add(deliveryKey)) return;
     // 같은 알림이 다시 와도 화면이 변화를 알아채도록 먼저 비움
     state = state.withDeliveryNotice(VideoExportDeliveryNotice.none);
     try {
@@ -187,6 +191,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         error: error,
       );
       state = state.withDeliveryNotice(failureNotice);
+    } finally {
+      _runningDeliveries.remove(deliveryKey);
     }
   }
 

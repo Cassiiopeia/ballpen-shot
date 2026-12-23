@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_judgement_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
+import 'package:ballpen_shot/features/library/application/shot_orphan_files.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/shot_thumbnail_extractor.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_color_converter.dart';
@@ -44,7 +45,7 @@ class FileShotRepository implements ShotRepository {
   // 복사 중인 영상 임시 이름 끝 (shots/{id}.mp4.part): 끝나면 이름 변경, 앱이 꺼지면 다음 실행에 삭제
   static const String partialFileSuffix = '.part';
   // 변환 전 HDR 원본 보존 이름: shots/{id}.mp4.hdr_original
-  static const String hdrOriginalSuffix = '.hdr_original';
+  static const String hdrOriginalSuffix = Shot.hdrOriginalSuffix;
   static const int _maximumVideoFileExtensionLength = 5;
   static const String _shotIdPrefix = 'shot';
   // id 끝 난수 범위 (16진수 4자리)
@@ -83,6 +84,9 @@ class FileShotRepository implements ShotRepository {
       final String videoRelativePath =
           '$shotsDirectoryName/$shotId.${_readVideoFileExtension(sourceVideoPath)}';
       final String thumbnailRelativePath = _thumbnailRelativePath(shotId, null);
+
+      // 색인 파일이 없으면 먼저 만듦: 저장 중 꺼진 첫 샷도 다음 실행에 정리 대상
+      await _indexFile!.writeIfMissing(_index);
 
       // 영상 복사 > 미리보기 추출 > 영상 정보 읽기 (둘 다 실패 허용)
       await _storeVideoAtomically(
@@ -231,7 +235,7 @@ class FileShotRepository implements ShotRepository {
     return operationResult;
   }
 
-  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 빈·다른 장면 미리보기 보충
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 색인에 없는 샷 파일 정리 > 빈·다른 장면 미리보기 보충
   Future<void> _ensureLoaded() async {
     if (_indexFile != null) return;
     final Directory documentsDirectory = await _resolveDocumentsDirectory();
@@ -244,6 +248,7 @@ class FileShotRepository implements ShotRepository {
       '${shotsDirectory.path}/$indexFileName',
     );
     _index = await indexFile.read();
+    await ShotOrphanFiles.delete(shotsDirectory, indexFile);
     _storageRootPath = documentsDirectory.path;
     _indexFile = indexFile;
     final ShotLibraryIndex filledIndex = await _thumbnailWriter.refreshStale(
