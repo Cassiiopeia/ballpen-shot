@@ -56,7 +56,7 @@ flutter run -d chrome  # web editor
 Checks: `flutter analyze` and `flutter test`. Code rules: [CONVENTIONS.md](docs/architecture/CONVENTIONS.md). Terms: [glossary](docs/glossary.md). Questions and bugs: [Issues](https://github.com/Cassiiopeia/ballpen-shot/issues).
 
 <!-- AUTO-VERSION-SECTION: DO NOT EDIT MANUALLY -->
-## Latest version : v0.67.6 (2026-12-22)
+## Latest version : v0.67.7 (2026-12-22)
 
 [View full version history](CHANGELOG.md)
 
