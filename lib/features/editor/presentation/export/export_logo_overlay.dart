@@ -76,8 +76,8 @@ class ExportLogoOverlayWriter implements LogoOverlayRasterizer {
     final ui.Picture picture = recorder.endRecording();
     final ui.Image image = await picture.toImage(widthPixels, heightPixels);
     try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      await File(filePath).writeAsBytes(data!.buffer.asUint8List());
+      final pngBytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      await File(filePath).writeAsBytes(pngBytes!.buffer.asUint8List());
     } finally {
       image.dispose();
       picture.dispose();

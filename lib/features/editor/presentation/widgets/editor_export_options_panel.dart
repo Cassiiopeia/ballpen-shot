@@ -15,6 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속을 칩 줄로 고름
+/// 내 로고 줄: 없음, 넣기, 로고 바꾸기
 /// 편집 화면에서 열면 좌우 반전 줄 추가 (이번 출력에만 적용)
 /// 궤적을 빼면 궤적 표시 방식 줄은 숨김 (고를 의미가 없음)
 class EditorExportOptionsPanel extends ConsumerWidget {

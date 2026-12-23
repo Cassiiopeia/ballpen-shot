@@ -34,6 +34,16 @@ class ExportLogoSheet extends ConsumerWidget {
   // 미리보기 영상 비율
   static const double previewAspectRatio = 16 / 9;
 
+  // 위치 칩 배치 (화면에 보이는 모서리 그대로)
+  static const List<List<ExportLogoCorner>> cornerRows =
+      <List<ExportLogoCorner>>[
+        <ExportLogoCorner>[ExportLogoCorner.topLeft, ExportLogoCorner.topRight],
+        <ExportLogoCorner>[
+          ExportLogoCorner.bottomLeft,
+          ExportLogoCorner.bottomRight,
+        ],
+      ];
+
   static const Map<ExportLogoCorner, String> cornerLabels =
       <ExportLogoCorner, String>{
         ExportLogoCorner.topLeft: '왼쪽 위',
@@ -61,20 +71,25 @@ class ExportLogoSheet extends ConsumerWidget {
                 _buildPreview(logo),
                 if (imagePath != null) ...<Widget>[
                   const SizedBox(height: BsSpacing.lg),
-                  Wrap(
-                    spacing: BsSpacing.sm,
-                    runSpacing: BsSpacing.sm,
-                    children: <Widget>[
-                      for (final MapEntry<ExportLogoCorner, String> entry
-                          in cornerLabels.entries)
-                        BsFilterChip(
-                          label: entry.value,
-                          isSelected: logo.corner == entry.key,
-                          onPressed: () =>
-                              unawaited(notifier.selectCorner(entry.key)),
-                        ),
-                    ],
-                  ),
+                  // 영상 모서리와 같은 모양 (위 줄, 아래 줄)
+                  for (final List<ExportLogoCorner> row
+                      in cornerRows) ...<Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        for (final ExportLogoCorner corner in row)
+                          Padding(
+                            padding: const EdgeInsets.all(BsSpacing.xs),
+                            child: BsFilterChip(
+                              label: cornerLabels[corner]!,
+                              isSelected: logo.corner == corner,
+                              onPressed: () =>
+                                  unawaited(notifier.selectCorner(corner)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ],
             ),
