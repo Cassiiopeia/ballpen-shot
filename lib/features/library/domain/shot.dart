@@ -23,6 +23,12 @@ class Shot {
     required this.updatedAt,
   });
 
+  // 변환 전 HDR 원본 보존 파일 이름 끝: {영상}.hdr_original
+  static const String hdrOriginalSuffix = '.hdr_original';
+
+  /// 예전 HDR 영상을 SDR 로 바꾼 샷의 보존 원본 위치 (바꾼 적 없으면 파일 없음)
+  String get hdrOriginalRelativePath => '$videoRelativePath$hdrOriginalSuffix';
+
   // 비율을 모를 때 쓰는 세로 영상 비율 (가로 / 세로)
   static const double defaultVideoAspectRatio = 9 / 16;
 

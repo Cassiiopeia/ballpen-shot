@@ -25,13 +25,16 @@ class LibraryNotice {
   final bool hasSaveVideoAction;
 }
 
-/// 보관함 알림 5개: 저장 완료(영상 저장 동작), 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기, 거듭 꺼져 멈춤 (잠시 보인 뒤 사라짐)
+/// 보관함 알림 7개: 저장 완료(영상 저장 동작), 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기, 거듭 꺼져 멈춤, 삭제 실패, 저장 실패 (잠시 보인 뒤 사라짐)
 class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   static const String editSavedWhileAnalyzingMessage = '저장했어요';
   static const String shotSavedMessage = '보관함에 저장했어요';
   static const String analysisFinishedWithPendingMessage = '분석이 끝났어요';
 
   static const String analysisResumedAfterExitMessage = '앱이 꺼졌던 영상을 이어서 분석해요';
+
+  static const String deleteFailedMessage = '삭제하지 못했어요. 저장 공간을 확인해 주세요';
+  static const String changeFailedMessage = '저장하지 못했어요. 저장 공간을 확인해 주세요';
 
   static const String analysisPausedMessage = '앱이 두 번 꺼져 멈췄어요. 눌러서 이어 하세요';
 
@@ -73,6 +76,12 @@ class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   /// 거듭 꺼져 자동 시작을 멈춘 샷
   void showAnalysisPaused(String shotId) =>
       _show(analysisPausedMessage, shotId);
+
+  /// 삭제 실패: 다시 나타난 샷을 강조
+  void showDeleteFailed(String shotId) => _show(deleteFailedMessage, shotId);
+
+  /// 즐겨찾기·기본 스타일 저장 실패
+  void showChangeFailed(String shotId) => _show(changeFailedMessage, shotId);
 
   void _show(String message, String shotId, {bool hasSaveVideoAction = false}) {
     _hideTimer?.cancel();

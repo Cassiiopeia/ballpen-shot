@@ -64,6 +64,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
     'library',
     'shot_overlay',
     'trajectory',
+    'video_import',
   },
   'dev_tools': <String>{
     'ads',
