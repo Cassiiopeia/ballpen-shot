@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/home/presentation/widgets/home_settings_button.dart';
+import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
@@ -38,11 +40,9 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_deletion
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_skeleton.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
-import 'package:ballpen_shot/features/settings/presentation/pages/settings_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -77,6 +77,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   void initState() {
     super.initState();
     ref.read(adCoordinatorProvider.notifier).scheduleWarmUp();
+    // 지난 구매·환불을 반영하고 구매 결과 스트림을 열어 둠
+    unawaited(ref.read(proPurchaseProvider.notifier).syncOwnership());
     // 지난 실행이 가져오는 중에 끊겼으면 빠진 영상 수를 한 번 안내
     unawaited(ref.read(videoImportProvider.notifier).restoreInterruptedRun());
   }
@@ -157,6 +159,18 @@ class _HomePageState extends ConsumerState<HomePage> {
       },
       createSession: (_) async => _createShotSession(shot),
     );
+  }
+
+  /// 고른 타구를 한 영상으로 저장 (영상 하나라도 못 읽으면 오류 한 줄)
+  Future<void> _onJoinShotsPressed(List<Shot> shots) async {
+    _commitPendingDeletion();
+    final bool isOpened = await showShotJoinExportSheet(
+      context,
+      ref,
+      shots: shots,
+      resolveVideoFilePath: _resolveVideoFilePath,
+    );
+    if (mounted) setState(() => _hasOpenFailed = !isOpened);
   }
 
   /// 보관함 영상 저장: 예약된 삭제 실행 > 저장된 영상 정보 읽기 > 편집 화면과 같은 저장 시트 (저장된 궤적으로 합성, 읽기 실패 시 오류 한 줄)
@@ -451,6 +465,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           _HomeBody.library => ShotLibraryView(
             onShotPressed: _onShotPressed,
             onExportShotPressed: _onExportShotPressed,
+            onJoinShotsPressed: _onJoinShotsPressed,
             analysisBar: HomeAnalysisBar(onPressed: _onAnalysisBarPressed),
             headerTrailing: Padding(
               padding: const EdgeInsets.only(right: BsSpacing.sm),
@@ -466,21 +481,10 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄), 누르면 예약된 삭제 먼저 실행
-  Widget _buildSettingsButton() {
-    return BsIconButton(
-      icon: Icons.settings_outlined,
-      semanticLabel: _settingsLabel,
-      isOutlinedCircle: true,
-      onPressed: () {
-        _commitPendingDeletion();
-        Navigator.of(context).push(
-          BsFadeScaleRoute<void>(
-            builder: (BuildContext context) => const SettingsPage(),
-          ),
-        );
-      },
-    );
-  }
+  Widget _buildSettingsButton() => HomeSettingsButton(
+    semanticLabel: _settingsLabel,
+    onBeforeOpen: _commitPendingDeletion,
+  );
 
   Widget _buildPickVideoAction({required bool isFloating}) {
     return HomePickVideoAction(

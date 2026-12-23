@@ -16,8 +16,8 @@ class TrajectoryCourse extends StatelessWidget {
 
   // 코스 그림의 골퍼 앞과 깃발을 잇는 영역
   static const double aspectRatio = 16 / 9;
-  static const double _lineWidthFactor = 0.79;
-  static const double _lineAlignmentX = 0.75;
+  static const double lineWidthFactor = 0.79;
+  static const double lineAlignmentX = 0.75;
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +30,8 @@ class TrajectoryCourse extends StatelessWidget {
             kind: BsIllustrationKind.trajectoryPreviewScene,
           ),
           FractionallySizedBox(
-            alignment: const Alignment(_lineAlignmentX, 0),
-            widthFactor: _lineWidthFactor,
+            alignment: const Alignment(lineAlignmentX, 0),
+            widthFactor: lineWidthFactor,
             child: flight == null
                 ? AnimatedSwitcher(
                     duration: BsMotion.resolve(context, BsMotion.normal),

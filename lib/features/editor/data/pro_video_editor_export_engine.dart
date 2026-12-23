@@ -85,21 +85,9 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
             )
           : null,
     );
-    _runningTaskId = renderData.id;
-    final StreamSubscription<ProgressModel> progressSubscription = renderData
-        .progressStream
-        .listen((ProgressModel progress) => onProgress(progress.progress));
     try {
-      await ProVideoEditor.instance.renderVideoToFile(
-        outputVideoPath,
-        renderData,
-      );
-    } on RenderCanceledException {
-      throw const VideoExportCancelledException();
+      await _renderToFile(outputVideoPath, renderData, onProgress);
     } finally {
-      _runningTaskId = null;
-      await progressSubscription.cancel();
-      // (성공·실패 공통) HLG 사본 삭제
       final File sdrSource = File(sdrSourcePath);
       if (sdrSource.existsSync()) sdrSource.deleteSync();
     }
@@ -165,6 +153,45 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     return sourceShortSide <= targetShortSidePixels
         ? 1
         : targetShortSidePixels / sourceShortSide;
+  }
+
+  @override
+  Future<void> join({
+    required List<String> videoPaths,
+    required String outputVideoPath,
+    required ValueChanged<double> onProgress,
+  }) => _renderToFile(
+    outputVideoPath,
+    VideoRenderData(
+      videoSegments: <VideoSegment>[
+        for (final String videoPath in videoPaths)
+          VideoSegment(video: EditorVideo.file(videoPath)),
+      ],
+    ),
+    onProgress,
+  );
+
+  /// 합성 1회: 취소용 작업 ID 보관 > 진행률 전달 > 파일 쓰기
+  Future<void> _renderToFile(
+    String outputVideoPath,
+    VideoRenderData renderData,
+    ValueChanged<double> onProgress,
+  ) async {
+    _runningTaskId = renderData.id;
+    final StreamSubscription<ProgressModel> progressSubscription = renderData
+        .progressStream
+        .listen((ProgressModel progress) => onProgress(progress.progress));
+    try {
+      await ProVideoEditor.instance.renderVideoToFile(
+        outputVideoPath,
+        renderData,
+      );
+    } on RenderCanceledException {
+      throw const VideoExportCancelledException();
+    } finally {
+      _runningTaskId = null;
+      await progressSubscription.cancel();
+    }
   }
 
   @override

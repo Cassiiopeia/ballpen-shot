@@ -96,6 +96,7 @@ class VideoExportService {
         onProgress: onProgress,
         isCancelRequested: isCancelRequested,
       );
+      await _addLogoLayer(request, overlayFrames, frameDirectory);
       if (isCancelRequested()) throw const VideoExportCancelledException();
       onStageChanged(VideoExportStage.encoding);
       await _engine.render(
@@ -124,6 +125,81 @@ class VideoExportService {
       // (성공·실패 공통) 임시 겹침 그림 삭제
       await _deleteIfExists(frameDirectory);
     }
+  }
+
+  /// 내 로고: 영상 전체에 걸치는 겹침 층을 맨 위에 추가
+  Future<void> _addLogoLayer(
+    VideoExportRequest request,
+    List<OverlayFrameFile> overlayFrames,
+    Directory frameDirectory,
+  ) async {
+    final LogoOverlayRasterizer? logo = request.logo;
+    if (logo == null) return;
+    final String logoPath = '${frameDirectory.path}/logo.png';
+    final (int widthPixels, int heightPixels) = overlaySizePixels(
+      request.videoAspectRatio,
+    );
+    await logo.writeToFile(
+      widthPixels: widthPixels,
+      heightPixels: heightPixels,
+      isMirrored: request.isMirrored,
+      filePath: logoPath,
+    );
+    overlayFrames.add(OverlayFrameFile(filePath: logoPath));
+  }
+
+  /// 타구마다 만든 영상 > 순서대로 이어 붙임 (진행률은 타구 수 + 이어 붙이기 1 로 나눔)
+  Future<String> exportJoined({
+    required List<(VideoExportRequest, OverlayFrameRasterizer)> clips,
+    required ValueChanged<double> onProgress,
+    required bool Function() isCancelRequested,
+  }) async {
+    final int stepCount = clips.length + 1;
+    final List<String> clipPaths = <String>[];
+    try {
+      for (final (int index, (request, rasterizer)) in clips.indexed) {
+        clipPaths.add(
+          await export(
+            request: request,
+            rasterizer: rasterizer,
+            onProgress: (double progress) =>
+                onProgress((index + progress) / stepCount),
+            onStageChanged: (_) {},
+            isCancelRequested: isCancelRequested,
+          ),
+        );
+      }
+      if (isCancelRequested()) throw const VideoExportCancelledException();
+      return await _join(clipPaths, onProgress, stepCount);
+    } finally {
+      // (성공·실패 공통) 타구별 중간 영상 삭제
+      for (final String clipPath in clipPaths) {
+        await deleteExport(clipPath);
+      }
+    }
+  }
+
+  Future<String> _join(
+    List<String> clipPaths,
+    ValueChanged<double> onProgress,
+    int stepCount,
+  ) async {
+    final Directory exportDirectory = await _createExportDirectory();
+    final String outputVideoPath = '${exportDirectory.path}/$outputFileName';
+    try {
+      await _engine.join(
+        videoPaths: clipPaths,
+        outputVideoPath: outputVideoPath,
+        onProgress: (double progress) => onProgress(
+          (clipPaths.length + progress.clamp(0.0, 1.0)) / stepCount,
+        ),
+      );
+    } catch (_) {
+      await _deleteIfExists(exportDirectory);
+      rethrow;
+    }
+    AppLogger.info('video export joined', 'clips=${clipPaths.length}');
+    return outputVideoPath;
   }
 
   /// 구간 끝이 영상 끝이면 null (끝을 자르지 않음)

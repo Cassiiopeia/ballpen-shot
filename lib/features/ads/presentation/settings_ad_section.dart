@@ -16,8 +16,7 @@ class SettingsAdSection extends ConsumerStatefulWidget {
   const SettingsAdSection({super.key});
 
   static const String sectionTitle = '광고';
-  static const String rowTitle =
-      '광고 보고 ${AdPolicy.rewardedSaveCredits}번 광고 없이';
+  static const String rowTitle = '광고 보고 ${AdPolicy.rewardedSaveCredits}번 광고 없이';
   static const String unavailableValue = '지금은 광고가 없어요';
   static const String privacyRowTitle = '광고 개인정보 설정';
 
@@ -39,6 +38,9 @@ class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
   Future<void> _checkPrivacyOptions() async {
     final AdGateway gateway = ref.read(adGatewayProvider);
     if (!gateway.isSupported) return;
+    // 구매자는 광고 SDK를 건드리지 않음
+    await ref.read(featureAccessProvider.notifier).restored;
+    if (!mounted || ref.read(featureAccessProvider).isAdFree) return;
     final bool isRequired = await gateway.isPrivacyOptionsRequired();
     if (mounted) setState(() => _isPrivacyOptionsRequired = isRequired);
   }

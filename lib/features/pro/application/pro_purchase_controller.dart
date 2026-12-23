@@ -1,0 +1,157 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/pro/data/store_pro_purchase_service.dart';
+import 'package:ballpen_shot/features/pro/domain/pro_purchase_service.dart';
+
+final proPurchaseServiceProvider = Provider<ProPurchaseService>((Ref ref) {
+  if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) {
+    return const NoopProPurchaseService();
+  }
+  final StoreProPurchaseService service = StoreProPurchaseService(
+    isAndroid: Platform.isAndroid,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// 구매 화면이 보여 줄 안내
+enum ProNotice { none, pending, failed, restoreNotFound, restoreFailed }
+
+/// 구매 화면 상태
+@immutable
+class ProPurchaseState {
+  const ProPurchaseState({
+    this.price,
+    this.isPriceLoading = false,
+    this.isBusy = false,
+    this.isPending = false,
+    this.notice = ProNotice.none,
+  });
+
+  // 스토어가 준 현지화 가격 (null: 못 읽음)
+  final String? price;
+  final bool isPriceLoading;
+  // 결제 창·복원 진행 중
+  final bool isBusy;
+  // 결제 대기 중인 거래가 있음 (시트를 다시 열어도 유지)
+  final bool isPending;
+  final ProNotice notice;
+
+  ProPurchaseState copyWith({
+    String? price,
+    bool? isPriceLoading,
+    bool? isBusy,
+    bool? isPending,
+    ProNotice? notice,
+  }) => ProPurchaseState(
+    price: price ?? this.price,
+    isPriceLoading: isPriceLoading ?? this.isPriceLoading,
+    isBusy: isBusy ?? this.isBusy,
+    isPending: isPending ?? this.isPending,
+    notice: notice ?? this.notice,
+  );
+}
+
+final proPurchaseProvider =
+    NotifierProvider<ProPurchaseController, ProPurchaseState>(
+      ProPurchaseController.new,
+    );
+
+/// 구매 흐름: 시작·복귀 때 보유 확인(환불 반영) > 구매·복원 > 등급 저장
+class ProPurchaseController extends Notifier<ProPurchaseState> {
+  AppLifecycleListener? _lifecycleListener;
+
+  ProPurchaseService get _service => ref.read(proPurchaseServiceProvider);
+
+  @override
+  ProPurchaseState build() {
+    final ProPurchaseService service = ref.watch(proPurchaseServiceProvider);
+    final StreamSubscription<ProPurchaseEvent> subscription = service.events
+        .listen((ProPurchaseEvent event) => unawaited(_onEvent(event)));
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () => unawaited(syncOwnership()),
+    );
+    ref.onDispose(() {
+      unawaited(subscription.cancel());
+      _lifecycleListener?.dispose();
+    });
+    return const ProPurchaseState();
+  }
+
+  /// 스토어 보유 여부를 등급에 반영. 조회 실패(오프라인)는 저장된 등급 유지
+  Future<bool?> syncOwnership() async {
+    final bool? isOwned = await _service.hasOwnedPurchase();
+    if (isOwned != null && ref.mounted) {
+      await ref.read(featureAccessProvider.notifier).setPurchased(isOwned);
+      if (ref.mounted) {
+        state = state.copyWith(isPending: _service.hasPendingPurchase);
+      }
+    }
+    return isOwned;
+  }
+
+  /// 구매 화면을 열 때: 이전 안내를 지우고 가격 읽기
+  Future<void> loadPrice() async {
+    state = state.copyWith(
+      notice: ProNotice.none,
+      isBusy: false,
+      isPriceLoading: true,
+    );
+    final String? price = await _service.loadPrice();
+    if (!ref.mounted) return;
+    state = state.copyWith(price: price, isPriceLoading: false);
+  }
+
+  Future<void> buy() async {
+    if (state.isBusy) return;
+    state = state.copyWith(isBusy: true, notice: ProNotice.none);
+    final bool isStarted = await _service.buy();
+    if (!ref.mounted || isStarted) return;
+    state = state.copyWith(isBusy: false, notice: ProNotice.failed);
+  }
+
+  Future<void> restore() async {
+    if (state.isBusy) return;
+    state = state.copyWith(isBusy: true, notice: ProNotice.none);
+    final bool? isOwned = await syncOwnership();
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      isBusy: false,
+      notice: switch (isOwned) {
+        true => ProNotice.none,
+        false => ProNotice.restoreNotFound,
+        null => ProNotice.restoreFailed,
+      },
+    );
+  }
+
+  Future<void> _onEvent(ProPurchaseEvent event) async {
+    switch (event) {
+      case ProOwned():
+        await ref.read(featureAccessProvider.notifier).setPurchased(true);
+        if (ref.mounted) {
+          state = state.copyWith(
+            isBusy: false,
+            isPending: false,
+            notice: ProNotice.none,
+          );
+        }
+      case ProPurchasePending():
+        state = state.copyWith(isBusy: false, isPending: true);
+      case ProPurchaseCancelled():
+        state = state.copyWith(isBusy: false);
+      case ProPurchaseFailed():
+        state = state.copyWith(
+          isBusy: false,
+          isPending: false,
+          notice: ProNotice.failed,
+        );
+    }
+  }
+}

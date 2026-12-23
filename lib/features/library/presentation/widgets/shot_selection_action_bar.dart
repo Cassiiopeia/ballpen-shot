@@ -30,6 +30,8 @@ class ShotSelectionActionBar extends ConsumerWidget {
   });
 
   static const String deleteLabel = '삭제';
+  // 타구 2개 이상 선택했을 때의 영상 저장 버튼
+  static const String joinLabel = '이어 저장';
   static const String removeFavoriteSemanticLabel = '즐겨찾기 해제';
   static const String overwriteEditedFlightsMessage = '고친 선이 바뀌어요';
 
@@ -119,9 +121,11 @@ class ShotSelectionActionBar extends ConsumerWidget {
     final bool isSingleSelection = selectedShots.length == 1;
     return <Widget>[
       _buildAction(
-        label: BsLabels.saveVideo,
-        icon: Icons.download_rounded,
-        onPressed: isSingleSelection ? onSaveVideoPressed : null,
+        label: selectedShots.length > 1 ? joinLabel : BsLabels.saveVideo,
+        icon: selectedShots.length > 1
+            ? Icons.video_library_outlined
+            : Icons.download_rounded,
+        onPressed: selectedShots.isEmpty ? null : onSaveVideoPressed,
       ),
       _buildAction(
         label: ShotVideoInfoTexts.actionLabel,

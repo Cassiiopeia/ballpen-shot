@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
@@ -16,6 +22,19 @@ class EditorExportDeliveryActions extends ConsumerWidget {
   const EditorExportDeliveryActions({super.key, required this.state});
 
   final VideoExportState state;
+
+  static const String adFreeLabel = '광고 없이 쓰기';
+  // 광고를 본 직후로 치는 시간
+  static const Duration _justSawAdWindow = Duration(minutes: 3);
+
+  bool _canOfferAdFree(WidgetRef ref) {
+    final DateTime? shownAt = ref
+        .watch(adCoordinatorProvider)
+        .lastFullScreenAdAt;
+    return !ref.watch(featureAccessProvider).isAdFree &&
+        shownAt != null &&
+        DateTime.now().difference(shownAt) < _justSawAdWindow;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,6 +69,21 @@ class EditorExportDeliveryActions extends ConsumerWidget {
           isPrimary: state.isSavedToGallery,
           onPressed: notifier.share,
         ),
+        if (_canOfferAdFree(ref)) ...<Widget>[
+          const SizedBox(height: BsSpacing.sm),
+          BsPillButton(
+            label: adFreeLabel,
+            isExpanded: true,
+            isTextOnly: true,
+            onPressed: () => unawaited(
+              showProOfferSheet(
+                context,
+                ref,
+                onLogoPressed: () => unawaited(showExportLogoSheet(context)),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: BsSpacing.sm),
         BsPillButton(
           label: BsLabels.close,
