@@ -69,30 +69,29 @@ abstract final class FlightDotStage {
     return _toDrawablePoints(scanner, ball, clock, sourceSize);
   }
 
-  /// 묶음마다 읽기 > 별도 isolate에서 추가, 추적이 끝나면 멈춤
+  /// 묶음마다 별도 isolate에서 추가, 계산하는 동안 다음 묶음을 미리 읽음 (#728), 추적이 끝나면 멈춤
   static Future<FlightDotScanner> _scan(
     FlightDotScanner initial,
     _SampleClock clock,
     Future<List<RegionFrame>> Function(List<int> frameIndices) read,
   ) async {
     FlightDotScanner scanner = initial;
+    Future<List<RegionFrame>>? prefetched;
     for (
       int start = 0;
       start <= clock.lastSample && !scanner.isFinished;
       start += chunkSamples
     ) {
-      final List<int> samples = <int>[
-        for (
-          int sample = start;
-          sample <= math.min(clock.lastSample, start + chunkSamples - 1);
-          sample++
-        )
-          sample,
-      ];
-      final List<RegionFrame> frames = await read(<int>[
-        for (final int sample in samples) clock.toFrame(sample),
-      ]);
+      final List<int> samples = clock.chunkFrom(start);
+      final List<RegionFrame> frames =
+          await (prefetched ?? read(clock.toFrames(samples)));
+      prefetched = null;
       if (frames.length != samples.length) break;
+      // 다음 묶음 미리 읽기 (실패·취소는 다음 차례에서 기다릴 때 전달)
+      final List<int> nextSamples = clock.chunkFrom(start + chunkSamples);
+      if (nextSamples.isNotEmpty) {
+        prefetched = read(clock.toFrames(nextSamples))..ignore();
+      }
       scanner = await tracedCompute(_addChunk, (
         scanner,
         <FlightScanFrame>[
@@ -105,6 +104,8 @@ abstract final class FlightDotStage {
         ],
       ), workName: 'flightDots');
     }
+    // 쓰지 않는 미리 읽기: 끝날 때까지 기다림 (다음 단계의 디코더 사용과 겹치지 않게, 실패는 결과에 영향 없음)
+    await prefetched?.then((_) {}, onError: (Object _) {});
     return scanner;
   }
 
@@ -239,6 +240,18 @@ class _SampleClock {
   late final int lastSample;
 
   int toFrame(int sample) => firstFrame + sample * frameStep;
+
+  List<int> toFrames(List<int> samples) => samples.map(toFrame).toList();
+
+  /// 시작 순번부터 한 묶음의 순번 (마지막 순번을 넘으면 빈 목록)
+  List<int> chunkFrom(int start) => <int>[
+    for (
+      int sample = start;
+      sample <= math.min(lastSample, start + FlightDotStage.chunkSamples - 1);
+      sample++
+    )
+      sample,
+  ];
 
   double toSeconds(int sample) => toFrame(sample) / videoInfo.framesPerSecond;
 }
