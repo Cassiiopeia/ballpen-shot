@@ -8,7 +8,7 @@ import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_inte
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/pro/domain/pro_purchase_service.dart';
 
-/// 스토어 일회성 상품 `pro_unlock` 결제 (Play 일회성, App Store 비소모성)
+/// 스토어 일회성 상품 `ballpen_pro_unlock` 결제 (Play 일회성, App Store 비소모성)
 /// 흐름: 구매 스트림 구독(생성 즉시) > 상품 조회 > 결제 창 > 구매 확인(Android acknowledge, iOS finish)
 /// 보유 조회: Android 는 보유 내역 조회, iOS 는 StoreKit 2 currentEntitlements 복원 (로그인 창 없음, 환불 제외)
 class StoreProPurchaseService implements ProPurchaseService {
@@ -21,8 +21,8 @@ class StoreProPurchaseService implements ProPurchaseService {
     );
   }
 
-  // 두 스토어에 같은 ID 로 만든 상품
-  static const String productId = 'pro_unlock';
+  // 두 스토어에 같은 ID (App Store 는 계정 전체에서 유일해야 해 앱 이름을 붙임)
+  static const String productId = 'ballpen_pro_unlock';
   static const String _logTag = 'pro';
 
   // 복원 응답 뒤 복원 거래가 스트림으로 늦게 도착할 여유 (iOS)
@@ -45,6 +45,10 @@ class StoreProPurchaseService implements ProPurchaseService {
   Stream<ProPurchaseEvent> get events => _events.stream;
 
   @override
+  bool get isProductMissing => _isProductMissing;
+  bool _isProductMissing = false;
+
+  @override
   bool get hasPendingPurchase => _hasPendingPurchase;
   bool _hasPendingPurchase = false;
 
@@ -60,6 +64,9 @@ class StoreProPurchaseService implements ProPurchaseService {
       final ProductDetailsResponse response = await _store.queryProductDetails(
         <String>{productId},
       );
+      // 오류 없는 "없음" 응답만 미등록으로 판단 (오프라인은 error 가 채워짐)
+      _isProductMissing =
+          response.error == null && response.notFoundIDs.contains(productId);
       if (response.productDetails.isEmpty) {
         // 상품 미등록·유료 앱 계약 미서명도 여기
         AppLogger.warning(

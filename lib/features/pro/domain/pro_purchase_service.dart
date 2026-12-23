@@ -33,6 +33,9 @@ abstract interface class ProPurchaseService {
   /// 현지화 가격 문자열. null = 상품을 읽지 못함 (오프라인, 상품 미등록)
   Future<String?> loadPrice();
 
+  /// 마지막 상품 조회가 성공했는데 스토어에 상품이 없었는가 (조회 실패는 false)
+  bool get isProductMissing;
+
   /// 결제 창을 띄웠으면 true. 결과는 [events] 로 옴
   Future<bool> buy();
 
@@ -52,6 +55,9 @@ class NoopProPurchaseService implements ProPurchaseService {
 
   @override
   Future<String?> loadPrice() async => null;
+
+  @override
+  bool get isProductMissing => false;
 
   @override
   Future<bool> buy() async => false;

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
+import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
@@ -69,7 +70,8 @@ class EditorExportDeliveryActions extends ConsumerWidget {
           isPrimary: state.isSavedToGallery,
           onPressed: notifier.share,
         ),
-        if (_canOfferAdFree(ref)) ...<Widget>[
+        if (ref.watch(isProOfferedProvider) &&
+            _canOfferAdFree(ref)) ...<Widget>[
           const SizedBox(height: BsSpacing.sm),
           BsPillButton(
             label: adFreeLabel,

@@ -27,6 +27,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
     required this.onReanalyzeConfirmed,
     required this.onSaveVideoPressed,
     required this.onDeletePressed,
+    this.isJoinOffered = false,
   });
 
   static const String deleteLabel = '삭제';
@@ -47,6 +48,8 @@ class ShotSelectionActionBar extends ConsumerWidget {
   // 고른 샷 한 개 영상 저장 (null이면 비활성)
   final VoidCallback? onSaveVideoPressed;
   final VoidCallback onDeletePressed;
+  // 2개 이상 골랐을 때 이어 저장을 보여 주는가
+  final bool isJoinOffered;
 
   static String formatReanalyzeConfirmTitle(int shotCount) => '다시 분석할까요?';
 
@@ -119,13 +122,12 @@ class ShotSelectionActionBar extends ConsumerWidget {
   /// 1개일 때만 쓰는 칸: 영상 저장, 정보
   List<Widget> _buildSingleShotActions(BuildContext context) {
     final bool isSingleSelection = selectedShots.length == 1;
+    final bool isJoin = isJoinOffered && selectedShots.length > 1;
     return <Widget>[
       _buildAction(
-        label: selectedShots.length > 1 ? joinLabel : BsLabels.saveVideo,
-        icon: selectedShots.length > 1
-            ? Icons.video_library_outlined
-            : Icons.download_rounded,
-        onPressed: selectedShots.isEmpty ? null : onSaveVideoPressed,
+        label: isJoin ? joinLabel : BsLabels.saveVideo,
+        icon: isJoin ? Icons.video_library_outlined : Icons.download_rounded,
+        onPressed: isSingleSelection || isJoin ? onSaveVideoPressed : null,
       ),
       _buildAction(
         label: ShotVideoInfoTexts.actionLabel,

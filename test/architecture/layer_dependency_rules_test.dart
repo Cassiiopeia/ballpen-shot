@@ -27,7 +27,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   // pro (평생 이용권 결제·안내): core 만 알고, editor(고급 기능 저장)·home(시작 때 보유 확인)·settings(PRO 줄)가 씀
   'pro': <String>{'trajectory'},
   'auto_track': <String>{'trajectory'},
-  'library': <String>{'shot_overlay', 'trajectory'},
+  'library': <String>{'pro', 'shot_overlay', 'trajectory'},
   'shot_overlay': <String>{'trajectory'},
   // video_import (고른 영상 하나씩 가져오기 상태·취소·공간 확인): core 만 알고, 분석 줄(analysis_queue)·홈(home)이 씀
   'video_import': <String>{},
