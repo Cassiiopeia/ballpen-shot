@@ -14,7 +14,7 @@ typedef SmoothedTrack = ({
 /// 관측 공 경로 평활: 점 사이 거리 매개변수 Whittaker 평활(2차 미분 벌점, 불균등 간격) > 큰 잔차 점 제외 반복
 /// 세기는 사다리 중 남긴 점 잔차 RMS가 잡음 목표 이하인 가장 센 값 (잡음만큼만 벗어나고 나머지는 매끄럽게)
 /// 센 평활이 실제 점(끝 휘어짐 등)을 더 빼서 목표를 맞추면 그 세기는 쓰지 않음
-/// S자(잘못 잡힌 앞쪽 점 등)로 남으면 S자가 사라지는 가장 약한 세기로 다시 평활 (없거나, 마지막 점을 남기고도 선 끝이 거기서 떨어지면 그대로)
+/// S자(잘못 잡힌 앞쪽 점 등)로 남으면 S자가 사라지는 가장 약한 세기로 다시 평활 (없으면 그대로)
 abstract final class ObservedTrackSmoother {
   // 잡음 목표: 남긴 점 잔차 RMS 상한 (긴 변 비율, 1920px 기준 2px)
   static const double noiseRmsLongSideFraction = 2 / 1920;
@@ -45,23 +45,10 @@ abstract final class ObservedTrackSmoother {
     if (!_isSCurve(withinNoise.positions)) return withinNoise;
     for (final double strength in _ladderStrengths()) {
       final SmoothedTrack candidate = _smoothRobustly(positions, strength);
-      if (_isSCurve(candidate.positions)) continue;
-      // 더 센 평활은 끝이 더 멀어지므로 여기서 끝냄
-      return _isDetachedFromKeptEnd(positions, candidate)
-          ? withinNoise
-          : candidate;
+      if (!_isSCurve(candidate.positions)) return candidate;
     }
     return withinNoise;
   }
-
-  /// 마지막 점을 남겼는데 선 끝이 제외 판정 하한보다 멂 (끝점을 뺀 평활은 의도한 제외라 해당 없음)
-  static bool _isDetachedFromKeptEnd(
-    List<TrackPosition> positions,
-    SmoothedTrack track,
-  ) =>
-      track.keptIndexes.last == positions.length - 1 &&
-      _distance(positions.last, track.positions.last) >
-          outlierFloorLongSideFraction;
 
   /// 사다리 중 잡음 목표 안이고 약한 세기보다 점을 더 빼지 않는 가장 센 평활
   static SmoothedTrack _smoothWithinNoise(List<TrackPosition> positions) {
