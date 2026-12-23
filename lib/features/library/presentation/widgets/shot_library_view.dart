@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_scrim.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -306,6 +307,8 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
           ? null
           : _onExportPressed,
       onDeletePressed: _onDeletePressed,
+      isJoinOffered:
+          widget.onJoinShotsPressed != null && ref.watch(isProOfferedProvider),
     );
   }
 

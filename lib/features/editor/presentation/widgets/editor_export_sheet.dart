@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
+import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -246,8 +247,11 @@ class EditorExportSheet extends ConsumerWidget {
     WidgetRef ref,
     ExportAfterAction afterAction,
   ) async {
+    // 상품이 없으면 켜 둔 로고는 빼고 저장 (결제 화면으로 막지 않음)
     final bool isUsingPro =
-        isProRequired || ref.read(exportLogoProvider).isApplied;
+        isProRequired ||
+        (ref.read(isProOfferedProvider) &&
+            ref.read(exportLogoProvider).isApplied);
     if (isUsingPro && !ref.read(featureAccessProvider).hasProFeatures) {
       final bool isBought = await showProOfferSheet(context, ref);
       if (!isBought || !context.mounted) return;

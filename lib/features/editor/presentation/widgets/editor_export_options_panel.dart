@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sh
 import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -124,6 +125,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
 
   /// 없음 / 넣기 (등록 전이면 넣기를 누를 때 로고 시트), 넣는 중이면 바꾸기
   Widget _buildLogoGroup(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isProOfferedProvider)) return const SizedBox.shrink();
     final ExportLogo logo = ref.watch(exportLogoProvider);
     final ExportLogoNotifier notifier = ref.read(exportLogoProvider.notifier);
     return _OptionGroup(

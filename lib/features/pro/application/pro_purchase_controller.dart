@@ -20,6 +20,17 @@ final proPurchaseServiceProvider = Provider<ProPurchaseService>((Ref ref) {
   return service;
 });
 
+/// PRO 진입점 노출 여부: 구매자는 항상, 그 외는 스토어에 상품이 없다고 확인되면 숨김
+final isProOfferedProvider = Provider<bool>(
+  (Ref ref) =>
+      ref.watch(featureAccessProvider).hasProFeatures ||
+      !ref.watch(
+        proPurchaseProvider.select(
+          (ProPurchaseState state) => state.isProductMissing,
+        ),
+      ),
+);
+
 /// 구매 화면이 보여 줄 안내
 enum ProNotice { none, pending, failed, restoreNotFound, restoreFailed }
 
@@ -28,6 +39,7 @@ enum ProNotice { none, pending, failed, restoreNotFound, restoreFailed }
 class ProPurchaseState {
   const ProPurchaseState({
     this.price,
+    this.isProductMissing = false,
     this.isPriceLoading = false,
     this.isBusy = false,
     this.isPending = false,
@@ -36,6 +48,8 @@ class ProPurchaseState {
 
   // 스토어가 준 현지화 가격 (null: 못 읽음)
   final String? price;
+  // 스토어에 상품이 없음 (조회 성공, notFound)
+  final bool isProductMissing;
   final bool isPriceLoading;
   // 결제 창·복원 진행 중
   final bool isBusy;
@@ -45,12 +59,14 @@ class ProPurchaseState {
 
   ProPurchaseState copyWith({
     String? price,
+    bool? isProductMissing,
     bool? isPriceLoading,
     bool? isBusy,
     bool? isPending,
     ProNotice? notice,
   }) => ProPurchaseState(
     price: price ?? this.price,
+    isProductMissing: isProductMissing ?? this.isProductMissing,
     isPriceLoading: isPriceLoading ?? this.isPriceLoading,
     isBusy: isBusy ?? this.isBusy,
     isPending: isPending ?? this.isPending,
@@ -84,8 +100,19 @@ class ProPurchaseController extends Notifier<ProPurchaseState> {
     return const ProPurchaseState();
   }
 
+  /// 상품 조회 결과 반영 (시작·복귀마다: 뒤늦게 등록한 상품도 열림)
+  Future<void> _refreshProduct() async {
+    final String? price = await _service.loadPrice();
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      price: price,
+      isProductMissing: _service.isProductMissing,
+    );
+  }
+
   /// 스토어 보유 여부를 등급에 반영. 조회 실패(오프라인)는 저장된 등급 유지
   Future<bool?> syncOwnership() async {
+    unawaited(_refreshProduct());
     final bool? isOwned = await _service.hasOwnedPurchase();
     if (isOwned != null && ref.mounted) {
       await ref.read(featureAccessProvider.notifier).setPurchased(isOwned);
@@ -105,7 +132,11 @@ class ProPurchaseController extends Notifier<ProPurchaseState> {
     );
     final String? price = await _service.loadPrice();
     if (!ref.mounted) return;
-    state = state.copyWith(price: price, isPriceLoading: false);
+    state = state.copyWith(
+      price: price,
+      isPriceLoading: false,
+      isProductMissing: _service.isProductMissing,
+    );
   }
 
   Future<void> buy() async {
