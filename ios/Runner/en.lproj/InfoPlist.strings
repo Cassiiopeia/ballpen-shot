@@ -1,0 +1,4 @@
+/* 권한 요청 문구 (키 목록은 Info.plist 와 같아야 함) */
+"NSUserTrackingUsageDescription" = "Used to show you relevant ads. All features work even if you do not allow it.";
+"NSPhotoLibraryUsageDescription" = "Used to choose a logo image to add to your video.";
+"NSPhotoLibraryAddUsageDescription" = "Used to save the video with the ball trail to your photo library.";
