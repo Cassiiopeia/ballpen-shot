@@ -25,7 +25,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 분석 카드: 보관함 제목 아래 한 장 (진행 고리 그림, "분석 중 2/5", 한 줄, 누르면 목록)
 /// 가져오는 중 > 분석 중 > "5개 중 4개 찾음"(결과를 보면 사라짐, 실패는 다시 시도와 함께 남음)
-/// 높이는 글자 크기에만 따름 (숫자·상태가 바뀌어도 아래 격자가 밀리지 않음)
+/// 숫자가 바뀌어도 높이 그대로 (아래 격자가 밀리지 않음), 폭이 모자란 안내·실패 문구만 두 줄
 class AnalysisProgressCard extends ConsumerWidget {
   const AnalysisProgressCard({
     super.key,
@@ -33,6 +33,9 @@ class AnalysisProgressCard extends ConsumerWidget {
     required this.onPressed,
     required this.onRetryPressed,
   });
+
+  // 제목·한 줄의 최대 줄 수 (360dp 큰 글자에서 잘리지 않게)
+  static const int _maximumTextLines = 2;
 
   // 작업 그림 (샷 그림, 없으면 영상 아이콘)
   final Widget Function(AnalysisJob job) buildThumbnail;
@@ -93,6 +96,7 @@ class AnalysisProgressCard extends ConsumerWidget {
       progress: importState.isCountUnknown
           ? null
           : importState.progressFraction,
+      hasRing: importState.hasProgressBar,
       thumbnail: const Icon(
         Icons.movie_outlined,
         size: BsSizes.icon,
@@ -179,6 +183,8 @@ class AnalysisProgressCard extends ConsumerWidget {
     required double? progress,
     required Widget thumbnail,
     bool isDanger = false,
+    // 취소 안내는 고리 없음 (진행 값이 없어 계속 도는 것을 막음)
+    bool hasRing = true,
     Widget? trailing,
     VoidCallback? onPressed,
   }) {
@@ -197,11 +203,12 @@ class AnalysisProgressCard extends ConsumerWidget {
                     child: thumbnail,
                   ),
                 ),
-                BsProgressSpinner(
-                  progress: progress,
-                  dimension: BsSizes.analysisCardRing,
-                  isDanger: isDanger,
-                ),
+                if (hasRing)
+                  BsProgressSpinner(
+                    progress: progress,
+                    dimension: BsSizes.analysisCardRing,
+                    isDanger: isDanger,
+                  ),
               ],
             ),
           ),
@@ -213,7 +220,7 @@ class AnalysisProgressCard extends ConsumerWidget {
               children: <Widget>[
                 Text(
                   title,
-                  maxLines: 1,
+                  maxLines: _maximumTextLines,
                   overflow: TextOverflow.ellipsis,
                   style: BsTypography.label.copyWith(
                     fontWeight: FontWeight.w600,
@@ -225,7 +232,7 @@ class AnalysisProgressCard extends ConsumerWidget {
                 const SizedBox(height: BsSpacing.xxs),
                 Text(
                   line,
-                  maxLines: 1,
+                  maxLines: _maximumTextLines,
                   overflow: TextOverflow.ellipsis,
                   style: BsTypography.caption.copyWith(
                     color: BsColors.textSecondary,
@@ -238,7 +245,7 @@ class AnalysisProgressCard extends ConsumerWidget {
             ),
           ),
           if (trailing != null) ...<Widget>[
-            const SizedBox(width: BsSpacing.md),
+            const SizedBox(width: BsSpacing.sm),
             trailing,
           ],
         ],
