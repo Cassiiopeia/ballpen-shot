@@ -7,6 +7,7 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 설정 맨 위 PRO 줄: 무료는 안내 시트, 구매자는 이용 중 표시
 class SettingsProSection extends ConsumerWidget {
@@ -22,17 +23,21 @@ class SettingsProSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isPro = ref.watch(featureAccessProvider).hasProFeatures;
-    return BsCardGroup(
-      children: <Widget>[
-        BsListRow(
-          icon: Icons.workspace_premium_outlined,
-          title: title,
-          valueText: isPro ? ownedValue : offerValue,
-          onPressed: () => unawaited(
-            showProOfferSheet(context, ref, onLogoPressed: onLogoPressed),
+    // 아래 여백은 이 묶음이 가짐: PRO 가 없는 빌드의 첫 묶음 위치는 그대로
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BsSpacing.md),
+      child: BsCardGroup(
+        children: <Widget>[
+          BsListRow(
+            icon: Icons.workspace_premium_outlined,
+            title: title,
+            valueText: isPro ? ownedValue : offerValue,
+            onPressed: () => unawaited(
+              showProOfferSheet(context, ref, onLogoPressed: onLogoPressed),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
