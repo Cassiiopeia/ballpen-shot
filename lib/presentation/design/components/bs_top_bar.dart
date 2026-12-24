@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_icon_button.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 상단 바: 왼쪽 원형 뒤로, 가운데 제목, 오른쪽 원형 버튼(있을 때)
 class BsTopBar extends StatelessWidget {
@@ -11,8 +12,6 @@ class BsTopBar extends StatelessWidget {
 
   final String title;
   final Widget? trailing;
-
-  static const String backLabel = '뒤로';
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +24,7 @@ class BsTopBar extends StatelessWidget {
         children: <Widget>[
           BsIconButton(
             icon: Icons.arrow_back_rounded,
-            semanticLabel: backLabel,
+            semanticLabel: AppLocalizations.of(context).commonBack,
             isOutlinedCircle: true,
             onPressed: () => Navigator.of(context).maybePop(),
           ),

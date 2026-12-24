@@ -9,6 +9,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_tile_badge.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 격자 칸 분석 상태 (영상 가림 최소): 아래 얇은 막대 + 왼쪽 아래 작은 표시
 /// 분석 중 = 진행 막대, 대기 = 칸 어둡게 + 빈 막대 + 시계, 실패 = 위험 색 막대 + "실패", 멈춤 = 칸 어둡게 + "멈춤" 딱지, 후보만·못 찾음·적용 대기 = 작은 딱지
@@ -18,15 +19,6 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
 
   final Shot shot;
 
-  static const String waitingSemanticLabel = '분석 대기';
-  static const String failedLabel = '실패';
-  static const String pausedLabel = '멈춤';
-  static const String notFoundLabel = '못 찾음';
-  static const String pendingFlightsLabel = '적용 대기';
-
-  static String formatPossibleLabel(int possibleShotCount) =>
-      '후보 $possibleShotCount개';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ShotAnalysisProgress? analysisProgress = ref.watch(
@@ -35,6 +27,7 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
             progressByShotId[shot.id],
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     final _TileAnalysisState tileState = _resolveState(analysisProgress);
     final Duration switchDuration = BsMotion.resolve(context, BsMotion.normal);
     return Stack(
@@ -63,7 +56,7 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
               duration: switchDuration,
               switchInCurve: BsMotion.curve,
               switchOutCurve: BsMotion.curve,
-              child: _buildMark(tileState),
+              child: _buildMark(texts, tileState),
             ),
           ),
         ),
@@ -120,41 +113,43 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
   }
 
   /// 왼쪽 아래 작은 표시 (없으면 빈 자리)
-  Widget _buildMark(_TileAnalysisState tileState) {
+  Widget _buildMark(AppLocalizations texts, _TileAnalysisState tileState) {
     return switch (tileState) {
-      _TileAnalysisState.waiting => const Icon(
+      _TileAnalysisState.waiting => Icon(
         Icons.schedule_rounded,
-        key: ValueKey<String>('waiting'),
+        key: const ValueKey<String>('waiting'),
         size: BsSizes.iconSmall,
         color: BsColors.textPrimary,
-        semanticLabel: waitingSemanticLabel,
-        shadows: <Shadow>[
+        semanticLabel: texts.analysisStatusWaiting,
+        shadows: const <Shadow>[
           Shadow(color: BsColors.handleOutline, blurRadius: BsSpacing.xs),
         ],
       ),
-      _TileAnalysisState.paused => const BsTileBadge(
-        key: ValueKey<String>('paused'),
-        label: pausedLabel,
+      _TileAnalysisState.paused => BsTileBadge(
+        key: const ValueKey<String>('paused'),
+        label: texts.libraryBadgePaused,
         icon: Icons.play_arrow_rounded,
       ),
-      _TileAnalysisState.failed => const BsTileBadge(
-        key: ValueKey<String>('failed'),
-        label: failedLabel,
+      _TileAnalysisState.failed => BsTileBadge(
+        key: const ValueKey<String>('failed'),
+        label: texts.libraryBadgeFailed,
         icon: Icons.error_outline_rounded,
         isDanger: true,
       ),
-      _TileAnalysisState.pendingFlights => const BsTileBadge(
-        key: ValueKey<String>('pendingFlights'),
-        label: pendingFlightsLabel,
+      _TileAnalysisState.pendingFlights => BsTileBadge(
+        key: const ValueKey<String>('pendingFlights'),
+        label: texts.libraryBadgePendingFlights,
         icon: Icons.auto_fix_high_rounded,
       ),
       _TileAnalysisState.possibles => BsTileBadge(
         key: const ValueKey<String>('possibles'),
-        label: formatPossibleLabel(shot.analysis?.possibleShotCount ?? 0),
+        label: texts.analysisStatusPossibleCount(
+          shot.analysis?.possibleShotCount ?? 0,
+        ),
       ),
-      _TileAnalysisState.notFound => const BsTileBadge(
-        key: ValueKey<String>('notFound'),
-        label: notFoundLabel,
+      _TileAnalysisState.notFound => BsTileBadge(
+        key: const ValueKey<String>('notFound'),
+        label: texts.analysisStatusNotFound,
         icon: Icons.remove_rounded,
       ),
       _TileAnalysisState.analyzing || _TileAnalysisState.none =>

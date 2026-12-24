@@ -18,8 +18,8 @@ class TrajectoryLinePanel extends StatelessWidget {
     required this.onTailPicked,
     required this.onLockedThicknessPicked,
     required this.onLockedTailPicked,
-    this.thicknessTitle = TrajectoryOptionPanel.thicknessTitle,
-    this.tailTitle = TrajectoryOptionPanel.tailTitle,
+    required this.thicknessTitle,
+    required this.tailTitle,
     this.thicknessLabels,
     this.tailLabels,
   });

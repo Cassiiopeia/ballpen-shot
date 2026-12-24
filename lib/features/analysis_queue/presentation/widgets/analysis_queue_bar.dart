@@ -12,7 +12,6 @@ import 'package:ballpen_shot/features/video_import/application/video_import_stat
 import 'package:ballpen_shot/features/video_import/presentation/video_import_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
@@ -21,6 +20,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 분석 줄: 영상 고르기 위에 떠 있는 한 줄 "분석 중 2/5 · 공 찾는 중 · 57%" + 얇은 진행 막대, 누르면 목록 시트
 /// 가져오는 동안은 같은 자리에서 "가져오는 중 3/12" + 취소 (끝나면 분석 줄로 이어짐)
@@ -40,6 +40,7 @@ class AnalysisQueueBar extends ConsumerWidget {
         summary.hasActiveJob && ref.watch(isAnalysisPausedForMemoryProvider);
     final VideoImportState importState = ref.watch(videoImportProvider);
     final bool isImportShown = importState.isShownInBar;
+    final AppLocalizations texts = AppLocalizations.of(context);
     return BsAnimatedSize(
       alignment: Alignment.bottomCenter,
       child: isImportShown || summary.isVisible
@@ -53,8 +54,8 @@ class AnalysisQueueBar extends ConsumerWidget {
                 child: KeyedSubtree(
                   key: ValueKey<bool>(isImportShown),
                   child: isImportShown
-                      ? _buildImportBar(ref, importState)
-                      : _buildBar(summary, isPaused: isPaused),
+                      ? _buildImportBar(ref, texts, importState)
+                      : _buildBar(texts, summary, isPaused: isPaused),
                 ),
               ),
             )
@@ -63,17 +64,23 @@ class AnalysisQueueBar extends ConsumerWidget {
   }
 
   /// 가져오는 줄: 개수를 알면 끝낸 수 / 전체 + 진행 막대, 모르면 잔잔한 대기 막대, 취소는 줄 안 칩
-  Widget _buildImportBar(WidgetRef ref, VideoImportState importState) {
+  Widget _buildImportBar(
+    WidgetRef ref,
+    AppLocalizations texts,
+    VideoImportState importState,
+  ) {
     final String title = switch (importState.phase) {
       VideoImportPhase.importing ||
       VideoImportPhase.completed => VideoImportLabels.formatImporting(
+        texts,
         importState.importedCount,
         importState.totalCount,
       ),
       VideoImportPhase.cancelled => VideoImportLabels.formatCancelled(
+        texts,
         importState.importedCount,
       ),
-      _ => VideoImportLabels.preparing,
+      _ => VideoImportLabels.toPreparing(texts),
     };
     return _buildPill(
       semanticLabel: title,
@@ -84,7 +91,7 @@ class AnalysisQueueBar extends ConsumerWidget {
       hasProgressBar: importState.hasProgressBar,
       trailing: importState.isRunning
           ? BsPillButton(
-              label: BsLabels.cancel,
+              label: texts.commonCancel,
               // 알약 바탕(보조 버튼 색)과 같은 색이면 묻혀서 흰 칩
               isPrimary: true,
               isCompact: true,
@@ -96,12 +103,18 @@ class AnalysisQueueBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildBar(AnalysisQueueSummary summary, {required bool isPaused}) {
+  Widget _buildBar(
+    AppLocalizations texts,
+    AnalysisQueueSummary summary, {
+    required bool isPaused,
+  }) {
     final String title = AnalysisStatusLabels.formatBarTitle(
+      texts,
       summary,
       isPaused: isPaused,
     );
     final String detail = AnalysisStatusLabels.formatBarDetail(
+      texts,
       summary,
       isPaused: isPaused,
     );

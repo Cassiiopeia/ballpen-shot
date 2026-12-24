@@ -43,6 +43,7 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activit
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 홈 화면: 첫 실행이면 소개, 그다음 저장한 샷이 있으면 보관함, 없으면(또는 웹) 시작 화면
 /// 영상 고르기·샷 열기 > 편집 대상 지정 > 편집 화면 이동
@@ -290,6 +291,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 분석 줄 누름: 예약된 삭제 실행 > 목록 시트 (샷이면 샷 이름·그림, 아니면 파일 이름·영상 아이콘)
   void _onAnalysisBarPressed() {
     _commitPendingDeletion();
+    final AppLocalizations texts = AppLocalizations.of(context);
     showAnalysisQueueSheet(
       context,
       AnalysisJobRowSource(
@@ -297,15 +299,12 @@ class _HomePageState extends ConsumerState<HomePage> {
           style: ref.read(newVideoStyleProvider),
           progress: progress,
         ),
-        readTitle: (AnalysisJob job) {
-          final Shot? shot = _findJobShot(job);
-          return shot == null
-              ? job.fileName
-              : _libraryService.formatDistinctShotTitle(
-                  shot,
-                  _readLibrary()?.shots ?? <Shot>[shot],
-                );
-        },
+        readTitle: (AnalysisJob job) => readAnalysisJobTitle(
+          texts,
+          job,
+          shot: _findJobShot(job),
+          libraryShots: _readLibrary()?.shots,
+        ),
         buildLeading: (AnalysisJob job) => AnalysisJobLeading(
           shot: _findJobShot(job),
           thumbnailFilePath: _readLibrary()?.resolveFilePath(
@@ -315,7 +314,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         onOpenPressed: _onJobPressed,
         onRetryPressed: _onRetryJobPressed,
         onCancelPressed: _onCancelJobPressed,
-        readBackgroundLine: () => readAnalysisBackgroundLine(ref),
+        readBackgroundLine: () => readAnalysisBackgroundLine(texts, ref),
       ),
     );
   }

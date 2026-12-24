@@ -1,3 +1,6 @@
+/// 가져오지 못한 사유 3개: 영상 아님, 읽기·복사 실패, 일부만 실패
+enum SharedVideoProblem { rejected, failed, partlyMissed }
+
 /// 다른 앱에서 한 번에 공유받은 영상 묶음 (#332)
 class SharedVideoBatch {
   const SharedVideoBatch({
@@ -20,10 +23,6 @@ class SharedVideoBatch {
     );
   }
 
-  static const String _rejectedMessage = '영상만 가져올 수 있어요';
-  static const String _failedMessage = '영상을 가져오지 못했어요. 다시 공유해 주세요';
-  static const String _partlyMissedMessage = '일부 영상은 가져오지 못했어요. 다시 공유해 주세요';
-
   // 앱 캐시에 복사한 영상 경로 (받은 순서)
   final List<String> videoPaths;
   // 영상이 아니라 거절한 수
@@ -31,10 +30,12 @@ class SharedVideoBatch {
   // 읽기·복사에 실패한 수
   final int failedCount;
 
-  /// 가져오지 못한 것이 있으면 안내 한 줄, 모두 가져왔으면 null
-  String? get problemMessage {
+  /// 가져오지 못한 것이 있으면 사유, 모두 가져왔으면 null
+  SharedVideoProblem? get problem {
     if (rejectedCount + failedCount == 0) return null;
-    if (videoPaths.isNotEmpty) return _partlyMissedMessage;
-    return failedCount > 0 ? _failedMessage : _rejectedMessage;
+    if (videoPaths.isNotEmpty) return SharedVideoProblem.partlyMissed;
+    return failedCount > 0
+        ? SharedVideoProblem.failed
+        : SharedVideoProblem.rejected;
   }
 }

@@ -23,6 +23,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 치는 순간 지정 타구 줄 4가지
 /// 궤적 없음(분석 가능): (못 찾았으면 안내) > 점 찍기 > 치는 순간 지정 / 고르기: 안내 > 취소, 여기서 분석
@@ -61,6 +62,7 @@ class EditorImpactPickRow extends ConsumerWidget {
         impactPickNotifier,
       ),
       EditorSituation.analyzingPickedImpact => _buildAnalyzingRow(
+        context,
         ref.watch(autoTrackProvider),
         autoTrackNotifier,
         impactPickNotifier,
@@ -190,11 +192,13 @@ class EditorImpactPickRow extends ConsumerWidget {
 
   /// 진행 궤적 > "공 찾는 중 · 42%" > 취소(글자, 다시 고르기)
   Widget _buildAnalyzingRow(
+    BuildContext context,
     AutoTrackState autoTrackState,
     AutoTrackNotifier autoTrackNotifier,
     ImpactPickNotifier impactPickNotifier, {
     required bool isPaused,
   }) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     // 메모리를 기다리는 동안은 궤적 대신 일시정지 표시
     return EditorContextLine(
       children: <Widget>[
@@ -209,9 +213,13 @@ class EditorImpactPickRow extends ConsumerWidget {
         EditorContextHint(
           isPaused
               ? AutoTrackStatusLabels.formatPausedProgress(
+                  texts,
                   autoTrackState.progress,
                 )
-              : AutoTrackStatusLabels.formatAnalyzing(autoTrackState.progress),
+              : AutoTrackStatusLabels.formatAnalyzing(
+                  texts,
+                  autoTrackState.progress,
+                ),
         ),
         BsPillButton(
           label: BsLabels.cancel,

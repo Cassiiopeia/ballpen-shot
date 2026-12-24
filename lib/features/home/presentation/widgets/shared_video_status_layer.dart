@@ -7,6 +7,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 공유 받기 표시 내용: 복사 중이면 진행 칸, 아니면 안내 한 줄 (둘 다 없으면 비움)
 typedef SharedVideoStatus = ({
@@ -21,8 +22,6 @@ class SharedVideoStatusLayer extends StatelessWidget {
 
   final SharedVideoStatus status;
 
-  static const String _copyingLabel = '영상 가져오는 중';
-
   @override
   Widget build(BuildContext context) {
     final String? message = status.message;
@@ -35,7 +34,7 @@ class SharedVideoStatusLayer extends StatelessWidget {
           child: Material(
             type: MaterialType.transparency,
             child: status.isCopying
-                ? _buildCopyingPanel()
+                ? _buildCopyingPanel(AppLocalizations.of(context))
                 : BsNoticeToast(message: message!),
           ),
         ),
@@ -44,7 +43,7 @@ class SharedVideoStatusLayer extends StatelessWidget {
   }
 
   /// 진행률을 모르면 문구만
-  Widget _buildCopyingPanel() {
+  Widget _buildCopyingPanel(AppLocalizations texts) {
     final int? copyPercent = status.copyPercent;
     return BsPanel(
       style: BsSurfaceStyle.floatingBar,
@@ -60,8 +59,8 @@ class SharedVideoStatusLayer extends StatelessWidget {
           children: <Widget>[
             Text(
               copyPercent == null
-                  ? _copyingLabel
-                  : '$_copyingLabel $copyPercent%',
+                  ? texts.commonImportingVideo
+                  : '${texts.commonImportingVideo} $copyPercent%',
               textAlign: TextAlign.center,
               style: BsTypography.label,
             ),

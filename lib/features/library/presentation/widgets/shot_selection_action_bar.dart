@@ -5,17 +5,16 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_progress
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_sheet.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_texts.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 5칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 선 바꾸기 · 영상 저장 · 정보 + 떨어진 삭제 1칸
 /// 0개면 모두 비활성, 영상 저장·정보는 1개일 때만, 다시 분석은 대기·분석 중이 아닌 샷이 있을 때만, 삭제는 위험 색
@@ -30,13 +29,6 @@ class ShotSelectionActionBar extends ConsumerWidget {
     required this.onDeletePressed,
     this.isJoinOffered = false,
   });
-
-  static const String deleteLabel = '삭제';
-  static const String changeLineLabel = '선 바꾸기';
-  // 타구 2개 이상 선택했을 때의 영상 저장 버튼
-  static const String joinLabel = '이어 저장';
-  static const String removeFavoriteSemanticLabel = '즐겨찾기 해제';
-  static const String overwriteEditedFlightsMessage = '고친 선이 바뀌어요';
 
   // 패널 높이: 아래 떠 있는 주 요소 공통 (영상 고르기와 같음)
   static const double barHeight = BsSizes.floatingBarHeight;
@@ -55,8 +47,6 @@ class ShotSelectionActionBar extends ConsumerWidget {
   // 2개 이상 골랐을 때 이어 저장을 보여 주는가
   final bool isJoinOffered;
 
-  static String formatReanalyzeConfirmTitle(int shotCount) => '다시 분석할까요?';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Map<String, ShotAnalysisProgress> progressByShotId = ref.watch(
@@ -70,6 +60,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
         );
     final bool isFavoriteSelection =
         hasSelection && selectedShots.every((Shot shot) => shot.isFavorite);
+    final AppLocalizations texts = AppLocalizations.of(context);
     // 주 동작 5칸 패널 + 간격 + 삭제 1칸 패널 (삭제를 떨어뜨리고 위험 색으로 구분)
     return SizedBox(
       height: barHeight,
@@ -80,17 +71,18 @@ class ShotSelectionActionBar extends ConsumerWidget {
             flex: _mainActionCount,
             child: _buildBarPanel(<Widget>[
               _buildAction(
-                label: BsLabels.reanalyze,
+                label: texts.libraryBarReanalyze,
+                semanticLabel: texts.commonReanalyze,
                 icon: Icons.refresh_rounded,
                 onPressed: canReanalyze
-                    ? () => _onReanalyzePressed(context)
+                    ? () => _onReanalyzePressed(context, texts)
                     : null,
               ),
               _buildAction(
-                label: BsLabels.favorites,
+                label: texts.libraryBarFavorite,
                 semanticLabel: isFavoriteSelection
-                    ? removeFavoriteSemanticLabel
-                    : BsLabels.favorites,
+                    ? texts.libraryRemoveFavorite
+                    : texts.commonFavorites,
                 icon: isFavoriteSelection
                     ? Icons.star_rounded
                     : Icons.star_border_rounded,
@@ -104,18 +96,19 @@ class ShotSelectionActionBar extends ConsumerWidget {
                     : null,
               ),
               _buildAction(
-                label: changeLineLabel,
+                label: texts.libraryBarLine,
+                semanticLabel: texts.libraryLineSheetTitle,
                 icon: Icons.gesture_rounded,
                 onPressed: hasSelection ? onChangeLinePressed : null,
               ),
-              ..._buildSingleShotActions(context),
+              ..._buildSingleShotActions(context, texts),
             ]),
           ),
           const SizedBox(width: BsSpacing.sm),
           Expanded(
             child: _buildBarPanel(<Widget>[
               _buildAction(
-                label: deleteLabel,
+                label: texts.libraryBarDelete,
                 icon: Icons.delete_outline_rounded,
                 onPressed: hasSelection ? onDeletePressed : null,
                 foreground: BsColors.danger,
@@ -129,17 +122,21 @@ class ShotSelectionActionBar extends ConsumerWidget {
   }
 
   /// 1개일 때만 쓰는 칸: 영상 저장, 정보
-  List<Widget> _buildSingleShotActions(BuildContext context) {
+  List<Widget> _buildSingleShotActions(
+    BuildContext context,
+    AppLocalizations texts,
+  ) {
     final bool isSingleSelection = selectedShots.length == 1;
     final bool isJoin = isJoinOffered && selectedShots.length > 1;
     return <Widget>[
       _buildAction(
-        label: isJoin ? joinLabel : BsLabels.saveVideo,
+        label: isJoin ? texts.libraryBarJoin : texts.libraryBarSave,
+        semanticLabel: isJoin ? texts.libraryBarJoin : texts.commonSaveVideo,
         icon: isJoin ? Icons.video_library_outlined : Icons.download_rounded,
         onPressed: isSingleSelection || isJoin ? onSaveVideoPressed : null,
       ),
       _buildAction(
-        label: ShotVideoInfoTexts.actionLabel,
+        label: texts.libraryBarInfo,
         icon: Icons.info_outline_rounded,
         onPressed: isSingleSelection
             ? () => ShotVideoInfoSheet.show(context, selectedShots.single.id)
@@ -158,17 +155,20 @@ class ShotSelectionActionBar extends ConsumerWidget {
   }
 
   /// 다시 분석: 직접 고친 선이 섞였으면 한 번 확인 > 받은 동작
-  Future<void> _onReanalyzePressed(BuildContext context) async {
+  Future<void> _onReanalyzePressed(
+    BuildContext context,
+    AppLocalizations texts,
+  ) async {
     final ValueChanged<List<Shot>>? onReanalyzeConfirmed =
         this.onReanalyzeConfirmed;
     if (onReanalyzeConfirmed == null) return;
     if (selectedShots.any((Shot shot) => shot.hasUserEditedFlights)) {
       final bool isConfirmed = await showBsConfirmDialog(
         context: context,
-        title: formatReanalyzeConfirmTitle(selectedShots.length),
-        message: overwriteEditedFlightsMessage,
-        confirmLabel: BsLabels.reanalyze,
-        cancelLabel: BsLabels.cancel,
+        title: texts.libraryReanalyzeTitle,
+        message: texts.libraryReanalyzeMessage,
+        confirmLabel: texts.commonReanalyze,
+        cancelLabel: texts.commonCancel,
         isDestructive: true,
       );
       if (!isConfirmed) return;
@@ -201,11 +201,16 @@ class ShotSelectionActionBar extends ConsumerWidget {
             children: <Widget>[
               Icon(icon, size: BsSizes.icon, color: foreground),
               const SizedBox(height: BsSpacing.xxs),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BsTypography.caption.copyWith(color: foreground),
+              // 긴 언어·큰 글자: 자르거나 넘치지 않고 칸에 맞게 줄임
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: BsTypography.caption.copyWith(color: foreground),
+                  ),
+                ),
               ),
             ],
           ),

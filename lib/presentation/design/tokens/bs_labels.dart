@@ -3,8 +3,6 @@ abstract final class BsLabels {
   static const String cancel = '취소';
   static const String close = '닫기';
   static const String favorites = '즐겨찾기';
-  // 갤러리에서 스윙 영상을 고르는 주 버튼 (시작 화면, 보관함, 첫 실행 소개 마지막 단계)
-  static const String pickVideo = '영상 고르기';
   // 궤적을 입힌 영상 내보내기 (편집 화면 버튼·시트 제목, 보관함 선택 모드 버튼, 설정 구역 제목)
   static const String saveVideo = '영상 저장';
   // 분석 중인 영상을 멈추는 버튼
@@ -24,7 +22,4 @@ abstract final class BsLabels {
   static const String share = '공유하기';
   // 이 앱의 시스템 설정 화면으로 이동 (권한 시트, 설정 권한 묶음)
   static const String openSettings = '설정 열기';
-  // 분석 중 앱을 벗어나도 되는지 (진행 알약, 홈 분석 줄)
-  static const String analysisContinuesInBackground = '다른 앱을 써도 계속 분석해요';
-  static const String analysisNeedsAppOpen = '앱을 켜 두면 끝까지 분석해요';
 }

@@ -273,7 +273,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
 
   String _toPrimaryLabel({required bool isPreviewingLocked}) {
     if (_currentPageIndex >= _lastPageIndex) {
-      return widget.isReplay ? _texts.introConfirm : _texts.introPickVideo;
+      return widget.isReplay ? _texts.introConfirm : _texts.commonPickVideo;
     }
     return isPreviewingLocked
         ? _texts.introContinueWithFreeLine

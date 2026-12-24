@@ -20,6 +20,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 분석 상태를 누르면 단계·시간·취소를 펼치고 실패 시 바로 표시
 /// 선택한 타격 순간은 타구 줄에만 표시해 중복 안내 방지
@@ -174,9 +175,14 @@ class _EditorAnalysisIndicatorState
         (EditorSession session) => session.analysisLink != null,
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     final String label = isPaused
-        ? AutoTrackStatusLabels.formatPausedProgress(state.progress)
-        : _toPillLabel(state, isContinuedAfterClose: isContinuedAfterClose);
+        ? AutoTrackStatusLabels.formatPausedProgress(texts, state.progress)
+        : _toPillLabel(
+            texts,
+            state,
+            isContinuedAfterClose: isContinuedAfterClose,
+          );
     return BsPressable(
       semanticLabel: label,
       semanticValue: _isExpanded ? '펼침' : '접힘',
@@ -249,22 +255,25 @@ class _EditorAnalysisIndicatorState
 
   /// 실패는 그대로, 초안 타구가 있으면 찾은 수, 그 외 대기·분석 중은 닫기 동작을 붙임
   static String _toPillLabel(
+    AppLocalizations texts,
     AutoTrackState state, {
     required bool isContinuedAfterClose,
   }) {
     if (state.status == AutoTrackStatus.failed) {
-      return AutoTrackStatusLabels.failedPillLabel;
+      return AutoTrackStatusLabels.toFailedPillLabel(texts);
     }
     if (state.draftShots.isNotEmpty && state.waitingAheadCount == null) {
       return AutoTrackStatusLabels.formatDraftPill(
+        texts,
         state.draftShots.length,
         state.progress,
       );
     }
     return AutoTrackStatusLabels.withCloseBehavior(
+      texts,
       state.waitingAheadCount != null
-          ? AutoTrackStatusLabels.waitingPillLabel
-          : AutoTrackStatusLabels.formatAnalyzingPill(state.progress),
+          ? AutoTrackStatusLabels.toWaitingPillLabel(texts)
+          : AutoTrackStatusLabels.formatAnalyzingPill(texts, state.progress),
       isContinuedAfterClose: isContinuedAfterClose,
     );
   }

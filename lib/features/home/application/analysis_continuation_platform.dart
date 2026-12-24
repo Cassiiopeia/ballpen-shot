@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 앱 밖 이어 가기 방식 3개 (#152)
 /// continued: 앱 밖에서도 끝까지 (Android 포그라운드 서비스, iOS 26 이상 BGContinuedProcessingTask)
@@ -119,44 +119,54 @@ class AnalysisContinuationProgress {
 /// 앱 밖 진행 알림·완료 알림 문구 (네이티브 알림·시스템 진행 화면에 그대로 표시)
 abstract final class AnalysisContinuationTexts {
   // 진행 알림의 취소 버튼 (Android)
-  static const String cancelAction = '취소';
-  // 메모리 부족으로 멈춘 영상이 있는 완료 알림 제목
-  static const String memoryStoppedTitle = '메모리가 부족해 멈췄어요';
-  static const String memoryStoppedDetail = '앱에서 다시 분석해 주세요';
+  static String toCancelAction(AppLocalizations texts) => texts.commonCancel;
 
   /// 진행 제목: "분석 중 2/5", 메모리를 기다리면 "잠시 멈춤 2/5"
-  static String toProgressTitle(AnalysisContinuationProgress progress) =>
-      '${progress.isPaused ? AnalysisPauseLabels.title : '분석 중'}'
+  static String toProgressTitle(
+    AppLocalizations texts,
+    AnalysisContinuationProgress progress,
+  ) =>
+      '${progress.isPaused ? texts.analysisStatusPaused : texts.analysisStatusAnalyzing}'
       ' ${progress.currentNumber}/${progress.totalCount}';
 
   /// 진행 한 줄: "57%", 멈춤이면 "57% · 여유가 생기면 이어서 할게요"
-  static String toProgressDetail(AnalysisContinuationProgress progress) =>
-      progress.isPaused
-      ? '${progress.percent}% · ${AnalysisPauseLabels.resumeLine}'
+  static String toProgressDetail(
+    AppLocalizations texts,
+    AnalysisContinuationProgress progress,
+  ) => progress.isPaused
+      ? '${progress.percent}% · ${texts.analysisStatusResumeLine}'
       : '${progress.percent}%';
 
   // 시스템이 이어 가기를 끝냈을 때 진행 화면 한 줄
-  static const String resumeOnOpenDetail = '앱을 열면 이어서 할게요';
+  static String toResumeOnOpenDetail(AppLocalizations texts) =>
+      texts.notificationResumeOnOpen;
 
   /// 시스템이 이어 가기를 끝냈을 때 제목: "잠시 멈춤 2/5"
-  static String toPausedTitle(AnalysisContinuationProgress progress) =>
-      '${AnalysisPauseLabels.title}'
+  static String toPausedTitle(
+    AppLocalizations texts,
+    AnalysisContinuationProgress progress,
+  ) =>
+      '${texts.analysisStatusPaused}'
       ' ${progress.currentNumber}/${progress.totalCount}';
 
   /// 완료 제목: 메모리로 멈춘 영상이 있으면 그 사유, 끝난 샷이 있으면 "분석 완료 3개", 모두 실패면 "분석 실패 2개"
-  static String toCompletionTitle(AnalysisContinuationProgress progress) =>
-      progress.memoryStoppedCount > 0
-      ? memoryStoppedTitle
+  static String toCompletionTitle(
+    AppLocalizations texts,
+    AnalysisContinuationProgress progress,
+  ) => progress.memoryStoppedCount > 0
+      ? texts.analysisStatusFailureMemory
       : progress.finishedCount > 0
-      ? '분석 완료 ${progress.finishedCount}개'
-      : '분석 실패 ${progress.failedCount}개';
+      ? texts.notificationAnalysisDone(progress.finishedCount)
+      : texts.notificationAnalysisFailed(progress.failedCount);
 
   /// 완료 한 줄: 메모리 멈춤이면 "앱에서 다시 분석해 주세요", 끝난 샷과 실패가 섞이면 "실패 1개", 아니면 없음
-  static String? toCompletionDetail(AnalysisContinuationProgress progress) =>
-      progress.memoryStoppedCount > 0
-      ? memoryStoppedDetail
+  static String? toCompletionDetail(
+    AppLocalizations texts,
+    AnalysisContinuationProgress progress,
+  ) => progress.memoryStoppedCount > 0
+      ? texts.notificationMemoryDetail
       : progress.finishedCount > 0 && progress.failedCount > 0
-      ? '실패 ${progress.failedCount}개'
+      ? texts.analysisStatusFailedCount(progress.failedCount)
       : null;
 }
 
