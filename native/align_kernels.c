@@ -1,4 +1,4 @@
-// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기 (#734)
+// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기·상자 정렬 (#734)
 // 식·연산 순서는 frame_warper.dart·plane_shift_estimator.dart·subpixel_shift_refiner.dart 와 같음
 // -ffp-contract=off 로 결과 비트 동일 (hook/build.dart), 메모리 할당 없음 (버퍼는 전부 Dart 소유)
 #include <math.h>
@@ -180,4 +180,54 @@ void bs_stack_plane(const uint8_t *rgb, int32_t sourceWidth, int32_t sourceHeigh
       blue[column] = scaled[from[2]];
     }
   }
+}
+
+// 비행 상자 정렬 (#734, model_input_builder.dart warpBox·_Sampler 와 같은 식·순서): 1/32 단위 좌표, 정수 가중치(합 1024), 영상 밖 이웃은 0
+// 좌표가 수가 아니거나 너무 크면 1 (Dart 는 그 좌표에서 예외를 내므로 호출부가 Dart 로 다시 계산), 성공 0
+#define SAMPLE_LIMIT 1.0e15
+int32_t bs_warp_box(const uint8_t *rgb, int32_t sourceWidth, int32_t sourceHeight, double planeLeft, double planeTop,
+                    const double *m, int32_t boxLeft, int32_t boxTop, int32_t width, int32_t height, uint8_t *warped) {
+  const double m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
+  for (int32_t row = 0; row < height; row++) {
+    const double y = (double)(boxTop + row);
+    const double m1y = m1 * y, m4y = m4 * y, m7y = m7 * y;
+    for (int32_t column = 0; column < width; column++) {
+      const double x = (double)(boxLeft + column);
+      const double w = m6 * x + m7y + m8;
+      const double frameX = (m0 * x + m1y + m2) / w;
+      const double frameY = (m3 * x + m4y + m5) / w;
+      const double scaledU = (frameX - planeLeft) * 32.0;
+      const double scaledV = (frameY - planeTop) * 32.0;
+      if (!(fabs(scaledU) < SAMPLE_LIMIT && fabs(scaledV) < SAMPLE_LIMIT)) return 1;
+      const int64_t scaledX = llround(scaledU), scaledY = llround(scaledV);
+      const int64_t sampleColumn = scaledX >> 5, sampleRow = scaledY >> 5;
+      const int32_t fractionX = (int32_t)(scaledX & 31), fractionY = (int32_t)(scaledY & 31);
+      const int32_t restX = 32 - fractionX, restY = 32 - fractionY;
+      const int32_t topLeftWeight = restX * restY, topRightWeight = fractionX * restY;
+      const int32_t bottomLeftWeight = restX * fractionY, bottomRightWeight = fractionX * fractionY;
+      uint8_t *target = warped + ((int64_t)row * width + column) * 3;
+      const int isInside = sampleColumn >= 0 && sampleRow >= 0 && sampleColumn + 1 < sourceWidth && sampleRow + 1 < sourceHeight;
+      for (int channel = 0; channel < 3; channel++) {
+        int32_t sum;
+        if (isInside) {
+          const uint8_t *topLeft = rgb + (sampleRow * sourceWidth + sampleColumn) * 3 + channel;
+          const uint8_t *bottomLeft = topLeft + (int64_t)sourceWidth * 3;
+          sum = topLeft[0] * topLeftWeight + topLeft[3] * topRightWeight + bottomLeft[0] * bottomLeftWeight +
+                bottomLeft[3] * bottomRightWeight;
+        } else {
+          sum = 0;
+          for (int corner = 0; corner < 4; corner++) {
+            const int64_t cornerColumn = sampleColumn + (corner & 1), cornerRow = sampleRow + (corner >> 1);
+            if (cornerColumn < 0 || cornerRow < 0 || cornerColumn >= sourceWidth || cornerRow >= sourceHeight) continue;
+            const int32_t weight = corner == 0 ? topLeftWeight : corner == 1 ? topRightWeight
+                                  : corner == 2 ? bottomLeftWeight : bottomRightWeight;
+            sum += rgb[(cornerRow * sourceWidth + cornerColumn) * 3 + channel] * weight;
+          }
+        }
+        const int32_t value = (sum + 512) >> 10;
+        target[channel] = (uint8_t)(value > 255 ? 255 : value);
+      }
+    }
+  }
+  return 0;
 }

@@ -90,4 +90,18 @@ abstract final class AlignKernels {
     int height,
     Float32List stacked,
   ) => throw UnsupportedError('align kernels');
+
+  static bool warpBox(
+    Uint8List rgb,
+    int sourceWidth,
+    int sourceHeight,
+    double planeLeft,
+    double planeTop,
+    Float64List matrix,
+    int boxLeft,
+    int boxTop,
+    int width,
+    int height,
+    Uint8List warped,
+  ) => throw UnsupportedError('align kernels');
 }

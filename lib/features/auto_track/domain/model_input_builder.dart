@@ -65,7 +65,7 @@ abstract final class ModelInputBuilder {
     for (int frameOrder = 0; frameOrder < _framesPerInput; frameOrder++) {
       final RgbPlane frame = frames[frameOrder];
       if (AlignKernels.isUsable &&
-          AlignKernelBounds.canStack(
+          AlignKernelBounds.canReadRgb(
             rgb: frame.rgb,
             sourceWidth: frame.width,
             sourceHeight: frame.height,
@@ -116,6 +116,29 @@ abstract final class ModelInputBuilder {
     required int height,
   }) {
     final Uint8List warped = Uint8List(width * height * _channels);
+    if (AlignKernels.isUsable &&
+        AlignKernelBounds.canReadRgb(
+          rgb: source.rgb,
+          sourceWidth: source.width,
+          sourceHeight: source.height,
+          width: width,
+          height: height,
+        ) &&
+        AlignKernels.warpBox(
+          source.rgb,
+          source.width,
+          source.height,
+          source.left.toDouble(),
+          source.top.toDouble(),
+          Float64List.fromList(transform.matrix),
+          boxLeft,
+          boxTop,
+          width,
+          height,
+          warped,
+        )) {
+      return RgbPlane(width: width, height: height, rgb: warped);
+    }
     final _Sampler sampler = _Sampler(source);
     // 행렬 값·행마다 같은 곱은 반복 밖에서 한 번 (PlaneTransform.apply 와 같은 식·순서: 결과 비트 동일)
     final List<double> m = transform.matrix;
