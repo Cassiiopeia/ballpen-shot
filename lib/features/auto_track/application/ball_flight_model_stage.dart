@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart
 import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
+import 'package:ballpen_shot/features/auto_track/domain/flight_plausibility_check.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_sharp_turn_check.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_summary.dart';
 import 'package:ballpen_shot/features/auto_track/domain/flight_chain_tail_trimmer.dart';
@@ -35,6 +36,7 @@ typedef _TrackedChain = ({
 /// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 끝 정리 > 화면 점
 /// 76 프레임까지 살아 있는 연쇄는 +180 까지 이어 감 (#233, 프레임은 필요할 때만 읽고 추론)
 /// 약한 연쇄가 높이 솟으면 허용 반경을 넓혀 한 번 더 잇고, 그래도 약하면 화면 점을 비움: 확정 타구면 긴 규칙 경로 점만 대체 (판정은 그대로, #430)
+/// 솟자마자 떨어지는 연쇄(티, 잔디 조각)도 화면 점만 정리 (#668)
 /// 급꺾임 연쇄는 화면 점만 정리: 클럽 머리 원호는 비움(확정 타구면 규칙 경로 점으로 대체), 뒤쪽 급꺾임은 그 앞까지 (판정은 그대로, #233)
 abstract final class BallFlightModelStage {
   static const BallFlightTrackerSettings trackerSettings =
@@ -112,7 +114,14 @@ abstract final class BallFlightModelStage {
         for (final FlightChainPoint point in chain.take(
           isWeakHighRise
               ? 0
-              : _countScreenPoints(source, chain, departureFrame),
+              : _countPlausiblePoints(
+                  source,
+                  chain.sublist(
+                    0,
+                    _countScreenPoints(source, chain, departureFrame),
+                  ),
+                  departureFrame,
+                ),
         ))
           source.toScreenPoint(point.frame, point.x, point.y),
       ],
@@ -254,6 +263,32 @@ abstract final class BallFlightModelStage {
       );
     }
     return screenPointCount;
+  }
+
+  /// 솟자마자 떨어지는 연쇄 > 화면에 그릴 점 0 (상자 좌표 = 카메라 흔들림을 맞춘 좌표), 판정 요약은 그대로
+  static int _countPlausiblePoints(
+    BallFlightFrameSource source,
+    List<FlightChainPoint> chain,
+    int departureFrame,
+  ) {
+    final bool isQuickFallBack = FlightPlausibilityCheck.isQuickFallBack(
+      <FramePixelPoint>[
+        for (final FlightChainPoint point in chain)
+          (frame: point.frame, x: point.x, y: point.y),
+      ],
+      framesPerSecond: source.reader.videoInfo.framesPerSecond,
+      shortSidePixels: math.min(
+        source.reader.sourceSize.width,
+        source.reader.sourceSize.height,
+      ),
+    );
+    if (!isQuickFallBack) return chain.length;
+    AppLogger.info(
+      autoTrackAnalyzeLogTag,
+      'flight chain : departure=$departureFrame'
+      ' quick fall back > screen points ${chain.length} -> 0',
+    );
+    return 0;
   }
 
   static FramePixelPoint _toFramePixelPoint(

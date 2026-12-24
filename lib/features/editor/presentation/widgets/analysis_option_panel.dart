@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.da
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
@@ -81,26 +82,37 @@ class AnalysisOptionPanel extends ConsumerWidget {
       ),
     );
     if (isAnalyzing) return const SizedBox.shrink();
+    final Widget? outcomeText = outcome == null
+        ? null
+        : Text(
+            formatLastOutcome(outcome),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+          );
+    final List<Widget> buttons = <Widget>[
+      if (canAnalyze) ...<Widget>[
+        _buildPickImpactButton(ref),
+        const SizedBox(width: BsSpacing.xs),
+        _buildAnalyzeButton(ref),
+      ],
+    ];
+    // 큰 글자에서는 결과 줄 위 > 버튼 아래 (타구 줄과 같은 규칙)
+    if (outcomeText != null && EditorContextLine.isStacked(ref.context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          outcomeText,
+          const SizedBox(height: BsSpacing.xs),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: buttons),
+        ],
+      );
+    }
     return Row(
       children: <Widget>[
-        Expanded(
-          child: outcome == null
-              ? const SizedBox.shrink()
-              : Text(
-                  formatLastOutcome(outcome),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: BsTypography.caption.copyWith(
-                    color: BsColors.textSecondary,
-                  ),
-                ),
-        ),
-        if (canAnalyze) ...<Widget>[
-          const SizedBox(width: BsSpacing.sm),
-          _buildPickImpactButton(ref),
-          const SizedBox(width: BsSpacing.xs),
-          _buildAnalyzeButton(ref),
-        ],
+        Expanded(child: outcomeText ?? const SizedBox.shrink()),
+        if (canAnalyze) const SizedBox(width: BsSpacing.sm),
+        ...buttons,
       ],
     );
   }
