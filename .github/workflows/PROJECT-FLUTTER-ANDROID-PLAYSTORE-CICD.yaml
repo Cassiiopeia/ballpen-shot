@@ -73,6 +73,11 @@ on:
         default: false
         type: boolean
       # Android supports only hold: Play replaces the previous review with the new release by itself (#1644)
+      force_upload_during_review:
+        description: "Upload even while wait_for_review holds Play uploads. This restarts a production review in progress"
+        required: false
+        default: false
+        type: boolean
       store_review:
         description: "Production review, this run only: default = release PR label, then version.yml store.review_policy / hold = do not go past internal testing in this run (store_prepare and store_submit become store_only)"
         required: false
@@ -174,6 +179,7 @@ jobs:
       version: ${{ steps.current_version.outputs.version }}
       version_code: ${{ steps.current_version.outputs.version_code }}
       project_type: ${{ steps.current_version.outputs.project_type }}
+      play_upload: ${{ steps.play_gate.outputs.proceed }}
 
     steps:
       # Preflight (#666)
@@ -211,6 +217,15 @@ jobs:
 
       - name: Pull latest changes
         run: git pull origin ${{ github.ref_name }}
+
+      # Does nothing unless store-deploy.json sets android.wait_for_review. Waiting skips the build and the upload.
+      - name: Play review gate
+        id: play_gate
+        working-directory: ${{ github.workspace }}   # .github/scripts and .github/config are relative to the repo root
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FORCE_UPLOAD_DURING_REVIEW: ${{ github.event.inputs.force_upload_during_review }}
+        run: python3 .github/scripts/play_review_gate.py check --app-root "$APP_ROOT"
 
       # Preflight (#666) — check in advance that the Fastfile the deploy job copies exists in the repo
       - name: Preflight check of Fastfile.playstore
@@ -335,6 +350,7 @@ jobs:
     name: Build Android AAB
     runs-on: ubuntu-latest
     needs: prepare-build
+    if: ${{ needs.prepare-build.outputs.play_upload != 'false' }}
     defaults:
       run:
         working-directory: ${{ env.APP_ROOT }}
@@ -827,8 +843,18 @@ jobs:
           echo "📋 Fastfile contents:"
           cat android/fastlane/Fastfile
 
+      # Asked again: a review can start while the build runs
+      - name: Play review gate before the upload
+        id: play_gate
+        working-directory: ${{ github.workspace }}   # .github/scripts and .github/config are relative to the repo root
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FORCE_UPLOAD_DURING_REVIEW: ${{ github.event.inputs.force_upload_during_review }}
+        run: python3 .github/scripts/play_review_gate.py check --app-root "$APP_ROOT"
+
       # Upload to the Play Store
       - name: Upload to Play Store Internal Testing
+        if: steps.play_gate.outputs.proceed != 'false'
         env:
           PROMOTE_TO_CLOSED_TESTING: ${{ env.PROMOTE_TO_CLOSED_TESTING }}
           PROMOTE_TO_OPEN_TESTING: ${{ env.PROMOTE_TO_OPEN_TESTING }}
@@ -971,7 +997,7 @@ jobs:
 
       # Success notice
       - name: Notify Play Store Upload Success
-        if: success()
+        if: success() && steps.play_gate.outputs.proceed != 'false'
         run: |
           echo "✅ Deployed to Play Store internal testing!"
           echo "Version: ${{ needs.prepare-build.outputs.version }} (${{ needs.prepare-build.outputs.version_code }})"
