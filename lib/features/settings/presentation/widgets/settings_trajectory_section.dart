@@ -13,6 +13,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_section_label.dar
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// "궤적 선" 구역: 새 영상에 쓰는 선의 미리보기 + 선 모양 줄, 누르면 고르기 화면
 class SettingsTrajectorySection extends ConsumerWidget {
@@ -63,6 +64,7 @@ class SettingsTrajectorySection extends ConsumerWidget {
                 ),
               ),
               BsListRow(
+                icon: BsRowIcons.lineStyle,
                 title: rowTitle,
                 valueText: styleName,
                 onPressed: openStylePage,

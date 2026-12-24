@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 저장 영상의 궤적: 재생에 맞춰 / 처음부터 전체 / 넣지 않음 (옵션 두 값을 한 줄로)
 enum _ExportTrajectoryChoice { drawAlongPlayback, showFullPath, excluded }
@@ -48,7 +49,7 @@ class SettingsExportSection extends ConsumerWidget {
           children: <Widget>[
             _buildChoiceRow<ExportResolution>(
               context,
-              icon: Icons.high_quality_outlined,
+              icon: BsRowIcons.resolution,
               title: EditorExportOptionsPanel.resolutionTitle,
               choiceLabels: EditorExportOptionsPanel.resolutionLabels,
               selectedValue: options.resolution,
@@ -59,7 +60,7 @@ class SettingsExportSection extends ConsumerWidget {
             ),
             _buildChoiceRow<_ExportTrajectoryChoice>(
               context,
-              icon: Icons.gesture_rounded,
+              icon: BsRowIcons.trajectory,
               title: EditorExportOptionsPanel.trajectoryTitle,
               choiceLabels: _trajectoryLabels,
               selectedValue: _toTrajectoryChoice(options),
@@ -70,7 +71,7 @@ class SettingsExportSection extends ConsumerWidget {
             ),
             _buildChoiceRow<ExportPlaybackSpeed>(
               context,
-              icon: Icons.slow_motion_video_rounded,
+              icon: BsRowIcons.playbackSpeed,
               title: EditorExportOptionsPanel.speedTitle,
               choiceLabels: EditorExportOptionsPanel.speedLabels,
               selectedValue: options.playbackSpeed,

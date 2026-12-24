@@ -16,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리·자동 페이드, 누르면 바로 저장
 /// 편집 화면 "기본값으로 사용"과 같은 값
@@ -55,6 +56,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                 const SizedBox(height: BsSpacing.md),
                 BsPanel(
                   child: BsListRow(
+                    icon: BsRowIcons.fadeOut,
                     title: fadeTitle,
                     description: '착지 후 선이 서서히 사라져요',
                     trailing: BsSwitch(isOn: style.isFadeOutEnabled),

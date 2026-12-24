@@ -12,6 +12,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 설정 "권한" 묶음: 사진 저장·알림(#152) 상태, 꺼져 있으면 [설정 열기], 알림을 아직 묻지 않았으면 [켜기]
 /// 설정 앱에서 돌아오면(앱 다시 활성) 상태를 다시 읽음
@@ -81,13 +82,13 @@ class _PermissionSettingsSectionState
           child: BsCardGroup(
             children: <Widget>[
               _buildPermissionRow(
-                icon: Icons.photo_library_outlined,
+                icon: BsRowIcons.photoSave,
                 title: PermissionSettingsSection.photoSaveTitle,
                 status: photoSaveStatus,
                 notRequestedLabel: PermissionSettingsSection.notRequestedLabel,
               ),
               _buildPermissionRow(
-                icon: Icons.notifications_none_rounded,
+                icon: BsRowIcons.notification,
                 title: PermissionSettingsSection.notificationTitle,
                 status: notificationStatus,
                 notRequestedLabel:

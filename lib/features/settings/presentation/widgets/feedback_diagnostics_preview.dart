@@ -6,6 +6,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 보낼 진단 정보: 접힌 줄 "함께 보내는 내용", 누르면 실제로 첨부될 텍스트 전체를 펼침
 class FeedbackDiagnosticsPreview extends StatefulWidget {
@@ -33,6 +34,7 @@ class _FeedbackDiagnosticsPreviewState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             BsListRow(
+              icon: BsRowIcons.diagnosticsPreview,
               title: FeedbackDiagnosticsPreview.title,
               onPressed: () => setState(() => _isExpanded = !_isExpanded),
               trailing: Icon(
