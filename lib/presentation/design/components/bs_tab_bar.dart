@@ -77,10 +77,17 @@ class BsTabBar<T> extends StatelessWidget {
           children: <Widget>[
             Icon(tab.icon, size: BsSizes.iconSmall, color: foreground),
             const SizedBox(height: BsSpacing.xxs),
-            Text(
-              tab.label,
-              maxLines: 1,
-              style: BsTypography.caption.copyWith(color: foreground),
+            // 큰 글자에서 옆 탭 이름과 붙지 않게 칸 안에서 줄임
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  tab.label,
+                  maxLines: 1,
+                  style: BsTypography.caption.copyWith(color: foreground),
+                ),
+              ),
             ),
           ],
         ),
