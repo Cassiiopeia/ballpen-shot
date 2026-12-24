@@ -1,4 +1,4 @@
-// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기·상자 정렬 (#734)
+// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기·상자 정렬·광류 추적 (#734)
 // 식·연산 순서는 frame_warper.dart·plane_shift_estimator.dart·subpixel_shift_refiner.dart 와 같음
 // -ffp-contract=off 로 결과 비트 동일 (hook/build.dart), 메모리 할당 없음 (버퍼는 전부 Dart 소유)
 #include <math.h>
@@ -228,6 +228,121 @@ int32_t bs_warp_box(const uint8_t *rgb, int32_t sourceWidth, int32_t sourceHeigh
         target[channel] = (uint8_t)(value > 255 ? 255 : value);
       }
     }
+  }
+  return 0;
+}
+
+// 광류 루카스-카나데 한 층 (#734, pyramid_lucas_kanade.dart·optical_flow_pyramid.dart 와 같은 식·순서)
+// Dart 는 double 로 계산해 float 창에 담으므로 곱·뺄셈 전에 double 로 올림
+#define LK_SIDE 15
+#define LK_AREA (LK_SIDE * LK_SIDE)
+#define LK_HALF_LIMIT 1.0e9
+
+static inline int32_t reflected(int32_t position, int32_t size) {
+  if (size == 1) return 0;
+  while (position < 0 || position >= size) position = position < 0 ? -position : 2 * size - position - 2;
+  return position;
+}
+
+static void fill_window(const float *plane, int32_t width, int32_t height, double x, double y, float *window, int isReflected) {
+  const int32_t left = (int32_t)floor(x), top = (int32_t)floor(y);
+  const double partX = x - left, partY = y - top;
+  const double topLeft = (1 - partX) * (1 - partY);
+  const double topRight = partX * (1 - partY);
+  const double bottomLeft = (1 - partX) * partY;
+  const double bottomRight = partX * partY;
+  const int isInside = left >= 0 && top >= 0 && left + LK_SIDE < width && top + LK_SIDE < height;
+  for (int32_t row = 0; row < LK_SIDE; row++) {
+    for (int32_t column = 0; column < LK_SIDE; column++) {
+      const int32_t sourceColumn = left + column, sourceRow = top + row;
+      double value;
+      if (isInside) {
+        const float *at = plane + (int64_t)sourceRow * width + sourceColumn;
+        value = at[0] * topLeft + at[1] * topRight + at[width] * bottomLeft + at[width + 1] * bottomRight;
+      } else {
+        double corner[4];
+        for (int index = 0; index < 4; index++) {
+          int32_t cornerColumn = sourceColumn + (index & 1), cornerRow = sourceRow + (index >> 1);
+          if (cornerColumn < 0 || cornerRow < 0 || cornerColumn >= width || cornerRow >= height) {
+            if (!isReflected) {
+              corner[index] = 0;
+              continue;
+            }
+            cornerColumn = reflected(cornerColumn, width);
+            cornerRow = reflected(cornerRow, height);
+          }
+          corner[index] = plane[(int64_t)cornerRow * width + cornerColumn];
+        }
+        value = corner[0] * topLeft + corner[1] * topRight + corner[2] * bottomLeft + corner[3] * bottomRight;
+      }
+      window[row * LK_SIDE + column] = (float)value;
+    }
+  }
+}
+
+static int is_window_outside(int32_t width, int32_t height, double x, double y) {
+  const double left = floor(x), top = floor(y);
+  return left < -LK_SIDE || left >= width || top < -LK_SIDE || top >= height;
+}
+
+// next: 점마다 x, y (입력 = 시작값, 출력 = 보정값), tracked: 점마다 성공 1
+// 좌표가 수가 아니거나 너무 크면 1 (Dart 는 그 좌표에서 예외를 내므로 호출부가 Dart 로 다시 계산), 성공 0
+int32_t bs_lk_level(const float *fromPixels, const float *gradientX, const float *gradientY, int32_t fromWidth,
+                    int32_t fromHeight, const float *toPixels, int32_t toWidth, int32_t toHeight, const double *start,
+                    double *next, uint8_t *tracked, int32_t count) {
+  float window[LK_AREA], windowX[LK_AREA], windowY[LK_AREA], moved[LK_AREA];
+  const double minimumEigenvaluePerPixel = 0.1024, minimumDeterminant = 1.1920929e-7 * 1024 * 1024;
+  for (int32_t point = 0; point < count; point++) {
+    const double startX = start[point * 2], startY = start[point * 2 + 1];
+    double nextX = next[point * 2], nextY = next[point * 2 + 1];
+    tracked[point] = 0;
+    if (!(fabs(startX) < LK_HALF_LIMIT && fabs(startY) < LK_HALF_LIMIT && fabs(nextX) < LK_HALF_LIMIT &&
+          fabs(nextY) < LK_HALF_LIMIT))
+      return 1;
+    if (is_window_outside(fromWidth, fromHeight, startX, startY)) continue;
+    fill_window(fromPixels, fromWidth, fromHeight, startX, startY, window, 1);
+    fill_window(gradientX, fromWidth, fromHeight, startX, startY, windowX, 0);
+    fill_window(gradientY, fromWidth, fromHeight, startX, startY, windowY, 0);
+    double a11 = 0, a12 = 0, a22 = 0;
+    for (int index = 0; index < LK_AREA; index++) {
+      a11 += (double)windowX[index] * (double)windowX[index];
+      a12 += (double)windowX[index] * (double)windowY[index];
+      a22 += (double)windowY[index] * (double)windowY[index];
+    }
+    const double determinant = a11 * a22 - a12 * a12;
+    const double minimumEigenvalue = (a22 + a11 - sqrt((a11 - a22) * (a11 - a22) + 4 * a12 * a12)) / (2 * LK_AREA);
+    if (minimumEigenvalue < minimumEigenvaluePerPixel || determinant < minimumDeterminant) continue;
+    double previousStepX = 0, previousStepY = 0;
+    int isLost = 0;
+    for (int iteration = 0; iteration < 30; iteration++) {
+      if (!(fabs(nextX) < LK_HALF_LIMIT && fabs(nextY) < LK_HALF_LIMIT)) return 1;
+      if (is_window_outside(toWidth, toHeight, nextX, nextY)) {
+        isLost = 1;
+        break;
+      }
+      fill_window(toPixels, toWidth, toHeight, nextX, nextY, moved, 1);
+      double b1 = 0, b2 = 0;
+      for (int index = 0; index < LK_AREA; index++) {
+        const double difference = (double)moved[index] - (double)window[index];
+        b1 += difference * windowX[index];
+        b2 += difference * windowY[index];
+      }
+      const double stepX = (a12 * b2 - a22 * b1) / determinant;
+      const double stepY = (a12 * b1 - a11 * b2) / determinant;
+      nextX += stepX;
+      nextY += stepY;
+      if (stepX * stepX + stepY * stepY <= 0.0001) break;
+      if (iteration > 0 && fabs(stepX + previousStepX) < 0.01 && fabs(stepY + previousStepY) < 0.01) {
+        nextX -= stepX * 0.5;
+        nextY -= stepY * 0.5;
+        break;
+      }
+      previousStepX = stepX;
+      previousStepY = stepY;
+    }
+    next[point * 2] = nextX;
+    next[point * 2 + 1] = nextY;
+    tracked[point] = isLost ? 0 : 1;
   }
   return 0;
 }

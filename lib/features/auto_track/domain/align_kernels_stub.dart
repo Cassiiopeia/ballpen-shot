@@ -104,4 +104,18 @@ abstract final class AlignKernels {
     int height,
     Uint8List warped,
   ) => throw UnsupportedError('align kernels');
+
+  static bool trackLevel({
+    required Float32List fromPixels,
+    required Float32List gradientX,
+    required Float32List gradientY,
+    required int fromWidth,
+    required int fromHeight,
+    required Float32List toPixels,
+    required int toWidth,
+    required int toHeight,
+    required Float64List start,
+    required Float64List next,
+    required Uint8List tracked,
+  }) => throw UnsupportedError('align kernels');
 }
