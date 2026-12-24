@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/export_logo.dart';
 import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
-import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';

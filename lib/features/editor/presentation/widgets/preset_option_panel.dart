@@ -3,17 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_default_style_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_preset_thumbnail.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 프리셋 탭: 큰 미리보기 카드(누르면 스타일 전체 적용) > 세부 조절(두께·꼬리·선 끝) + 기본값 지정
@@ -65,20 +63,9 @@ class PresetOptionPanel extends ConsumerWidget {
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     return BsEdgeFadeScroll(
       clipBehavior: Clip.none,
-      child: Row(
-        children: <Widget>[
-          for (final TrajectoryPreset preset in trajectoryPresets)
-            Padding(
-              padding: const EdgeInsets.only(right: BsSpacing.sm),
-              child: BsPreviewCard(
-                label: preset.name,
-                cardColor: BsColors.background,
-                preview: TrajectoryPresetThumbnail(style: preset.style),
-                isSelected: preset.id == selectedPresetId,
-                onPressed: () => editorNotifier.applyPreset(preset),
-              ),
-            ),
-        ],
+      child: TrajectoryPresetPicker(
+        selectedPresetId: selectedPresetId,
+        onPicked: editorNotifier.applyPreset,
       ),
     );
   }
@@ -86,13 +73,7 @@ class PresetOptionPanel extends ConsumerWidget {
   Widget _buildThicknessField() {
     return EditorStyleOptionField<double>(
       label: _thicknessLabel,
-      options: <BsSegmentOption<double>>[
-        for (final double step in TrajectoryStyleOptions.thicknessSteps)
-          BsSegmentOption<double>(
-            label: TrajectoryStyleOptions.toThicknessLabel(step),
-            value: step,
-          ),
-      ],
+      options: TrajectorySegmentPicker.thicknessOptions(),
       valueOf: (TrajectoryStyle style) =>
           TrajectoryStyleOptions.toNearestThicknessStep(style.thickness),
       withValue: (TrajectoryStyle style, double thickness) =>
@@ -103,13 +84,7 @@ class PresetOptionPanel extends ConsumerWidget {
   Widget _buildTailField() {
     return EditorStyleOptionField<TrajectoryTail>(
       label: _tailLabel,
-      options: <BsSegmentOption<TrajectoryTail>>[
-        for (final TrajectoryTail tail in TrajectoryTail.values)
-          BsSegmentOption<TrajectoryTail>(
-            label: TrajectoryStyleOptions.toTailLabel(tail),
-            value: tail,
-          ),
-      ],
+      options: TrajectorySegmentPicker.tailOptions(),
       valueOf: (TrajectoryStyle style) => style.tail,
       withValue: (TrajectoryStyle style, TrajectoryTail tail) =>
           style.copyWith(tail: tail),
