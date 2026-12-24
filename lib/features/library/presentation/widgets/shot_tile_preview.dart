@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_trajectory_image.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
@@ -108,22 +109,19 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
     final Duration? thumbnailFrameTime = widget.shot.thumbnailFrameTime;
     return SizedBox.expand(
       key: ObjectKey(flights),
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
+      child: ShotTileTrajectoryImage(
+        painters: <CustomPainter>[
           for (final BallFlight flight in flights)
-            CustomPaint(
-              painter: TrajectoryPainter.thumbnail(
-                curve: flight.curve,
-                cameraMotion: flight.cameraMotion,
-                thumbnailFrameTime: thumbnailFrameTime,
-                // 사진이 첫 장면인데 카메라가 따라 움직였으면 착지 링이 엉뚱한 곳이라 생략 (끝 프레임 사진으로 바뀌기 전)
-                isLandingEnd:
-                    flight.isLandingEnd &&
-                    (thumbnailFrameTime != null ||
-                        flight.isLandingSameInThumbnail),
-                style: widget.shot.content.style,
-              ),
+            TrajectoryPainter.thumbnail(
+              curve: flight.curve,
+              cameraMotion: flight.cameraMotion,
+              thumbnailFrameTime: thumbnailFrameTime,
+              // 사진이 첫 장면인데 카메라가 따라 움직였으면 착지 링이 엉뚱한 곳이라 생략 (끝 프레임 사진으로 바뀌기 전)
+              isLandingEnd:
+                  flight.isLandingEnd &&
+                  (thumbnailFrameTime != null ||
+                      flight.isLandingSameInThumbnail),
+              style: widget.shot.content.style,
             ),
         ],
       ),

@@ -8,7 +8,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
 /// 알약 버튼 2크기: 주 행동 44, 줄 안 36(isCompact), 글자 크기는 같음
-/// 채움 3가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly). 위험 동작은 붉은 글자
+/// 채움 4가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly), 영상 위(isOnVideo). 위험 동작은 붉은 글자
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
@@ -22,6 +22,7 @@ class BsPillButton extends StatelessWidget {
     this.isExpanded = false,
     this.isTextOnly = false,
     this.hasBackground = true,
+    this.isOnVideo = false,
     this.shouldShrinkLabel = false,
   });
 
@@ -40,6 +41,8 @@ class BsPillButton extends StatelessWidget {
   final bool isTextOnly;
   // false: 이미 바탕이 있는 판 위라 채움 없이 흰 글자
   final bool hasBackground;
+  // 영상·사진 위: 검정 반투명 바탕 + 흰 글자 (밝은 하늘에서도 읽힘, #750)
+  final bool isOnVideo;
   // 폭이 모자라면 줄임표 대신 글자를 줄임 (누름 영역 크기는 그대로)
   final bool shouldShrinkLabel;
 
@@ -95,6 +98,7 @@ class BsPillButton extends StatelessWidget {
 
   Color _fillColor() {
     if (isPrimary) return BsColors.accent;
+    if (isOnVideo) return BsColors.videoOverlayFill;
     final bool isFilled = hasBackground && !isTextOnly;
     return isFilled ? BsColors.raised : BsColors.transparent;
   }

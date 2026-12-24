@@ -1,6 +1,8 @@
 /// 네이티브 채널 이름 (Dart 쪽 단일 원본)
 /// 같은 이름: android MainActivity.kt·AnalysisContinuationChannel.kt·DeviceStatusChannel.kt·MemoryBudgetChannel.kt·ProcessExitChannel.kt·SharedVideoChannel.kt·VideoFrameReaderChannel.kt, ios AppDelegate.swift·AnalysisContinuationChannel.swift·HeatmapCoreMlChannel.swift·MemoryBudgetChannel.swift·ProcessExitChannel.swift·SharedVideoChannel.swift·VideoFrameReaderChannel.swift
 abstract final class NativeChannelNames {
+  // 앱 정보 화면 열기, '애니메이션 제거' 여부 읽기 (#751, Android)
+  static const String appSettings = 'kr.suhsaechan.ballpen_shot/app_settings';
   // 앱 밖 분석 이어 가기·알림 권한·완료 알림 (#152)
   static const String analysisContinuation =
       'kr.suhsaechan.ballpen_shot/analysis_continuation';

@@ -1,26 +1,23 @@
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart' show Material;
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
-import 'package:ballpen_shot/features/intro/presentation/widgets/intro_scene.dart';
+import 'package:ballpen_shot/features/intro/application/intro_texts.dart';
+import 'package:ballpen_shot/features/intro/presentation/widgets/intro_film.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_settings_sheet.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
-import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
-/// 첫 실행 소개: 한 장면(공이 날아가 선이 남음) > 장면이 위로 물러나며 두 질문 > 마지막 버튼
-/// 언제든 건너뛰기, 동작 줄이기면 장면은 마지막 모습으로 바로 보임
-class IntroPage extends ConsumerStatefulWidget {
+/// 첫 실행 소개: 소개 영상과 한 줄 글 > 영상이 위로 물러나며 두 질문 > 마지막 버튼
+/// 언제든 건너뛰기, 동작 줄이기면 영상은 마지막 장면으로 바로 보임
+class IntroPage extends StatefulWidget {
   const IntroPage({
     super.key,
     required this.finishLabel,
@@ -34,31 +31,18 @@ class IntroPage extends ConsumerStatefulWidget {
   final VoidCallback onSkipped;
 
   @override
-  ConsumerState<IntroPage> createState() => _IntroPageState();
+  State<IntroPage> createState() => _IntroPageState();
 }
 
 /// 소개 두 쪽: 0 장면 글, 1 질문 판 (손가락으로 밀어 넘김, 장면은 쪽 위치를 따라 물러남)
-class _IntroPageState extends ConsumerState<IntroPage>
-    with TickerProviderStateMixin {
-  static const String _sceneTitle = '궤적을 그려 드려요';
-  static const String _sceneLine = '스윙 영상을 고르면 공이 날아간 길을 찾아요';
+class _IntroPageState extends State<IntroPage>
+    with SingleTickerProviderStateMixin {
   static const String _questionsTitle = '나에게 맞게';
-  static const String _nextLabel = '다음';
-  static const String _skipLabel = '건너뛰기';
-  static const String _sceneSemanticLabel = '공이 날아가며 붉은 선이 그려지는 장면';
 
-  // 장면이 한 번 도는 시간 (날아감 구간은 시간선의 0.22~0.62)
-  static const Duration _sceneDuration = Duration(milliseconds: 4200);
   // 글·버튼이 차례로 들어오는 간격 (staggerStep 3칸)
   static final Duration _entranceGap = BsMotion.staggerStep * 3;
   static const int _entranceItemCount = 3;
-  // 거리 라벨 예시 값 (미터 기준)
-  static const double _sampleDistanceMeters = 150;
 
-  late final AnimationController _timeline = AnimationController(
-    vsync: this,
-    duration: _sceneDuration,
-  );
   late final AnimationController _entrance = AnimationController(
     vsync: this,
     duration: BsMotion.enter + _entranceGap * (_entranceItemCount - 1),
@@ -69,20 +53,17 @@ class _IntroPageState extends ConsumerState<IntroPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_hasStartedMotion) return;
-    _hasStartedMotion = true;
+    // 동작 줄이기 값은 첫 화면보다 늦게 올 수 있어 바뀔 때마다 반영 (#751)
     if (BsMotion.isReduced(context)) {
-      _timeline.value = 1;
       _entrance.value = 1;
-    } else {
-      _timeline.forward();
+    } else if (!_hasStartedMotion) {
       _entrance.forward();
     }
+    _hasStartedMotion = true;
   }
 
   @override
   void dispose() {
-    _timeline.dispose();
     _entrance.dispose();
     _pageController.dispose();
     super.dispose();
@@ -110,17 +91,13 @@ class _IntroPageState extends ConsumerState<IntroPage>
     widget.onFinished();
   }
 
-  /// 질문 쪽에서만 예시 거리 라벨 (고른 단위로 바로 바뀜)
-  String? _buildDistanceLabel(DistanceUnit unit) {
-    if (_pagePosition < 0.5) return null;
-    final int distance = unit.fromMeters(_sampleDistanceMeters).round();
-    return '$distance${ShotMarkerTexts.toUnitSymbol(unit)}';
-  }
+  IntroTexts get _texts =>
+      IntroTexts.of(View.of(context).platformDispatcher.locale);
 
   @override
   Widget build(BuildContext context) {
-    final DistanceUnit unit = ref.watch(distanceUnitProvider);
-    return ColoredBox(
+    // Material: 다시 보기처럼 Scaffold 없이 띄워도 앱 글꼴을 상속 (#752)
+    return Material(
       color: BsColors.background,
       child: AnimatedBuilder(
         animation: _pageController,
@@ -145,7 +122,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
             );
             return Column(
               children: <Widget>[
-                SizedBox(height: sceneHeight, child: _buildSceneWithSkip(unit)),
+                SizedBox(height: sceneHeight, child: _buildSceneWithSkip()),
                 Expanded(child: _buildContent()),
               ],
             );
@@ -155,20 +132,11 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
-  Widget _buildSceneWithSkip(DistanceUnit unit) {
+  Widget _buildSceneWithSkip() {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        ClipRRect(
-          borderRadius: const BorderRadius.vertical(
-            bottom: Radius.circular(BsRadius.sheet),
-          ),
-          child: IntroScene(
-            timeline: _timeline,
-            semanticLabel: _sceneSemanticLabel,
-            distanceLabel: _buildDistanceLabel(unit),
-          ),
-        ),
+        IntroFilm(description: _texts.filmDescription),
         // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
         const SafeArea(
           child: Align(
@@ -189,9 +157,9 @@ class _IntroPageState extends ConsumerState<IntroPage>
             child: Padding(
               padding: const EdgeInsets.all(BsSpacing.sm),
               child: BsPillButton(
-                label: _skipLabel,
+                label: _texts.skip,
                 isCompact: true,
-                isTextOnly: true,
+                isOnVideo: true,
                 onPressed: widget.onSkipped,
               ),
             ),
@@ -236,7 +204,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
                     builder: (BuildContext context, Widget? child) =>
                         BsPillButton(
                           label: _pagePosition < 0.5
-                              ? _nextLabel
+                              ? _texts.next
                               : widget.finishLabel,
                           isPrimary: true,
                           isExpanded: true,
@@ -257,13 +225,13 @@ class _IntroPageState extends ConsumerState<IntroPage>
     return SingleChildScrollView(
       child: Column(
         children: <Widget>[
-          _buildEntrance(index: 0, child: _buildTitle(_sceneTitle)),
+          _buildEntrance(index: 0, child: _buildTitle(_texts.title)),
           const SizedBox(height: BsSpacing.md),
           _buildEntrance(
             index: 1,
             child: Text(
-              KoreanLineBreak.keepWordsWhole(_sceneLine),
-              semanticsLabel: _sceneLine,
+              KoreanLineBreak.keepWordsWhole(_texts.line),
+              semanticsLabel: _texts.line,
               textAlign: TextAlign.center,
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),

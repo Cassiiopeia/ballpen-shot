@@ -71,6 +71,22 @@ def resolve_review_notes(path)
 end
 # <<< store-text
 
+# 스크린샷이 App Store Connect 와 같은지 > 같으면 false (업로드 생략), 판단 불가면 true (기존처럼 업로드)
+def screenshots_changed?(app_id, app_version, path)
+  script = File.join(ENV["GITHUB_WORKSPACE"] || File.expand_path("..", Dir.pwd), ".github", "scripts", "ios_screenshots.py")
+  return true unless File.file?(script)
+  env = { "ASC_KEY_ID" => ENV["APP_STORE_CONNECT_API_KEY_ID"].to_s, "ASC_ISSUER_ID" => ENV["APP_STORE_CONNECT_ISSUER_ID"].to_s,
+          "ASC_KEY_PATH" => ENV["API_KEY_PATH"].to_s }
+  output, status = Open3.capture2(env, "python3", script, "--bundle-id", app_id, "--version", app_version.to_s, "--path", path)
+  return true unless status.success?
+  answer = JSON.parse(output.lines.last.to_s)
+  UI.message("🖼️  Screenshots: #{answer['reason']}")
+  answer["changed"] != false
+rescue StandardError => e
+  UI.important("🖼️  Screenshot comparison failed (#{e.class}), uploading")
+  true
+end
+
 # 스토어 스크린샷 폴더 > 언어 폴더에 이미지(png·jpg)가 하나라도 있으면 그 경로, 없으면 nil (기존처럼 건너뜀)
 # 모양: ios/fastlane/screenshots/{언어}/{순번}_{규격}.jpg — 규격은 deliver 가 크기로 판별
 def resolve_screenshots_path(path)
@@ -253,7 +269,9 @@ def run_app_store_step(api_key:, app_id:, app_version:, build_number:, submit_to
 
   # 스크린샷: 폴더에 파일이 있을 때만 올림 (그 언어의 기존 스크린샷은 모두 교체)
   screenshots_path = resolve_screenshots_path(File.join(workspace, ENV["APP_ROOT"] || ".", "ios", "fastlane", "screenshots"))
-  UI.message(screenshots_path ? "🖼️  Uploading screenshots: #{screenshots_path}" : "⏭️  No screenshots folder — existing ASC screenshots stay")
+  # 바뀐 그림이 없으면 삭제·재업로드를 하지 않음 (0.71.0 은 여기서 25분)
+  screenshots_path = nil if screenshots_path && !screenshots_changed?(app_id, app_version, screenshots_path)
+  UI.message(screenshots_path ? "🖼️  Uploading screenshots: #{screenshots_path}" : "⏭️  No screenshot upload — existing ASC screenshots stay")
 
   attempt = 0
   begin

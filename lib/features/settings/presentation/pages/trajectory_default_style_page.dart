@@ -91,7 +91,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                   cardColor: BsColors.background,
                   preview: TrajectoryPresetThumbnail(style: preset.style),
                   isSelected: preset.isSameLook(style),
-                  onPressed: () => save(preset.styleKeepingFadeOut(style)),
+                  onPressed: () => save(preset.styleKeepingUserChoices(style)),
                 ),
               ),
           ],

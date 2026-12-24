@@ -1,7 +1,7 @@
 name: ballpen_shot
 description: "Draws the golf ball flight path on swing videos, on device."
 publish_to: 'none'
-version: 0.69.0+132
+version: 0.72.1+136
 
 environment:
   sdk: ^3.10.8
@@ -56,6 +56,8 @@ flutter:
     - assets/models/
     # 마스코트 그림 (BsIllustrationKind 로만 참조)
     - assets/illustrations/
+    # 첫 실행 소개 영상 (IntroFilm 로만 참조)
+    - assets/videos/
 
 dependency_overrides:
   # 고른 영상 56개를 동시에 읽어 복사하던 file_picker_darwin 을 하나씩 읽게 고침 (#383)

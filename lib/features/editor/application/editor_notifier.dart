@@ -316,7 +316,7 @@ class EditorNotifier extends Notifier<EditorState>
     if (state.selectedPresetId == preset.id) return;
     _recordUndoSnapshot();
     state = state.copyWith(
-      style: preset.styleKeepingFadeOut(state.style),
+      style: preset.styleKeepingUserChoices(state.style),
       selectedPresetId: () => preset.id,
       canUndo: true,
       canRedo: false,
