@@ -53,6 +53,7 @@ abstract final class TrajectoryStyleOptions {
   static String toLandingEffectLabel(TrajectoryLandingEffect effect) =>
       switch (effect) {
         TrajectoryLandingEffect.none => offLabel,
+        TrajectoryLandingEffect.marker => '자리',
         TrajectoryLandingEffect.ripple => '파동',
         TrajectoryLandingEffect.burst => '터짐',
       };

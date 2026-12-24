@@ -34,9 +34,6 @@ class EditorPointHandleLayer extends ConsumerStatefulWidget {
 
 class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
     with TickerProviderStateMixin {
-  // 착지 손잡이 맥동 횟수
-  static const int _landingHintPulseCount = 2;
-
   late final AnimationController _dragEmphasisController = AnimationController(
     vsync: this,
     duration: BsMotion.fast,
@@ -45,13 +42,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
     parent: _dragEmphasisController,
     curve: BsMotion.curve,
   );
-  late final AnimationController _landingHintController = AnimationController(
-    vsync: this,
-    duration: BsMotion.flightReveal,
-  );
-  // 착지 맥동을 이미 보여 준 타구 (임팩트 시각 기준)
-  final Set<Duration?> _landingHintShownImpactTimes = <Duration?>{};
-
   @override
   void initState() {
     super.initState();
@@ -70,7 +60,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
   void dispose() {
     widget.isPointDragging.removeListener(_onPointDraggingChanged);
     _dragEmphasisController.dispose();
-    _landingHintController.dispose();
     super.dispose();
   }
 
@@ -84,17 +73,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
     } else {
       _dragEmphasisController.reverse();
     }
-  }
-
-  /// 옮기지 않은 착지가 처음 보이면 맥동 (타구마다 한 번)
-  void _startLandingHintIfFirstShown(BallFlight? flight) {
-    if (flight?.landingIndex == null ||
-        flight!.isLandingMoved ||
-        BsMotion.isReduced(context) ||
-        !_landingHintShownImpactTimes.add(flight.impactTime)) {
-      return;
-    }
-    _landingHintController.repeat(count: _landingHintPulseCount);
   }
 
   @override
@@ -114,7 +92,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
             (state.selectedFlight, state.selectedPointIndex, state.isMirrored),
       ),
     );
-    _startLandingHintIfFirstShown(flight);
     if (flight?.cameraMotion == null) {
       return _buildHandles(
         flight,
@@ -152,7 +129,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
               isPointDragging: widget.isPointDragging,
               dragEmphasis: _dragEmphasis,
               canvasZoom: widget.canvasZoom,
-              landingHintPulse: _landingHintController,
               isMirrored: editorState.isMirrored,
               landingPointIndex: handlePoints.isEmpty ? null : 0,
             ),
@@ -177,7 +153,6 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
           isPointDragging: widget.isPointDragging,
           dragEmphasis: _dragEmphasis,
           canvasZoom: widget.canvasZoom,
-          landingHintPulse: _landingHintController,
           isMirrored: isMirrored,
           landingPointIndex: flight?.landingIndex,
           hasHandle: flight?.hasPointHandle,

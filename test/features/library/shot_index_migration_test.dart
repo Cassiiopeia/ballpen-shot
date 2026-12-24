@@ -43,11 +43,11 @@ void main() {
         original,
       );
     },
-    '색인 버전은 3': () {
-      expect(ShotLibraryIndex.currentSchemaVersion, 3);
+    '색인 버전은 4': () {
+      expect(ShotLibraryIndex.currentSchemaVersion, 4);
       expect(
         const ShotLibraryIndex().toJson()[ShotLibraryIndex.schemaVersionKey],
-        3,
+        4,
       );
     },
     '버전 1 색인 파일의 샷을 읽으면 궤적이 타구 하나로 들어옴': () {

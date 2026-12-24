@@ -202,7 +202,7 @@ class TrajectoryPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// 보이는 구간 선: 한 선 > 흐름 > 정점 > 착지 자리
+  /// 보이는 구간 선: 한 선 > 흐름 > 정점 > 착지 자리(고른 때만)
   void _drawLine(
     Canvas canvas,
     Size size,
@@ -227,18 +227,14 @@ class TrajectoryPainter extends CustomPainter {
       flyingHead: flyingHead,
     );
     _drawLineAccents(canvas, visibleRange, time, strokeWidthPixels);
-    // 착지 자리: 머리가 끝까지 온 뒤, 끝이 착지인 선 (관측·예측 공통)
-    if (visibleRange.end >= 1 && isLandingEnd) {
+    // 착지 자리: 직접 고른 때만, 머리가 끝까지 온 뒤, 끝이 착지인 선 (관측·예측 공통)
+    if (style.landingEffect == TrajectoryLandingEffect.marker &&
+        visibleRange.end >= 1 &&
+        isLandingEnd) {
       _landingMarker.draw(
         canvas,
         center: _visiblePath.screenSamples.last,
         strokeWidthPixels: strokeWidthPixels,
-        // 전체 선 보기(편집·보관함 칸)는 자리 잡은 모양
-        progress: isFullPathVisible
-            ? 1
-            : TrajectoryAccentTiming.landingMarkerProgressAt(curve, time),
-        // 착지 효과가 있는 스타일은 효과가 퍼짐을 담당
-        isPulseShown: style.landingEffect == TrajectoryLandingEffect.none,
       );
     }
   }

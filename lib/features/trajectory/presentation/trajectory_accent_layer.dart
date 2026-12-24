@@ -211,6 +211,7 @@ class TrajectoryAccentLayer {
         _drawRipple(canvas, center, progress, landingWidthPixels, color);
       case TrajectoryLandingEffect.burst:
         _drawBurst(canvas, center, progress, landingWidthPixels, color);
+      case TrajectoryLandingEffect.marker:
       case TrajectoryLandingEffect.none:
         return;
     }
