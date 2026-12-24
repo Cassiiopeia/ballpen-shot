@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/followed_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_blended_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
@@ -127,6 +128,42 @@ class TrajectoryCurve {
           TrajectoryCurveFitting.toSeconds(point.time),
       ], path.knotParameters),
       isPathFollowing: isGroundPath,
+    );
+  }
+
+  /// 두 곡선 사이 (weight 0: 이 곡선, 1: other): 곡선 종류가 바뀌는 구간용
+  TrajectoryCurve blendedWith(TrajectoryCurve other, double weight) {
+    if (weight <= 0 || isEmpty || other.isEmpty) return this;
+    if (weight >= 1) return other;
+    final TrajectoryBlendedPath path = TrajectoryBlendedPath(
+      from: positionAtProgress,
+      to: other.positionAtProgress,
+      weight: weight,
+    );
+    final int sampleCount = math.max(samples.length, other.samples.length);
+    return TrajectoryCurve._(
+      keptPoints: other._keptPoints,
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < sampleCount; index++)
+          path.positionAt(index / (sampleCount - 1)),
+      ]),
+      droppedPointCount: other.droppedPointCount,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(
+        <double>[
+          for (final TrajectoryPoint point in other._keptPoints)
+            TrajectoryCurveFitting.toSeconds(point.time),
+        ],
+        <double>[
+          for (final TrajectoryPoint point in other._keptPoints)
+            lerpDouble(
+              progressAt(point.time),
+              other.progressAt(point.time),
+              weight,
+            )!,
+        ],
+      ),
     );
   }
 
