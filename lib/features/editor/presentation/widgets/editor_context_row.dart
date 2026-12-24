@@ -20,12 +20,9 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_position.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 타구 줄 (영상 위 가운데에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
 /// 검정 반투명 알약 안에 놓임: 타구 선택 상황은 내용 폭만큼(칩), 안내·점 편집·고르기 상황은 가득
@@ -72,8 +69,11 @@ class EditorContextRow extends ConsumerWidget {
         autoTrackState.status == AutoTrackStatus.analyzing) {
       return const SizedBox(height: BsSizes.editorVideoContextStripHeight);
     }
-    return SizedBox(
-      height: BsSizes.editorVideoContextStripHeight,
+    // 큰 글자에서 두 줄이 되면 높아짐
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: BsSizes.editorVideoContextStripHeight,
+      ),
       child: AnimatedSwitcher(
         duration: BsMotion.resolve(context, BsMotion.fast),
         layoutBuilder: EditorContextPlate.layoutSwitchingPlates,
@@ -136,7 +136,7 @@ class EditorContextRow extends ConsumerWidget {
       valueListenable: playback.isPlaying,
       builder: (BuildContext context, bool isPlaying, _) {
         return _buildLine(<Widget>[
-          _buildHint(isPlaying ? playingHint : _noTrajectoryHint),
+          EditorContextHint(isPlaying ? playingHint : _noTrajectoryHint),
           if (!isPlaying)
             BsPillButton(
               label: addPointLabel,
@@ -201,7 +201,7 @@ class EditorContextRow extends ConsumerWidget {
     AutoTrackState autoTrackState,
   ) {
     return _buildLine(<Widget>[
-      _buildHint(_candidateHint),
+      EditorContextHint(_candidateHint),
       _buildButton(
         BsLabels.cancel,
         () => autoTrackNotifier.selectPossible(null),
@@ -238,21 +238,6 @@ class EditorContextRow extends ConsumerWidget {
 
   Widget _buildLine(List<Widget> children) =>
       EditorContextLine(children: children);
-
-  Widget _buildHint(String message) {
-    return Expanded(
-      child: BsRiseIn(
-        child: Padding(
-          padding: const EdgeInsets.only(right: BsSpacing.sm),
-          child: Text(
-            message,
-            maxLines: 2,
-            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildButton(
     String label,
