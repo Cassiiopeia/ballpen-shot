@@ -206,12 +206,9 @@ class SaveScenePainter extends CustomPainter {
     canvas.drawOval(
       Rect.fromCenter(center: center, width: radius * 2, height: radius * 0.6),
       Paint()
-        ..shader =
-            const RadialGradient(
-              colors: <Color>[BsSceneColors.shadow, BsSceneColors.transparent],
-            ).createShader(
-              Rect.fromCircle(center: center, radius: radius),
-            ),
+        ..shader = const RadialGradient(
+          colors: <Color>[BsSceneColors.shadow, BsSceneColors.transparent],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
     );
   }
 
@@ -221,13 +218,10 @@ class SaveScenePainter extends CustomPainter {
       center,
       radius,
       Paint()
-        ..shader =
-            const RadialGradient(
-              center: Alignment(-0.35, -0.4),
-              colors: <Color>[BsSceneColors.ballLight, BsSceneColors.ballShade],
-            ).createShader(
-              Rect.fromCircle(center: center, radius: radius),
-            ),
+        ..shader = const RadialGradient(
+          center: Alignment(-0.35, -0.4),
+          colors: <Color>[BsSceneColors.ballLight, BsSceneColors.ballShade],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
     );
     if (radius < 8) return;
     final Paint dimple = Paint()..color = BsSceneColors.ballDimple;

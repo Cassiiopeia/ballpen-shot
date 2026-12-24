@@ -55,6 +55,7 @@ Future<void> showShotVideoExportSheet(
       sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
+      lineColor: initialContent.style.color,
       readSavedDuration: () => ref
           .read(videoExportServiceProvider)
           .toSavedDuration(
@@ -214,6 +215,7 @@ Future<bool> showShotJoinExportSheet(
     ref,
     title: '타구 ${shots.length}개 이어 저장',
     isProRequired: true,
+    lineColor: shots.first.content.style.color,
     sourceVideoBytes: <int>[
       for (final (int index, Shot shot) in shots.indexed)
         _toKeptBytes(sources[index], shot.content),

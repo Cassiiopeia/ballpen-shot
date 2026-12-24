@@ -11,14 +11,12 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/export_result_scene.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -35,6 +33,7 @@ Future<void> showEditorExportSheet(
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
   required Duration Function() readSavedDuration,
+  required Color lineColor,
   ValueNotifier<bool>? mirrorChoice,
   String title = EditorExportSheet.optionsTitle,
   bool isProRequired = false,
@@ -56,6 +55,7 @@ Future<void> showEditorExportSheet(
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
       readSavedDuration: readSavedDuration,
+      lineColor: lineColor,
       mirrorChoice: mirrorChoice,
       title: title,
       isProRequired: isProRequired,
@@ -64,7 +64,7 @@ Future<void> showEditorExportSheet(
   await notifier.reset();
 }
 
-/// 영상 저장 시트 내용: 옵션(예상 크기 + 갤러리에 저장·공유하기) / 만드는 중(단계·진행률·취소) / 완료(남은 전달 동작) / 실패·취소(다시 시도)
+/// 영상 저장 시트 내용: 옵션(예상 크기 + 갤러리에 저장·공유하기) / 만드는 중(장면·진행률·취소) / 완료(남은 전달 동작) / 실패·취소(다시 시도)
 class EditorExportSheet extends ConsumerWidget {
   const EditorExportSheet({
     super.key,
@@ -72,6 +72,7 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceShortSidePixels,
     required this.onSavePressed,
     required this.readSavedDuration,
+    required this.lineColor,
     this.mirrorChoice,
     this.title = optionsTitle,
     this.isProRequired = false,
@@ -88,6 +89,8 @@ class EditorExportSheet extends ConsumerWidget {
   final VoidCallback onSavePressed;
   // 지금 옵션으로 저장하면 나올 영상 길이
   final Duration Function() readSavedDuration;
+  // 저장 장면의 선 색 (사용자가 고른 선)
+  final Color lineColor;
   // 보관함에서는 저장된 방향을 그대로 사용
   final ValueNotifier<bool>? mirrorChoice;
 
@@ -124,7 +127,7 @@ class EditorExportSheet extends ConsumerWidget {
         }
       },
     );
-    // 옵션 상태는 다른 시트와 같은 머리 아래 간격, 마스코트·큰 말 상태는 넓게
+    // 옵션 상태는 다른 시트와 같은 머리 아래 간격, 장면·큰 말 상태는 넓게
     final double headerBottomGap = state.status == VideoExportStatus.idle
         ? BsSpacing.md
         : BsSpacing.lg;
@@ -142,7 +145,7 @@ class EditorExportSheet extends ConsumerWidget {
     );
   }
 
-  /// 옵션: 제목 + 저장 길이·예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
+  /// 옵션: 제목 + 저장 길이·예상 크기 / 그 밖: 장면 + 가운데 제목(갤러리에 담았으면 저장 완료 제목)
   List<Widget> _buildHeader(WidgetRef ref, VideoExportState state) {
     final VideoExportStatus status = state.status;
     if (status == VideoExportStatus.idle) {
@@ -159,29 +162,16 @@ class EditorExportSheet extends ConsumerWidget {
         ),
       ];
     }
-    final BsIllustrationKind? illustration = switch (status) {
-      VideoExportStatus.completed => BsIllustrationKind.taskSucceeded,
-      VideoExportStatus.failed => BsIllustrationKind.taskFailed,
-      // 취소는 실패가 아니라 원본을 그대로 둔 상태
-      VideoExportStatus.cancelled => BsIllustrationKind.photoSavePermission,
-      // 만드는 동안은 날아가는 공
-      VideoExportStatus.running => BsIllustrationKind.homeFlight,
-      VideoExportStatus.idle => null,
-    };
     return <Widget>[
-      if (illustration != null) ...<Widget>[
-        // 낮은 화면에서는 그림이 줄어듦
-        Flexible(
-          child: BsRiseIn(
-            key: ValueKey<VideoExportStatus>(status),
-            child: BsIllustration(
-              kind: illustration,
-              size: BsSizes.sheetIllustration,
-            ),
-          ),
+      // 만드는 중 > 완료가 이어지도록 같은 자리의 장면 하나 (낮은 화면에서는 줄어듦)
+      Flexible(
+        child: ExportResultScene(
+          state: state,
+          lineColor: lineColor,
+          readSavedDuration: readSavedDuration,
         ),
-        const SizedBox(height: BsSpacing.md),
-      ],
+      ),
+      const SizedBox(height: BsSpacing.md),
       BsHeadline(state.isSavedToGallery ? savedTitle : _titleOf(status)),
     ];
   }
@@ -294,17 +284,12 @@ class EditorExportSheet extends ConsumerWidget {
     ];
   }
 
+  /// 진행률: 장면 아래 큰 숫자
   Widget _buildProgress(double progress) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        BsProgressSpinner(progress: progress),
-        const SizedBox(width: BsSpacing.md),
-        Text(
-          PercentLabelFormatter.formatProgress(progress),
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
-        ),
-      ],
+    return Text(
+      PercentLabelFormatter.formatProgress(progress),
+      textAlign: TextAlign.center,
+      style: BsTypography.display,
     );
   }
 

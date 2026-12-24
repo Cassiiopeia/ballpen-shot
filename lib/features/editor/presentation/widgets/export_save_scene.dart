@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/editor/presentation/widgets/save_scene_painter.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_glow.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_scene_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 저장 중 > 완료가 이어지는 한 장면: 진행률이 공을 날리고, 끝나면 착지 자리에서 영상 카드가 솟음
@@ -120,9 +120,7 @@ class _SavedVideoCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: const BoxDecoration(
             borderRadius: BorderRadius.all(Radius.circular(BsRadius.card)),
-            boxShadow: <BoxShadow>[
-              BoxShadow(color: BsSceneColors.shadow, blurRadius: 24),
-            ],
+            boxShadow: BsGlow.savedCard,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(BsRadius.card),
