@@ -44,6 +44,9 @@ abstract interface class ProPurchaseService {
 
   /// 마지막 보유 조회에서 결제 대기 중인 거래가 있었는가 (Android)
   bool get hasPendingPurchase;
+
+  /// 마지막 보유 조회가 스토어 결과를 못 받고 끝났는가 (iOS, 늦게 오면 [events] 로 옴)
+  bool get isOwnershipQueryUnfinished;
 }
 
 /// 결제를 쓰지 않는 플랫폼용
@@ -67,4 +70,7 @@ class NoopProPurchaseService implements ProPurchaseService {
 
   @override
   bool get hasPendingPurchase => false;
+
+  @override
+  bool get isOwnershipQueryUnfinished => false;
 }

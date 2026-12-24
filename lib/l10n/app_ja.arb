@@ -31,5 +31,6 @@
   "lineTailFull": "全体",
   "lineTailLong": "長い",
   "lineTailShort": "短い",
-  "linePresetName": "{id, select, tour{ツアー} broadcast_duo{中継2色} clean{クリーン} ballpen{ボールペン} highlighter{蛍光ペン} neon{ネオン} chalk{チョーク} comet{彗星} broadcast{中継} sunset{夕焼け} thin_line{細線} tracer{トレーサー} meteor{流星} laser{レーザー} pro_broadcast{プロ中継} spark{炎} aurora{オーロラ} dot{ドット} gold_line{ゴールド} other{{name}}}"
+  "linePresetName": "{id, select, tour{ツアー} broadcast_duo{中継2色} clean{クリーン} ballpen{ボールペン} highlighter{蛍光ペン} neon{ネオン} chalk{チョーク} comet{彗星} broadcast{中継} sunset{夕焼け} thin_line{細線} tracer{トレーサー} meteor{流星} laser{レーザー} pro_broadcast{プロ中継} spark{炎} aurora{オーロラ} dot{ドット} gold_line{ゴールド} other{{name}}}",
+  "proNoticeRestoreChecking": "まだ確認中です。\nしばらくしてからもう一度お試しください。"
 }
