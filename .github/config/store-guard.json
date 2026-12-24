@@ -1,0 +1,4 @@
+{
+  "has_server": false,
+  "address_sources": ["lib/core/app_config.dart"]
+}
