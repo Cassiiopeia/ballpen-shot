@@ -7,7 +7,16 @@ import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 /// 앱 등급: free 는 제한과 광고, pro 는 평생 이용권
 enum AppTier { free, pro }
 
-/// 등급 판단 한 곳: 광고, 하루 분석 수, 다시 찾기, 선 모양·효과, 이어 저장은 이 값만 봄
+/// 비교표 한 줄: 항목, 무료 값, PRO 값 (null: 없음)
+class ProComparisonRow {
+  const ProComparisonRow(this.label, {required this.free, required this.pro});
+
+  final String label;
+  final String? free;
+  final String pro;
+}
+
+/// 등급 판단 한 곳: 광고, 분석 수, 다시 찾기, 선·효과, 저장 배속·표시, 기록 카드, 이어 저장은 이 값만 봄
 class FeatureAccess {
   const FeatureAccess(this.tier, {this.isProOffered = true});
 
@@ -15,6 +24,28 @@ class FeatureAccess {
   static const int freeDailyAnalysisCount = 3;
   // 무료 영상마다 타구 다시 찾기 수
   static const int freeRefindCount = 1;
+
+  // 값이 '됨'인 칸: 표에서 체크로 그림
+  static const String included = '됨';
+
+  /// 구매 화면 비교표: 아래 판단과 같은 순서·내용 (잠금과 표가 어긋나지 않게 한 곳에 둠)
+  static const List<ProComparisonRow> comparisonRows = <ProComparisonRow>[
+    ProComparisonRow('영상 저장·공유', free: included, pro: included),
+    ProComparisonRow(
+      '새 영상 분석',
+      free: '하루 $freeDailyAnalysisCount개',
+      pro: '무제한',
+    ),
+    ProComparisonRow('타구 다시 찾기', free: '$freeRefindCount회', pro: '무제한'),
+    ProComparisonRow('선 모양', free: '투어', pro: '19종'),
+    ProComparisonRow('두께·꼬리·선 끝', free: null, pro: included),
+    ProComparisonRow('착지·정점 효과', free: null, pro: included),
+    ProComparisonRow('느린 배속 저장', free: null, pro: included),
+    ProComparisonRow('궤적 표시 방식', free: '기본', pro: '전부'),
+    ProComparisonRow('기록 카드 모양', free: '기본', pro: '전부'),
+    ProComparisonRow('타구 이어 저장', free: null, pro: included),
+    ProComparisonRow('광고', free: '있음', pro: '없음'),
+  ];
 
   final AppTier tier;
 
@@ -33,6 +64,12 @@ class FeatureAccess {
 
   /// 타구 이어 저장
   bool get canJoinShots => isPro;
+
+  /// 저장 배속·궤적 표시 방식 (false면 원래 속도·기본 표시)
+  bool get hasAllExportChoices => !isLimited;
+
+  /// 기록 카드 모양 (false면 기본 모양)
+  bool get hasAllScorecardStyles => !isLimited;
 
   /// 오늘 분석에 성공한 수 > 남은 새 영상 분석 수 (제한 없으면 null)
   int? toRemainingAnalyses(int analyzedTodayCount) {

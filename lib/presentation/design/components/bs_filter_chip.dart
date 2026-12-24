@@ -6,6 +6,7 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_lock_mark.dart';
 import 'bs_pressable.dart';
 
 /// 칩: 선택 시 흰 채움 + 검은 글자, 아니면 안쪽 판 색
@@ -18,6 +19,7 @@ class BsFilterChip extends StatelessWidget {
     required this.onPressed,
     this.isExpanded = false,
     this.isDense = false,
+    this.isLocked = false,
   });
 
   static const double _horizontalPadding = BsSpacing.md + BsSpacing.xxs;
@@ -28,6 +30,8 @@ class BsFilterChip extends StatelessWidget {
   final VoidCallback onPressed;
   // 부모 폭을 가득 채우고 글자는 가운데 (켬·끔 칩을 같은 폭으로 나눌 때)
   final bool isExpanded;
+  // 글자 옆 자물쇠 (누르면 구매 안내)
+  final bool isLocked;
   // 좌우 여백을 줄임 (칩이 많은 줄을 옆으로 밀지 않고 한눈에)
   final bool isDense;
 
@@ -38,7 +42,7 @@ class BsFilterChip extends StatelessWidget {
         ? BsColors.onAccent
         : BsColors.textPrimary;
     return BsPressable(
-      semanticLabel: label,
+      semanticLabel: isLocked ? '$label, ${BsLockMark.semanticLabel}' : label,
       isSelected: isSelected,
       haptic: BsHaptics.selection,
       onPressed: onPressed,
@@ -70,6 +74,10 @@ class BsFilterChip extends StatelessWidget {
               maxLines: 1,
               style: BsTypography.label.copyWith(color: foreground),
             ),
+            if (isLocked) ...<Widget>[
+              const SizedBox(width: BsSpacing.xs),
+              const ExcludeSemantics(child: BsLockMark()),
+            ],
           ],
         ),
       ),
