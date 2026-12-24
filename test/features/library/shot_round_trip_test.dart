@@ -303,6 +303,61 @@ void main() {
       expect(trim.countCutFlights(<BallFlight>[flight]), 1);
       expect(suggestion.countCutFlights(<BallFlight>[flight]), 0);
     },
+    '저장된 자동 구간은 지금 타구에서 다시 계산(#819), 직접 정한 구간은 그대로': () {
+      const Duration videoDuration = Duration(seconds: 20);
+      BallFlight flight(int impactSeconds, int landingSeconds) => BallFlight(
+        impactTime: Duration(seconds: impactSeconds),
+        points: <TrajectoryPoint>[
+          TrajectoryPoint(
+            time: Duration(seconds: impactSeconds),
+            position: const Offset(0.2, 0.8),
+          ),
+          TrajectoryPoint(
+            time: Duration(seconds: landingSeconds),
+            position: const Offset(0.8, 0.9),
+          ),
+        ],
+      );
+      ShotTrimRange autoRangeOf(BallFlight target) =>
+          ShotTrimRange.suggestedFor(<BallFlight>[
+            target,
+          ], videoDuration: videoDuration)!;
+      final ShotTrimRange staleRange = autoRangeOf(flight(3, 5));
+      ShotContent contentOf(List<BallFlight> flights, {bool isAuto = true}) =>
+          ShotContent(
+            flights: flights,
+            style: TrajectoryStyle.fallback,
+            trim: staleRange,
+            isTrimAuto: isAuto,
+          );
+
+      // 다시 분석·삭제로 타구가 바뀜 > 남은 타구 기준
+      final ShotContent replaced = contentOf(<BallFlight>[
+        flight(12, 14),
+      ]).withResolvedTrim(videoDuration);
+      expect(replaced.trim, autoRangeOf(flight(12, 14)));
+      expect(replaced.isTrimAuto, isTrue);
+
+      // 지금 타구의 자동 구간이면 유지 (둘째 타구를 골라 저장한 샷)
+      final ShotContent kept = contentOf(<BallFlight>[
+        flight(12, 14),
+        flight(3, 5),
+      ]).withResolvedTrim(videoDuration);
+      expect(kept.trim, staleRange);
+
+      // 자동 구간을 정할 수 없음 > 전체 + 자동 끔
+      final ShotContent full = contentOf(<BallFlight>[
+        flight(1, 19),
+      ]).withResolvedTrim(videoDuration);
+      expect(full.trim, isNull);
+      expect(full.isTrimAuto, isFalse);
+
+      // 직접 정한 구간은 그대로
+      final ShotContent manual = contentOf(<BallFlight>[
+        flight(12, 14),
+      ], isAuto: false).withResolvedTrim(videoDuration);
+      expect(manual.trim, staleRange);
+    },
     '스코어 표시 왕복(#322), 키 없는 이전 저장본은 없음, 모르는 모양·범위 밖 값은 기본': () {
       final ShotContent scoredContent = ShotContent(
         style: TrajectoryStyle.fallback,
