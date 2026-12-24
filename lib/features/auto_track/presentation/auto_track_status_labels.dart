@@ -39,9 +39,8 @@ abstract final class AutoTrackStatusLabels {
   static String formatAnalyzingPill(AnalysisProgress progress) =>
       '분석 ${formatPercent(progress)}';
 
-  // 접힌 알약 뒤 닫기 동작: 분석 대기열 분석(앱 밖에서도 계속), 편집 화면 안 분석(샷 생성 실패 > 앱을 켜 둬야 함)
-
   /// 알약 문구 + 닫기 동작: "분석 42% · 다른 앱을 써도 계속 분석해요"
+  // 앱 밖에서도 계속: 분석 대기열 분석. 앱을 켜 둬야 함: 편집 화면 안 분석(샷 생성 실패)
   static String withCloseBehavior(
     String pillLabel, {
     required bool isContinuedAfterClose,
