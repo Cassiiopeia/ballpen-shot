@@ -52,7 +52,7 @@ class ShotContent {
   List<TrajectoryPoint> get points =>
       flights.isEmpty ? const <TrajectoryPoint>[] : flights.first.points;
 
-  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전, 부가 요소, 자르기 구간 (프리셋 선택 표시는 제외)
+  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전, 부가 요소, 자르기 구간과 자동 여부 (프리셋 선택 표시는 제외)
   bool hasSameEditAs(ShotContent other) =>
       listEquals(flights, other.flights) &&
       style == other.style &&
@@ -80,7 +80,7 @@ class ShotContent {
     for (final BallFlight flight in flights) flight == before ? after : flight,
   ];
 
-  /// 타구·스타일만 바꾼 내용 (프리셋 선택·좌우 반전·부가 요소·자르기 구간은 그대로)
+  /// 타구·스타일만 바꾼 내용 (프리셋 선택·좌우 반전·부가 요소·자르기 구간과 자동 여부는 그대로)
   ShotContent copyWith({List<BallFlight>? flights, TrajectoryStyle? style}) =>
       ShotContent(
         flights: flights ?? this.flights,

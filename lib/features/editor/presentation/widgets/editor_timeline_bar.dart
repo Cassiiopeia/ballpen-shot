@@ -23,6 +23,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 아래 판 타임라인 (모든 탭·치는 순간 지정 공통): 폭 전체 필름 한 줄
 /// 필름 (#313): 썸네일, 가운데 고정선 + 시각, 타구 구간 띠·요점 점·후보 고리
+/// 자른 구간이 있으면 필름 전체를 폭에 맞추고 끌 수 있는 손잡이 표시
 /// 기록 탭 스코어 묶음에서는 스코어 표시 보이는 구간 손잡이
 /// 치는 순간 지정를 시작하면 재생 멈춤
 class EditorTimelineBar extends ConsumerWidget {

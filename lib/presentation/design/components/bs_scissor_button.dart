@@ -37,7 +37,7 @@ class _BsScissorButtonState extends State<BsScissorButton>
 
   late final AnimationController _snipController = AnimationController(
     vsync: this,
-    duration: BsMotion.tabSlide,
+    duration: BsMotion.iconSnip,
   );
   late final Animation<double> _bladeScale =
       TweenSequence<double>(<TweenSequenceItem<double>>[

@@ -196,6 +196,20 @@ Future<bool> showShotJoinExportSheet(
   }
   if (!context.mounted) return true;
   final bool isMotionEnabled = !BsMotion.isReduced(context);
+  // 저장 길이 계산과 내보내기가 같은 요청 목록을 씀
+  List<(VideoExportRequest, OverlayFrameRasterizer)> buildClips() =>
+      <(VideoExportRequest, OverlayFrameRasterizer)>[
+        for (final (int index, Shot shot) in shots.indexed)
+          _buildClip(
+            ref,
+            sourceVideoPath: videoFilePaths[index],
+            videoAspectRatio: shot.videoAspectRatio,
+            sourceVideo: sources[index],
+            content: shot.content,
+            isExportMirrored: null,
+            isOverlayMotionEnabled: isMotionEnabled,
+          ),
+      ];
   await showEditorExportSheet(
     context,
     ref,
@@ -207,36 +221,11 @@ Future<bool> showShotJoinExportSheet(
     ].fold(0, (int total, int bytes) => total + bytes),
     sourceShortSidePixels: sources.first.shortSidePixels,
     readSavedDuration: () => <Duration>[
-      for (final (int index, Shot shot) in shots.indexed)
-        ref
-            .read(videoExportServiceProvider)
-            .toSavedDuration(
-              _buildClip(
-                ref,
-                sourceVideoPath: videoFilePaths[index],
-                videoAspectRatio: shot.videoAspectRatio,
-                sourceVideo: sources[index],
-                content: shot.content,
-                isExportMirrored: null,
-                isOverlayMotionEnabled: isMotionEnabled,
-              ).$1,
-            ),
+      for (final (VideoExportRequest request, _) in buildClips())
+        ref.read(videoExportServiceProvider).toSavedDuration(request),
     ].fold(Duration.zero, (Duration total, Duration clip) => total + clip),
     onSavePressed: () => unawaited(
-      ref
-          .read(videoExportProvider.notifier)
-          .startJoined(<(VideoExportRequest, OverlayFrameRasterizer)>[
-            for (final (int index, Shot shot) in shots.indexed)
-              _buildClip(
-                ref,
-                sourceVideoPath: videoFilePaths[index],
-                videoAspectRatio: shot.videoAspectRatio,
-                sourceVideo: sources[index],
-                content: shot.content,
-                isExportMirrored: null,
-                isOverlayMotionEnabled: isMotionEnabled,
-              ),
-          ]),
+      ref.read(videoExportProvider.notifier).startJoined(buildClips()),
     ),
   );
   return true;

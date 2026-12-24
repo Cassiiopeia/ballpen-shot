@@ -144,7 +144,7 @@ class EditorExportSheet extends ConsumerWidget {
     );
   }
 
-  /// 옵션: 제목 + 예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
+  /// 옵션: 제목 + 저장 길이·예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
   List<Widget> _buildHeader(WidgetRef ref, VideoExportState state) {
     final VideoExportStatus status = state.status;
     if (status == VideoExportStatus.idle) {

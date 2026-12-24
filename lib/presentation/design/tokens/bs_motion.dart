@@ -13,6 +13,8 @@ abstract final class BsMotion {
   // 탭 표시 선 이동 0.28초
   static const Duration tabSlide = Duration(milliseconds: 280);
   static const Duration slow = Duration(milliseconds: 320);
+  // 가위 아이콘이 한 번 오므렸다 펴지는 시간
+  static const Duration iconSnip = Duration(milliseconds: 280);
   // 필름 손잡이를 잡고 이만큼 멈추면 확대
   static const Duration filmZoomHold = Duration(milliseconds: 350);
   // 길게 누르는 동안 반복 실행 간격 (프레임 연속 이동, 초당 10장)
