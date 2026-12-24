@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_pulled_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 
 /// 궤적 곡선: 찍은 점 > 하나의 2차 곡선 피팅(모양) + 단조 시각 보간(진행률), 진행률 0..1
@@ -125,6 +127,46 @@ class TrajectoryCurve {
           TrajectoryCurveFitting.toSeconds(point.time),
       ], path.knotParameters),
       isPathFollowing: isGroundPath,
+    );
+  }
+
+  // 당기기 시작 자리의 상한 (선 길이 비율): 꼭대기가 끝에 있어도 당길 구간을 남김
+  static const double _latestPullStart = 0.9;
+
+  /// 선 끝을 landing 에 맞춘 곡선: 꼭대기 뒤만 당김, 시각과 진행률은 그대로
+  TrajectoryCurve pulledTo(Offset landing) {
+    final TrajectoryPath? path = _path;
+    if (path == null || samples.length < 2 || samples.last == landing) {
+      return this;
+    }
+    int apexIndex = 0;
+    for (int index = 1; index < samples.length; index++) {
+      if (samples[index].dy < samples[apexIndex].dy) apexIndex = index;
+    }
+    final double parameterSpan = _endParameter - _startParameter;
+    final double apexRatio = apexIndex / (samples.length - 1);
+    final TrajectoryPulledPath pulled = TrajectoryPulledPath(
+      basePath: path,
+      apexParameter:
+          _startParameter +
+          parameterSpan * math.min(apexRatio, _latestPullStart),
+      endParameter: _endParameter,
+      landing: landing,
+    );
+    return TrajectoryCurve._(
+      keptPoints: _keptPoints,
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < samples.length; index++)
+          pulled.positionAt(
+            _startParameter + parameterSpan * index / (samples.length - 1),
+          ),
+      ]),
+      droppedPointCount: droppedPointCount,
+      path: pulled,
+      isPathFollowing: isPathFollowing,
+      startParameter: _startParameter,
+      endParameter: _endParameter,
+      progressMap: _progressMap,
     );
   }
 

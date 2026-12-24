@@ -185,9 +185,11 @@ class BallFlight {
       isSmoothFollowing: isObservedTrack || isHandShaped || _hasHandShapedTail,
     );
     // 2차 곡선은 좌우 반전 불가 > 착지에 못 닿으면 착지까지 닿는 곡선 (#625)
-    return _isUserLandingMissed(fitted)
-        ? TrajectoryCurve.reachingEnd(points)
-        : fitted;
+    if (_isUserLandingMissed(fitted)) {
+      return TrajectoryCurve.reachingEnd(points);
+    }
+    // 그 밖의 옮긴 착지: 2차 곡선을 착지까지 당김
+    return isLandingMoved ? fitted.pulledTo(points.last.position) : fitted;
   }
 
   // 다른 곡선을 쓰는 경우: 곡선이 착지에 못 닿고 + (좌우가 뒤집힌 착지 | 점 3개 타구에서 직접 끈 착지)
