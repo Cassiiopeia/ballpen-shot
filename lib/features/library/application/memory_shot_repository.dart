@@ -58,6 +58,20 @@ class MemoryShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> updateShots(
+    Set<String> shotIds,
+    ShotChange change,
+  ) async {
+    final DateTime now = _readNow();
+    for (final Shot shot in _index.shots) {
+      if (shotIds.contains(shot.id)) {
+        _index = _index.withShotReplaced(change(shot, now));
+      }
+    }
+    return _index;
+  }
+
+  @override
   Future<ShotLibraryIndex> setFavorite(
     String shotId, {
     required bool isFavorite,

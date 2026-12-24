@@ -138,6 +138,20 @@ class FileShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> updateShots(Set<String> shotIds, ShotChange change) {
+    return _runInOrder(() {
+      final DateTime now = _readNow();
+      ShotLibraryIndex nextIndex = _index;
+      for (final Shot shot in _index.shots) {
+        if (shotIds.contains(shot.id)) {
+          nextIndex = nextIndex.withShotReplaced(change(shot, now));
+        }
+      }
+      return _replaceIndex(nextIndex);
+    });
+  }
+
+  @override
   Future<ShotLibraryIndex> setFavorite(
     String shotId, {
     required bool isFavorite,

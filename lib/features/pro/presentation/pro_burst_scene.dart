@@ -19,7 +19,8 @@ class ProBurstScene extends StatefulWidget {
 class _ProBurstSceneState extends State<ProBurstScene>
     with SingleTickerProviderStateMixin {
   static const Duration _burstDuration = Duration(milliseconds: 1600);
-  // 선마다 늦게 출발하는 간격, 한 선이 나는 구간 (전체 시간 비율)
+  // 골퍼 스윙이 차지하는 구간, 선마다 늦게 출발하는 간격, 한 선이 나는 구간 (전체 시간 비율)
+  static const double _swingPortion = 0.6;
   static const double _stagger = 0.022;
   static const double _flightLength = 0.55;
 
@@ -81,7 +82,9 @@ class _ProBurstSceneState extends State<ProBurstScene>
             _finishedImage = bakeProLines(box, pixelRatio, lines);
           }
           return BsCourseBackdrop(
-            swing: _burst.drive(CurveTween(curve: const Interval(0, 0.3))),
+            swing: _burst.drive(
+              CurveTween(curve: const Interval(0, _swingPortion)),
+            ),
             child: RepaintBoundary(
               child: CustomPaint(
                 size: box,
@@ -119,7 +122,10 @@ class _BurstPainter extends CustomPainter {
     }
     for (final (int index, ProLine line) in lines.indexed) {
       final double progress = Curves.easeOutCubic.transform(
-        ((burst.value - index * _ProBurstSceneState._stagger) /
+        ((burst.value -
+                    _ProBurstSceneState._swingPortion *
+                        BsCourseBackdrop.impactValue -
+                    index * _ProBurstSceneState._stagger) /
                 _ProBurstSceneState._flightLength)
             .clamp(0.0, 1.0),
       );

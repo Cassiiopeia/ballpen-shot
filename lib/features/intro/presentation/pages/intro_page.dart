@@ -2,12 +2,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show Material;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
-import 'package:ballpen_shot/features/intro/application/intro_texts.dart';
-import 'package:ballpen_shot/features/intro/presentation/widgets/intro_film.dart';
+import 'package:ballpen_shot/features/intro/application/intro_language.dart';
+import 'package:ballpen_shot/features/intro/presentation/intro_texts.dart';
+import 'package:ballpen_shot/features/intro/presentation/widgets/intro_line_picker.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_settings_sheet.dart';
+import 'package:ballpen_shot/features/intro/presentation/widgets/intro_shot_scene.dart';
+import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -15,29 +22,30 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
-/// 첫 실행 소개: 소개 영상과 한 줄 글 > 영상이 위로 물러나며 두 질문 > 마지막 버튼
-/// 언제든 건너뛰기, 동작 줄이기면 영상은 마지막 장면으로 바로 보임
-class IntroPage extends StatefulWidget {
+/// 첫 실행 소개: 스윙 장면과 한 줄 글 > 내 선 고르기 > 두 질문 > 마지막 버튼
+/// 언제든 건너뛰기(지금 기본 선 그대로), 동작 줄이기면 장면은 완성된 선으로 바로 보임
+class IntroPage extends ConsumerStatefulWidget {
   const IntroPage({
     super.key,
-    required this.finishLabel,
+    required this.isReplay,
     required this.onFinished,
     required this.onSkipped,
   });
 
-  // 마지막 단계 버튼 이름 (처음 실행: 영상 고르기, 다시 보기: 확인)
-  final String finishLabel;
+  // 설정의 다시 보기 (마지막 버튼이 영상 고르기 대신 확인)
+  final bool isReplay;
   final VoidCallback onFinished;
   final VoidCallback onSkipped;
 
   @override
-  State<IntroPage> createState() => _IntroPageState();
+  ConsumerState<IntroPage> createState() => _IntroPageState();
 }
 
-/// 소개 두 쪽: 0 장면 글, 1 질문 판 (손가락으로 밀어 넘김, 장면은 쪽 위치를 따라 물러남)
-class _IntroPageState extends State<IntroPage>
+/// 소개 세 쪽: 0 장면 글, 1 선 고르기, 2 질문 판 (손가락으로 밀어 넘김, 장면 높이는 쪽 위치를 따름)
+class _IntroPageState extends ConsumerState<IntroPage>
     with SingleTickerProviderStateMixin {
-  static const String _questionsTitle = '나에게 맞게';
+  static const int _linePageIndex = 1;
+  static const int _lastPageIndex = 2;
 
   // 글·버튼이 차례로 들어오는 간격 (staggerStep 3칸)
   static final Duration _entranceGap = BsMotion.staggerStep * 3;
@@ -69,30 +77,47 @@ class _IntroPageState extends State<IntroPage>
     super.dispose();
   }
 
-  /// 쪽 위치 0..1 (아직 붙기 전이면 0)
+  /// 쪽 위치 0..2 (아직 붙기 전이면 0)
   double get _pagePosition =>
       _pageController.hasClients ? (_pageController.page ?? 0) : 0;
 
-  /// 주 버튼: 0쪽이면 다음 쪽으로 (움직이는 중에도 바로 반응), 1쪽이면 끝내기
+  int get _currentPageIndex => _pagePosition.round();
+
+  /// 주 버튼: 다음 쪽으로 (움직이는 중에도 바로 반응), 마지막 쪽이면 끝내기
   void _onPrimaryPressed() {
-    if (_pagePosition < 0.5) {
-      // 동작 줄이기: animateToPage는 0초를 받지 않아 바로 옮김
-      if (BsMotion.isReduced(context)) {
-        _pageController.jumpToPage(1);
-      } else {
-        _pageController.animateToPage(
-          1,
-          duration: BsMotion.slow,
-          curve: BsMotion.curve,
-        );
-      }
+    final int pageIndex = _currentPageIndex;
+    if (pageIndex >= _lastPageIndex) {
+      widget.onFinished();
       return;
     }
-    widget.onFinished();
+    // 동작 줄이기: animateToPage는 0초를 받지 않아 바로 옮김
+    if (BsMotion.isReduced(context)) {
+      _pageController.jumpToPage(pageIndex + 1);
+    } else {
+      _pageController.animateToPage(
+        pageIndex + 1,
+        duration: BsMotion.slow,
+        curve: BsMotion.curve,
+      );
+    }
   }
 
-  IntroTexts get _texts =>
-      IntroTexts.of(View.of(context).platformDispatcher.locale);
+  // 선 고르기 쪽을 떠나면 잠긴 미리 보기를 끝냄
+  void _onPageChanged(int pageIndex) {
+    if (pageIndex != _linePageIndex) {
+      ref.read(lockedStylePreviewProvider.notifier).clear();
+    }
+  }
+
+  void _onSkipPressed() {
+    ref.read(lockedStylePreviewProvider.notifier).clear();
+    widget.onSkipped();
+  }
+
+  IntroLanguage get _language =>
+      IntroLanguage.of(View.of(context).platformDispatcher.locale);
+
+  IntroTexts get _texts => IntroTexts.of(_language);
 
   @override
   Widget build(BuildContext context) {
@@ -103,23 +128,7 @@ class _IntroPageState extends State<IntroPage>
         animation: _pageController,
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            // 글 영역을 뺀 나머지는 모두 장면 (쪽 위치에 따라 글 영역 높이가 변함)
-            // 큰 글자는 글 영역이 그만큼 자라고 장면이 줄어듦 (#506)
-            final double textGrowth = math.max(
-              MediaQuery.textScalerOf(context).scale(1),
-              1,
-            );
-            final double textBlockHeight =
-                (BsSizes.introSceneTextBlockHeight +
-                        (BsSizes.introQuestionsBlockHeight -
-                                BsSizes.introSceneTextBlockHeight) *
-                            _pagePosition.clamp(0.0, 1.0)) *
-                    textGrowth +
-                MediaQuery.paddingOf(context).bottom;
-            final double sceneHeight = math.max(
-              constraints.maxHeight - textBlockHeight,
-              constraints.maxHeight * BsSizes.introSceneMinimumHeightFraction,
-            );
+            final double sceneHeight = _toSceneHeight(context, constraints);
             return Column(
               children: <Widget>[
                 SizedBox(height: sceneHeight, child: _buildSceneWithSkip()),
@@ -132,11 +141,48 @@ class _IntroPageState extends State<IntroPage>
     );
   }
 
+  /// 장면 높이: 장면 글·질문 쪽은 글 영역을 뺀 나머지, 선 고르기 쪽은 코스 그림만 (쪽 위치로 이어짐)
+  double _toSceneHeight(BuildContext context, BoxConstraints constraints) {
+    // 큰 글자는 글 영역이 그만큼 자라고 장면이 줄어듦 (#506)
+    final double textGrowth = math.max(
+      MediaQuery.textScalerOf(context).scale(1),
+      1,
+    );
+    final EdgeInsets safeArea = MediaQuery.paddingOf(context);
+    final double minimumHeight =
+        constraints.maxHeight * BsSizes.introSceneMinimumHeightFraction;
+    double toHeight(double textBlockHeight) => math.max(
+      constraints.maxHeight - textBlockHeight * textGrowth - safeArea.bottom,
+      minimumHeight,
+    );
+    final List<double> heights = <double>[
+      toHeight(BsSizes.introSceneTextBlockHeight),
+      safeArea.top +
+          BsSizes.touchTarget +
+          constraints.maxWidth / TrajectoryCourse.aspectRatio,
+      toHeight(BsSizes.introQuestionsBlockHeight),
+    ];
+    final double position = _pagePosition.clamp(0.0, _lastPageIndex.toDouble());
+    final int from = position.floor().clamp(0, _lastPageIndex - 1);
+    return heights[from] +
+        (heights[from + 1] - heights[from]) * (position - from);
+  }
+
+  // 장면의 선: 잠긴 것을 미리 보는 중이면 그 선, 아니면 새 영상이 쓸 선
+  TrajectoryStyle _watchSceneStyle(WidgetRef ref) =>
+      ref.watch(lockedStylePreviewProvider) ?? ref.watch(newVideoStyleProvider);
+
   Widget _buildSceneWithSkip() {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        IntroFilm(description: _texts.filmDescription),
+        Consumer(
+          builder: (BuildContext context, WidgetRef ref, Widget? child) =>
+              IntroShotScene(
+                style: _watchSceneStyle(ref),
+                description: _texts.sceneDescription,
+              ),
+        ),
         // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
         const SafeArea(
           child: Align(
@@ -160,7 +206,7 @@ class _IntroPageState extends State<IntroPage>
                 label: _texts.skip,
                 isCompact: true,
                 isOnVideo: true,
-                onPressed: widget.onSkipped,
+                onPressed: _onSkipPressed,
               ),
             ),
           ),
@@ -169,7 +215,7 @@ class _IntroPageState extends State<IntroPage>
     );
   }
 
-  /// 아래 영역: 밀어 넘기는 두 쪽 + 고정 주 버튼 (글·버튼은 차례로 들어옴)
+  /// 아래 영역: 밀어 넘기는 세 쪽 + 고정 주 버튼 (글·버튼은 차례로 들어옴)
   Widget _buildContent() {
     return SafeArea(
       top: false,
@@ -190,8 +236,10 @@ class _IntroPageState extends State<IntroPage>
                 Expanded(
                   child: PageView(
                     controller: _pageController,
+                    onPageChanged: _onPageChanged,
                     children: <Widget>[
                       _buildScenePage(),
+                      IntroLinePicker(language: _language),
                       _buildQuestionsPage(),
                     ],
                   ),
@@ -199,18 +247,7 @@ class _IntroPageState extends State<IntroPage>
                 const SizedBox(height: BsSpacing.lg),
                 _buildEntrance(
                   index: _entranceItemCount - 1,
-                  child: AnimatedBuilder(
-                    animation: _pageController,
-                    builder: (BuildContext context, Widget? child) =>
-                        BsPillButton(
-                          label: _pagePosition < 0.5
-                              ? _texts.next
-                              : widget.finishLabel,
-                          isPrimary: true,
-                          isExpanded: true,
-                          onPressed: _onPrimaryPressed,
-                        ),
-                  ),
+                  child: _buildPrimaryButton(),
                 ),
               ],
             ),
@@ -218,6 +255,31 @@ class _IntroPageState extends State<IntroPage>
         ),
       ),
     );
+  }
+
+  Widget _buildPrimaryButton() {
+    return AnimatedBuilder(
+      animation: _pageController,
+      builder: (BuildContext context, Widget? child) => Consumer(
+        builder: (BuildContext context, WidgetRef ref, Widget? child) =>
+            BsPillButton(
+              label: _toPrimaryLabel(
+                isPreviewingLocked:
+                    ref.watch(lockedStylePreviewProvider) != null,
+              ),
+              isPrimary: true,
+              isExpanded: true,
+              onPressed: _onPrimaryPressed,
+            ),
+      ),
+    );
+  }
+
+  String _toPrimaryLabel({required bool isPreviewingLocked}) {
+    if (_currentPageIndex >= _lastPageIndex) {
+      return widget.isReplay ? _texts.confirm : _texts.pickVideo;
+    }
+    return isPreviewingLocked ? _texts.continueWithFreeLine : _texts.next;
   }
 
   // 장면을 더 줄일 수 없을 만큼 글이 크면 글 영역 안에서 스크롤
@@ -244,10 +306,12 @@ class _IntroPageState extends State<IntroPage>
   Widget _buildQuestionsPage() {
     return Column(
       children: <Widget>[
-        _buildTitle(_questionsTitle),
+        _buildTitle(_texts.questionsTitle),
         const SizedBox(height: BsSpacing.md),
-        const Expanded(
-          child: SingleChildScrollView(child: IntroSettingsSheet()),
+        Expanded(
+          child: SingleChildScrollView(
+            child: IntroSettingsSheet(texts: _texts),
+          ),
         ),
       ],
     );

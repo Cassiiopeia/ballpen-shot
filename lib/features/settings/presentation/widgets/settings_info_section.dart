@@ -16,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// "정보" 구역: 처음 안내 다시 보기, 의견 보내기, 개인정보처리방침, 오픈소스 라이선스, 앱 버전
 class SettingsInfoSection extends ConsumerWidget {
@@ -25,7 +26,6 @@ class SettingsInfoSection extends ConsumerWidget {
   static const String privacyPolicyTitle = '개인정보처리방침';
   static const String appVersionTitle = '앱 버전';
   static const String replayIntroTitle = '앱 소개 다시 보기';
-  static const String replayIntroFinishLabel = '확인';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,18 +39,18 @@ class SettingsInfoSection extends ConsumerWidget {
         BsCardGroup(
           children: <Widget>[
             BsListRow(
-              icon: Icons.slideshow_rounded,
+              icon: BsRowIcons.intro,
               title: replayIntroTitle,
               onPressed: () => openPage(const _ReplayIntroPage()),
             ),
             const _ReplayEditorGuideRow(),
             BsListRow(
-              icon: Icons.mail_outline_rounded,
+              icon: BsRowIcons.feedback,
               title: BsLabels.sendFeedback,
               onPressed: () => openPage(const FeedbackPage()),
             ),
             BsListRow(
-              icon: Icons.shield_outlined,
+              icon: BsRowIcons.privacyPolicy,
               title: privacyPolicyTitle,
               onPressed: () => unawaited(
                 ref.read(externalLinkOpenerProvider)(
@@ -59,12 +59,12 @@ class SettingsInfoSection extends ConsumerWidget {
               ),
             ),
             BsListRow(
-              icon: Icons.description_outlined,
+              icon: BsRowIcons.licenses,
               title: OpenSourceLicensePage.title,
               onPressed: () => openPage(const OpenSourceLicensePage()),
             ),
             BsListRow(
-              icon: Icons.info_outline_rounded,
+              icon: BsRowIcons.appVersion,
               title: appVersionTitle,
               valueText: ref.watch(appVersionProvider).value ?? '',
             ),
@@ -102,7 +102,7 @@ class _ReplayEditorGuideRowState extends ConsumerState<_ReplayEditorGuideRow> {
   @override
   Widget build(BuildContext context) {
     return BsListRow(
-      icon: Icons.help_outline_rounded,
+      icon: BsRowIcons.editorGuide,
       title: _title,
       valueText: switch (_isReplayRequested) {
         null => null,
@@ -122,7 +122,7 @@ class _ReplayIntroPage extends StatelessWidget {
   Widget build(BuildContext context) {
     void closePage() => Navigator.of(context).pop();
     return IntroPage(
-      finishLabel: SettingsInfoSection.replayIntroFinishLabel,
+      isReplay: true,
       onFinished: closePage,
       onSkipped: closePage,
     );

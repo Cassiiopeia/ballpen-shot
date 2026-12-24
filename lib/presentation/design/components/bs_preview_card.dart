@@ -57,10 +57,12 @@ class BsPreviewCard extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               Positioned.fill(bottom: _labelBandHeight, child: preview),
+              // 큰 글자에서도 이름이 아래 띠를 넘지 않게 줄여 넣음
               Positioned(
                 left: BsSpacing.sm,
                 right: BsSpacing.xs,
                 bottom: BsSpacing.sm - BsSpacing.xxs,
+                height: _labelBandHeight - BsSpacing.xs,
                 child: _buildName(),
               ),
             ],

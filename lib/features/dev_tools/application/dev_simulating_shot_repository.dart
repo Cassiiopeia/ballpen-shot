@@ -82,6 +82,12 @@ class DevSimulatingShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> updateShots(Set<String> shotIds, ShotChange change) {
+    _throwIfSaveFailureSimulated();
+    return _inner.updateShots(shotIds, change);
+  }
+
+  @override
   Future<ShotLibraryIndex> setFavorite(
     String shotId, {
     required bool isFavorite,

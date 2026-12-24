@@ -15,7 +15,11 @@ enum BsIllustrationKind {
   photoSavePermission('assets/illustrations/ball_photo.webp'),
   analysisNotificationPermission('assets/illustrations/ball_bell.webp'),
   // 설정의 궤적 선 미리보기 장면: 왼쪽 아래 골퍼 공, 오른쪽 깃발, 빈 밤하늘
-  trajectoryPreviewScene('assets/illustrations/ball_course.webp');
+  trajectoryPreviewScene('assets/illustrations/ball_course.webp'),
+  // 첫 실행 스윙 장면의 세 층: 클럽 지운 배경, 클럽, 장갑 (brand/generate_course_swing_layers.py 생성)
+  courseSwingBackground('assets/illustrations/ball_course_background.webp'),
+  courseSwingClub('assets/illustrations/ball_course_club.webp'),
+  courseSwingGloves('assets/illustrations/ball_course_gloves.webp');
 
   const BsIllustrationKind(this.assetPath);
 

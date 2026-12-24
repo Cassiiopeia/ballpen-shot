@@ -248,8 +248,13 @@ class _EditorCanvasGestureLayerState
         releasedPosition != null &&
         releasedPosition.dy > (context.size?.height ?? 0) / 2;
     widget.dragFocalPoint.value = null;
+    // 착지 끌기는 속도가 유지돼 속도 안내 대상이 아님
+    final bool isLandingDrag = _editorNotifier.tailDrag.isLandingDrag;
     _editorNotifier.endPointDrag();
-    if (_hasRecordedPointDrag && !_isTargetEditing && !_hasShownSpeedHint) {
+    if (_hasRecordedPointDrag &&
+        !isLandingDrag &&
+        !_isTargetEditing &&
+        !_hasShownSpeedHint) {
       _hasShownSpeedHint = _tryShowHint(
         _speedHintMessage,
         isAtTop: isReleasedInLowerHalf,

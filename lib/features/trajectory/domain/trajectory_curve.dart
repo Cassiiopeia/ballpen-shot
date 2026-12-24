@@ -273,6 +273,31 @@ class TrajectoryCurve {
     );
   }
 
+  /// 시각별 점(2개 이상, 촘촘함)을 그대로 지나는 곡선: 선 위의 도달 시각이 점 시각 그대로
+  factory TrajectoryCurve.throughTimedPath(List<TrajectoryPoint> points) {
+    final List<TrajectoryPoint> timed = TrajectoryCurveFitting.keepOnePerTime(
+      points,
+    );
+    final FollowedPath path = FollowedPath.through(<Offset>[
+      for (final TrajectoryPoint point in timed) point.position,
+    ]);
+    final int sampleCount = timed.length * 2;
+    return TrajectoryCurve._(
+      keptPoints: List<TrajectoryPoint>.unmodifiable(timed),
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < sampleCount; index++)
+          path.positionAt(index / (sampleCount - 1)),
+      ]),
+      droppedPointCount: 0,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(<double>[
+        for (final TrajectoryPoint point in timed)
+          TrajectoryCurveFitting.toSeconds(point.time),
+      ], path.knotParameters),
+    );
+  }
+
   static const TrajectoryCurve empty = TrajectoryCurve._(
     keptPoints: <TrajectoryPoint>[],
     samples: <Offset>[],

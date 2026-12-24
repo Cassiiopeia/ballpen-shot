@@ -4,6 +4,8 @@ import 'dart:ui';
 abstract final class BsColors {
   // 바탕 (순수 검정). 면은 테두리·그림자 없이 밝기 차로만 구분
   static const Color background = Color(0xff000000);
+  // 코스 그림의 밤하늘: 장면 위로 하늘을 이어 그릴 때 (ball_course 윗부분 색)
+  static const Color courseSky = Color(0xff040c20);
   // 영상 칸 빈 바탕
   static const Color surface = Color(0xff0d0d0d);
   // 판 (화면 위 카드)
@@ -79,8 +81,7 @@ abstract final class BsColors {
   static const Color scorecardSecondaryText = Color(0xccffffff);
   static const Color scorecardDivider = Color(0x40ffffff);
 
-  // PRO 화면: 밤하늘(골프장 그림 위쪽과 같은 색), 설정 PRO 카드 바탕
-  static const Color proSky = Color(0xff030d21);
+  // 설정 PRO 카드 바탕
   static const Color proCard = Color(0xff0c1224);
   // PRO 표식 획: 선 팔레트의 민트 > 하늘 > 보라 > 분홍 > 노랑
   static const List<Color> proMarkStroke = <Color>[

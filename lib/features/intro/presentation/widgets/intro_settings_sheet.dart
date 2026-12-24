@@ -2,11 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
-import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
+import 'package:ballpen_shot/features/intro/presentation/intro_texts.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
@@ -17,13 +16,10 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 /// 소개의 두 질문 한 판: 거리 단위, 분석 방식 (고르면 바로 보통 설정에 저장, 둘째 사본 없음)
 /// 분석 방식은 두 가지만: 빠르게(fast), 가장 정확하게(best)
 class IntroSettingsSheet extends ConsumerWidget {
-  const IntroSettingsSheet({super.key});
+  const IntroSettingsSheet({super.key, required this.texts});
 
-  static const String distanceQuestion = '거리';
-  static const String analysisQuestion = '분석';
-  // 한 샷 분석 시간: 아이폰 12 mini 실측 (#556), 기기마다 달라서 뒤 줄에 알림
-  static const String timePerShotHint = '한 샷에 빠르게 약 3분 · 가장 정확하게 약 7~12분';
-  static const String changeLaterHint = '휴대폰마다 달라요 · 설정에서 바꿀 수 있어요';
+  // 질문·선택지 글 (한 샷 분석 시간은 아이폰 12 mini 실측 #556)
+  final IntroTexts texts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,15 +31,18 @@ class IntroSettingsSheet extends ConsumerWidget {
       children: <Widget>[
         BsPanel(
           padding: const EdgeInsets.all(BsSpacing.cardInset),
-          child: Column(
-            children: <Widget>[
-              _QuestionRow(
-                question: distanceQuestion,
-                control: BsSegmentedControl<DistanceUnit>(
+          child: _Questions(
+            rows: <(String, Widget)>[
+              (
+                texts.distanceQuestion,
+                BsSegmentedControl<DistanceUnit>(
                   options: <BsSegmentOption<DistanceUnit>>[
                     for (final DistanceUnit option in DistanceUnit.values)
                       BsSegmentOption<DistanceUnit>(
-                        label: ShotMarkerTexts.toUnitLabel(option),
+                        label: switch (option) {
+                          DistanceUnit.meter => texts.meter,
+                          DistanceUnit.yard => texts.yard,
+                        },
                         value: option,
                       ),
                   ],
@@ -51,10 +50,9 @@ class IntroSettingsSheet extends ConsumerWidget {
                   onChanged: ref.read(distanceUnitProvider.notifier).selectUnit,
                 ),
               ),
-              const SizedBox(height: BsSpacing.md),
-              _QuestionRow(
-                question: analysisQuestion,
-                control: BsSegmentedControl<AnalysisAccuracyMode>(
+              (
+                texts.analysisQuestion,
+                BsSegmentedControl<AnalysisAccuracyMode>(
                   options: <BsSegmentOption<AnalysisAccuracyMode>>[
                     for (final AnalysisAccuracyMode option
                         in <AnalysisAccuracyMode>[
@@ -62,7 +60,9 @@ class IntroSettingsSheet extends ConsumerWidget {
                           AnalysisAccuracyMode.best,
                         ])
                       BsSegmentOption<AnalysisAccuracyMode>(
-                        label: AnalysisMethodLabels.toModeLabel(option),
+                        label: option == AnalysisAccuracyMode.best
+                            ? texts.best
+                            : texts.fast,
                         value: option,
                       ),
                   ],
@@ -80,15 +80,15 @@ class IntroSettingsSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         Text(
-          KoreanLineBreak.keepWordsWhole(timePerShotHint),
-          semanticsLabel: timePerShotHint,
+          KoreanLineBreak.keepWordsWhole(texts.timePerShotHint),
+          semanticsLabel: texts.timePerShotHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
         ),
         const SizedBox(height: BsSpacing.xs),
         Text(
-          KoreanLineBreak.keepWordsWhole(changeLaterHint),
-          semanticsLabel: changeLaterHint,
+          KoreanLineBreak.keepWordsWhole(texts.changeLaterHint),
+          semanticsLabel: texts.changeLaterHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textMeta),
         ),
@@ -97,28 +97,55 @@ class IntroSettingsSheet extends ConsumerWidget {
   }
 }
 
-/// 질문 한 줄: 왼쪽 질문 이름 + 오른쪽 큰 선택지
-class _QuestionRow extends StatelessWidget {
-  const _QuestionRow({required this.question, required this.control});
+/// 질문 두 줄: 왼쪽 질문 이름(가장 긴 이름 폭) + 오른쪽 선택지, 큰 글자면 이름 아래 선택지
+class _Questions extends StatelessWidget {
+  const _Questions({required this.rows});
 
-  final String question;
-  final Widget control;
+  final List<(String, Widget)> rows;
+
+  // 이 배율을 넘으면 한 줄에 함께 두지 않음
+  static const double _stackedTextScale = 1.3;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        SizedBox(
-          // 질문 이름 칸은 글자 크기를 따라 넓어짐 (두 글자가 세로로 갈리지 않게)
-          width: MediaQuery.textScalerOf(
-            context,
-          ).scale(BsSizes.introQuestionLabelWidth),
-          child: Text(
-            question,
-            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+    final TextStyle style = BsTypography.label.copyWith(
+      color: BsColors.textSecondary,
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) > _stackedTextScale) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (final (String question, Widget control) in rows) ...<Widget>[
+            Text(question, style: style),
+            const SizedBox(height: BsSpacing.sm),
+            control,
+            const SizedBox(height: BsSpacing.md),
+          ],
+        ],
+      );
+    }
+    return Table(
+      columnWidths: const <int, TableColumnWidth>{
+        0: IntrinsicColumnWidth(),
+        1: FlexColumnWidth(),
+      },
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: <TableRow>[
+        for (final (String question, Widget control) in rows)
+          TableRow(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.only(right: BsSpacing.md),
+                child: Text(question, style: style),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: BsSpacing.xs + BsSpacing.xxs,
+                ),
+                child: control,
+              ),
+            ],
           ),
-        ),
-        Expanded(child: control),
       ],
     );
   }

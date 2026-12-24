@@ -8,11 +8,10 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
 import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
-import 'package:ballpen_shot/features/editor/application/editor_sheet_coverage_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_panel.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bottom_slot.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_top_bar.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_canvas.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_video_overlays.dart';
@@ -178,25 +177,12 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       children: <Widget>[
         _buildTopBar(context),
         Expanded(child: _buildVideoArea()),
-        ..._buildBottom(),
-      ],
-    );
-  }
-
-  /// 아래 자리: 평소에는 아래 판, 입력 시트가 가리는 동안에는 가린 높이만큼 비워 영상을 위로
-  /// 아래 판은 숨겨 두고 유지 (시트를 연 줄의 상태 보존)
-  List<Widget> _buildBottom() {
-    final double coveredHeight = ref.watch(editorSheetCoverageProvider);
-    return <Widget>[
-      SizedBox(height: coveredHeight),
-      Offstage(
-        offstage: coveredHeight > 0,
-        child: EditorBottomPanel(
+        EditorBottomSlot(
           playback: widget.playback,
           canSaveDefaultStyle: widget.isShotSaveSupported,
         ),
-      ),
-    ];
+      ],
+    );
   }
 
   Widget _buildTopBar(BuildContext context) {

@@ -24,6 +24,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// "분석 방식" 구역: 프리셋 3단계 슬라이더 + 고른 단계 설명 판 + 직접 설정 토글(켜면 3항목)
 class SettingsAnalysisSection extends ConsumerWidget {
@@ -77,6 +78,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   BsListRow(
+                    icon: BsRowIcons.customAnalysis,
                     title: AnalysisMethodLabels.customTitle,
                     trailing: BsSwitch(isOn: selection.isCustom),
                     isToggledOn: selection.isCustom,

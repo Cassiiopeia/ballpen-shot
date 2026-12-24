@@ -21,10 +21,8 @@ class ProShotStack extends StatefulWidget {
 
 class _ProShotStackState extends State<ProShotStack>
     with SingleTickerProviderStateMixin {
-  // 한 번 치는 주기, 휘두름·비행이 차지하는 구간 (주기 비율)
+  // 한 번 치는 주기, 공이 맞은 뒤 비행이 차지하는 구간 (주기 비율)
   static const Duration _shotPeriod = Duration(milliseconds: 1500);
-  static const double _swingEnd = 0.28;
-  static const double _flightStart = 0.1;
   static const double _flightLength = 0.62;
   // 하늘에 남는 선 수, 가장 오래된 선으로 갈수록 옅어지는 폭
   static const int _keptShotCount = 6;
@@ -129,13 +127,7 @@ class _ProShotStackState extends State<ProShotStack>
             fit: StackFit.expand,
             children: <Widget>[
               RepaintBoundary(
-                child: BsCourseBackdrop(
-                  swing: isReduced
-                      ? null
-                      : _shot.drive(
-                          CurveTween(curve: const Interval(0, _swingEnd)),
-                        ),
-                ),
+                child: BsCourseBackdrop(swing: isReduced ? null : _shot),
               ),
               RepaintBoundary(
                 child: CustomPaint(
@@ -176,7 +168,7 @@ class _StackPainter extends CustomPainter {
     final ProLine? line = flying;
     if (line == null) return;
     final double progress = Curves.easeOut.transform(
-      ((shot.value - _ProShotStackState._flightStart) /
+      ((shot.value - BsCourseBackdrop.impactValue) /
               _ProShotStackState._flightLength)
           .clamp(0.0, 1.0),
     );
