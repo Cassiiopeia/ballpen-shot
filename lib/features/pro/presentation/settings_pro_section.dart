@@ -42,8 +42,10 @@ class SettingsProSection extends ConsumerWidget {
         child: Stack(
           children: <Widget>[
             const Positioned.fill(child: ProFlowingLines()),
+            // 누름 영역 안에서도 화면 폭을 다 씀
             ConstrainedBox(
               constraints: const BoxConstraints(
+                minWidth: double.infinity,
                 minHeight: BsSizes.proCardHeight,
               ),
               child: Padding(

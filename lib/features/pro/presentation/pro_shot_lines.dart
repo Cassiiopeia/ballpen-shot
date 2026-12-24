@@ -113,3 +113,31 @@ void drawBakedProLines(Canvas canvas, Size box, ui.Image image) {
     Paint(),
   );
 }
+
+/// 다 그린 선 한 개를 칸에 채운 견본 (꼬리·머리 효과가 있는 모양도 선 전체가 보이게)
+class ProLineSwatch extends StatelessWidget {
+  const ProLineSwatch({super.key, required this.style});
+
+  final TrajectoryStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final Size box = constraints.biggest;
+        return CustomPaint(
+          size: box,
+          painter: TrajectoryPainter.thumbnail(
+            curve: proArcCurve(
+              box,
+              start: Offset(box.width * 0.1, box.height * 0.84),
+              end: Offset(box.width * 0.9, box.height * 0.72),
+              apexY: box.height * 0.18,
+            ),
+            style: style,
+          ),
+        );
+      },
+    );
+  }
+}

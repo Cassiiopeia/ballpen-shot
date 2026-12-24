@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_effect_preview.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_preset_thumbnail.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_shot_lines.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -196,10 +197,20 @@ class _FilmTile extends StatelessWidget {
         width: BsSizes.proFilmWidth,
         height: BsSizes.proFilmHeight,
         child: BsCourseBackdrop(
-          child: TrajectoryPresetThumbnail(
-            style: trajectoryPresets
-                .firstWhere((TrajectoryPreset preset) => preset.id == presetId)
-                .style,
+          child: CustomPaint(
+            painter: TrajectoryPainter.thumbnail(
+              curve: proCourseShot(
+                const Size(BsSizes.proFilmWidth, BsSizes.proFilmHeight),
+                landingX: 0.92,
+                landingY: 0.72,
+                apexHeight: 0.18,
+              ),
+              style: trajectoryPresets
+                  .firstWhere(
+                    (TrajectoryPreset preset) => preset.id == presetId,
+                  )
+                  .style,
+            ),
           ),
         ),
       ),
@@ -272,7 +283,7 @@ class _StyleTile extends StatelessWidget {
           children: <Widget>[
             SizedBox(
               height: BsSizes.proStyleTileHeight - BsSpacing.lg,
-              child: TrajectoryPresetThumbnail(style: preset.style),
+              child: ProLineSwatch(style: preset.style),
             ),
             FittedBox(
               fit: BoxFit.scaleDown,

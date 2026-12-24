@@ -22,11 +22,11 @@ class _ProFlowingLinesState extends State<ProFlowingLines>
   // 선마다 (프리셋, 출발 x, 도착 x, 정점 높이) 상자 비율
   static const List<(String, double, double, double)> _layout =
       <(String, double, double, double)>[
-        ('neon', 0.34, 0.99, 0.18),
-        ('sunset', 0.44, 1.10, 0.48),
-        ('meteor', 0.30, 1.04, 0.36),
-        ('gold_line', 0.50, 1.20, 0.08),
-        ('aurora', 0.40, 1.16, 0.62),
+        ('neon', 0.55, 1.05, 0.18),
+        ('sunset', 0.63, 1.14, 0.48),
+        ('meteor', 0.51, 1.08, 0.36),
+        ('gold_line', 0.69, 1.22, 0.08),
+        ('aurora', 0.59, 1.18, 0.62),
       ];
 
   late final AnimationController _flow = AnimationController(
