@@ -57,8 +57,9 @@ class AnalysisProgressCard extends ConsumerWidget {
       alignment: Alignment.topCenter,
       child: card == null
           ? const SizedBox(width: double.infinity)
+          // 위 칩 줄과 띄움 (아래는 날짜 줄 높이가 같은 간격을 만듦)
           : Padding(
-              padding: const EdgeInsets.only(bottom: BsSpacing.md),
+              padding: const EdgeInsets.only(top: BsSpacing.md),
               child: card,
             ),
     );

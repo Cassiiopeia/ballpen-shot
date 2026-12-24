@@ -18,6 +18,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 고르기 주 버튼 자리: 열기 실패 한 줄 또는 가져오기 안내(공간 부족·끊김) + 버튼 (여는 중에는 진행 표시, 가져오는 중에는 비활성)
 class HomePickVideoAction extends ConsumerWidget {
@@ -182,8 +183,9 @@ class _RemainingAnalysisLine extends ConsumerWidget {
     if (remaining == null) return const SizedBox.shrink();
     final DateTime now = ref.watch(currentTimeProvider)();
     final String line = remaining > 0
-        ? '오늘 $remaining개 남음'
+        ? AppLocalizations.of(context).limitRemainingToday(remaining)
         : DailyLimitSheet.formatResetLine(
+            AppLocalizations.of(context),
             ref.watch(dailyAnalysisCountProvider).rolledTo(now).resetAt,
             now,
           );

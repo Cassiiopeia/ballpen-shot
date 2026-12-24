@@ -28,7 +28,7 @@ class HomeAnalysisCard extends StatelessWidget {
         // 업데이트 뒤 다시 측정하는 동안의 조용한 한 줄
         const DeviceTuningPill(
           style: BsSurfaceStyle.floatingBar,
-          padding: EdgeInsets.only(bottom: BsSpacing.md),
+          padding: EdgeInsets.only(top: BsSpacing.md),
         ),
         AnalysisProgressCard(
           buildThumbnail: buildThumbnail,

@@ -11,43 +11,35 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 값이 큰 혜택을 그림으로: 분석 제한 없음, 선 모양 전부, 두께·꼬리·효과 (ProShowcase 와 같은 순서)
 class ProFeatureCards extends StatelessWidget {
   const ProFeatureCards({super.key});
 
-  static const String analysisTitle = '분석 제한 없음';
-  static const String analysisSubtitle = '타구 다시 찾기도 제한 없음';
-  static const String freeLimitLabel =
-      '무료는 하루 ${FeatureAccess.freeDailyAnalysisCount}개';
-  static const String lineStyleSubtitle = '무료는 투어 하나';
-  static const String lineDetailTitle = '두께·꼬리·효과';
-  static const String lineDetailSubtitle = '원하는 모양으로 바꿔 저장';
-
-  static String formatLineStyleTitle(int count) => '선 $count종';
-
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const _PictureCard(
-          title: analysisTitle,
-          subtitle: analysisSubtitle,
-          child: _AnalysisPicture(),
+        _PictureCard(
+          title: texts.proCardAnalysisTitle,
+          subtitle: texts.proCardAnalysisSubtitle,
+          child: const _AnalysisPicture(),
         ),
         const SizedBox(height: BsSpacing.md),
         _PictureCard(
-          title: formatLineStyleTitle(trajectoryPresets.length),
-          subtitle: lineStyleSubtitle,
+          title: texts.proCardLineStyleTitle(trajectoryPresets.length),
+          subtitle: texts.proCardLineStyleSubtitle,
           child: const _LineStyleGrid(),
         ),
         const SizedBox(height: BsSpacing.md),
-        const _PictureCard(
-          title: lineDetailTitle,
-          subtitle: lineDetailSubtitle,
+        _PictureCard(
+          title: texts.proCardDetailTitle,
+          subtitle: texts.proCardDetailSubtitle,
           // 매 프레임 바뀌는 그림이 시트 전체를 다시 그리지 않게 분리
-          child: RepaintBoundary(child: ProEffectPreview()),
+          child: const RepaintBoundary(child: ProEffectPreview()),
         ),
       ],
     );
@@ -171,9 +163,11 @@ class _AnalysisPictureState extends State<_AnalysisPicture>
                 child: _UsedSlot(),
               ),
             const SizedBox(width: BsSpacing.xs),
-            const Expanded(
+            Expanded(
               child: Text(
-                ProFeatureCards.freeLimitLabel,
+                AppLocalizations.of(
+                  context,
+                ).proCardFreeLimit(FeatureAccess.freeDailyAnalysisCount),
                 style: BsTypography.meta,
               ),
             ),
@@ -284,7 +278,9 @@ class _StyleTile extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                preset.name,
+                AppLocalizations.of(
+                  context,
+                ).linePresetName(preset.id, preset.name),
                 maxLines: 1,
                 style: BsTypography.caption.copyWith(
                   color: BsColors.textSecondary,

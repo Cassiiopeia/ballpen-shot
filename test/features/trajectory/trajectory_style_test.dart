@@ -85,18 +85,18 @@ void main() {
     '비교표에서 무료와 PRO 가 다른 줄은 무료에서 잠기고 PRO 에서 열림 (#788)': () {
       for (final ProComparisonRow row in FeatureAccess.comparisonRows) {
         if (row.free == row.pro) {
-          expect(row.isOpenTo, isNull, reason: row.label);
+          expect(row.isOpenTo, isNull, reason: row.feature.name);
           continue;
         }
         expect(
           row.isOpenTo!(const FeatureAccess(AppTier.free)),
           isFalse,
-          reason: row.label,
+          reason: row.feature.name,
         );
         expect(
           row.isOpenTo!(const FeatureAccess(AppTier.pro)),
           isTrue,
-          reason: row.label,
+          reason: row.feature.name,
         );
       }
     },

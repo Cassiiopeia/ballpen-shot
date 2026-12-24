@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
@@ -35,7 +36,9 @@ class BsPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BsPressable(
-      semanticLabel: isLocked ? '$label, ${BsLockMark.semanticLabel}' : label,
+      semanticLabel: isLocked
+          ? '$label, ${AppLocalizations.of(context).commonLocked}'
+          : label,
       isSelected: isSelected,
       onPressed: onPressed,
       child: AnimatedContainer(

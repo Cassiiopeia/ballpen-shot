@@ -10,19 +10,48 @@ enum AppTier { free, pro }
 /// 구매 화면이 큰 그림으로 보여 주는 묶음
 enum ProShowcase { analysis, lineStyle, lineDetail }
 
+/// 비교표 항목 (글은 화면에서 고름)
+enum ProFeature {
+  saveAndShare,
+  newAnalysis,
+  refind,
+  lineStyle,
+  lineDetail,
+  effects,
+  slowSave,
+  trajectoryDisplay,
+  scorecard,
+  joinShots,
+  ads,
+}
+
+/// 비교표 값: 됨, 하루 N개, N회, 무제한, 투어, N종, 기본, 전부, 광고 있음·없음
+enum ProValue {
+  included,
+  perDay,
+  refindCount,
+  unlimited,
+  tourOnly,
+  styleCount,
+  basic,
+  all,
+  adsShown,
+  adsNone,
+}
+
 /// 비교표 한 줄: 항목, 무료 값, PRO 값 (null: 없음), 그 항목을 실제로 여는 판단
 class ProComparisonRow {
   const ProComparisonRow(
-    this.label, {
+    this.feature, {
     required this.free,
     required this.pro,
     this.isOpenTo,
     this.showcase,
   });
 
-  final String label;
-  final String? free;
-  final String pro;
+  final ProFeature feature;
+  final ProValue? free;
+  final ProValue pro;
   // 화면·기능이 잠글 때 보는 값 (null: 누구나 되는 항목)
   final bool Function(FeatureAccess access)? isOpenTo;
   // null: 표의 줄, 값이 있으면 큰 그림이 대신함
@@ -38,72 +67,78 @@ class FeatureAccess {
   // 무료 영상마다 타구 다시 찾기 수
   static const int freeRefindCount = 1;
 
-  // 값이 '됨'인 칸: 표에서 체크로 그림
-  static const String included = '됨';
-
   /// 구매 화면 비교표·큰 그림: 줄마다 실제 잠금 판단(isOpenTo)을 가짐 (잠기지 않는 항목이 표에 남지 않게)
   static const List<ProComparisonRow> comparisonRows = <ProComparisonRow>[
-    ProComparisonRow('영상 저장·공유', free: included, pro: included),
     ProComparisonRow(
-      '새 영상 분석',
-      free: '하루 $freeDailyAnalysisCount개',
-      pro: '무제한',
+      ProFeature.saveAndShare,
+      free: ProValue.included,
+      pro: ProValue.included,
+    ),
+    ProComparisonRow(
+      ProFeature.newAnalysis,
+      free: ProValue.perDay,
+      pro: ProValue.unlimited,
       isOpenTo: _hasUnlimitedAnalysis,
       showcase: ProShowcase.analysis,
     ),
     ProComparisonRow(
-      '타구 다시 찾기',
-      free: '$freeRefindCount회',
-      pro: '무제한',
+      ProFeature.refind,
+      free: ProValue.refindCount,
+      pro: ProValue.unlimited,
       isOpenTo: _hasUnlimitedRefind,
       showcase: ProShowcase.analysis,
     ),
     ProComparisonRow(
-      '선 모양',
-      free: '투어',
-      pro: '19종',
+      ProFeature.lineStyle,
+      free: ProValue.tourOnly,
+      pro: ProValue.styleCount,
       isOpenTo: _hasAllLineStyles,
       showcase: ProShowcase.lineStyle,
     ),
     ProComparisonRow(
-      '두께·꼬리·선 끝',
+      ProFeature.lineDetail,
       free: null,
-      pro: included,
+      pro: ProValue.included,
       isOpenTo: _hasAllLineStyles,
       showcase: ProShowcase.lineDetail,
     ),
     ProComparisonRow(
-      '착지·정점 효과',
+      ProFeature.effects,
       free: null,
-      pro: included,
+      pro: ProValue.included,
       isOpenTo: _hasAllLineStyles,
       showcase: ProShowcase.lineDetail,
     ),
     ProComparisonRow(
-      '느린 배속 저장',
+      ProFeature.slowSave,
       free: null,
-      pro: included,
+      pro: ProValue.included,
       isOpenTo: _hasAllExportChoices,
     ),
     ProComparisonRow(
-      '궤적 표시 방식',
-      free: '기본',
-      pro: '전부',
+      ProFeature.trajectoryDisplay,
+      free: ProValue.basic,
+      pro: ProValue.all,
       isOpenTo: _hasAllExportChoices,
     ),
     ProComparisonRow(
-      '기록 카드 모양',
-      free: '기본',
-      pro: '전부',
+      ProFeature.scorecard,
+      free: ProValue.basic,
+      pro: ProValue.all,
       isOpenTo: _hasAllScorecardStyles,
     ),
     ProComparisonRow(
-      '타구 이어 저장',
+      ProFeature.joinShots,
       free: null,
-      pro: included,
+      pro: ProValue.included,
       isOpenTo: _canJoinShots,
     ),
-    ProComparisonRow('광고', free: '있음', pro: '없음', isOpenTo: _isAdFree),
+    ProComparisonRow(
+      ProFeature.ads,
+      free: ProValue.adsShown,
+      pro: ProValue.adsNone,
+      isOpenTo: _isAdFree,
+    ),
   ];
 
   static bool _hasUnlimitedAnalysis(FeatureAccess access) =>

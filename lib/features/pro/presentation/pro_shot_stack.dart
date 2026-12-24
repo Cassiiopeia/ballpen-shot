@@ -10,6 +10,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 첫 장면: 캐릭터가 칠 때마다 다른 PRO 선이 하늘에 쌓임 (동작 줄이기: 쌓인 정지 그림)
 class ProShotStack extends StatefulWidget {
@@ -211,7 +212,12 @@ class _NameChip extends StatelessWidget {
               child: const SizedBox.square(dimension: BsSizes.legendDot),
             ),
             const SizedBox(width: BsSpacing.sm),
-            Text(preset.name, style: BsTypography.caption),
+            Text(
+              AppLocalizations.of(
+                context,
+              ).linePresetName(preset.id, preset.name),
+              style: BsTypography.caption,
+            ),
           ],
         ),
       ),

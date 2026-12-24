@@ -18,7 +18,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_scrolled_top_scrim.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -38,8 +37,8 @@ Future<bool> showProOfferSheet(
     isFullBleed: true,
     builder: (BuildContext sheetContext) => ProOfferSheet(
       doneLabel: isFromLineChoice || onPickLines != null
-          ? ProOfferSheet.pickLinesLabel
-          : ProOfferSheet.doneConfirmLabel,
+          ? AppLocalizations.of(sheetContext).proPickLines
+          : AppLocalizations.of(sheetContext).proDoneConfirm,
       onDone: () {
         shouldPickLines = true;
         Navigator.of(sheetContext).pop();
@@ -60,28 +59,8 @@ class ProOfferSheet extends ConsumerWidget {
     this.canPostpone = false,
   });
 
-  static const String subtitle = '한 번 결제하면 계속 써요';
-  static const String ownedTitle = 'PRO가 열렸어요';
-  static const String ownedSubtitle = '선 모양과 분석을 마음껏 써요';
-  static const String restoreLabel = '구매 복원';
-  static const String retryPriceLabel = '가격 다시 불러오기';
-  static const String doneConfirmLabel = '확인';
-  static const String pickLinesLabel = '선 고르러 가기';
-  static const String postponeLabel = '나중에';
-  static const String pendingLabel = '결제 대기 중';
-  static const String loadingLabel = '가격 불러오는 중';
-  static const String unavailableMessage = '지금은 살 수 없어요.\n인터넷 연결을 확인해 주세요.';
   // 낮은 화면에서 장면이 차지하는 높이 상한 (화면 높이 비율)
   static const double _sceneHeightFraction = 0.42;
-
-  static String formatBuyLabel(String price) => '$price에 평생 이용';
-
-  static const Map<ProNotice, String> noticeMessages = <ProNotice, String>{
-    ProNotice.pending: '결제를 기다리고 있어요.\n끝나면 자동으로 열려요.',
-    ProNotice.failed: '결제하지 못했어요.\n다시 시도해 주세요.',
-    ProNotice.restoreNotFound: '이 계정에는 구매한 내역이 없어요.',
-    ProNotice.restoreFailed: '구매 내역을 확인하지 못했어요.\n인터넷 연결을 확인해 주세요.',
-  };
 
   final String doneLabel;
   final VoidCallback onDone;
@@ -123,7 +102,10 @@ class ProOfferSheet extends ConsumerWidget {
                           children: <Widget>[
                             const _BrandTitle(),
                             const SizedBox(height: BsSpacing.xs),
-                            Text(subtitle, style: _subtitleStyle),
+                            Text(
+                              AppLocalizations.of(context).proSubtitle,
+                              style: _subtitleStyle,
+                            ),
                             const SizedBox(height: BsSpacing.lg),
                             const ProFeatureCards(),
                             const SizedBox(height: BsSpacing.md),
@@ -140,7 +122,7 @@ class ProOfferSheet extends ConsumerWidget {
                 right: BsSpacing.md,
                 child: BsIconButton(
                   icon: Icons.close_rounded,
-                  semanticLabel: BsLabels.close,
+                  semanticLabel: AppLocalizations.of(context).commonClose,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ),
@@ -156,21 +138,32 @@ class ProOfferSheet extends ConsumerWidget {
     color: BsColors.textSecondary,
   );
 
+  /// 구매 상태 안내 (없으면 null)
+  String? _toNoticeMessage(AppLocalizations texts, ProNotice notice) =>
+      switch (notice) {
+        ProNotice.none => null,
+        ProNotice.pending => texts.proNoticePending,
+        ProNotice.failed => texts.proNoticeFailed,
+        ProNotice.restoreNotFound => texts.proNoticeRestoreNotFound,
+        ProNotice.restoreFailed => texts.proNoticeRestoreFailed,
+        ProNotice.restoreChecking => texts.proNoticeRestoreChecking,
+      };
+
   Widget _buildBuyBar(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final ProPurchaseState purchase = ref.watch(proPurchaseProvider);
     final ProPurchaseController controller = ref.read(
       proPurchaseProvider.notifier,
     );
     final String? price = purchase.price;
-    final ProNotice notice = purchase.isPending
-        ? ProNotice.pending
-        : purchase.notice;
-    final String? message = notice == ProNotice.restoreChecking
-        ? AppLocalizations.of(context).proNoticeRestoreChecking
-        : noticeMessages[notice] ??
-              (price == null && !purchase.isPriceLoading
-                  ? unavailableMessage
-                  : null);
+    final String? message =
+        _toNoticeMessage(
+          texts,
+          purchase.isPending ? ProNotice.pending : purchase.notice,
+        ) ??
+        (price == null && !purchase.isPriceLoading
+            ? texts.proUnavailable
+            : null);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         BsSpacing.screenEdge,
@@ -191,10 +184,10 @@ class ProOfferSheet extends ConsumerWidget {
           ],
           BsPillButton(
             label: switch ((price, purchase.isPriceLoading)) {
-              _ when purchase.isPending => pendingLabel,
-              (_, true) => loadingLabel,
-              (null, _) => retryPriceLabel,
-              (final String loaded, _) => formatBuyLabel(loaded),
+              _ when purchase.isPending => texts.proPending,
+              (_, true) => texts.proLoadingPrice,
+              (null, _) => texts.proRetryPrice,
+              (final String loaded, _) => texts.proBuy(loaded),
             },
             isExpanded: true,
             isPrimary: true,
@@ -209,7 +202,7 @@ class ProOfferSheet extends ConsumerWidget {
                 : controller.buy,
           ),
           BsPillButton(
-            label: restoreLabel,
+            label: texts.proRestore,
             isExpanded: true,
             isTextOnly: true,
             onPressed: purchase.isBusy ? null : controller.restore,
@@ -220,6 +213,7 @@ class ProOfferSheet extends ConsumerWidget {
   }
 
   Widget _buildOwned(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final double sceneHeight = math.min(
       BsSizes.proCelebrationHeight,
       MediaQuery.sizeOf(context).height * _sceneHeightFraction,
@@ -237,10 +231,10 @@ class ProOfferSheet extends ConsumerWidget {
                 const SizedBox(height: BsSpacing.xl),
                 const Center(child: BsProMark(height: BsSizes.proMarkHeight)),
                 const SizedBox(height: BsSpacing.md),
-                const BsHeadline(ownedTitle),
+                BsHeadline(texts.proOwnedTitle),
                 const SizedBox(height: BsSpacing.xs),
                 Text(
-                  ownedSubtitle,
+                  texts.proOwnedSubtitle,
                   textAlign: TextAlign.center,
                   style: _subtitleStyle,
                 ),
@@ -262,7 +256,7 @@ class ProOfferSheet extends ConsumerWidget {
               ),
               if (canPostpone)
                 BsPillButton(
-                  label: postponeLabel,
+                  label: texts.proPostpone,
                   isExpanded: true,
                   isTextOnly: true,
                   onPressed: () => Navigator.of(context).pop(),

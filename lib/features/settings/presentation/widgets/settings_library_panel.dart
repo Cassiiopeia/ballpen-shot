@@ -12,16 +12,16 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 보관함 모음 판: 샷 수 + 최근 샷 그림 줄, 누르면 보관함(앞 화면)으로
 /// 샷이 없으면 자리를 만들지 않음
 class SettingsLibraryPanel extends ConsumerWidget {
   const SettingsLibraryPanel({super.key});
 
-  static const String title = '보관함';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final ShotLibraryState? library = ref.watch(shotLibraryProvider).value;
     if (library == null || library.shots.isEmpty) {
       return const SizedBox.shrink();
@@ -30,7 +30,8 @@ class SettingsLibraryPanel extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: BsSpacing.md),
       child: BsPressable(
-        semanticLabel: '$title $shotCount개',
+        semanticLabel:
+            '${texts.libraryTitle} ${texts.libraryShotCount(shotCount)}',
         pressedScale: BsMotion.surfacePressedScale,
         onPressed: () => Navigator.of(context).maybePop(),
         child: BsPanel(
@@ -40,10 +41,10 @@ class SettingsLibraryPanel extends ConsumerWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Text(title, style: BsTypography.sectionTitle),
+                  Text(texts.libraryTitle, style: BsTypography.sectionTitle),
                   const SizedBox(width: BsSpacing.sm),
                   Text(
-                    '$shotCount개',
+                    texts.libraryShotCount(shotCount),
                     style: BsTypography.sectionTitle.copyWith(
                       color: BsColors.textSecondary,
                     ),

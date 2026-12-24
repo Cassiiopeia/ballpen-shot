@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+
 import '../tokens/bs_spacing.dart';
 import 'bs_pro_mark.dart';
 
@@ -7,12 +9,10 @@ import 'bs_pro_mark.dart';
 class BsLockMark extends StatelessWidget {
   const BsLockMark({super.key});
 
-  static const String semanticLabel = '잠김';
-
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: semanticLabel,
+      label: AppLocalizations.of(context).commonLocked,
       excludeSemantics: true,
       child: const BsProMark(height: BsSizes.proMarkSmallHeight),
     );
