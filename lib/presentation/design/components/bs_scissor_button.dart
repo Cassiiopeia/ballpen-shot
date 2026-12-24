@@ -123,6 +123,8 @@ class _BsScissorButtonState extends State<BsScissorButton>
                   padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
                   child: Text(
                     stateLabel ?? '',
+                    // 버튼 크기에 묶인 표시: 큰 글자에서도 가위를 덮지 않음 (읽어 주기는 semanticValue)
+                    textScaler: TextScaler.noScaling,
                     style: BsTypography.meta.copyWith(
                       color: BsColors.background,
                     ),
