@@ -283,11 +283,20 @@ jobs:
           echo "TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')" >> $GITHUB_ENV
           echo "PROJECT_TYPE=${{ env.PROJECT_TYPE }}" >> $GITHUB_ENV
 
+      # The final deploy mode (the config file can raise it): a review run needs release notes before the build
+      - name: Resolve store deploy config
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
+        run: python3 .github/scripts/store_deploy_config.py resolve --platform android
+
       # Extract release notes from CHANGELOG.json - uses changelog_manager.py
       - name: Generate release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
         env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
@@ -295,7 +304,7 @@ jobs:
           DEFAULT_NOTES="버그를 수정하고 안정성을 개선했습니다."
           # CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구 순, 대체되면 ::warning:: (#92)
           python3 ./.github/scripts/deploy_release_notes.py resolve --version "$VERSION" \
-            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES" --store
+            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES" --store --require-user-notes
           echo "📋 Release notes:"
           echo "----------------------------------------"
           cat final_release_notes.txt
