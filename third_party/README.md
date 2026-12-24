@@ -8,6 +8,7 @@ pub 배포판의 `lib`, `android`, `darwin`, `linux`, `windows`, `pubspec.yaml`,
 - Android `ApplyImageLayer.kt`, `TimedStillImageOverlay.kt`: 정지 겹침 층을 효과 1개로 묶고 보이는 층만 디코드
 - Android `RenderVideo.kt`, `ConfigurableInAppMp4Muxer.kt`: 진행률을 파일에 쓴 영상 시각으로 계산 (Media3 진행률은 인코딩이 남아도 100%, #674)
 - Android `VideoSequenceBuilder.kt`, `HoldFirstFrameEffect.kt`: 멈춘 화면 구간이 영상 트랙 끝 뒤면 마지막 프레임까지 당김 (#781)
+- iOS `VideoSequenceBuilder.swift`, `VideoClip.swift`, `RenderVideo.swift`: 멈춘 화면 구간이 영상 트랙 끝을 넘으면 넘은 만큼 당김 (#781)
 - Darwin `VideoCompositor.swift`: 정지 겹침 층은 원본 데이터만 보관하고 합성하는 프레임에서 디코드
 
 규칙 테스트: `docs/architecture/rules/no-eager-overlay-decode.rule`, `no-hosted-video-editor.rule`

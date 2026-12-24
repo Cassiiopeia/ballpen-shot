@@ -194,9 +194,14 @@ internal class VideoSequenceBuilder {
           videoTrackTimeRange = videoTrack.timeRange
         }
       #endif
+      // ballpen-shot (#781): 멈춘 화면 구간은 길이를 두고 영상 트랙 안으로 당김
+      let windowTimeRange =
+        clip.holdsFirstFrame
+        ? includingLastFrame(rawClipTimeRange, videoTrackTimeRange: videoTrackTimeRange)
+        : rawClipTimeRange
       let clampedRange = CMTimeRangeGetIntersection(
-        rawClipTimeRange, otherRange: videoTrackTimeRange)
-      let clipTimeRange = clampedRange.duration > .zero ? clampedRange : rawClipTimeRange
+        windowTimeRange, otherRange: videoTrackTimeRange)
+      let clipTimeRange = clampedRange.duration > .zero ? clampedRange : windowTimeRange
       let clipDuration = clipTimeRange.duration
       let insertStart = totalDuration
       let sourceRanges: [CMTimeRange]
@@ -409,6 +414,16 @@ internal class VideoSequenceBuilder {
 
     let duration = CMTimeSubtract(endTime, startTime)
     return CMTimeRange(start: startTime, duration: duration)
+  }
+
+  // ballpen-shot (#781): 소리가 영상보다 긴 파일은 끝 40ms 에 프레임이 없어 멈춘 화면이 검거나 짧아짐
+  // 구간 끝이 영상 트랙 끝 뒤면 넘은 만큼 앞으로 당김
+  private func includingLastFrame(_ window: CMTimeRange, videoTrackTimeRange: CMTimeRange)
+    -> CMTimeRange
+  {
+    let overflow = CMTimeSubtract(window.end, videoTrackTimeRange.end)
+    guard overflow > .zero else { return window }
+    return CMTimeRange(start: CMTimeSubtract(window.start, overflow), duration: window.duration)
   }
 
   /// Returns a frame-sized duration used for reverse rendering slices.
