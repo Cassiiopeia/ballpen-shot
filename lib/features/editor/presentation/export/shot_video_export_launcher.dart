@@ -5,11 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
-import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/features/editor/application/export_logo.dart';
-import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
-import 'package:ballpen_shot/features/editor/presentation/export/export_logo_overlay.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/ads/presentation/save_ad_break.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -129,7 +125,7 @@ void _startExport(
   );
 }
 
-/// 타구 하나의 내보내기 요청과 겹침 그림 (옵션·내 로고는 저장을 누른 시점 값)
+/// 타구 하나의 내보내기 요청과 겹침 그림 (옵션은 저장을 누른 시점 값)
 (VideoExportRequest, OverlayFrameRasterizer) _buildClip(
   WidgetRef ref, {
   required String sourceVideoPath,
@@ -139,10 +135,9 @@ void _startExport(
   required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
 }) {
-  final VideoExportOptions options = ref.read(videoExportOptionsProvider);
-  final ExportLogo logo = ref.read(exportLogoProvider);
-  final bool isLogoApplied =
-      logo.isApplied && ref.read(featureAccessProvider).hasProFeatures;
+  final VideoExportOptions options = ref.read(
+    effectiveVideoExportOptionsProvider,
+  );
   return (
     VideoExportRequest(
       sourceVideoPath: sourceVideoPath,
@@ -156,7 +151,6 @@ void _startExport(
       overlay: content.overlay,
       isOverlayMotionEnabled: isOverlayMotionEnabled,
       trim: content.trim,
-      logo: isLogoApplied ? ExportLogoOverlayWriter(logo) : null,
     ),
     TrajectoryOverlayRasterizer(
       flights: content.flights,

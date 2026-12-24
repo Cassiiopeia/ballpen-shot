@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/shot_overlay/presentation/shot_marker_pain
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_number_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -131,6 +132,11 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         ),
       ),
     );
+    // 잠긴 선 미리 보기: 화면에만 그 선을 전체 경로로
+    final TrajectoryStyle? lockedPreview = ref.watch(
+      lockedStylePreviewProvider,
+    );
+    final TrajectoryStyle drawnStyle = lockedPreview ?? style;
     _drawClock.updateOverrun(
       TrajectoryOverrun.measure(
         flights: flights,
@@ -164,9 +170,10 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                           builder: (BuildContext context, Widget? _) =>
                               _buildFlightPaint(
                                 flight,
-                                style,
+                                drawnStyle,
                                 isFullPathVisible:
                                     isFullPathVisible ||
+                                    lockedPreview != null ||
                                     (selectedFlightIndex == flightIndex &&
                                         _isEditPreviewShown),
                                 isLandingMarkerShown:

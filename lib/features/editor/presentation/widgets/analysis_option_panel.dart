@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -116,7 +119,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 화면 밖 분석 연결이 있으면 대기열에서, 없으면 편집기 안에서 분석
+  /// 샷은 다시 찾기 확인 > 화면 밖 분석 연결이 있으면 대기열에서, 없으면 편집기 안에서 분석
   Widget _buildAnalyzeButton(WidgetRef ref) {
     final EditorAnalysisLink? analysisLink = ref.watch(
       editorSessionProvider.select(
@@ -128,10 +131,22 @@ class AnalysisOptionPanel extends ConsumerWidget {
       icon: Icons.auto_fix_high_rounded,
       isPrimary: true,
       isCompact: true,
-      onPressed:
-          analysisLink?.restartAnalysis ??
-          ref.read(autoTrackProvider.notifier).restart,
+      onPressed: () => unawaited(_analyzeAfterLimitCheck(ref, analysisLink)),
     );
+  }
+
+  Future<void> _analyzeAfterLimitCheck(
+    WidgetRef ref,
+    EditorAnalysisLink? analysisLink,
+  ) async {
+    final String? shotId = ref.read(editorSessionProvider).shotId;
+    final BuildContext context = ref.context;
+    if (shotId != null && !await confirmRefind(context, ref, shotId)) return;
+    if (analysisLink != null) {
+      analysisLink.restartAnalysis();
+    } else {
+      await ref.read(autoTrackProvider.notifier).restart();
+    }
   }
 
   /// 직접 설정 시트: 제목 + 3항목 (고르면 바로 저장, 영상과 카드 예상 시간에 바로 반영)

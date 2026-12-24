@@ -14,11 +14,15 @@ BallPinShot draws your ball's flight as a line over your golf swing videos. All 
 · Undo and redo are supported.
 
 ■ Style
-· Choose the look of your tracer with presets, colors and effects.
+· Choose your tracer color. PRO adds every line style, thickness, tail and effects.
 
 ■ Save and share
 · Save the video with the tracer to your photos or share it right away.
 · Choose resolution, how the tracer is shown, and 0.5x slow motion.
+
+■ Free and PRO
+· Free: analyze up to 3 new videos a day, find a shot again once per video, one line style in any color, with ads.
+· PRO (one-time purchase): unlimited videos, all line styles with thickness and tail, no ads.
 
 ■ Library
 · Browse your shots by date and mark favorites.

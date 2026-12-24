@@ -87,7 +87,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return createdIndex.shots.last.id;
   }
 
-  /// 분석할 새 샷 만들기(분석 기록 pending) > 만든 샷 (실패 시 사유를 기록하고 null)
+  /// 분석할 새 샷 만들기(분석 기록 pending, 분석을 시작하면 하루 분석 수에 셈) > 만든 샷 (실패 시 사유를 기록하고 null)
   Future<Shot?> createAnalyzingShot({
     required String sourceVideoPath,
     required double videoAspectRatio,
@@ -100,6 +100,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
         videoAspectRatio: videoAspectRatio,
         content: content,
         analysis: ShotAnalysis.requested,
+        isDailyAnalysisUncounted: true,
       );
       createdShot = index.shots.last;
       return index;

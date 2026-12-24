@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_selection_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_choice_row.dart';
@@ -12,6 +13,7 @@ Future<T?> showSettingsChoiceSheet<T>(
   required String title,
   required Map<T, String> choiceLabels,
   required T selectedValue,
+  Set<T> lockedChoices = const <Never>{},
 }) {
   return showBsBottomSheet<T>(
     context: context,
@@ -27,7 +29,9 @@ Future<T?> showSettingsChoiceSheet<T>(
           BsSheetChoiceRow(
             title: choice.value,
             isSelected: choice.key == selectedValue,
-            trailing: BsSelectionMark(isSelected: choice.key == selectedValue),
+            trailing: lockedChoices.contains(choice.key)
+                ? const BsLockMark()
+                : BsSelectionMark(isSelected: choice.key == selectedValue),
             onPressed: () => Navigator.of(sheetContext).pop(choice.key),
           ),
         ],

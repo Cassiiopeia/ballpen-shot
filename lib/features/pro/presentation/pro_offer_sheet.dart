@@ -7,36 +7,26 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_hero.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 평생 이용권 안내 시트 열기 (설정, 저장 완료, 고급 기능 저장이 같이 씀). 반환: 닫을 때 PRO 여부
-/// [onLogoPressed] 가 있으면 구매 완료 화면에서 로고 넣기로 바로 감
-Future<bool> showProOfferSheet(
-  BuildContext context,
-  WidgetRef ref, {
-  VoidCallback? onLogoPressed,
-}) async {
+/// 평생 이용권 안내 시트 열기 (설정, 저장 완료, 잠긴 선, 하루 한도가 같이 씀). 반환: 닫을 때 PRO 여부
+Future<bool> showProOfferSheet(BuildContext context, WidgetRef ref) async {
   unawaited(ref.read(proPurchaseProvider.notifier).loadPrice());
   await showBsBottomSheet<void>(
     context: context,
-    builder: (BuildContext sheetContext) =>
-        ProOfferSheet(onLogoPressed: onLogoPressed),
+    builder: (BuildContext sheetContext) => const ProOfferSheet(),
   );
-  return context.mounted && ref.read(featureAccessProvider).hasProFeatures;
+  return context.mounted && ref.read(featureAccessProvider).isPro;
 }
 
-/// 결과 미리보기 + 혜택 3줄 + 가격 버튼 + 구매 복원. 구매가 확인되면 완료 상태로 바뀜
+/// 선 미리보기 + 비교표 + 가격 버튼 + 구매 복원. 구매가 확인되면 완료 상태로 바뀜
 class ProOfferSheet extends ConsumerWidget {
-  const ProOfferSheet({super.key, this.onLogoPressed});
-
-  final VoidCallback? onLogoPressed;
+  const ProOfferSheet({super.key});
 
   static const String title = '볼핀샷 PRO';
   static const String subtitle = '한 번 결제하면 계속 써요';
@@ -44,7 +34,6 @@ class ProOfferSheet extends ConsumerWidget {
   static const String restoreLabel = '구매 복원';
   static const String retryPriceLabel = '가격 다시 불러오기';
   static const String doneLabel = '확인';
-  static const String logoLabel = '내 로고 넣기';
   static const String pendingLabel = '결제 대기 중';
   static const String loadingLabel = '가격 불러오는 중';
   static const String unavailableMessage = '지금은 살 수 없어요.\n인터넷 연결을 확인해 주세요.';
@@ -61,12 +50,11 @@ class ProOfferSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ProPurchaseState purchase = ref.watch(proPurchaseProvider);
-    final bool isPro = ref.watch(featureAccessProvider).hasProFeatures;
+    final bool isPro = ref.watch(featureAccessProvider).isPro;
     final ProPurchaseController controller = ref.read(
       proPurchaseProvider.notifier,
     );
     final String? price = purchase.price;
-    final VoidCallback? onLogoPressed = this.onLogoPressed;
     final String? message =
         noticeMessages[purchase.isPending
             ? ProNotice.pending
@@ -102,7 +90,7 @@ class ProOfferSheet extends ConsumerWidget {
                   _centered(subtitle),
                 ],
                 const SizedBox(height: BsSpacing.lg),
-                const ProBenefitList(),
+                const ProComparisonTable(),
               ],
             ),
           ),
@@ -113,23 +101,10 @@ class ProOfferSheet extends ConsumerWidget {
         ],
         const SizedBox(height: BsSpacing.xl),
         if (isPro) ...<Widget>[
-          if (onLogoPressed != null) ...<Widget>[
-            BsPillButton(
-              label: logoLabel,
-              isExpanded: true,
-              isPrimary: true,
-              onPressed: () {
-                Navigator.of(context).pop();
-                onLogoPressed();
-              },
-            ),
-            const SizedBox(height: BsSpacing.sm),
-          ],
           BsPillButton(
             label: doneLabel,
             isExpanded: true,
-            isPrimary: onLogoPressed == null,
-            isTextOnly: onLogoPressed != null,
+            isPrimary: true,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ] else ...<Widget>[
@@ -169,22 +144,76 @@ class ProOfferSheet extends ConsumerWidget {
   );
 }
 
-/// PRO 혜택 3줄
-class ProBenefitList extends StatelessWidget {
-  const ProBenefitList({super.key});
+/// 무료·PRO 비교표: 줄은 FeatureAccess.comparisonRows 한 곳
+class ProComparisonTable extends StatelessWidget {
+  const ProComparisonTable({super.key});
 
-  static const String adFreeTitle = '광고 없음';
-  static const String logoTitle = '내 로고 넣기';
-  static const String joinTitle = '타구 이어 저장';
+  static const String freeHeader = '무료';
+  static const String proHeader = 'PRO';
+  // 열 너비 비율: 항목 : 무료 : PRO
+  static const Map<int, TableColumnWidth> _columnWidths =
+      <int, TableColumnWidth>{
+        0: FlexColumnWidth(5),
+        1: FlexColumnWidth(3),
+        2: FlexColumnWidth(3),
+      };
 
   @override
   Widget build(BuildContext context) {
-    return const BsCardGroup(
-      children: <Widget>[
-        BsListRow(icon: Icons.block_rounded, title: adFreeTitle),
-        BsListRow(icon: Icons.branding_watermark_outlined, title: logoTitle),
-        BsListRow(icon: Icons.video_library_outlined, title: joinTitle),
+    return Table(
+      columnWidths: _columnWidths,
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      border: const TableBorder(
+        horizontalInside: BorderSide(color: BsColors.separatorLine),
+      ),
+      children: <TableRow>[
+        TableRow(
+          children: <Widget>[
+            const SizedBox.shrink(),
+            _buildCell(freeHeader, BsColors.textMeta),
+            _buildProCell(_buildCell(proHeader, BsColors.textPrimary)),
+          ],
+        ),
+        for (final ProComparisonRow row in FeatureAccess.comparisonRows)
+          TableRow(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+                child: Text(row.label, style: BsTypography.label),
+              ),
+              _buildValue(row.free, BsColors.textMeta),
+              _buildProCell(_buildValue(row.pro, BsColors.textPrimary)),
+            ],
+          ),
       ],
     );
   }
+
+  Widget _buildProCell(Widget child) =>
+      ColoredBox(color: BsColors.card, child: child);
+
+  /// 값 칸: '됨'은 체크, 없으면 가로줄
+  Widget _buildValue(String? value, Color color) {
+    if (value == FeatureAccess.included) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+        child: Icon(
+          Icons.check_rounded,
+          size: BsSizes.iconSmall,
+          color: color,
+          semanticLabel: FeatureAccess.included,
+        ),
+      );
+    }
+    return _buildCell(value ?? '–', color);
+  }
+
+  Widget _buildCell(String text, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: BsTypography.label.copyWith(color: color),
+    ),
+  );
 }
