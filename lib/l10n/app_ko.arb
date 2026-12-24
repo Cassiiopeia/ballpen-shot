@@ -43,6 +43,7 @@
       }
     }
   },
+  "proNoticeRestoreChecking": "아직 확인 중이에요.\n잠시 뒤 다시 눌러 주세요.",
   "analysisCardImportNote": "가져온 영상부터 분석해요",
   "analysisCardOpenResultNote": "눌러서 결과 보기"
 }

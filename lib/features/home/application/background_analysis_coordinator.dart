@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/analysis_limit/application/reserved_new_video_count_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
@@ -66,8 +67,29 @@ class BackgroundAnalysisCoordinator {
   bool get isAvailable =>
       _ref.read(isShotLibrarySupportedProvider) && _queue.isAnalysisSupported;
 
-  /// 영상 하나: 샷 만들기(분석 기록 pending) > 대기열에 넣기 > 만든 샷 (만들 수 없으면 null)
+  ReservedNewVideoCountNotifier get _reservation =>
+      _ref.read(reservedNewVideoCountProvider.notifier);
+
+  /// 영상 하나: 남은 분석 수 1개를 잡아 둠 > 샷 만들기 > 만든 샷 (만들 수 없으면 null)
   Future<Shot?> importVideo({
+    required String sourceVideoPath,
+    required double videoAspectRatio,
+    bool shouldRunNext = false,
+  }) async {
+    _reservation.reserve(1);
+    try {
+      return await _importShot(
+        sourceVideoPath: sourceVideoPath,
+        videoAspectRatio: videoAspectRatio,
+        shouldRunNext: shouldRunNext,
+      );
+    } finally {
+      if (_ref.mounted) _reservation.release(1);
+    }
+  }
+
+  /// 샷 만들기(분석 기록 pending) > 대기열에 넣기
+  Future<Shot?> _importShot({
     required String sourceVideoPath,
     required double videoAspectRatio,
     bool shouldRunNext = false,
@@ -102,8 +124,11 @@ class BackgroundAnalysisCoordinator {
     required Future<double?> Function(String videoFilePath)
     readVideoAspectRatio,
   }) {
+    // 요청 즉시 전부 잡아 두고 샷이 생길 때마다 하나씩 풂 (샷은 대기열에서 셈)
+    int reservedCount = sourceVideoPaths.length;
+    _reservation.reserve(reservedCount);
     final Future<void> previousImport = _importTail;
-    final Future<void> thisImport = previousImport.then(
+    final Future<void> imported = previousImport.then(
       (_) => _queue.holdStartWhile(
         () => VideoImportRunner(
           notifier: _ref.read(videoImportProvider.notifier),
@@ -115,12 +140,16 @@ class BackgroundAnalysisCoordinator {
               _queue.enqueue(<String>[sourceVideoPath]);
               return ImportedVideoResult.analyzedOnly;
             }
-            final Shot? shot = await importVideo(
+            final Shot? shot = await _importShot(
               sourceVideoPath: sourceVideoPath,
               videoAspectRatio:
                   await readVideoAspectRatio(sourceVideoPath) ??
                   Shot.defaultVideoAspectRatio,
             );
+            if (shot != null && _ref.mounted) {
+              reservedCount--;
+              _reservation.release(1);
+            }
             return shot == null
                 ? ImportedVideoResult.saveFailed
                 : ImportedVideoResult.savedAsShot;
@@ -128,6 +157,10 @@ class BackgroundAnalysisCoordinator {
         ).run(sourceVideoPaths),
       ),
     );
+    // 취소·저장 실패로 못 가져온 영상은 남은 수에 되돌림
+    final Future<void> thisImport = imported.whenComplete(() {
+      if (_ref.mounted) _reservation.release(reservedCount);
+    });
     // 앞 실행이 실패해도 다음 요청은 이어서
     _importTail = thisImport.catchError((Object _) {});
     return thisImport;

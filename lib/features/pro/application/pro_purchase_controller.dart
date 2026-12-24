@@ -27,7 +27,14 @@ final isProOfferedProvider = Provider<bool>((Ref ref) {
 });
 
 /// 구매 화면이 보여 줄 안내
-enum ProNotice { none, pending, failed, restoreNotFound, restoreFailed }
+enum ProNotice {
+  none,
+  pending,
+  failed,
+  restoreNotFound,
+  restoreFailed,
+  restoreChecking,
+}
 
 /// 구매 화면 상태
 @immutable
@@ -159,6 +166,8 @@ class ProPurchaseController extends Notifier<ProPurchaseState> {
       notice: switch (isOwned) {
         true => ProNotice.none,
         false => ProNotice.restoreNotFound,
+        null when _service.isOwnershipQueryUnfinished =>
+          ProNotice.restoreChecking,
         null => ProNotice.restoreFailed,
       },
     );

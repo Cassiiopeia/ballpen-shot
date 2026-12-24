@@ -21,6 +21,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 평생 이용권 안내 시트 열기 (설정, 저장 완료, 잠긴 선, 하루 한도가 같이 씀). 반환: 닫을 때 PRO 여부
 /// isFromLineChoice: 선을 고르던 자리에서 열림, onPickLines: 구매 직후 선 고르기 화면으로 이동
@@ -146,7 +147,7 @@ class ProOfferSheet extends ConsumerWidget {
             ],
           ),
         ),
-        _buildBuyBar(ref),
+        _buildBuyBar(context, ref),
       ],
     );
   }
@@ -155,17 +156,21 @@ class ProOfferSheet extends ConsumerWidget {
     color: BsColors.textSecondary,
   );
 
-  Widget _buildBuyBar(WidgetRef ref) {
+  Widget _buildBuyBar(BuildContext context, WidgetRef ref) {
     final ProPurchaseState purchase = ref.watch(proPurchaseProvider);
     final ProPurchaseController controller = ref.read(
       proPurchaseProvider.notifier,
     );
     final String? price = purchase.price;
-    final String? message =
-        noticeMessages[purchase.isPending
-            ? ProNotice.pending
-            : purchase.notice] ??
-        (price == null && !purchase.isPriceLoading ? unavailableMessage : null);
+    final ProNotice notice = purchase.isPending
+        ? ProNotice.pending
+        : purchase.notice;
+    final String? message = notice == ProNotice.restoreChecking
+        ? AppLocalizations.of(context).proNoticeRestoreChecking
+        : noticeMessages[notice] ??
+              (price == null && !purchase.isPriceLoading
+                  ? unavailableMessage
+                  : null);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         BsSpacing.screenEdge,
