@@ -6,8 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_pill.dart';
-import 'package:ballpen_shot/features/intro/application/intro_language.dart';
-import 'package:ballpen_shot/features/intro/presentation/intro_texts.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_line_picker.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_settings_sheet.dart';
 import 'package:ballpen_shot/features/intro/presentation/widgets/intro_shot_scene.dart';
@@ -21,6 +19,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 첫 실행 소개: 스윙 장면과 한 줄 글 > 내 선 고르기 > 두 질문 > 마지막 버튼
 /// 언제든 건너뛰기(지금 기본 선 그대로), 동작 줄이기면 장면은 완성된 선으로 바로 보임
@@ -114,10 +113,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
     widget.onSkipped();
   }
 
-  IntroLanguage get _language =>
-      IntroLanguage.of(View.of(context).platformDispatcher.locale);
-
-  IntroTexts get _texts => IntroTexts.of(_language);
+  AppLocalizations get _texts => AppLocalizations.of(context);
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +176,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
           builder: (BuildContext context, WidgetRef ref, Widget? child) =>
               IntroShotScene(
                 style: _watchSceneStyle(ref),
-                description: _texts.sceneDescription,
+                description: _texts.introSceneDescription,
               ),
         ),
         // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
@@ -203,7 +199,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
             child: Padding(
               padding: const EdgeInsets.all(BsSpacing.sm),
               child: BsPillButton(
-                label: _texts.skip,
+                label: _texts.introSkip,
                 isCompact: true,
                 isOnVideo: true,
                 onPressed: _onSkipPressed,
@@ -239,7 +235,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
                     onPageChanged: _onPageChanged,
                     children: <Widget>[
                       _buildScenePage(),
-                      IntroLinePicker(language: _language),
+                      const IntroLinePicker(),
                       _buildQuestionsPage(),
                     ],
                   ),
@@ -277,9 +273,11 @@ class _IntroPageState extends ConsumerState<IntroPage>
 
   String _toPrimaryLabel({required bool isPreviewingLocked}) {
     if (_currentPageIndex >= _lastPageIndex) {
-      return widget.isReplay ? _texts.confirm : _texts.pickVideo;
+      return widget.isReplay ? _texts.introConfirm : _texts.introPickVideo;
     }
-    return isPreviewingLocked ? _texts.continueWithFreeLine : _texts.next;
+    return isPreviewingLocked
+        ? _texts.introContinueWithFreeLine
+        : _texts.introNext;
   }
 
   // 장면을 더 줄일 수 없을 만큼 글이 크면 글 영역 안에서 스크롤
@@ -287,13 +285,13 @@ class _IntroPageState extends ConsumerState<IntroPage>
     return SingleChildScrollView(
       child: Column(
         children: <Widget>[
-          _buildEntrance(index: 0, child: _buildTitle(_texts.title)),
+          _buildEntrance(index: 0, child: _buildTitle(_texts.introTitle)),
           const SizedBox(height: BsSpacing.md),
           _buildEntrance(
             index: 1,
             child: Text(
-              KoreanLineBreak.keepWordsWhole(_texts.line),
-              semanticsLabel: _texts.line,
+              KoreanLineBreak.keepWordsWhole(_texts.introLine),
+              semanticsLabel: _texts.introLine,
               textAlign: TextAlign.center,
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),
@@ -306,12 +304,10 @@ class _IntroPageState extends ConsumerState<IntroPage>
   Widget _buildQuestionsPage() {
     return Column(
       children: <Widget>[
-        _buildTitle(_texts.questionsTitle),
+        _buildTitle(_texts.introQuestionsTitle),
         const SizedBox(height: BsSpacing.md),
         Expanded(
-          child: SingleChildScrollView(
-            child: IntroSettingsSheet(texts: _texts),
-          ),
+          child: SingleChildScrollView(child: const IntroSettingsSheet()),
         ),
       ],
     );
