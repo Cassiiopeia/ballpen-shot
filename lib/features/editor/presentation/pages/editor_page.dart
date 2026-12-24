@@ -73,6 +73,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showSavedLine();
       _startAutoTrack();
+      ref
+          .read(editorProvider.notifier)
+          .attachVideoDuration(widget.controller.value.duration);
       _playback.usePlayableRange(ref.read(editorPlayableRangeProvider));
       _loadVideoFramesPerSecond();
     });
