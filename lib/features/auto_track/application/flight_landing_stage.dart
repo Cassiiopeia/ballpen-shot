@@ -190,8 +190,15 @@ abstract final class FlightLandingStage {
     final bool isTooShortForPartialTrust =
         observed.length < PerspectiveFlightFitter.reliablePointCount &&
         !(extendedTail?.isFullTrust ?? false);
+    // 몇 프레임만 보였어도 점이 진하고 맞춤 오차가 작으면(완전 신뢰) 이어 그림
+    final bool isTrustedStrongShortFlight =
+        candidate.isStrongLaunchFlight &&
+        observed.length >= PerspectiveFlightFitter.minimumPointCount &&
+        observed.length < PerspectiveFlightFitter.reliablePointCount &&
+        (extendedTail?.isFullTrust ?? false);
     // 하강을 못 본 비행(긴 공백 뒤 점 버림)은 비율이 비현실적이면 착지를 내지 않음 (#395)
     final bool isUnrealisticAfterGap =
+        !isTrustedStrongShortFlight &&
         candidate.isFlightTailDroppedAfterGap &&
         flight != null &&
         !PerspectiveFlightFitter.isApexCarryRatioRealistic(flight);
@@ -271,9 +278,21 @@ abstract final class FlightLandingStage {
 
   /// 맞춤용 관측 점 (각 시각 프레임 좌표, 시간순): 잡힌 공 점 + 잇기로 붙은 하강 점 + 편집 점 마지막
   /// 정지 공(첫 점)·가상 구간 안쪽·마지막 편집 점 뒤(잘라 낸 오검출)는 제외, 마지막 편집 점이 꼬리 시작
+  /// 진한 발사 점이 맞춤 최소 점 수에 모자라면 가상 구간 안의 잡힌 점은 남김
   static List<TrajectoryPoint> _collectObservedPoints(
     AutoTrackCandidate candidate,
   ) {
+    final List<TrajectoryPoint> observed = _filterObservedPoints(candidate);
+    return candidate.isStrongLaunchFlight &&
+            observed.length < PerspectiveFlightFitter.minimumPointCount
+        ? _filterObservedPoints(candidate, isLaunchPointKeptInVirtualSpan: true)
+        : observed;
+  }
+
+  static List<TrajectoryPoint> _filterObservedPoints(
+    AutoTrackCandidate candidate, {
+    bool isLaunchPointKeptInVirtualSpan = false,
+  }) {
     final Duration ballTime = candidate.points.first.time;
     final TrajectoryPoint lastPoint = candidate.points.last;
     final List<TrajectoryPoint> pool =
@@ -286,9 +305,12 @@ abstract final class FlightLandingStage {
         );
     final List<TrajectoryPoint> observed = <TrajectoryPoint>[];
     for (final TrajectoryPoint point in pool) {
-      final bool isInsideVirtualSpan = candidate.virtualSpans.any(
-        (TrajectoryVirtualSpan span) => span.isStrictlyInside(point.time),
-      );
+      final bool isInsideVirtualSpan =
+          !(isLaunchPointKeptInVirtualSpan &&
+              candidate.launchPoints.contains(point)) &&
+          candidate.virtualSpans.any(
+            (TrajectoryVirtualSpan span) => span.isStrictlyInside(point.time),
+          );
       final bool isTooCloseToPrevious =
           observed.isNotEmpty &&
           TrajectoryCurveFitting.toSeconds(point.time - observed.last.time) <
