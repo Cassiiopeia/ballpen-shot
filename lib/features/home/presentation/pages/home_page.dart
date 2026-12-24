@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/home/presentation/widgets/analysis_job_leading.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
+import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_settings_button.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -26,9 +29,6 @@ import 'package:ballpen_shot/features/home/presentation/widgets/home_analysis_ba
 import 'package:ballpen_shot/features/home/presentation/widgets/home_pick_video_action.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
-import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
-import 'package:ballpen_shot/features/home/application/analysis_continuation_session.dart';
-import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/features/intro/application/intro_gate_notifier.dart';
 import 'package:ballpen_shot/features/intro/presentation/pages/intro_page.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -39,12 +39,8 @@ import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_deletion_toast_layer.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_skeleton.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
-import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -65,7 +61,6 @@ class HomePage extends ConsumerStatefulWidget {
 enum _HomeBody { loading, intro, start, library }
 
 class _HomePageState extends ConsumerState<HomePage> {
-  static const String _settingsLabel = '설정';
   static const ShotLibraryService _libraryService = ShotLibraryService();
 
   bool _isOpeningVideo = false;
@@ -97,7 +92,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (mounted) await _onPickVideoPressed();
   }
 
-  Future<void> _onPickVideoPressed() {
+  Future<void> _onPickVideoPressed() async {
+    if (!await confirmVideoPicking(context, ref) || !mounted) return;
     final VideoImportNotifier importNotifier = ref.read(
       videoImportProvider.notifier,
     );
@@ -111,11 +107,18 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// 공유받은 영상: 고른 영상과 같은 흐름, 분석은 대기 줄 끝 (분석 중인 묶음의 순서 유지, #332)
-  Future<void> _onSharedVideosReceived(List<String> videoPaths) =>
-      _openImportedVideo(
-        openVideo: () => widget.videoPicker.openReceivedVideos(videoPaths),
-        shouldRunNext: false,
-      );
+  Future<void> _onSharedVideosReceived(List<String> videoPaths) async {
+    // 여러 개는 _openEditor 가 확인
+    if (videoPaths.length == 1 &&
+        (await confirmNewVideos(context, ref, videoPaths)).isEmpty) {
+      return;
+    }
+    if (!mounted) return;
+    await _openImportedVideo(
+      openVideo: () => widget.videoPicker.openReceivedVideos(videoPaths),
+      shouldRunNext: false,
+    );
+  }
 
   /// 새 영상 가져오기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
   Future<void> _openImportedVideo({
@@ -240,20 +243,33 @@ class _HomePageState extends ConsumerState<HomePage> {
         .readIsMirrored();
     return EditorSession.newVideo(
       sourceVideoPath: sourceVideoPath,
-      defaultStyle: _readLibrary()?.defaultStyle,
+      defaultStyle: ref.read(newVideoStyleProvider),
       isMirrored: isMirrored,
       analysisResult: finishedJob?.autoTrackResult,
     );
   }
 
-  /// 분석 목록에서 실패한 작업 다시 분석: 샷이면 대기 줄 맨 앞, 샷이 없으면 대기 줄 끝
+  /// 분석 목록에서 실패한 작업 다시 분석: 샷이면 확인 뒤 대기 줄 맨 앞, 샷이 없으면 대기 줄 끝
   void _onRetryJobPressed(AnalysisJob job) {
     final String? shotId = job.shotId;
     if (shotId != null) {
-      _analysisCoordinator.reanalyzeShot(shotId);
+      unawaited(_reanalyzeSelectedShots(<String>[shotId], isSingle: true));
       return;
     }
     ref.read(analysisQueueProvider.notifier).retry(job.id);
+  }
+
+  /// 보관함 다시 분석: 다시 찾기 확인을 통과한 샷만
+  Future<void> _reanalyzeSelectedShots(
+    List<String> shotIds, {
+    bool isSingle = false,
+  }) async {
+    final List<String> accepted = await confirmRefinds(context, ref, shotIds);
+    if (!mounted || accepted.isEmpty) return;
+    // 실패한 한 건 다시 시도는 대기 줄 맨 앞, 보관함 다시 분석은 궤적 교체
+    await (isSingle
+        ? _analysisCoordinator.reanalyzeShot(accepted.single)
+        : _analysisCoordinator.reanalyzeShots(accepted));
   }
 
   /// 분석 목록에서 대기·분석 중인 작업 취소: 샷이면 분석 기록도 지움
@@ -278,7 +294,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       context,
       AnalysisJobRowSource(
         buildCourse: (Animation<double> progress) => TrajectoryCourse(
-          style: ref.read(defaultTrajectoryStyleProvider),
+          style: ref.read(newVideoStyleProvider),
           progress: progress,
         ),
         readTitle: (AnalysisJob job) {
@@ -290,38 +306,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                   _readLibrary()?.shots ?? <Shot>[shot],
                 );
         },
-        buildLeading: _buildJobLeading,
+        buildLeading: (AnalysisJob job) => AnalysisJobLeading(
+          shot: _findJobShot(job),
+          thumbnailFilePath: _readLibrary()?.resolveFilePath(
+            _findJobShot(job)?.thumbnailRelativePath,
+          ),
+        ),
         onOpenPressed: _onJobPressed,
         onRetryPressed: _onRetryJobPressed,
         onCancelPressed: _onCancelJobPressed,
-        readBackgroundLine: _readBackgroundLine,
-      ),
-    );
-  }
-
-  /// 지금 이어 가기 방식 > 앱 밖 분석 안내 (이어 가는 방식일 때만 "계속"을 약속)
-  String _readBackgroundLine() =>
-      ref.read(analysisContinuationSessionProvider).mode ==
-          AnalysisContinuationMode.continued
-      ? AnalysisStatusLabels.continuesInBackgroundLine
-      : AnalysisStatusLabels.needsAppOpenLine;
-
-  Widget _buildJobLeading(AnalysisJob job) {
-    final Shot? shot = _findJobShot(job);
-    if (shot == null) {
-      return const ColoredBox(
-        color: BsColors.surface,
-        child: Icon(
-          Icons.movie_outlined,
-          size: BsSizes.iconSmall,
-          color: BsColors.textSecondary,
-        ),
-      );
-    }
-    return ShotTilePreview(
-      shot: shot,
-      thumbnailFilePath: _readLibrary()?.resolveFilePath(
-        shot.thumbnailRelativePath,
+        readBackgroundLine: () => readAnalysisBackgroundLine(ref),
       ),
     );
   }
@@ -332,7 +326,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ref.read(shotLibraryProvider).value;
   }
 
-  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 가져오기 시작(기다리지 않음, 진행은 분석 줄), 한 개면 편집 화면, 실패 시 오류 한 줄
+  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 줄), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
   Future<void> _openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
     required Future<EditorSession> Function(SwingVideoPickResult pickResult)
@@ -349,13 +343,18 @@ class _HomePageState extends ConsumerState<HomePage> {
     final controller = pickResult.controller;
     EditorSession? session;
     if (pickResult.status == SwingVideoPickStatus.multiple) {
+      final List<String> videoPaths = mounted
+          ? await confirmNewVideos(context, ref, pickResult.videoPaths)
+          : const <String>[];
       // 하나씩 넣는 동안 홈을 막지 않음 (진행·취소는 분석 줄 자리)
-      unawaited(
-        _analysisCoordinator.importVideos(
-          pickResult.videoPaths,
-          readVideoAspectRatio: widget.videoPicker.readVideoAspectRatio,
-        ),
-      );
+      if (videoPaths.isNotEmpty) {
+        unawaited(
+          _analysisCoordinator.importVideos(
+            videoPaths,
+            readVideoAspectRatio: widget.videoPicker.readVideoAspectRatio,
+          ),
+        );
+      }
     } else {
       ref.read(videoImportProvider.notifier).resetToIdle();
       if (controller != null) session = await createSession(pickResult);
@@ -383,6 +382,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         builder: (BuildContext context) => EditorPage(controller: controller),
       ),
     );
+    if (session.shotId != null) await pickResult.releaseTemporaryVideos();
     if (mounted) {
       await ref.read(adCoordinatorProvider.notifier).showReturnAdIfPending();
     }
@@ -453,7 +453,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: switch (homeBody) {
           _HomeBody.loading => const ShotLibrarySkeleton(),
           _HomeBody.intro => IntroPage(
-            finishLabel: BsLabels.pickVideo,
+            isReplay: false,
             onFinished: _onIntroFinished,
             onSkipped: () => ref.read(introGateProvider.notifier).finish(),
           ),
@@ -472,7 +472,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: _buildSettingsButton(),
             ),
             onReanalyzeShotsPressed: (List<String> shotIds) =>
-                _analysisCoordinator.reanalyzeShots(shotIds),
+                unawaited(_reanalyzeSelectedShots(shotIds)),
             bottomAction: _buildPickVideoAction(isFloating: true),
           ),
         },
@@ -481,10 +481,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// 설정 진입 버튼 (시작 화면 오른쪽 위, 보관함 머리 줄), 누르면 예약된 삭제 먼저 실행
-  Widget _buildSettingsButton() => HomeSettingsButton(
-    semanticLabel: _settingsLabel,
-    onBeforeOpen: _commitPendingDeletion,
-  );
+  Widget _buildSettingsButton() =>
+      HomeSettingsButton(onBeforeOpen: _commitPendingDeletion);
 
   Widget _buildPickVideoAction({required bool isFloating}) {
     return HomePickVideoAction(

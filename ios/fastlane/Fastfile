@@ -71,6 +71,22 @@ def resolve_review_notes(path)
 end
 # <<< store-text
 
+# 스크린샷이 App Store Connect 와 같은지 > 같으면 false (업로드 생략), 판단 불가면 true (기존처럼 업로드)
+def screenshots_changed?(app_id, app_version, path)
+  script = File.join(ENV["GITHUB_WORKSPACE"] || File.expand_path("..", Dir.pwd), ".github", "scripts", "ios_screenshots.py")
+  return true unless File.file?(script)
+  env = { "ASC_KEY_ID" => ENV["APP_STORE_CONNECT_API_KEY_ID"].to_s, "ASC_ISSUER_ID" => ENV["APP_STORE_CONNECT_ISSUER_ID"].to_s,
+          "ASC_KEY_PATH" => ENV["API_KEY_PATH"].to_s }
+  output, status = Open3.capture2(env, "python3", script, "--bundle-id", app_id, "--version", app_version.to_s, "--path", path)
+  return true unless status.success?
+  answer = JSON.parse(output.lines.last.to_s)
+  UI.message("🖼️  Screenshots: #{answer['reason']}")
+  answer["changed"] != false
+rescue StandardError => e
+  UI.important("🖼️  Screenshot comparison failed (#{e.class}), uploading")
+  true
+end
+
 # 스토어 스크린샷 폴더 > 언어 폴더에 이미지(png·jpg)가 하나라도 있으면 그 경로, 없으면 nil (기존처럼 건너뜀)
 # 모양: ios/fastlane/screenshots/{언어}/{순번}_{규격}.jpg — 규격은 deliver 가 크기로 판별
 def resolve_screenshots_path(path)
@@ -142,8 +158,17 @@ def build_ready_to_submit?(app, version, build_number)
   !build.nil? && build.processing_state == "VALID"
 end
 
-# True when the cancel has settled: no submission is CANCELING, no version is locked and the edit version accepts a build
-def cancel_settled?(app, app_id)
+# What a person has to do when nothing may be in review (the build is already on TestFlight, no new upload)
+def review_recovery_guide(version, build_number)
+  "Nothing may be in review now. Check in App Store Connect > App Review that the old submission is canceled, " \
+    "then select build #{build_number} on version #{version}, press 'Add for Review' and submit."
+end
+
+# True when the cancel has settled: the canceled submission has ended, none is CANCELING, no version is locked
+# and the edit version accepts a build
+def cancel_settled?(app, app_id, submission_id)
+  state = Spaceship::ConnectAPI::ReviewSubmission.get(review_submission_id: submission_id)&.state
+  return false if state.nil? || ["CANCELING", "WAITING_FOR_REVIEW"].include?(state)
   return false unless app.get_review_submissions(filter: { state: "CANCELING", platform: "IOS" }).empty?
   return false unless review_lock_cleared?(app_id)
   version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
@@ -151,7 +176,8 @@ def cancel_settled?(app, app_id)
 end
 
 # Check the new build > cancel the in-progress review submission > wait for the cancel to settle.
-# true when settled, else false (the caller queues the build)
+# true when settled, else false (the caller queues the build).
+# decision["is_cancel_unconfirmed"] is set when the cancel was sent but not confirmed: the deploy must fail then
 def cancel_review_in_progress(app_id, decision, new_version, build_number, policy)
   locked_version = decision.fetch("locked_version")
   app = Spaceship::ConnectAPI::App.find(app_id)
@@ -175,8 +201,13 @@ def cancel_review_in_progress(app_id, decision, new_version, build_number, polic
   UI.message("[store replace] canceled review of #{locked_version}, waiting for unlock")
   REVIEW_UNLOCK_POLL_COUNT.times do
     sleep(REVIEW_UNLOCK_POLL_SECONDS)
-    return true if cancel_settled?(app, app_id)
+    begin
+      return true if cancel_settled?(app, app_id, submission.id)
+    rescue StandardError => e
+      UI.important("[store replace] cancel check failed, checking again (#{e.class})")
+    end
   end
+  decision["is_cancel_unconfirmed"] = true
   UI.important("[store replace] #{locked_version} still locked after cancel")
   false
 rescue StandardError => e
@@ -238,7 +269,9 @@ def run_app_store_step(api_key:, app_id:, app_version:, build_number:, submit_to
 
   # 스크린샷: 폴더에 파일이 있을 때만 올림 (그 언어의 기존 스크린샷은 모두 교체)
   screenshots_path = resolve_screenshots_path(File.join(workspace, ENV["APP_ROOT"] || ".", "ios", "fastlane", "screenshots"))
-  UI.message(screenshots_path ? "🖼️  Uploading screenshots: #{screenshots_path}" : "⏭️  No screenshots folder — existing ASC screenshots stay")
+  # 바뀐 그림이 없으면 삭제·재업로드를 하지 않음 (0.71.0 은 여기서 25분)
+  screenshots_path = nil if screenshots_path && !screenshots_changed?(app_id, app_version, screenshots_path)
+  UI.message(screenshots_path ? "🖼️  Uploading screenshots: #{screenshots_path}" : "⏭️  No screenshot upload — existing ASC screenshots stay")
 
   attempt = 0
   begin
@@ -275,7 +308,7 @@ def run_app_store_step(api_key:, app_id:, app_version:, build_number:, submit_to
       retry
     end
     if submit_to_appstore
-      puts "::error::App Store submission of #{app_version} (build #{build_number}) failed. Nothing may be in review now: check App Store Connect."
+      puts "::error::App Store submission of #{app_version} (build #{build_number}) failed. #{review_recovery_guide(app_version, build_number)}"
     end
     raise
   end
@@ -345,6 +378,7 @@ platform :ios do
         else
           decision["action"] = "queue"
           summary = decision["summary_cancel_failed"] || summary
+          is_cancel_unconfirmed = decision["is_cancel_unconfirmed"]
         end
       end
       result = { "action" => decision["action"], "rule" => decision["rule"], "policy" => policy, "locked_version" => decision["locked_version"],
@@ -367,6 +401,12 @@ platform :ios do
       puts "⏭️  store_only (testflight_only) mode — skipping App Store stages (TestFlight upload only)"
     end
     write_store_review_result(result)
+    # Fail only after the result file is written, so the build stays queued for the scheduled queue workflow
+    if is_cancel_unconfirmed
+      message = "Review cancel not confirmed for #{app_ver}; the build is queued. #{review_recovery_guide(app_ver, ENV['BUILD_NUMBER'])}"
+      puts "::error::#{message}"
+      UI.user_error!(message)
+    end
   end
 
   desc "Submit a build that was queued while a review was in progress (no upload). Needs STORE_QUEUE_PAYLOAD_PATH, APP_VERSION, BUILD_NUMBER"

@@ -5,11 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
-import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/features/editor/application/export_logo.dart';
-import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
-import 'package:ballpen_shot/features/editor/presentation/export/export_logo_overlay.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/ads/presentation/save_ad_break.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -59,6 +55,19 @@ Future<void> showShotVideoExportSheet(
       sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent.trim),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
+      readSavedDuration: () => ref
+          .read(videoExportServiceProvider)
+          .toSavedDuration(
+            _buildClip(
+              ref,
+              sourceVideoPath: sourceVideoPath,
+              videoAspectRatio: videoAspectRatio,
+              sourceVideo: sourceVideo,
+              content: readContent(),
+              isExportMirrored: mirrorChoice?.value,
+              isOverlayMotionEnabled: !BsMotion.isReduced(context),
+            ).$1,
+          ),
       onSavePressed: () => _startExport(
         ref,
         // 저장은 바로 시작하고 광고는 그 위에서 진행
@@ -116,7 +125,7 @@ void _startExport(
   );
 }
 
-/// 타구 하나의 내보내기 요청과 겹침 그림 (옵션·내 로고는 저장을 누른 시점 값)
+/// 타구 하나의 내보내기 요청과 겹침 그림 (옵션은 저장을 누른 시점 값)
 (VideoExportRequest, OverlayFrameRasterizer) _buildClip(
   WidgetRef ref, {
   required String sourceVideoPath,
@@ -126,10 +135,9 @@ void _startExport(
   required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
 }) {
-  final VideoExportOptions options = ref.read(videoExportOptionsProvider);
-  final ExportLogo logo = ref.read(exportLogoProvider);
-  final bool isLogoApplied =
-      logo.isApplied && ref.read(featureAccessProvider).hasProFeatures;
+  final VideoExportOptions options = ref.read(
+    effectiveVideoExportOptionsProvider,
+  );
   return (
     VideoExportRequest(
       sourceVideoPath: sourceVideoPath,
@@ -143,7 +151,6 @@ void _startExport(
       overlay: content.overlay,
       isOverlayMotionEnabled: isOverlayMotionEnabled,
       trim: content.trim,
-      logo: isLogoApplied ? ExportLogoOverlayWriter(logo) : null,
     ),
     TrajectoryOverlayRasterizer(
       flights: content.flights,
@@ -183,6 +190,20 @@ Future<bool> showShotJoinExportSheet(
   }
   if (!context.mounted) return true;
   final bool isMotionEnabled = !BsMotion.isReduced(context);
+  // 저장 길이 계산과 내보내기가 같은 요청 목록을 씀
+  List<(VideoExportRequest, OverlayFrameRasterizer)> buildClips() =>
+      <(VideoExportRequest, OverlayFrameRasterizer)>[
+        for (final (int index, Shot shot) in shots.indexed)
+          _buildClip(
+            ref,
+            sourceVideoPath: videoFilePaths[index],
+            videoAspectRatio: shot.videoAspectRatio,
+            sourceVideo: sources[index],
+            content: shot.content,
+            isExportMirrored: null,
+            isOverlayMotionEnabled: isMotionEnabled,
+          ),
+      ];
   await showEditorExportSheet(
     context,
     ref,
@@ -193,21 +214,12 @@ Future<bool> showShotJoinExportSheet(
         _toKeptBytes(sources[index], shot.content.trim),
     ].fold(0, (int total, int bytes) => total + bytes),
     sourceShortSidePixels: sources.first.shortSidePixels,
+    readSavedDuration: () => <Duration>[
+      for (final (VideoExportRequest request, _) in buildClips())
+        ref.read(videoExportServiceProvider).toSavedDuration(request),
+    ].fold(Duration.zero, (Duration total, Duration clip) => total + clip),
     onSavePressed: () => unawaited(
-      ref
-          .read(videoExportProvider.notifier)
-          .startJoined(<(VideoExportRequest, OverlayFrameRasterizer)>[
-            for (final (int index, Shot shot) in shots.indexed)
-              _buildClip(
-                ref,
-                sourceVideoPath: videoFilePaths[index],
-                videoAspectRatio: shot.videoAspectRatio,
-                sourceVideo: sources[index],
-                content: shot.content,
-                isExportMirrored: null,
-                isOverlayMotionEnabled: isMotionEnabled,
-              ),
-          ]),
+      ref.read(videoExportProvider.notifier).startJoined(buildClips()),
     ),
   );
   return true;

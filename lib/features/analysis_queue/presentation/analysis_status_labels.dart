@@ -9,9 +9,6 @@ abstract final class AnalysisStatusLabels {
   // 분석 줄 제목과 상태 글 사이 구분 (단계 · 진행률과 같은 글자)
   static const String barSegmentSeparator = ' · ';
 
-  // 앱 밖 분석 안내: 이어 가는 방식(continued)일 때만 약속, 아니면 앱을 켜 둬야 함
-  static const String continuesInBackgroundLine = '다른 앱을 써도 계속 분석해요';
-  static const String needsAppOpenLine = '앱을 켜 두면 끝까지 분석해요';
   // 끝났는데 공을 못 찾음: 다음 행동 한 줄 (다른 영상 또는 편집 화면의 '치는 순간 지정')
   static const String nothingFoundLine =
       '공을 못 찾았어요. 다른 영상으로 하거나 편집에서 치는 순간을 직접 지정해 보세요';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -15,6 +17,7 @@ import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_installer.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_method_labeler.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
+import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +27,8 @@ void main() {
   AppLogger.info('align kernels', AlignKernels.isUsable ? 'native' : 'dart');
   // 메모리 경고 받기 (#223): 분석 중이면 즉시 속도 값 등급 한 단계 낮춤, 분석 밖이면 다음 분석 시작 등급에 반영
   MemoryBudgetController.shared.startListeningMemoryWarnings();
+  // 지난 실행이 남긴 임시 영상 사본 정리 (화면·분석을 기다리게 하지 않음)
+  unawaited(const TemporaryVideoCopies().deleteLeftovers(now: DateTime.now()));
   runApp(
     ProviderScope(
       // 개발 도구 가능 빌드(상수)에서만 상황 흉내 덮개, 현장 피드백 빌드(상수)에서만 분석 기록·전송 (#184)

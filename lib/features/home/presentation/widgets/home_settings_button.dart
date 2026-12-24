@@ -6,20 +6,17 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 
 /// 첫 화면의 설정 버튼: 누르면 [onBeforeOpen] 뒤 설정 화면
 class HomeSettingsButton extends StatelessWidget {
-  const HomeSettingsButton({
-    super.key,
-    required this.semanticLabel,
-    required this.onBeforeOpen,
-  });
+  const HomeSettingsButton({super.key, required this.onBeforeOpen});
 
-  final String semanticLabel;
+  static const String _semanticLabel = '설정';
+
   final VoidCallback onBeforeOpen;
 
   @override
   Widget build(BuildContext context) {
     return BsIconButton(
       icon: Icons.settings_outlined,
-      semanticLabel: semanticLabel,
+      semanticLabel: _semanticLabel,
       isOutlinedCircle: true,
       onPressed: () {
         onBeforeOpen();

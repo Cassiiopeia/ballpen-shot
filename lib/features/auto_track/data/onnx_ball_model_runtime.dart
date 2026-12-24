@@ -8,7 +8,8 @@ import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import '../domain/analysis_trace.dart';
 import '../domain/ball_model_runtime.dart';
 import '../domain/inference_accelerator.dart';
-import 'android_native_heatmap_sessions.dart';
+import 'android_native_heatmap_sessions_stub.dart'
+    if (dart.library.ffi) 'android_native_heatmap_sessions.dart';
 import 'core_ml_heatmap_session.dart';
 import 'heatmap_accelerator_selection.dart';
 import 'heatmap_session_options.dart';

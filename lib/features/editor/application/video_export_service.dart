@@ -58,6 +58,18 @@ class VideoExportService {
         trim: request.trim,
       );
 
+  /// 요청 > 저장될 영상 길이: (남기는 원본 구간 / 배속) + 마지막 화면을 멈춰 두는 시간
+  Duration toSavedDuration(VideoExportRequest request) {
+    final Duration kept = request.trim?.duration ?? request.videoDuration;
+    final Duration played = Duration(
+      microseconds: (kept.inMicroseconds / request.options.playbackSpeed.factor)
+          .round(),
+    );
+    return request.options.isTrajectoryIncluded
+        ? played + buildPlan(request).lastFrameHoldDuration
+        : played;
+  }
+
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException
   Future<String> export({
     required VideoExportRequest request,
@@ -96,7 +108,6 @@ class VideoExportService {
         onProgress: onProgress,
         isCancelRequested: isCancelRequested,
       );
-      await _addLogoLayer(request, overlayFrames, frameDirectory);
       if (isCancelRequested()) throw const VideoExportCancelledException();
       onStageChanged(VideoExportStage.encoding);
       await _engine.render(
@@ -125,27 +136,6 @@ class VideoExportService {
       // (성공·실패 공통) 임시 겹침 그림 삭제
       await _deleteIfExists(frameDirectory);
     }
-  }
-
-  /// 내 로고: 영상 전체에 걸치는 겹침 층을 맨 위에 추가
-  Future<void> _addLogoLayer(
-    VideoExportRequest request,
-    List<OverlayFrameFile> overlayFrames,
-    Directory frameDirectory,
-  ) async {
-    final LogoOverlayRasterizer? logo = request.logo;
-    if (logo == null) return;
-    final String logoPath = '${frameDirectory.path}/logo.png';
-    final (int widthPixels, int heightPixels) = overlaySizePixels(
-      request.videoAspectRatio,
-    );
-    await logo.writeToFile(
-      widthPixels: widthPixels,
-      heightPixels: heightPixels,
-      isMirrored: request.isMirrored,
-      filePath: logoPath,
-    );
-    overlayFrames.add(OverlayFrameFile(filePath: logoPath));
   }
 
   /// 타구마다 만든 영상 > 순서대로 이어 붙임 (진행률은 타구 수 + 이어 붙이기 1 로 나눔)

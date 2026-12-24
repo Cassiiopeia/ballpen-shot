@@ -72,6 +72,7 @@ class EditorNotifier extends Notifier<EditorState>
       isMirrored: session.content.isMirrored,
       overlay: session.content.overlay,
       trim: session.content.trim,
+      isTrimAuto: session.content.isTrimAuto,
       savedContent: session.content,
       // 시트를 연 채 첫 탭(분석, 분석 못 하는 웹은 프리셋)으로 시작해 영상 크기가 처음부터 일정 (#414)
       selectedTab: isAutoTrackSupported ? EditorTab.analysis : EditorTab.preset,
@@ -275,13 +276,15 @@ class EditorNotifier extends Notifier<EditorState>
     );
     if (didApplyLandingMove(index, storedPosition, videoAspectRatio)) return;
     if (!isValidIndex) return;
+    final BallFlight? draggedFlight =
+        tailDrag.dragStartFlight ?? state.selectedFlight;
+    if (draggedFlight == null) return;
     state = state.copyWith(
-      flights: _flightsWithSelectedPoints(
+      flights: flightsWithSelected(
         TrajectoryPointEditing.withDraggedPoint(
-          points,
+          draggedFlight,
           index,
           storedPosition,
-          isAutoDetected: state.selectedFlight?.impactTime != null,
         ),
       ),
     );
@@ -316,7 +319,7 @@ class EditorNotifier extends Notifier<EditorState>
     if (state.selectedPresetId == preset.id) return;
     _recordUndoSnapshot();
     state = state.copyWith(
-      style: preset.styleKeepingFadeOut(state.style),
+      style: preset.styleKeepingUserChoices(state.style),
       selectedPresetId: () => preset.id,
       canUndo: true,
       canRedo: false,
@@ -455,6 +458,7 @@ class EditorNotifier extends Notifier<EditorState>
     selectedPresetId: state.selectedPresetId,
     overlay: state.overlay,
     trim: state.trim,
+    isTrimAuto: state.isTrimAuto,
   );
 
   void _recordUndoSnapshot() => _undoHistory.record(_takeSnapshot());
@@ -467,6 +471,7 @@ class EditorNotifier extends Notifier<EditorState>
       selectedPresetId: () => snapshot.selectedPresetId,
       overlay: snapshot.overlay,
       trim: () => snapshot.trim,
+      isTrimAuto: snapshot.isTrimAuto,
       selectedPointIndex: () => _keepSelectedPointIndex(snapshot),
       canUndo: _undoHistory.canUndo,
       canRedo: _undoHistory.canRedo,

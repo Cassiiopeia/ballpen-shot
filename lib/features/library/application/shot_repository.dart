@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 /// 최신 샷 > 바꾼 샷 (now는 저장소 시계)
 typedef ShotChange = Shot Function(Shot latestShot, DateTime now);
 
-/// 샷 저장소 계약: 색인 읽기, 샷 만들기·갱신·즐겨찾기·삭제, 기본 스타일 저장, 샷별 분석 판단값 저장·읽기
+/// 샷 저장소 계약: 색인 읽기, 샷 만들기·갱신·묶음 갱신·즐겨찾기·삭제, 기본 스타일 저장, 샷별 분석 판단값 저장·읽기
 /// 바꾸는 작업은 모두 바뀐 뒤의 색인을 돌려줌
 abstract class ShotRepository {
   /// 상대 경로의 기준 폴더 (loadIndex 이후 유효, 파일이 없는 저장소는 null)
@@ -21,10 +21,14 @@ abstract class ShotRepository {
     required double videoAspectRatio,
     required ShotContent content,
     ShotAnalysis? analysis,
+    bool isDailyAnalysisUncounted = false,
   });
 
   /// 샷 하나 갱신: 최신 샷 읽기 > change 적용 > 기록 (편집 저장·분석 기록 공용 단일 경로, 없는 id면 StateError)
   Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change);
+
+  /// 여러 샷을 색인 쓰기 1번으로 갱신 (없는 id는 건너뜀, 미리보기 장면이 바뀌지 않는 변경용)
+  Future<ShotLibraryIndex> updateShots(Set<String> shotIds, ShotChange change);
 
   Future<ShotLibraryIndex> setFavorite(
     String shotId, {

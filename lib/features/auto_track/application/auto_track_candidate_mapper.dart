@@ -57,6 +57,7 @@ abstract final class AutoTrackCandidateMapper {
       flightTrace: candidate.flightTrace,
       shotShape: candidate.shotShape,
       isFlightTailDroppedAfterGap: candidate.isFlightTailDroppedAfterGap,
+      isStrongLaunchFlight: candidate.isStrongLaunchFlight,
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
@@ -47,6 +48,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   // 다시 시도에 쓰는 마지막 실행
   Future<void> Function()? _lastRun;
   bool _isCancelRequested = false;
+  // 진행 중인 전달: "{동작}:{영상 경로}" (자동 저장 중 저장 버튼을 눌러도 두 번 담지 않음)
+  final Set<String> _runningDeliveries = <String>{};
 
   @override
   VideoExportState build() => const VideoExportState();
@@ -170,6 +173,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   }) async {
     final String? outputVideoPath = state.outputVideoPath;
     if (outputVideoPath == null) return;
+    final String deliveryKey = '$actionName:$outputVideoPath';
+    if (!_runningDeliveries.add(deliveryKey)) return;
     // 같은 알림이 다시 와도 화면이 변화를 알아채도록 먼저 비움
     state = state.withDeliveryNotice(VideoExportDeliveryNotice.none);
     try {
@@ -187,6 +192,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         error: error,
       );
       state = state.withDeliveryNotice(failureNotice);
+    } finally {
+      _runningDeliveries.remove(deliveryKey);
     }
   }
 
@@ -206,6 +213,16 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     if (state.isRunning) state = state.withProgress(progress);
   }
 }
+
+/// 저장에 실제로 쓰는 옵션 (화면 표시와 내보내기가 같이 읽음)
+final effectiveVideoExportOptionsProvider = Provider<VideoExportOptions>((
+  Ref ref,
+) {
+  final VideoExportOptions chosen = ref.watch(videoExportOptionsProvider);
+  return ref.watch(featureAccessProvider).hasAllExportChoices
+      ? chosen
+      : chosen.toFreeChoices();
+});
 
 /// 영상 저장 옵션 선택 상태: 설정의 기본값에서 시작, 시트를 다시 열어도 마지막 선택 유지
 final videoExportOptionsProvider =

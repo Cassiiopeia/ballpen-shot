@@ -73,6 +73,11 @@ on:
         default: false
         type: boolean
       # Android supports only hold: Play replaces the previous review with the new release by itself (#1644)
+      force_upload_during_review:
+        description: "Upload even while wait_for_review holds Play uploads. This restarts a production review in progress"
+        required: false
+        default: false
+        type: boolean
       store_review:
         description: "Production review, this run only: default = release PR label, then version.yml store.review_policy / hold = do not go past internal testing in this run (store_prepare and store_submit become store_only)"
         required: false
@@ -135,7 +140,7 @@ env:
   # So this value applies to every track (internal, closed, open, production).
   # Giving a value to the manual run input whats_new_override makes that text win for that run only.
   # iOS (PROJECT-FLUTTER-IOS-TESTFLIGHT.yaml) has a setting with the same name. Change both together.
-  STORE_WHATS_NEW_OVERRIDE: "Improved features and fixed bugs."
+  STORE_WHATS_NEW_OVERRIDE: ""
   # Track promotion switches — independent of DEPLOY_MODE (#618).
   # Since 2023-11-13, closed testing is the condition for personal accounts to get production access,
   # so running only internal testing never meets that condition.
@@ -174,6 +179,7 @@ jobs:
       version: ${{ steps.current_version.outputs.version }}
       version_code: ${{ steps.current_version.outputs.version_code }}
       project_type: ${{ steps.current_version.outputs.project_type }}
+      play_upload: ${{ steps.play_gate.outputs.proceed }}
 
     steps:
       # Preflight (#666)
@@ -211,6 +217,15 @@ jobs:
 
       - name: Pull latest changes
         run: git pull origin ${{ github.ref_name }}
+
+      # Does nothing unless store-deploy.json sets android.wait_for_review. Waiting skips the build and the upload.
+      - name: Play review gate
+        id: play_gate
+        working-directory: ${{ github.workspace }}   # .github/scripts and .github/config are relative to the repo root
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FORCE_UPLOAD_DURING_REVIEW: ${{ github.event.inputs.force_upload_during_review }}
+        run: python3 .github/scripts/play_review_gate.py check --app-root "$APP_ROOT"
 
       # Preflight (#666) — check in advance that the Fastfile the deploy job copies exists in the repo
       - name: Preflight check of Fastfile.playstore
@@ -283,19 +298,28 @@ jobs:
           echo "TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')" >> $GITHUB_ENV
           echo "PROJECT_TYPE=${{ env.PROJECT_TYPE }}" >> $GITHUB_ENV
 
+      # The final deploy mode (the config file can raise it): a review run needs release notes before the build
+      - name: Resolve store deploy config
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
+        run: python3 .github/scripts/store_deploy_config.py resolve --platform android
+
       # Extract release notes from CHANGELOG.json - uses changelog_manager.py
       - name: Generate release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
         env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
           # 스토어(ko-KR) 노출 문구라 저장소 언어가 아닌 스토어 언어 고정 (#769)
-          DEFAULT_NOTES="v$VERSION 업데이트"
+          DEFAULT_NOTES="버그를 수정하고 안정성을 개선했습니다."
           # CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구 순, 대체되면 ::warning:: (#92)
           python3 ./.github/scripts/deploy_release_notes.py resolve --version "$VERSION" \
-            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES"
+            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES" --store --require-user-notes
           echo "📋 Release notes:"
           echo "----------------------------------------"
           cat final_release_notes.txt
@@ -326,6 +350,7 @@ jobs:
     name: Build Android AAB
     runs-on: ubuntu-latest
     needs: prepare-build
+    if: ${{ needs.prepare-build.outputs.play_upload != 'false' }}
     defaults:
       run:
         working-directory: ${{ env.APP_ROOT }}
@@ -355,6 +380,11 @@ jobs:
           printf '%s\n' "$ENV_CONTENT" > .env
           echo "✅ .env file created (size: $(wc -c < .env) bytes)"
 
+      # Non-secret values (.github/config/public.env) are the source; a different value in the secret fails here.
+      - name: Merge public app settings
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge ".env" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       # Build profile — runtime (.env) and compile time (dart-define) decided in one place (#603)
       #
       # A release build must never ship with dev keys on. This step cleans .env and
@@ -367,6 +397,11 @@ jobs:
           python3 "${{ github.workspace }}/.github/scripts/apply_build_profile.py" \
             release .env \
             --config "${{ github.workspace }}/.github/config/build-profile.json"
+
+      # A store build never starts with an address that does not open.
+      - name: Check app addresses
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-urls ".env" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       # Set up the release keystore
       - name: Setup Release Keystore
@@ -659,6 +694,12 @@ jobs:
           echo "📱 File size: $(du -h "$AAB_FILE" | cut -f1)"
           echo "=========================================="
 
+      # Same addresses inside the app, and every commit of the released issues is in this build.
+      - name: Check the built app before submission
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" verify-artifact "build/app/outputs/bundle/release/app-release.aab" ".env" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       # Upload the AAB as an artifact
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v7
@@ -802,8 +843,18 @@ jobs:
           echo "📋 Fastfile contents:"
           cat android/fastlane/Fastfile
 
+      # Asked again: a review can start while the build runs
+      - name: Play review gate before the upload
+        id: play_gate
+        working-directory: ${{ github.workspace }}   # .github/scripts and .github/config are relative to the repo root
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON_BASE64 }}
+          FORCE_UPLOAD_DURING_REVIEW: ${{ github.event.inputs.force_upload_during_review }}
+        run: python3 .github/scripts/play_review_gate.py check --app-root "$APP_ROOT"
+
       # Upload to the Play Store
       - name: Upload to Play Store Internal Testing
+        if: steps.play_gate.outputs.proceed != 'false'
         env:
           PROMOTE_TO_CLOSED_TESTING: ${{ env.PROMOTE_TO_CLOSED_TESTING }}
           PROMOTE_TO_OPEN_TESTING: ${{ env.PROMOTE_TO_OPEN_TESTING }}
@@ -911,7 +962,7 @@ jobs:
             echo "✅ Changelog ready (version code: $VERSION_CODE)"
           else
             # Default text for the ko-KR store release notes (store language, #769)
-            echo "v$VERSION_NAME 업데이트" > "$CHANGELOG_DIR/${VERSION_CODE}.txt"
+            echo "버그를 수정하고 안정성을 개선했습니다." > "$CHANGELOG_DIR/${VERSION_CODE}.txt"
             echo "⚠️ Created the default changelog (version code: $VERSION_CODE)"
           fi
 
@@ -946,7 +997,7 @@ jobs:
 
       # Success notice
       - name: Notify Play Store Upload Success
-        if: success()
+        if: success() && steps.play_gate.outputs.proceed != 'false'
         run: |
           echo "✅ Deployed to Play Store internal testing!"
           echo "Version: ${{ needs.prepare-build.outputs.version }} (${{ needs.prepare-build.outputs.version_code }})"

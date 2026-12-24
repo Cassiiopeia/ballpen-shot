@@ -57,8 +57,8 @@ Future<bool?> showBsChoiceDialog({
   return isConfirmed;
 }
 
-/// 확인 대화상자: 단색 판 안 제목 + 선택 본문 + 위아래 버튼 둘
-/// 눈에 띄는 버튼은 하나: 위험 동작은 취소가 주 버튼, 확인은 붉은 글자만 / 아니면 확인이 주 버튼, 취소는 회색 글자
+/// 확인 대화상자: 단색 판 안 제목 + 선택 본문 + 같은 너비 버튼 둘(왼쪽 취소, 오른쪽 확인)
+/// 확인이 주 버튼 (위험 동작은 붉은 채움), 취소는 보조 채움
 class BsConfirmDialog extends StatelessWidget {
   const BsConfirmDialog({
     super.key,
@@ -125,8 +125,8 @@ class BsConfirmDialog extends StatelessWidget {
   }
 }
 
-/// 대화상자 버튼 줄(위아래): 취소(false 반환)와 확인(true 반환), 주 버튼은 하나
-/// 위험 동작이면 취소가 위 주 버튼, 확인은 아래 붉은 글자
+/// 대화상자 버튼: 취소(false 반환) · 확인(true 반환) 한 줄
+/// 글자가 반 폭에 안 들어가면 위아래 (확인이 위, 위험 동작은 취소가 위)
 class _ConfirmDialogButtons extends StatelessWidget {
   const _ConfirmDialogButtons({
     required this.cancelLabel,
@@ -143,25 +143,57 @@ class _ConfirmDialogButtons extends StatelessWidget {
     final Widget cancelButton = BsPillButton(
       label: cancelLabel,
       isExpanded: true,
-      isPrimary: isDestructive,
-      isTextOnly: !isDestructive,
       onPressed: () => Navigator.of(context).pop(false),
     );
     final Widget confirmButton = BsPillButton(
       label: confirmLabel,
       isExpanded: true,
-      isPrimary: !isDestructive,
+      isPrimary: true,
       isDestructive: isDestructive,
-      isTextOnly: isDestructive,
       onPressed: () => Navigator.of(context).pop(true),
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        isDestructive ? cancelButton : confirmButton,
-        const SizedBox(height: BsSpacing.sm),
-        isDestructive ? confirmButton : cancelButton,
-      ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // 버튼 한 칸의 글자 폭 (알약 좌우 여백 제외)
+        final double labelWidth =
+            (constraints.maxWidth - BsSpacing.sm) / 2 - BsSpacing.xl * 2;
+        final bool isSideBySide =
+            _isFitting(context, cancelLabel, labelWidth) &&
+            _isFitting(context, confirmLabel, labelWidth);
+        if (!isSideBySide) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              isDestructive ? cancelButton : confirmButton,
+              const SizedBox(height: BsSpacing.sm),
+              isDestructive ? confirmButton : cancelButton,
+            ],
+          );
+        }
+        return Row(
+          children: <Widget>[
+            Expanded(child: cancelButton),
+            const SizedBox(width: BsSpacing.sm),
+            Expanded(child: confirmButton),
+          ],
+        );
+      },
     );
+  }
+
+  /// 현재 글자 배율에서 한 줄로 들어가는지
+  bool _isFitting(BuildContext context, String label, double maxWidth) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style.merge(BsTypography.label),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final bool isFitting = painter.width <= maxWidth;
+    painter.dispose();
+    return isFitting;
   }
 }

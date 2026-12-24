@@ -1,0 +1,5 @@
+{
+  "has_server": false,
+  "address_sources": ["lib/core/app_config.dart"],
+  "required_pages": [{"file": "lib/core/app_config.dart", "constant": "privacyPolicyUrl"}]
+}

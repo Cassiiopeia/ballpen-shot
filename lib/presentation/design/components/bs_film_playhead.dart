@@ -29,11 +29,12 @@ class BsFilmPlayhead extends StatelessWidget {
   }
 }
 
-/// 재생 위치 선 위 시각 알약 (Stack 안에서 씀)
+/// 재생 위치 선 위 시각 알약 (Stack 안에서 씀), alignmentX: 줄 안 가로 자리 -1(왼쪽 끝)..1(오른쪽 끝)
 class BsFilmTimeLabel extends StatelessWidget {
-  const BsFilmTimeLabel({super.key, required this.label});
+  const BsFilmTimeLabel({super.key, required this.label, this.alignmentX = 0});
 
   final String label;
+  final double alignmentX;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +42,8 @@ class BsFilmTimeLabel extends StatelessWidget {
       left: 0,
       right: 0,
       top: 0,
-      child: Center(
+      child: Align(
+        alignment: Alignment(alignmentX, 0),
         child: DecoratedBox(
           decoration: const BoxDecoration(
             color: BsColors.accent,

@@ -38,6 +38,17 @@ class ShotIndexFile {
     }
   }
 
+  /// 색인 파일이 아직 없을 때만 쓰기
+  Future<void> writeIfMissing(ShotLibraryIndex index) async {
+    if (!await _indexFile.exists()) await write(index);
+  }
+
+  /// 샷 파일을 지워도 되는지 판단할 색인 원문 (색인이 없거나 격리한 색인이 있으면 null)
+  Future<String?> readTrustedText() async {
+    if (await _corruptFile.exists() || !await _indexFile.exists()) return null;
+    return _indexFile.readAsString();
+  }
+
   /// 색인 교체: 임시 파일에 전부 쓴 뒤 rename (중간 실패 시 기존 색인 유지)
   Future<void> write(ShotLibraryIndex index) async {
     await AtomicFileWriter.replaceString(

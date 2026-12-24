@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 
-/// 스타일 옵션 한 칸: 값 전체를 한 줄에 보여 주고 누르면 즉시 스타일에 반영 (두께·꼬리·효과 세기·켬끔 등 공통)
-class EditorStyleOptionField<T> extends ConsumerWidget {
+/// 스타일 옵션 한 칸: 누르면 즉시 스타일에 반영, 무료는 자물쇠 + 누르면 미리 보기 뒤 PRO 안내 (두께·꼬리·효과 공통)
+class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
   const EditorStyleOptionField({
     super.key,
     required this.label,
@@ -53,17 +58,31 @@ class EditorStyleOptionField<T> extends ConsumerWidget {
     final T selectedValue = ref.watch(
       editorProvider.select((EditorState state) => valueOf(state.style)),
     );
+    final bool isLocked = !ref.watch(
+      featureAccessProvider.select(
+        (FeatureAccess access) => access.hasAllLineStyles,
+      ),
+    );
+    void apply(T nextValue) => ref
+        .read(editorProvider.notifier)
+        .updateStyle((TrajectoryStyle style) => withValue(style, nextValue));
     return EditorOptionField(
       label: label,
       isLabelInline: isLabelInline,
-      child: BsSegmentedControl<T>(
+      isLocked: isLocked,
+      child: TrajectorySegmentPicker<T>(
         options: options,
         selectedValue: selectedValue,
-        onChanged: (T nextValue) => ref
-            .read(editorProvider.notifier)
-            .updateStyle(
-              (TrajectoryStyle style) => withValue(style, nextValue),
-            ),
+        isLocked: isLocked,
+        onPicked: apply,
+        onLockedPicked: (T nextValue) => unawaited(
+          showLockedStylePreview(
+            context,
+            ref,
+            preview: withValue(ref.read(editorProvider).style, nextValue),
+            onUnlocked: () => apply(nextValue),
+          ),
+        ),
       ),
     );
   }

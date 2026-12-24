@@ -5,6 +5,7 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_lock_mark.dart';
 import 'bs_pressable.dart';
 
 /// 큰 미리보기 카드: 그림 위에 이름, 선택 시 흰 고리 (프리셋 고르기용)
@@ -16,6 +17,7 @@ class BsPreviewCard extends StatelessWidget {
     required this.isSelected,
     required this.onPressed,
     this.cardColor = BsColors.raised,
+    this.isLocked = false,
   });
 
   final String label;
@@ -24,6 +26,8 @@ class BsPreviewCard extends StatelessWidget {
   final VoidCallback onPressed;
   // 그림 바탕과 이름 자리가 한 면이 되게 맞춤
   final Color cardColor;
+  // 오른쪽 위 자물쇠 (누르면 미리 보기 뒤 구매 안내)
+  final bool isLocked;
 
   // 아래 이름이 그림과 겹치지 않게 비워 두는 높이
   static const double _labelBandHeight = BsSpacing.xl - BsSpacing.xs;
@@ -31,7 +35,7 @@ class BsPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BsPressable(
-      semanticLabel: label,
+      semanticLabel: isLocked ? '$label, ${BsLockMark.semanticLabel}' : label,
       isSelected: isSelected,
       onPressed: onPressed,
       child: AnimatedContainer(
@@ -53,16 +57,29 @@ class BsPreviewCard extends StatelessWidget {
             fit: StackFit.expand,
             children: <Widget>[
               Positioned.fill(bottom: _labelBandHeight, child: preview),
+              if (isLocked)
+                const Positioned(
+                  top: BsSpacing.sm - BsSpacing.xxs,
+                  right: BsSpacing.sm - BsSpacing.xxs,
+                  child: ExcludeSemantics(child: BsLockMark()),
+                ),
+              // 큰 글자에서도 이름이 아래 띠를 넘지 않게 줄여 넣음
               Positioned(
                 left: BsSpacing.sm,
+                right: BsSpacing.sm,
                 bottom: BsSpacing.sm - BsSpacing.xxs,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: BsTypography.caption.copyWith(
-                    color: isSelected
-                        ? BsColors.textPrimary
-                        : BsColors.textSecondary,
+                height: _labelBandHeight - BsSpacing.xs,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: BsTypography.caption.copyWith(
+                      color: isSelected
+                          ? BsColors.textPrimary
+                          : BsColors.textSecondary,
+                    ),
                   ),
                 ),
               ),

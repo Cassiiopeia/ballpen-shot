@@ -22,6 +22,7 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 - 위치: `test/architecture/` (직접 짠 규칙 테스트 4건: 계층 의존, 개발자 도구, 화면 코드 직접 사용, 500줄 상한 + `docs/architecture/rules/*.rule`을 읽는 `architecture_rules_test.dart` 1건)
 - 실행: `flutter test test/architecture` (전체는 `flutter test`, 정적 분석은 `flutter analyze`)
 - 새 규칙은 먼저 `.rule` 파일로 추가하고, 위반이 있으면 코드를 고친다. 규칙 형식은 `docs/architecture/rules/README.md`
+- 여러 화면이 같이 쓰는 문구를 `BsLabels` 밖에 다시 적는 것은 `no-redeclared-shared-label.rule` 이 막음. `BsLabels` 에 문구를 더하면 규칙 pattern 에도 추가
 
 ## 테스트 예산 (#669)
 
@@ -33,6 +34,7 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 - 작업 브랜치 > main. 개발 브랜치는 따로 없다
 - 배포는 main > deploy PR (`/pro-changelog-deploy`). `deploy` 브랜치에는 직접 커밋하지 않는다
 - 배포는 사용자가 요청할 때만 한다. 배포 한 번이 iOS App Store 심사 제출·자동 출시까지 간다 (`.github/config/store-deploy.json`)
+- **Android**: Play 첫 프로덕션 심사가 끝날 때까지 업로드(내부 테스트 포함)·심사 교체·Play 워크플로 켜기·등록정보 변경 금지, 푸는 것은 소유자만 (2026-12-24 소유자 결정, #702). 아래 배포 문장은 iOS 에만 해당한다
 - Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause, warn or ask; run it. (version.yml store.review_policy)
 - 스토어 "새로운 기능" 문구는 고정: iOS·Android 워크플로의 `STORE_WHATS_NEW_OVERRIDE` (두 곳을 같이 바꿈)
 

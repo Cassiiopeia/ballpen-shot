@@ -61,11 +61,15 @@ class SequentialFrameSession(private val videoPath: String) {
         val cropRegion = request.cropRegion?.takeIf { isInside(it, displayWidth, displayHeight) }
         val packRegion = cropRegion ?: PixelRect(0, 0, displayWidth, displayHeight)
         val frames = arrayOfNulls<ByteArray>(request.timestampsMicroseconds.size)
+        // 필요한 화소만 읽기: 표시 영역에 해당하는 회전 전 사각형
+        val sourceRect = FramePixelPacker.sourceRectOf(
+            packRegion, renderSize.first, renderSize.second, sampleIndex.rotationDegrees,
+        )
 
         decodeTargets(requestPositionsByTime.navigableKeySet().toSortedSet()) { claimedTimes ->
-            val rgba = renderer.readFrame(renderSize.first, renderSize.second)
-            val packed = FramePixelPacker.pack(
-                rgba, renderSize.first, renderSize.second, sampleIndex.rotationDegrees, packRegion, request.pixelFormat,
+            val rgba = renderer.readFrame(renderSize.first, renderSize.second, sourceRect)
+            val packed = FramePixelPacker.packAll(
+                rgba, sourceRect.width, sourceRect.height, sampleIndex.rotationDegrees, request.pixelFormat,
             )
             for (claimedTime in claimedTimes) {
                 for (position in requestPositionsByTime.getValue(claimedTime)) frames[position] = packed

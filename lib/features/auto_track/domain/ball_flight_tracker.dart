@@ -39,13 +39,17 @@ class _FlightHypothesis {
 }
 
 /// 비행 점 연쇄 추적 (원본 flight_track.track / flight2_track.track, 다시 잡기·다듬기·씨앗 중복 제거·반경 증가는 base·m12 모두 꺼져 생략)
-/// 씨앗 2점 > 모든 가설 한 프레임씩 함께 앞으로 연장 > 가설별 뒤로 연장 > (점 수, 확률 합) 최대 연쇄
+/// 씨앗 2점 > 모든 가설 한 프레임씩 함께 앞으로 연장 > 가설별 뒤로 연장 > (점 수, 확률 합) 최대 연쇄 > 흐리면 진한 발사 연쇄로 교체
 /// > (continueThroughFrame 이 있으면) 고른 연쇄가 lastFrame 까지 살아 있을 때만 그 연쇄를 같은 규칙으로 계속 앞으로 (#233)
 abstract final class BallFlightTracker {
   // 연장 단계 예측 창 한 변 (원본 px)
   static const int trackWindowPixels = 288;
   // 연쇄 최소 점 수 (미만이면 빈 목록)
   static const int minimumChainPointCount = 3;
+  // 흐린 긴 연쇄(튄 티·흙) 대신 고를 진한 연쇄의 조건: 최소 점 수, 평균 확률, 긴 연쇄 대비 평균 확률 배수
+  static const int strongChainMinimumPointCount = 4;
+  static const double strongChainMinimumProbability = 0.45;
+  static const double strongChainProbabilityRatio = 2.0;
 
   /// 정지 공·이탈 프레임 > 비행 점 연쇄 (3점 미만이면 빈 목록)
   /// 앞으로 연장은 한 프레임씩 모든 가설을 함께 진행 (원본 가설별 순차 연장과 같은 결과, 메모리 상한)
@@ -84,7 +88,10 @@ abstract final class BallFlightTracker {
     for (final _FlightHypothesis hypothesis in hypotheses) {
       hypothesis.chain = await extender.extendBackward(hypothesis.chain);
     }
-    final _FlightHypothesis? best = _selectBestHypothesis(hypotheses);
+    final _FlightHypothesis? best = _preferStrongLaunch(
+      _selectBestHypothesis(hypotheses),
+      hypotheses,
+    );
     if (best == null) return const <FlightChainPoint>[];
     if (continueThroughFrame != null && continueThroughFrame > lastFrame) {
       await _extendForwardInLockstep(
@@ -264,6 +271,41 @@ abstract final class BallFlightTracker {
         ? best
         : null;
   }
+
+  /// 긴 연쇄가 흐리면 진한 발사 연쇄로 교체: 조건 4개 (점 수, 평균 확률, 더 일찍 출발, 더 높이 오름)
+  /// 공은 숲 앞에서 몇 프레임 만에 안 보이고, 튄 티·흙은 흐린 점으로 오래 남아 점 수에서 이김
+  static _FlightHypothesis? _preferStrongLaunch(
+    _FlightHypothesis? longest,
+    List<_FlightHypothesis> hypotheses,
+  ) {
+    if (longest == null) return null;
+    final double requiredProbability = math.max(
+      strongChainMinimumProbability,
+      _meanProbability(longest.chain) * strongChainProbabilityRatio,
+    );
+    _FlightHypothesis? strongest;
+    for (final _FlightHypothesis hypothesis in hypotheses) {
+      final List<FlightChainPoint> chain = hypothesis.chain;
+      if (chain.length < strongChainMinimumPointCount ||
+          _meanProbability(chain) < requiredProbability ||
+          chain.first.frame > longest.chain.first.frame ||
+          _topY(chain) >= _topY(longest.chain)) {
+        continue;
+      }
+      if (strongest == null ||
+          _probabilitySum(chain) > _probabilitySum(strongest.chain)) {
+        strongest = hypothesis;
+      }
+    }
+    return strongest ?? longest;
+  }
+
+  static double _meanProbability(List<FlightChainPoint> chain) =>
+      _probabilitySum(chain) / chain.length;
+
+  /// 가장 높이 오른 위치 (화면 y 는 위로 갈수록 작음)
+  static double _topY(List<FlightChainPoint> chain) =>
+      chain.map((FlightChainPoint point) => point.y).reduce(math.min);
 
   static double _probabilitySum(List<FlightChainPoint> chain) => chain.fold(
     0.0,

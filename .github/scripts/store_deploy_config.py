@@ -52,6 +52,8 @@ DEPLOY_MODES = {"store_only", "store_prepare", "store_submit",
                 # Old aliases (the Fastfile accepts them)
                 "testflight_only", "appstore_prepare", "appstore_submit"}
 PLATFORMS = ("android", "ios")
+# android only: upload nothing to Play until the first production release is out and no production review runs (play_review_gate.py)
+WAIT_FOR_REVIEW_KEY = "wait_for_review"
 
 
 class ConfigError(Exception):

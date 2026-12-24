@@ -47,4 +47,36 @@ abstract final class AlignKernels {
     int shiftY,
     int stride,
   ) => throw UnsupportedError('align kernels');
+
+  static void shrink(
+    Uint8List from,
+    int sourceWidth,
+    int width,
+    int height,
+    int factor,
+    Uint8List pixels,
+  ) => throw UnsupportedError('align kernels');
+
+  static int halve(
+    Uint8List finerPixels,
+    Uint8List finerMask,
+    int finerWidth,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List mask,
+  ) => throw UnsupportedError('align kernels');
+
+  static void refine(
+    Uint8List from,
+    Uint8List to,
+    Uint8List fromMask,
+    Uint8List toMask,
+    int width,
+    int height,
+    int shiftX,
+    int shiftY,
+    int stride,
+    Float64List shift,
+  ) => throw UnsupportedError('align kernels');
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
@@ -16,7 +17,7 @@ class ShotAnalysisJobRecorder {
 
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
-  /// 시작(시도 +1, 멈췄다 다시 시작은 제외) / 끝 / 실패 반영, 끝·실패는 판단값도 저장 (#69)
+  /// 시작(시도 +1, 멈췄다 다시 시작은 제외, 새 영상은 하루 분석 수에 더함) / 끝 / 실패 반영, 끝·실패는 판단값도 저장
   Future<void> recordJobStatus(String shotId, AnalysisJob job) async {
     final autoTrackResult = job.autoTrackResult;
     switch (job.status) {
@@ -25,6 +26,7 @@ class ShotAnalysisJobRecorder {
       case AnalysisJobStatus.analyzing:
         if (job.isResumedAfterPause) return;
         await _recorder.recordStarted(shotId);
+        await _countNewVideo(shotId);
       case AnalysisJobStatus.finished:
         if (autoTrackResult == null) return;
         await _recorder.recordFinished(
@@ -45,6 +47,15 @@ class ShotAnalysisJobRecorder {
         );
         await _recordJudgement(shotId, job);
     }
+  }
+
+  /// 새 영상의 첫 분석 시작 > 하루 분석 수에 한 번 더함 (취소·실패 뒤 같은 샷은 다시 세지 않음)
+  Future<void> _countNewVideo(String shotId) async {
+    final Shot? shot = _ref.read(shotLibraryProvider).value?.findShot(shotId);
+    if (!(shot?.isDailyAnalysisUncounted ?? false)) return;
+    // 표시를 먼저 지움: 도중에 꺼져도 두 번 세지 않음
+    await _recorder.recordDailyCounted(shotId);
+    await _ref.read(dailyAnalysisCountProvider.notifier).add();
   }
 
   /// 그 작업의 판단값을 샷 폴더 파일로 (판단값이 없으면 건너뜀)

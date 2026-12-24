@@ -34,6 +34,42 @@ object FramePixelPacker {
     fun displayHeight(renderWidth: Int, renderHeight: Int, rotationDegrees: Int): Int =
         if (rotationDegrees % 180 == 0) renderHeight else renderWidth
 
+    /** 표시 화면 영역 > 그 화소가 있는 회전 전 사각형 (영역은 표시 화면 안) */
+    fun sourceRectOf(region: PixelRect, renderWidth: Int, renderHeight: Int, rotationDegrees: Int): PixelRect =
+        when (rotationDegrees) {
+            90 -> PixelRect(region.top, renderHeight - region.left - region.width, region.height, region.width)
+            180 -> PixelRect(
+                renderWidth - region.left - region.width,
+                renderHeight - region.top - region.height,
+                region.width,
+                region.height,
+            )
+            270 -> PixelRect(renderWidth - region.top - region.height, region.left, region.height, region.width)
+            else -> region
+        }
+
+    /** 잘라 읽은 RGBA 전체(회전 전) > 표시 방향 화소, C 를 못 쓰면 Kotlin 계산 */
+    fun packAll(
+        rgba: ByteArray,
+        sourceWidth: Int,
+        sourceHeight: Int,
+        rotationDegrees: Int,
+        format: FramePixelFormat,
+    ): ByteArray {
+        val output = ByteArray(sourceWidth * sourceHeight * format.bytesPerPixel)
+        val isPacked = FramePackNative.isLoaded && FramePackNative.pack(
+            rgba, sourceWidth, sourceHeight, rotationDegrees, output, format == FramePixelFormat.GRAY,
+        )
+        if (isPacked) return output
+        val region = PixelRect(
+            0,
+            0,
+            displayWidth(sourceWidth, sourceHeight, rotationDegrees),
+            displayHeight(sourceWidth, sourceHeight, rotationDegrees),
+        )
+        return pack(rgba, sourceWidth, sourceHeight, rotationDegrees, region, format)
+    }
+
     /** 영역(없으면 전체)을 표시 방향 화소로 (영역은 표시 화면 안이어야 함) */
     fun pack(
         rgba: ByteArray,

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
 import 'align_kernels.dart';
 import 'gray_frame.dart';
 import 'subpixel_shift_refiner.dart';
@@ -25,27 +26,21 @@ class ShiftPyramid {
       final int width = finer.width ~/ 2, height = finer.height ~/ 2;
       final Uint8List pixels = Uint8List(width * height);
       final Uint8List mask = Uint8List(width * height);
-      int excludedFlags = 0;
-      for (int row = 0; row < height; row++) {
-        for (int column = 0; column < width; column++) {
-          final int source = row * 2 * finer.width + column * 2;
-          final int below = source + finer.width;
-          pixels[row * width + column] =
-              (finer.pixels[source] +
-                  finer.pixels[source + 1] +
-                  finer.pixels[below] +
-                  finer.pixels[below + 1] +
-                  2) >>
-              2;
-          final int flag =
-              finerMask[source] |
-              finerMask[source + 1] |
-              finerMask[below] |
-              finerMask[below + 1];
-          mask[row * width + column] = flag;
-          excludedFlags |= flag;
-        }
-      }
+      // 출력 버퍼는 위에서 같은 크기로 만듦: 읽는 2x2 칸만 확인
+      final int excludedFlags =
+          AlignKernels.isUsable &&
+              AlignKernelBounds.holds(finer.pixels, finer.width, height * 2) &&
+              AlignKernelBounds.holds(finerMask, finer.width, height * 2)
+          ? AlignKernels.halve(
+              finer.pixels,
+              finerMask,
+              finer.width,
+              width,
+              height,
+              pixels,
+              mask,
+            )
+          : _halveInDart(finer, finerMask, width, height, pixels, mask);
       planes.add(
         GrayFrame(
           width: width,
@@ -61,6 +56,39 @@ class ShiftPyramid {
   }
 
   static const int levelCount = 3;
+
+  /// C 코드가 없을 때의 반 축소 (반환: 전체 제외 표시 OR)
+  static int _halveInDart(
+    GrayFrame finer,
+    Uint8List finerMask,
+    int width,
+    int height,
+    Uint8List pixels,
+    Uint8List mask,
+  ) {
+    int excludedFlags = 0;
+    for (int row = 0; row < height; row++) {
+      for (int column = 0; column < width; column++) {
+        final int source = row * 2 * finer.width + column * 2;
+        final int below = source + finer.width;
+        pixels[row * width + column] =
+            (finer.pixels[source] +
+                finer.pixels[source + 1] +
+                finer.pixels[below] +
+                finer.pixels[below + 1] +
+                2) >>
+            2;
+        final int flag =
+            finerMask[source] |
+            finerMask[source + 1] |
+            finerMask[below] |
+            finerMask[below + 1];
+        mask[row * width + column] = flag;
+        excludedFlags |= flag;
+      }
+    }
+    return excludedFlags;
+  }
 
   final List<GrayFrame> planes;
   final List<Uint8List> masks;
@@ -177,7 +205,21 @@ abstract final class PlaneShiftEstimator {
     final int top = shiftY < 0 ? -shiftY : 0;
     final int bottom = shiftY > 0 ? height - shiftY : height;
     final int stride = level == 0 ? finestSampleStride : 1;
-    if (AlignKernels.isUsable) {
+    if (AlignKernels.isUsable &&
+        to.width == width &&
+        AlignKernelBounds.canCompare(
+          fromLength: fromPixels.length < fromMask.length
+              ? fromPixels.length
+              : fromMask.length,
+          toLength: toPixels.length < toMask.length
+              ? toPixels.length
+              : toMask.length,
+          width: width,
+          span: (left: left, right: right, top: top, bottom: bottom),
+          shiftX: shiftX,
+          shiftY: shiftY,
+          stride: stride,
+        )) {
       return _costInC(
         previous,
         current,

@@ -21,15 +21,10 @@ final proPurchaseServiceProvider = Provider<ProPurchaseService>((Ref ref) {
 });
 
 /// PRO 진입점 노출 여부: 구매자는 항상, 그 외는 스토어에 상품이 없다고 확인되면 숨김
-final isProOfferedProvider = Provider<bool>(
-  (Ref ref) =>
-      ref.watch(featureAccessProvider).hasProFeatures ||
-      !ref.watch(
-        proPurchaseProvider.select(
-          (ProPurchaseState state) => state.isProductMissing,
-        ),
-      ),
-);
+final isProOfferedProvider = Provider<bool>((Ref ref) {
+  final FeatureAccess access = ref.watch(featureAccessProvider);
+  return access.isPro || access.isProOffered;
+});
 
 /// 구매 화면이 보여 줄 안내
 enum ProNotice { none, pending, failed, restoreNotFound, restoreFailed }
@@ -108,7 +103,13 @@ class ProPurchaseController extends Notifier<ProPurchaseState> {
       price: price,
       isProductMissing: _service.isProductMissing,
     );
+    _reportProduct();
   }
+
+  /// 상품 유무를 등급 판단에 알림 (없다고 확인되면 제한을 두지 않음)
+  void _reportProduct() => ref
+      .read(featureAccessProvider.notifier)
+      .setProductMissing(isMissing: _service.isProductMissing);
 
   /// 스토어 보유 여부를 등급에 반영. 조회 실패(오프라인)는 저장된 등급 유지
   Future<bool?> syncOwnership() async {
@@ -137,6 +138,7 @@ class ProPurchaseController extends Notifier<ProPurchaseState> {
       isPriceLoading: false,
       isProductMissing: _service.isProductMissing,
     );
+    _reportProduct();
   }
 
   Future<void> buy() async {

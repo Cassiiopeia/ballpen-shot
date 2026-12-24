@@ -19,9 +19,17 @@ class Shot {
     this.isFavorite = false,
     this.analysis,
     this.hasUserEditedFlights = false,
+    this.isDailyAnalysisUncounted = false,
+    this.refindCount = 0,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  // 변환 전 HDR 원본 보존 파일 이름 끝: {영상}.hdr_original
+  static const String hdrOriginalSuffix = '.hdr_original';
+
+  /// 예전 HDR 영상을 SDR 로 바꾼 샷의 보존 원본 위치 (바꾼 적 없으면 파일 없음)
+  String get hdrOriginalRelativePath => '$videoRelativePath$hdrOriginalSuffix';
 
   // 비율을 모를 때 쓰는 세로 영상 비율 (가로 / 세로)
   static const double defaultVideoAspectRatio = 9 / 16;
@@ -37,6 +45,8 @@ class Shot {
   static const String _isFavoriteKey = 'isFavorite';
   static const String _analysisKey = 'analysis';
   static const String _hasUserEditedFlightsKey = 'hasUserEditedFlights';
+  static const String _isDailyAnalysisUncountedKey = 'isDailyAnalysisUncounted';
+  static const String _refindCountKey = 'refindCount';
   static const String _createdAtKey = 'createdAt';
   static const String _updatedAtKey = 'updatedAt';
 
@@ -64,6 +74,12 @@ class Shot {
 
   /// 편집 화면에서 궤적을 바꿔 저장했는지 (다시 분석으로 교체하기 전 확인용, 자동 결과로 교체되면 false)
   final bool hasUserEditedFlights;
+
+  /// 새 영상인데 아직 하루 분석 수에 넣지 않음 (분석을 시작하면 한 번 셈, 이전 저장분은 false)
+  final bool isDailyAnalysisUncounted;
+
+  /// 타구를 다시 찾은 수 (이전 저장분은 0)
+  final int refindCount;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -168,6 +184,8 @@ class Shot {
     isFavorite: isFavorite,
     analysis: analysis,
     hasUserEditedFlights: hasUserEditedFlights,
+    isDailyAnalysisUncounted: isDailyAnalysisUncounted,
+    refindCount: refindCount,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
@@ -179,6 +197,8 @@ class Shot {
     bool? isFavorite,
     ShotAnalysis? Function()? analysis,
     bool? hasUserEditedFlights,
+    bool? isDailyAnalysisUncounted,
+    int? refindCount,
     DateTime? updatedAt,
   }) {
     return Shot(
@@ -193,6 +213,9 @@ class Shot {
       isFavorite: isFavorite ?? this.isFavorite,
       analysis: analysis != null ? analysis() : this.analysis,
       hasUserEditedFlights: hasUserEditedFlights ?? this.hasUserEditedFlights,
+      isDailyAnalysisUncounted:
+          isDailyAnalysisUncounted ?? this.isDailyAnalysisUncounted,
+      refindCount: refindCount ?? this.refindCount,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -210,6 +233,8 @@ class Shot {
     _isFavoriteKey: isFavorite,
     _analysisKey: analysis?.toJson(),
     _hasUserEditedFlightsKey: hasUserEditedFlights,
+    if (isDailyAnalysisUncounted) _isDailyAnalysisUncountedKey: true,
+    if (refindCount > 0) _refindCountKey: refindCount,
     _createdAtKey: createdAt.toIso8601String(),
     _updatedAtKey: updatedAt.toIso8601String(),
   };
@@ -231,6 +256,7 @@ class Shot {
     final ShotAnalysis? analysis = ShotAnalysis.fromJson(json[_analysisKey]);
     final DateTime updatedAt = _readDateTime(json[_updatedAtKey]) ?? createdAt;
     final Object? hasUserEditedFlightsValue = json[_hasUserEditedFlightsKey];
+    final Object? refindCountValue = json[_refindCountKey];
     return Shot(
       id: idValue,
       videoRelativePath: videoPathValue,
@@ -254,6 +280,10 @@ class Shot {
       hasUserEditedFlights: hasUserEditedFlightsValue is bool
           ? hasUserEditedFlightsValue
           : _isLegacyUserEditedFlights(content, analysis, updatedAt),
+      isDailyAnalysisUncounted: json[_isDailyAnalysisUncountedKey] == true,
+      refindCount: refindCountValue is int && refindCountValue > 0
+          ? refindCountValue
+          : 0,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

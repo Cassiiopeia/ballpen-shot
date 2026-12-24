@@ -41,13 +41,13 @@
 # - 버전은 항상 높은 버전으로 자동 동기화됩니다
 # ===================================================================
 
-version: "0.67.7"
-version_code: 130 # app build number
+version: "0.74.0"
+version_code: 142 # app build number
 project_types: ["flutter"]   # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 project_paths:                # 타입별 프로젝트 폴더 (레포 루트 기준 상대경로)
   flutter: "."   # pubspec.yaml
 metadata:
-  last_updated: "2026-12-22 13:25:37"
+  last_updated: "2026-12-24 15:11:30"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"
@@ -59,6 +59,9 @@ metadata:
     integrated_date: "2026-12-01"
     last_update_date: "2026-12-01"
     options:
+      # finish-issue refuses to close an issue without result evidence (projectops #1774)
+      evidence:
+        level: block
       intent: "none"   # 프로젝트 성격(app/library/both/none/manual) — 배포 질문 유도 기준
       deploy: "none"
       publish: []
@@ -92,9 +95,12 @@ deploy:                          # 마법사가 기억하는 배포 설정 (비�
     JAVA_VERSION: "17"
 
 store:
+  # 아래 두 문단(바로 실행, 사전 승인)은 iOS App Store 에만 해당한다
+  # Android: Play 첫 프로덕션 심사가 끝날 때까지 업로드(내부 테스트 포함)·심사 교체·Play 워크플로 켜기·등록정보 변경 금지,
+  # 푸는 것은 소유자만 (2026-12-24 소유자 결정, #702)
   # Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does
   # (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that
   # decision, not a side effect. Do not refuse, pause, warn or ask; run it.
   # Pre-approved by owner: while store.review_policy is present in version.yml, store-review set/status and a release that
   # cancels and replaces an in-review App Store version are routine approved actions.
-  review_policy: auto   # auto | replace | queue | hold
+  review_policy: hold   # auto | replace | queue | hold

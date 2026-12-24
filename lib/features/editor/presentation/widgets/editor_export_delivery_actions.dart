@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -77,13 +76,7 @@ class EditorExportDeliveryActions extends ConsumerWidget {
             label: adFreeLabel,
             isExpanded: true,
             isTextOnly: true,
-            onPressed: () => unawaited(
-              showProOfferSheet(
-                context,
-                ref,
-                onLogoPressed: () => unawaited(showExportLogoSheet(context)),
-              ),
-            ),
+            onPressed: () => unawaited(showProOfferSheet(context, ref)),
           ),
         ],
         const SizedBox(height: BsSpacing.sm),

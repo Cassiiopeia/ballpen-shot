@@ -1,25 +1,32 @@
 import 'dart:ui';
 
+import 'followed_path.dart';
 import 'trajectory_point.dart';
 
 /// 점 끌기 모양 보정 (#645): 끈 점만 옮기면 바늘 꺾임 > 이웃 점이 시간에 따라 매끄럽게 따라감
 /// 첫 점(발사)과 끝 점(착지)은 제자리 (끈 점이 그 둘이면 그 점은 옮김)
+/// 옮긴 뒤 선이 S자가 되면 발사·끈 점·끝만 고정하고 나머지를 한 방향 곡선으로 폄 (isOneBend)
 abstract final class TrajectoryPointReshape {
   /// points[index]를 target으로 옮긴 점 목록 (끈 점은 target 그대로)
   static List<TrajectoryPoint> move(
     List<TrajectoryPoint> points,
     int index,
-    Offset target,
-  ) {
+    Offset target, {
+    required bool isOneBend,
+  }) {
     final Offset delta = target - points[index].position;
+    final List<Offset> followed = <Offset>[
+      for (int other = 0; other < points.length; other++)
+        other == index
+            ? target
+            : points[other].position + delta * _weight(points, other, index),
+    ];
+    final List<Offset> positions = isOneBend
+        ? FollowedPath.toOneBend(followed, <int>{0, index, points.length - 1})
+        : followed;
     return <TrajectoryPoint>[
       for (int other = 0; other < points.length; other++)
-        TrajectoryPoint(
-          time: points[other].time,
-          position: other == index
-              ? target
-              : points[other].position + delta * _weight(points, other, index),
-        ),
+        TrajectoryPoint(time: points[other].time, position: positions[other]),
     ];
   }
 

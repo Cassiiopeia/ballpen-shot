@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/followed_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
@@ -32,7 +33,7 @@ class TrajectoryCurve {
   /// 찍은 점(시간순) > 곡선. 0개 empty, 1개 표본 1개, 2개 직선
   /// isOutlierRejectionEnabled: 곡선에서 크게 벗어난 점을 모양 계산에서 제외 (자동 감지 점용)
   /// isPathFollowing: 곡선 피팅 없이 점을 그대로 지남 (땅볼)
-  /// isSmoothFollowing: 곡선 피팅 없이 점을 매끄럽게 지남 (관측 경로에서 고른 점, 땅볼이 아닐 때)
+  /// isSmoothFollowing: 곡선 피팅 없이 점을 매끄럽게 지남 (관측 경로에서 고른 점·손으로 끈 점, 땅볼이 아닐 때)
   factory TrajectoryCurve.fromPoints(
     List<TrajectoryPoint> points, {
     bool isOutlierRejectionEnabled = false,
@@ -124,6 +125,49 @@ class TrajectoryCurve {
           TrajectoryCurveFitting.toSeconds(point.time),
       ], path.knotParameters),
       isPathFollowing: isGroundPath,
+    );
+  }
+
+  /// 착지까지 닿는 곡선 (#625): 점 3개에 가운데가 가장 높으면 꼭대기에서 도는 선, 그 외는 점을 매끄럽게 지남
+  factory TrajectoryCurve.reachingEnd(List<TrajectoryPoint> points) {
+    final List<TrajectoryPoint> timed = TrajectoryCurveFitting.keepOnePerTime(
+      points,
+    );
+    if (timed.length != 3 ||
+        !TrajectoryApexTurn.canTurnAt(
+          timed[0].position,
+          timed[1].position,
+          timed[2].position,
+        )) {
+      return TrajectoryCurve.fromPoints(timed, isSmoothFollowing: true);
+    }
+    final FollowedPath path = FollowedPath.through(
+      TrajectoryApexTurn.toSamples(
+        timed[0].position,
+        timed[1].position,
+        timed[2].position,
+      ),
+    );
+    return TrajectoryCurve._(
+      keptPoints: List<TrajectoryPoint>.unmodifiable(timed),
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < path.samples.length; index++)
+          path.positionAt(index / (path.samples.length - 1)),
+      ]),
+      droppedPointCount: 0,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(
+        <double>[
+          for (final TrajectoryPoint point in timed)
+            TrajectoryCurveFitting.toSeconds(point.time),
+        ],
+        <double>[
+          0,
+          path.knotParameters[TrajectoryApexTurn.samplesPerSegment],
+          1,
+        ],
+      ),
     );
   }
 

@@ -10,8 +10,9 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 
-/// 저장 공간: 보관함 영상(사본 + 미리보기), 임시 파일
+/// 저장 공간: 보관함 영상(사본 + 미리보기 + HDR 보존 원본), 임시 파일
 @immutable
 class AppStorageUsage {
   const AppStorageUsage({this.libraryBytes = 0, this.temporaryBytes = 0});
@@ -35,6 +36,8 @@ final appStorageUsageProvider = FutureProvider.autoDispose<AppStorageUsage>((
   final List<String> libraryFilePaths = <String>[
     for (final Shot shot in library?.shots ?? const <Shot>[]) ...<String>[
       ?library?.resolveFilePath(shot.videoRelativePath),
+      // 예전 HDR 샷의 보존 원본 (없으면 0)
+      ?library?.resolveFilePath(shot.hdrOriginalRelativePath),
       ?library?.resolveFilePath(shot.thumbnailRelativePath),
     ],
   ];
@@ -53,10 +56,12 @@ final appStorageUsageProvider = FutureProvider.autoDispose<AppStorageUsage>((
   }
 });
 
-/// 지금 임시 파일을 지워도 되는지: 분석 중·대기, 샷 없는 분석(영상이 임시 폴더), 영상 만드는 중이면 안 됨
+/// 지금 임시 파일을 지워도 되는지: 영상 가져오는 중, 분석 중·대기, 샷 없는 분석(영상이 임시 폴더), 영상 만드는 중이면 안 됨
 final canClearTemporaryFilesProvider = Provider.autoDispose<bool>((Ref ref) {
   final bool isTemporaryVideoInUse = ref
       .watch(analysisQueueProvider)
       .any((AnalysisJob job) => job.isActive || job.shotId == null);
-  return !isTemporaryVideoInUse && !ref.watch(videoExportProvider).isRunning;
+  return !isTemporaryVideoInUse &&
+      !ref.watch(videoImportProvider).isRunning &&
+      !ref.watch(videoExportProvider).isRunning;
 });

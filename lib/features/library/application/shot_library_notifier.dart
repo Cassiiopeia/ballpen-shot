@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
 import 'package:ballpen_shot/features/library/application/native_shot_thumbnail_extractor.dart';
@@ -86,7 +87,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return createdIndex.shots.last.id;
   }
 
-  /// 분석할 새 샷 만들기(분석 기록 pending) > 만든 샷 (실패 시 사유를 기록하고 null)
+  /// 분석할 새 샷 만들기(분석 기록 pending, 분석을 시작하면 하루 분석 수에 셈) > 만든 샷 (실패 시 사유를 기록하고 null)
   Future<Shot?> createAnalyzingShot({
     required String sourceVideoPath,
     required double videoAspectRatio,
@@ -99,6 +100,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
         videoAspectRatio: videoAspectRatio,
         content: content,
         analysis: ShotAnalysis.requested,
+        isDailyAnalysisUncounted: true,
       );
       createdShot = index.shots.last;
       return index;
@@ -112,6 +114,27 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     String shotId,
     ShotChange change,
   ) => _applyChange(changeName, () => _repository.updateShot(shotId, change));
+
+  /// 여러 샷을 한 번에 갱신 > 갱신한 샷 id (저장 실패면 빈 집합, 그새 없어진 샷은 빠짐)
+  Future<Set<String>> updateShots(
+    String changeName,
+    Set<String> shotIds,
+    ShotChange change,
+  ) async {
+    Set<String> updatedShotIds = const <String>{};
+    await _applyChange(changeName, () async {
+      final ShotLibraryIndex index = await _repository.updateShots(
+        shotIds,
+        change,
+      );
+      updatedShotIds = <String>{
+        for (final Shot shot in index.shots)
+          if (shotIds.contains(shot.id)) shot.id,
+      };
+      return index;
+    });
+    return updatedShotIds;
+  }
 
   /// 영상 정보: 저장된 값 그대로, 없으면(이전 저장분) 영상 사본에서 한 번 읽어 기록 (읽지 못하면 null)
   Future<ShotVideoInfo?> fillMissingVideoInfo(String shotId) async {
@@ -168,6 +191,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       'favorite',
       () => _repository.setFavorite(shotId, isFavorite: !isFavorite),
     );
+    _notifyIfSaveFailed('favorite', shotId);
   }
 
   /// 여러 샷의 즐겨찾기를 한 값으로 (보관함 선택 모드)
@@ -186,11 +210,15 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       }
       return latestIndex!;
     });
+    _notifyIfSaveFailed('favorite', shotIds.first);
   }
 
   Future<void> deleteShots(Set<String> shotIds) async {
     if (shotIds.isEmpty) return;
     await _applyChange('delete', () => _repository.deleteShots(shotIds));
+    if (ref.mounted && state.value?.lastFailure?.changeName == 'delete') {
+      ref.read(libraryNoticeProvider.notifier).showDeleteFailed(shotIds.first);
+    }
   }
 
   Future<void> saveDefaultStyle(TrajectoryStyle style) async {
@@ -199,6 +227,16 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
       'default style',
       () => _repository.saveDefaultStyle(style),
     );
+    // 샷 칸 강조 없음
+    _notifyIfSaveFailed('default style', '');
+  }
+
+  /// 방금 한 변경이 실패했으면 한 줄 안내
+  void _notifyIfSaveFailed(String changeName, String shotId) {
+    if (!ref.mounted || state.value?.lastFailure?.changeName != changeName) {
+      return;
+    }
+    ref.read(libraryNoticeProvider.notifier).showChangeFailed(shotId);
   }
 
   /// 저장소 변경 > 상태 반영 (실패 시 목록은 유지하고 사유만 상태에 기록)

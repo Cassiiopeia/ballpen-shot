@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
 import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/ads/presentation/settings_ad_section.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
@@ -34,10 +31,7 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isLibrarySupported = ref.watch(isShotLibrarySupportedProvider);
     final List<Widget> sections = <Widget>[
-      if (ref.watch(isProOfferedProvider))
-        SettingsProSection(
-          onLogoPressed: () => unawaited(showExportLogoSheet(context)),
-        ),
+      if (ref.watch(isProOfferedProvider)) SettingsProSection(),
       if (isLibrarySupported) const SettingsStoragePanel(),
       if (isLibrarySupported) const SettingsLibraryPanel(),
       if (isLibrarySupported) const SettingsTrajectorySection(),

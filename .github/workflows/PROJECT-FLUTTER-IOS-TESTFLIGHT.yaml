@@ -180,7 +180,7 @@ env:
   # This value does not affect TestFlight 'What to Test' (for internal testers) — that always uses CHANGELOG.
   # Giving a value to the manual run input whats_new_override makes that text win for that run only.
   # Android (PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml) has a setting with the same name. Change both together.
-  STORE_WHATS_NEW_OVERRIDE: "Improved features and fixed bugs."
+  STORE_WHATS_NEW_OVERRIDE: ""
 
 jobs:
   prepare-build:
@@ -265,6 +265,11 @@ jobs:
           printf '%s\n' "$ENV_CONTENT" > ${{ env.ENV_FILE_PATH }}
           echo "✅ ${{ env.ENV_FILE_PATH }} file created"
 
+      # Non-secret values (.github/config/public.env) are the source; a different value in the secret fails here.
+      - name: Merge public app settings
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge "${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+
       # Build profile — runtime (.env) and compile time (dart-define) decided in one place (#603)
       # The fixed .env goes to the build job as an artifact, flags via job output.
       # Repos without the config (.github/config/build-profile.json) are left untouched.
@@ -274,6 +279,11 @@ jobs:
           python3 "${{ github.workspace }}/.github/scripts/apply_build_profile.py" \
             release "${{ env.ENV_FILE_PATH }}" \
             --config "${{ github.workspace }}/.github/config/build-profile.json"
+
+      # A store build never starts with an address that does not open.
+      - name: Check app addresses
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-urls "${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       - name: Create Secrets.xcconfig file
         env:
@@ -331,18 +341,26 @@ jobs:
           python3 .github/scripts/ios_release.py precheck-version --mode release \
             --version "$VERSION" --bundle-id "$APP_IDENTIFIER"
 
+      # The final deploy mode (the config file can raise it): a review run needs release notes before the build
+      - name: Resolve store deploy config
+        working-directory: ${{ github.workspace }}
+        env:
+          INPUT_DEPLOY_MODE: ${{ github.event.inputs.deploy_mode }}
+        run: python3 .github/scripts/store_deploy_config.py resolve --platform ios
+
       - name: Create release notes
         id: release_notes
         working-directory: ${{ github.workspace }}   # CHANGELOG.json, changelog_manager.py, final_release_notes.txt (upload pair) are relative to the repo root
         env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_WHATS_NEW_OVERRIDE: ${{ github.event.inputs.whats_new_override }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
-          DEFAULT_NOTES=$(python3 .github/scripts/i18n/messages.py get test_testflight.notes.version_update --var "version=$VERSION" 2>/dev/null) \
-            || DEFAULT_NOTES="v$VERSION update"
+          DEFAULT_NOTES="버그를 수정하고 안정성을 개선했습니다."
           # CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구 순, 대체되면 ::warning:: (#92)
           python3 ./.github/scripts/deploy_release_notes.py resolve --version "$VERSION" \
-            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES"
+            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES" --store --require-user-notes
           echo "📋 Release notes:"
           echo "----------------------------------------"
           cat final_release_notes.txt
@@ -447,6 +465,7 @@ jobs:
           if [ ! -f "${{ env.ENV_FILE_PATH }}" ]; then
             printf '%s\n' "$ENV_CONTENT" > ${{ env.ENV_FILE_PATH }}
             echo "✅ ${{ env.ENV_FILE_PATH }} file created (fallback)"
+            python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" merge "${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
           fi
 
       # Firebase iOS config: restore only when the Secret exists; if needed but missing, cause goes to ::error (#785)
@@ -604,6 +623,14 @@ jobs:
           # xcode-select alone does not propagate to subprocesses, so set it explicitly
           DEVELOPER_DIR: ${{ env.XCODE_DEVELOPER_DIR }}
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ios_release.py" archive-upload --phase build
+
+      # Same addresses inside the app, and every commit of the released issues is in this build.
+      - name: Check the built app before submission
+        working-directory: ${{ github.workspace }}
+        run: |
+          APP=$(ls "$APP_ROOT"/ios/build/ipa/*.ipa | head -n 1)
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" verify-artifact "$APP" "$APP_ROOT/${{ env.ENV_FILE_PATH }}" --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/store_build_guard.py" check-issues --public "$GITHUB_WORKSPACE/.github/config/public.env" --config "$GITHUB_WORKSPACE/.github/config/store-guard.json"
 
       # Read deploy settings from code (.github/config/store-deploy.json) (#767).
       # Priority: manual run input > config file > repo variable IOS_DEPLOY_MODE > store_only.

@@ -21,21 +21,30 @@ abstract final class TrajectoryPointEditing {
     ]..sort((first, second) => first.time.compareTo(second.time));
   }
 
-  /// 끈 점을 target으로, 자동 감지 타구는 이웃 점도 따라감 (바늘 꺾임 방지, #645), 직접 찍은 점은 그 점만
-  static List<TrajectoryPoint> withDraggedPoint(
-    List<TrajectoryPoint> points,
+  /// 끈 점을 target으로. 자동 감지 타구: 이웃 점이 따라가고 선은 S자 없이 점을 지남 (#645)
+  /// 직접 찍은 타구: 그 점만, 땅볼: 점을 그대로 지나는 선이라 펴지 않음
+  static BallFlight withDraggedPoint(
+    BallFlight flight,
     int index,
-    Offset target, {
-    required bool isAutoDetected,
-  }) {
-    if (isAutoDetected) {
-      return TrajectoryPointReshape.move(points, index, target);
+    Offset target,
+  ) {
+    final List<TrajectoryPoint> points = flight.points;
+    if (flight.impactTime == null) {
+      return flight.withPoints(<TrajectoryPoint>[
+        ...points.take(index),
+        TrajectoryPoint(time: points[index].time, position: target),
+        ...points.skip(index + 1),
+      ]);
     }
-    return <TrajectoryPoint>[
-      ...points.take(index),
-      TrajectoryPoint(time: points[index].time, position: target),
-      ...points.skip(index + 1),
-    ];
+    return flight.withPoints(
+      TrajectoryPointReshape.move(
+        points,
+        index,
+        target,
+        isOneBend: !flight.isPathFollowing,
+      ),
+      isHandShaped: true,
+    );
   }
 
   /// 정규화 좌표를 0..1 안으로 제한

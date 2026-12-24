@@ -533,6 +533,17 @@ class VideoSequenceBuilder(
         }
     }
 
+    // ballpen-shot (#781): 소리가 영상보다 긴 파일은 끝 40ms 에 프레임이 없어 멈춘 화면이 비거나 저장 실패
+    // 시작이 마지막 프레임 뒤면 길이는 두고 구간만 앞으로 당김
+    private fun includingLastFrame(clip: VideoClip): VideoClip {
+        val startUs = clip.startUs ?: return clip
+        val endUs = clip.endUs ?: return clip
+        val lastFramePtsUs = readLastFramePtsUs(clip.inputPath) ?: return clip
+        val shiftUs = startUs - lastFramePtsUs
+        if (shiftUs <= 0) return clip
+        return clip.copy(startUs = lastFramePtsUs, endUs = endUs - shiftUs)
+    }
+
     /**
      * Builds an EditedMediaItem for a single video clip with all effects.
      */
@@ -555,13 +566,15 @@ class VideoSequenceBuilder(
         // Build MediaItem with optional trimming
         val mediaItemBuilder = MediaItem.Builder().setUri(Uri.fromFile(inputFile))
 
-        if (clip.startUs != null || clip.endUs != null) {
-            val startUs = clip.startUs ?: 0L
-            val endUs = clip.endUs ?: C.TIME_END_OF_SOURCE
-            val expectedDurationMs = if (clip.endUs != null && clip.startUs != null) {
-                (clip.endUs - clip.startUs) / 1000
-            } else if (clip.endUs != null) {
-                clip.endUs / 1000
+        // ballpen-shot (#781): 자를 구간은 멈춘 화면이면 마지막 프레임을 포함하게 당긴 값
+        val window = if (clip.holdsFirstFrame) includingLastFrame(clip) else clip
+        if (window.startUs != null || window.endUs != null) {
+            val startUs = window.startUs ?: 0L
+            val endUs = window.endUs ?: C.TIME_END_OF_SOURCE
+            val expectedDurationMs = if (window.endUs != null && window.startUs != null) {
+                (window.endUs - window.startUs) / 1000
+            } else if (window.endUs != null) {
+                window.endUs / 1000
             } else {
                 -1L
             }
@@ -573,8 +586,8 @@ class VideoSequenceBuilder(
 
             val clippingConfigBuilder = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionUs(startUs)
-            if (clip.endUs != null) {
-                clippingConfigBuilder.setEndPositionUs(clip.endUs)
+            if (window.endUs != null) {
+                clippingConfigBuilder.setEndPositionUs(window.endUs)
             } else {
                 clippingConfigBuilder.setEndPositionMs(C.TIME_END_OF_SOURCE)
             }

@@ -24,8 +24,15 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'trajectory': <String>{},
   // ads (광고 정책·SDK): core 와 trajectory(결과 미리보기)만 알고, editor(저장 중 광고)·home(복귀 광고)·settings(직접 보기)·dev_tools 가 씀
   'ads': <String>{},
-  // pro (평생 이용권 결제·안내): core 만 알고, editor(고급 기능 저장)·home(시작 때 보유 확인)·settings(PRO 줄)가 씀
+  // pro (평생 이용권 결제·안내): core 만 알고, editor(잠긴 선·이어 저장)·home(시작 때 보유 확인)·settings(PRO 줄)가 씀
   'pro': <String>{'trajectory'},
+  // analysis_limit (무료 하루 분석 수·다시 찾기 확인): 보관함 샷·분석 줄·임시 사본·PRO 안내를 알고, editor·home 이 분석 전에 씀
+  'analysis_limit': <String>{
+    'analysis_queue',
+    'library',
+    'pro',
+    'video_import',
+  },
   'auto_track': <String>{'trajectory'},
   'library': <String>{'pro', 'shot_overlay', 'trajectory'},
   'shot_overlay': <String>{'trajectory'},
@@ -35,6 +42,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'analysis_queue': <String>{'auto_track', 'intro', 'video_import'},
   'editor': <String>{
     'ads',
+    'analysis_limit',
     'pro',
     'auto_track',
     'field_feedback',
@@ -64,6 +72,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
     'library',
     'shot_overlay',
     'trajectory',
+    'video_import',
   },
   'dev_tools': <String>{
     'ads',
@@ -77,6 +86,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   },
   'home': <String>{
     'ads',
+    'analysis_limit',
     'pro',
     'device_tuning',
     'analysis_queue',

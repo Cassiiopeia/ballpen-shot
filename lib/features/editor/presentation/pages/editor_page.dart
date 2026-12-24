@@ -50,9 +50,10 @@ class _EditorPageState extends ConsumerState<EditorPage>
   static const String _closeConfirmTitle = '편집을 저장할까요?';
   // 첫 장면을 그리기 위한 탐색 위치 (약 1프레임)
   static const int _firstFrameSeekMicroseconds = 33000;
-  static const String _saveAndCloseLabel = '저장하고 닫기';
-  static const String _discardAndCloseLabel = '저장 안 하고 닫기';
-  static const String _saveFailedTitle = '저장하지 못했어요. 다시 시도할까요?';
+  static const String _saveAndCloseLabel = '저장';
+  static const String _discardAndCloseLabel = '저장 안 함';
+  static const String _discardMessage = '저장하지 않으면 바꾼 내용이 사라져요';
+  static const String _saveFailedTitle = '저장하지 못했어요';
   static const String _retrySaveLabel = BsLabels.retry;
 
   late final VideoEditorPlayback _playback;
@@ -310,6 +311,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     final bool? isConfirmChosen = await showBsChoiceDialog(
       context: context,
       title: _closeConfirmTitle,
+      message: _discardMessage,
       confirmLabel: canSaveShot ? _saveAndCloseLabel : _discardAndCloseLabel,
       cancelLabel: canSaveShot ? _discardAndCloseLabel : BsLabels.cancel,
     );

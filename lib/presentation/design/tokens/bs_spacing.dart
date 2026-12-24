@@ -95,6 +95,8 @@ abstract final class BsSizes {
   static const double rowButtonHeight = 36;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
   static const double floatingBarHeight = 48;
+  // 영상 고르기 위 남은 분석 수 알약의 최소 높이 (삭제 알림이 그 위에 뜸)
+  static const double floatingCountPillHeight = 40;
   // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
   static const double floatingStatusBarHeight = 48;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
@@ -162,8 +164,6 @@ abstract final class BsSizes {
   static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
-  // 첫 실행 소개: 질문 이름 칸 폭, 장면 높이 비율(처음 / 질문 판 위로 물러난 뒤)
-  static const double introQuestionLabelWidth = 56;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
   static const double introContentMaxWidth = 560;
   // 소개 아래 글 영역 높이: 장면 글 쪽, 질문 쪽 (남는 높이는 모두 장면이 가짐, 안전 영역 제외)

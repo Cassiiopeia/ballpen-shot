@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """배포 워크플로(Firebase, Play, TestFlight) 공통 릴리스 노트 해석: CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구
-고정 문구로 조용히 넘어가지 않고, 2단계부터는 ::warning:: 을 남긴다. 항상 exit 0 (노트 때문에 배포를 막지 않음).
+고정 문구로 조용히 넘어가지 않고, 2단계부터는 ::warning:: 을 남긴다. 노트 때문에 배포를 막지 않음.
+예외: --require-user-notes 를 준 심사 실행에 이용자용 문구가 없으면 exit 1.
 
   deploy_release_notes.py resolve --version V --output FILE [--fallback-text T]
 
@@ -26,6 +27,7 @@ from pathlib import Path
 SCRIPTS_DIRECTORY = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIRECTORY))
 import test_build_notes  # noqa: E402  커밋 제목 정리 함수 재사용
+from changelog_manager import _is_store_text_optional  # noqa: E402  store_only·고정 문구 실행 판정
 
 DEPLOY_BRANCH_DEFAULT = "deploy"
 GITHUB_API_TIMEOUT_SECONDS = 15
@@ -95,6 +97,14 @@ def collect_commit_lines(deploy_branch: str) -> list[str]:
     return lines[:MAX_FALLBACK_COMMIT_LINES]
 
 
+def to_store_text(output_path: Path, source: str, fallback_text: str) -> bool:
+    """스토어용: 사용자에게 보일 줄만 남김. 커밋 목록은 개발 문구라 통째로 버림"""
+    from store_notes import plain_store_text
+    text = "" if source == "commits" else plain_store_text(output_path.read_text(encoding="utf-8"))
+    output_path.write_text((text or fallback_text) + "\n", encoding="utf-8")
+    return bool(text)
+
+
 def resolve_release_notes(version: str, output_path: Path, fallback_text: str, deploy_branch: str) -> str:
     """노트 해석 후 output_path 에 기록, 사용한 출처 이름 반환 (changelog / pull_request / commits / fixed_text)"""
     # 1단계 CHANGELOG
@@ -130,6 +140,9 @@ def main(argv=None) -> int:
     resolve.add_argument("--output", required=True)
     resolve.add_argument("--fallback-text", default="")
     resolve.add_argument("--deploy-branch", default=DEPLOY_BRANCH_DEFAULT)
+    resolve.add_argument("--store", action="store_true", help="스토어용 사용자 문구만 남김")
+    resolve.add_argument("--require-user-notes", action="store_true",
+                         help="--store 에서 고정 문구만 남으면 실패 (store_only·고정 문구 실행은 통과)")
     args = parser.parse_args(argv)
     output_path = Path(args.output)
     try:
@@ -138,6 +151,14 @@ def main(argv=None) -> int:
         _warn(f"release notes resolution failed ({error}), using the fixed text")
         output_path.write_text((args.fallback_text or f"v{args.version}") + "\n", encoding="utf-8")
         source = "fixed_text"
+    has_user_notes = source != "fixed_text"
+    if args.store and has_user_notes:
+        has_user_notes = to_store_text(output_path, source, args.fallback_text or f"v{args.version}")
+    # 심사 실행은 고정 문구로 대신하지 않음 (빌드 전에 중단)
+    if args.store and args.require_user_notes and not has_user_notes and not _is_store_text_optional():
+        print(f"::error::v{args.version} has no release notes for users in CHANGELOG or in the release PR. "
+              "Add release notes to the release PR or set STORE_WHATS_NEW_OVERRIDE.", file=sys.stderr)
+        return 1
     print(json.dumps({"ok": True, "source": source, "output": str(output_path)}, ensure_ascii=False))
     # 호출 워크플로가 GITHUB_OUTPUT 으로 읽을 수 있게 출처를 별도 출력
     github_output = os.environ.get("GITHUB_OUTPUT")

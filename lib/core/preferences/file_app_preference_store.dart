@@ -64,7 +64,10 @@ class FileAppPreferenceStore implements AppPreferenceStore {
     final File preferenceFile = await _resolveFile();
     if (!await preferenceFile.exists()) return <String, Object?>{};
     try {
-      final Object? decoded = jsonDecode(await preferenceFile.readAsString());
+      // 바이트로 읽어 해석: readAsString 은 깨진 UTF-8 에 FileSystemException 을 던져 설정 저장까지 막힘
+      final Object? decoded = jsonDecode(
+        utf8.decode(await preferenceFile.readAsBytes()),
+      );
       return decoded is Map<String, Object?> ? decoded : <String, Object?>{};
     } on FormatException {
       return <String, Object?>{};

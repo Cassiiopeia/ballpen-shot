@@ -63,6 +63,7 @@ class DevSimulatingShotRepository implements ShotRepository {
     required double videoAspectRatio,
     required ShotContent content,
     ShotAnalysis? analysis,
+    bool isDailyAnalysisUncounted = false,
   }) {
     _throwIfSaveFailureSimulated();
     return _inner.createShot(
@@ -70,6 +71,7 @@ class DevSimulatingShotRepository implements ShotRepository {
       videoAspectRatio: videoAspectRatio,
       content: content,
       analysis: analysis,
+      isDailyAnalysisUncounted: isDailyAnalysisUncounted,
     );
   }
 
@@ -77,6 +79,12 @@ class DevSimulatingShotRepository implements ShotRepository {
   Future<ShotLibraryIndex> updateShot(String shotId, ShotChange change) {
     _throwIfSaveFailureSimulated();
     return _inner.updateShot(shotId, change);
+  }
+
+  @override
+  Future<ShotLibraryIndex> updateShots(Set<String> shotIds, ShotChange change) {
+    _throwIfSaveFailureSimulated();
+    return _inner.updateShots(shotIds, change);
   }
 
   @override

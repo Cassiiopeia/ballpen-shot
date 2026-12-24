@@ -33,6 +33,7 @@ class MemoryShotRepository implements ShotRepository {
     required double videoAspectRatio,
     required ShotContent content,
     ShotAnalysis? analysis,
+    bool isDailyAnalysisUncounted = false,
   }) async {
     final DateTime now = _readNow();
     _createdShotCount++;
@@ -42,6 +43,7 @@ class MemoryShotRepository implements ShotRepository {
       videoAspectRatio: videoAspectRatio,
       content: content,
       analysis: analysis,
+      isDailyAnalysisUncounted: isDailyAnalysisUncounted,
       createdAt: now,
       updatedAt: now,
     );
@@ -53,6 +55,20 @@ class MemoryShotRepository implements ShotRepository {
     return _index = _index.withShotReplaced(
       change(_requireShot(shotId), _readNow()),
     );
+  }
+
+  @override
+  Future<ShotLibraryIndex> updateShots(
+    Set<String> shotIds,
+    ShotChange change,
+  ) async {
+    final DateTime now = _readNow();
+    for (final Shot shot in _index.shots) {
+      if (shotIds.contains(shot.id)) {
+        _index = _index.withShotReplaced(change(shot, now));
+      }
+    }
+    return _index;
   }
 
   @override

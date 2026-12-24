@@ -62,8 +62,11 @@ class GlFrameRenderer {
         surface = Surface(surfaceTexture)
     }
 
-    /** 방금 렌더한 프레임 기다리기 > 지정 크기로 그리기 > RGBA(위 행부터, 회전 전) 읽기 (배열은 다음 호출에 재사용) */
-    fun readFrame(width: Int, height: Int): ByteArray {
+    /**
+     * 방금 렌더한 프레임 기다리기 > 지정 크기로 그리기 > 그중 readRect 의 RGBA(위 행부터, 회전 전) 읽기
+     * 배열은 다음 호출에 재사용: 앞 readRect.width x height x 4 바이트만 이번 값
+     */
+    fun readFrame(width: Int, height: Int, readRect: PixelRect): ByteArray {
         awaitFrame()
         if (width != renderWidth || height != renderHeight) resizeSurface(width, height)
         surfaceTexture.updateTexImage()
@@ -90,10 +93,14 @@ class GlFrameRenderer {
         GLES20.glDisableVertexAttribArray(textureCoordinateLocation)
 
         readBuffer.rewind()
-        GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, readBuffer)
+        // 텍스처를 뒤집어 그려 GL 의 y 가 위 행부터의 행 번호와 같음
+        GLES20.glReadPixels(
+            readRect.left, readRect.top, readRect.width, readRect.height,
+            GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, readBuffer,
+        )
         checkGlError("glReadPixels")
         readBuffer.rewind()
-        readBuffer.get(rgbaPixels, 0, width * height * RGBA_BYTES_PER_PIXEL)
+        readBuffer.get(rgbaPixels, 0, readRect.width * readRect.height * RGBA_BYTES_PER_PIXEL)
         return rgbaPixels
     }
 
