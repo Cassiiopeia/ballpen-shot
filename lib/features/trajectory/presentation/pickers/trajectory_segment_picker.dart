@@ -11,9 +11,9 @@ class TrajectorySegmentPicker<T extends Object> extends StatelessWidget {
     super.key,
     required this.options,
     required this.selectedValue,
-    required this.isLocked,
     required this.onPicked,
-    required this.onLockedPicked,
+    this.isLocked = false,
+    this.onLockedPicked,
   });
 
   /// 두께 3단계
@@ -40,7 +40,7 @@ class TrajectorySegmentPicker<T extends Object> extends StatelessWidget {
   final T? selectedValue;
   final bool isLocked;
   final ValueChanged<T> onPicked;
-  final ValueChanged<T> onLockedPicked;
+  final ValueChanged<T>? onLockedPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +56,7 @@ class TrajectorySegmentPicker<T extends Object> extends StatelessWidget {
       selectedValue: selectedValue,
       onChanged: (T? picked) {
         if (picked == null || picked == selectedValue) return;
-        isLocked ? onLockedPicked(picked) : onPicked(picked);
+        isLocked ? onLockedPicked?.call(picked) : onPicked(picked);
       },
     );
   }

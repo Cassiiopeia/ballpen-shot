@@ -122,7 +122,9 @@ void _startExport(
   required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
 }) {
-  final VideoExportOptions options = ref.read(videoExportOptionsProvider);
+  final VideoExportOptions options = ref.read(
+    effectiveVideoExportOptionsProvider,
+  );
   return (
     VideoExportRequest(
       sourceVideoPath: sourceVideoPath,

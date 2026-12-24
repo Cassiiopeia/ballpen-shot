@@ -7,10 +7,8 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_hero.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -26,7 +24,7 @@ Future<bool> showProOfferSheet(BuildContext context, WidgetRef ref) async {
   return context.mounted && ref.read(featureAccessProvider).isPro;
 }
 
-/// 선 미리보기 + 혜택 3줄 + 가격 버튼 + 구매 복원. 구매가 확인되면 완료 상태로 바뀜
+/// 선 미리보기 + 비교표 + 가격 버튼 + 구매 복원. 구매가 확인되면 완료 상태로 바뀜
 class ProOfferSheet extends ConsumerWidget {
   const ProOfferSheet({super.key});
 
@@ -92,7 +90,7 @@ class ProOfferSheet extends ConsumerWidget {
                   _centered(subtitle),
                 ],
                 const SizedBox(height: BsSpacing.lg),
-                const ProBenefitList(),
+                const ProComparisonTable(),
               ],
             ),
           ),
@@ -146,22 +144,76 @@ class ProOfferSheet extends ConsumerWidget {
   );
 }
 
-/// PRO 혜택 3줄
-class ProBenefitList extends StatelessWidget {
-  const ProBenefitList({super.key});
+/// 무료·PRO 비교표: 줄은 FeatureAccess.comparisonRows 한 곳
+class ProComparisonTable extends StatelessWidget {
+  const ProComparisonTable({super.key});
 
-  static const String unlimitedTitle = '영상 제한 없음';
-  static const String lineStyleTitle = '모든 선 모양과 두께·꼬리';
-  static const String adFreeTitle = '광고 없음';
+  static const String freeHeader = '무료';
+  static const String proHeader = 'PRO';
+  // 열 너비 비율: 항목 : 무료 : PRO
+  static const Map<int, TableColumnWidth> _columnWidths =
+      <int, TableColumnWidth>{
+        0: FlexColumnWidth(5),
+        1: FlexColumnWidth(3),
+        2: FlexColumnWidth(3),
+      };
 
   @override
   Widget build(BuildContext context) {
-    return const BsCardGroup(
-      children: <Widget>[
-        BsListRow(icon: Icons.all_inclusive_rounded, title: unlimitedTitle),
-        BsListRow(icon: Icons.brush_outlined, title: lineStyleTitle),
-        BsListRow(icon: Icons.block_rounded, title: adFreeTitle),
+    return Table(
+      columnWidths: _columnWidths,
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      border: const TableBorder(
+        horizontalInside: BorderSide(color: BsColors.separatorLine),
+      ),
+      children: <TableRow>[
+        TableRow(
+          children: <Widget>[
+            const SizedBox.shrink(),
+            _buildCell(freeHeader, BsColors.textMeta),
+            _buildProCell(_buildCell(proHeader, BsColors.textPrimary)),
+          ],
+        ),
+        for (final ProComparisonRow row in FeatureAccess.comparisonRows)
+          TableRow(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+                child: Text(row.label, style: BsTypography.label),
+              ),
+              _buildValue(row.free, BsColors.textMeta),
+              _buildProCell(_buildValue(row.pro, BsColors.textPrimary)),
+            ],
+          ),
       ],
     );
   }
+
+  Widget _buildProCell(Widget child) =>
+      ColoredBox(color: BsColors.card, child: child);
+
+  /// 값 칸: '됨'은 체크, 없으면 가로줄
+  Widget _buildValue(String? value, Color color) {
+    if (value == FeatureAccess.included) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+        child: Icon(
+          Icons.check_rounded,
+          size: BsSizes.iconSmall,
+          color: color,
+          semanticLabel: FeatureAccess.included,
+        ),
+      );
+    }
+    return _buildCell(value ?? '–', color);
+  }
+
+  Widget _buildCell(String text, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: BsTypography.label.copyWith(color: color),
+    ),
+  );
 }

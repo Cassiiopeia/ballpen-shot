@@ -13,16 +13,16 @@ class TrajectoryPresetPicker extends StatelessWidget {
   const TrajectoryPresetPicker({
     super.key,
     required this.selectedPresetId,
-    required this.hasAllLineStyles,
     required this.onPicked,
-    required this.onLockedPicked,
+    this.hasAllLineStyles = true,
+    this.onLockedPicked,
     this.toName,
   });
 
   final String? selectedPresetId;
   final bool hasAllLineStyles;
   final ValueChanged<TrajectoryPreset> onPicked;
-  final ValueChanged<TrajectoryPreset> onLockedPicked;
+  final ValueChanged<TrajectoryPreset>? onLockedPicked;
   // 화면 언어의 이름 (null: 프리셋 기본 이름)
   final String Function(TrajectoryPreset preset)? toName;
 
@@ -47,7 +47,8 @@ class TrajectoryPresetPicker extends StatelessWidget {
       preview: TrajectoryPresetThumbnail(style: preset.style),
       isSelected: preset.id == selectedPresetId,
       isLocked: isLocked,
-      onPressed: () => isLocked ? onLockedPicked(preset) : onPicked(preset),
+      onPressed: () =>
+          isLocked ? onLockedPicked?.call(preset) : onPicked(preset),
     );
   }
 }

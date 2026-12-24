@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_style_card_row.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
@@ -131,10 +136,20 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        ScorecardStyleCardRow(
-          scorecard: _scorecard,
-          onSelected: (ScorecardStyle style) =>
-              _change(_scorecard.copyWith(style: style)),
+        Consumer(
+          builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+              ScorecardStyleCardRow(
+                scorecard: _scorecard,
+                hasAllStyles: ref.watch(
+                  featureAccessProvider.select(
+                    (FeatureAccess access) => access.hasAllScorecardStyles,
+                  ),
+                ),
+                onLockedPressed: () =>
+                    unawaited(showProOfferSheet(context, ref)),
+                onSelected: (ScorecardStyle style) =>
+                    _change(_scorecard.copyWith(style: style)),
+              ),
         ),
         const SizedBox(height: BsSpacing.md),
         EditorOptionPair(
