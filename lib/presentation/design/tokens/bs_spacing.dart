@@ -15,7 +15,7 @@ abstract final class BsSpacing {
   static const double sheetEdge = 24;
   // 화면 좌우 가장자리 여백 (아래 떠 있는 요소의 좌우·아래 여백도 같음)
   static const double screenEdge = 16;
-  // 아래 떠 있는 요소끼리 쌓을 때 사이 (분석 줄 > 영상 고르기, 삭제 알림)
+  // 아래 떠 있는 요소끼리 쌓을 때 사이 (남은 수 알약 > 영상 고르기, 삭제 알림)
   static const double floatingStackGap = 8;
 }
 
@@ -97,9 +97,9 @@ abstract final class BsSizes {
   static const double floatingBarHeight = 48;
   // 영상 고르기 위 남은 분석 수 알약의 최소 높이 (삭제 알림이 그 위에 뜸)
   static const double floatingCountPillHeight = 40;
-  // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
-  static const double floatingStatusBarHeight = 48;
-  // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
+  // 분석 카드의 그림 + 진행 고리 지름
+  static const double analysisCardRing = 52;
+  // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 카드, 편집기 단계 막대)
   static const double progressBarThickness = 3;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
@@ -160,7 +160,7 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
-  // 분석 장면 높이 (분석 목록 시트 위)
+  // 분석 장면 높이 (분석 목록 시트 위 영상 장면, 궤적 대기 장면)
   static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;

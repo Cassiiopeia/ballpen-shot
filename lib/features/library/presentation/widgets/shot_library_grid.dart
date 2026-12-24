@@ -39,12 +39,9 @@ class ShotLibraryGrid extends StatelessWidget {
         crossAxisSpacing: BsSpacing.xxs,
         childAspectRatio: _tileAspectRatio,
       );
-  // 아래 떠 있는 분석 줄 + 주 버튼(또는 작업 줄)이 덮는 높이
+  // 아래 떠 있는 주 버튼(또는 작업 줄)이 덮는 높이
   static const double _bottomOverlayHeight =
-      BsSizes.floatingStatusBarHeight +
-      BsSpacing.floatingStackGap +
-      BsSizes.floatingBarHeight +
-      BsSpacing.screenEdge;
+      BsSizes.floatingBarHeight + BsSpacing.screenEdge;
 
   final ShotLibraryState library;
   final List<ShotDateGroup> dateGroups;

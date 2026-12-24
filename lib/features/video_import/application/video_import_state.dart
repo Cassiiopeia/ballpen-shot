@@ -30,7 +30,7 @@ class VideoImportState {
   // 멈춘 뒤 보관함에 들어오지 못한 영상 수
   final int notImportedCount;
 
-  /// 분석 줄 자리를 쓰는 단계 (끝낸 수·취소 안내 포함)
+  /// 분석 카드 자리를 쓰는 단계 (끝낸 수·취소 안내 포함)
   bool get isShownInBar =>
       phase == VideoImportPhase.preparing ||
       phase == VideoImportPhase.importing ||

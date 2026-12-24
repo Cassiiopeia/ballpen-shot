@@ -199,7 +199,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     ];
   }
 
-  /// 지금 묶음이 끝나 분석 줄이 내려갔으면 새 묶음 시작, 아니면(진행 중·실패 남음) 지금 묶음에 이어 붙임
+  /// 지금 묶음이 끝나 분석 카드가 내려갔으면 새 묶음 시작, 아니면(진행 중·실패 남음) 지금 묶음에 이어 붙임
   int _resolveBatchNumber() {
     if (!AnalysisQueueSummary.fromJobs(state).isVisible) _batchNumber++;
     return _batchNumber;
