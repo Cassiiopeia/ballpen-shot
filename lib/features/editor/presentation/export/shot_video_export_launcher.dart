@@ -52,7 +52,7 @@ Future<void> showShotVideoExportSheet(
     await showEditorExportSheet(
       context,
       ref,
-      sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent.trim),
+      sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
       readSavedDuration: () => ref
@@ -89,11 +89,15 @@ Future<void> showShotVideoExportSheet(
 }
 
 /// 예상 크기의 기준: 자른 구간이 있으면 원본 크기 x 남는 비율
-int _toKeptBytes(ExportSourceVideoInfo sourceVideo, ShotTrimRange? trim) =>
-    trim == null
-    ? sourceVideo.fileBytes
-    : (sourceVideo.fileBytes * trim.toKeptFraction(sourceVideo.duration))
-          .round();
+int _toKeptBytes(ExportSourceVideoInfo sourceVideo, ShotContent content) {
+  final ShotTrimRange? trim = content
+      .withResolvedTrim(sourceVideo.duration)
+      .trim;
+  return trim == null
+      ? sourceVideo.fileBytes
+      : (sourceVideo.fileBytes * trim.toKeptFraction(sourceVideo.duration))
+            .round();
+}
 
 /// 편집 내용·옵션 고정 > 내보내기 시작 (원본 영상은 수정하지 않음, 끝을 기다리지 않음)
 void _startExport(
@@ -150,7 +154,8 @@ void _startExport(
       isMirrored: isExportMirrored ?? content.isMirrored,
       overlay: content.overlay,
       isOverlayMotionEnabled: isOverlayMotionEnabled,
-      trim: content.trim,
+      // 저장된 자동 구간은 옛 타구의 것일 수 있어 내보내기 직전에 다시 계산
+      trim: content.withResolvedTrim(sourceVideo.duration).trim,
     ),
     TrajectoryOverlayRasterizer(
       flights: content.flights,
@@ -211,7 +216,7 @@ Future<bool> showShotJoinExportSheet(
     isProRequired: true,
     sourceVideoBytes: <int>[
       for (final (int index, Shot shot) in shots.indexed)
-        _toKeptBytes(sources[index], shot.content.trim),
+        _toKeptBytes(sources[index], shot.content),
     ].fold(0, (int total, int bytes) => total + bytes),
     sourceShortSidePixels: sources.first.shortSidePixels,
     readSavedDuration: () => <Duration>[
