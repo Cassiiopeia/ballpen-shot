@@ -1,14 +1,37 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T04:08:56Z",
-    "currentVersion": "0.72.1",
+    "lastUpdated": "2026-12-24T06:19:59Z",
+    "currentVersion": "0.73.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 106
+    "totalReleases": 107
   },
   "releases": [
+    {
+      "version": "0.73.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 774,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 임팩트 때 튄 티나 흙을 공으로 따라가던 문제를 고쳤어요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "임팩트 때 튄 티나 흙을 공으로 따라가던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Fixed the line following a flying tee or dirt instead of the ball at impact",
+        "ja-JP": "- インパクトで跳ねたティーや土をボールと間違えて追う不具合を直しました"
+      }
+    },
     {
       "version": "0.72.1",
       "project_type": "flutter",

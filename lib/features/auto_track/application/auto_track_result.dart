@@ -30,6 +30,7 @@ class AutoTrackCandidate {
     this.visibleUntil,
     this.extrapolatedTail,
     this.isFlightTailDroppedAfterGap = false,
+    this.isStrongLaunchFlight = false,
   });
 
   final Duration impactTime;
@@ -65,6 +66,7 @@ class AutoTrackCandidate {
   final TrajectoryExtrapolatedTail? extrapolatedTail;
   // 긴 공백 뒤의 비행 점을 버린 타구 (착지 외삽 조건 강화, #395)
   final bool isFlightTailDroppedAfterGap;
+  final bool isStrongLaunchFlight;
 
   /// 카메라 움직임만 붙인 후보 (나머지 값은 그대로)
   AutoTrackCandidate withCameraMotion(CameraMotionTrack? motion) =>
@@ -118,6 +120,7 @@ class AutoTrackCandidate {
     visibleUntil: visibleUntil,
     extrapolatedTail: extrapolatedTail,
     isFlightTailDroppedAfterGap: isFlightTailDroppedAfterGap,
+    isStrongLaunchFlight: isStrongLaunchFlight,
   );
 }
 
