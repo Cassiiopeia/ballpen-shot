@@ -44,6 +44,8 @@ class BallFlight {
   static const String _virtualSpansKey = 'virtualSpans';
   static const String _visibleUntilKey = 'visibleUntilMicroseconds';
   static const String _extrapolatedTailKey = 'extrapolatedTail';
+  // 선 끝이 착지에 닿았다고 보는 거리 (화면 비율)
+  static const double _landingReachTolerance = 0.005;
   static const String _targetPositionKey = 'targetPosition';
   static const String _targetDistanceKey = 'targetDistance';
   static const String _carryDistanceKey = 'carryDistance';
@@ -142,14 +144,25 @@ class BallFlight {
         ],
       );
     }
-    return TrajectoryCurve.fromPoints(
+    final TrajectoryCurve fitted = TrajectoryCurve.fromPoints(
       points,
       isOutlierRejectionEnabled: impactTime != null,
       isPathFollowing: isPathFollowing,
       // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
       isSmoothFollowing: isObservedTrack || isHandShaped || _hasHandShapedTail,
     );
+    // 2차 곡선은 좌우 반전 불가 > 사용자가 정한 착지(정점 뒤 등)에 못 닿으면 착지까지 닿는 곡선 (#625)
+    return _isUserLandingMissed(fitted)
+        ? TrajectoryCurve.reachingEnd(points)
+        : fitted;
   }
+
+  // 사용자가 정한 착지: 직접 찍은 타구(임팩트 시각 없음)의 끝, 편집에서 옮긴 착지
+  bool _isUserLandingMissed(TrajectoryCurve curve) =>
+      (impactTime == null || isLandingMoved) &&
+      points.length >= 3 &&
+      (curve.samples.last - points.last.position).distance >
+          _landingReachTolerance;
 
   bool get _hasHandShapedTail =>
       isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
