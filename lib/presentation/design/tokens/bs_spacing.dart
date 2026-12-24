@@ -160,6 +160,8 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
+  // 저장 중·완료 장면 최대 높이
+  static const double saveSceneMaxHeight = 300;
   // 분석 장면 높이 (분석 목록 시트 위)
   static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
