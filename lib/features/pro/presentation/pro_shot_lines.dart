@@ -107,7 +107,7 @@ void drawBakedProLines(Canvas canvas, Size box, ui.Image image) {
   );
 }
 
-/// 그리기를 그림 한 장으로 굽기 (box 논리 크기, pixelRatio 배 해상도)
+/// 반환 그림의 화소 크기: box(논리 크기) x pixelRatio, 버릴 때 dispose 필요
 ui.Image _bakeImage(Size box, double pixelRatio, void Function(Canvas) paint) {
   final ui.PictureRecorder recorder = ui.PictureRecorder();
   paint(Canvas(recorder)..scale(pixelRatio));
