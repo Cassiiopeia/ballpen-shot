@@ -44,15 +44,6 @@ class _ExportResultSceneState extends State<ExportResultScene> {
     unawaited(_extractThumbnail());
   }
 
-  @override
-  void dispose() {
-    final String? thumbnailFilePath = _thumbnailFilePath;
-    if (thumbnailFilePath != null) {
-      unawaited(widget.thumbnail.delete(thumbnailFilePath));
-    }
-    super.dispose();
-  }
-
   /// 완료한 영상마다 한 번: 장면 추출 > 카드 표시 (실패하면 카드 없이 착지 장면만)
   Future<void> _extractThumbnail() async {
     final String? videoPath = widget.state.outputVideoPath;
@@ -66,8 +57,7 @@ class _ExportResultSceneState extends State<ExportResultScene> {
       videoPath,
       widget.readSavedDuration() * _frameRatio,
     );
-    if (thumbnailPath == null) return;
-    if (!mounted) return widget.thumbnail.delete(thumbnailPath);
+    if (thumbnailPath == null || !mounted) return;
     setState(() => _thumbnailFilePath = thumbnailPath);
   }
 
