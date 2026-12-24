@@ -79,7 +79,7 @@ class BsTabBar<T> extends StatelessWidget {
             const SizedBox(height: BsSpacing.xxs),
             // 큰 글자에서 옆 탭 이름과 붙지 않게 칸 안에서 줄임
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xxs),
+              padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
