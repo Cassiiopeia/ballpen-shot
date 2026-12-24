@@ -27,6 +27,11 @@ def _neutralize_text(text: Any, max_length: int = TABLE_CELL_MAX_LENGTH) -> str:
     return cleaned if len(cleaned) <= max_length else f"{cleaned[:max_length]}…"
 
 
+def _neutralize_code_block(text: Any) -> str:
+    """오류 글 > 코드 블록 안전 문자열 (블록을 닫는 ``` 와 @ 무력화, 줄바꿈 유지)"""
+    return str(text)[:ERROR_TEXT_MAX_LENGTH].replace("```", "'''").replace("@", "@\u200b")
+
+
 def _format_milliseconds(milliseconds: Any) -> str:
     try:
         value = float(milliseconds)
@@ -189,7 +194,7 @@ def build_issue_body(
     error = pick_value(debug, "error", "failure")
     if error:
         error_text = pick_value(error, "message", "reason") if isinstance(error, dict) else error
-        lines += ["", "## 오류", "", "```", str(error_text)[:ERROR_TEXT_MAX_LENGTH], "```"]
+        lines += ["", "## 오류", "", "```", _neutralize_code_block(error_text), "```"]
 
     lines += [
         "", "## NAS 세션", "",

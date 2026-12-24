@@ -49,6 +49,8 @@ final class SharedVideoChannel {
     else { return [] }
     let cacheRoot = caches.appendingPathComponent(Self.cacheDirectoryName, isDirectory: true)
     deleteExpiredCopies(in: cacheRoot)
+    // 공유 확장이 복사 중 꺼지면 남는 사본
+    deleteExpiredCopies(in: container.appendingPathComponent("staging", isDirectory: true))
     let inbox = container.appendingPathComponent(Self.inboxDirectoryName, isDirectory: true)
     let entryNames = (try? fileManager.contentsOfDirectory(atPath: inbox.path)) ?? []
     var videoPaths: [String] = []
@@ -75,7 +77,10 @@ final class SharedVideoChannel {
     for entry in entries {
       let modifiedAt = try? entry.resourceValues(forKeys: [.contentModificationDateKey])
         .contentModificationDate
-      if let modifiedAt, modifiedAt < expiredBefore { try? fileManager.removeItem(at: entry) }
+      if let modifiedAt, modifiedAt < expiredBefore {
+        try? fileManager.removeItem(at: entry)
+        NSLog("[shared video] expired copy deleted : %@", cacheRoot.lastPathComponent)
+      }
     }
   }
 }
