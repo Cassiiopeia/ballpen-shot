@@ -95,6 +95,13 @@ def collect_commit_lines(deploy_branch: str) -> list[str]:
     return lines[:MAX_FALLBACK_COMMIT_LINES]
 
 
+def to_store_text(output_path: Path, source: str, fallback_text: str) -> None:
+    """스토어용: 사용자에게 보일 줄만 남김. 커밋 목록은 개발 문구라 통째로 버림"""
+    from store_notes import plain_store_text
+    text = "" if source == "commits" else plain_store_text(output_path.read_text(encoding="utf-8"))
+    output_path.write_text((text or fallback_text) + "\n", encoding="utf-8")
+
+
 def resolve_release_notes(version: str, output_path: Path, fallback_text: str, deploy_branch: str) -> str:
     """노트 해석 후 output_path 에 기록, 사용한 출처 이름 반환 (changelog / pull_request / commits / fixed_text)"""
     # 1단계 CHANGELOG
@@ -130,6 +137,7 @@ def main(argv=None) -> int:
     resolve.add_argument("--output", required=True)
     resolve.add_argument("--fallback-text", default="")
     resolve.add_argument("--deploy-branch", default=DEPLOY_BRANCH_DEFAULT)
+    resolve.add_argument("--store", action="store_true", help="스토어용 사용자 문구만 남김")
     args = parser.parse_args(argv)
     output_path = Path(args.output)
     try:
@@ -138,6 +146,8 @@ def main(argv=None) -> int:
         _warn(f"release notes resolution failed ({error}), using the fixed text")
         output_path.write_text((args.fallback_text or f"v{args.version}") + "\n", encoding="utf-8")
         source = "fixed_text"
+    if args.store and source != "fixed_text":
+        to_store_text(output_path, source, args.fallback_text or f"v{args.version}")
     print(json.dumps({"ok": True, "source": source, "output": str(output_path)}, ensure_ascii=False))
     # 호출 워크플로가 GITHUB_OUTPUT 으로 읽을 수 있게 출처를 별도 출력
     github_output = os.environ.get("GITHUB_OUTPUT")

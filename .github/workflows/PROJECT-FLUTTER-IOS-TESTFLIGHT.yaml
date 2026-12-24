@@ -180,7 +180,7 @@ env:
   # This value does not affect TestFlight 'What to Test' (for internal testers) — that always uses CHANGELOG.
   # Giving a value to the manual run input whats_new_override makes that text win for that run only.
   # Android (PROJECT-FLUTTER-ANDROID-PLAYSTORE-CICD.yaml) has a setting with the same name. Change both together.
-  STORE_WHATS_NEW_OVERRIDE: "Improved features and fixed bugs."
+  STORE_WHATS_NEW_OVERRIDE: ""
 
 jobs:
   prepare-build:
@@ -338,11 +338,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ steps.current_version.outputs.version }}"
-          DEFAULT_NOTES=$(python3 .github/scripts/i18n/messages.py get test_testflight.notes.version_update --var "version=$VERSION" 2>/dev/null) \
-            || DEFAULT_NOTES="v$VERSION update"
+          DEFAULT_NOTES="버그를 수정하고 안정성을 개선했습니다."
           # CHANGELOG > 배포 PR 본문 > 커밋 목록 > 고정 문구 순, 대체되면 ::warning:: (#92)
           python3 ./.github/scripts/deploy_release_notes.py resolve --version "$VERSION" \
-            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES"
+            --output final_release_notes.txt --fallback-text "$DEFAULT_NOTES" --store
           echo "📋 Release notes:"
           echo "----------------------------------------"
           cat final_release_notes.txt
