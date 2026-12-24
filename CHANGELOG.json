@@ -1,14 +1,38 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T02:15:11Z",
-    "currentVersion": "0.71.0",
+    "lastUpdated": "2026-12-24T03:20:50Z",
+    "currentVersion": "0.72.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 104
+    "totalReleases": 105
   },
   "releases": [
+    {
+      "version": "0.72.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 763,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 보관함에서 일부 영상의 미리보기가 검게 보이던 문제를 고쳤어요\n  * 동작 줄이기를 켜면 앱을 처음 열 때도 소개가 움직이지 않고 마지막 장면만 보여요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "보관함에서 일부 영상의 미리보기가 검게 보이던 문제를 고쳤어요",
+            "동작 줄이기를 켜면 앱을 처음 열 때도 소개가 움직이지 않고 마지막 장면만 보여요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Fixed an issue where some videos showed a black thumbnail in the library\n- With reduced motion on, the first-launch intro now shows only the final scene without moving",
+        "ja-JP": "- ライブラリで一部の動画のプレビューが黒く表示される問題を修正しました\n- 視差効果や動きを減らす設定では、初回起動の紹介が動かず最後の場面だけを表示します"
+      }
+    },
     {
       "version": "0.71.0",
       "project_type": "flutter",
