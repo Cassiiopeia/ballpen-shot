@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_default_style_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
@@ -30,7 +35,7 @@ class PresetOptionPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return EditorOptionPanelScroll(
       children: <Widget>[
-        _buildPresetCards(ref),
+        _buildPresetCards(context, ref),
         EditorOptionPair(
           first: _buildThicknessField(),
           second: _buildTailField(),
@@ -56,16 +61,32 @@ class PresetOptionPanel extends ConsumerWidget {
   }
 
   /// 프리셋 카드 가로 줄 (선택 고리의 glow가 잘리지 않게 클립 없음)
-  Widget _buildPresetCards(WidgetRef ref) {
+  Widget _buildPresetCards(BuildContext context, WidgetRef ref) {
     final String? selectedPresetId = ref.watch(
       editorProvider.select((EditorState state) => state.selectedPresetId),
+    );
+    final bool hasAllLineStyles = ref.watch(
+      featureAccessProvider.select(
+        (FeatureAccess access) => access.hasAllLineStyles,
+      ),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     return BsEdgeFadeScroll(
       clipBehavior: Clip.none,
       child: TrajectoryPresetPicker(
         selectedPresetId: selectedPresetId,
+        hasAllLineStyles: hasAllLineStyles,
         onPicked: editorNotifier.applyPreset,
+        onLockedPicked: (TrajectoryPreset preset) => unawaited(
+          showLockedStylePreview(
+            context,
+            ref,
+            preview: preset.styleKeepingUserChoices(
+              ref.read(editorProvider).style,
+            ),
+            onUnlocked: () => editorNotifier.applyPreset(preset),
+          ),
+        ),
       ),
     );
   }

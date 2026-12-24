@@ -32,16 +32,6 @@ abstract interface class OverlayFrameRasterizer {
 }
 
 /// 영상 합성기: 원본 영상 + 겹침 그림 목록 > 새 영상 파일 (원본은 수정하지 않음)
-/// 영상 전체 크기의 로고 겹침 그림 만들기
-abstract interface class LogoOverlayRasterizer {
-  Future<void> writeToFile({
-    required int widthPixels,
-    required int heightPixels,
-    required bool isMirrored,
-    required String filePath,
-  });
-}
-
 abstract interface class VideoExportEngine {
   /// 취소되면 VideoExportCancelledException
   Future<void> render({

@@ -21,6 +21,7 @@ abstract class ShotRepository {
     required double videoAspectRatio,
     required ShotContent content,
     ShotAnalysis? analysis,
+    bool isDailyAnalysisUncounted = false,
   });
 
   /// 샷 하나 갱신: 최신 샷 읽기 > change 적용 > 기록 (편집 저장·분석 기록 공용 단일 경로, 없는 id면 StateError)

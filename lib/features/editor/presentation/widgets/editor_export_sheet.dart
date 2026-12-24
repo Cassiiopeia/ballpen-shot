@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
-import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
@@ -11,7 +10,6 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
-import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -241,18 +239,13 @@ class EditorExportSheet extends ConsumerWidget {
     ];
   }
 
-  /// PRO 기능이면 먼저 확인 > 고른 전달 동작을 옵션에 담아 내보내기 시작
+  /// 이어 저장은 PRO 확인 먼저 > 고른 전달 동작을 옵션에 담아 내보내기 시작
   Future<void> _startWith(
     BuildContext context,
     WidgetRef ref,
     ExportAfterAction afterAction,
   ) async {
-    // 상품이 없으면 켜 둔 로고는 빼고 저장 (결제 화면으로 막지 않음)
-    final bool isUsingPro =
-        isProRequired ||
-        (ref.read(isProOfferedProvider) &&
-            ref.read(exportLogoProvider).isApplied);
-    if (isUsingPro && !ref.read(featureAccessProvider).hasProFeatures) {
+    if (isProRequired && !ref.read(featureAccessProvider).canJoinShots) {
       final bool isBought = await showProOfferSheet(context, ref);
       if (!isBought || !context.mounted) return;
     }

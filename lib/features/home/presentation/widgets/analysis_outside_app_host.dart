@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/features/home/application/analysis_continuation_session.dart';
 import 'package:ballpen_shot/features/home/application/analysis_notification_prompt.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_notification_prompt_sheet.dart';
@@ -27,9 +28,15 @@ class _AnalysisOutsideAppHostState
   void initState() {
     super.initState();
     _lifecycleListener = AppLifecycleListener(
-      onStateChange: (AppLifecycleState state) => ref
-          .read(analysisContinuationSessionProvider)
-          .handleAppLifecycleState(state),
+      onStateChange: (AppLifecycleState state) {
+        ref
+            .read(analysisContinuationSessionProvider)
+            .handleAppLifecycleState(state);
+        // 꺼 두지 않고 날짜를 넘긴 경우: 앞으로 올 때 남은 분석 수 갱신
+        if (state == AppLifecycleState.resumed) {
+          ref.read(dailyAnalysisCountProvider.notifier).refresh();
+        }
+      },
     );
   }
 

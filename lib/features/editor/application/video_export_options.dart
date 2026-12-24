@@ -49,6 +49,12 @@ class VideoExportOptions {
   bool get isFullPathVisible =>
       trajectoryDisplay == ExportTrajectoryDisplay.showFullPath;
 
+  /// 무료 저장 값: 원래 속도, 기본 표시 (고른 값은 남아 구매하면 돌아옴)
+  VideoExportOptions toFreeChoices() => copyWith(
+    trajectoryDisplay: ExportTrajectoryDisplay.drawAlongPlayback,
+    playbackSpeed: ExportPlaybackSpeed.normal,
+  );
+
   VideoExportOptions copyWith({
     ExportResolution? resolution,
     bool? isTrajectoryIncluded,
