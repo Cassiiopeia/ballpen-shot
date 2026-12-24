@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
+
 /// 물리 외삽 꼬리 (#249): 이 시각 뒤 점은 원근 비행 맞춤으로 이은 정점·하강·착지 (관측 아님)
 /// 정확도 지표에서 제외, 착지까지 닿았으면 끝에 착지 표시 (편집에서 착지를 옮기거나 예측을 지울 수 있음)
 @immutable
@@ -13,6 +15,7 @@ class TrajectoryExtrapolatedTail {
     this.isPredictionRemoved = false,
     this.seenLine = const <Offset>[],
     this.seenRatio = 1,
+    this.original,
   });
 
   // JSON 키 (외삽 시작 시각 마이크로초, 착지 도달, 사용자가 옮긴 착지, 사용자가 지운 예측)
@@ -24,6 +27,7 @@ class TrajectoryExtrapolatedTail {
 
   static const String _seenLineKey = 'seenLine';
   static const String _seenRatioKey = 'seenRatio';
+  static const String _originalKey = 'originalTail';
 
   // 관측 선 중 그리는 비율 (0..1): 착지가 관측 끝에서 닿을 수 없는 자리면 그 앞에서 예측 구간 시작 (선 데이터는 그대로)
   final double seenRatio;
@@ -31,6 +35,9 @@ class TrajectoryExtrapolatedTail {
   // 착지를 처음 고칠 때 화면에 보이던 관측 구간 선: 길이 균등 간격의 저장 좌표 (빈 목록 = 점으로 계산)
   // 꼬리를 고쳐도 다시 계산하지 않음 (#555)
   final List<Offset> seenLine;
+
+  // 착지를 옮기기 전의 처음 선 (null = 이 선이 처음 선, 키 없는 이전 저장본 포함)
+  final TrajectoryOriginalTail? original;
 
   // 마지막 관측 점 시각 (이 시각 뒤 점이 외삽)
   final Duration start;
@@ -56,9 +63,22 @@ class TrajectoryExtrapolatedTail {
     isLandingMoved: true,
     seenLine: shownLine ?? seenLine,
     seenRatio: shownRatio ?? seenRatio,
+    original: original,
   );
 
-  /// 점을 고친 타구: 저장한 관측 선을 버리고 점에서 다시 계산
+  /// 처음 선을 함께 저장하는 꼬리
+  TrajectoryExtrapolatedTail withOriginal(TrajectoryOriginalTail? kept) =>
+      TrajectoryExtrapolatedTail(
+        start: start,
+        isLandingReached: isLandingReached,
+        isLandingMoved: isLandingMoved,
+        isPredictionRemoved: isPredictionRemoved,
+        seenLine: seenLine,
+        seenRatio: seenRatio,
+        original: kept,
+      );
+
+  /// 점을 고친 타구: 저장한 관측 선과 처음 선을 버리고 점에서 다시 계산
   TrajectoryExtrapolatedTail withoutSeenLine() => TrajectoryExtrapolatedTail(
     start: start,
     isLandingReached: isLandingReached,
@@ -77,6 +97,8 @@ class TrajectoryExtrapolatedTail {
           <double>[position.dx, position.dy],
       ],
     if (seenRatio < 1) _seenRatioKey: seenRatio,
+    if (original case final TrajectoryOriginalTail kept)
+      _originalKey: kept.toJson(),
   };
 
   /// JSON > 꼬리 (읽을 수 없으면 null)
@@ -94,6 +116,7 @@ class TrajectoryExtrapolatedTail {
         final num ratio when ratio >= 0 && ratio <= 1 => ratio.toDouble(),
         _ => 1,
       },
+      original: TrajectoryOriginalTail.fromJson(json[_originalKey]),
     );
   }
 
@@ -125,6 +148,7 @@ class TrajectoryExtrapolatedTail {
           other.isLandingMoved == isLandingMoved &&
           other.isPredictionRemoved == isPredictionRemoved &&
           other.seenRatio == seenRatio &&
+          other.original == original &&
           listEquals(other.seenLine, seenLine);
 
   @override
@@ -135,5 +159,6 @@ class TrajectoryExtrapolatedTail {
     isPredictionRemoved,
     seenRatio,
     Object.hashAll(seenLine),
+    original,
   );
 }

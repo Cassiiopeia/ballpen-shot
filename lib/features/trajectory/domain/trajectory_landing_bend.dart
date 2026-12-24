@@ -5,6 +5,8 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fall_timing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_stretch.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
@@ -13,7 +15,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_shape_ru
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.dart';
 
 /// 예측 꼬리 고치기 (#249, #312, #371, #625): 착지 옮기기, 고친 꼬리는 자동 예측이 덮지 않음(isLandingMoved)
-/// 착지: 외삽 꼬리 있음 > 다시 그림 / 자동 감지 타구의 끝이 공중이거나 예측을 지운 타구 > 끝 뒤에 착지 꼬리 붙임 (둘 다 물리 꼬리 먼저, #625) / 그 외(물리 초안·직접 찍은 끝) > 끝 점만 옮김
+/// 착지: 착지까지 닿은 꼬리는 처음 선을 늘임 / 그 외 물리 꼬리 > 2D 꼬리 > 끝 점만
 /// 2D 꼬리의 착지 쪽 모양은 TrajectoryLandingArc, 예측 구간 손잡이는 착지 점만 (휨은 3D 탄도가 정함)
 /// 관측 점은 바뀌지 않고, 보이던 관측 선은 꼬리에 따로 저장해 다시 계산하지 않음 (#555)
 /// 관측 끝 뒤 storedLanding까지 물리 꼬리 점 (끝 점 = storedLanding), 못 만들면 null (편집 쪽이 3D 탄도로 주입, #625)
@@ -30,20 +32,68 @@ abstract final class TrajectoryLandingBend {
   static const double minimumEndSpeedPerSecond = 0.05;
   // 관측 경로로 보는 최소 점 수 (2개면 시작과 사용자가 찍은 착지뿐)
   static const int _minimumSeenPathPoints = 3;
-  // 거리 0으로 보는 값 (화면 비율)
-  static const double _minimumReach = 1e-6;
+  // 처음 착지에서 이 거리 안이면 처음 선 그대로 (화면 비율)
+  static const double _snapDistance = 0.002;
 
   /// 착지를 storedLanding(저장 좌표)으로 옮긴 타구 (점 2개 미만이면 그대로)
-  /// 꼬리는 물리 꼬리(buildPhysicalTail, 3D 탄도 다시 맞춤)가 먼저, 없거나 못 만들면 2D 꼬리
+  /// videoAspectRatio: 영상 가로/세로 (null = 처음 선을 늘이지 않음)
+  /// 처음 꼬리가 없는 타구의 꼬리는 물리 꼬리(buildPhysicalTail, 3D 탄도 다시 맞춤)가 먼저, 없거나 못 만들면 2D 꼬리
   /// 꼬리 시간은 영상 끝·장면 컷으로 줄이지 않음 (영상 끝 뒤는 마지막 프레임에서 마저 그림, TrajectoryOverrun)
   static BallFlight moveLanding(
     BallFlight flight,
     Offset storedLanding, {
     PhysicalLandingTailBuilder? buildPhysicalTail,
+    double? videoAspectRatio,
   }) {
     if (flight.landingIndex == null) return flight;
+    // 늘 처음 선에서 다시 계산해 여러 번 옮겨도 쌓이지 않음
+    final BallFlight base = flight.originalFlight ?? flight;
+    final TrajectoryPoint end = base.points.last;
+    if ((storedLanding - end.position).distance < _snapDistance) return base;
+    final TrajectoryExtrapolatedTail? tail = base.extrapolatedTail;
+    final bool hasTail = tail != null && tail.isExtrapolated(end.time);
+    if (hasTail && tail.isLandingReached && videoAspectRatio != null) {
+      final BallFlight? stretched = TrajectoryLandingStretch.stretch(
+        base,
+        tail,
+        storedLanding,
+        aspectRatio: videoAspectRatio,
+        tailPointSpacingSeconds: appendedTailPointSpacingSeconds,
+      );
+      if (stretched != null) return stretched;
+    }
+    final BallFlight redrawn = _redraw(
+      base,
+      storedLanding,
+      // 처음 선이 있는 타구는 끄는 동안 늦게 온 3D 결과로 바뀌지 않게 2D 꼬리만
+      buildPhysicalTail: hasTail ? null : buildPhysicalTail,
+    );
+    return hasTail ? _keepOriginal(redrawn, base, tail) : redrawn;
+  }
+
+  /// 다른 방식으로 그린 꼬리에도 처음 선을 남겨 되돌리면 처음 선
+  static BallFlight _keepOriginal(
+    BallFlight redrawn,
+    BallFlight base,
+    TrajectoryExtrapolatedTail tail,
+  ) {
+    final TrajectoryExtrapolatedTail? drawn = redrawn.extrapolatedTail;
+    if (drawn == null) return redrawn;
+    return redrawn.withPoints(
+      redrawn.points,
+      replacedTail: drawn.withOriginal(
+        TrajectoryOriginalTail.of(base.points, tail),
+      ),
+    );
+  }
+
+  /// 처음 선을 늘일 수 없는 타구의 착지 이동: 물리 꼬리 > 2D 꼬리 > 끝 점만
+  static BallFlight _redraw(
+    BallFlight flight,
+    Offset storedLanding, {
+    required PhysicalLandingTailBuilder? buildPhysicalTail,
+  }) {
     final TrajectoryPoint end = flight.points.last;
-    if ((storedLanding - end.position).distance < _minimumReach) return flight;
     final TrajectoryExtrapolatedTail? tail = flight.extrapolatedTail;
     final bool hasTail = tail != null && tail.isExtrapolated(end.time);
     final bool isTailRedrawn =

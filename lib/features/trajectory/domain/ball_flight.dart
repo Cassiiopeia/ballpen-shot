@@ -7,6 +7,8 @@ import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_stretch.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
@@ -127,9 +129,39 @@ class BallFlight {
   /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍었거나 점을 끈 타구는 점을 따라감
   late final TrajectoryCurve curve = _buildCurve();
 
-  // 저장한 관측 선이 있으면 그 선 + 꼬리 점, 없으면 점으로 계산
+  /// 착지를 옮기기 전 타구 (처음 선을 저장하지 않았으면 null)
+  late final BallFlight? originalFlight = _buildOriginalFlight();
+
+  BallFlight? _buildOriginalFlight() {
+    final TrajectoryOriginalTail? original = extrapolatedTail?.original;
+    if (original == null) return null;
+    return withPrediction(
+      points: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in points)
+          if (!original.tail.isExtrapolated(point.time)) point,
+        ...original.points,
+      ],
+      virtualSpans: virtualSpans,
+      tail: original.tail,
+    );
+  }
+
+  // 처음 선을 늘여 그리는 타구의 선 (그런 타구가 아니면 null)
+  List<TrajectoryPoint>? _toStretchedPath() {
+    final double? aspectRatio = extrapolatedTail?.original?.stretchAspectRatio;
+    if (aspectRatio == null) return null;
+    return TrajectoryLandingStretch.toDrawnPath(
+      originalFlight!,
+      points.last.position,
+      aspectRatio: aspectRatio,
+    );
+  }
+
+  // 늘인 선 > 저장한 관측 선 + 꼬리 점 > 점으로 계산
   TrajectoryCurve _buildCurve() {
     final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
+    final List<TrajectoryPoint>? stretched = _toStretchedPath();
+    if (stretched != null) return TrajectoryCurve.throughTimedPath(stretched);
     if (tail != null && tail.seenLine.length >= 2) {
       return TrajectoryCurve.throughSeenLine(
         seenLine: tail.seenLine,
