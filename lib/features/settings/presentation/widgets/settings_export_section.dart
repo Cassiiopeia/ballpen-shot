@@ -1,14 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
-import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_choice_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
@@ -79,15 +74,6 @@ class SettingsExportSection extends ConsumerWidget {
                     current.copyWith(playbackSpeed: speed),
               ),
             ),
-            if (ref.watch(isProOfferedProvider))
-              BsListRow(
-                icon: Icons.branding_watermark_outlined,
-                title: EditorExportOptionsPanel.logoTitle,
-                valueText: ref.watch(exportLogoProvider).isApplied
-                    ? EditorExportOptionsPanel.logoOnLabel
-                    : EditorExportOptionsPanel.logoOffLabel,
-                onPressed: () => unawaited(showExportLogoSheet(context)),
-              ),
           ],
         ),
       ],

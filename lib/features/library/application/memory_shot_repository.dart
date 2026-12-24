@@ -33,6 +33,7 @@ class MemoryShotRepository implements ShotRepository {
     required double videoAspectRatio,
     required ShotContent content,
     ShotAnalysis? analysis,
+    bool isDailyAnalysisUncounted = false,
   }) async {
     final DateTime now = _readNow();
     _createdShotCount++;
@@ -42,6 +43,7 @@ class MemoryShotRepository implements ShotRepository {
       videoAspectRatio: videoAspectRatio,
       content: content,
       analysis: analysis,
+      isDailyAnalysisUncounted: isDailyAnalysisUncounted,
       createdAt: now,
       updatedAt: now,
     );

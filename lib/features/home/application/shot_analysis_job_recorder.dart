@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/editor/application/auto_track_flight_mapper.dart';
@@ -16,7 +17,7 @@ class ShotAnalysisJobRecorder {
 
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
-  /// 시작(시도 +1, 멈췄다 다시 시작은 제외) / 끝 / 실패 반영, 끝·실패는 판단값도 저장 (#69)
+  /// 시작(시도 +1, 멈췄다 다시 시작은 제외) / 끝(새 영상의 첫 타구는 하루 분석 수에 더함) / 실패 반영, 끝·실패는 판단값도 저장
   Future<void> recordJobStatus(String shotId, AnalysisJob job) async {
     final autoTrackResult = job.autoTrackResult;
     switch (job.status) {
@@ -27,6 +28,7 @@ class ShotAnalysisJobRecorder {
         await _recorder.recordStarted(shotId);
       case AnalysisJobStatus.finished:
         if (autoTrackResult == null) return;
+        final bool isUncountedBefore = _isDailyUncounted(shotId);
         await _recorder.recordFinished(
           shotId,
           confirmedFlights: AutoTrackFlightMapper.toFlights(
@@ -36,6 +38,10 @@ class ShotAnalysisJobRecorder {
           methodKey: job.methodSettings?.resultKey,
           elapsedMilliseconds: autoTrackResult.stageMilliseconds['total'],
         );
+        // 새 영상에서 타구가 나온 첫 분석만 셈
+        if (isUncountedBefore && !_isDailyUncounted(shotId)) {
+          await _ref.read(dailyAnalysisCountProvider.notifier).add();
+        }
         _noticePendingResult(shotId);
         await _recordJudgement(shotId, job);
       case AnalysisJobStatus.failed:
@@ -46,6 +52,14 @@ class ShotAnalysisJobRecorder {
         await _recordJudgement(shotId, job);
     }
   }
+
+  bool _isDailyUncounted(String shotId) =>
+      _ref
+          .read(shotLibraryProvider)
+          .value
+          ?.findShot(shotId)
+          ?.isDailyAnalysisUncounted ??
+      false;
 
   /// 그 작업의 판단값을 샷 폴더 파일로 (판단값이 없으면 건너뜀)
   Future<void> _recordJudgement(String shotId, AnalysisJob job) async {

@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -69,6 +73,7 @@ class EditorImpactPickRow extends ConsumerWidget {
         impactPickNotifier,
       ),
       _ => _buildPickingRow(
+        ref,
         ref.watch(impactPickProvider).entry,
         autoTrackNotifier,
         impactPickNotifier,
@@ -129,6 +134,7 @@ class EditorImpactPickRow extends ConsumerWidget {
 
   /// 안내 > 취소(글자), 여기서 분석(주 버튼)
   Widget _buildPickingRow(
+    WidgetRef ref,
     ImpactPickEntry entry,
     AutoTrackNotifier autoTrackNotifier,
     ImpactPickNotifier impactPickNotifier,
@@ -150,13 +156,33 @@ class EditorImpactPickRow extends ConsumerWidget {
           label: analyzeHereLabel,
           isCompact: true,
           isPrimary: true,
-          onPressed: () => analyzeAtPickedImpact(
-            pickedTime: playback.position.value,
-            autoTrackNotifier: autoTrackNotifier,
-            impactPickNotifier: impactPickNotifier,
+          onPressed: () => unawaited(
+            _analyzeHereAfterLimitCheck(
+              ref,
+              autoTrackNotifier,
+              impactPickNotifier,
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  /// 고른 순간 분석도 타구 다시 찾기 1회로 셈
+  Future<void> _analyzeHereAfterLimitCheck(
+    WidgetRef ref,
+    AutoTrackNotifier autoTrackNotifier,
+    ImpactPickNotifier impactPickNotifier,
+  ) async {
+    final Duration pickedTime = playback.position.value;
+    final String? shotId = ref.read(editorSessionProvider).shotId;
+    if (shotId != null && !await confirmRefind(ref.context, ref, shotId)) {
+      return;
+    }
+    analyzeAtPickedImpact(
+      pickedTime: pickedTime,
+      autoTrackNotifier: autoTrackNotifier,
+      impactPickNotifier: impactPickNotifier,
     );
   }
 

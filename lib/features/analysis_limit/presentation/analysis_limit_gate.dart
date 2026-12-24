@@ -1,0 +1,99 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sheet.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
+import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+
+/// 저장된 등급과 오늘 분석 수를 읽은 뒤의 남은 새 영상 수 (제한 없으면 null)
+Future<int?> readRemainingAnalysisCount(WidgetRef ref) async {
+  await ref.read(featureAccessProvider.notifier).restored;
+  await ref.read(dailyAnalysisCountProvider.notifier).restored;
+  return ref.read(remainingAnalysisCountProvider);
+}
+
+/// 새 영상 분석 전: 남은 수가 모자라면 알리고 남은 수만큼만 고름 > 분석할 영상 (진행하지 않으면 빈 목록)
+/// 고르지 않은 영상의 임시 사본은 지움
+Future<List<String>> confirmNewVideos(
+  BuildContext context,
+  WidgetRef ref,
+  List<String> videoPaths,
+) async {
+  final int? remaining = await readRemainingAnalysisCount(ref);
+  if (remaining == null || remaining >= videoPaths.length) return videoPaths;
+  List<String> accepted = const <String>[];
+  if (context.mounted) {
+    if (remaining == 0) {
+      if (await showDailyLimitSheet(context, ref)) accepted = videoPaths;
+    } else if (await showBsConfirmDialog(
+      context: context,
+      title: '오늘 $remaining개 남았어요',
+      confirmLabel: '$remaining개만 분석',
+      cancelLabel: BsLabels.cancel,
+    )) {
+      accepted = videoPaths.sublist(0, remaining);
+    }
+  }
+  const TemporaryVideoCopies temporaryCopies = TemporaryVideoCopies();
+  for (final String path in videoPaths.skip(accepted.length)) {
+    await temporaryCopies.delete(path);
+  }
+  return accepted;
+}
+
+/// 같은 영상 타구 다시 찾기 전: 무료는 영상마다 1회 (실패한 분석 다시 시도는 세지 않음)
+/// 진행해도 되면 true (1회를 씀), 아니면 안내 시트를 보이고 false
+Future<bool> confirmRefind(
+  BuildContext context,
+  WidgetRef ref,
+  String shotId,
+) async {
+  await ref.read(featureAccessProvider.notifier).restored;
+  final Shot? shot = ref.read(shotLibraryProvider).value?.findShot(shotId);
+  if (shot == null) return true;
+  final ShotAnalysisStatus? status = shot.analysis?.status;
+  if (status == ShotAnalysisStatus.failed ||
+      status == ShotAnalysisStatus.pending) {
+    // 타구가 나온 적 없는 새 영상의 재시도는 남은 분석 수 안에서
+    if (!shot.isDailyAnalysisUncounted) return true;
+    final int? remaining = await readRemainingAnalysisCount(ref);
+    if (remaining != 0) return true;
+    return context.mounted && await showDailyLimitSheet(context, ref);
+  }
+  if (!ref.read(featureAccessProvider).canRefind(shot.refindCount)) {
+    if (!context.mounted) return false;
+    await showProOfferSheet(context, ref);
+    if (ref.read(featureAccessProvider).isLimited) return false;
+  }
+  await ref.read(shotAnalysisRecorderProvider).recordRefind(shotId);
+  return true;
+}
+
+/// 영상 고르기 전: 오늘 분석을 다 썼으면 안내 > 골라도 되면 true
+Future<bool> confirmVideoPicking(BuildContext context, WidgetRef ref) async {
+  if (await readRemainingAnalysisCount(ref) != 0) return true;
+  return context.mounted && await showDailyLimitSheet(context, ref);
+}
+
+/// 고른 샷 다시 분석 전: 영상마다 확인 > 통과한 샷 (막힌 영상마다 안내가 뜨지 않게 첫 거절에서 멈춤)
+Future<List<String>> confirmRefinds(
+  BuildContext context,
+  WidgetRef ref,
+  List<String> shotIds,
+) async {
+  final List<String> acceptedShotIds = <String>[];
+  for (final String shotId in shotIds) {
+    if (!context.mounted || !await confirmRefind(context, ref, shotId)) break;
+    acceptedShotIds.add(shotId);
+  }
+  return acceptedShotIds;
+}
