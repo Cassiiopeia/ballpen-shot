@@ -11,7 +11,9 @@ void main() {
   test('lib 소스 파일은 500줄 이하', () {
     final List<String> violations = <String>[
       for (final File file in listDartFiles('lib'))
-        if (file.readAsLinesSync().length > _maximumFileLineCount)
+        // 번역 생성물(flutter gen-l10n)은 제외: 원본은 lib/l10n/*.arb
+        if (!toProjectPath(file).startsWith('lib/l10n/') &&
+            file.readAsLinesSync().length > _maximumFileLineCount)
           '${toProjectPath(file)}: ${file.readAsLinesSync().length}줄',
     ];
     expect(violations, isEmpty, reason: violations.join('\n'));

@@ -11,6 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_segmented_control
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 분석 방식 고르기 (편집 화면 분석 탭): 머리 줄(이름 + 고른 방식 예상 시간) > 한 줄 세그먼트(프리셋 3 + 직접 설정 아이콘)
 /// 직접 설정을 누르면 onCustomSettingsPressed 로 3항목 시트, 누르면 바로 저장
@@ -27,11 +28,13 @@ class AnalysisMethodPicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AnalysisMethodSelection selection = ref.watch(
       analysisMethodSelectionProvider,
     );
     final AnalysisMethodSettings settings = selection.effectiveSettings;
     final String estimateLabel = AnalysisMethodLabels.formatEstimate(
+      texts,
       AnalysisDurationEstimator.estimate(
         methodSettings: settings,
         videoDurationSeconds: referenceVideoSeconds,
@@ -44,21 +47,18 @@ class AnalysisMethodPicker extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _buildHeader(estimateLabel),
+        _buildHeader(texts, estimateLabel),
         const SizedBox(height: BsSpacing.xs),
-        _buildSegments(ref, selection),
+        _buildSegments(texts, ref, selection),
       ],
     );
   }
 
-  Widget _buildHeader(String estimateLabel) {
+  Widget _buildHeader(AppLocalizations texts, String estimateLabel) {
     return Row(
       children: <Widget>[
-        const Expanded(
-          child: Text(
-            AnalysisMethodLabels.title,
-            style: BsTypography.sectionTitle,
-          ),
+        Expanded(
+          child: Text(texts.analysisTitle, style: BsTypography.sectionTitle),
         ),
         Text(
           estimateLabel,
@@ -69,17 +69,21 @@ class AnalysisMethodPicker extends ConsumerWidget {
   }
 
   /// null = 직접 설정 칸
-  Widget _buildSegments(WidgetRef ref, AnalysisMethodSelection selection) {
+  Widget _buildSegments(
+    AppLocalizations texts,
+    WidgetRef ref,
+    AnalysisMethodSelection selection,
+  ) {
     return BsSegmentedControl<AnalysisAccuracyMode?>(
       isCompact: true,
       options: <BsSegmentOption<AnalysisAccuracyMode?>>[
         for (final AnalysisAccuracyMode mode in AnalysisAccuracyMode.values)
           BsSegmentOption<AnalysisAccuracyMode?>(
-            label: AnalysisMethodLabels.toModeLabel(mode),
+            label: AnalysisMethodLabels.toModeLabel(texts, mode),
             value: mode,
           ),
-        const BsSegmentOption<AnalysisAccuracyMode?>(
-          label: AnalysisMethodLabels.customTitle,
+        BsSegmentOption<AnalysisAccuracyMode?>(
+          label: texts.analysisCustom,
           value: null,
           icon: Icons.tune_rounded,
         ),

@@ -25,6 +25,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// "분석 방식" 구역: 프리셋 3단계 슬라이더 + 고른 단계 설명 판 + 직접 설정 토글(켜면 3항목)
 class SettingsAnalysisSection extends ConsumerWidget {
@@ -35,6 +36,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AnalysisMethodSelection selection = ref.watch(
       analysisMethodSelectionProvider,
     );
@@ -44,7 +46,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const BsSectionLabel(AnalysisMethodLabels.title),
+        BsSectionLabel(texts.analysisTitle),
         BsCardGroup(
           radius: BsRadius.cardLarge,
           children: <Widget>[
@@ -58,7 +60,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
                       for (final AnalysisAccuracyMode mode
                           in AnalysisAccuracyMode.values)
                         BsSegmentOption<AnalysisAccuracyMode>(
-                          label: AnalysisMethodLabels.toModeLabel(mode),
+                          label: AnalysisMethodLabels.toModeLabel(texts, mode),
                           value: mode,
                         ),
                     ],
@@ -66,7 +68,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
                     onChanged: notifier.selectMode,
                   ),
                   const SizedBox(height: BsSpacing.md),
-                  _buildDescription(ref, selection),
+                  _buildDescription(texts, ref, selection),
                 ],
               ),
             ),
@@ -79,7 +81,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
                 children: <Widget>[
                   BsListRow(
                     icon: BsRowIcons.customAnalysis,
-                    title: AnalysisMethodLabels.customTitle,
+                    title: texts.analysisCustom,
                     trailing: BsSwitch(isOn: selection.isCustom),
                     isToggledOn: selection.isCustom,
                     haptic: BsHaptics.light,
@@ -107,7 +109,11 @@ class SettingsAnalysisSection extends ConsumerWidget {
   }
 
   /// 설명 판: 하는 일(직접 설정이면 이름) + 1분 영상 예상 시간 (근거가 없으면 시간 줄 없음)
-  Widget _buildDescription(WidgetRef ref, AnalysisMethodSelection selection) {
+  Widget _buildDescription(
+    AppLocalizations texts,
+    WidgetRef ref,
+    AnalysisMethodSelection selection,
+  ) {
     final AnalysisAccuracyMode? mode = selection.presetMode;
     final AnalysisMethodSettings settings = selection.effectiveSettings;
     final AnalysisDurationEstimate? estimate =
@@ -127,20 +133,17 @@ class SettingsAnalysisSection extends ConsumerWidget {
         children: <Widget>[
           // 고른 단계 이름은 바로 위 슬라이더에 있어 되풀이하지 않음
           if (mode == null)
-            const Text(
-              AnalysisMethodLabels.customTitle,
-              style: BsTypography.sectionTitle,
-            )
+            Text(texts.analysisCustom, style: BsTypography.sectionTitle)
           else
             Text(
-              AnalysisMethodLabels.toModeDescription(mode),
+              AnalysisMethodLabels.toModeDescription(texts, mode),
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),
           if (estimate != null) ...<Widget>[
             const SizedBox(height: BsSpacing.md),
             Text(
-              '${AnalysisMethodLabels.formatReferenceVideo(_referenceVideoSeconds)} '
-              '${AnalysisMethodLabels.formatEstimate(estimate)}',
+              '${AnalysisMethodLabels.formatReferenceVideo(texts, _referenceVideoSeconds)} '
+              '${AnalysisMethodLabels.formatEstimate(texts, estimate)}',
               style: BsTypography.label,
             ),
           ],

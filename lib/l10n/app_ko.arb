@@ -43,5 +43,343 @@
       }
     }
   },
-  "proNoticeRestoreChecking": "아직 확인 중이에요.\n잠시 뒤 다시 눌러 주세요."
+  "proNoticeRestoreChecking": "아직 확인 중이에요.\n잠시 뒤 다시 눌러 주세요.",
+  "commonCancel": "취소",
+  "commonClose": "닫기",
+  "commonSendFeedback": "의견 보내기",
+  "commonOpenSettings": "설정 열기",
+  "commonSaveToGallery": "갤러리에 저장",
+  "commonSaveVideo": "영상 저장",
+  "commonLocked": "잠김",
+  "proSubtitle": "한 번 결제하면 계속 써요",
+  "proOwnedTitle": "PRO가 열렸어요",
+  "proOwnedSubtitle": "선 모양과 분석을 마음껏 써요",
+  "proRestore": "구매 복원",
+  "proRetryPrice": "가격 다시 불러오기",
+  "proDoneConfirm": "확인",
+  "proPickLines": "선 고르러 가기",
+  "proPostpone": "나중에",
+  "proPending": "결제 대기 중",
+  "proLoadingPrice": "가격 불러오는 중",
+  "proUnavailable": "지금은 살 수 없어요.\n인터넷 연결을 확인해 주세요.",
+  "proBuy": "{price}에 평생 이용",
+  "@proBuy": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "proNoticePending": "결제를 기다리고 있어요.\n끝나면 자동으로 열려요.",
+  "proNoticeFailed": "결제하지 못했어요.\n다시 시도해 주세요.",
+  "proNoticeRestoreNotFound": "이 계정에는 구매한 내역이 없어요.",
+  "proNoticeRestoreFailed": "구매 내역을 확인하지 못했어요.\n인터넷 연결을 확인해 주세요.",
+  "proInUse": "이용 중",
+  "proSettingsOffer": "분석 제한 없이, 선 {count}종",
+  "@proSettingsOffer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proFreeHeader": "무료",
+  "proNone": "없음",
+  "proIncluded": "됨",
+  "proRowSaveShare": "영상 저장·공유",
+  "proRowNewAnalysis": "새 영상 분석",
+  "proRowRefind": "타구 다시 찾기",
+  "proRowLineStyle": "선 모양",
+  "proRowLineDetail": "두께·꼬리·선 끝",
+  "proRowEffects": "착지·정점 효과",
+  "proRowSlowSave": "느린 배속 저장",
+  "proRowTrajectoryDisplay": "궤적 표시 방식",
+  "proRowScorecard": "기록 카드 모양",
+  "proRowJoin": "타구 이어 저장",
+  "proRowAds": "광고",
+  "proValuePerDay": "하루 {count}개",
+  "@proValuePerDay": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proValueRefind": "{count}회",
+  "@proValueRefind": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proValueUnlimited": "무제한",
+  "proValueTourOnly": "투어",
+  "proValueStyleCount": "{count}종",
+  "@proValueStyleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proValueBasic": "기본",
+  "proValueAll": "전부",
+  "proValueAdsShown": "있음",
+  "proValueAdsNone": "없음",
+  "proCardAnalysisTitle": "분석 제한 없음",
+  "proCardAnalysisSubtitle": "타구 다시 찾기도 제한 없음",
+  "proCardFreeLimit": "무료는 하루 {count}개",
+  "@proCardFreeLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proCardLineStyleTitle": "선 {count}종",
+  "@proCardLineStyleTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "proCardLineStyleSubtitle": "무료는 투어 하나",
+  "proCardDetailTitle": "두께·꼬리·효과",
+  "proCardDetailSubtitle": "원하는 모양으로 바꿔 저장",
+  "proChipWidth": "두께",
+  "proChipTail": "꼬리",
+  "proChipEffect": "효과",
+  "proChipLandingApex": "착지·정점",
+  "adSectionTitle": "광고",
+  "adRowTitle": "광고 보고 {count}번 광고 없이",
+  "@adRowTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adUnavailable": "지금은 광고가 없어요",
+  "adPrivacy": "광고 개인정보 설정",
+  "adCreditsLeft": "남은 {count}번",
+  "@adCreditsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adSaveTitle": "저장하는 동안 광고를 볼게요",
+  "adSaveReward": "끝까지 보면 다음 저장 {count}번은 광고 없이",
+  "@adSaveReward": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adWatch": "광고 보기",
+  "adSkip": "건너뛰기",
+  "limitTitle": "오늘 {count}개를 다 썼어요",
+  "@limitTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "limitOffer": "{appName} PRO 보기",
+  "@limitOffer": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "limitResetTomorrow": "내일 0시에 다시 열려요",
+  "limitResetOn": "{date} 0시에 다시 열려요",
+  "@limitResetOn": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "MMMd"
+      }
+    }
+  },
+  "limitRemaining": "오늘 {count}개 남았어요",
+  "@limitRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "limitAnalyzeOnly": "{count}개만 분석",
+  "@limitAnalyzeOnly": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsTitle": "설정",
+  "feedbackSendMail": "메일 보내기",
+  "feedbackCopy": "내용 복사",
+  "feedbackCopied": "내용을 복사했어요.",
+  "feedbackCopiedNoMailApp": "메일 앱을 열 수 없어 내용을 복사했어요.",
+  "feedbackPrivacyNote": "영상 내용·사진·계정 정보는 보내지 않아요. 진단 정보에는 영상 파일 이름이 포함돼요.",
+  "feedbackMessageOnly": "작성한 글만 보내요.",
+  "feedbackDiagnosticsFailed": "진단 정보를 불러오지 못했어요. 진단을 끄면 글만 보낼 수 있어요.",
+  "feedbackDiagnosticsLoading": "진단 정보를 불러오고 있어요",
+  "feedbackPreviewTitle": "함께 보내는 내용",
+  "feedbackIncludeDiagnostics": "진단 정보 포함",
+  "feedbackHint": "의견이나 불편한 점을 적어 주세요",
+  "licensesTitle": "오픈소스 라이선스",
+  "defaultStyleTitle": "새 영상의 선",
+  "defaultStyleApplyToShots": "기존 샷에도 적용",
+  "permissionSection": "권한",
+  "permissionNotification": "분석 완료 알림",
+  "permissionGranted": "켜짐",
+  "permissionDenied": "꺼짐",
+  "permissionAskOnSave": "저장할 때 물어봐요",
+  "permissionAskOnAnalysis": "분석할 때 물어봐요",
+  "permissionTurnOn": "켜기",
+  "infoSection": "정보",
+  "infoPrivacyPolicy": "개인정보처리방침",
+  "infoAppVersion": "앱 버전",
+  "infoReplayIntro": "앱 소개 다시 보기",
+  "infoReplayGuide": "처음 안내 다시 보기",
+  "infoReplayGuideRequested": "다음 편집에서",
+  "infoReplayGuideFailed": "다시 눌러 주세요",
+  "storageTitle": "저장 공간",
+  "storageLibraryVideos": "보관함 영상",
+  "storageTemporaryFiles": "임시 파일",
+  "storageCleanup": "임시 파일 정리",
+  "storageMeasuring": "계산 중",
+  "storageUnavailable": "확인 못 함",
+  "storageBusy": "작업이 끝나면",
+  "storageCleanupQuestion": "임시 파일 {size}를 지울까요?",
+  "@storageCleanupQuestion": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "storageCleanupKept": "보관함과 갤러리 영상은 그대로예요",
+  "commonDelete": "지우기",
+  "libraryTitle": "보관함",
+  "libraryShotCount": "{count}개",
+  "@libraryShotCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "displaySection": "표시",
+  "displayMirror": "새 영상 좌우 반전",
+  "displayDistanceUnit": "거리 단위",
+  "exportLineExcluded": "넣지 않음",
+  "exportResolution": "해상도",
+  "exportTrajectory": "궤적",
+  "exportSpeed": "배속",
+  "exportResolutionOriginal": "원본",
+  "exportDrawAlong": "재생에 맞춰 그려짐",
+  "exportFullPath": "처음부터 전체 표시",
+  "exportSpeedNormal": "원래 속도",
+  "exportSpeedHalf": "0.5배",
+  "lineSectionTitle": "궤적 선",
+  "lineCustomStyle": "직접 설정",
+  "linePreviewLabel": "새 영상의 선 미리보기",
+  "analysisTitle": "분석 방식",
+  "analysisCustom": "직접 설정",
+  "analysisResultChanges": "결과 바뀜",
+  "analysisUnmeasured": "측정 전",
+  "analysisSearchMethod": "공 찾는 방법",
+  "analysisSearchMethodDescription": "더 정확해요 · 더 오래 걸려요",
+  "analysisSearchRange": "찾는 범위",
+  "analysisSearchRangeDescription": "더 많이 찾아요 · 더 오래 걸려요",
+  "analysisRestBallCheck": "디봇·연습 스윙 거르기",
+  "analysisRestBallCheckDescription": "길수록 오검출이 줄어요",
+  "analysisQuickest": "가장 빠르게",
+  "analysisQuickestDescription": "밝기와 움직임으로 공을 찾아요",
+  "analysisFastDescription": "타격음 주변에서 공을 찾아요",
+  "analysisBestDescription": "영상 전체에서 꼼꼼히 찾아요",
+  "analysisMethodRules": "규칙",
+  "analysisMethodModel": "학습 모델",
+  "analysisRangeAroundImpact": "타격음 주변",
+  "analysisRangeWholeVideo": "영상 전체",
+  "analysisRestShort": "보통 2초",
+  "analysisRestLong": "꼼꼼히 20초",
+  "analysisReferenceVideo": "{duration} 영상 기준",
+  "@analysisReferenceVideo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisEstimateAbout": "약 {duration}",
+  "@analysisEstimateAbout": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisEstimateUnderMinute": "1분 안쪽",
+  "durationHoursMinutes": "{hours}시간 {minutes}분",
+  "@durationHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutesSeconds": "{minutes}분 {seconds}초",
+  "@durationMinutesSeconds": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes}분",
+  "@durationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSeconds": "{seconds}초",
+  "@durationSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "tuningTitle": "휴대폰 최적화",
+  "tuningRunning": "최적화하고 있어요",
+  "tuningDone": "이 휴대폰에 맞춰 뒀어요",
+  "tuningNotYet": "아직 최적화 전이에요",
+  "tuningRunAgain": "다시 최적화",
+  "limitRemainingToday": "오늘 {count}개 남음",
+  "@limitRemainingToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

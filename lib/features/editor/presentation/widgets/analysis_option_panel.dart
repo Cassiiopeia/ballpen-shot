@@ -8,7 +8,6 @@ import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_m
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
-import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_custom_settings_section.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_method_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
@@ -26,6 +25,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 분석 탭: 분석 방식(머리 줄 + 세그먼트) > 지난 분석 결과 + 치는 순간 지정(글자) + 자동 분석 버튼 (분석 중에는 숨김)
 /// 직접 설정 3항목은 시트에서 고름 (패널은 스크롤 없이 한 화면)
@@ -174,7 +174,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const BsSheetTitle(AnalysisMethodLabels.customTitle),
+              BsSheetTitle(AppLocalizations.of(context).analysisCustom),
               AnalysisCustomSettingsSection(
                 settings: selection.customSettings,
                 onChanged: ref

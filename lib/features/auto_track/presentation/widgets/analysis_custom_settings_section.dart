@@ -7,6 +7,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_tile_badge.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 직접 설정 3항목: 공 찾는 방법, 찾는 범위, 디봇·연습 스윙 거르기 (각 이름 + 결과 바뀜 + 선택지 2개 + 한 줄 설명)
 /// 규칙이면 범위·거르기 대신 안내 한 줄, 프리셋에 없는 조합이면 정확도 안내 한 줄
@@ -22,35 +23,39 @@ class AnalysisCustomSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: BsSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           _CustomSettingItem<BallSearchMethod>(
-            title: AnalysisMethodLabels.searchMethodTitle,
-            description: AnalysisMethodLabels.searchMethodDescription,
+            title: texts.analysisSearchMethod,
+            description: texts.analysisSearchMethodDescription,
             choices: BallSearchMethod.values,
-            toLabel: AnalysisMethodLabels.toSearchMethodLabel,
+            toLabel: (BallSearchMethod method) =>
+                AnalysisMethodLabels.toSearchMethodLabel(texts, method),
             selectedValue: settings.searchMethod,
             onChanged: (BallSearchMethod method) =>
                 onChanged(settings.copyWith(searchMethod: method)),
           ),
           if (settings.isBallModelUsed) ...<Widget>[
             _CustomSettingItem<BallSearchRange>(
-              title: AnalysisMethodLabels.searchRangeTitle,
-              description: AnalysisMethodLabels.searchRangeDescription,
+              title: texts.analysisSearchRange,
+              description: texts.analysisSearchRangeDescription,
               choices: BallSearchRange.values,
-              toLabel: AnalysisMethodLabels.toSearchRangeLabel,
+              toLabel: (BallSearchRange range) =>
+                  AnalysisMethodLabels.toSearchRangeLabel(texts, range),
               selectedValue: settings.searchRange,
               onChanged: (BallSearchRange range) =>
                   onChanged(settings.copyWith(searchRange: range)),
             ),
             _CustomSettingItem<RestBallCheckLength>(
-              title: AnalysisMethodLabels.restBallCheckTitle,
-              description: AnalysisMethodLabels.restBallCheckDescription,
+              title: texts.analysisRestBallCheck,
+              description: texts.analysisRestBallCheckDescription,
               choices: RestBallCheckLength.values,
-              toLabel: AnalysisMethodLabels.toRestBallCheckLabel,
+              toLabel: (RestBallCheckLength length) =>
+                  AnalysisMethodLabels.toRestBallCheckLabel(texts, length),
               selectedValue: settings.restBallCheckLength,
               onChanged: (RestBallCheckLength length) =>
                   onChanged(settings.copyWith(restBallCheckLength: length)),
@@ -91,7 +96,9 @@ class _CustomSettingItem<T> extends StatelessWidget {
             children: <Widget>[
               Text(title, style: BsTypography.label),
               const SizedBox(width: BsSpacing.sm),
-              const BsTileBadge(label: AnalysisMethodLabels.resultChangeBadge),
+              BsTileBadge(
+                label: AppLocalizations.of(context).analysisResultChanges,
+              ),
             ],
           ),
           const SizedBox(height: BsSpacing.sm),
