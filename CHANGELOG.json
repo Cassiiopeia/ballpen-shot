@@ -1,14 +1,43 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T15:11:31Z",
-    "currentVersion": "0.74.0",
+    "lastUpdated": "2026-12-24T15:42:45Z",
+    "currentVersion": "0.75.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 111
+    "totalReleases": 112
   },
   "releases": [
+    {
+      "version": "0.75.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 816,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 설정 화면의 모든 줄에 아이콘을 넣었어요\n* **버그 수정**\n  * 착지점을 옮겨도 선이 위로 솟지 않고 공이 처음과 같은 속도로 떨어져요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "설정 화면의 모든 줄에 아이콘을 넣었어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "착지점을 옮겨도 선이 위로 솟지 않고 공이 처음과 같은 속도로 떨어져요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Every row in Settings now has an icon\n- Moving the landing spot no longer makes the line shoot up, and the ball falls at the same speed as before",
+        "ja-JP": "- 設定画面のすべての行にアイコンを付けました\n- 着地点を動かしても線が跳ね上がらず、ボールは最初と同じ速さで落ちます"
+      }
+    },
     {
       "version": "0.74.0",
       "project_type": "flutter",
