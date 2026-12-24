@@ -354,6 +354,10 @@ void main() {
               <BallFlight>[flight(2, 5), flight(3, 6)],
               autoRangeOf(flight(2, 5)),
             ),
+            '앞 타구의 구간이 저장 구간을 덮어도 같은 구간의 타구': (
+              <BallFlight>[flight(2, 6), flight(3, 5)],
+              staleRange,
+            ),
             '걸친 타구 없음 > 전체': (<BallFlight>[flight(12, 14)], null),
           };
       ownerRows.forEach((String name, (List<BallFlight>, ShotTrimRange?) row) {
