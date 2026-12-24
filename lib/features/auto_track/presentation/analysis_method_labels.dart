@@ -34,6 +34,23 @@ abstract final class AnalysisMethodLabels {
     BallSearchMethod.model => texts.analysisMethodModel,
   };
 
+  // 직접 설정 항목 아래 한 줄: 고른 선택지의 설명 (#634)
+  static String toSearchMethodDescription(
+    AppLocalizations texts,
+    BallSearchMethod method,
+  ) => switch (method) {
+    BallSearchMethod.rules => texts.analysisQuickestDescription,
+    BallSearchMethod.model => texts.analysisSearchMethodDescription,
+  };
+
+  static String toSearchRangeDescription(
+    AppLocalizations texts,
+    BallSearchRange range,
+  ) => switch (range) {
+    BallSearchRange.aroundImpactSound => texts.analysisFastDescription,
+    BallSearchRange.wholeVideo => texts.analysisSearchRangeDescription,
+  };
+
   static String toSearchRangeLabel(
     AppLocalizations texts,
     BallSearchRange range,

@@ -31,7 +31,10 @@ class AnalysisCustomSettingsSection extends StatelessWidget {
         children: <Widget>[
           _CustomSettingItem<BallSearchMethod>(
             title: texts.analysisSearchMethod,
-            description: texts.analysisSearchMethodDescription,
+            description: AnalysisMethodLabels.toSearchMethodDescription(
+              texts,
+              settings.searchMethod,
+            ),
             choices: BallSearchMethod.values,
             toLabel: (BallSearchMethod method) =>
                 AnalysisMethodLabels.toSearchMethodLabel(texts, method),
@@ -42,7 +45,10 @@ class AnalysisCustomSettingsSection extends StatelessWidget {
           if (settings.isBallModelUsed) ...<Widget>[
             _CustomSettingItem<BallSearchRange>(
               title: texts.analysisSearchRange,
-              description: texts.analysisSearchRangeDescription,
+              description: AnalysisMethodLabels.toSearchRangeDescription(
+                texts,
+                settings.searchRange,
+              ),
               choices: BallSearchRange.values,
               toLabel: (BallSearchRange range) =>
                   AnalysisMethodLabels.toSearchRangeLabel(texts, range),

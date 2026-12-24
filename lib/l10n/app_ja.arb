@@ -339,5 +339,10 @@
   "libraryInfoMethod": "解析方法",
   "libraryInfoOutcome": "結果",
   "libraryInfoElapsed": "所要時間",
-  "libraryInfoUnknown": "不明"
+  "libraryInfoUnknown": "不明",
+  "longVideoTitle": "動画が長めです",
+  "longVideoUnmeasured": "解析に時間がかかる場合があります",
+  "longVideoMinutes": "この端末では約{minutes}分かかります",
+  "longVideoHours": "この端末では約{hours}時間{minutes}分かかります",
+  "longVideoAnalyze": "解析する"
 }

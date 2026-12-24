@@ -339,5 +339,10 @@
   "libraryInfoMethod": "Method",
   "libraryInfoOutcome": "Result",
   "libraryInfoElapsed": "Time taken",
-  "libraryInfoUnknown": "Unknown"
+  "libraryInfoUnknown": "Unknown",
+  "longVideoTitle": "This video is long",
+  "longVideoUnmeasured": "Analysis may take a long time",
+  "longVideoMinutes": "Takes about {minutes} min on this phone",
+  "longVideoHours": "Takes about {hours} hr {minutes} min on this phone",
+  "longVideoAnalyze": "Analyze"
 }

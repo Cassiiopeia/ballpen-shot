@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/home/presentation/long_video_gate.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_job_leading.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
@@ -108,30 +109,26 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// 공유받은 영상: 고른 영상과 같은 흐름, 분석은 대기 줄 끝 (분석 중인 묶음의 순서 유지, #332)
-  Future<void> _onSharedVideosReceived(List<String> videoPaths) async {
-    // 여러 개는 _openEditor 가 확인
-    if (videoPaths.length == 1 &&
-        (await confirmNewVideos(context, ref, videoPaths)).isEmpty) {
-      return;
-    }
-    if (!mounted) return;
-    await _openImportedVideo(
-      openVideo: () => widget.videoPicker.openReceivedVideos(videoPaths),
-      shouldRunNext: false,
-    );
-  }
+  Future<void> _onSharedVideosReceived(List<String> videoPaths) =>
+      _openImportedVideo(
+        openVideo: () => widget.videoPicker.openReceivedVideos(videoPaths),
+        shouldRunNext: false,
+      );
 
-  /// 새 영상 가져오기: 선택·초기화 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
+  /// 새 영상 가져오기: 선택·초기화 > 남은 분석 수 확인 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
   Future<void> _openImportedVideo({
     required Future<SwingVideoPickResult> Function() openVideo,
     required bool shouldRunNext,
   }) {
     return _openEditor(
-      openVideo: openVideo,
+      openVideo: guardLongVideo(context, ref, openVideo),
       createSession: (SwingVideoPickResult pickResult) async {
         final String? sourceVideoPath = pickResult.sourceVideoPath;
         final double? videoAspectRatio =
             pickResult.controller?.value.aspectRatio;
+        if (!mounted || !await confirmNewVideo(context, ref, sourceVideoPath)) {
+          return null;
+        }
         final Shot? shot = sourceVideoPath == null || videoAspectRatio == null
             ? null
             : await _analysisCoordinator.importVideo(
@@ -328,7 +325,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 줄), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
   Future<void> _openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
-    required Future<EditorSession> Function(SwingVideoPickResult pickResult)
+    // null 이면 열지 않음 (남은 분석 수 부족)
+    required Future<EditorSession?> Function(SwingVideoPickResult pickResult)
     createSession,
   }) async {
     if (_isOpeningVideo) return;
@@ -371,7 +369,11 @@ class _HomePageState extends ConsumerState<HomePage> {
           ? 0
           : pickResult.skippedCount;
     });
-    if (controller == null || session == null) return;
+    if (controller == null) return;
+    if (session == null) {
+      await controller.dispose();
+      return pickResult.releaseTemporaryVideos(); // 열지 않는 영상의 받은 사본·SDR 사본
+    }
     ref.read(editorSessionProvider.notifier).open(session);
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)
     await Navigator.of(context).push(
