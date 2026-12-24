@@ -22,6 +22,8 @@ class SettingsProSection extends ConsumerWidget {
 
   static const String title = '${AppBrand.displayName} ${BsProMark.label}';
   static const String ownedValue = '이용 중';
+  // 이 배율을 넘으면 글자가 선 그림까지 뻗음
+  static const double _shadeTextScale = 1.15;
 
   static String formatOfferValue(int lineStyleCount) =>
       '분석 제한 없이, 선 $lineStyleCount종';
@@ -42,6 +44,18 @@ class SettingsProSection extends ConsumerWidget {
         child: Stack(
           children: <Widget>[
             const Positioned.fill(child: ProFlowingLines()),
+            // 큰 글자에서 선이 글자를 지나가지 않게 왼쪽을 바탕색으로 덮음
+            if (MediaQuery.textScalerOf(context).scale(1) > _shadeTextScale)
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      stops: <double>[0.65, 0.9],
+                      colors: <Color>[BsColors.proCard, BsColors.proCardClear],
+                    ),
+                  ),
+                ),
+              ),
             // 누름 영역 안에서도 화면 폭을 다 씀
             ConstrainedBox(
               constraints: const BoxConstraints(

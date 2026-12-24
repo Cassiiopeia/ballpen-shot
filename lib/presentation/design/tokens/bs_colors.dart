@@ -83,6 +83,7 @@ abstract final class BsColors {
 
   // 설정 PRO 카드 바탕
   static const Color proCard = Color(0xff0c1224);
+  static const Color proCardClear = Color(0x000c1224);
   // PRO 표식 획: 선 팔레트의 민트 > 하늘 > 보라 > 분홍 > 노랑
   static const List<Color> proMarkStroke = <Color>[
     Color(0xff2ef2c0),

@@ -16,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_scrolled_top_scrim.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -105,27 +106,32 @@ class ProOfferSheet extends ConsumerWidget {
         Flexible(
           child: Stack(
             children: <Widget>[
-              SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    SizedBox(height: sceneHeight, child: const ProShotStack()),
-                    Padding(
-                      padding: const EdgeInsets.all(BsSpacing.screenEdge),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          const _BrandTitle(),
-                          const SizedBox(height: BsSpacing.xs),
-                          Text(subtitle, style: _subtitleStyle),
-                          const SizedBox(height: BsSpacing.lg),
-                          const ProFeatureCards(),
-                          const SizedBox(height: BsSpacing.md),
-                          const ProComparisonTable(),
-                        ],
+              BsScrolledTopScrim(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      SizedBox(
+                        height: sceneHeight,
+                        child: const ProShotStack(),
                       ),
-                    ),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.all(BsSpacing.screenEdge),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            const _BrandTitle(),
+                            const SizedBox(height: BsSpacing.xs),
+                            Text(subtitle, style: _subtitleStyle),
+                            const SizedBox(height: BsSpacing.lg),
+                            const ProFeatureCards(),
+                            const SizedBox(height: BsSpacing.md),
+                            const ProComparisonTable(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Positioned(
@@ -187,6 +193,8 @@ class ProOfferSheet extends ConsumerWidget {
             },
             isExpanded: true,
             isPrimary: true,
+            // 큰 글자에서 가격이 잘리지 않게 줄여서 맞춤
+            shouldShrinkLabel: true,
             // 대기 중에는 다시 결제할 수 없음 (중복 결제 방지)
             onPressed:
                 purchase.isPending || purchase.isBusy || purchase.isPriceLoading
