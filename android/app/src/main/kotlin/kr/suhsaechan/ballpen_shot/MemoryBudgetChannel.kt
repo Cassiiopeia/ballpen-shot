@@ -4,8 +4,10 @@ import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -65,7 +67,14 @@ class MemoryBudgetChannel(private val context: Context) {
         budget["isLowMemory"] = memoryInfo.lowMemory
         budget["memoryClassMb"] = activityManager.memoryClass
         budget["largeMemoryClassMb"] = activityManager.largeMemoryClass
+        readThermalState()?.let { budget["thermalState"] = it }
         return budget
+    }
+
+    // 발열 단계 0 보통 ~ 6 종료 직전 (Android 10 이상)
+    private fun readThermalState(): Int? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.currentThermalStatus
     }
 
     private companion object {

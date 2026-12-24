@@ -7,25 +7,30 @@ import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_log_store.dart';
 
 /// 직전 실행 크래시 감지 (정식·테스트 빌드 공통): 종료 사유(iOS 는 진단 추정) + 직전 실행 로그 > 크래시 기록 또는 null
-/// 크래시·ANR(crash), 메모리 부족 종료(lowMemory, iOS lowMemoryLikely)만 기록, 앱 업데이트·사용자 종료·그 외는 null
+/// 크래시·ANR(crash), 메모리 부족 종료(lowMemory), 앞 화면 분석 중 끊김(iOS 추정)만 기록, 앱 업데이트·사용자 종료·그 외는 null
 class PreviousRunCrashDetector {
   PreviousRunCrashDetector({
     required Future<PreviousProcessExit> Function() readPreviousExit,
     required PreviousRunLogStore logStore,
     IosExitDiagnosticsReader? iosDiagnosticsReader,
     void Function()? onPreviousLogRotated,
+    Future<void> Function(Map<String, Object?> previousProcess)?
+    onPreviousProcess,
     Duration iosDiagnosticsRereadInterval = const Duration(seconds: 2),
   }) : _readPreviousExit = readPreviousExit,
        _logStore = logStore,
        _iosDiagnosticsReader = iosDiagnosticsReader,
        _onPreviousLogRotated = onPreviousLogRotated,
+       _onPreviousProcess = onPreviousProcess,
        _iosDiagnosticsRereadInterval = iosDiagnosticsRereadInterval;
 
   static const String _logTag = 'previous run crash';
   // 종료 사유 이름: Android ApplicationExitInfo 분류 + iOS 추정 (previous_process_exit.dart, ios_previous_exit_estimator.dart)
   static const String _crashReasonName = 'crash';
-  static const Set<String> _memoryKillReasonNames = <String>{
-    'lowMemory',
+  static const Set<String> _memoryKillReasonNames = <String>{'lowMemory'};
+  // iOS 추정: 앞 화면에서 분석 중 끊김 (lowMemoryLikely 는 옛 저장 값)
+  static const Set<String> _analysisInterruptedReasonNames = <String>{
+    'interruptedWhileAnalyzing',
     'lowMemoryLikely',
   };
   // iOS 크래시 진단 요약 키: 한 줄 값으로 적는 것 (ios ProcessExitChannel.swift summarizeCrash 와 같아야 함)
@@ -45,6 +50,9 @@ class PreviousRunCrashDetector {
   final IosExitDiagnosticsReader? _iosDiagnosticsReader;
   // 직전 로그를 넘겨받은 직후 호출 (지금 실행 로그 저장 시작용)
   final void Function()? _onPreviousLogRotated;
+  // 판정에 쓴 직전 종료 모양 (크래시가 아니어도 알림)
+  final Future<void> Function(Map<String, Object?> previousProcess)?
+  _onPreviousProcess;
   final Duration _iosDiagnosticsRereadInterval;
 
   /// 종료 사유 읽기 > 직전 로그 넘겨받기 > 진단 기다리기(iOS) > 크래시 판정 (실행당 한 번, 로그 파일 넘기기가 들어 있어 두 번 부르면 직전 로그를 잃음)
@@ -56,6 +64,7 @@ class PreviousRunCrashDetector {
     final Map<String, Object?> previousProcess = await _buildPreviousProcess(
       exit,
     );
+    await _onPreviousProcess?.call(previousProcess);
     final PreviousRunCrash? crash = classify(previousProcess, logLines);
     AppLogger.info(
       _logTag,
@@ -65,7 +74,7 @@ class PreviousRunCrashDetector {
     return crash;
   }
 
-  /// previousProcess 모양(종료 사유 키 모음) > 크래시 기록 (크래시·메모리 종료가 아니면 null)
+  /// previousProcess 모양(종료 사유 키 모음) > 크래시 기록 (크래시·메모리 종료·분석 중 끊김이 아니면 null)
   static PreviousRunCrash? classify(
     Map<String, Object?> previousProcess,
     List<String> logLines,
@@ -75,6 +84,8 @@ class PreviousRunCrashDetector {
       _crashReasonName => PreviousRunCrashKind.crash,
       final String name when _memoryKillReasonNames.contains(name) =>
         PreviousRunCrashKind.memoryKill,
+      final String name when _analysisInterruptedReasonNames.contains(name) =>
+        PreviousRunCrashKind.analysisInterrupted,
       _ => null,
     };
     if (kind == null) return null;

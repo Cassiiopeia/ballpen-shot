@@ -39,11 +39,27 @@ final class MemoryBudgetChannel {
   }
 
   // availableMb: 앱 한도까지 남은 양 (os_proc_available_memory, 시뮬레이터 등 한도 모르면 0), physicalMb: 물리 RAM
+  // footprintMb: 앱이 쓰는 메모리 (메모리 한도 판정 기준, 읽지 못하면 뺌), thermalState: 0 보통 ~ 3 위험
   private static func readMemoryBudget() -> [String: Any] {
-    return [
+    var budget: [String: Any] = [
       "platform": "ios",
       "availableMb": Int(UInt64(os_proc_available_memory()) / bytesPerMegabyte),
       "physicalMb": Int(ProcessInfo.processInfo.physicalMemory / bytesPerMegabyte),
+      "thermalState": ProcessInfo.processInfo.thermalState.rawValue,
     ]
+    budget["footprintMb"] = readFootprintMegabytes()
+    return budget
+  }
+
+  private static func readFootprintMegabytes() -> Int? {
+    var info = task_vm_info_data_t()
+    var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+    let result = withUnsafeMutablePointer(to: &info) { pointer in
+      pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+      }
+    }
+    guard result == KERN_SUCCESS else { return nil }
+    return Int(info.phys_footprint / bytesPerMegabyte)
   }
 }

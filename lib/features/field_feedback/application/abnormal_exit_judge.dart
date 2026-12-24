@@ -1,11 +1,13 @@
 /// 직전 프로세스 비정상 종료 판정 (테스트 빌드 자동 전송): debug.json previousProcess 모양 > 사유 이름 또는 null(정상)
-/// 비정상 3가지: 종료 사유(crash·lowMemory·lowMemoryLikely), iOS 분석 중 표식 남음, 최근 분석 요약에 끝(outcome)이 없음
+/// 비정상 3가지: 종료 사유(crash·lowMemory·interruptedWhileAnalyzing), iOS 분석 중 표식 남음, 최근 분석 요약에 끝(outcome)이 없음
 /// 앱 업데이트·설치, 사용자 종료는 분석 중이었어도 정상으로 봄
 abstract final class AbnormalExitJudge {
   // 종료 사유 이름: Android ApplicationExitInfo 분류 + iOS 추정 (previous_process_exit.dart, ios_previous_exit_estimator.dart)
   static const Set<String> abnormalExitReasons = <String>{
     'crash',
     'lowMemory',
+    'interruptedWhileAnalyzing',
+    // 옛 저장 값
     'lowMemoryLikely',
   };
   static const Set<String> intendedExitReasons = <String>{
