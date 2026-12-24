@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -44,6 +45,8 @@ class BallFlight {
   static const String _virtualSpansKey = 'virtualSpans';
   static const String _visibleUntilKey = 'visibleUntilMicroseconds';
   static const String _extrapolatedTailKey = 'extrapolatedTail';
+  // 선 끝이 착지에 닿았다고 보는 거리 (화면 비율)
+  static const double _landingReachTolerance = 0.005;
   static const String _targetPositionKey = 'targetPosition';
   static const String _targetDistanceKey = 'targetDistance';
   static const String _carryDistanceKey = 'carryDistance';
@@ -142,14 +145,30 @@ class BallFlight {
         ],
       );
     }
-    return TrajectoryCurve.fromPoints(
+    final TrajectoryCurve fitted = TrajectoryCurve.fromPoints(
       points,
       isOutlierRejectionEnabled: impactTime != null,
       isPathFollowing: isPathFollowing,
       // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
       isSmoothFollowing: isObservedTrack || isHandShaped || _hasHandShapedTail,
     );
+    // 2차 곡선은 좌우 반전 불가 > 착지에 못 닿으면 착지까지 닿는 곡선 (#625)
+    return _isUserLandingMissed(fitted)
+        ? TrajectoryCurve.reachingEnd(points)
+        : fitted;
   }
+
+  // 다른 곡선을 쓰는 경우: 곡선이 착지에 못 닿고 + (좌우가 뒤집힌 착지 | 점 3개 타구에서 직접 끈 착지)
+  // 그 외(손으로 찍은 평범한 타구)는 2차 곡선 그대로
+  bool _isUserLandingMissed(TrajectoryCurve curve) =>
+      (impactTime == null || isLandingMoved) &&
+      points.length >= 3 &&
+      (curve.samples.last - points.last.position).distance >
+          _landingReachTolerance &&
+      ((isLandingMoved && points.length == 3) ||
+          TrajectoryApexTurn.isLandingPastApex(<Offset>[
+            for (final TrajectoryPoint point in points) point.position,
+          ]));
 
   bool get _hasHandShapedTail =>
       isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
