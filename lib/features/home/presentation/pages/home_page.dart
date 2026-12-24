@@ -372,7 +372,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (controller == null) return;
     if (session == null) {
       await controller.dispose();
-      return;
+      return pickResult.releaseTemporaryVideos(); // 열지 않는 영상의 받은 사본·SDR 사본
     }
     ref.read(editorSessionProvider.notifier).open(session);
     // 컨트롤러 소유권 이전 (EditorPage가 dispose)

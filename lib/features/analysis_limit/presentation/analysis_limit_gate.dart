@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,11 +46,24 @@ Future<List<String>> confirmNewVideos(
       accepted = videoPaths.sublist(0, remaining);
     }
   }
+  // 창이 떠 있는 동안 다른 영상이 자리를 썼을 수 있음: 지금 남은 수만큼만 (PRO 구매로 풀렸으면 null) (#827)
+  final int? latestRemaining = context.mounted
+      ? ref.read(remainingAnalysisCountProvider)
+      : null;
+  if (latestRemaining != null && latestRemaining < accepted.length) {
+    accepted = accepted.sublist(0, latestRemaining);
+  }
+  // 반환과 자리 예약(importVideos) 사이에 await 가 없게 삭제는 뒤에서
+  unawaited(_deleteTemporaryVideos(videoPaths.sublist(accepted.length)));
+  return accepted;
+}
+
+/// 분석하지 않는 영상의 임시 사본 삭제
+Future<void> _deleteTemporaryVideos(List<String> videoPaths) async {
   const TemporaryVideoCopies temporaryCopies = TemporaryVideoCopies();
-  for (final String path in videoPaths.skip(accepted.length)) {
+  for (final String path in videoPaths) {
     await temporaryCopies.delete(path);
   }
-  return accepted;
 }
 
 /// 새 영상 1개: 남은 수 확인 > 진행해도 되면 true (경로가 없으면 확인 없이 진행)
