@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
+import 'package:ballpen_shot/features/trajectory/domain/polyline_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
@@ -49,6 +51,11 @@ class BallFlight {
   static const String _extrapolatedTailKey = 'extrapolatedTail';
   // 선 끝이 착지에 닿았다고 보는 거리 (화면 비율)
   static const double _landingReachTolerance = 0.005;
+  // 꼭대기를 놓쳤다고 보는 거리, 여기서 _fullReachingMiss 더 벗어나면 닿는 곡선만 씀 (화면 비율)
+  static const double _apexMissTolerance = 0.02;
+  static const double _fullReachingMiss = 0.03;
+  // 좌우가 이만큼 더 뒤집히면 닿는 곡선만 씀 (화면 비율)
+  static const double _fullReversedShift = 0.08;
   static const String _targetPositionKey = 'targetPosition';
   static const String _targetDistanceKey = 'targetDistance';
   static const String _carryDistanceKey = 'carryDistance';
@@ -184,25 +191,50 @@ class BallFlight {
       // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
       isSmoothFollowing: isObservedTrack || isHandShaped || _hasHandShapedTail,
     );
-    // 2차 곡선은 좌우 반전 불가 > 착지에 못 닿으면 착지까지 닿는 곡선 (#625)
-    if (_isUserLandingMissed(fitted)) {
-      return TrajectoryCurve.reachingEnd(points);
-    }
-    // 그 밖의 옮긴 착지: 2차 곡선을 착지까지 당김
-    return isLandingMoved ? fitted.pulledTo(points.last.position) : fitted;
+    // 옮긴 착지: 2차 곡선을 착지까지 당김, 그래도 모양이 틀어지면 착지까지 닿는 곡선 쪽으로 섞음
+    final TrajectoryCurve base = isLandingMoved
+        ? fitted.pulledTo(points.last.position)
+        : fitted;
+    final double weight = _toReachingWeight(fitted);
+    return weight > 0
+        ? base.blendedWith(TrajectoryCurve.reachingEnd(points), weight)
+        : base;
   }
 
-  // 다른 곡선을 쓰는 경우: 곡선이 착지에 못 닿고 + (좌우가 뒤집힌 착지 | 점 3개 타구에서 직접 끈 착지)
-  // 그 외(손으로 찍은 평범한 타구)는 2차 곡선 그대로
-  bool _isUserLandingMissed(TrajectoryCurve curve) =>
-      (impactTime == null || isLandingMoved) &&
-      points.length >= 3 &&
-      (curve.samples.last - points.last.position).distance >
-          _landingReachTolerance &&
-      ((isLandingMoved && points.length == 3) ||
-          TrajectoryApexTurn.isLandingPastApex(<Offset>[
-            for (final TrajectoryPoint point in points) point.position,
-          ]));
+  // 착지까지 닿는 곡선 쪽 비율 (0: 2차 곡선, 1: 닿는 곡선). 2차 곡선은 좌우 반전 불가
+  // 대상: 좌우가 뒤집힌 착지 | 점 3개 타구에서 직접 끈 착지. 착지나 꼭대기를 크게 놓칠수록 1
+  double _toReachingWeight(TrajectoryCurve curve) {
+    if ((impactTime != null && !isLandingMoved) || points.length < 3) return 0;
+    final List<Offset> positions = <Offset>[
+      for (final TrajectoryPoint point in points) point.position,
+    ];
+    final double reversedShift = TrajectoryApexTurn.toReversedShift(positions);
+    final bool isPastApex = reversedShift > 0;
+    final bool isThreePointDrag = isLandingMoved && points.length == 3;
+    if (!isPastApex && !isThreePointDrag) return 0;
+    final double landingMiss =
+        (curve.samples.last - positions.last).distance - _landingReachTolerance;
+    final double apexMiss = isPastApex
+        ? toPolylineDistance(
+                curve.samples,
+
+                positions.reduce(
+                  (Offset highest, Offset position) =>
+                      position.dy < highest.dy ? position : highest,
+                ),
+              ) -
+              _apexMissTolerance
+        : 0;
+    final double missWeight =
+        (math.max(landingMiss, apexMiss) / _fullReachingMiss).clamp(0.0, 1.0);
+    // 여러 점 타구는 좌우가 뒤집히기 시작하는 경계에서 0부터 올려 곡선이 한 번에 바뀌지 않게 함
+    return isThreePointDrag
+        ? missWeight
+        : math.min(
+            missWeight,
+            (reversedShift / _fullReversedShift).clamp(0.0, 1.0),
+          );
+  }
 
   bool get _hasHandShapedTail =>
       isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
