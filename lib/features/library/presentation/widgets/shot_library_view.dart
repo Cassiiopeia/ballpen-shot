@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +13,9 @@ import 'package:ballpen_shot/features/library/application/shot_library_service.d
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
+import 'package:ballpen_shot/features/library/domain/shot_line_change.dart';
+import 'package:ballpen_shot/features/library/application/shot_line_request_provider.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_line_sheet.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_grid.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_header.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_selection_action_bar.dart';
@@ -22,7 +27,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 분석 줄·주 버튼
-/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·영상 저장·삭제 (분석 줄 숨김)
+/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·선 바꾸기·영상 저장·삭제 (분석 줄 숨김)
 class ShotLibraryView extends ConsumerStatefulWidget {
   const ShotLibraryView({
     super.key,
@@ -68,6 +73,8 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   ShotFilter _filter = ShotFilter.all;
   bool _isSelecting = false;
   Set<String> _selectedShotIds = <String>{};
+  // 설정에서 온 선: 선 바꾸기 시트에 미리 골라 둠 (선택 모드가 끝나면 버림)
+  ShotLineChange _requestedLineChange = const ShotLineChange();
   // 삭제 직전 사라지는 애니메이션 중인 샷
   Set<String> _removingShotIds = <String>{};
   ShotDragSelection? _dragSelection;
@@ -100,7 +107,48 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     setState(() {
       _isSelecting = isSelecting;
       _selectedShotIds = <String>{};
+      _requestedLineChange = const ShotLineChange();
     });
+  }
+
+  /// 지금 거른 샷 전체 고르기 <-> 모두 풀기
+  void _onSelectAllPressed() {
+    BsHaptics.selection();
+    setState(() {
+      _selectedShotIds = _selectedShots.length == _visibleShots.length
+          ? <String>{}
+          : _visibleShotIds.toSet();
+    });
+  }
+
+  /// 설정 "기존 샷에도 적용": 전체 거르기 > 선택 모드에서 모든 샷 고름
+  void _onLineRequested(ShotLineChange change) {
+    final ShotLibraryState? library = ref.read(shotLibraryProvider).value;
+    if (library == null) return;
+    setState(() {
+      _filter = ShotFilter.all;
+      _isSelecting = true;
+      _selectedShotIds = <String>{
+        for (final Shot shot in library.shots) shot.id,
+      };
+      _requestedLineChange = change;
+    });
+    ref.read(shotLineRequestProvider.notifier).clear();
+  }
+
+  /// 선 바꾸기: 예약된 삭제 실행 > 시트 > 적용했으면 선택 모드 종료
+  Future<void> _onChangeLinePressed() async {
+    final List<Shot> shots = _selectedShots;
+    if (shots.isEmpty) return;
+    unawaited(ref.read(shotDeletionProvider.notifier).commitPendingDeletion());
+    final ShotLibraryState? library = ref.read(shotLibraryProvider).value;
+    final bool? isApplied = await ShotLineSheet.show(
+      context,
+      shots: shots,
+      resolveFilePath: (String? path) => library?.resolveFilePath(path),
+      initialChange: _requestedLineChange,
+    );
+    if (isApplied == true && mounted) _setSelecting(false);
   }
 
   /// 칸 탭: 선택 모드면 고르기·풀기, 아니면 열기
@@ -203,6 +251,12 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<ShotLineChange?>(shotLineRequestProvider, (
+      _,
+      ShotLineChange? change,
+    ) {
+      if (change != null) _onLineRequested(change);
+    });
     final ShotLibraryState library =
         ref.watch(shotLibraryProvider).value ?? const ShotLibraryState();
     final Set<String> hiddenShotIds = ref.watch(
@@ -239,6 +293,10 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                   trailing: widget.headerTrailing,
                   onSelectPressed: () => _setSelecting(true),
                   onFinishSelectionPressed: () => _setSelecting(false),
+                  onSelectAllPressed: _onSelectAllPressed,
+                  isAllSelected:
+                      _visibleShots.isNotEmpty &&
+                      _selectedShots.length == _visibleShots.length,
                 ),
                 Expanded(
                   child: AnimatedSwitcher(
@@ -300,6 +358,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   Widget _buildSelectionActions() {
     return ShotSelectionActionBar(
       selectedShots: _selectedShots,
+      onChangeLinePressed: _onChangeLinePressed,
       onReanalyzeConfirmed: widget.onReanalyzeShotsPressed == null
           ? null
           : _onReanalyzeConfirmed,

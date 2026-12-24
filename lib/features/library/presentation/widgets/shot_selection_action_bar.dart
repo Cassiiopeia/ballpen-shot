@@ -17,7 +17,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 4칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 영상 저장 · 정보 + 떨어진 삭제 1칸
+/// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 5칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 선 바꾸기 · 영상 저장 · 정보 + 떨어진 삭제 1칸
 /// 0개면 모두 비활성, 영상 저장·정보는 1개일 때만, 다시 분석은 대기·분석 중이 아닌 샷이 있을 때만, 삭제는 위험 색
 /// 다시 분석은 직접 고친 선이 섞였으면 한 번 확인, 즐겨찾기는 모두 즐겨찾기면 해제·아니면 모두 추가
 class ShotSelectionActionBar extends ConsumerWidget {
@@ -25,12 +25,14 @@ class ShotSelectionActionBar extends ConsumerWidget {
     super.key,
     required this.selectedShots,
     required this.onReanalyzeConfirmed,
+    required this.onChangeLinePressed,
     required this.onSaveVideoPressed,
     required this.onDeletePressed,
     this.isJoinOffered = false,
   });
 
   static const String deleteLabel = '삭제';
+  static const String changeLineLabel = '선 바꾸기';
   // 타구 2개 이상 선택했을 때의 영상 저장 버튼
   static const String joinLabel = '이어 저장';
   static const String removeFavoriteSemanticLabel = '즐겨찾기 해제';
@@ -39,12 +41,14 @@ class ShotSelectionActionBar extends ConsumerWidget {
   // 패널 높이: 아래 떠 있는 주 요소 공통 (영상 고르기와 같음)
   static const double barHeight = BsSizes.floatingBarHeight;
   // 왼쪽 패널의 주 동작 칸 수 (삭제 칸과 같은 폭이 되게 flex로 씀)
-  static const int _mainActionCount = 4;
+  static const int _mainActionCount = 5;
 
   // 고른 샷 (격자 순서)
   final List<Shot> selectedShots;
   // 확인을 거친 다시 분석 (null이면 비활성)
   final ValueChanged<List<Shot>>? onReanalyzeConfirmed;
+  // 고른 샷의 선 바꾸기
+  final VoidCallback onChangeLinePressed;
   // 고른 샷 한 개 영상 저장 (null이면 비활성)
   final VoidCallback? onSaveVideoPressed;
   final VoidCallback onDeletePressed;
@@ -66,7 +70,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
         );
     final bool isFavoriteSelection =
         hasSelection && selectedShots.every((Shot shot) => shot.isFavorite);
-    // 주 동작 4칸 패널 + 간격 + 삭제 1칸 패널 (삭제를 떨어뜨리고 위험 색으로 구분)
+    // 주 동작 5칸 패널 + 간격 + 삭제 1칸 패널 (삭제를 떨어뜨리고 위험 색으로 구분)
     return SizedBox(
       height: barHeight,
       child: Row(
@@ -98,6 +102,11 @@ class ShotSelectionActionBar extends ConsumerWidget {
                         isFavorite: !isFavoriteSelection,
                       )
                     : null,
+              ),
+              _buildAction(
+                label: changeLineLabel,
+                icon: Icons.gesture_rounded,
+                onPressed: hasSelection ? onChangeLinePressed : null,
               ),
               ..._buildSingleShotActions(context),
             ]),

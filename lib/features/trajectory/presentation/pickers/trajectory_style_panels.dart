@@ -3,17 +3,16 @@ import 'package:flutter/widgets.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_line_panel.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_option_panel.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_color_picker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 선 고르기 판의 문구: 화면 언어마다 하나
 class TrajectoryStylePanelTexts {
@@ -31,10 +30,10 @@ class TrajectoryStylePanelTexts {
   });
 
   static const TrajectoryStylePanelTexts korean = TrajectoryStylePanelTexts(
-    presetTitle: '선 모양',
-    colorTitle: '색',
-    thicknessTitle: '두께',
-    tailTitle: '꼬리',
+    presetTitle: TrajectoryOptionPanel.presetTitle,
+    colorTitle: TrajectoryOptionPanel.colorTitle,
+    thicknessTitle: TrajectoryOptionPanel.thicknessTitle,
+    tailTitle: TrajectoryOptionPanel.tailTitle,
     fadeTitle: '자동 페이드',
     fadeDescription: '착지 후 선이 서서히 사라져요',
   );
@@ -111,7 +110,7 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
         .where((TrajectoryPreset preset) => preset.isSameLook(widget.shown))
         .firstOrNull
         ?.id;
-    return _TitledPanel(
+    return TrajectoryOptionPanel(
       title: widget.texts.presetTitle,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -129,7 +128,7 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
   }
 
   Widget _buildColorPanel() {
-    return _TitledPanel(
+    return TrajectoryOptionPanel(
       title: widget.texts.colorTitle,
       child: TrajectoryColorPicker(
         selectedColor: widget.shown.color,
@@ -156,43 +155,22 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
 
   Widget _buildLinePanel() {
     final TrajectoryStyle shown = widget.shown;
-    return _TitledPanel(
-      title: widget.texts.thicknessTitle,
+    return TrajectoryLinePanel(
+      thicknessTitle: widget.texts.thicknessTitle,
+      tailTitle: widget.texts.tailTitle,
+      thicknessLabels: widget.texts.thicknessLabels,
+      tailLabels: widget.texts.tailLabels,
+      selectedThickness: shown.thickness,
+      selectedTail: shown.tail,
       isLocked: _isLocked,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          TrajectorySegmentPicker<double>(
-            options: _renamed(
-              TrajectorySegmentPicker.thicknessOptions(),
-              widget.texts.thicknessLabels,
-            ),
-            selectedValue: TrajectoryStyleOptions.toNearestThicknessStep(
-              shown.thickness,
-            ),
-            isLocked: _isLocked,
-            onPicked: (double thickness) =>
-                widget.onSave(shown.copyWith(thickness: thickness)),
-            onLockedPicked: (double thickness) =>
-                widget.onLocked(shown.copyWith(thickness: thickness)),
-          ),
-          const SizedBox(height: BsSpacing.xl),
-          _TitledPanel.buildTitle(widget.texts.tailTitle, isLocked: _isLocked),
-          const SizedBox(height: BsSpacing.md),
-          TrajectorySegmentPicker<TrajectoryTail>(
-            options: _renamed(
-              TrajectorySegmentPicker.tailOptions(),
-              widget.texts.tailLabels,
-            ),
-            selectedValue: shown.tail,
-            isLocked: _isLocked,
-            onPicked: (TrajectoryTail tail) =>
-                widget.onSave(shown.copyWith(tail: tail)),
-            onLockedPicked: (TrajectoryTail tail) =>
-                widget.onLocked(shown.copyWith(tail: tail)),
-          ),
-        ],
-      ),
+      onThicknessPicked: (double thickness) =>
+          widget.onSave(shown.copyWith(thickness: thickness)),
+      onLockedThicknessPicked: (double thickness) =>
+          widget.onLocked(shown.copyWith(thickness: thickness)),
+      onTailPicked: (TrajectoryTail tail) =>
+          widget.onSave(shown.copyWith(tail: tail)),
+      onLockedTailPicked: (TrajectoryTail tail) =>
+          widget.onLocked(shown.copyWith(tail: tail)),
     );
   }
 
@@ -212,62 +190,6 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
           );
           _isLocked ? widget.onLocked(changed) : widget.onSave(changed);
         },
-      ),
-    );
-  }
-
-  /// 선택지 이름만 바꿈 (names null: 그대로)
-  static List<BsSegmentOption<T>> _renamed<T>(
-    List<BsSegmentOption<T>> options,
-    List<String>? names,
-  ) => <BsSegmentOption<T>>[
-    for (final (int index, BsSegmentOption<T> option) in options.indexed)
-      BsSegmentOption<T>(
-        label: names?[index] ?? option.label,
-        value: option.value,
-        icon: option.icon,
-      ),
-  ];
-}
-
-/// 제목 + 내용 판
-class _TitledPanel extends StatelessWidget {
-  const _TitledPanel({
-    required this.title,
-    required this.child,
-    this.isLocked = false,
-  });
-
-  final String title;
-  final Widget child;
-  final bool isLocked;
-
-  /// 구역 제목 (잠긴 구역은 옆에 자물쇠)
-  static Widget buildTitle(String title, {required bool isLocked}) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: <Widget>[
-      Text(title, style: BsTypography.sectionTitle),
-      if (isLocked) ...<Widget>[
-        const SizedBox(width: BsSpacing.xs),
-        const BsLockMark(),
-      ],
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return BsPanel(
-      padding: const EdgeInsets.all(BsSpacing.cardInset),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            buildTitle(title, isLocked: isLocked),
-            const SizedBox(height: BsSpacing.md),
-            child,
-          ],
-        ),
       ),
     );
   }

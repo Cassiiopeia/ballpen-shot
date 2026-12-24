@@ -80,17 +80,26 @@ class ShotContent {
     for (final BallFlight flight in flights) flight == before ? after : flight,
   ];
 
-  /// 타구·스타일만 바꾼 내용 (프리셋 선택·좌우 반전·부가 요소·자르기 구간과 자동 여부는 그대로)
-  ShotContent copyWith({List<BallFlight>? flights, TrajectoryStyle? style}) =>
-      ShotContent(
-        flights: flights ?? this.flights,
-        style: style ?? this.style,
-        selectedPresetId: selectedPresetId,
-        isMirrored: isMirrored,
-        overlay: overlay,
-        trim: trim,
-        isTrimAuto: isTrimAuto,
-      );
+  /// 타구·스타일·프리셋 선택만 바꾼 내용 (나머지는 그대로, 필드 나열은 여기 한 곳)
+  ShotContent copyWith({
+    List<BallFlight>? flights,
+    TrajectoryStyle? style,
+    String? Function()? selectedPresetId,
+  }) => ShotContent(
+    flights: flights ?? this.flights,
+    style: style ?? this.style,
+    selectedPresetId: selectedPresetId != null
+        ? selectedPresetId()
+        : this.selectedPresetId,
+    isMirrored: isMirrored,
+    overlay: overlay,
+    trim: trim,
+    isTrimAuto: isTrimAuto,
+  );
+
+  /// presetId: 고른 프리셋, 직접 고친 선이면 null
+  ShotContent withStyle(TrajectoryStyle style, String? presetId) =>
+      copyWith(style: style, selectedPresetId: () => presetId);
 
   /// flights와 함께 첫 타구의 점을 points에도 기록 (타구 하나만 읽는 이전 버전이 열 수 있게)
   Map<String, Object?> toJson() => <String, Object?>{

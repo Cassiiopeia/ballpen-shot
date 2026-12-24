@@ -8,7 +8,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
-/// 보관함 머리 줄: 제목 + "선택" (선택 모드에서는 고른 개수 + "완료"), 아래 거르기 칩
+/// 보관함 머리 줄: 제목 + "선택" (선택 모드에서는 고른 개수 + "모두 선택" + "완료"), 아래 거르기 칩
 class ShotLibraryHeader extends StatelessWidget {
   const ShotLibraryHeader({
     super.key,
@@ -18,6 +18,8 @@ class ShotLibraryHeader extends StatelessWidget {
     required this.selectedShotCount,
     required this.onSelectPressed,
     required this.onFinishSelectionPressed,
+    required this.onSelectAllPressed,
+    this.isAllSelected = false,
     this.trailing = const SizedBox.shrink(),
   });
 
@@ -27,6 +29,9 @@ class ShotLibraryHeader extends StatelessWidget {
   final int selectedShotCount;
   final VoidCallback onSelectPressed;
   final VoidCallback onFinishSelectionPressed;
+  // 지금 거른 샷 전체를 고르거나 풂
+  final VoidCallback onSelectAllPressed;
+  final bool isAllSelected;
   // 선택 모드가 아닐 때 "선택" 앞에 놓는 위젯 (설정 버튼 등)
   final Widget trailing;
 
@@ -35,6 +40,8 @@ class ShotLibraryHeader extends StatelessWidget {
   // 선택 모드 끝내기 (고른 샷은 그대로 두고 나감)
   static const String finishSelectionLabel = '완료';
   static const String _allFilterLabel = '전체';
+  static const String selectAllLabel = '모두 선택';
+  static const String clearAllLabel = '모두 해제';
 
   static String formatSelectedCount(int selectedShotCount) =>
       '$selectedShotCount개 선택';
@@ -60,6 +67,15 @@ class ShotLibraryHeader extends StatelessWidget {
                     title: formatSelectedCount(selectedShotCount),
                     actionLabel: finishSelectionLabel,
                     onActionPressed: onFinishSelectionPressed,
+                    leadingAction: Padding(
+                      padding: const EdgeInsets.only(right: BsSpacing.sm),
+                      child: BsPillButton(
+                        label: isAllSelected ? clearAllLabel : selectAllLabel,
+                        isCompact: true,
+                        isDense: true,
+                        onPressed: onSelectAllPressed,
+                      ),
+                    ),
                   )
                 : _buildTitleRow(
                     key: const ValueKey<bool>(false),
