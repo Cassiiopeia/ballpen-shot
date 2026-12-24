@@ -51,6 +51,20 @@ Future<List<String>> confirmNewVideos(
   return accepted;
 }
 
+/// 새 영상 1개: 남은 수 확인 > 진행해도 되면 true (경로가 없으면 확인 없이 진행)
+/// 샷을 만들기 직전에 부름: 영상을 복사하는 동안 다른 영상이 자리를 썼을 수 있음 (#827)
+Future<bool> confirmNewVideo(
+  BuildContext context,
+  WidgetRef ref,
+  String? videoPath,
+) async {
+  if (videoPath == null) return true;
+  final List<String> accepted = await confirmNewVideos(context, ref, <String>[
+    videoPath,
+  ]);
+  return accepted.isNotEmpty;
+}
+
 /// 다시 분석 전: 아직 세지 않은 새 영상은 남은 분석 수 안에서, 센 영상은 다시 찾기 무료 1회
 /// (결과를 못 얻은 분석의 재시도는 세지 않음, reservedNewVideoCount: 같은 묶음에서 먼저 통과한 새 영상 수)
 /// 진행해도 되면 true, 아니면 안내 시트를 보이고 false
