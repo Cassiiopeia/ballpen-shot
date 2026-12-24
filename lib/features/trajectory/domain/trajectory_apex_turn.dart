@@ -5,6 +5,21 @@ import 'dart:ui';
 abstract final class TrajectoryApexTurn {
   // 한 구간 표본 칸 수
   static const int samplesPerSegment = 24;
+  // 좌우가 뒤집혔다고 보는 최소 이동 (화면 비율): 손으로 찍은 점의 흔들림은 제외
+  static const double _minimumReversedShift = 0.02;
+
+  /// 착지가 꼭대기 뒤로 넘어가 좌우가 뒤집혔는지 (시간순 점, 꼭대기는 양끝이 아닌 가장 높은 점)
+  static bool isLandingPastApex(List<Offset> positions) {
+    final Offset apex = positions.reduce(
+      (Offset highest, Offset position) =>
+          position.dy < highest.dy ? position : highest,
+    );
+    final double rise = apex.dx - positions.first.dx;
+    final double fall = positions.last.dx - apex.dx;
+    return rise * fall < 0 &&
+        rise.abs() > _minimumReversedShift &&
+        fall.abs() > _minimumReversedShift;
+  }
 
   /// 가운데 점이 시작·착지보다 높은지 (화면 y 는 아래가 +)
   static bool canTurnAt(Offset start, Offset apex, Offset landing) =>
