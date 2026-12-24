@@ -16,6 +16,8 @@ mixin EditorDraftShotActions on Notifier<EditorState> {
 
   void selectFlight(int? flightIndex);
 
+  void runAsOneFlightChange(void Function() change);
+
   bool get hasDraftFlights => draftShotSync.hasDrafts;
 
   /// 분석 중 초안 타구 올리기 > 이번 분석의 첫 초안이 올라갔으면 true
@@ -27,6 +29,10 @@ mixin EditorDraftShotActions on Notifier<EditorState> {
 
   /// 초안을 최종 타구로 교체 (되돌리기 1회), 보고 있던 초안은 같은 순간의 최종 타구를 선택
   void replaceDraftFlights(List<BallFlight> finalFlights) {
+    runAsOneFlightChange(() => _replaceDrafts(finalFlights));
+  }
+
+  void _replaceDrafts(List<BallFlight> finalFlights) {
     final Duration? selectedTime = state.selectedFlight?.impactTime;
     final ({EditorState state, List<BallFlight> flightsToAdd}) replacement =
         draftShotSync.takeReplaceableDrafts(state, finalFlights);
