@@ -14,7 +14,7 @@ class EditorTailDrag {
   /// 끌기 시작 때 타구 (끄는 중 아니면 null): 중간 점도 매 이동을 여기서 다시 계산해 누적 없음
   BallFlight? get dragStartFlight => _dragStartFlight;
 
-  // 3D 꼬리 계산 (별도 isolate), 결과가 오면 refreshed 로 다시 그림
+  // 3D 꼬리 계산 (별도 isolate, 처음 꼬리 없는 타구만), 결과가 오면 refreshed 로 다시 그림
   final LandingTailSolver solver = LandingTailSolver();
   // 마지막 착지 이동: 3D 결과가 늦게 오면 같은 입력으로 다시 그림
   ({BallFlight base, Offset landing, double aspectRatio, BallFlight produced})?
@@ -31,9 +31,14 @@ class EditorTailDrag {
     _pointIndex = isLandingPoint ? pointIndex : null;
   }
 
-  /// 착지를 누른 순간: 상승 맞춤을 미리 시작
-  void prepare(BallFlight? flight, {required double videoAspectRatio}) =>
-      solver.prepare(flight, videoAspectRatio);
+  /// 착지를 누른 순간: 처음 꼬리가 없는 타구만 상승 맞춤을 미리 시작 (있으면 3D 꼬리를 쓰지 않음)
+  void prepare(BallFlight? flight, {required double videoAspectRatio}) {
+    final bool hasTail =
+        flight != null &&
+        (flight.extrapolatedTail?.isExtrapolated(flight.points.last.time) ??
+            false);
+    if (!hasTail) solver.prepare(flight, videoAspectRatio);
+  }
 
   /// 끌기 끝: 놓은 모양은 그대로 고정 (늦게 온 3D 결과는 버림)
   void end() {
@@ -93,6 +98,7 @@ class EditorTailDrag {
       TrajectoryLandingBend.moveLanding(
         base,
         landing,
+        videoAspectRatio: aspectRatio,
         buildPhysicalTail: (BallFlight flight, Offset storedLanding) =>
             solver.tailFor(flight, storedLanding, aspectRatio),
       );
