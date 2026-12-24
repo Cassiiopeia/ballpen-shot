@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_judgement_file.dart';
+import 'package:ballpen_shot/features/library/application/shot_hdr_swap_recovery.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_orphan_files.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
@@ -251,7 +252,7 @@ class FileShotRepository implements ShotRepository {
     return operationResult;
   }
 
-  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 색인에 없는 샷 파일 정리 > 빈·다른 장면 미리보기 보충
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 색인에 없는 샷 파일 정리 > 끊긴 영상 교체 복구 > 빈·다른 장면 미리보기 보충
   Future<void> _ensureLoaded() async {
     if (_indexFile != null) return;
     final Directory documentsDirectory = await _resolveDocumentsDirectory();
@@ -266,6 +267,9 @@ class FileShotRepository implements ShotRepository {
     _index = await indexFile.read();
     await ShotOrphanFiles.delete(shotsDirectory, indexFile);
     _storageRootPath = documentsDirectory.path;
+    await ShotHdrSwapRecovery.restore(
+      _index.shots.map((Shot shot) => _toAbsolutePath(shot.videoRelativePath)),
+    );
     _indexFile = indexFile;
     final ShotLibraryIndex filledIndex = await _thumbnailWriter.refreshStale(
       _index,
