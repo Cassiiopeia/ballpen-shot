@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';

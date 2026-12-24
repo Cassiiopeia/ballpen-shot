@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/editor/application/trajectory_style_options.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_color_picker.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_preset_thumbnail.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -77,24 +76,18 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
     TrajectoryStyle style,
     ValueChanged<TrajectoryStyle> save,
   ) {
+    final String? selectedPresetId = trajectoryPresets
+        .where((TrajectoryPreset preset) => preset.isSameLook(style))
+        .firstOrNull
+        ?.id;
     return _TitledPanel(
       title: presetTitle,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: Row(
-          children: <Widget>[
-            for (final TrajectoryPreset preset in trajectoryPresets)
-              Padding(
-                padding: const EdgeInsets.only(right: BsSpacing.sm),
-                child: BsPreviewCard(
-                  label: preset.name,
-                  cardColor: BsColors.background,
-                  preview: TrajectoryPresetThumbnail(style: preset.style),
-                  isSelected: preset.isSameLook(style),
-                  onPressed: () => save(preset.styleKeepingUserChoices(style)),
-                ),
-              ),
-          ],
+        child: TrajectoryPresetPicker(
+          selectedPresetId: selectedPresetId,
+          onPicked: (TrajectoryPreset preset) =>
+              save(preset.styleKeepingUserChoices(style)),
         ),
       ),
     );
@@ -106,25 +99,15 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
   ) {
     return _TitledPanel(
       title: colorTitle,
-      child: Wrap(
-        spacing: BsSpacing.md,
-        runSpacing: BsSpacing.md,
-        children: <Widget>[
-          for (final (int index, Color color)
-              in BsColors.trajectoryPalette.indexed)
-            BsColorSwatch(
-              color: color,
-              semanticLabel: BsColors.trajectoryPaletteNames[index],
-              isSelected: style.color == color,
-              onPressed: () => save(
-                TrajectoryStyleOptions.withColor(
-                  style,
-                  color,
-                  BsColors.trajectoryPalette,
-                ),
-              ),
-            ),
-        ],
+      child: TrajectoryColorPicker(
+        selectedColor: style.color,
+        onPicked: (Color color) => save(
+          TrajectoryStyleOptions.withColor(
+            style,
+            color,
+            BsColors.trajectoryPalette,
+          ),
+        ),
       ),
     );
   }
@@ -138,34 +121,21 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          BsSegmentedControl<double>(
-            options: <BsSegmentOption<double>>[
-              for (final double step in TrajectoryStyleOptions.thicknessSteps)
-                BsSegmentOption<double>(
-                  label: TrajectoryStyleOptions.toThicknessLabel(step),
-                  value: step,
-                ),
-            ],
+          TrajectorySegmentPicker<double>(
+            options: TrajectorySegmentPicker.thicknessOptions(),
             selectedValue: TrajectoryStyleOptions.toNearestThicknessStep(
               style.thickness,
             ),
-            onChanged: (double thickness) =>
+            onPicked: (double thickness) =>
                 save(style.copyWith(thickness: thickness)),
           ),
           const SizedBox(height: BsSpacing.xl),
           const Text(tailTitle, style: BsTypography.sectionTitle),
           const SizedBox(height: BsSpacing.md),
-          BsSegmentedControl<TrajectoryTail>(
-            options: <BsSegmentOption<TrajectoryTail>>[
-              for (final TrajectoryTail tail in TrajectoryTail.values)
-                BsSegmentOption<TrajectoryTail>(
-                  label: TrajectoryStyleOptions.toTailLabel(tail),
-                  value: tail,
-                ),
-            ],
+          TrajectorySegmentPicker<TrajectoryTail>(
+            options: TrajectorySegmentPicker.tailOptions(),
             selectedValue: style.tail,
-            onChanged: (TrajectoryTail tail) =>
-                save(style.copyWith(tail: tail)),
+            onPicked: (TrajectoryTail tail) => save(style.copyWith(tail: tail)),
           ),
         ],
       ),
