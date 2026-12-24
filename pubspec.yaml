@@ -1,7 +1,7 @@
 name: ballpen_shot
 description: "Draws the golf ball flight path on swing videos, on device."
 publish_to: 'none'
-version: 0.69.0+132
+version: 0.70.0+133
 
 environment:
   sdk: ^3.10.8
