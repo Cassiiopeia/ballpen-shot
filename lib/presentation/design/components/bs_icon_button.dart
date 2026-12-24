@@ -6,6 +6,7 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
 import 'bs_pressable.dart';
 import 'bs_surface.dart';
+import 'bs_swap_transition.dart';
 
 /// 아이콘 버튼: 보이는 44 원형, 영상 위(검정 반투명 바탕 선택)·화면 상단(isOutlinedCircle, 옅은 테두리)
 /// 켜진 상태는 가는 흰 고리 + 약한 glow, 위험 동작은 붉은 아이콘
@@ -45,10 +46,14 @@ class BsIconButton extends StatelessWidget {
     final bool isOn = isSelected ?? false;
     final Widget iconBox = SizedBox.square(
       dimension: BsSizes.iconButton,
-      child: Icon(
-        icon,
-        size: BsSizes.icon,
-        color: isDestructive ? BsColors.danger : BsColors.textPrimary,
+      // 상태가 바뀌어 아이콘이 달라지면 튀어나오며 바뀜
+      child: BsSwapTransition(
+        child: Icon(
+          icon,
+          key: ValueKey<IconData>(icon),
+          size: BsSizes.icon,
+          color: isDestructive ? BsColors.danger : BsColors.textPrimary,
+        ),
       ),
     );
     return BsPressable(

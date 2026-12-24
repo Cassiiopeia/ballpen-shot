@@ -79,15 +79,17 @@ abstract final class EditorTrimEditing {
     return true;
   }
 
-  /// 자동인 채로 다른 타구를 고르면 그 타구 구간으로 (되돌리기 기록 없음)
-  static void followSelectedFlight(
-    WidgetRef ref, {
-    required Duration videoDuration,
-  }) {
-    final EditorState state = ref.read(editorProvider);
-    if (!state.isTrimAuto) return;
-    final ShotTrimRange? suggestion = _suggestion(state, videoDuration);
-    if (suggestion == null) return;
+  /// 고른 타구의 자동 구간 (고른 타구가 없으면 null = 지금 구간 유지)
+  static ShotTrimRange? selectedSuggestion(
+    EditorState state,
+    Duration videoDuration,
+  ) => state.selectedFlightIndex == null
+      ? null
+      : _suggestion(state, videoDuration);
+
+  /// 고른 타구의 자동 구간이 바뀜 > 자동인 동안만 따라감 (되돌리기 기록 없음)
+  static void followSelectedFlight(WidgetRef ref, ShotTrimRange? suggestion) {
+    if (suggestion == null || !ref.read(editorProvider).isTrimAuto) return;
     ref
         .read(editorProvider.notifier)
         .setTrim(suggestion, shouldRecordUndo: false, isAuto: true);

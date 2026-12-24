@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
+import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
@@ -35,6 +36,7 @@ Future<void> showEditorExportSheet(
   required int sourceVideoBytes,
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
+  required Duration Function() readSavedDuration,
   ValueNotifier<bool>? mirrorChoice,
   String title = EditorExportSheet.optionsTitle,
   bool isProRequired = false,
@@ -55,6 +57,7 @@ Future<void> showEditorExportSheet(
       sourceVideoBytes: sourceVideoBytes,
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
+      readSavedDuration: readSavedDuration,
       mirrorChoice: mirrorChoice,
       title: title,
       isProRequired: isProRequired,
@@ -70,6 +73,7 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceVideoBytes,
     required this.sourceShortSidePixels,
     required this.onSavePressed,
+    required this.readSavedDuration,
     this.mirrorChoice,
     this.title = optionsTitle,
     this.isProRequired = false,
@@ -84,10 +88,13 @@ class EditorExportSheet extends ConsumerWidget {
   final int sourceVideoBytes;
   final int sourceShortSidePixels;
   final VoidCallback onSavePressed;
+  // 지금 옵션으로 저장하면 나올 영상 길이
+  final Duration Function() readSavedDuration;
   // 보관함에서는 저장된 방향을 그대로 사용
   final ValueNotifier<bool>? mirrorChoice;
 
   static const String optionsTitle = BsLabels.saveVideo;
+  static const String savedDurationLabel = '저장 길이';
   static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
   static const String encodeStageLabel = '2/2 영상 합성 중';
   static const String encodeOnlyStageLabel = '영상 합성 중';
@@ -145,11 +152,10 @@ class EditorExportSheet extends ConsumerWidget {
         BsSheetTitle(
           title,
           trailing: Text(
-            EditorExportTexts.describeEstimatedSize(
-              ref.watch(videoExportOptionsProvider),
-              sourceVideoBytes,
-              sourceShortSidePixels,
-            ),
+            '$savedDurationLabel '
+            '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
+            '${EditorExportTexts.describeEstimatedSize(ref.watch(videoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}',
+            textAlign: TextAlign.end,
             style: BsTypography.label.copyWith(color: BsColors.textSecondary),
           ),
         ),

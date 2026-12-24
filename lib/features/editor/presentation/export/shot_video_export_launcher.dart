@@ -59,6 +59,19 @@ Future<void> showShotVideoExportSheet(
       sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent.trim),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
+      readSavedDuration: () => ref
+          .read(videoExportServiceProvider)
+          .toSavedDuration(
+            _buildClip(
+              ref,
+              sourceVideoPath: sourceVideoPath,
+              videoAspectRatio: videoAspectRatio,
+              sourceVideo: sourceVideo,
+              content: readContent(),
+              isExportMirrored: mirrorChoice?.value,
+              isOverlayMotionEnabled: !BsMotion.isReduced(context),
+            ).$1,
+          ),
       onSavePressed: () => _startExport(
         ref,
         // 저장은 바로 시작하고 광고는 그 위에서 진행
@@ -193,6 +206,22 @@ Future<bool> showShotJoinExportSheet(
         _toKeptBytes(sources[index], shot.content.trim),
     ].fold(0, (int total, int bytes) => total + bytes),
     sourceShortSidePixels: sources.first.shortSidePixels,
+    readSavedDuration: () => <Duration>[
+      for (final (int index, Shot shot) in shots.indexed)
+        ref
+            .read(videoExportServiceProvider)
+            .toSavedDuration(
+              _buildClip(
+                ref,
+                sourceVideoPath: videoFilePaths[index],
+                videoAspectRatio: shot.videoAspectRatio,
+                sourceVideo: sources[index],
+                content: shot.content,
+                isExportMirrored: null,
+                isOverlayMotionEnabled: isMotionEnabled,
+              ).$1,
+            ),
+    ].fold(Duration.zero, (Duration total, Duration clip) => total + clip),
     onSavePressed: () => unawaited(
       ref
           .read(videoExportProvider.notifier)

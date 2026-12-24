@@ -77,8 +77,7 @@ class EditorTimelineBar extends ConsumerWidget {
     );
     // 자동으로 켜고 끌 때만 손잡이가 미끄러짐 (끄는 손가락은 바로 따라감)
     final bool isSliding =
-        (isTrimAuto || trim == null) &&
-        !MediaQuery.disableAnimationsOf(ref.context);
+        (isTrimAuto || trim == null) && !BsMotion.isReduced(ref.context);
     final Offset keptTarget = trim == null
         ? const Offset(0, 1)
         : Offset(
@@ -130,6 +129,7 @@ class EditorTimelineBar extends ConsumerWidget {
                 },
                 onChanged: playback.seekToProgress,
                 keptRange: keptRange,
+                isFittedToWidth: trim != null && rangeScorecard == null,
                 range: rangeScorecard == null
                     ? keptRange
                     : (
