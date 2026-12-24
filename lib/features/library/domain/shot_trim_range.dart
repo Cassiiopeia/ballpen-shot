@@ -14,9 +14,6 @@ class ShotTrimRange {
   /// 제안 구간: 타구 임팩트 앞·착지 뒤에 남길 여유
   static const Duration suggestionMargin = Duration(seconds: 2);
 
-  // 저장된 자동 구간을 타구의 것으로 보는 오차
-  static const Duration _matchTolerance = Duration(milliseconds: 200);
-
   // JSON 키 (마이크로초 정수)
   static const String _startKey = 'trimStartMicroseconds';
   static const String _endKey = 'trimEndMicroseconds';
@@ -109,8 +106,8 @@ class ShotTrimRange {
     return suggestion;
   }
 
-  /// 지금 타구에 맞는 자동 구간 (null: 정할 수 없음)
-  /// 고른 타구가 있으면 그 타구 기준, 없으면 current가 어느 타구의 자동 구간일 때 유지, 아니면 첫 타구 기준
+  /// 지금 타구에 맞는 자동 구간 (null: 자르지 않음)
+  /// 고른 타구 > current의 타구 > 둘 다 없으면 전체 (다른 타구로 추측하지 않음)
   static ShotTrimRange? resolvedAutoFor(
     ShotTrimRange? current,
     List<BallFlight> flights, {
@@ -121,27 +118,36 @@ class ShotTrimRange {
         selectedFlightIndex != null &&
         selectedFlightIndex < flights.length &&
         flightSpansOf(<BallFlight>[flights[selectedFlightIndex]]).isNotEmpty;
-    final bool isStillValid =
-        current != null &&
-        !hasSelectedSpan &&
-        flights.any(
-          (BallFlight flight) => current._isCloseTo(
-            suggestedFor(<BallFlight>[flight], videoDuration: videoDuration),
-          ),
-        );
-    if (isStillValid) return current;
-    return suggestedFor(
-      flights,
-      videoDuration: videoDuration,
-      selectedFlightIndex: selectedFlightIndex,
-    );
+    final BallFlight? target = hasSelectedSpan
+        ? flights[selectedFlightIndex]
+        : current?._findOwner(flights, videoDuration);
+    return target == null
+        ? null
+        : suggestedFor(<BallFlight>[target], videoDuration: videoDuration);
   }
 
-  /// 양 끝 차이가 허용 오차 안 (플레이어와 영상 정보의 길이 차이 흡수)
-  bool _isCloseTo(ShotTrimRange? other) =>
-      other != null &&
-      (start - other.start).abs() <= _matchTolerance &&
-      (end - other.end).abs() <= _matchTolerance;
+  /// 이 구간의 타구: 선이 구간에 걸친 타구 중 자동 구간이 가장 길게 겹치는 것 (같으면 앞)
+  BallFlight? _findOwner(List<BallFlight> flights, Duration videoDuration) {
+    BallFlight? owner;
+    Duration longestOverlap = Duration.zero;
+    for (final BallFlight flight in flights) {
+      final bool isInRange = flightSpansOf(<BallFlight>[
+        flight,
+      ]).any(((Duration, Duration) span) => span.$1 < end && span.$2 > start);
+      if (!isInRange) continue;
+      final ShotTrimRange? range = suggestedFor(<BallFlight>[
+        flight,
+      ], videoDuration: videoDuration);
+      final Duration overlap = range == null
+          ? Duration.zero
+          : _min(end, range.end) - _max(start, range.start);
+      if (owner == null || overlap > longestOverlap) {
+        owner = flight;
+        longestOverlap = overlap;
+      }
+    }
+    return owner;
+  }
 
   /// 구간 밖으로 일부가 잘리는 타구 수 (임팩트 시각 또는 마지막 점이 구간 밖)
   int countCutFlights(List<BallFlight> flights) => <(Duration, Duration)>[
