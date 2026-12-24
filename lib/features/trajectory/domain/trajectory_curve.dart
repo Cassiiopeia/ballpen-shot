@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -5,10 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/followed_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/monotone_progress_map.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_blended_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_pulled_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_shape_fitter.dart';
 
 /// 궤적 곡선: 찍은 점 > 하나의 2차 곡선 피팅(모양) + 단조 시각 보간(진행률), 진행률 0..1
@@ -125,6 +128,82 @@ class TrajectoryCurve {
           TrajectoryCurveFitting.toSeconds(point.time),
       ], path.knotParameters),
       isPathFollowing: isGroundPath,
+    );
+  }
+
+  /// 두 곡선 사이 (weight 0: 이 곡선, 1: other): 곡선 종류가 바뀌는 구간용
+  TrajectoryCurve blendedWith(TrajectoryCurve other, double weight) {
+    if (weight <= 0 || isEmpty || other.isEmpty) return this;
+    if (weight >= 1) return other;
+    final TrajectoryBlendedPath path = TrajectoryBlendedPath(
+      from: positionAtProgress,
+      to: other.positionAtProgress,
+      weight: weight,
+    );
+    final int sampleCount = math.max(samples.length, other.samples.length);
+    return TrajectoryCurve._(
+      keptPoints: other._keptPoints,
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < sampleCount; index++)
+          path.positionAt(index / (sampleCount - 1)),
+      ]),
+      droppedPointCount: other.droppedPointCount,
+      path: path,
+      endParameter: 1,
+      progressMap: MonotoneProgressMap(
+        <double>[
+          for (final TrajectoryPoint point in other._keptPoints)
+            TrajectoryCurveFitting.toSeconds(point.time),
+        ],
+        <double>[
+          for (final TrajectoryPoint point in other._keptPoints)
+            lerpDouble(
+              progressAt(point.time),
+              other.progressAt(point.time),
+              weight,
+            )!,
+        ],
+      ),
+    );
+  }
+
+  // 당기기 시작 자리의 상한 (선 길이 비율): 꼭대기가 끝에 있어도 당길 구간을 남김
+  static const double _latestPullStart = 0.9;
+
+  /// 선 끝을 landing 에 맞춘 곡선: 꼭대기 뒤만 당김, 시각과 진행률은 그대로
+  TrajectoryCurve pulledTo(Offset landing) {
+    final TrajectoryPath? path = _path;
+    if (path == null || samples.length < 2 || samples.last == landing) {
+      return this;
+    }
+    int apexIndex = 0;
+    for (int index = 1; index < samples.length; index++) {
+      if (samples[index].dy < samples[apexIndex].dy) apexIndex = index;
+    }
+    final double parameterSpan = _endParameter - _startParameter;
+    final double apexRatio = apexIndex / (samples.length - 1);
+    final TrajectoryPulledPath pulled = TrajectoryPulledPath(
+      basePath: path,
+      apexParameter:
+          _startParameter +
+          parameterSpan * math.min(apexRatio, _latestPullStart),
+      endParameter: _endParameter,
+      landing: landing,
+    );
+    return TrajectoryCurve._(
+      keptPoints: _keptPoints,
+      samples: List<Offset>.unmodifiable(<Offset>[
+        for (int index = 0; index < samples.length; index++)
+          pulled.positionAt(
+            _startParameter + parameterSpan * index / (samples.length - 1),
+          ),
+      ]),
+      droppedPointCount: droppedPointCount,
+      path: pulled,
+      isPathFollowing: isPathFollowing,
+      startParameter: _startParameter,
+      endParameter: _endParameter,
+      progressMap: _progressMap,
     );
   }
 
