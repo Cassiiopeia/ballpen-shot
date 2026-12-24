@@ -1,38 +1,86 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_flowing_lines.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 설정 맨 위 PRO 줄: 무료는 안내 시트, 구매자는 이용 중 표시
+/// 설정 맨 위 PRO 카드: 무료는 안내 시트, 구매자는 이용 중 표시
 class SettingsProSection extends ConsumerWidget {
-  const SettingsProSection({super.key});
+  const SettingsProSection({super.key, this.onPickLines});
 
-  static const String title = '볼핀샷 PRO';
+  static const String title = '${AppBrand.displayName} ${BsProMark.label}';
   static const String ownedValue = '이용 중';
-  static const String offerValue = '평생 이용권';
+
+  static String formatOfferValue(int lineStyleCount) =>
+      '분석 제한 없이, 선 $lineStyleCount종';
+
+  // 구매 직후 '선 고르러 가기'
+  final VoidCallback? onPickLines;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isPro = ref.watch(featureAccessProvider).isPro;
+    final String statusText = isPro
+        ? ownedValue
+        : formatOfferValue(trajectoryPresets.length);
+    final Widget card = ClipRRect(
+      borderRadius: BorderRadius.circular(BsRadius.card),
+      child: ColoredBox(
+        color: BsColors.proCard,
+        child: Stack(
+          children: <Widget>[
+            const Positioned.fill(child: ProFlowingLines()),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: BsSizes.proCardHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(BsSpacing.cardInset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const BsProMark(height: BsSizes.proMarkHeight),
+                    const SizedBox(height: BsSpacing.xl),
+                    const Text(title, style: BsTypography.sectionTitle),
+                    const SizedBox(height: BsSpacing.xxs),
+                    Text(statusText, style: BsTypography.meta),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     // 아래 여백은 이 묶음이 가짐: PRO 가 없는 빌드의 첫 묶음 위치는 그대로
     return Padding(
       padding: const EdgeInsets.only(bottom: BsSpacing.md),
-      child: BsCardGroup(
-        children: <Widget>[
-          BsListRow(
-            icon: Icons.workspace_premium_outlined,
-            title: title,
-            valueText: isPro ? ownedValue : offerValue,
-            onPressed: () => unawaited(showProOfferSheet(context, ref)),
-          ),
-        ],
-      ),
+      child: isPro
+          ? Semantics(
+              label: '$title, $statusText',
+              excludeSemantics: true,
+              child: card,
+            )
+          : BsPressable(
+              semanticLabel: '$title, $statusText',
+              pressedScale: BsMotion.surfacePressedScale,
+              onPressed: () => unawaited(
+                showProOfferSheet(context, ref, onPickLines: onPickLines),
+              ),
+              child: card,
+            ),
     );
   }
 }

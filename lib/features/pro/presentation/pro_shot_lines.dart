@@ -1,0 +1,115 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
+
+/// PRO 화면 장면 선 공통: 그리기는 편집 화면과 같은 TrajectoryPainter (미리 본 모양 = 실제 모양)
+typedef ProLine = ({TrajectoryCurve curve, TrajectoryStyle style});
+
+// 장면에 맞춘 선 두께 배율 (편집 화면보다 여러 선이 겹침)
+const double proLineScale = 0.75;
+// 곡선 점의 가로 진행 비율과 높이 비율 (선 미리보기와 같은 모양)
+const List<double> _horizontalSteps = <double>[0, 0.28, 0.54, 0.78, 1];
+const List<double> _heightSteps = <double>[0, 0.73, 1, 0.82, 0];
+const Duration _pointSpan = Duration(milliseconds: 250);
+
+/// 프리셋 id > 장면용 선 모양
+TrajectoryStyle proSceneStyle(String presetId) {
+  final TrajectoryStyle style = trajectoryPresets
+      .firstWhere((TrajectoryPreset preset) => preset.id == presetId)
+      .style;
+  return style.copyWith(thickness: style.thickness * proLineScale);
+}
+
+/// 상자 좌표의 출발점·착지점·정점 높이 > 0~1 좌표 곡선
+TrajectoryCurve proArcCurve(
+  Size box, {
+  required Offset start,
+  required Offset end,
+  required double apexY,
+}) {
+  final double rise = (start.dy + end.dy) / 2 - apexY;
+  return TrajectoryCurve.fromPoints(<TrajectoryPoint>[
+    for (int index = 0; index < _horizontalSteps.length; index++)
+      TrajectoryPoint(
+        time: _pointSpan * index,
+        position: Offset(
+          (start.dx + (end.dx - start.dx) * _horizontalSteps[index]) /
+              box.width,
+          (start.dy +
+                  (end.dy - start.dy) * _horizontalSteps[index] -
+                  rise * _heightSteps[index]) /
+              box.height,
+        ),
+      ),
+  ], isSmoothFollowing: true);
+}
+
+/// 코스 위 타구: 착지(상자 폭 비율, 그림 높이 비율)와 정점(상자 높이 비율)
+TrajectoryCurve proCourseShot(
+  Size box, {
+  required double landingX,
+  required double landingY,
+  required double apexHeight,
+}) {
+  final Rect scene = BsCourseBackdrop.sceneRectFor(box);
+  return proArcCurve(
+    box,
+    start: BsCourseBackdrop.teeFor(box),
+    end: Offset(box.width * landingX, scene.top + scene.height * landingY),
+    apexY: box.height * apexHeight,
+  );
+}
+
+/// 선 하나 그리기 (progress 1: 다 그린 선, 그 전: 날아가는 중)
+TrajectoryPainter proLinePainter(ProLine line, {double progress = 1}) =>
+    TrajectoryPainter(
+      curve: line.curve,
+      style: line.style,
+      readPosition: () => line.curve.endTime * progress,
+      isFullPathVisible: progress >= 1,
+      repaint: const AlwaysStoppedAnimation<double>(0),
+    );
+
+/// 다 그린 선들을 그림 한 장으로 (매 프레임 번짐 효과를 다시 그리지 않게). opacities 는 lines 와 같은 순서
+ui.Image bakeProLines(
+  Size box,
+  double pixelRatio,
+  List<ProLine> lines, {
+  List<double>? opacities,
+}) {
+  final ui.PictureRecorder recorder = ui.PictureRecorder();
+  final Canvas canvas = Canvas(recorder)..scale(pixelRatio);
+  for (int index = 0; index < lines.length; index++) {
+    final double opacity = opacities?[index] ?? 1;
+    canvas.saveLayer(
+      Offset.zero & box,
+      Paint()..color = Color.fromRGBO(0, 0, 0, opacity),
+    );
+    proLinePainter(lines[index]).paint(canvas, box);
+    canvas.restore();
+  }
+  final ui.Picture picture = recorder.endRecording();
+  final ui.Image image = picture.toImageSync(
+    (box.width * pixelRatio).ceil(),
+    (box.height * pixelRatio).ceil(),
+  );
+  picture.dispose();
+  return image;
+}
+
+/// 구운 그림을 상자에 맞춰 그림
+void drawBakedProLines(Canvas canvas, Size box, ui.Image image) {
+  canvas.drawImageRect(
+    image,
+    Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+    Offset.zero & box,
+    Paint(),
+  );
+}

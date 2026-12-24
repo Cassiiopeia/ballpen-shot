@@ -16,12 +16,21 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_scr
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+
+/// 새 영상의 선 고르기 화면 열기 (설정 선 묶음, PRO 구매 직후가 같이 씀)
+Future<void> openTrajectoryDefaultStylePage(BuildContext context) =>
+    Navigator.of(context).push(
+      BsFadeScaleRoute<void>(
+        builder: (BuildContext context) => const TrajectoryDefaultStylePage(),
+      ),
+    );
 
 /// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리·자동 페이드, 누르면 바로 저장
 /// 편집 화면 "기본값으로 사용"과 같은 값

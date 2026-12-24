@@ -158,6 +158,23 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
+  // PRO 표식 높이(작게: 잠긴 자리 이름 옆, 크게: 제목 옆), 획 굵기
+  static const double proMarkSmallHeight = 14;
+  static const double proMarkHeight = 24;
+  static const double proMarkStrokeWidth = 1.4;
+  // 구매 화면 첫 장면·구매 직후 장면 높이 (화면 높이 대비 상한은 화면이 정함)
+  static const double proHeroHeight = 360;
+  static const double proCelebrationHeight = 420;
+  // 설정 PRO 카드 최소 높이
+  static const double proCardHeight = 128;
+  // 구매 화면 그림 칸: 분석 영상 칸, 선 모양 칸, 효과 미리보기
+  static const double proFilmWidth = 72;
+  static const double proFilmHeight = 100;
+  static const double proStyleTileHeight = 64;
+  static const double proEffectHeight = 140;
+  // 비교표 값 열 폭, 머리 앱 아이콘 한 변
+  static const double proColumnWidth = 76;
+  static const double proAppIcon = 32;
   // 분석 장면 높이 (분석 목록 시트 위)
   static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;

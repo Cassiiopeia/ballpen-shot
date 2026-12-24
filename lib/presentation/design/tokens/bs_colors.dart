@@ -79,6 +79,18 @@ abstract final class BsColors {
   static const Color scorecardSecondaryText = Color(0xccffffff);
   static const Color scorecardDivider = Color(0x40ffffff);
 
+  // PRO 화면: 밤하늘(골프장 그림 위쪽과 같은 색), 설정 PRO 카드 바탕
+  static const Color proSky = Color(0xff030d21);
+  static const Color proCard = Color(0xff0c1224);
+  // PRO 표식 획: 선 팔레트의 민트 > 하늘 > 보라 > 분홍 > 노랑
+  static const List<Color> proMarkStroke = <Color>[
+    Color(0xff2ef2c0),
+    Color(0xff4fd8ff),
+    Color(0xffa259ff),
+    Color(0xffff4fa3),
+    Color(0xffffd84a),
+  ];
+
   // 궤적 색 10개 (trajectoryPaletteNames와 같은 순서)
   static const List<Color> trajectoryPalette = <Color>[
     Color(0xffff3b30),

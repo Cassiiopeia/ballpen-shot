@@ -24,7 +24,7 @@ Future<void> showLockedStylePreview(
   try {
     await Future<void>.delayed(lockedStylePreviewDuration);
     if (!context.mounted) return;
-    await showProOfferSheet(context, ref);
+    await showProOfferSheet(context, ref, isFromLineChoice: true);
     if (context.mounted && ref.read(featureAccessProvider).hasAllLineStyles) {
       onUnlocked();
     }
