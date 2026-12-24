@@ -107,12 +107,10 @@ class AnalysisQueueSheet extends ConsumerWidget {
         else if (summary.failedCount == 0 && !_hasFoundBall(summary))
           _buildNoteLine(AnalysisStatusLabels.nothingFoundLine),
         const SizedBox(height: BsSpacing.sm),
-        ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxHeight: BsSizes.queueListMaxHeight,
-          ),
+        // 목록 높이 고정: 아래 붙은 시트라 내용 높이를 따르면 줄이 늘 때 보이던 줄이 위로 밀림 (#808)
+        SizedBox(
+          height: BsSizes.queueListMaxHeight,
           child: ListView(
-            shrinkWrap: true,
             padding: EdgeInsets.zero,
             children: <Widget>[
               for (final AnalysisJob job in summary.batchJobs)

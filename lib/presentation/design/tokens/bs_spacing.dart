@@ -152,7 +152,7 @@ abstract final class BsSizes {
   static const double guideLineWidth = 1.5;
   // 확인 대화상자 최대 폭
   static const double dialogMaxWidth = 320;
-  // 분석 목록 한 줄 높이, 목록이 이보다 길면 스크롤 (5줄)
+  // 분석 목록 한 줄 높이, 목록 높이는 5줄 고정 (넘치면 스크롤)
   static const double queueRowHeight = 60;
   static const double queueListMaxHeight = 300;
   // 진행 표시 원 선 굵기
