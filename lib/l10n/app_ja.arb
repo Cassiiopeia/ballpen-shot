@@ -195,5 +195,10 @@
   "tuningDone": "この端末に最適化済み",
   "tuningNotYet": "まだ最適化していません",
   "tuningRunAgain": "もう一度最適化",
-  "limitRemainingToday": "今日はあと{count}本"
+  "limitRemainingToday": "今日はあと{count}本",
+  "longVideoTitle": "動画が長めです",
+  "longVideoUnmeasured": "解析に時間がかかる場合があります",
+  "longVideoMinutes": "この端末では約{minutes}分かかります",
+  "longVideoHours": "この端末では約{hours}時間{minutes}分かかります",
+  "longVideoAnalyze": "解析する"
 }

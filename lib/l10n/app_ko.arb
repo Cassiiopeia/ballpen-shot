@@ -381,5 +381,12 @@
         "type": "int"
       }
     }
-  }
+  },
+  "longVideoTitle": "영상이 길어요",
+  "longVideoUnmeasured": "분석에 오래 걸릴 수 있어요",
+  "longVideoMinutes": "이 휴대폰에서 약 {minutes}분 걸려요",
+  "@longVideoMinutes": {"placeholders": {"minutes": {"type": "int"}}},
+  "longVideoHours": "이 휴대폰에서 약 {hours}시간 {minutes}분 걸려요",
+  "@longVideoHours": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "longVideoAnalyze": "분석하기"
 }
