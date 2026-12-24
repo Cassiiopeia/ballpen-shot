@@ -2,11 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
-import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
+import 'package:ballpen_shot/features/intro/presentation/intro_texts.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
@@ -17,13 +16,10 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 /// 소개의 두 질문 한 판: 거리 단위, 분석 방식 (고르면 바로 보통 설정에 저장, 둘째 사본 없음)
 /// 분석 방식은 두 가지만: 빠르게(fast), 가장 정확하게(best)
 class IntroSettingsSheet extends ConsumerWidget {
-  const IntroSettingsSheet({super.key});
+  const IntroSettingsSheet({super.key, required this.texts});
 
-  static const String distanceQuestion = '거리';
-  static const String analysisQuestion = '분석';
-  // 한 샷 분석 시간: 아이폰 12 mini 실측 (#556), 기기마다 달라서 뒤 줄에 알림
-  static const String timePerShotHint = '한 샷에 빠르게 약 3분 · 가장 정확하게 약 7~12분';
-  static const String changeLaterHint = '휴대폰마다 달라요 · 설정에서 바꿀 수 있어요';
+  // 질문·선택지 글 (한 샷 분석 시간은 아이폰 12 mini 실측 #556)
+  final IntroTexts texts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,12 +34,15 @@ class IntroSettingsSheet extends ConsumerWidget {
           child: Column(
             children: <Widget>[
               _QuestionRow(
-                question: distanceQuestion,
+                question: texts.distanceQuestion,
                 control: BsSegmentedControl<DistanceUnit>(
                   options: <BsSegmentOption<DistanceUnit>>[
                     for (final DistanceUnit option in DistanceUnit.values)
                       BsSegmentOption<DistanceUnit>(
-                        label: ShotMarkerTexts.toUnitLabel(option),
+                        label: switch (option) {
+                          DistanceUnit.meter => texts.meter,
+                          DistanceUnit.yard => texts.yard,
+                        },
                         value: option,
                       ),
                   ],
@@ -53,7 +52,7 @@ class IntroSettingsSheet extends ConsumerWidget {
               ),
               const SizedBox(height: BsSpacing.md),
               _QuestionRow(
-                question: analysisQuestion,
+                question: texts.analysisQuestion,
                 control: BsSegmentedControl<AnalysisAccuracyMode>(
                   options: <BsSegmentOption<AnalysisAccuracyMode>>[
                     for (final AnalysisAccuracyMode option
@@ -62,7 +61,9 @@ class IntroSettingsSheet extends ConsumerWidget {
                           AnalysisAccuracyMode.best,
                         ])
                       BsSegmentOption<AnalysisAccuracyMode>(
-                        label: AnalysisMethodLabels.toModeLabel(option),
+                        label: option == AnalysisAccuracyMode.best
+                            ? texts.best
+                            : texts.fast,
                         value: option,
                       ),
                   ],
@@ -80,15 +81,15 @@ class IntroSettingsSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         Text(
-          KoreanLineBreak.keepWordsWhole(timePerShotHint),
-          semanticsLabel: timePerShotHint,
+          KoreanLineBreak.keepWordsWhole(texts.timePerShotHint),
+          semanticsLabel: texts.timePerShotHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
         ),
         const SizedBox(height: BsSpacing.xs),
         Text(
-          KoreanLineBreak.keepWordsWhole(changeLaterHint),
-          semanticsLabel: changeLaterHint,
+          KoreanLineBreak.keepWordsWhole(texts.changeLaterHint),
+          semanticsLabel: texts.changeLaterHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textMeta),
         ),

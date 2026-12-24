@@ -41,7 +41,6 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_view.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
@@ -454,7 +453,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: switch (homeBody) {
           _HomeBody.loading => const ShotLibrarySkeleton(),
           _HomeBody.intro => IntroPage(
-            finishLabel: BsLabels.pickVideo,
+            isReplay: false,
             onFinished: _onIntroFinished,
             onSkipped: () => ref.read(introGateProvider.notifier).finish(),
           ),
