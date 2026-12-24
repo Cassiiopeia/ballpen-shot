@@ -158,19 +158,25 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     actionName: 'share',
   );
 
-  /// 시트를 닫을 때: 대기 상태 > 진행 중인 저장·공유를 기다림 > 내보낸 영상 삭제 (만드는 중에는 무시)
+  /// 시트를 닫을 때: 대기 상태 > 진행 중인 저장·공유가 끝나면 내보낸 영상 삭제 (만드는 중에는 무시)
+  /// 삭제는 뒤에서 함: 시트를 닫은 화면이 전달 끝까지 밀리지 않게
   Future<void> reset() async {
     if (state.isRunning) return;
     final String? outputVideoPath = state.outputVideoPath;
     state = const VideoExportState();
     if (outputVideoPath == null) return;
     // 복사가 끝나기 전에 지우면 갤러리 저장이 조용히 실패
-    await Future.wait(<Future<void>>[
+    final List<Future<void>> runningDeliveries = <Future<void>>[
       for (final MapEntry<String, Completer<void>> delivery
           in _runningDeliveries.entries)
         if (delivery.key.endsWith(outputVideoPath)) delivery.value.future,
-    ]);
-    await ref.read(videoExportServiceProvider).deleteExport(outputVideoPath);
+    ];
+    final VideoExportService service = ref.read(videoExportServiceProvider);
+    unawaited(
+      Future.wait(
+        runningDeliveries,
+      ).then((_) => service.deleteExport(outputVideoPath)),
+    );
   }
 
   Future<void> _deliver({
@@ -189,10 +195,11 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     state = state.withDeliveryNotice(VideoExportDeliveryNotice.none);
     try {
       await deliver(outputVideoPath);
-      state = state.withDeliveryNotice(successNotice);
+      _noteDelivery(outputVideoPath, successNotice);
     } on PhotoSaveAccessDeniedException {
       AppLogger.warning('video export $actionName', 'photo access denied');
-      state = state.withDeliveryNotice(
+      _noteDelivery(
+        outputVideoPath,
         VideoExportDeliveryNotice.galleryAccessDenied,
       );
     } catch (error) {
@@ -201,10 +208,17 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         FailureReasonClassifier.classify(error).name,
         error: error,
       );
-      state = state.withDeliveryNotice(failureNotice);
+      _noteDelivery(outputVideoPath, failureNotice);
     } finally {
       _runningDeliveries.remove(deliveryKey);
       finished.complete();
+    }
+  }
+
+  /// 전달 결과 알림: 그 영상의 화면일 때만 (닫았거나 새로 만든 결과에 덮어쓰지 않음)
+  void _noteDelivery(String outputVideoPath, VideoExportDeliveryNotice notice) {
+    if (state.outputVideoPath == outputVideoPath) {
+      state = state.withDeliveryNotice(notice);
     }
   }
 
