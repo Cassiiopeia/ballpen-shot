@@ -1,14 +1,45 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T16:37:37Z",
-    "currentVersion": "0.75.1",
+    "lastUpdated": "2026-12-24T19:57:06Z",
+    "currentVersion": "0.76.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 113
+    "totalReleases": 114
   },
   "releases": [
+    {
+      "version": "0.76.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 824,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * PRO 안내 화면을 새로 바꿨어요\n  * 공이 아닌 것을 따라간 선은 걸러내요\n* **버그 수정**\n  * 글자를 크게 해도 타구 알림과 탭 이름이 잘 보여요\n  * 영상 저장과 공유 중에 생기던 문제를 고쳤어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "PRO 안내 화면을 새로 바꿨어요",
+            "공이 아닌 것을 따라간 선은 걸러내요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "글자를 크게 해도 타구 알림과 탭 이름이 잘 보여요",
+            "영상 저장과 공유 중에 생기던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- A redesigned PRO screen\n- Lines that followed something other than the ball are now filtered out\n- Shot notices and tab names stay readable with large text\n- Fixed problems while saving and sharing videos",
+        "ja-JP": "- PROの案内画面を新しくしました\n- ボール以外を追った線は除くようになりました\n- 文字を大きくしても通知とタブ名が見やすくなりました\n- 動画の保存と共有で起きていた問題を直しました"
+      }
+    },
     {
       "version": "0.75.1",
       "project_type": "flutter",
