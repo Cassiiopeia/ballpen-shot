@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/material.dart' show Material;
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
@@ -52,13 +53,13 @@ class _IntroPageState extends State<IntroPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_hasStartedMotion) return;
-    _hasStartedMotion = true;
+    // 동작 줄이기 값은 첫 화면보다 늦게 올 수 있어 바뀔 때마다 반영 (#751)
     if (BsMotion.isReduced(context)) {
       _entrance.value = 1;
-    } else {
+    } else if (!_hasStartedMotion) {
       _entrance.forward();
     }
+    _hasStartedMotion = true;
   }
 
   @override
@@ -95,7 +96,8 @@ class _IntroPageState extends State<IntroPage>
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
+    // Material: 다시 보기처럼 Scaffold 없이 띄워도 앱 글꼴을 상속 (#752)
+    return Material(
       color: BsColors.background,
       child: AnimatedBuilder(
         animation: _pageController,
@@ -157,7 +159,7 @@ class _IntroPageState extends State<IntroPage>
               child: BsPillButton(
                 label: _texts.skip,
                 isCompact: true,
-                isTextOnly: true,
+                isOnVideo: true,
                 onPressed: widget.onSkipped,
               ),
             ),

@@ -33,24 +33,36 @@ class _IntroFilmState extends State<IntroFilm> {
   );
   bool _hasStarted = false;
   bool _isReady = false;
+  bool _isMotionReduced = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_hasStarted) return;
-    _hasStarted = true;
-    unawaited(_start(isMotionReduced: BsMotion.isReduced(context)));
+    final bool wasMotionReduced = _isMotionReduced;
+    _isMotionReduced = BsMotion.isReduced(context);
+    if (!_hasStarted) {
+      _hasStarted = true;
+      unawaited(_start());
+    } else if (_isMotionReduced && !wasMotionReduced && _isReady) {
+      // 재생 중에 동작 줄이기가 전달되면 마지막 장면으로 (#751)
+      unawaited(_showLastFrame());
+    }
   }
 
-  Future<void> _start({required bool isMotionReduced}) async {
+  Future<void> _showLastFrame() async {
+    await _controller.pause();
+    await _controller.seekTo(_controller.value.duration);
+  }
+
+  Future<void> _start() async {
     try {
       await _controller.initialize();
       // 설치 직후 첫 화면은 그리기 준비로 멈출 수 있어(#697) 화면에 실제로 나온 뒤 재생
       await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
       if (!mounted) return;
       await _controller.setVolume(0);
-      if (isMotionReduced) {
-        await _controller.seekTo(_controller.value.duration);
+      if (_isMotionReduced) {
+        await _showLastFrame();
       } else {
         await _controller.play();
       }
