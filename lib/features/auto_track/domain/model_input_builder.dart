@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
+import 'align_kernels.dart';
 import 'plane_transform.dart';
 
 /// 컬러 영역 한 장: RGB 화소(행 우선, 3바이트), 영상 프레임 좌표의 왼쪽 위
@@ -62,6 +64,30 @@ abstract final class ModelInputBuilder {
     final int planeSize = width * height;
     for (int frameOrder = 0; frameOrder < _framesPerInput; frameOrder++) {
       final RgbPlane frame = frames[frameOrder];
+      if (AlignKernels.isUsable &&
+          AlignKernelBounds.canStack(
+            rgb: frame.rgb,
+            sourceWidth: frame.width,
+            sourceHeight: frame.height,
+            width: width,
+            height: height,
+          )) {
+        AlignKernels.stackPlane(
+          frame.rgb,
+          frame.width,
+          frame.height,
+          left,
+          top,
+          width,
+          height,
+          Float32List.sublistView(
+            stacked,
+            frameOrder * _channels * planeSize,
+            (frameOrder + 1) * _channels * planeSize,
+          ),
+        );
+        continue;
+      }
       for (int row = 0; row < height; row++) {
         final int sourceRow = top + row;
         if (sourceRow < 0 || sourceRow >= frame.height) continue;

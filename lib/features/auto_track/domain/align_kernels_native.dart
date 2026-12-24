@@ -148,6 +148,29 @@ external void _refine(
   Pointer<Double> shift,
 );
 
+@Native<
+  Void Function(
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Pointer<Float>,
+  )
+>(symbol: 'bs_stack_plane', isLeaf: true)
+external void _stackPlane(
+  Pointer<Uint8> rgb,
+  int sourceWidth,
+  int sourceHeight,
+  int left,
+  int top,
+  int width,
+  int height,
+  Pointer<Float> stacked,
+);
+
 /// native/align_kernels.c 호출 (버퍼는 복사 없이 넘김), 라이브러리가 없으면 Dart 계산
 abstract final class AlignKernels {
   /// false 면 Dart 계산 (시험에서 두 결과 비교)
@@ -296,5 +319,26 @@ abstract final class AlignKernels {
     shiftY,
     stride,
     shift.address,
+  );
+
+  /// stacked: 채널 평면 3개(각 width x height)를 담는 0 으로 채운 뷰
+  static void stackPlane(
+    Uint8List rgb,
+    int sourceWidth,
+    int sourceHeight,
+    int left,
+    int top,
+    int width,
+    int height,
+    Float32List stacked,
+  ) => _stackPlane(
+    rgb.address,
+    sourceWidth,
+    sourceHeight,
+    left,
+    top,
+    width,
+    height,
+    stacked.address,
   );
 }

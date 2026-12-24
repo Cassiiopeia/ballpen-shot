@@ -79,4 +79,15 @@ abstract final class AlignKernels {
     int stride,
     Float64List shift,
   ) => throw UnsupportedError('align kernels');
+
+  static void stackPlane(
+    Uint8List rgb,
+    int sourceWidth,
+    int sourceHeight,
+    int left,
+    int top,
+    int width,
+    int height,
+    Float32List stacked,
+  ) => throw UnsupportedError('align kernels');
 }

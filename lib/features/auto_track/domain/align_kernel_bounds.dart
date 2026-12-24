@@ -5,6 +5,20 @@ abstract final class AlignKernelBounds {
   static bool holds(List<int> buffer, int width, int height) =>
       width >= 0 && height >= 0 && buffer.length >= width * height;
 
+  /// 모델 입력 채우기: RGB 3바이트 화소가 모두 버퍼 안, 상자 크기가 음수가 아님
+  static bool canStack({
+    required List<int> rgb,
+    required int sourceWidth,
+    required int sourceHeight,
+    required int width,
+    required int height,
+  }) =>
+      width >= 0 &&
+      height >= 0 &&
+      sourceWidth >= 0 &&
+      sourceHeight >= 0 &&
+      rgb.length >= sourceWidth * sourceHeight * 3;
+
   /// 정사각 평균 축소: 배율 1 이상, 읽는 칸이 원본 안
   static bool canShrink({
     required List<int> source,
