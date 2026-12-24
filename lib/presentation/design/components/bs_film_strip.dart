@@ -256,13 +256,18 @@ class _BsFilmStripState extends State<BsFilmStrip>
         },
         onHorizontalDragUpdate: (DragUpdateDetails details) =>
             _onDragUpdate(details, viewport),
-        child: _buildTrack(viewport, clampedProgress),
+        child: _buildTrack(viewport, stripWidth, clampedProgress),
       ),
     );
   }
 
   /// 누름 영역 높이의 줄: 필름 > 재생 위치 선 > 시각 알약
-  Widget _buildTrack(BsFilmViewport viewport, double clampedProgress) {
+  Widget _buildTrack(
+    BsFilmViewport viewport,
+    double stripWidth,
+    double clampedProgress,
+  ) {
+    final double playheadX = viewport.left + clampedProgress * viewport.width;
     return SizedBox(
       height: BsSizes.touchTarget,
       child: Stack(
@@ -289,13 +294,13 @@ class _BsFilmStripState extends State<BsFilmStrip>
             ),
           ),
           BsFilmPlayhead(
-            left:
-                viewport.left +
-                clampedProgress * viewport.width -
-                BsSizes.filmPlayheadWidth / 2,
+            left: playheadX - BsSizes.filmPlayheadWidth / 2,
             top: _filmTopInset - BsSpacing.xs,
           ),
-          BsFilmTimeLabel(label: widget.timeLabel),
+          BsFilmTimeLabel(
+            label: widget.timeLabel,
+            alignmentX: clampDouble(playheadX / stripWidth * 2 - 1, -1, 1),
+          ),
         ],
       ),
     );
