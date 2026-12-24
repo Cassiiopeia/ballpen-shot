@@ -12,6 +12,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_segmented_control
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// "표시" 구역: 새 영상 좌우 반전, 거리 단위 (편집 기록 탭의 단위와 같은 값)
 class SettingsDisplaySection extends ConsumerWidget {
@@ -31,7 +32,7 @@ class SettingsDisplaySection extends ConsumerWidget {
         BsCardGroup(
           children: <Widget>[
             BsListRow(
-              icon: Icons.flip_rounded,
+              icon: BsRowIcons.mirror,
               title: mirrorTitle,
               trailing: BsSwitch(isOn: isMirrored),
               isToggledOn: isMirrored,
@@ -41,7 +42,7 @@ class SettingsDisplaySection extends ConsumerWidget {
                   .setIsMirrored(isMirrored: !isMirrored),
             ),
             BsListRow(
-              icon: Icons.straighten_rounded,
+              icon: BsRowIcons.distanceUnit,
               title: distanceUnitTitle,
               trailing: SizedBox(
                 width: BsSizes.rowSegmentWidth,

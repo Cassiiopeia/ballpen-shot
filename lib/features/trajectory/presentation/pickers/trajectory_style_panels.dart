@@ -12,6 +12,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 선 고르기 판의 문구: 화면 언어마다 하나
@@ -178,6 +179,7 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
     final TrajectoryStyle shown = widget.shown;
     return BsPanel(
       child: BsListRow(
+        icon: BsRowIcons.fadeOut,
         title: widget.texts.fadeTitle,
         description: widget.texts.fadeDescription,
         trailing: _isLocked

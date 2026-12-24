@@ -10,6 +10,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_usage_bar.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 설정 맨 위 판: 저장 공간 합계 + 막대(보관함 영상, 임시 파일) > 임시 파일 정리 줄
 class SettingsStoragePanel extends ConsumerWidget {
@@ -45,7 +46,7 @@ class SettingsStoragePanel extends ConsumerWidget {
         // 임시 파일이 없으면 정리 줄을 숨김
         if (hasTemporaryFiles || usage == null)
           BsListRow(
-            icon: Icons.cleaning_services_outlined,
+            icon: BsRowIcons.cleanup,
             title: cleanupTitle,
             valueText: usage == null
                 ? null

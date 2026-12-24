@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/ads/domain/ad_policy.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// "광고" 구역: 광고를 보고 광고 없는 저장 횟수 받기 (PRO는 숨김)
 class SettingsAdSection extends ConsumerStatefulWidget {
@@ -78,7 +79,7 @@ class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
         BsCardGroup(
           children: <Widget>[
             BsListRow(
-              icon: Icons.play_circle_outline_rounded,
+              icon: BsRowIcons.rewardedAd,
               title: SettingsAdSection.rowTitle,
               valueText: _isUnavailable
                   ? SettingsAdSection.unavailableValue
@@ -87,7 +88,7 @@ class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
             ),
             if (_isPrivacyOptionsRequired)
               BsListRow(
-                icon: Icons.privacy_tip_outlined,
+                icon: BsRowIcons.adPrivacy,
                 title: SettingsAdSection.privacyRowTitle,
                 onPressed: () =>
                     unawaited(ref.read(adGatewayProvider).showPrivacyOptions()),

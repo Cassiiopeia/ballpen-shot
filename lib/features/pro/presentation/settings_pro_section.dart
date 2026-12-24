@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 설정 맨 위 PRO 줄: 무료는 안내 시트, 구매자는 이용 중 표시
 class SettingsProSection extends ConsumerWidget {
@@ -26,7 +27,7 @@ class SettingsProSection extends ConsumerWidget {
       child: BsCardGroup(
         children: <Widget>[
           BsListRow(
-            icon: Icons.workspace_premium_outlined,
+            icon: BsRowIcons.pro,
             title: title,
             valueText: isPro ? ownedValue : offerValue,
             onPressed: () => unawaited(showProOfferSheet(context, ref)),

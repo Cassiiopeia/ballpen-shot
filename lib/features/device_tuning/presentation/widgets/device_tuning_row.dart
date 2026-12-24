@@ -11,6 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_status_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
 /// 설정 줄: 최적화 결과를 쉬운 말로, 오른쪽 버튼으로 다시 측정 (측정 중에는 진행 표시)
 class DeviceTuningRow extends ConsumerWidget {
@@ -29,7 +30,7 @@ class DeviceTuningRow extends ConsumerWidget {
     final bool isRunning = state.status == DeviceOptimizationStatus.running;
     final bool isDone = state.status == DeviceOptimizationStatus.done;
     return BsListRow(
-      icon: Icons.speed_rounded,
+      icon: BsRowIcons.deviceTuning,
       title: title,
       description: isRunning
           ? runningLine
