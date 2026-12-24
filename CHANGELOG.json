@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T03:20:50Z",
-    "currentVersion": "0.72.0",
+    "lastUpdated": "2026-12-24T04:08:56Z",
+    "currentVersion": "0.72.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 105
+    "totalReleases": 106
   },
   "releases": [
+    {
+      "version": "0.72.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 766,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 착지할 때 나오던 파동 효과는 직접 켤 때만 보여요\n  * 보관함에서 일부 영상의 미리보기가 검게 보이던 문제를 고쳤어요\n  * 동작 줄이기를 켜면 앱을 처음 열 때도 소개가 움직이지 않고 마지막 장면만 보여요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "착지할 때 나오던 파동 효과는 직접 켤 때만 보여요",
+            "보관함에서 일부 영상의 미리보기가 검게 보이던 문제를 고쳤어요",
+            "동작 줄이기를 켜면 앱을 처음 열 때도 소개가 움직이지 않고 마지막 장면만 보여요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- The ripple effect at the landing spot now appears only when you turn it on\n- Fixed an issue where some videos showed a black thumbnail in the library\n- With reduced motion on, the first-launch intro now shows only the final scene without moving",
+        "ja-JP": "- 着地点の波紋エフェクトは、自分でオンにしたときだけ表示されます\n- ライブラリで一部の動画のプレビューが黒く表示される問題を修正しました\n- 視差効果や動きを減らす設定では、初回起動の紹介が動かず最後の場面だけを表示します"
+      }
+    },
     {
       "version": "0.72.0",
       "project_type": "flutter",
