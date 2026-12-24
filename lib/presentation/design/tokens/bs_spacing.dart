@@ -164,8 +164,6 @@ abstract final class BsSizes {
   static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
-  // 첫 실행 소개: 질문 이름 칸 폭, 장면 높이 비율(처음 / 질문 판 위로 물러난 뒤)
-  static const double introQuestionLabelWidth = 56;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
   static const double introContentMaxWidth = 560;
   // 소개 아래 글 영역 높이: 장면 글 쪽, 질문 쪽 (남는 높이는 모두 장면이 가짐, 안전 영역 제외)

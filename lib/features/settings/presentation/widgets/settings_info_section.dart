@@ -25,7 +25,6 @@ class SettingsInfoSection extends ConsumerWidget {
   static const String privacyPolicyTitle = '개인정보처리방침';
   static const String appVersionTitle = '앱 버전';
   static const String replayIntroTitle = '앱 소개 다시 보기';
-  static const String replayIntroFinishLabel = '확인';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -122,7 +121,7 @@ class _ReplayIntroPage extends StatelessWidget {
   Widget build(BuildContext context) {
     void closePage() => Navigator.of(context).pop();
     return IntroPage(
-      finishLabel: SettingsInfoSection.replayIntroFinishLabel,
+      isReplay: true,
       onFinished: closePage,
       onSkipped: closePage,
     );

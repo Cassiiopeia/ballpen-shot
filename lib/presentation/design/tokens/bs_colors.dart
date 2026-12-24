@@ -4,6 +4,8 @@ import 'dart:ui';
 abstract final class BsColors {
   // 바탕 (순수 검정). 면은 테두리·그림자 없이 밝기 차로만 구분
   static const Color background = Color(0xff000000);
+  // 코스 그림의 밤하늘: 장면 위로 하늘을 이어 그릴 때 (ball_course 윗부분 색)
+  static const Color courseSky = Color(0xff040c20);
   // 영상 칸 빈 바탕
   static const Color surface = Color(0xff0d0d0d);
   // 판 (화면 위 카드)
