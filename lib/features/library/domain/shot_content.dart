@@ -85,6 +85,16 @@ class ShotContent {
         trim: trim,
       );
 
+  /// presetId: 고른 프리셋, 직접 고친 선이면 null
+  ShotContent withStyle(TrajectoryStyle style, String? presetId) => ShotContent(
+    flights: flights,
+    style: style,
+    selectedPresetId: presetId,
+    isMirrored: isMirrored,
+    overlay: overlay,
+    trim: trim,
+  );
+
   /// flights와 함께 첫 타구의 점을 points에도 기록 (타구 하나만 읽는 이전 버전이 열 수 있게)
   Map<String, Object?> toJson() => <String, Object?>{
     _flightsKey: <Object?>[

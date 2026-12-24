@@ -115,6 +115,27 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     ShotChange change,
   ) => _applyChange(changeName, () => _repository.updateShot(shotId, change));
 
+  /// 여러 샷을 한 번에 갱신 > 갱신한 샷 id (저장 실패면 빈 집합, 그새 없어진 샷은 빠짐)
+  Future<Set<String>> updateShots(
+    String changeName,
+    Set<String> shotIds,
+    ShotChange change,
+  ) async {
+    Set<String> updatedShotIds = const <String>{};
+    await _applyChange(changeName, () async {
+      final ShotLibraryIndex index = await _repository.updateShots(
+        shotIds,
+        change,
+      );
+      updatedShotIds = <String>{
+        for (final Shot shot in index.shots)
+          if (shotIds.contains(shot.id)) shot.id,
+      };
+      return index;
+    });
+    return updatedShotIds;
+  }
+
   /// 영상 정보: 저장된 값 그대로, 없으면(이전 저장분) 영상 사본에서 한 번 읽어 기록 (읽지 못하면 null)
   Future<ShotVideoInfo?> fillMissingVideoInfo(String shotId) async {
     final ShotLibraryState? library = state.value;
