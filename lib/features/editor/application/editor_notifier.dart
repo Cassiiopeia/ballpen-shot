@@ -275,13 +275,15 @@ class EditorNotifier extends Notifier<EditorState>
     );
     if (didApplyLandingMove(index, storedPosition, videoAspectRatio)) return;
     if (!isValidIndex) return;
+    final BallFlight? draggedFlight =
+        tailDrag.dragStartFlight ?? state.selectedFlight;
+    if (draggedFlight == null) return;
     state = state.copyWith(
-      flights: _flightsWithSelectedPoints(
+      flights: flightsWithSelected(
         TrajectoryPointEditing.withDraggedPoint(
-          points,
+          draggedFlight,
           index,
           storedPosition,
-          isAutoDetected: state.selectedFlight?.impactTime != null,
         ),
       ),
     );

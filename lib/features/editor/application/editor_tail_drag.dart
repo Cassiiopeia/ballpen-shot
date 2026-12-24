@@ -5,10 +5,14 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 
 /// 착지 점 끌기 (#249, #312, #625): 착지 점 > 꼬리 다시 그림·붙임 (예측 구간 손잡이는 착지만)
-/// 끌기 시작 때 타구를 기억해 끌기 중 매번 그 모습에서 다시 계산 (착지 끌기가 아니면 기억 없음)
+/// 끌기 시작 때 타구를 기억해 끌기 중 매번 그 모습에서 다시 계산 (착지·중간 점 공통)
 class EditorTailDrag {
   BallFlight? _baseFlight;
   int? _pointIndex;
+  BallFlight? _dragStartFlight;
+
+  /// 끌기 시작 때 타구 (끄는 중 아니면 null): 중간 점도 매 이동을 여기서 다시 계산해 누적 없음
+  BallFlight? get dragStartFlight => _dragStartFlight;
 
   // 3D 꼬리 계산 (별도 isolate), 결과가 오면 refreshed 로 다시 그림
   final LandingTailSolver solver = LandingTailSolver();
@@ -19,9 +23,10 @@ class EditorTailDrag {
   /// 착지 끌기 중인지 (끌기 중 꼬리 점 수가 바뀌어도 끌기 시작 타구 기준으로 계속)
   bool get isLandingDrag => _pointIndex != null;
 
-  /// 끌기 시작: 착지 점이면 타구와 점 기억
+  /// 끌기 시작: 타구 기억, 착지 점이면 착지 끌기 기준도 기억
   void begin(BallFlight? selectedFlight, int pointIndex) {
     final bool isLandingPoint = pointIndex == selectedFlight?.landingIndex;
+    _dragStartFlight = selectedFlight;
     _baseFlight = isLandingPoint ? selectedFlight : null;
     _pointIndex = isLandingPoint ? pointIndex : null;
   }
@@ -33,6 +38,7 @@ class EditorTailDrag {
   /// 끌기 끝: 놓은 모양은 그대로 고정 (늦게 온 3D 결과는 버림)
   void end() {
     if (_pointIndex != null) _lastMove = null;
+    _dragStartFlight = null;
     _baseFlight = null;
     _pointIndex = null;
   }
