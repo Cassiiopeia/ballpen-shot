@@ -25,6 +25,55 @@ class FollowedPath implements TrajectoryPath {
         ),
       );
 
+  /// smoothThrough 곡선이 S자가 되지 않게 점을 옮김 (heldIndexes 는 그대로, 양끝 포함, #645)
+  /// 평활 > 그래도 S자면 고정 점만 지나는 곡선 위에 나머지를 올림
+  static List<Offset> toOneBend(List<Offset> positions, Set<int> heldIndexes) {
+    final List<Offset> smoothed = AirPathSmoother.smoothHolding(
+      positions,
+      heldIndexes,
+      (List<Offset> candidate) => _smoothSplineThrough(candidate).samples,
+    );
+    final bool isOneBend =
+        AirPathSmoother.countCurvatureSignChanges(
+          _smoothSplineThrough(smoothed).samples,
+        ) ==
+        0;
+    return isOneBend ? smoothed : _placeOnHeldCurve(positions, heldIndexes);
+  }
+
+  /// 고정 점을 지나는 스플라인 위에 나머지 점을 원래 거리 비율대로 놓음
+  static List<Offset> _placeOnHeldCurve(
+    List<Offset> positions,
+    Set<int> heldIndexes,
+  ) {
+    final List<int> held = heldIndexes.toList()..sort();
+    final FollowedPath curve = _smoothSplineThrough(<Offset>[
+      for (final int index in held) positions[index],
+    ]);
+    final List<double> lengths = <double>[0];
+    for (int index = 1; index < positions.length; index++) {
+      lengths.add(
+        lengths.last + _nonZeroLength(positions[index] - positions[index - 1]),
+      );
+    }
+    final List<Offset> placed = List<Offset>.of(positions);
+    for (int span = 0; span < held.length - 1; span++) {
+      final int start = held[span];
+      final int end = held[span + 1];
+      final double startParameter = curve.knotParameters[span];
+      final double parameterSpan =
+          curve.knotParameters[span + 1] - startParameter;
+      for (int index = start + 1; index < end; index++) {
+        final double ratio =
+            (lengths[index] - lengths[start]) / (lengths[end] - lengths[start]);
+        placed[index] = curve.positionAt(
+          startParameter + parameterSpan * ratio,
+        );
+      }
+    }
+    return placed;
+  }
+
   static FollowedPath _smoothSplineThrough(List<Offset> positions) {
     final List<double> spanLengths = <double>[
       for (int span = 0; span < positions.length - 1; span++)

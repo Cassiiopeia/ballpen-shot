@@ -18,6 +18,7 @@ class BallFlight {
     this.impactTime,
     this.isPathFollowing = false,
     this.isObservedTrack = false,
+    this.isHandShaped = false,
     this.cameraMotion,
     List<TrajectoryVirtualSpan> virtualSpans = const <TrajectoryVirtualSpan>[],
     this.visibleUntil,
@@ -38,6 +39,7 @@ class BallFlight {
   static const String _impactTimeKey = 'impactTimeMicroseconds';
   static const String _isPathFollowingKey = 'isPathFollowing';
   static const String _isObservedTrackKey = 'isObservedTrack';
+  static const String _isHandShapedKey = 'isHandShaped';
   static const String _cameraMotionKey = 'cameraMotion';
   static const String _virtualSpansKey = 'virtualSpans';
   static const String _visibleUntilKey = 'visibleUntilMicroseconds';
@@ -57,6 +59,9 @@ class BallFlight {
 
   /// 점이 영상에서 잡힌 공 경로에서 고른 점 (곡선이 점을 매끄럽게 지남, 땅볼이면 땅볼 선이 우선)
   final bool isObservedTrack;
+
+  /// 손으로 점을 끈 자동 타구 (곡선 맞춤이 끈 점을 이상점으로 버리지 않게 점을 지남, #645)
+  final bool isHandShaped;
 
   /// 카메라 움직임 (null: 고정 카메라·분석 전·정합 실패 = 화면 고정)
   final CameraMotionTrack? cameraMotion;
@@ -116,7 +121,7 @@ class BallFlight {
         ];
 
   /// points로 만든 곡선 (처음 쓸 때 한 번 계산)
-  /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 점은 전부 따라감
+  /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍었거나 점을 끈 타구는 점을 따라감
   late final TrajectoryCurve curve = _buildCurve();
 
   // 저장한 관측 선이 있으면 그 선 + 꼬리 점, 없으면 점으로 계산
@@ -142,7 +147,7 @@ class BallFlight {
       isOutlierRejectionEnabled: impactTime != null,
       isPathFollowing: isPathFollowing,
       // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
-      isSmoothFollowing: isObservedTrack || _hasHandShapedTail,
+      isSmoothFollowing: isObservedTrack || isHandShaped || _hasHandShapedTail,
     );
   }
 
@@ -186,6 +191,7 @@ class BallFlight {
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
     isObservedTrack: isObservedTrack,
+    isHandShaped: isHandShaped,
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
@@ -203,11 +209,13 @@ class BallFlight {
   BallFlight withPoints(
     List<TrajectoryPoint> replacedPoints, {
     TrajectoryExtrapolatedTail? replacedTail,
+    bool? isHandShaped,
   }) => BallFlight(
     points: replacedPoints,
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
     isObservedTrack: isObservedTrack,
+    isHandShaped: isHandShaped ?? this.isHandShaped,
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
@@ -228,6 +236,7 @@ class BallFlight {
     impactTime: impactTime,
     isPathFollowing: isPathFollowing,
     isObservedTrack: isObservedTrack,
+    isHandShaped: isHandShaped,
     cameraMotion: cameraMotion,
     virtualSpans: virtualSpans,
     visibleUntil: visibleUntil,
@@ -296,6 +305,7 @@ class BallFlight {
     _impactTimeKey: impactTime?.inMicroseconds,
     if (isPathFollowing) _isPathFollowingKey: true,
     if (isObservedTrack) _isObservedTrackKey: true,
+    if (isHandShaped) _isHandShapedKey: true,
     if (cameraMotion case final CameraMotionTrack motion)
       _cameraMotionKey: motion.toJson(),
     if (virtualSpans.isNotEmpty)
@@ -334,6 +344,7 @@ class BallFlight {
           : null,
       isPathFollowing: json[_isPathFollowingKey] == true,
       isObservedTrack: json[_isObservedTrackKey] == true,
+      isHandShaped: json[_isHandShapedKey] == true,
       cameraMotion: CameraMotionTrack.fromJson(json[_cameraMotionKey]),
       virtualSpans: TrajectoryVirtualSpan.listFromJson(json[_virtualSpansKey]),
       visibleUntil: visibleUntilValue is num && visibleUntilValue.isFinite
@@ -371,6 +382,7 @@ class BallFlight {
           other.impactTime == impactTime &&
           other.isPathFollowing == isPathFollowing &&
           other.isObservedTrack == isObservedTrack &&
+          other.isHandShaped == isHandShaped &&
           other.cameraMotion == cameraMotion &&
           other.visibleUntil == visibleUntil &&
           other.extrapolatedTail == extrapolatedTail &&
@@ -385,6 +397,7 @@ class BallFlight {
     impactTime,
     isPathFollowing,
     isObservedTrack,
+    isHandShaped,
     cameraMotion,
     visibleUntil,
     extrapolatedTail,

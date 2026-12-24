@@ -32,7 +32,7 @@ class TrajectoryCurve {
   /// 찍은 점(시간순) > 곡선. 0개 empty, 1개 표본 1개, 2개 직선
   /// isOutlierRejectionEnabled: 곡선에서 크게 벗어난 점을 모양 계산에서 제외 (자동 감지 점용)
   /// isPathFollowing: 곡선 피팅 없이 점을 그대로 지남 (땅볼)
-  /// isSmoothFollowing: 곡선 피팅 없이 점을 매끄럽게 지남 (관측 경로에서 고른 점, 땅볼이 아닐 때)
+  /// isSmoothFollowing: 곡선 피팅 없이 점을 매끄럽게 지남 (관측 경로에서 고른 점·손으로 끈 점, 땅볼이 아닐 때)
   factory TrajectoryCurve.fromPoints(
     List<TrajectoryPoint> points, {
     bool isOutlierRejectionEnabled = false,
