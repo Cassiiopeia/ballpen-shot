@@ -133,7 +133,7 @@ class TrajectoryCurve {
   // 당기기 시작 자리의 상한 (선 길이 비율): 꼭대기가 끝에 있어도 당길 구간을 남김
   static const double _latestPullStart = 0.9;
 
-  /// 선 끝을 landing 에 맞춘 곡선 (#648): 꼭대기 뒤만 당김, 시각과 진행률은 그대로
+  /// 선 끝을 landing 에 맞춘 곡선: 꼭대기 뒤만 당김, 시각과 진행률은 그대로
   TrajectoryCurve pulledTo(Offset landing) {
     final TrajectoryPath? path = _path;
     if (path == null || samples.length < 2 || samples.last == landing) {

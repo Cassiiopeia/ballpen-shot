@@ -188,7 +188,7 @@ class BallFlight {
     if (_isUserLandingMissed(fitted)) {
       return TrajectoryCurve.reachingEnd(points);
     }
-    // 그 밖의 옮긴 착지: 2차 곡선을 착지까지 당김 (#648)
+    // 그 밖의 옮긴 착지: 2차 곡선을 착지까지 당김
     return isLandingMoved ? fitted.pulledTo(points.last.position) : fitted;
   }
 

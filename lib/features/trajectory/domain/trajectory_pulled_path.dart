@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 
-/// 끝을 착지까지 당긴 경로 (#648): 꼭대기까지는 그대로, 내려오는 구간을 꼭대기 기준으로 늘이거나 줄임
+/// 끝을 착지까지 당긴 경로: 꼭대기까지는 그대로, 내려오는 구간을 꼭대기 기준으로 늘이거나 줄임
 /// 꼭대기 접선이 가로라 꺾이지 않고, 착지 위치에 연속이라 끄는 동안 모양이 튀지 않음
 class TrajectoryPulledPath implements TrajectoryPath {
   TrajectoryPulledPath({
