@@ -1,14 +1,52 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T11:22:12Z",
-    "currentVersion": "0.73.3",
+    "lastUpdated": "2026-12-24T15:11:31Z",
+    "currentVersion": "0.74.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 110
+    "totalReleases": 111
   },
   "releases": [
+    {
+      "version": "0.74.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 815,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 처음 켤 때 내 선을 고를 수 있어요\n  * 만든 샷들의 선을 한 번에 바꿀 수 있어요\n  * 분석한 영상은 가위 한 번으로 치기 2초 전부터 잘라요\n* **개선**\n  * 확인 창을 버튼 두 개와 짧은 문구로 바꿨어요\n  * 무료는 하루 3개, 다시 찾기 1회이고 선 모양·효과는 PRO 예요\n* **버그 수정**\n  * 큰 글자에서 시간 표시가 버튼에 가려지던 문제를 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "처음 켤 때 내 선을 고를 수 있어요",
+            "만든 샷들의 선을 한 번에 바꿀 수 있어요",
+            "분석한 영상은 가위 한 번으로 치기 2초 전부터 잘라요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "확인 창을 버튼 두 개와 짧은 문구로 바꿨어요",
+            "무료는 하루 3개, 다시 찾기 1회이고 선 모양·효과는 PRO 예요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "큰 글자에서 시간 표시가 버튼에 가려지던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Pick your line style the first time you open the app\n- Change the line on all your shots at once\n- Trim an analyzed video to 2 seconds before impact with one tap on the scissors\n- Confirmation dialogs now have two buttons and shorter text\n- Free plan: 3 videos a day and 1 retry; line shapes and effects are PRO\n- Fixed the time label being covered by a button with large text",
+        "ja-JP": "- 初回起動時に自分の線を選べます\n- 作ったショットの線をまとめて変更できます\n- 解析した動画はハサミ一回でインパクトの2秒前から切り取れます\n- 確認画面を2つのボタンと短い文にしました\n- 無料は1日3本、再検出は1回。線の形とエフェクトはPROです\n- 大きい文字で時間表示がボタンに隠れる不具合を直しました"
+      }
+    },
     {
       "version": "0.73.3",
       "project_type": "flutter",
