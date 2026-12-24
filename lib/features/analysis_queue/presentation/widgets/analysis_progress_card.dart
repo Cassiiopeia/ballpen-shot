@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_done_seen_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -39,9 +40,6 @@ class AnalysisProgressCard extends ConsumerWidget {
   final Future<void> Function() onPressed;
   final ValueChanged<AnalysisJob> onRetryPressed;
 
-  static const String _importNote = '가져온 영상부터 분석해요';
-  static const String _openResultNote = '눌러서 결과 보기';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AnalysisQueueSummary summary = ref.watch(
@@ -49,10 +47,11 @@ class AnalysisProgressCard extends ConsumerWidget {
     );
     final VideoImportState importState = ref.watch(videoImportProvider);
     final int? seenBatch = ref.watch(seenAnalysisBatchProvider);
+    final AppLocalizations texts = AppLocalizations.of(context);
     final Widget? card = importState.isShownInBar
-        ? _buildImportCard(ref, importState)
+        ? _buildImportCard(ref, importState, texts)
         : _isShown(summary, seenBatch)
-        ? _buildQueueCard(ref, summary)
+        ? _buildQueueCard(ref, summary, texts)
         : null;
     return BsAnimatedSize(
       alignment: Alignment.topCenter,
@@ -71,7 +70,11 @@ class AnalysisProgressCard extends ConsumerWidget {
       (summary.totalCount > 0 &&
           summary.batchJobs.first.batchNumber != seenBatch);
 
-  Widget _buildImportCard(WidgetRef ref, VideoImportState importState) {
+  Widget _buildImportCard(
+    WidgetRef ref,
+    VideoImportState importState,
+    AppLocalizations texts,
+  ) {
     final String title = switch (importState.phase) {
       VideoImportPhase.importing ||
       VideoImportPhase.completed => VideoImportLabels.formatImporting(
@@ -85,7 +88,7 @@ class AnalysisProgressCard extends ConsumerWidget {
     };
     return _buildCard(
       title: title,
-      line: _importNote,
+      line: texts.analysisCardImportNote,
       progress: importState.isCountUnknown
           ? null
           : importState.progressFraction,
@@ -106,7 +109,11 @@ class AnalysisProgressCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildQueueCard(WidgetRef ref, AnalysisQueueSummary summary) {
+  Widget _buildQueueCard(
+    WidgetRef ref,
+    AnalysisQueueSummary summary,
+    AppLocalizations texts,
+  ) {
     final bool isDone = !summary.hasActiveJob;
     // 분석이 메모리를 기다리는 동안은 단계 대신 "잠시 멈춤"
     final bool isPaused =
@@ -124,7 +131,7 @@ class AnalysisProgressCard extends ConsumerWidget {
               : AnalysisStatusLabels.formatCardLine(summary))
         : hasFailed
         ? AnalysisStatusLabels.formatFailedNote(summary.failedCount)
-        : _openResultNote;
+        : texts.analysisCardOpenResultNote;
     return _buildCard(
       title: title,
       line: line,

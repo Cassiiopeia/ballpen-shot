@@ -16,6 +16,9 @@ IOS_ICON_DIR = REPO_ROOT / "ios/Runner/Assets.xcassets/AppIcon.appiconset"
 ANDROID_RES_DIR = REPO_ROOT / "android/app/src/main/res"
 WEB_DIR = REPO_ROOT / "web"
 PLAY_STORE_ICON_PATH = REPO_ROOT / "brand" / "play_store_icon_512.png"
+# 구매 화면 비교표 머리 등 앱 안에서 쓰는 사본 (pubspec assets)
+IN_APP_ICON_PATH = REPO_ROOT / "assets/brand/app_icon.png"
+IN_APP_ICON_SIZE_PIXELS = 128
 
 # mipmap 폴더별 런처 아이콘 한 변 크기(px)
 ANDROID_LAUNCHER_SIZE_PIXELS_BY_DENSITY = {
@@ -84,7 +87,8 @@ def main() -> None:
     android_count = generate_android_icons(master_icon)
     web_count = generate_web_icons(master_icon)
     save_resized(master_icon, PLAY_STORE_ICON_PATH, PLAY_STORE_ICON_SIZE_PIXELS)
-    print(f"iOS {ios_count}개, Android {android_count}개, 웹 {web_count}개, Play 스토어 1개 생성")
+    save_resized(master_icon, IN_APP_ICON_PATH, IN_APP_ICON_SIZE_PIXELS)
+    print(f"iOS {ios_count}개, Android {android_count}개, 웹 {web_count}개, Play 스토어 1개, 앱 안 1개 생성")
 
 
 if __name__ == "__main__":

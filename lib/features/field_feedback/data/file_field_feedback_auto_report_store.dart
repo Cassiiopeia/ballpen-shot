@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_auto_report.dart';
 
@@ -28,7 +29,7 @@ class FileFieldFeedbackAutoReportStore implements FieldFeedbackAutoReportStore {
     await for (final FileSystemEntity entity in directory.list()) {
       if (entity is! File || !entity.path.endsWith(fileExtension)) continue;
       final FieldFeedbackAutoReport? report = FieldFeedbackAutoReport.fromJson(
-        _decodeOrNull(await entity.readAsString()),
+        await readJsonFileOrNull(entity),
       );
       if (report == null) continue;
       await _renameToCurrentHashName(entity, directory, report.eventKey);
@@ -82,7 +83,7 @@ class FileFieldFeedbackAutoReportStore implements FieldFeedbackAutoReportStore {
       '${(await _rootDirectory()).path}/$sentKeysFileName',
     );
     if (!await file.exists()) return <String>[];
-    final Object? decoded = _decodeOrNull(await file.readAsString());
+    final Object? decoded = await readJsonFileOrNull(file);
     return <String>[
       if (decoded is List<Object?>)
         for (final Object? key in decoded)
@@ -120,13 +121,5 @@ class FileFieldFeedbackAutoReportStore implements FieldFeedbackAutoReportStore {
       hash = ((hash ^ codeUnit) * fnvPrime) & unsigned32BitMask;
     }
     return hash.toRadixString(16).padLeft(8, '0');
-  }
-
-  static Object? _decodeOrNull(String text) {
-    try {
-      return jsonDecode(text);
-    } on FormatException {
-      return null;
-    }
   }
 }

@@ -23,7 +23,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 치는 순간 지정 타구 줄 4가지
 /// 궤적 없음(분석 가능): (못 찾았으면 안내) > 점 찍기 > 치는 순간 지정 / 고르기: 안내 > 취소, 여기서 분석
@@ -102,12 +101,15 @@ class EditorImpactPickRow extends ConsumerWidget {
       builder: (BuildContext context, bool isPlaying, _) {
         if (isPlaying) {
           return EditorContextLine(
-            children: <Widget>[_buildHint(EditorContextRow.playingHint)],
+            children: <Widget>[EditorContextHint(EditorContextRow.playingHint)],
           );
         }
         return EditorContextLine(
           children: <Widget>[
-            if (hasMissedShots) _buildHint(_notFoundHint) else const Spacer(),
+            if (hasMissedShots)
+              EditorContextHint(_notFoundHint)
+            else
+              const Spacer(),
             BsPillButton(
               label: EditorContextRow.addPointLabel,
               isCompact: true,
@@ -141,7 +143,7 @@ class EditorImpactPickRow extends ConsumerWidget {
   ) {
     return EditorContextLine(
       children: <Widget>[
-        _buildHint(
+        EditorContextHint(
           entry == ImpactPickEntry.afterAutoNotFound
               ? notFoundPickHint
               : pickHint,
@@ -204,7 +206,7 @@ class EditorImpactPickRow extends ConsumerWidget {
           )
         else
           AnalysisTrajectoryMark(fraction: autoTrackState.progress.fraction),
-        _buildHint(
+        EditorContextHint(
           isPaused
               ? AutoTrackStatusLabels.formatPausedProgress(
                   autoTrackState.progress,
@@ -232,7 +234,7 @@ class EditorImpactPickRow extends ConsumerWidget {
   ) {
     return EditorContextLine(
       children: <Widget>[
-        _buildHint('$placingHint\n점 $pointCount개'),
+        EditorContextHint('$placingHint\n점 $pointCount개'),
         BsPillButton(
           label: finishPlacingLabel,
           isCompact: true,
@@ -243,20 +245,6 @@ class EditorImpactPickRow extends ConsumerWidget {
           },
         ),
       ],
-    );
-  }
-
-  Widget _buildHint(String message) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.only(right: BsSpacing.sm),
-        child: Text(
-          message,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-        ),
-      ),
     );
   }
 }

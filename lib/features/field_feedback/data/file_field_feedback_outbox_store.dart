@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/features/field_feedback/application/field_feedback_outbox.dart';
 
@@ -24,7 +25,7 @@ class FileFieldFeedbackOutboxStore implements FieldFeedbackOutboxStore {
     await for (final FileSystemEntity entity in directory.list()) {
       if (entity is! File || !entity.path.endsWith(fileExtension)) continue;
       final FieldFeedbackOutboxEntry? entry = FieldFeedbackOutboxEntry.fromJson(
-        _decodeOrNull(await entity.readAsString()),
+        await readJsonFileOrNull(entity),
       );
       if (entry != null) entries.add(entry);
     }
@@ -52,12 +53,4 @@ class FileFieldFeedbackOutboxStore implements FieldFeedbackOutboxStore {
 
   File _fileOf(Directory directory, String localSessionId) =>
       File('${directory.path}/$localSessionId$fileExtension');
-
-  static Object? _decodeOrNull(String text) {
-    try {
-      return jsonDecode(text);
-    } on FormatException {
-      return null;
-    }
-  }
 }

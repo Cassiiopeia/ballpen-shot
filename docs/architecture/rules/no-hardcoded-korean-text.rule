@@ -1,0 +1,7 @@
+# 새 화면 문구는 lib/l10n/*.arb 에 적음 (#813). .allow 는 옮기기 전 파일 목록이며 줄이기만 함
+# 제외: 번역 원본·생성물, 시험용 화면(개발 도구, 현장 피드백)
+description=한글 문구 직접 적기 금지 (AppLocalizations 사용, #813)
+paths=lib/
+extensions=.dart
+exclude=lib/l10n/,lib/features/dev_tools/,lib/features/field_feedback/
+pattern=^(?![ \t]*//)[^\n]*?['"][^'"\n]*[가-힣]
