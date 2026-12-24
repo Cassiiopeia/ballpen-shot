@@ -97,6 +97,29 @@ class ShotContent {
     isTrimAuto: isTrimAuto,
   );
 
+  /// 자동 구간을 지금 타구에 맞춘 내용 (직접 정한 구간·길이를 모르면 그대로, 정할 수 없으면 전체 + 자동 끔)
+  ShotContent withResolvedTrim(Duration videoDuration) {
+    final ShotTrimRange? current = trim;
+    if (!isTrimAuto || current == null || videoDuration <= Duration.zero) {
+      return this;
+    }
+    final ShotTrimRange? resolved = ShotTrimRange.resolvedAutoFor(
+      current,
+      flights,
+      videoDuration: videoDuration,
+    );
+    if (resolved == current) return this;
+    return ShotContent(
+      flights: flights,
+      style: style,
+      selectedPresetId: selectedPresetId,
+      isMirrored: isMirrored,
+      overlay: overlay,
+      trim: resolved,
+      isTrimAuto: resolved != null,
+    );
+  }
+
   /// presetId: 고른 프리셋, 직접 고친 선이면 null
   ShotContent withStyle(TrajectoryStyle style, String? presetId) =>
       copyWith(style: style, selectedPresetId: () => presetId);

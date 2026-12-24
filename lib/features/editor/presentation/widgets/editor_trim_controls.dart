@@ -36,14 +36,6 @@ class EditorTrimToggleButton extends ConsumerWidget {
         (EditorState state) => (state.trim != null, state.isTrimAuto),
       ),
     );
-    ref.listen<ShotTrimRange?>(
-      editorProvider.select(
-        (EditorState state) =>
-            EditorTrimEditing.selectedSuggestion(state, playback.videoDuration),
-      ),
-      (_, ShotTrimRange? suggestion) =>
-          EditorTrimEditing.followSelectedFlight(ref, suggestion),
-    );
     if (!ShotTrimRange.canTrim(playback.videoDuration)) {
       return const SizedBox.square(dimension: BsSizes.iconButton);
     }
