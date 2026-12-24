@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -48,8 +50,9 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   // 다시 시도에 쓰는 마지막 실행
   Future<void> Function()? _lastRun;
   bool _isCancelRequested = false;
-  // 진행 중인 전달: "{동작}:{영상 경로}" (자동 저장 중 저장 버튼을 눌러도 두 번 담지 않음)
-  final Set<String> _runningDeliveries = <String>{};
+  // 진행 중인 전달: "{동작}:{영상 경로}" > 끝남 (자동 저장 중 저장 버튼을 눌러도 두 번 담지 않음)
+  final Map<String, Completer<void>> _runningDeliveries =
+      <String, Completer<void>>{};
 
   @override
   VideoExportState build() => const VideoExportState();
@@ -155,14 +158,19 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     actionName: 'share',
   );
 
-  /// 시트를 닫을 때: 내보낸 영상 삭제 > 대기 상태 (진행 중에는 무시)
+  /// 시트를 닫을 때: 대기 상태 > 진행 중인 저장·공유를 기다림 > 내보낸 영상 삭제 (만드는 중에는 무시)
   Future<void> reset() async {
     if (state.isRunning) return;
     final String? outputVideoPath = state.outputVideoPath;
     state = const VideoExportState();
-    if (outputVideoPath != null) {
-      await ref.read(videoExportServiceProvider).deleteExport(outputVideoPath);
-    }
+    if (outputVideoPath == null) return;
+    // 복사가 끝나기 전에 지우면 갤러리 저장이 조용히 실패
+    await Future.wait(<Future<void>>[
+      for (final MapEntry<String, Completer<void>> delivery
+          in _runningDeliveries.entries)
+        if (delivery.key.endsWith(outputVideoPath)) delivery.value.future,
+    ]);
+    await ref.read(videoExportServiceProvider).deleteExport(outputVideoPath);
   }
 
   Future<void> _deliver({
@@ -174,7 +182,9 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     final String? outputVideoPath = state.outputVideoPath;
     if (outputVideoPath == null) return;
     final String deliveryKey = '$actionName:$outputVideoPath';
-    if (!_runningDeliveries.add(deliveryKey)) return;
+    if (_runningDeliveries.containsKey(deliveryKey)) return;
+    final Completer<void> finished = Completer<void>();
+    _runningDeliveries[deliveryKey] = finished;
     // 같은 알림이 다시 와도 화면이 변화를 알아채도록 먼저 비움
     state = state.withDeliveryNotice(VideoExportDeliveryNotice.none);
     try {
@@ -194,6 +204,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       state = state.withDeliveryNotice(failureNotice);
     } finally {
       _runningDeliveries.remove(deliveryKey);
+      finished.complete();
     }
   }
 
