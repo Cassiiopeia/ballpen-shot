@@ -6,6 +6,7 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash_providers.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_progress_line_recorder.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 
 /// 크래시 보고 시트 상태 2개: idle 띄울 것 없음, requested 띄울 차례 (홈 화면이 띄우고 markShown)
@@ -19,7 +20,7 @@ final crashReportPromptProvider =
 /// 크래시 보고 시트를 띄울지 판정
 abstract final class CrashReportPromptPolicy {
   /// 같은 종료에 이미 답했으면 안 물음, 크래시·ANR 은 항상 물음,
-  /// 메모리 부족 종료는 분석 중이었을 때만 물음 (백그라운드에서 시스템이 정리한 종료는 사용자가 겪은 문제가 아님)
+  /// 메모리 부족·분석 중 끊김은 분석 중이었을 때만 물음 (백그라운드에서 시스템이 정리한 종료는 사용자가 겪은 문제가 아님)
   static bool shouldAsk({
     required PreviousRunCrash crash,
     required bool hasAnalyzingMarkerAtExit,
@@ -28,7 +29,8 @@ abstract final class CrashReportPromptPolicy {
     if (crash.fingerprint == answeredFingerprint) return false;
     return switch (crash.kind) {
       PreviousRunCrashKind.crash => true,
-      PreviousRunCrashKind.memoryKill => hasAnalyzingMarkerAtExit,
+      PreviousRunCrashKind.memoryKill ||
+      PreviousRunCrashKind.analysisInterrupted => hasAnalyzingMarkerAtExit,
     };
   }
 }
@@ -86,6 +88,8 @@ class CrashReportPromptNotifier extends Notifier<CrashReportPromptState> {
     final Future<String?> previousAnalyzingShotId = ref
         .read(analyzingShotMarkerProvider)
         .readPreviousAnalyzingShotId();
+    // 진행 한 줄 기록 시작
+    ref.read(analysisProgressLineRecorderProvider);
     final PreviousRunCrash? crash = await ref.read(
       previousRunCrashProvider.future,
     );
