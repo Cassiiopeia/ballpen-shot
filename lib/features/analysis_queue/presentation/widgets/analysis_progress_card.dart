@@ -65,11 +65,11 @@ class AnalysisProgressCard extends ConsumerWidget {
     );
   }
 
-  /// 진행 중·실패가 남음, 또는 방금 끝나 아직 안 본 묶음
+  /// 진행 중·실패가 남음, 또는 마지막으로 본 것보다 새 묶음 (옛 묶음은 새 작업이 빠져도 다시 뜨지 않음)
   bool _isShown(AnalysisQueueSummary summary, int? seenBatch) =>
       summary.isVisible ||
       (summary.totalCount > 0 &&
-          summary.batchJobs.first.batchNumber != seenBatch);
+          summary.batchJobs.first.batchNumber > (seenBatch ?? -1));
 
   Widget _buildImportCard(
     WidgetRef ref,

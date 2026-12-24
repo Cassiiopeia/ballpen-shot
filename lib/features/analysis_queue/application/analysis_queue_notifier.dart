@@ -83,12 +83,14 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     bool isLowMemoryRetry = false,
   }) {
     if (!isAnalysisSupported) return;
+    // 번호 먼저 (이전 작업을 뺀 뒤 정하면 다시 시도가 새 묶음이 됨)
+    final int batchNumber = _resolveBatchNumber();
     removeShotJobs(<String>{shotId});
     final AnalysisJob job = AnalysisJob(
       id: _nextJobId++,
       videoPath: videoPath,
       shotId: shotId,
-      batchNumber: _resolveBatchNumber(),
+      batchNumber: batchNumber,
       isLowMemoryRetry: isLowMemoryRetry,
     );
     final int firstWaitingPosition = state.indexWhere(
