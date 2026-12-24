@@ -4,10 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import 'package:ballpen_shot/core/config/mobile_platform.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/core/process_exit/analysis_trace_file_store.dart';
+import 'package:ballpen_shot/core/process_exit/interrupted_analysis_record.dart';
+import 'package:ballpen_shot/core/process_exit/ios_previous_exit_estimator.dart';
+import 'package:ballpen_shot/core/process_exit/platform_ios_exit_diagnostics_reader.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash_providers.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report.dart';
@@ -57,5 +62,23 @@ final diagnosticReportProvider = FutureProvider.autoDispose<DiagnosticReport>((
     ),
     logLines: AppLogger.recentLines(maximumCount: diagnosticLogLineCount),
     previousCrashText: previousCrash?.toReportText(),
+    interruptedAnalysisText: await _readInterruptedAnalysisText(ref),
   );
 });
+
+/// 마지막으로 끊긴 분석 기록 + 지금까지 받은 앱 종료 횟수 (기록이 없으면 null)
+Future<String?> _readInterruptedAnalysisText(Ref ref) async {
+  if (!isMobilePlatform) return null;
+  final InterruptedAnalysisRecord? record = InterruptedAnalysisRecord.decode(
+    await ref.read(analysisTraceFileStoreProvider).readInterruptedRecord(),
+  );
+  if (record == null) return null;
+  final Map<Object?, Object?>? diagnostics = Platform.isIOS
+      ? await const PlatformIosExitDiagnosticsReader().read()
+      : null;
+  return record.toReportText(
+    InterruptedAnalysisRecord.readTotals(
+      diagnostics?[IosPreviousExitEstimator.appExitMetricKey],
+    ),
+  );
+}
