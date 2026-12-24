@@ -164,7 +164,8 @@ class _IntroPageState extends ConsumerState<IntroPage>
     ];
     final double position = _pagePosition.clamp(0.0, _lastPageIndex.toDouble());
     final int from = position.floor().clamp(0, _lastPageIndex - 1);
-    return heights[from] + (heights[from + 1] - heights[from]) * (position - from);
+    return heights[from] +
+        (heights[from + 1] - heights[from]) * (position - from);
   }
 
   // 장면의 선: 잠긴 것을 미리 보는 중이면 그 선, 아니면 새 영상이 쓸 선

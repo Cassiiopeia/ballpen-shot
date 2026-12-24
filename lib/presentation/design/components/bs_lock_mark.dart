@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
-import '../tokens/bs_colors.dart';
 import '../tokens/bs_spacing.dart';
+import 'bs_pro_mark.dart';
 
-/// 잠긴 항목 표시: 작은 자물쇠 (설명 글 없음, 음성 안내는 '잠김')
+/// 잠긴 항목 표시: 작은 PRO 표식 (설명 글 없음, 음성 안내는 '잠김')
 class BsLockMark extends StatelessWidget {
   const BsLockMark({super.key});
 
@@ -11,11 +11,10 @@ class BsLockMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(
-      Icons.lock_rounded,
-      size: BsSizes.tileBadgeIcon,
-      color: BsColors.textSecondary,
-      semanticLabel: semanticLabel,
+    return Semantics(
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: const BsProMark(height: BsSizes.proMarkSmallHeight),
     );
   }
 }

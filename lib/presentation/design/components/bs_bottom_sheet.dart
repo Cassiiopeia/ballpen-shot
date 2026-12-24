@@ -15,6 +15,8 @@ Future<T?> showBsBottomSheet<T>({
   bool isDismissible = true,
   // false: 뒤 화면을 어둡게 하지 않음 (입력 결과를 뒤에서 확인하는 시트)
   bool isScrimVisible = true,
+  // true: 내용이 시트 가장자리·맨 위까지 채움 (손잡이는 내용 위에 겹침)
+  bool isFullBleed = false,
   // 시트 면 전체를 감쌈 (열린 뒤 상태에 따라 끌어 닫기를 막는 시트용)
   Widget Function(Widget frame)? wrapFrame,
 }) {
@@ -36,6 +38,7 @@ Future<T?> showBsBottomSheet<T>({
     builder: (BuildContext sheetContext) {
       final Widget frame = BsSheetFrame(
         hasHandle: isDismissible,
+        isFullBleed: isFullBleed,
         child: builder(sheetContext),
       );
       return wrapFrame == null ? frame : wrapFrame(frame);
@@ -43,21 +46,45 @@ Future<T?> showBsBottomSheet<T>({
   );
 }
 
-/// 시트 면: 손잡이(끌어 닫을 수 있을 때) > 내용 > 아래 16 + 안전 영역
+/// 시트 면: 손잡이(끌어 닫을 수 있을 때) > 내용 > 아래 16 + 안전 영역 (isFullBleed: 여백 없이, 손잡이는 겹침)
 class BsSheetFrame extends StatelessWidget {
-  const BsSheetFrame({super.key, required this.child, this.hasHandle = true});
+  const BsSheetFrame({
+    super.key,
+    required this.child,
+    this.hasHandle = true,
+    this.isFullBleed = false,
+  });
 
   final Widget child;
   final bool hasHandle;
+  final bool isFullBleed;
 
   @override
   Widget build(BuildContext context) {
+    const BorderRadius corners = BorderRadius.vertical(
+      top: Radius.circular(BsRadius.sheet),
+    );
+    if (isFullBleed) {
+      return ClipRRect(
+        borderRadius: corners,
+        child: ColoredBox(
+          color: BsColors.background,
+          child: SafeArea(
+            top: false,
+            child: Stack(
+              children: <Widget>[
+                child,
+                Positioned(top: 0, left: 0, right: 0, child: _buildHandle()),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: BsColors.sheet,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BsRadius.sheet),
-        ),
+        borderRadius: corners,
       ),
       child: SafeArea(
         top: false,

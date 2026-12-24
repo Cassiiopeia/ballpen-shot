@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/settings_pro_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/pages/trajectory_default_style_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_analysis_section.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_display_section.dart';
@@ -31,7 +34,10 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isLibrarySupported = ref.watch(isShotLibrarySupportedProvider);
     final List<Widget> sections = <Widget>[
-      if (ref.watch(isProOfferedProvider)) SettingsProSection(),
+      if (ref.watch(isProOfferedProvider))
+        SettingsProSection(
+          onPickLines: () => unawaited(openTrajectoryDefaultStylePage(context)),
+        ),
       if (isLibrarySupported) const SettingsStoragePanel(),
       if (isLibrarySupported) const SettingsLibraryPanel(),
       if (isLibrarySupported) const SettingsTrajectorySection(),

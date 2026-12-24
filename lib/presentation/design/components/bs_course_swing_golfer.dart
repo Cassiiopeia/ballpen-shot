@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
+import 'bs_illustration.dart';
 
 /// 코스 장면 위 골퍼의 스윙: 백스윙 > 내려치기(임팩트) > 팔로스루, 클럽만 장갑을 축으로 돎
 /// 배경·클럽·장갑 3층을 겹쳐 그림, 진행 0은 원본 그림과 같은 자세
-class CourseSwingGolfer extends StatelessWidget {
-  const CourseSwingGolfer({super.key, required this.swingSeconds});
+class BsCourseSwingGolfer extends StatelessWidget {
+  const BsCourseSwingGolfer({super.key, required this.swingSeconds});
 
   // 스윙 시작 뒤 지난 시간 (초)
   final double swingSeconds;
@@ -95,8 +95,7 @@ class CourseSwingGolfer extends StatelessWidget {
     }
     if (seconds < _returnStartSeconds) {
       final double ratio = Curves.easeOut.transform(
-        ((seconds - impactSeconds) /
-                (_followThroughEndSeconds - impactSeconds))
+        ((seconds - impactSeconds) / (_followThroughEndSeconds - impactSeconds))
             .clamp(0.0, 1.0),
       );
       return (
@@ -106,12 +105,14 @@ class CourseSwingGolfer extends StatelessWidget {
       );
     }
     final double ratio = Curves.easeInOut.transform(
-      ((seconds - _returnStartSeconds) / _returnDurationSeconds).clamp(0.0, 1.0),
+      ((seconds - _returnStartSeconds) / _returnDurationSeconds).clamp(
+        0.0,
+        1.0,
+      ),
     );
     // 한 바퀴(-360도)가 원래 자세
     return (
-      degrees:
-          _followThroughDegrees + (-360 - _followThroughDegrees) * ratio,
+      degrees: _followThroughDegrees + (-360 - _followThroughDegrees) * ratio,
       stretch: 1,
     );
   }

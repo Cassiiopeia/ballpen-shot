@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,7 +8,6 @@ import 'package:ballpen_shot/features/settings/presentation/pages/trajectory_def
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
@@ -34,11 +35,7 @@ class SettingsTrajectorySection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void openStylePage() => Navigator.of(context).push(
-      BsFadeScaleRoute<void>(
-        builder: (BuildContext context) => const TrajectoryDefaultStylePage(),
-      ),
-    );
+    void openStylePage() => unawaited(openTrajectoryDefaultStylePage(context));
     final String styleName = toStyleName(ref.watch(newVideoStyleProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

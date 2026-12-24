@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 /// 설정 줄 앞 아이콘: 뜻 하나에 아이콘 하나 (선 아이콘)
 abstract final class BsRowIcons {
   // PRO, 저장 공간
-  static const IconData pro = Icons.workspace_premium_outlined;
   static const IconData cleanup = Icons.cleaning_services_outlined;
   // 궤적 선
   static const IconData lineStyle = Icons.brush_outlined;

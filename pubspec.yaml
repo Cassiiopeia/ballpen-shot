@@ -56,6 +56,8 @@ flutter:
     - assets/models/
     # 마스코트 그림 (BsIllustrationKind 로만 참조)
     - assets/illustrations/
+    # 앱 아이콘 사본 (brand 스크립트가 만듦, BsAppIcon 로만 참조)
+    - assets/brand/
 
 dependency_overrides:
   # 고른 영상 56개를 동시에 읽어 복사하던 file_picker_darwin 을 하나씩 읽게 고침 (#383)
