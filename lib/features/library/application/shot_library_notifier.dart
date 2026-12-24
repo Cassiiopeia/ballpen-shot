@@ -87,7 +87,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return createdIndex.shots.last.id;
   }
 
-  /// 분석할 새 샷 만들기(분석 기록 pending) > 만든 샷 (실패 시 사유를 기록하고 null)
+  /// 분석할 새 샷 만들기(분석 기록 pending, 분석을 시작하면 하루 분석 수에 셈) > 만든 샷 (실패 시 사유를 기록하고 null)
   Future<Shot?> createAnalyzingShot({
     required String sourceVideoPath,
     required double videoAspectRatio,
@@ -100,6 +100,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
         videoAspectRatio: videoAspectRatio,
         content: content,
         analysis: ShotAnalysis.requested,
+        isDailyAnalysisUncounted: true,
       );
       createdShot = index.shots.last;
       return index;
@@ -113,6 +114,27 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     String shotId,
     ShotChange change,
   ) => _applyChange(changeName, () => _repository.updateShot(shotId, change));
+
+  /// 여러 샷을 한 번에 갱신 > 갱신한 샷 id (저장 실패면 빈 집합, 그새 없어진 샷은 빠짐)
+  Future<Set<String>> updateShots(
+    String changeName,
+    Set<String> shotIds,
+    ShotChange change,
+  ) async {
+    Set<String> updatedShotIds = const <String>{};
+    await _applyChange(changeName, () async {
+      final ShotLibraryIndex index = await _repository.updateShots(
+        shotIds,
+        change,
+      );
+      updatedShotIds = <String>{
+        for (final Shot shot in index.shots)
+          if (shotIds.contains(shot.id)) shot.id,
+      };
+      return index;
+    });
+    return updatedShotIds;
+  }
 
   /// 영상 정보: 저장된 값 그대로, 없으면(이전 저장분) 영상 사본에서 한 번 읽어 기록 (읽지 못하면 null)
   Future<ShotVideoInfo?> fillMissingVideoInfo(String shotId) async {

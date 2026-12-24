@@ -77,6 +77,7 @@ class FileShotRepository implements ShotRepository {
     required double videoAspectRatio,
     required ShotContent content,
     ShotAnalysis? analysis,
+    bool isDailyAnalysisUncounted = false,
   }) {
     return _runInOrder(() async {
       final DateTime now = _readNow();
@@ -108,6 +109,7 @@ class FileShotRepository implements ShotRepository {
         videoInfo: videoInfo,
         content: content,
         analysis: analysis,
+        isDailyAnalysisUncounted: isDailyAnalysisUncounted,
         createdAt: now,
         updatedAt: now,
       );
@@ -132,6 +134,20 @@ class FileShotRepository implements ShotRepository {
       return _replaceIndex(
         _index.withShotReplaced(await _refreshThumbnail(changedShot)),
       );
+    });
+  }
+
+  @override
+  Future<ShotLibraryIndex> updateShots(Set<String> shotIds, ShotChange change) {
+    return _runInOrder(() {
+      final DateTime now = _readNow();
+      ShotLibraryIndex nextIndex = _index;
+      for (final Shot shot in _index.shots) {
+        if (shotIds.contains(shot.id)) {
+          nextIndex = nextIndex.withShotReplaced(change(shot, now));
+        }
+      }
+      return _replaceIndex(nextIndex);
     });
   }
 

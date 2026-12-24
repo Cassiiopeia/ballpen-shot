@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/trajectory_default_style_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -38,9 +39,7 @@ class SettingsTrajectorySection extends ConsumerWidget {
         builder: (BuildContext context) => const TrajectoryDefaultStylePage(),
       ),
     );
-    final String styleName = toStyleName(
-      ref.watch(defaultTrajectoryStyleProvider),
-    );
+    final String styleName = toStyleName(ref.watch(newVideoStyleProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

@@ -1,40 +1,61 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
+import 'package:ballpen_shot/features/library/application/shot_line_request_provider.dart';
+import 'package:ballpen_shot/features/library/domain/shot_line_change.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_color_picker.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 
-/// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리·자동 페이드, 누르면 바로 저장
+/// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리·자동 페이드·기존 샷에도 적용, 누르면 바로 저장
 /// 편집 화면 "기본값으로 사용"과 같은 값
 class TrajectoryDefaultStylePage extends ConsumerWidget {
   const TrajectoryDefaultStylePage({super.key});
 
   static const String title = '새 영상의 선';
-  static const String presetTitle = '선 모양';
-  static const String colorTitle = '색';
-  static const String thicknessTitle = '두께';
-  static const String fadeTitle = '자동 페이드';
-  static const String tailTitle = '꼬리';
+  static const String applyToShotsTitle = '기존 샷에도 적용';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final TrajectoryStyle style = ref.watch(defaultTrajectoryStyleProvider);
+    // 화면에 보이는 값 (무료는 투어 + 고른 색)
+    final TrajectoryStyle shown = ref.watch(newVideoStyleProvider);
+    // 저장하는 값 (무료에서 색만 바꿔도 저장해 둔 모양은 남음)
+    final TrajectoryStyle saved =
+        ref.watch(shotLibraryProvider).value?.defaultStyle ??
+        trajectoryPresets.first.style;
+    final bool hasShots = ref.watch(
+      shotLibraryProvider.select(
+        (AsyncValue<ShotLibraryState> library) =>
+            library.value?.shots.isNotEmpty ?? false,
+      ),
+    );
+    final bool hasAllLineStyles = ref.watch(
+      featureAccessProvider.select(
+        (FeatureAccess access) => access.hasAllLineStyles,
+      ),
+    );
     void save(TrajectoryStyle changed) =>
         ref.read(shotLibraryProvider.notifier).saveDefaultStyle(changed);
+    void previewLocked(TrajectoryStyle changed) => unawaited(
+      showLockedStylePreview(
+        context,
+        ref,
+        preview: changed,
+        onUnlocked: () => save(changed),
+      ),
+    );
     return SettingsScreenScaffold(
       title: title,
       body: Column(
@@ -48,24 +69,23 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.all(BsSpacing.screenEdge),
               children: <Widget>[
-                _buildPresetPanel(style, save),
-                const SizedBox(height: BsSpacing.md),
-                _buildColorPanel(style, save),
-                const SizedBox(height: BsSpacing.md),
-                _buildLinePanel(style, save),
-                const SizedBox(height: BsSpacing.md),
-                BsPanel(
-                  child: BsListRow(
-                    icon: BsRowIcons.fadeOut,
-                    title: fadeTitle,
-                    description: '착지 후 선이 서서히 사라져요',
-                    trailing: BsSwitch(isOn: style.isFadeOutEnabled),
-                    isToggledOn: style.isFadeOutEnabled,
-                    onPressed: () => save(
-                      style.copyWith(isFadeOutEnabled: !style.isFadeOutEnabled),
+                TrajectoryStylePanels(
+                  texts: TrajectoryStylePanelTexts.korean,
+                  shown: shown,
+                  saved: saved,
+                  hasAllLineStyles: hasAllLineStyles,
+                  onSave: save,
+                  onLocked: previewLocked,
+                ),
+                if (hasShots) ...<Widget>[
+                  const SizedBox(height: BsSpacing.md),
+                  BsPanel(
+                    child: BsListRow(
+                      title: applyToShotsTitle,
+                      onPressed: () => _onApplyToShotsPressed(context, ref),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -74,99 +94,19 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
     );
   }
 
-  Widget _buildPresetPanel(
-    TrajectoryStyle style,
-    ValueChanged<TrajectoryStyle> save,
-  ) {
-    final String? selectedPresetId = trajectoryPresets
-        .where((TrajectoryPreset preset) => preset.isSameLook(style))
-        .firstOrNull
-        ?.id;
-    return _TitledPanel(
-      title: presetTitle,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: TrajectoryPresetPicker(
-          selectedPresetId: selectedPresetId,
-          onPicked: (TrajectoryPreset preset) =>
-              save(preset.styleKeepingUserChoices(style)),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildColorPanel(
-    TrajectoryStyle style,
-    ValueChanged<TrajectoryStyle> save,
-  ) {
-    return _TitledPanel(
-      title: colorTitle,
-      child: TrajectoryColorPicker(
-        selectedColor: style.color,
-        onPicked: (Color color) => save(
-          TrajectoryStyleOptions.withColor(
-            style,
-            color,
-            BsColors.trajectoryPalette,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLinePanel(
-    TrajectoryStyle style,
-    ValueChanged<TrajectoryStyle> save,
-  ) {
-    return _TitledPanel(
-      title: thicknessTitle,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          TrajectorySegmentPicker<double>(
-            options: TrajectorySegmentPicker.thicknessOptions(),
-            selectedValue: TrajectoryStyleOptions.toNearestThicknessStep(
-              style.thickness,
-            ),
-            onPicked: (double thickness) =>
-                save(style.copyWith(thickness: thickness)),
-          ),
-          const SizedBox(height: BsSpacing.xl),
-          const Text(tailTitle, style: BsTypography.sectionTitle),
-          const SizedBox(height: BsSpacing.md),
-          TrajectorySegmentPicker<TrajectoryTail>(
-            options: TrajectorySegmentPicker.tailOptions(),
-            selectedValue: style.tail,
-            onPicked: (TrajectoryTail tail) => save(style.copyWith(tail: tail)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 제목 + 내용 판
-class _TitledPanel extends StatelessWidget {
-  const _TitledPanel({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return BsPanel(
-      padding: const EdgeInsets.all(BsSpacing.cardInset),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(title, style: BsTypography.sectionTitle),
-            const SizedBox(height: BsSpacing.md),
-            child,
-          ],
-        ),
-      ),
-    );
+  /// 저장한 새 영상의 선을 보관함 선택 모드로 넘김 (무료는 색만) > 설정을 닫음
+  void _onApplyToShotsPressed(BuildContext context, WidgetRef ref) {
+    final TrajectoryStyle saved = ref.read(newVideoStyleProvider);
+    final TrajectoryPreset? preset = trajectoryPresets
+        .where((TrajectoryPreset preset) => preset.isSameLook(saved))
+        .firstOrNull;
+    ref
+        .read(shotLineRequestProvider.notifier)
+        .request(
+          ref.read(featureAccessProvider).hasAllLineStyles
+              ? ShotLineChange(shape: saved, presetId: preset?.id)
+              : ShotLineChange(color: saved.color),
+        );
+    Navigator.of(context).popUntil((Route<void> route) => route.isFirst);
   }
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -110,11 +111,17 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
     );
     AppLogger.info(_logTag, 'delivery : ${delivery.name}');
     if (delivery == SharedVideoDelivery.addToLibrary) {
+      final List<String> videoPaths = await confirmNewVideos(
+        context,
+        ref,
+        batch.videoPaths,
+      );
+      if (!mounted || videoPaths.isEmpty) return;
       _showMessage(_addedToLibraryMessage);
       await ref
           .read(backgroundAnalysisCoordinatorProvider)
           .importVideos(
-            batch.videoPaths,
+            videoPaths,
             readVideoAspectRatio: widget.videoPicker.readVideoAspectRatio,
           );
       return;

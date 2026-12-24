@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/export_logo_sheet.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_defaults_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_options_panel.dart';
-import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_choice_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
@@ -37,7 +36,15 @@ class SettingsExportSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final VideoExportOptions options = ref.watch(videoExportDefaultsProvider);
+    final VideoExportOptions saved = ref.watch(videoExportDefaultsProvider);
+    final bool hasAllChoices = ref.watch(
+      featureAccessProvider.select(
+        (FeatureAccess access) => access.hasAllExportChoices,
+      ),
+    );
+    final VideoExportOptions options = hasAllChoices
+        ? saved
+        : saved.toFreeChoices();
     final VideoExportDefaultsNotifier notifier = ref.read(
       videoExportDefaultsProvider.notifier,
     );
@@ -64,6 +71,19 @@ class SettingsExportSection extends ConsumerWidget {
               title: EditorExportOptionsPanel.trajectoryTitle,
               choiceLabels: _trajectoryLabels,
               selectedValue: _toTrajectoryChoice(options),
+              lockedChoices: hasAllChoices
+                  ? const <_ExportTrajectoryChoice>{}
+                  : _trajectoryLabels.keys
+                        .where(
+                          (_ExportTrajectoryChoice choice) =>
+                              _withTrajectoryChoice(
+                                options,
+                                choice,
+                              ).trajectoryDisplay !=
+                              ExportTrajectoryDisplay.drawAlongPlayback,
+                        )
+                        .toSet(),
+              onLockedChosen: () => unawaited(showProOfferSheet(context, ref)),
               onSelected: (_ExportTrajectoryChoice choice) => notifier.change(
                 (VideoExportOptions current) =>
                     _withTrajectoryChoice(current, choice),
@@ -75,20 +95,20 @@ class SettingsExportSection extends ConsumerWidget {
               title: EditorExportOptionsPanel.speedTitle,
               choiceLabels: EditorExportOptionsPanel.speedLabels,
               selectedValue: options.playbackSpeed,
+              lockedChoices: hasAllChoices
+                  ? const <ExportPlaybackSpeed>{}
+                  : ExportPlaybackSpeed.values
+                        .where(
+                          (ExportPlaybackSpeed speed) =>
+                              speed != ExportPlaybackSpeed.normal,
+                        )
+                        .toSet(),
+              onLockedChosen: () => unawaited(showProOfferSheet(context, ref)),
               onSelected: (ExportPlaybackSpeed speed) => notifier.change(
                 (VideoExportOptions current) =>
                     current.copyWith(playbackSpeed: speed),
               ),
             ),
-            if (ref.watch(isProOfferedProvider))
-              BsListRow(
-                icon: Icons.branding_watermark_outlined,
-                title: EditorExportOptionsPanel.logoTitle,
-                valueText: ref.watch(exportLogoProvider).isApplied
-                    ? EditorExportOptionsPanel.logoOnLabel
-                    : EditorExportOptionsPanel.logoOffLabel,
-                onPressed: () => unawaited(showExportLogoSheet(context)),
-              ),
           ],
         ),
       ],
@@ -103,6 +123,8 @@ class SettingsExportSection extends ConsumerWidget {
     required Map<T, String> choiceLabels,
     required T selectedValue,
     required ValueChanged<T> onSelected,
+    Set<T> lockedChoices = const <Never>{},
+    VoidCallback? onLockedChosen,
   }) {
     return BsListRow(
       icon: icon,
@@ -114,8 +136,12 @@ class SettingsExportSection extends ConsumerWidget {
           title: title,
           choiceLabels: choiceLabels,
           selectedValue: selectedValue,
+          lockedChoices: lockedChoices,
         );
-        if (chosen != null) onSelected(chosen);
+        if (chosen == null) return;
+        lockedChoices.contains(chosen)
+            ? onLockedChosen?.call()
+            : onSelected(chosen);
       },
     );
   }

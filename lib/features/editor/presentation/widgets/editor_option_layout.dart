@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -37,10 +38,13 @@ class EditorOptionField extends StatelessWidget {
     required this.label,
     required this.child,
     this.isLabelInline = false,
+    this.isLocked = false,
   });
 
   final String label;
   final Widget child;
+  // 이름 옆 자물쇠
+  final bool isLocked;
   // true: 이름을 조작 왼쪽 같은 줄에 둠 (패널 높이를 줄일 때, #414)
   final bool isLabelInline;
 
@@ -49,11 +53,7 @@ class EditorOptionField extends StatelessWidget {
     if (isLabelInline) {
       return Row(
         children: <Widget>[
-          Text(
-            label,
-            maxLines: 1,
-            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-          ),
+          _buildLabel(),
           const SizedBox(width: BsSpacing.sm),
           Expanded(child: child),
         ],
@@ -63,13 +63,26 @@ class EditorOptionField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text(
-          label,
-          maxLines: 1,
-          style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
-        ),
+        _buildLabel(),
         const SizedBox(height: BsSpacing.xs),
         child,
+      ],
+    );
+  }
+
+  Widget _buildLabel() {
+    final Widget text = Text(
+      label,
+      maxLines: 1,
+      style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+    );
+    if (!isLocked) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        text,
+        const SizedBox(width: BsSpacing.xs),
+        const BsLockMark(),
       ],
     );
   }

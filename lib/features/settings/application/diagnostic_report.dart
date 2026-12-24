@@ -1,4 +1,4 @@
-/// 진단 정보: 앱 버전, 기기·OS, (직전 크래시), 최근 분석 요약, 최근 로그
+/// 진단 정보: 앱 버전, 기기·OS, (직전 크래시), (끊긴 분석), 최근 분석 요약, 최근 로그
 /// 영상 내용·계정은 없음, 영상 파일 이름은 분석 요약에 포함
 class DiagnosticReport {
   const DiagnosticReport({
@@ -7,6 +7,7 @@ class DiagnosticReport {
     required this.analysisSummaries,
     required this.logLines,
     this.previousCrashText,
+    this.interruptedAnalysisText,
   });
 
   // "0.7.1 (18)" 형태
@@ -18,6 +19,8 @@ class DiagnosticReport {
   final List<String> logLines;
   // 크래시 보고에서 보내기를 고른 때만 있음: 직전 종료 사유·스택·직전 로그 글
   final String? previousCrashText;
+  // 분석이 끊긴 적이 있을 때만: 마지막 진행 상태·앱 종료 횟수
+  final String? interruptedAnalysisText;
 
   /// 메일 본문·복사용 텍스트: 항목별 머리글 + 내용
   String toText() {
@@ -28,6 +31,11 @@ class DiagnosticReport {
     if (previousCrashText != null) {
       text
         ..writeln(previousCrashText)
+        ..writeln();
+    }
+    if (interruptedAnalysisText != null) {
+      text
+        ..writeln(interruptedAnalysisText)
         ..writeln();
     }
     text.writeln('[recent analyses : ${analysisSummaries.length}]');

@@ -10,9 +10,22 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 설정과 같은 코스 위의 선. 진행값이 없으면 설정 미리보기 그대로 표시
 class TrajectoryCourse extends StatelessWidget {
-  const TrajectoryCourse({super.key, required this.style, this.progress});
+  const TrajectoryCourse({
+    super.key,
+    required this.style,
+    this.progress,
+    this.background,
+    this.lineHeightFactor = 1,
+  });
   final TrajectoryStyle style;
   final Animation<double>? progress;
+  // 코스 그림 대신 쓸 장면 (null: 기본 코스 그림)
+  final Widget? background;
+  // 선 영역 높이 배수 (1보다 크면 출발점은 그대로, 꼭대기만 장면 위 하늘로)
+  final double lineHeightFactor;
+
+  // 선 출발점(미리보기 곡선 y .82)이 높이 배수와 무관하게 제자리인 세로 정렬
+  static const double _lineAlignmentY = 0.64;
 
   // 코스 그림의 골퍼 앞과 깃발을 잇는 영역
   static const double aspectRatio = 16 / 9;
@@ -25,13 +38,16 @@ class TrajectoryCourse extends StatelessWidget {
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
+        clipBehavior: Clip.none,
         children: <Widget>[
-          const BsIllustration.fill(
-            kind: BsIllustrationKind.trajectoryPreviewScene,
-          ),
+          background ??
+              const BsIllustration.fill(
+                kind: BsIllustrationKind.trajectoryPreviewScene,
+              ),
           FractionallySizedBox(
-            alignment: const Alignment(lineAlignmentX, 0),
+            alignment: const Alignment(lineAlignmentX, _lineAlignmentY),
             widthFactor: lineWidthFactor,
+            heightFactor: lineHeightFactor,
             child: flight == null
                 ? AnimatedSwitcher(
                     duration: BsMotion.resolve(context, BsMotion.normal),

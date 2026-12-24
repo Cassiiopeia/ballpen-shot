@@ -10,6 +10,8 @@ class DeviceMemoryBudget {
     this.isLowMemory = false,
     this.memoryClassMegabytes,
     this.largeMemoryClassMegabytes,
+    this.footprintMegabytes,
+    this.thermalState,
   });
 
   /// 네이티브 응답 > 읽기 1회 (모르는 플랫폼·빈 응답은 null)
@@ -24,6 +26,8 @@ class DeviceMemoryBudget {
       isLowMemory: reply['isLowMemory'] == true,
       memoryClassMegabytes: _toInt(reply['memoryClassMb']),
       largeMemoryClassMegabytes: _toInt(reply['largeMemoryClassMb']),
+      footprintMegabytes: _toInt(reply['footprintMb']),
+      thermalState: _toInt(reply['thermalState']),
     );
   }
 
@@ -41,6 +45,10 @@ class DeviceMemoryBudget {
   // Android Java 힙 한도 (기록용: 분석 메모리는 대부분 네이티브라 예산 계산에는 안 씀)
   final int? memoryClassMegabytes;
   final int? largeMemoryClassMegabytes;
+  // iOS 만: 앱이 지금 쓰는 메모리 (phys_footprint)
+  final int? footprintMegabytes;
+  // 발열 단계 (iOS 0..3, Android 0..6, 클수록 뜨거움)
+  final int? thermalState;
 
   /// 분석에 쓸 수 있는 예산 MB (모르면 null)
   /// iOS: 남은 한도 (0 이면 물리 RAM x 0.5), Android: 시스템 정리 문턱까지 남은 양 (lowMemory 면 0)

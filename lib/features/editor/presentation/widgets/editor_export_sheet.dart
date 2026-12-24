@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
-import 'package:ballpen_shot/features/editor/application/export_logo_notifier.dart';
+import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
@@ -11,7 +11,6 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
-import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -35,6 +34,7 @@ Future<void> showEditorExportSheet(
   required int sourceVideoBytes,
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
+  required Duration Function() readSavedDuration,
   ValueNotifier<bool>? mirrorChoice,
   String title = EditorExportSheet.optionsTitle,
   bool isProRequired = false,
@@ -55,6 +55,7 @@ Future<void> showEditorExportSheet(
       sourceVideoBytes: sourceVideoBytes,
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
+      readSavedDuration: readSavedDuration,
       mirrorChoice: mirrorChoice,
       title: title,
       isProRequired: isProRequired,
@@ -70,6 +71,7 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceVideoBytes,
     required this.sourceShortSidePixels,
     required this.onSavePressed,
+    required this.readSavedDuration,
     this.mirrorChoice,
     this.title = optionsTitle,
     this.isProRequired = false,
@@ -84,10 +86,13 @@ class EditorExportSheet extends ConsumerWidget {
   final int sourceVideoBytes;
   final int sourceShortSidePixels;
   final VoidCallback onSavePressed;
+  // 지금 옵션으로 저장하면 나올 영상 길이
+  final Duration Function() readSavedDuration;
   // 보관함에서는 저장된 방향을 그대로 사용
   final ValueNotifier<bool>? mirrorChoice;
 
   static const String optionsTitle = BsLabels.saveVideo;
+  static const String savedDurationLabel = '저장 길이';
   static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
   static const String encodeStageLabel = '2/2 영상 합성 중';
   static const String encodeOnlyStageLabel = '영상 합성 중';
@@ -137,7 +142,7 @@ class EditorExportSheet extends ConsumerWidget {
     );
   }
 
-  /// 옵션: 제목 + 예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
+  /// 옵션: 제목 + 저장 길이·예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
   List<Widget> _buildHeader(WidgetRef ref, VideoExportState state) {
     final VideoExportStatus status = state.status;
     if (status == VideoExportStatus.idle) {
@@ -145,11 +150,10 @@ class EditorExportSheet extends ConsumerWidget {
         BsSheetTitle(
           title,
           trailing: Text(
-            EditorExportTexts.describeEstimatedSize(
-              ref.watch(videoExportOptionsProvider),
-              sourceVideoBytes,
-              sourceShortSidePixels,
-            ),
+            '$savedDurationLabel '
+            '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
+            '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}',
+            textAlign: TextAlign.end,
             style: BsTypography.label.copyWith(color: BsColors.textSecondary),
           ),
         ),
@@ -241,18 +245,13 @@ class EditorExportSheet extends ConsumerWidget {
     ];
   }
 
-  /// PRO 기능이면 먼저 확인 > 고른 전달 동작을 옵션에 담아 내보내기 시작
+  /// 이어 저장은 PRO 확인 먼저 > 고른 전달 동작을 옵션에 담아 내보내기 시작
   Future<void> _startWith(
     BuildContext context,
     WidgetRef ref,
     ExportAfterAction afterAction,
   ) async {
-    // 상품이 없으면 켜 둔 로고는 빼고 저장 (결제 화면으로 막지 않음)
-    final bool isUsingPro =
-        isProRequired ||
-        (ref.read(isProOfferedProvider) &&
-            ref.read(exportLogoProvider).isApplied);
-    if (isUsingPro && !ref.read(featureAccessProvider).hasProFeatures) {
+    if (isProRequired && !ref.read(featureAccessProvider).canJoinShots) {
       final bool isBought = await showProOfferSheet(context, ref);
       if (!isBought || !context.mounted) return;
     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
@@ -52,9 +53,12 @@ class _EditorAnalysisIndicatorState
     ref.read(editorSessionProvider).analysisLink?.cancelAnalysis();
   }
 
-  /// 다시 분석: 화면 밖 분석 연결이 있으면 대기열 맨 앞, 없으면 편집기 안에서
-  void _onReanalyzePressed() {
+  /// 다시 분석: 샷은 다시 찾기 확인 > 화면 밖 분석 연결이 있으면 대기열 맨 앞, 없으면 편집기 안에서
+  Future<void> _onReanalyzePressed() async {
     BsHaptics.light();
+    final String? shotId = ref.read(editorSessionProvider).shotId;
+    if (shotId != null && !await confirmRefind(context, ref, shotId)) return;
+    if (!mounted) return;
     final AutoTrackNotifier autoTrackNotifier = ref.read(
       autoTrackProvider.notifier,
     );
