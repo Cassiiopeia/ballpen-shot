@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 
-/// 남은 새 영상 분석 수 (제한 없으면 null): 오늘 성공한 수 + 아직 분석 중인 새 영상을 뺀 값
+/// 남은 새 영상 분석 수 (제한 없으면 null): 오늘 분석을 시작한 새 영상 + 시작을 기다리는 새 영상을 뺀 값
 final remainingAnalysisCountProvider = Provider<int?>((Ref ref) {
   ref.watch(dailyAnalysisCountProvider);
   final int? remaining = ref
@@ -19,7 +19,7 @@ final remainingAnalysisCountProvider = Provider<int?>((Ref ref) {
       );
   if (remaining == null) return null;
   final ShotLibraryState? library = ref.watch(shotLibraryProvider).value;
-  // 분석 중이거나 대기 중인 새 영상은 끝나기 전에도 자리를 차지 (실패·취소하면 풀림)
+  // 대기 중인 새 영상은 시작 전에도 자리를 차지 (시작 전에 취소하면 풀림)
   final int pendingNewVideoCount = ref.watch(analysisQueueProvider).where((
     AnalysisJob job,
   ) {

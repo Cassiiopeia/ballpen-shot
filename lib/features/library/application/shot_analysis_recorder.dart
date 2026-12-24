@@ -84,9 +84,9 @@ class ShotAnalysisRecorder {
         latestShot.withAnalysisFailed(failureReasonName: reason.name, now: now),
   );
 
-  /// 하루 분석 수에서 뺌: 앱이 꺼져 이어 하는 분석
-  Future<void> recordDailyExempt(String shotId) => _changeShot(
-    'daily count exempted',
+  /// 하루 분석 수에 센 샷으로 표시
+  Future<void> recordDailyCounted(String shotId) => _changeShot(
+    'daily count marked',
     shotId,
     (Shot latestShot, _) =>
         latestShot.copyWith(isDailyAnalysisUncounted: false),

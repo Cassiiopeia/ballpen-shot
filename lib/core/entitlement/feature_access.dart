@@ -143,7 +143,7 @@ class FeatureAccess {
   /// 기록 카드 모양 (false면 기본 모양)
   bool get hasAllScorecardStyles => !isLimited;
 
-  /// 오늘 분석에 성공한 수 > 남은 새 영상 분석 수 (제한 없으면 null)
+  /// 오늘 분석을 시작한 새 영상 수 > 남은 새 영상 분석 수 (제한 없으면 null)
   int? toRemainingAnalyses(int analyzedTodayCount) {
     if (!isLimited) return null;
     final int remaining = freeDailyAnalysisCount - analyzedTodayCount;
