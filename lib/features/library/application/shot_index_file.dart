@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
+import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 
 /// 색인 파일 입출력: 읽기(깨진 파일 격리), 임시 파일 > rename 교체 쓰기
@@ -25,7 +26,7 @@ class ShotIndexFile {
     if (!await _indexFile.exists()) return ShotLibraryIndex.empty;
     try {
       return ShotLibraryIndex.fromJson(
-        jsonDecode(await _indexFile.readAsString()),
+        jsonDecode(await readUtf8Text(_indexFile)),
       );
     } on FormatException catch (error) {
       AppLogger.error(
@@ -43,10 +44,14 @@ class ShotIndexFile {
     if (!await _indexFile.exists()) await write(index);
   }
 
-  /// 샷 파일을 지워도 되는지 판단할 색인 원문 (색인이 없거나 격리한 색인이 있으면 null)
+  /// 샷 파일을 지워도 되는지 판단할 색인 원문 (색인이 없거나 깨졌거나 격리한 색인이 있으면 null)
   Future<String?> readTrustedText() async {
     if (await _corruptFile.exists() || !await _indexFile.exists()) return null;
-    return _indexFile.readAsString();
+    try {
+      return await readUtf8Text(_indexFile);
+    } on FormatException {
+      return null;
+    }
   }
 
   /// 색인 교체: 임시 파일에 전부 쓴 뒤 rename (중간 실패 시 기존 색인 유지)
