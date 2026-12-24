@@ -44,8 +44,11 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
   /// 여러 단계로 타구를 바꾸는 동안 계산을 미루고 끝에 1회
   void runAsOneFlightChange(void Function() change) {
     _isTrimResolvePaused = true;
-    change();
-    _isTrimResolvePaused = false;
+    try {
+      change();
+    } finally {
+      _isTrimResolvePaused = false;
+    }
     resolveAutoTrim();
   }
 
