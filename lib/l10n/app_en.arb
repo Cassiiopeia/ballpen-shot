@@ -93,7 +93,7 @@
   "proChipEffect": "Effect",
   "proChipLandingApex": "Landing and apex",
   "adSectionTitle": "Ads",
-  "adRowTitle": "Watch an ad, skip ads {count} times",
+  "adRowTitle": "Watch an ad for {count} ad-free saves",
   "adUnavailable": "No ad available right now",
   "adPrivacy": "Ad privacy settings",
   "adCreditsLeft": "{count} left",
