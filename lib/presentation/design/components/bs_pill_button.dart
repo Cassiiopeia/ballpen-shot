@@ -8,7 +8,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
 
 /// 알약 버튼 2크기: 주 행동 44, 줄 안 36(isCompact), 글자 크기는 같음
-/// 채움 4가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly), 영상 위(isOnVideo). 위험 동작은 붉은 글자
+/// 채움 4가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly), 영상 위(isOnVideo). 위험 동작은 붉은 글자, 주 버튼이면 붉은 채움 + 흰 글자
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
@@ -97,14 +97,16 @@ class BsPillButton extends StatelessWidget {
   }
 
   Color _fillColor() {
-    if (isPrimary) return BsColors.accent;
+    if (isPrimary) return isDestructive ? BsColors.danger : BsColors.accent;
     if (isOnVideo) return BsColors.videoOverlayFill;
     final bool isFilled = hasBackground && !isTextOnly;
     return isFilled ? BsColors.raised : BsColors.transparent;
   }
 
   Color _foregroundColor() {
-    if (isDestructive) return BsColors.danger;
+    if (isDestructive) {
+      return isPrimary ? BsColors.onDanger : BsColors.danger;
+    }
     if (isPrimary) return BsColors.onAccent;
     return isTextOnly ? BsColors.textSecondary : BsColors.textPrimary;
   }
