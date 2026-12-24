@@ -21,7 +21,6 @@ class EditorPointHandlePainter extends CustomPainter {
     required this.isPointDragging,
     required this.dragEmphasis,
     required this.canvasZoom,
-    required this.landingHintPulse,
     required this.isMirrored,
     this.landingPointIndex,
     this.hasHandle,
@@ -30,7 +29,6 @@ class EditorPointHandlePainter extends CustomPainter {
            isPointDragging,
            dragEmphasis,
            canvasZoom,
-           landingHintPulse,
          ]),
        );
 
@@ -45,7 +43,6 @@ class EditorPointHandlePainter extends CustomPainter {
   final ValueListenable<CanvasZoom> canvasZoom;
 
   // 착지 손잡이 맥동 (0: 없음, 0..1: 고리가 벌어지며 사라짐)
-  final Animation<double> landingHintPulse;
 
   final bool isMirrored;
 
@@ -97,7 +94,6 @@ class EditorPointHandlePainter extends CustomPainter {
         _paintDot(canvas, center, screenUnit);
         continue;
       }
-      if (isLanding) _paintLandingHintPulse(canvas, center, screenUnit);
       _paintBrackets(
         canvas,
         center,
@@ -151,21 +147,6 @@ class EditorPointHandlePainter extends CustomPainter {
     );
     _dotPaint.color = BsColors.selectionRing;
     canvas.drawCircle(center, BsSizes.handleDotRadius * screenUnit, _dotPaint);
-  }
-
-  /// 착지 손잡이 바깥으로 벌어지며 옅어지는 괄호 (끌 수 있다는 힌트)
-  void _paintLandingHintPulse(Canvas canvas, Offset center, double screenUnit) {
-    final double pulse = landingHintPulse.value;
-    if (pulse <= 0 || pulse >= 1) return;
-    _paintBrackets(
-      canvas,
-      center,
-      screenUnit,
-      color: BsColors.selectionRingSoft.withValues(
-        alpha: BsColors.selectionRingSoft.a * (1 - pulse),
-      ),
-      emphasis: pulse,
-    );
   }
 
   @override

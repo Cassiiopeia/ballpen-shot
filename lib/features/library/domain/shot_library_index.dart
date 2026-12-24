@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/trajectory/domain/legacy_preset_landing_effect.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 /// 보관함 색인: 샷 목록, 읽지 못한 샷 원본, 기본 스타일, 스키마 버전
@@ -15,8 +16,8 @@ class ShotLibraryIndex {
   static const ShotLibraryIndex empty = ShotLibraryIndex();
 
   // 색인 파일 형식 버전 (형식이 바뀌면 올림): 1 샷마다 궤적 하나(points), 2 샷마다 타구 여러 개(flights),
-  // 3 샷마다 자동 분석 기록(analysis, 없으면 분석 기록 없음)
-  static const int currentSchemaVersion = 3;
+  // 3 샷마다 자동 분석 기록(analysis, 없으면 분석 기록 없음), 4 착지 효과는 직접 고른 것만 (#764)
+  static const int currentSchemaVersion = 4;
 
   // JSON 키
   static const String schemaVersionKey = 'schemaVersion';
@@ -86,6 +87,13 @@ class ShotLibraryIndex {
     if (shotValues != null && shotValues is! List) {
       throw const FormatException('shot index shots is not a list');
     }
+    // 형식 3 이하: 옛 프리셋이 켜 둔 착지 효과 끄기
+    final Object? versionValue = json[schemaVersionKey];
+    final bool hasPresetLandingEffects =
+        (versionValue is int ? versionValue : 1) < 4;
+    TrajectoryStyle readStyle(TrajectoryStyle style) => hasPresetLandingEffects
+        ? LegacyPresetLandingEffect.turnOff(style)
+        : style;
     final List<Shot> shots = <Shot>[];
     final List<Object?> unreadableShotValues = <Object?>[];
     for (final Object? shotValue
@@ -94,7 +102,13 @@ class ShotLibraryIndex {
       if (shot == null) {
         unreadableShotValues.add(shotValue);
       } else {
-        shots.add(shot);
+        shots.add(
+          shot.copyWith(
+            content: shot.content.copyWith(
+              style: readStyle(shot.content.style),
+            ),
+          ),
+        );
       }
     }
     final Object? defaultStyleValue = json[_defaultStyleKey];
@@ -102,7 +116,7 @@ class ShotLibraryIndex {
       shots: shots,
       unreadableShotValues: unreadableShotValues,
       defaultStyle: defaultStyleValue is Map
-          ? TrajectoryStyle.fromJson(defaultStyleValue)
+          ? readStyle(TrajectoryStyle.fromJson(defaultStyleValue))
           : null,
     );
   }

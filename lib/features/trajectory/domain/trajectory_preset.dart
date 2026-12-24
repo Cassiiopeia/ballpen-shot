@@ -16,16 +16,20 @@ class TrajectoryPreset {
   final String name;
   final TrajectoryStyle style;
 
-  /// 프리셋 모양 + 지금의 착지 후 페이드 (페이드는 사용자가 따로 고르는 값)
-  TrajectoryStyle styleKeepingFadeOut(TrajectoryStyle current) =>
-      style.copyWith(isFadeOutEnabled: current.isFadeOutEnabled);
+  /// 프리셋 모양 + 지금의 착지 후 페이드·착지 효과 (둘 다 사용자가 따로 고르는 값)
+  TrajectoryStyle styleKeepingUserChoices(TrajectoryStyle current) =>
+      style.copyWith(
+        isFadeOutEnabled: current.isFadeOutEnabled,
+        landingEffect: current.landingEffect,
+      );
 
-  /// 페이드를 빼고 프리셋 모양 그대로인지
-  bool isSameLook(TrajectoryStyle other) => styleKeepingFadeOut(other) == other;
+  /// 사용자가 따로 고르는 값을 빼고 프리셋 모양 그대로인지
+  bool isSameLook(TrajectoryStyle other) =>
+      styleKeepingUserChoices(other) == other;
 }
 
 /// 프리셋 19종: 투어, 중계 2색, 클린, 볼펜, 형광펜, 네온, 분필, 혜성, 중계, 노을, 얇은 선, 트레이서, 유성, 레이저,
-/// 프로 중계, 불꽃, 오로라, 도트, 골드 라인 (머리·착지·정점·흐름 효과 조합)
+/// 프로 중계, 불꽃, 오로라, 도트, 골드 라인 (머리·정점·흐름 효과 조합, 착지 효과는 켜지 않음)
 /// 첫 프리셋이 새 영상의 기본 스타일, 원근은 모든 스타일 상시 (TrajectoryDepth), 펜 질감은 잔상 끔
 /// 투어·클린: 불투명 단색 + 지면 페이드 (글로우·잔상·그림자 없음)
 const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
@@ -168,7 +172,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       thickness: 7,
       shadowLevel: TrajectoryEffectLevel.soft,
       headEffect: TrajectoryHeadEffect.flare,
-      landingEffect: TrajectoryLandingEffect.ripple,
       hasApexMarker: true,
     ),
   ),
@@ -182,7 +185,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       lineEnd: TrajectoryLineEnd.tapered,
       glowLevel: TrajectoryEffectLevel.soft,
       headEffect: TrajectoryHeadEffect.sparks,
-      landingEffect: TrajectoryLandingEffect.burst,
     ),
   ),
   TrajectoryPreset(
@@ -194,7 +196,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       thickness: 5,
       glowLevel: TrajectoryEffectLevel.strong,
       headEffect: TrajectoryHeadEffect.flare,
-      landingEffect: TrajectoryLandingEffect.ripple,
       isFlowEnabled: true,
     ),
   ),
@@ -206,7 +207,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       thickness: 6,
       shadowLevel: TrajectoryEffectLevel.soft,
       headEffect: TrajectoryHeadEffect.ball,
-      landingEffect: TrajectoryLandingEffect.ripple,
       hasApexMarker: true,
       linePattern: TrajectoryLinePattern.dotted,
     ),
@@ -219,7 +219,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
       thickness: 5,
       glowLevel: TrajectoryEffectLevel.soft,
       headEffect: TrajectoryHeadEffect.flare,
-      landingEffect: TrajectoryLandingEffect.burst,
       hasApexMarker: true,
       isFlowEnabled: true,
     ),
