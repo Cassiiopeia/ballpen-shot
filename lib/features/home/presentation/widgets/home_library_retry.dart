@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
@@ -16,7 +17,6 @@ class HomeLibraryRetry extends ConsumerWidget {
   final Widget child;
 
   static const String _readFailedMessage = '보관함을 읽지 못했어요';
-  static const String _retryLabel = '다시 시도';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +38,7 @@ class HomeLibraryRetry extends ConsumerWidget {
           ),
           const SizedBox(height: BsSpacing.sm),
           BsPillButton(
-            label: _retryLabel,
+            label: BsLabels.retry,
             icon: Icons.refresh_rounded,
             onPressed: () => ref.invalidate(shotLibraryProvider),
           ),

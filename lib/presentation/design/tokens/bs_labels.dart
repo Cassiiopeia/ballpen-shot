@@ -24,4 +24,7 @@ abstract final class BsLabels {
   static const String share = '공유하기';
   // 이 앱의 시스템 설정 화면으로 이동 (권한 시트, 설정 권한 묶음)
   static const String openSettings = '설정 열기';
+  // 분석 중 앱을 벗어나도 되는지 (진행 알약, 홈 분석 줄)
+  static const String analysisContinuesInBackground = '다른 앱을 써도 계속 분석해요';
+  static const String analysisNeedsAppOpen = '앱을 켜 두면 끝까지 분석해요';
 }

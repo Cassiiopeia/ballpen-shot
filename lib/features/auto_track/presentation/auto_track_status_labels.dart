@@ -4,6 +4,7 @@ import 'package:ballpen_shot/core/format/duration_label_formatter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 
 /// 자동 분석 단계·대기·실패 문구 단일 원본: 화면 단계 3개(이름·짧은 이름), 지금 하는 일, 시간, 대기, 남은 수, 실패 사유 한 줄
 /// 편집 화면 분석 표시와 분석 목록(AnalysisStatusLabels)이 같이 씀 (용어표 docs/glossary.md)
@@ -39,15 +40,13 @@ abstract final class AutoTrackStatusLabels {
       '분석 ${formatPercent(progress)}';
 
   // 접힌 알약 뒤 닫기 동작: 분석 대기열 분석(앱 밖에서도 계속), 편집 화면 안 분석(샷 생성 실패 > 앱을 켜 둬야 함)
-  static const String continuesAfterCloseLabel = '다른 앱을 써도 계속 분석해요';
-  static const String stopsOnCloseLabel = '앱을 켜 두면 끝까지 분석해요';
 
   /// 알약 문구 + 닫기 동작: "분석 42% · 다른 앱을 써도 계속 분석해요"
   static String withCloseBehavior(
     String pillLabel, {
     required bool isContinuedAfterClose,
   }) =>
-      '$pillLabel · ${isContinuedAfterClose ? continuesAfterCloseLabel : stopsOnCloseLabel}';
+      '$pillLabel · ${isContinuedAfterClose ? BsLabels.analysisContinuesInBackground : BsLabels.analysisNeedsAppOpen}';
 
   /// 초안 타구가 있는 접힌 알약 (#314): "타구 2개 · 92%"
   static String formatDraftPill(int draftCount, AnalysisProgress progress) =>
