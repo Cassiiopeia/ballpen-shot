@@ -16,12 +16,15 @@ class TrajectoryPresetPicker extends StatelessWidget {
     required this.onPicked,
     this.hasAllLineStyles = true,
     this.onLockedPicked,
+    this.toName,
   });
 
   final String? selectedPresetId;
   final bool hasAllLineStyles;
   final ValueChanged<TrajectoryPreset> onPicked;
   final ValueChanged<TrajectoryPreset>? onLockedPicked;
+  // 화면 언어의 이름 (null: 프리셋 기본 이름)
+  final String Function(TrajectoryPreset preset)? toName;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +42,7 @@ class TrajectoryPresetPicker extends StatelessWidget {
   Widget _buildCard(TrajectoryPreset preset) {
     final bool isLocked = !hasAllLineStyles && isLockedPreset(preset);
     return BsPreviewCard(
-      label: preset.name,
+      label: toName?.call(preset) ?? preset.name,
       cardColor: BsColors.background,
       preview: TrajectoryPresetThumbnail(style: preset.style),
       isSelected: preset.id == selectedPresetId,

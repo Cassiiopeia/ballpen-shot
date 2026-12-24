@@ -5,6 +5,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_hold_repeat_icon_
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
 /// 영상 아래 가운데 재생 조작 알약: 이전 프레임, 재생·정지, 다음 프레임 (#414)
@@ -18,6 +19,9 @@ class EditorTransportControls extends StatelessWidget {
   static const String pauseLabel = '정지';
   static const String previousFrameLabel = '이전 프레임';
   static const String nextFrameLabel = '다음 프레임';
+
+  // 버튼 3개(이전 프레임, 재생, 다음 프레임) 폭: 조작 줄이 양옆 자리를 계산할 때 씀
+  static const double width = BsSizes.touchTarget * 3;
 
   @override
   Widget build(BuildContext context) {
