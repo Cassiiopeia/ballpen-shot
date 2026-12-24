@@ -63,7 +63,12 @@ abstract final class BsMotion {
 
   /// 시스템 '동작 줄이기'가 켜져 있는지 (켜져 있으면 맥동·이동 효과를 끔)
   static bool isReduced(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+      // iOS '동작 줄이기' 는 disableAnimations 없이 reduceMotion 으로만 전달
+      (View.maybeOf(
+            context,
+          )?.platformDispatcher.accessibilityFeatures.reduceMotion ??
+          false);
 
   /// 동작 줄이기면 0, 아니면 원래 지속 시간
   static Duration resolve(BuildContext context, Duration duration) =>
