@@ -1,14 +1,38 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T07:22:37Z",
-    "currentVersion": "0.73.1",
+    "lastUpdated": "2026-12-24T10:06:22Z",
+    "currentVersion": "0.73.2",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 108
+    "totalReleases": 109
   },
   "releases": [
+    {
+      "version": "0.73.2",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 786,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 착지점을 뒤로 옮겨도 선이 착지점까지 따라가요\n  * 저장한 영상 끝의 멈춘 장면이 검게 나오거나 짧게 끝나던 문제를 고쳤어요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "착지점을 뒤로 옮겨도 선이 착지점까지 따라가요",
+            "저장한 영상 끝의 멈춘 장면이 검게 나오거나 짧게 끝나던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- The line now reaches the landing spot even when you move it back\n- Fixed the still frame at the end of a saved video turning black or ending early",
+        "ja-JP": "- 着地点を手前に動かしても、線が着地点まで届くようになりました\n- 保存した動画の最後の静止画面が黒くなったり短く終わったりする不具合を直しました"
+      }
+    },
     {
       "version": "0.73.1",
       "project_type": "flutter",
