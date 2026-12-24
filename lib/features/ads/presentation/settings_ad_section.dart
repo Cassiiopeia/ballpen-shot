@@ -11,15 +11,11 @@ import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// "광고" 구역: 광고를 보고 광고 없는 저장 횟수 받기 (PRO는 숨김)
 class SettingsAdSection extends ConsumerStatefulWidget {
   const SettingsAdSection({super.key});
-
-  static const String sectionTitle = '광고';
-  static const String rowTitle = '광고 보고 ${AdPolicy.rewardedSaveCredits}번 광고 없이';
-  static const String unavailableValue = '지금은 광고가 없어요';
-  static const String privacyRowTitle = '광고 개인정보 설정';
 
   @override
   ConsumerState<SettingsAdSection> createState() => _SettingsAdSectionState();
@@ -65,6 +61,7 @@ class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final bool isAdFree = ref.watch(featureAccessProvider).isAdFree;
     if (isAdFree || !ref.watch(adGatewayProvider).isSupported) {
       return const SizedBox.shrink();
@@ -75,21 +72,21 @@ class _SettingsAdSectionState extends ConsumerState<SettingsAdSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const BsSectionLabel(SettingsAdSection.sectionTitle),
+        BsSectionLabel(texts.adSectionTitle),
         BsCardGroup(
           children: <Widget>[
             BsListRow(
               icon: BsRowIcons.rewardedAd,
-              title: SettingsAdSection.rowTitle,
+              title: texts.adRowTitle(AdPolicy.rewardedSaveCredits),
               valueText: _isUnavailable
-                  ? SettingsAdSection.unavailableValue
-                  : (credits > 0 ? '남은 $credits번' : null),
+                  ? texts.adUnavailable
+                  : (credits > 0 ? texts.adCreditsLeft(credits) : null),
               onPressed: () => unawaited(_watch()),
             ),
             if (_isPrivacyOptionsRequired)
               BsListRow(
                 icon: BsRowIcons.adPrivacy,
-                title: SettingsAdSection.privacyRowTitle,
+                title: texts.adPrivacy,
                 onPressed: () =>
                     unawaited(ref.read(adGatewayProvider).showPrivacyOptions()),
               ),

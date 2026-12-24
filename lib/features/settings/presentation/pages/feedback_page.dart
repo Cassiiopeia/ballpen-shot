@@ -15,7 +15,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 의견 보내기 화면: 공 캐릭터 + 의견 입력 + "진단 정보와 함께 보내기"(기본 켜짐) + 보낼 내용(접힘) + 메일 보내기·복사
 /// 메일 앱이 없거나 수신 주소가 없으면 같은 본문을 복사
@@ -27,13 +27,6 @@ class FeedbackPage extends ConsumerStatefulWidget {
 }
 
 class _FeedbackPageState extends ConsumerState<FeedbackPage> {
-  static const String _title = BsLabels.sendFeedback;
-  static const String _sendLabel = '메일 보내기';
-  static const String _copyLabel = '내용 복사';
-  static const String _copiedMessage = '내용을 복사했어요.';
-  static const String _copiedNoMailAppMessage = '메일 앱을 열 수 없어 내용을 복사했어요.';
-  static const String _privacyNote = '영상 내용·사진·계정 정보는 보내지 않아요. 진단 정보에는 영상 파일 이름이 포함돼요.';
-
   final TextEditingController _messageController = TextEditingController();
   bool _shouldIncludeDiagnostics = true;
   String? _resultMessage;
@@ -67,15 +60,20 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
   }
 
   Future<void> _onSendPressed(String body) async {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final FeedbackSubmitOutcome outcome = await ref
         .read(feedbackSubmitterProvider)
-        .sendByMail(subject: '[${AppBrand.displayName}] $_title', body: body);
+        .sendByMail(
+          subject: '[${AppBrand.displayName}] ${texts.commonSendFeedback}',
+          body: body,
+        );
     if (!mounted) return;
     setState(() {
       _resultMessage = switch (outcome) {
         FeedbackSubmitOutcome.mailOpened => null,
-        FeedbackSubmitOutcome.copiedNoRecipient => _copiedMessage,
-        FeedbackSubmitOutcome.copiedMailUnavailable => _copiedNoMailAppMessage,
+        FeedbackSubmitOutcome.copiedNoRecipient => texts.feedbackCopied,
+        FeedbackSubmitOutcome.copiedMailUnavailable =>
+          texts.feedbackCopiedNoMailApp,
       };
     });
   }
@@ -83,7 +81,8 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
   Future<void> _onCopyPressed(String body) async {
     await ref.read(feedbackSubmitterProvider).copyBody(body);
     if (!mounted) return;
-    setState(() => _resultMessage = _copiedMessage);
+    final String message = AppLocalizations.of(context).feedbackCopied;
+    setState(() => _resultMessage = message);
   }
 
   /// 선택한 진단을 넣을 수 없는 동안에는 전송 버튼 옆에 이유 표시
@@ -92,12 +91,13 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
       return _resultMessage;
     }
     return diagnostics.hasError
-        ? '진단 정보를 불러오지 못했어요. 진단을 끄면 글만 보낼 수 있어요.'
-        : '진단 정보를 불러오고 있어요';
+        ? AppLocalizations.of(context).feedbackDiagnosticsFailed
+        : AppLocalizations.of(context).feedbackDiagnosticsLoading;
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AsyncValue<DiagnosticReport> diagnostics = ref.watch(
       diagnosticReportProvider,
     );
@@ -106,7 +106,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
     final String? body = _buildBody(report);
     final bool canSubmit = _canSubmit && body != null;
     return SettingsScreenScaffold(
-      title: _title,
+      title: texts.commonSendFeedback,
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
         // 끌면 키보드 내림
@@ -134,7 +134,9 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           ],
           const SizedBox(height: BsSpacing.md),
           Text(
-            _shouldIncludeDiagnostics ? _privacyNote : '작성한 글만 보내요.',
+            _shouldIncludeDiagnostics
+                ? texts.feedbackPrivacyNote
+                : texts.feedbackMessageOnly,
             style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
           ),
           const SizedBox(height: BsSpacing.lg),
@@ -155,7 +157,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
             const SizedBox(height: BsSpacing.sm),
           ],
           BsPillButton(
-            label: _sendLabel,
+            label: texts.feedbackSendMail,
             icon: Icons.send_rounded,
             isPrimary: true,
             isExpanded: true,
@@ -163,7 +165,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
           ),
           const SizedBox(height: BsSpacing.sm),
           BsPillButton(
-            label: _copyLabel,
+            label: texts.feedbackCopy,
             icon: Icons.copy_rounded,
             isTextOnly: true,
             isExpanded: true,

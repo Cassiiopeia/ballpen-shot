@@ -15,18 +15,17 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 설정 맨 위 PRO 카드: 무료는 안내 시트, 구매자는 이용 중 표시
 class SettingsProSection extends ConsumerWidget {
   const SettingsProSection({super.key, this.onPickLines});
 
   static const String title = '${AppBrand.displayName} ${BsProMark.label}';
-  static const String ownedValue = '이용 중';
+  // 설명 글이 차지하는 카드 안쪽 폭 비율
+  static const double _statusWidthFraction = 0.6;
   // 이 배율을 넘으면 글자가 선 그림까지 뻗음
   static const double _shadeTextScale = 1.15;
-
-  static String formatOfferValue(int lineStyleCount) =>
-      '분석 제한 없이, 선 $lineStyleCount종';
 
   // 구매 직후 '선 고르러 가기'
   final VoidCallback? onPickLines;
@@ -35,8 +34,10 @@ class SettingsProSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isPro = ref.watch(featureAccessProvider).isPro;
     final String statusText = isPro
-        ? ownedValue
-        : formatOfferValue(trajectoryPresets.length);
+        ? AppLocalizations.of(context).proInUse
+        : AppLocalizations.of(
+            context,
+          ).proSettingsOffer(trajectoryPresets.length);
     final Widget card = ClipRRect(
       borderRadius: BorderRadius.circular(BsRadius.card),
       child: ColoredBox(
@@ -71,7 +72,11 @@ class SettingsProSection extends ConsumerWidget {
                     const SizedBox(height: BsSpacing.xl),
                     const Text(title, style: BsTypography.sectionTitle),
                     const SizedBox(height: BsSpacing.xxs),
-                    Text(statusText, style: BsTypography.meta),
+                    // 긴 번역이 오른쪽 선 그림까지 뻗지 않게 폭 제한
+                    FractionallySizedBox(
+                      widthFactor: _statusWidthFraction,
+                      child: Text(statusText, style: BsTypography.meta),
+                    ),
                   ],
                 ),
               ),

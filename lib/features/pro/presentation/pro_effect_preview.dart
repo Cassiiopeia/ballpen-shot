@@ -9,6 +9,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 한 선이 두께 > 꼬리 > 효과 > 착지·정점을 바꿔 가며 날아감 (동작 줄이기: 세 선 정지)
 class ProEffectPreview extends StatefulWidget {
@@ -20,8 +21,9 @@ class ProEffectPreview extends StatefulWidget {
 
 class _ProEffectPreviewState extends State<ProEffectPreview>
     with SingleTickerProviderStateMixin {
-  static const List<String> _chipLabels = <String>['두께', '꼬리', '효과', '착지·정점'];
   static const Duration _stepDuration = Duration(milliseconds: 1800);
+  // 단계 수: 두께, 꼬리, 효과, 착지·정점
+  static const int _stepCount = 4;
   // 한 단계에서 선이 날아가는 구간 (단계 시간 비율), 그 뒤는 착지 효과·머무름
   static const double _flightPortion = 0.66;
   // 착지 효과가 펼쳐지는 시간 (선 끝 뒤)
@@ -29,7 +31,7 @@ class _ProEffectPreviewState extends State<ProEffectPreview>
 
   late final AnimationController _cycle = AnimationController(
     vsync: this,
-    duration: _stepDuration * _chipLabels.length,
+    duration: _stepDuration * _stepCount,
   );
 
   @override
@@ -51,11 +53,18 @@ class _ProEffectPreviewState extends State<ProEffectPreview>
   @override
   Widget build(BuildContext context) {
     final bool isReduced = BsMotion.isReduced(context);
+    final AppLocalizations texts = AppLocalizations.of(context);
+    final List<String> chipLabels = <String>[
+      texts.proChipWidth,
+      texts.proChipTail,
+      texts.proChipEffect,
+      texts.proChipLandingApex,
+    ];
     return AnimatedBuilder(
       animation: _cycle,
       builder: (BuildContext context, Widget? child) {
-        final double steps = _cycle.value * _chipLabels.length;
-        final int step = steps.floor() % _chipLabels.length;
+        final double steps = _cycle.value * _stepCount;
+        final int step = steps.floor() % _stepCount;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -82,7 +91,7 @@ class _ProEffectPreviewState extends State<ProEffectPreview>
               spacing: BsSpacing.xs,
               runSpacing: BsSpacing.xs,
               children: <Widget>[
-                for (final (int index, String label) in _chipLabels.indexed)
+                for (final (int index, String label) in chipLabels.indexed)
                   _StepChip(
                     label: label,
                     isCurrent: !isReduced && index == step,
