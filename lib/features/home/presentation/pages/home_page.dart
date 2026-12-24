@@ -28,7 +28,6 @@ import 'package:ballpen_shot/features/home/presentation/widgets/home_start_view.
 import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_host.dart';
 import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
 import 'package:ballpen_shot/features/home/application/analysis_continuation_session.dart';
-import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/features/intro/application/intro_gate_notifier.dart';
 import 'package:ballpen_shot/features/intro/presentation/pages/intro_page.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -302,8 +301,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   String _readBackgroundLine() =>
       ref.read(analysisContinuationSessionProvider).mode ==
           AnalysisContinuationMode.continued
-      ? AnalysisStatusLabels.continuesInBackgroundLine
-      : AnalysisStatusLabels.needsAppOpenLine;
+      ? BsLabels.analysisContinuesInBackground
+      : BsLabels.analysisNeedsAppOpen;
 
   Widget _buildJobLeading(AnalysisJob job) {
     final Shot? shot = _findJobShot(job);
