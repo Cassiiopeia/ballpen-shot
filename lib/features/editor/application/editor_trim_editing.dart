@@ -20,19 +20,19 @@ enum EditorTrimMode {
 }
 
 class EditorTrimModeNotifier extends Notifier<EditorTrimMode> {
-  // 편집 시작 때 구간 (취소하면 되돌림)
+  // 편집 시작 때 구간과 자동 여부 (취소하면 되돌림)
   ShotTrimRange? _trimBefore;
+  bool _isTrimAutoBefore = false;
 
   @override
   EditorTrimMode build() => EditorTrimMode.viewing;
 
-  /// 편집 시작: 안 자른 샷이면 추천 구간을 미리 적용
-  void begin({ShotTrimRange? suggestion}) {
-    _trimBefore = ref.read(editorProvider).trim;
+  /// 편집 시작
+  void begin() {
+    final EditorState editorState = ref.read(editorProvider);
+    _trimBefore = editorState.trim;
+    _isTrimAutoBefore = editorState.isTrimAuto;
     state = EditorTrimMode.editing;
-    if (_trimBefore == null && suggestion != null) {
-      ref.read(editorProvider.notifier).setTrim(suggestion);
-    }
   }
 
   void end() => state = EditorTrimMode.viewing;
@@ -40,7 +40,11 @@ class EditorTrimModeNotifier extends Notifier<EditorTrimMode> {
   void cancel() {
     ref
         .read(editorProvider.notifier)
-        .setTrim(_trimBefore, shouldRecordUndo: false);
+        .setTrim(
+          _trimBefore,
+          shouldRecordUndo: false,
+          isAuto: _isTrimAutoBefore,
+        );
     end();
   }
 }
@@ -56,10 +60,47 @@ final editorPlayableRangeProvider =
       return (start: trim.start, end: trim.end);
     });
 
-/// 자르기 편집 동작: 손잡이 끌기, 전체로, 잘리는 타구 경고
+/// 자르기 편집 동작: 자동 켜고 끄기, 손잡이 끌기, 전체로, 잘리는 타구 경고
 abstract final class EditorTrimEditing {
   static const String cutFlightsNoticeSuffix = '개가 일부 잘려요';
   static const String _cutFlightsNoticePrefix = '타구 ';
+
+  /// 가위 한 번: 자동이면 전체로, 아니면 고른 타구의 자동 구간으로
+  /// 자동 구간을 정할 타구가 없으면 false (자르기 판을 열어야 함)
+  static bool toggleAuto(WidgetRef ref, {required Duration videoDuration}) {
+    final EditorState state = ref.read(editorProvider);
+    if (state.isTrimAuto) {
+      ref.read(editorProvider.notifier).setTrim(null);
+      return true;
+    }
+    final ShotTrimRange? suggestion = _suggestion(state, videoDuration);
+    if (suggestion == null) return false;
+    ref.read(editorProvider.notifier).setTrim(suggestion, isAuto: true);
+    return true;
+  }
+
+  /// 자동인 채로 다른 타구를 고르면 그 타구 구간으로 (되돌리기 기록 없음)
+  static void followSelectedFlight(
+    WidgetRef ref, {
+    required Duration videoDuration,
+  }) {
+    final EditorState state = ref.read(editorProvider);
+    if (!state.isTrimAuto) return;
+    final ShotTrimRange? suggestion = _suggestion(state, videoDuration);
+    if (suggestion == null) return;
+    ref
+        .read(editorProvider.notifier)
+        .setTrim(suggestion, shouldRecordUndo: false, isAuto: true);
+  }
+
+  static ShotTrimRange? _suggestion(
+    EditorState state,
+    Duration videoDuration,
+  ) => ShotTrimRange.suggestedFor(
+    state.flights,
+    videoDuration: videoDuration,
+    selectedFlightIndex: state.selectedFlightIndex,
+  );
 
   /// 손잡이 끌기 중 갱신 (취소는 편집 시작 값으로)
   static void dragEdge(

@@ -9,45 +9,61 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
 import 'package:ballpen_shot/features/editor/application/film_thumbnails.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_scissor_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_trim_strip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
-/// 자르기 버튼: 누르면 자르기 편집 시작, 자른 상태면 선택 표시 (자를 수 없는 짧은 영상이면 숨김)
-/// 아직 안 자른 샷은 타구 앞뒤 추천 구간을 손잡이에 미리 잡아 줌
+/// 가위 버튼: 타구가 있으면 한 번에 자동 자르기(다시 누르면 전체), 없으면 자르기 판
+/// 자동이면 노란 바탕, 직접 고른 구간이면 노란 표시 (자를 수 없는 짧은 영상이면 숨김)
 class EditorTrimToggleButton extends ConsumerWidget {
   const EditorTrimToggleButton({super.key, required this.playback});
 
   final EditorPlayback playback;
 
   static const String trimLabel = '자르기';
+  static const String autoLabel = '자동';
+  static const String manualLabel = '직접';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool isTrimmed = ref.watch(
-      editorProvider.select((EditorState state) => state.trim != null),
+    final (bool isTrimmed, bool isAuto) = ref.watch(
+      editorProvider.select(
+        (EditorState state) => (state.trim != null, state.isTrimAuto),
+      ),
+    );
+    ref.listen<int?>(
+      editorProvider.select((EditorState state) => state.selectedFlightIndex),
+      (_, _) => EditorTrimEditing.followSelectedFlight(
+        ref,
+        videoDuration: playback.videoDuration,
+      ),
     );
     if (!ShotTrimRange.canTrim(playback.videoDuration)) {
       return const SizedBox.square(dimension: BsSizes.iconButton);
     }
-    return BsIconButton(
-      icon: Icons.content_cut_rounded,
+    return BsScissorButton(
       semanticLabel: trimLabel,
-      isSelected: isTrimmed,
+      stateLabel: !isTrimmed
+          ? null
+          : isAuto
+          ? autoLabel
+          : manualLabel,
+      isFilled: isAuto,
       onPressed: () {
         if (playback.isPlaying.value) playback.togglePlayback();
-        ref
-            .read(editorTrimModeProvider.notifier)
-            .begin(
-              suggestion: ShotTrimRange.suggestedFor(
-                ref.read(editorProvider).flights,
-                videoDuration: playback.videoDuration,
-              ),
-            );
+        if (EditorTrimEditing.toggleAuto(
+          ref,
+          videoDuration: playback.videoDuration,
+        )) {
+          BsHaptics.light();
+          return;
+        }
+        ref.read(editorTrimModeProvider.notifier).begin();
       },
     );
   }

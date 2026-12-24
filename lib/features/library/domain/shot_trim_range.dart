@@ -11,7 +11,7 @@ class ShotTrimRange {
   /// 남길 최소 길이 (손잡이가 겹치지 않게)
   static const Duration minimumDuration = Duration(seconds: 1);
 
-  /// 제안 구간: 첫 타구 임팩트 앞·마지막 타구 착지 뒤에 남길 여유
+  /// 제안 구간: 타구 임팩트 앞·착지 뒤에 남길 여유
   static const Duration suggestionMargin = Duration(seconds: 2);
 
   // JSON 키 (마이크로초 정수)
@@ -76,21 +76,27 @@ class ShotTrimRange {
     );
   }
 
-  /// 타구들 > 제안 구간: 첫 타구 임팩트 suggestionMargin 전 ~ 마지막 타구 착지 suggestionMargin 후
+  /// 고른 타구(없으면 첫 타구) > 제안 구간: 임팩트 suggestionMargin 전 ~ 착지 suggestionMargin 후
   /// 타구가 없거나 줄어드는 길이가 최소 길이 미만이면 null (제안하지 않음)
   static ShotTrimRange? suggestedFor(
     List<BallFlight> flights, {
     required Duration videoDuration,
+    int? selectedFlightIndex,
   }) {
-    final List<(Duration, Duration)> spans = flightSpansOf(flights);
+    final BallFlight? selected =
+        selectedFlightIndex != null && selectedFlightIndex < flights.length
+        ? flights[selectedFlightIndex]
+        : null;
+    final List<(Duration, Duration)> selectedSpans = flightSpansOf(<BallFlight>[
+      ?selected,
+    ]);
+    final List<(Duration, Duration)> spans = selectedSpans.isEmpty
+        ? flightSpansOf(flights)
+        : selectedSpans;
     if (spans.isEmpty) return null;
     final ShotTrimRange? suggestion = clamped(
-      start:
-          spans.map(((Duration, Duration) span) => span.$1).reduce(_min) -
-          suggestionMargin,
-      end:
-          spans.map(((Duration, Duration) span) => span.$2).reduce(_max) +
-          suggestionMargin,
+      start: spans.first.$1 - suggestionMargin,
+      end: spans.first.$2 + suggestionMargin,
       videoDuration: videoDuration,
     );
     if (suggestion == null ||

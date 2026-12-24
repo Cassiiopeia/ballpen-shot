@@ -18,6 +18,7 @@ class ShotContent {
     this.isMirrored = false,
     this.overlay = ShotOverlay.none,
     this.trim,
+    this.isTrimAuto = false,
   }) : flights = List<BallFlight>.unmodifiable(
          flights ??
              <BallFlight>[if (points.isNotEmpty) BallFlight(points: points)],
@@ -30,6 +31,7 @@ class ShotContent {
   static const String _isMirroredKey = 'isMirrored';
   static const String _overlayKey = 'overlay';
   static const String _trimKey = 'trim';
+  static const String _isTrimAutoKey = 'isTrimAuto';
 
   /// 임팩트 시각 순서 유지
   final List<BallFlight> flights;
@@ -43,6 +45,9 @@ class ShotContent {
   /// 남길 구간 (null: 영상 전체)
   final ShotTrimRange? trim;
 
+  /// 구간을 고른 타구에서 자동으로 정함 (손잡이를 끌면 false, trim이 없으면 뜻 없음)
+  final bool isTrimAuto;
+
   /// 첫 타구의 점 (타구가 없으면 빈 목록)
   List<TrajectoryPoint> get points =>
       flights.isEmpty ? const <TrajectoryPoint>[] : flights.first.points;
@@ -53,7 +58,8 @@ class ShotContent {
       style == other.style &&
       isMirrored == other.isMirrored &&
       overlay == other.overlay &&
-      trim == other.trim;
+      trim == other.trim &&
+      isTrimAuto == other.isTrimAuto;
 
   /// 저장 대상 비교에서 자동 예측 꼬리는 제외 (열 때마다 다시 붙으므로 사용자 편집이 아님, #385)
   bool hasSameUserEditAs(ShotContent other) =>
@@ -83,6 +89,7 @@ class ShotContent {
         isMirrored: isMirrored,
         overlay: overlay,
         trim: trim,
+        isTrimAuto: isTrimAuto,
       );
 
   /// flights와 함께 첫 타구의 점을 points에도 기록 (타구 하나만 읽는 이전 버전이 열 수 있게)
@@ -98,6 +105,7 @@ class ShotContent {
     _isMirroredKey: isMirrored,
     if (!overlay.isNone) _overlayKey: overlay.toJson(),
     if (trim case final ShotTrimRange trim) _trimKey: trim.toJson(),
+    if (trim != null && isTrimAuto) _isTrimAutoKey: true,
   };
 
   /// JSON > 편집 내용 (읽을 수 없는 점은 건너뜀, 빠진 값은 기본값, 점은 시간순 정렬)
@@ -131,6 +139,7 @@ class ShotContent {
       isMirrored: json[_isMirroredKey] == true,
       overlay: ShotOverlay.fromJson(json[_overlayKey]),
       trim: ShotTrimRange.fromJson(json[_trimKey]),
+      isTrimAuto: json[_isTrimAutoKey] == true,
     );
   }
 }
