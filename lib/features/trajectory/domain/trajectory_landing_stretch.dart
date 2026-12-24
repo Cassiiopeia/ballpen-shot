@@ -1,0 +1,218 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+
+/// 처음 선을 착지에 맞춰 늘이기: 정점까지는 그대로, 정점 > 착지만 새 착지로 휨, 화면 속도는 처음 선과 같게
+/// 시간 = 거리 비율이 같은 자리의 처음 속도로 새 길이를 적분 (착지를 올리면 일찍, 내리면 늦게 닿음)
+abstract final class TrajectoryLandingStretch {
+  // 처음 선 표본 간격 (초), 타구 직후 머리가 빠른 구간은 더 촘촘히
+  static const double _sampleSeconds = 1 / 60;
+  static const double _launchSampleSeconds = 1 / 480;
+  static const Duration _launchSpan = Duration(milliseconds: 250);
+  // 정점과 착지의 최소 높이 차 (화면 비율): 이보다 얕으면 늘일 수 없음
+  static const double _minimumDescent = 0.01;
+  // 거리 0으로 보는 값 (화면 비율)
+  static const double _minimumStep = 1e-9;
+
+  /// 처음 선을 착지에 맞춰 늘인 타구 (늘일 수 없으면 null), 처음 선은 꼬리에 보관
+  static BallFlight? stretch(
+    BallFlight base,
+    TrajectoryExtrapolatedTail tail,
+    Offset storedLanding, {
+    required double aspectRatio,
+    required double tailPointSpacingSeconds,
+  }) {
+    final List<TrajectoryPoint>? path = toDrawnPath(
+      base,
+      storedLanding,
+      aspectRatio: aspectRatio,
+    );
+    if (path == null) return null;
+    return base.withPoints(
+      <TrajectoryPoint>[
+        for (final TrajectoryPoint point in base.points)
+          if (!tail.isExtrapolated(point.time)) point,
+        ..._toTailPoints(path, tail.start, tailPointSpacingSeconds),
+      ],
+      replacedTail: TrajectoryExtrapolatedTail(
+        start: tail.start,
+        isLandingReached: true,
+        isLandingMoved: true,
+        original: TrajectoryOriginalTail.of(
+          base.points,
+          tail,
+          stretchAspectRatio: aspectRatio,
+        ),
+      ),
+    );
+  }
+
+  /// 선 > 꼬리 시작 뒤 일정 간격의 꼬리 점 (끝 점 = 착지)
+  static List<TrajectoryPoint> _toTailPoints(
+    List<TrajectoryPoint> path,
+    Duration tailStart,
+    double spacingSeconds,
+  ) {
+    final Duration spacing = Duration(
+      microseconds: (spacingSeconds * Duration.microsecondsPerSecond).round(),
+    );
+    Duration next = tailStart + spacing;
+    final List<TrajectoryPoint> points = <TrajectoryPoint>[];
+    for (final TrajectoryPoint point in path) {
+      if (point.time < next || point == path.last) continue;
+      points.add(point);
+      next = point.time + spacing;
+    }
+    return <TrajectoryPoint>[...points, path.last];
+  }
+
+  /// original(착지를 옮기기 전 타구)의 선을 landing(저장 좌표)까지 늘인 시각별 점
+  /// 착지가 정점보다 위이거나 처음 선에 내려오는 구간이 없으면 null
+  static List<TrajectoryPoint>? toDrawnPath(
+    BallFlight original,
+    Offset landing, {
+    required double aspectRatio,
+  }) {
+    final Duration? tailStart = original.extrapolatedTail?.start;
+    if (tailStart == null || aspectRatio <= 0 || original.isPathFollowing) {
+      return null;
+    }
+    final List<TrajectoryPoint> line = _sample(original);
+    final int tailIndex = line.indexWhere(
+      (TrajectoryPoint point) => point.time >= tailStart,
+    );
+    if (tailIndex < 0 || tailIndex >= line.length - 1) return null;
+    int pivot = tailIndex;
+    for (int index = tailIndex + 1; index < line.length; index++) {
+      if (line[index].position.dy < line[pivot].position.dy) pivot = index;
+    }
+    final TrajectoryPoint apex = line[pivot];
+    final TrajectoryPoint end = line.last;
+    final double descent = end.position.dy - apex.position.dy;
+    if (descent < _minimumDescent ||
+        landing.dy - apex.position.dy < _minimumDescent) {
+      return null;
+    }
+    // 정점에서 시작하면 낙차 비율(정점 기울기 0), 이미 내려오던 관측 끝이면 시간 비율 제곱(이음새 기울기 유지)
+    final bool isApexPivot = pivot > tailIndex;
+    final Offset shift = landing - end.position;
+    final int spanMicroseconds = (end.time - apex.time).inMicroseconds;
+    double weightOf(TrajectoryPoint point) {
+      if (isApexPivot) {
+        return (point.position.dy - apex.position.dy) / descent;
+      }
+      final double progress =
+          (point.time - apex.time).inMicroseconds / spanMicroseconds;
+      return progress * progress;
+    }
+
+    final List<Offset> positions = <Offset>[
+      for (int index = pivot; index < line.length; index++)
+        index == line.length - 1
+            ? landing
+            : line[index].position +
+                  shift * (index == pivot ? 0 : weightOf(line[index])),
+    ];
+    if (!isApexPivot && !_isFalling(positions)) return null;
+    return <TrajectoryPoint>[
+      ...line.sublist(0, pivot),
+      ..._retime(line.sublist(pivot), positions, aspectRatio),
+    ];
+  }
+
+  static bool _isFalling(List<Offset> positions) {
+    for (int index = 1; index < positions.length; index++) {
+      if (positions[index].dy < positions[index - 1].dy) return false;
+    }
+    return true;
+  }
+
+  /// 새 위치들에 시각 붙임: 거리 비율이 같은 자리의 처음 속도를 그대로, 걸리는 시간은 길이에 비례
+  static List<TrajectoryPoint> _retime(
+    List<TrajectoryPoint> original,
+    List<Offset> positions,
+    double aspectRatio,
+  ) {
+    final List<double> originalLengths = _toLengths(<Offset>[
+      for (final TrajectoryPoint point in original) point.position,
+    ], aspectRatio);
+    final List<double> lengths = _toLengths(positions, aspectRatio);
+    final int start = original.first.time.inMicroseconds;
+    final double stretch = originalLengths.last < _minimumStep
+        ? 1
+        : lengths.last / originalLengths.last;
+    final List<TrajectoryPoint> timed = <TrajectoryPoint>[
+      TrajectoryPoint(time: original.first.time, position: positions.first),
+    ];
+    int probe = 1;
+    for (int index = 1; index < positions.length; index++) {
+      // 처음 선에서 거리 비율이 같은 자리의 시각
+      final double wanted =
+          originalLengths.last *
+          (lengths.last < _minimumStep ? 0 : lengths[index] / lengths.last);
+      while (probe < originalLengths.length - 1 &&
+          originalLengths[probe] < wanted) {
+        probe++;
+      }
+      final double span = originalLengths[probe] - originalLengths[probe - 1];
+      final double share = span < _minimumStep
+          ? 1
+          : ((wanted - originalLengths[probe - 1]) / span).clamp(0.0, 1.0);
+      final int originalAt =
+          original[probe - 1].time.inMicroseconds +
+          ((original[probe].time - original[probe - 1].time).inMicroseconds *
+                  share)
+              .round();
+      timed.add(
+        TrajectoryPoint(
+          time: Duration(
+            microseconds: math.max(
+              timed.last.time.inMicroseconds + 1,
+              start + ((originalAt - start) * stretch).round(),
+            ),
+          ),
+          position: positions[index],
+        ),
+      );
+    }
+    return timed;
+  }
+
+  // 첫 점부터의 누적 화면 길이 (세로 화면 비율 단위)
+  static List<double> _toLengths(List<Offset> positions, double aspectRatio) {
+    final List<double> lengths = <double>[0];
+    for (int index = 1; index < positions.length; index++) {
+      final Offset delta = positions[index] - positions[index - 1];
+      lengths.add(
+        lengths.last + Offset(delta.dx * aspectRatio, delta.dy).distance,
+      );
+    }
+    return lengths;
+  }
+
+  /// 그려지는 선의 시각별 표본 (끝 시각 포함)
+  static List<TrajectoryPoint> _sample(BallFlight flight) {
+    final Duration start = flight.curve.startTime;
+    final Duration end = flight.curve.endTime;
+    final int fineStep = (_launchSampleSeconds * Duration.microsecondsPerSecond)
+        .round();
+    final int step = (_sampleSeconds * Duration.microsecondsPerSecond).round();
+    final Duration launchEnd = start + _launchSpan;
+    return <TrajectoryPoint>[
+      for (
+        int at = start.inMicroseconds;
+        at < end.inMicroseconds;
+        at += at < launchEnd.inMicroseconds ? fineStep : step
+      )
+        TrajectoryPoint(
+          time: Duration(microseconds: at),
+          position: flight.curve.positionAt(Duration(microseconds: at))!,
+        ),
+      TrajectoryPoint(time: end, position: flight.curve.positionAt(end)!),
+    ];
+  }
+}
