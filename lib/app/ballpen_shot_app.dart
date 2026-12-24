@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/app/system_motion_scope.dart';
 import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_host.dart';
@@ -29,9 +30,11 @@ class _BallpenShotAppState extends State<BallpenShotApp> {
       navigatorKey: _navigatorKey,
       builder: (BuildContext context, Widget? child) {
         final Widget app = child ?? const SizedBox.shrink();
-        return AppBuildFlavor.canUseDevTools
-            ? DevToolsHost(navigatorKey: _navigatorKey, child: app)
-            : app;
+        return SystemMotionScope(
+          child: AppBuildFlavor.canUseDevTools
+              ? DevToolsHost(navigatorKey: _navigatorKey, child: app)
+              : app,
+        );
       },
       // 직전 실행이 크래시로 끝났으면 홈에서 보고서 시트 한 번
       home: const CrashReportPromptHost(child: HomePage()),
