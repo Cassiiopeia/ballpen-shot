@@ -126,7 +126,7 @@ class ShotTrimRange {
         : suggestedFor(<BallFlight>[target], videoDuration: videoDuration);
   }
 
-  /// 이 구간의 타구: 선이 구간에 걸친 타구 중 자동 구간이 가장 길게 겹치는 것 (같으면 앞)
+  /// 이 구간의 타구: 선이 걸친 타구 중 자동 구간이 같은 것 > 가장 길게 겹치는 것 (같으면 앞)
   BallFlight? _findOwner(List<BallFlight> flights, Duration videoDuration) {
     BallFlight? owner;
     Duration longestOverlap = Duration.zero;
@@ -138,6 +138,7 @@ class ShotTrimRange {
       final ShotTrimRange? range = suggestedFor(<BallFlight>[
         flight,
       ], videoDuration: videoDuration);
+      if (range == this) return flight;
       final Duration overlap = range == null
           ? Duration.zero
           : _min(end, range.end) - _max(start, range.start);
