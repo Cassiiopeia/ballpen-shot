@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart
 import 'package:ballpen_shot/features/auto_track/application/ball_flight_model_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_reader.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
+import 'package:ballpen_shot/features/auto_track/domain/ball_flight_tracker.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_shot_decider.dart';
@@ -92,6 +93,9 @@ abstract final class BallModelShots {
       clickScore: shot.signals.soundScore,
       isFootRegionVerified: isConfirmed,
       isFlightTailDroppedAfterGap: shot.flight.isTailDroppedAfterGap,
+      isStrongLaunchFlight:
+          shot.flight.summary.meanPeak >=
+          BallFlightTracker.strongChainMinimumProbability,
       isModelFlightDiscarded: shot.flight.summary.isWeakHighRise(
         reader.sourceSize.height,
       ),

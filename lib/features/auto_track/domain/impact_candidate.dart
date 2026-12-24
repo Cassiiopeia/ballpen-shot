@@ -40,6 +40,7 @@ class ImpactCandidate {
     this.isFootRegionVerified = false,
     this.isModelFlightDiscarded = false,
     this.isFlightTailDroppedAfterGap = false,
+    this.isStrongLaunchFlight = false,
   });
 
   final double timeSeconds;
@@ -80,6 +81,8 @@ class ImpactCandidate {
   final bool isModelFlightDiscarded;
   // 긴 공백 뒤의 비행 점을 버림: 착지점은 정점/거리 비율이 현실 범위일 때만 (#395)
   final bool isFlightTailDroppedAfterGap;
+  // 비행 모델 점의 평균 확률이 높음: 점이 적어도 착지 예측을 인정하는 근거
+  final bool isStrongLaunchFlight;
 
   /// 발밑 영역 확인을 표시한 사본 (정지 물체 판정은 저해상도 기준이라 버림)
   ImpactCandidate verifiedByFootRegion(double verifiedConfidence) =>
@@ -104,6 +107,7 @@ class ImpactCandidate {
         shotShape: shotShape,
         isFootRegionVerified: true,
         isFlightTailDroppedAfterGap: isFlightTailDroppedAfterGap,
+        isStrongLaunchFlight: isStrongLaunchFlight,
       );
 
   /// 비행 점 관측 선으로 바꾼 사본: 발사 + 관측 점만 (초안·초안 기반 추적·모양·건전성은 버림, 발사 조건은 유지)
