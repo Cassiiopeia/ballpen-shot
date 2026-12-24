@@ -345,12 +345,23 @@ void main() {
       ]).withResolvedTrim(videoDuration);
       expect(kept.trim, staleRange);
 
-      // 자동 구간을 정할 수 없음 > 전체 + 자동 끔
+      // 자동 구간을 만들 수 없음 > 자동인 채 전체, 저장 왕복에도 유지
       final ShotContent full = contentOf(<BallFlight>[
         flight(1, 19),
       ]).withResolvedTrim(videoDuration);
       expect(full.trim, isNull);
-      expect(full.isTrimAuto, isFalse);
+      expect(full.isTrimAuto, isTrue);
+      final ShotContent reopened = ShotContent.fromJson(
+        _roundTripJson(full.toJson())! as Map<Object?, Object?>,
+      );
+      expect(reopened.isTrimAuto, isTrue);
+      expect(reopened.withResolvedTrim(videoDuration).trim, isNull);
+
+      // 타구가 없음 > 자동 끔
+      expect(
+        contentOf(<BallFlight>[]).withResolvedTrim(videoDuration).isTrimAuto,
+        isFalse,
+      );
 
       // 직접 정한 구간은 그대로
       final ShotContent manual = contentOf(<BallFlight>[

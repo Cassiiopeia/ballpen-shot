@@ -41,11 +41,11 @@ class EditorTrimToggleButton extends ConsumerWidget {
     }
     return BsScissorButton(
       semanticLabel: trimLabel,
-      stateLabel: !isTrimmed
-          ? null
-          : isAuto
+      stateLabel: isAuto
           ? autoLabel
-          : manualLabel,
+          : isTrimmed
+          ? manualLabel
+          : null,
       isFilled: isAuto,
       onPressed: () {
         if (playback.isPlaying.value) playback.togglePlayback();

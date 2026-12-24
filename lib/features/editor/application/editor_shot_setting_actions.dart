@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 
@@ -16,29 +18,44 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
   /// 영상 길이를 앎 > 어긋난 채 저장된 자동 구간 바로잡기 (저장 기준도 함께, 안 저장한 변경으로 치지 않음)
   void attachVideoDuration(Duration videoDuration) {
     _videoDuration = videoDuration;
+    final ShotContent opened = state.currentContent.withResolvedTrim(
+      videoDuration,
+    );
     state = state.copyWith(
       savedContent: state.savedContent.withResolvedTrim(videoDuration),
+      trim: () => opened.trim,
+      isTrimAuto: opened.isTrimAuto,
     );
+  }
+
+  /// 타구나 선택이 바뀐 때만 자동 구간 다시 계산 (재생·탭 변경은 지금 구간 유지)
+  void followFlightChange(EditorState? previous, EditorState next) {
+    if (previous != null &&
+        previous.selectedFlightIndex == next.selectedFlightIndex &&
+        listEquals(previous.flights, next.flights)) {
+      return;
+    }
     resolveAutoTrim();
   }
 
-  /// 자동 구간을 지금 타구·선택에서 다시 계산 (되돌리기 기록 없음, 상태가 바뀔 때마다 호출)
+  /// 자동 구간을 지금 타구·선택에서 다시 계산 (되돌리기 기록 없음)
+  /// 만들 구간이 없으면 자동인 채 전체, 타구가 없으면 자동 끔
   void resolveAutoTrim() {
-    final ShotTrimRange? current = state.trim;
     if (_isTrimResolvePaused ||
         !state.isTrimAuto ||
-        current == null ||
         _videoDuration <= Duration.zero) {
       return;
     }
-    final ShotTrimRange? resolved = ShotTrimRange.resolvedAutoFor(
-      current,
-      state.flights,
-      videoDuration: _videoDuration,
-      selectedFlightIndex: state.selectedFlightIndex,
+    setTrim(
+      ShotTrimRange.resolvedAutoFor(
+        state.trim,
+        state.flights,
+        videoDuration: _videoDuration,
+        selectedFlightIndex: state.selectedFlightIndex,
+      ),
+      shouldRecordUndo: false,
+      isAuto: ShotTrimRange.flightSpansOf(state.flights).isNotEmpty,
     );
-    if (resolved == current) return;
-    setTrim(resolved, shouldRecordUndo: false, isAuto: true);
   }
 
   /// 여러 단계로 타구를 바꾸는 동안 계산을 미루고 끝에 1회
@@ -66,15 +83,14 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
 
   /// 자르기 구간 변경 (null: 전체, 되돌리기 1회, 바뀐 게 없으면 기록 안 함)
   /// shouldRecordUndo: 끌기 중 갱신이면 false (시작에 recordUndoPoint 1회)
-  /// isAuto: 고른 타구에서 자동으로 정한 구간 (직접 고른 구간은 false)
+  /// isAuto: 고른 타구에서 자동으로 정함 (직접 고른 구간은 false, 자동인데 null이면 만들 구간이 없어 전체)
   void setTrim(
     ShotTrimRange? nextTrim, {
     bool shouldRecordUndo = true,
     bool isAuto = false,
   }) {
-    final bool isNextAuto = isAuto && nextTrim != null;
-    if (nextTrim == state.trim && isNextAuto == state.isTrimAuto) return;
+    if (nextTrim == state.trim && isAuto == state.isTrimAuto) return;
     if (shouldRecordUndo) recordUndoPoint();
-    state = state.copyWith(trim: () => nextTrim, isTrimAuto: isNextAuto);
+    state = state.copyWith(trim: () => nextTrim, isTrimAuto: isAuto);
   }
 }

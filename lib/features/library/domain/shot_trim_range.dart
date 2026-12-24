@@ -112,7 +112,7 @@ class ShotTrimRange {
   /// 지금 타구에 맞는 자동 구간 (null: 정할 수 없음)
   /// 고른 타구가 있으면 그 타구 기준, 없으면 current가 어느 타구의 자동 구간일 때 유지, 아니면 첫 타구 기준
   static ShotTrimRange? resolvedAutoFor(
-    ShotTrimRange current,
+    ShotTrimRange? current,
     List<BallFlight> flights, {
     required Duration videoDuration,
     int? selectedFlightIndex,
@@ -122,6 +122,7 @@ class ShotTrimRange {
         selectedFlightIndex < flights.length &&
         flightSpansOf(<BallFlight>[flights[selectedFlightIndex]]).isNotEmpty;
     final bool isStillValid =
+        current != null &&
         !hasSelectedSpan &&
         flights.any(
           (BallFlight flight) => current._isCloseTo(
