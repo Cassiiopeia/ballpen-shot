@@ -195,5 +195,10 @@
   "tuningDone": "Tuned for this phone",
   "tuningNotYet": "Not tuned yet",
   "tuningRunAgain": "Tune again",
-  "limitRemainingToday": "{count} left today"
+  "limitRemainingToday": "{count} left today",
+  "longVideoTitle": "This video is long",
+  "longVideoUnmeasured": "Analysis may take a long time",
+  "longVideoMinutes": "Takes about {minutes} min on this phone",
+  "longVideoHours": "Takes about {hours} hr {minutes} min on this phone",
+  "longVideoAnalyze": "Analyze"
 }
