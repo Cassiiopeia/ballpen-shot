@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'package:ballpen_shot/core/config/native_channel_names.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 
 /// 이 앱의 시스템 설정 화면 열기 (권한을 다시 켜는 곳)
@@ -14,7 +15,7 @@ class PlatformAppSettingsOpener implements AppSettingsOpener {
   const PlatformAppSettingsOpener();
 
   static const MethodChannel _channel = MethodChannel(
-    'kr.suhsaechan.ballpen_shot/app_settings',
+    NativeChannelNames.appSettings,
   );
   static const String _openMethodName = 'openAppSettings';
 

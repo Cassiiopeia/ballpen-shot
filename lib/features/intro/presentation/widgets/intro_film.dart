@@ -4,11 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_intro_still_image.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
 /// 소개 영상: 실제 스윙 3개(사람은 흰 실루엣) + 앱이 분석해 그린 선, 한 번 재생하고 마지막 장면에 멈춤
-/// 동작 줄이기면 마지막 장면만, 재생할 수 없으면 검은 배경만 (글과 버튼은 그대로 쓸 수 있음)
+/// 동작 줄이기면 마지막 장면 그림만, 재생할 수 없으면 검은 배경만 (글과 버튼은 그대로 쓸 수 있음)
 class IntroFilm extends StatefulWidget {
   const IntroFilm({super.key, required this.description});
 
@@ -38,20 +39,14 @@ class _IntroFilmState extends State<IntroFilm> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final bool wasMotionReduced = _isMotionReduced;
     _isMotionReduced = BsMotion.isReduced(context);
-    if (!_hasStarted) {
+    if (_isMotionReduced) {
+      // 동작 줄이기 값이 첫 화면 뒤에 전달되면 재생 중인 영상 멈춤
+      if (_isReady) unawaited(_controller.pause());
+    } else if (!_hasStarted) {
       _hasStarted = true;
       unawaited(_start());
-    } else if (_isMotionReduced && !wasMotionReduced && _isReady) {
-      // 재생 중에 동작 줄이기가 전달되면 마지막 장면으로 (#751)
-      unawaited(_showLastFrame());
     }
-  }
-
-  Future<void> _showLastFrame() async {
-    await _controller.pause();
-    await _controller.seekTo(_controller.value.duration);
   }
 
   Future<void> _start() async {
@@ -61,11 +56,7 @@ class _IntroFilmState extends State<IntroFilm> {
       await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
       if (!mounted) return;
       await _controller.setVolume(0);
-      if (_isMotionReduced) {
-        await _showLastFrame();
-      } else {
-        await _controller.play();
-      }
+      if (!_isMotionReduced) await _controller.play();
       if (mounted) setState(() => _isReady = true);
     } on Exception catch (error) {
       AppLogger.warning('intro film', 'cannot play', error: error);
@@ -84,12 +75,14 @@ class _IntroFilmState extends State<IntroFilm> {
       label: widget.description,
       image: true,
       child: AnimatedOpacity(
-        opacity: _isReady ? 1 : 0,
+        opacity: _isReady || _isMotionReduced ? 1 : 0,
         duration: BsMotion.resolve(context, BsMotion.fadeIn),
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            if (_isReady)
+            if (_isMotionReduced)
+              const BsIntroStillImage(alignment: Alignment(0, _verticalFocus))
+            else if (_isReady)
               ClipRect(
                 child: FittedBox(
                   fit: BoxFit.cover,

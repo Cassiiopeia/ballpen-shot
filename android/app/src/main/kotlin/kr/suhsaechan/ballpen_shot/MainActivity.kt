@@ -29,15 +29,17 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // 앱 설정 열기 채널 (lib/core/permission/app_settings_opener.dart 와 같은 이름)
+        // 앱 설정 열기·시스템 값 읽기 채널 (lib/core/config/native_channel_names.dart 의 appSettings)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_SETTINGS_CHANNEL)
             .setMethodCallHandler { call, result ->
-                if (call.method != OPEN_APP_SETTINGS_METHOD) {
-                    result.notImplemented()
-                    return@setMethodCallHandler
+                when (call.method) {
+                    OPEN_APP_SETTINGS_METHOD -> {
+                        openAppDetailsSettings()
+                        result.success(null)
+                    }
+                    IS_ANIMATION_REMOVED_METHOD -> result.success(isAnimationRemoved())
+                    else -> result.notImplemented()
                 }
-                openAppDetailsSettings()
-                result.success(null)
             }
         // 기기 상태 읽기 채널 (#184, 테스트 빌드 현장 디버깅에서만 호출)
         DeviceStatusChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -81,6 +83,10 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    // '애니메이션 제거' 여부: Flutter 가 콜드 스타트에서 놓칠 수 있어 직접 읽음 (#751)
+    private fun isAnimationRemoved(): Boolean =
+        Settings.Global.getFloat(contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
+
     // 이 앱의 앱 정보 화면 (권한 항목이 있는 곳)
     private fun openAppDetailsSettings() {
         val intent = Intent(
@@ -93,5 +99,6 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val APP_SETTINGS_CHANNEL = "kr.suhsaechan.ballpen_shot/app_settings"
         const val OPEN_APP_SETTINGS_METHOD = "openAppSettings"
+        const val IS_ANIMATION_REMOVED_METHOD = "isAnimationRemoved"
     }
 }
