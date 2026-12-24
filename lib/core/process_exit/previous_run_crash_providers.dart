@@ -1,11 +1,14 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:ballpen_shot/core/config/mobile_platform.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/core/process_exit/analysis_trace_file_store.dart';
+import 'package:ballpen_shot/core/process_exit/interrupted_analysis_record.dart';
 import 'package:ballpen_shot/core/process_exit/platform_ios_exit_diagnostics_reader.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
@@ -26,7 +29,7 @@ final previousRunLogStoreProvider = Provider<PreviousRunLogStore>(
 final previousRunCrashProvider = FutureProvider<PreviousRunCrash?>((
   Ref ref,
 ) async {
-  if (kIsWeb || !(Platform.isAndroid || Platform.isIOS)) return null;
+  if (!isMobilePlatform) return null;
   final PreviousRunLogStore logStore = ref.read(previousRunLogStoreProvider);
   final PreviousRunLogPersister logPersister = PreviousRunLogPersister(
     logStore,
@@ -38,6 +41,11 @@ final previousRunCrashProvider = FutureProvider<PreviousRunCrash?>((
         ? const PlatformIosExitDiagnosticsReader()
         : null,
     onPreviousLogRotated: logPersister.start,
+    onPreviousProcess: (Map<String, Object?> previousProcess) =>
+        _keepInterruptedAnalysis(
+          ref.read(analysisTraceFileStoreProvider),
+          previousProcess,
+        ),
   );
   try {
     return await detector.detect();
@@ -53,6 +61,31 @@ final previousRunCrashProvider = FutureProvider<PreviousRunCrash?>((
     logPersister.start();
   }
 });
+
+/// 직전 실행의 진행 한 줄이 남았으면 끊긴 분석 기록으로 옮김 (백그라운드 끊김 포함, 묻지 않음)
+/// 앱 업데이트·사용자 종료는 끊김으로 보지 않음
+Future<void> _keepInterruptedAnalysis(
+  AnalysisTraceFileStore store,
+  Map<String, Object?> previousProcess,
+) async {
+  final String? progressLine = await store.readPreviousProgressLine();
+  final Object? exitReason = previousProcess['exitReason'];
+  if (progressLine == null ||
+      exitReason == 'packageUpdated' ||
+      exitReason == 'userRequested') {
+    return;
+  }
+  await store.writeInterruptedRecord(
+    InterruptedAnalysisRecord(
+      recordedAtText: DateTime.now().toIso8601String(),
+      exitReasonName: '$exitReason',
+      progressLine: LogValueSanitizer.sanitize(progressLine),
+      exitTotalsAtLaunch: InterruptedAnalysisRecord.readTotals(
+        previousProcess['appExitMetricAtLaunch'],
+      ),
+    ).encode(),
+  );
+}
 
 /// 사용자가 "보고서 보내기"를 고른 직전 크래시: 의견 보내기 진단 정보에 붙임 (고르지 않으면 null, 기기 밖으로 나가지 않음)
 final previousRunCrashForReportProvider =

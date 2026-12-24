@@ -354,6 +354,9 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     );
   }
 
+  /// 새 분석 시작을 미루는 작업(영상 가져오기)이 진행 중
+  bool get isStartHeld => _startHoldCount > 0;
+
   /// 대기 중 첫 영상 분석: 소스 준비 > 분석 > 끝남(기기 속도 기록)·실패 반영(앱 밖 실패는 멈춤, 나갔다 온 실패는 다시) > 다음 영상 (성공·실패·취소 공통, 멈춤이면 시작 안 함)
   /// 작업이 끝날 때까지 새 분석 시작을 미룸 (진행 중 분석은 그대로, 성공·실패 공통으로 다시 시작)
   Future<T> holdStartWhile<T>(Future<T> Function() task) async {
