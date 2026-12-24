@@ -17,7 +17,7 @@ class ShotAnalysisJobRecorder {
 
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
-  /// 시작(시도 +1, 멈췄다 다시 시작은 제외) / 끝(새 영상의 첫 타구는 하루 분석 수에 더함) / 실패 반영, 끝·실패는 판단값도 저장
+  /// 시작(시도 +1, 멈췄다 다시 시작은 제외, 새 영상은 하루 분석 수에 더함) / 끝 / 실패 반영, 끝·실패는 판단값도 저장
   Future<void> recordJobStatus(String shotId, AnalysisJob job) async {
     final autoTrackResult = job.autoTrackResult;
     switch (job.status) {
@@ -26,9 +26,9 @@ class ShotAnalysisJobRecorder {
       case AnalysisJobStatus.analyzing:
         if (job.isResumedAfterPause) return;
         await _recorder.recordStarted(shotId);
+        await _countNewVideo(shotId);
       case AnalysisJobStatus.finished:
         if (autoTrackResult == null) return;
-        final bool isUncountedBefore = _isDailyUncounted(shotId);
         await _recorder.recordFinished(
           shotId,
           confirmedFlights: AutoTrackFlightMapper.toFlights(
@@ -38,10 +38,6 @@ class ShotAnalysisJobRecorder {
           methodKey: job.methodSettings?.resultKey,
           elapsedMilliseconds: autoTrackResult.stageMilliseconds['total'],
         );
-        // 새 영상에서 타구가 나온 첫 분석만 셈
-        if (isUncountedBefore && !_isDailyUncounted(shotId)) {
-          await _ref.read(dailyAnalysisCountProvider.notifier).add();
-        }
         _noticePendingResult(shotId);
         await _recordJudgement(shotId, job);
       case AnalysisJobStatus.failed:
@@ -53,13 +49,14 @@ class ShotAnalysisJobRecorder {
     }
   }
 
-  bool _isDailyUncounted(String shotId) =>
-      _ref
-          .read(shotLibraryProvider)
-          .value
-          ?.findShot(shotId)
-          ?.isDailyAnalysisUncounted ??
-      false;
+  /// 새 영상의 첫 분석 시작 > 하루 분석 수에 한 번 더함 (취소·실패 뒤 같은 샷은 다시 세지 않음)
+  Future<void> _countNewVideo(String shotId) async {
+    final Shot? shot = _ref.read(shotLibraryProvider).value?.findShot(shotId);
+    if (!(shot?.isDailyAnalysisUncounted ?? false)) return;
+    // 표시를 먼저 지움: 도중에 꺼져도 두 번 세지 않음
+    await _recorder.recordDailyCounted(shotId);
+    await _ref.read(dailyAnalysisCountProvider.notifier).add();
+  }
 
   /// 그 작업의 판단값을 샷 폴더 파일로 (판단값이 없으면 건너뜀)
   Future<void> _recordJudgement(String shotId, AnalysisJob job) async {
