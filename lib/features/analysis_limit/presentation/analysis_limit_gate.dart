@@ -18,6 +18,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 Future<int?> readRemainingAnalysisCount(WidgetRef ref) async {
   await ref.read(featureAccessProvider.notifier).restored;
   await ref.read(dailyAnalysisCountProvider.notifier).restored;
+  ref.read(dailyAnalysisCountProvider.notifier).refresh();
   return ref.read(remainingAnalysisCountProvider);
 }
 
@@ -50,24 +51,30 @@ Future<List<String>> confirmNewVideos(
   return accepted;
 }
 
-/// 같은 영상 타구 다시 찾기 전: 무료는 영상마다 1회 (실패한 분석 다시 시도는 세지 않음)
-/// 진행해도 되면 true (1회를 씀), 아니면 안내 시트를 보이고 false
+/// 다시 분석 전: 아직 세지 않은 새 영상은 남은 분석 수 안에서, 센 영상은 다시 찾기 무료 1회
+/// (결과를 못 얻은 분석의 재시도는 세지 않음, reservedNewVideoCount: 같은 묶음에서 먼저 통과한 새 영상 수)
+/// 진행해도 되면 true, 아니면 안내 시트를 보이고 false
 Future<bool> confirmRefind(
   BuildContext context,
   WidgetRef ref,
-  String shotId,
-) async {
+  String shotId, {
+  int reservedNewVideoCount = 0,
+}) async {
   await ref.read(featureAccessProvider.notifier).restored;
   final Shot? shot = ref.read(shotLibraryProvider).value?.findShot(shotId);
   if (shot == null) return true;
+  // 시작 전에 취소한 새 영상 등: 상태와 무관하게 남은 수 확인
+  if (shot.isDailyAnalysisUncounted) {
+    final int? remaining = await readRemainingAnalysisCount(ref);
+    if (remaining == null || remaining > reservedNewVideoCount) return true;
+    return context.mounted && await showDailyLimitSheet(context, ref);
+  }
+  // 실패·중단·취소로 결과가 없는 분석의 재시도는 무료
   final ShotAnalysisStatus? status = shot.analysis?.status;
   if (status == ShotAnalysisStatus.failed ||
-      status == ShotAnalysisStatus.pending) {
-    // 타구가 나온 적 없는 새 영상의 재시도는 남은 분석 수 안에서
-    if (!shot.isDailyAnalysisUncounted) return true;
-    final int? remaining = await readRemainingAnalysisCount(ref);
-    if (remaining != 0) return true;
-    return context.mounted && await showDailyLimitSheet(context, ref);
+      status == ShotAnalysisStatus.pending ||
+      (status == null && shot.content.flights.isEmpty)) {
+    return true;
   }
   if (!ref.read(featureAccessProvider).canRefind(shot.refindCount)) {
     if (!context.mounted) return false;
@@ -91,9 +98,27 @@ Future<List<String>> confirmRefinds(
   List<String> shotIds,
 ) async {
   final List<String> acceptedShotIds = <String>[];
+  // 아직 대기열에 없는 통과분도 남은 수에서 뺌
+  int acceptedNewVideoCount = 0;
   for (final String shotId in shotIds) {
-    if (!context.mounted || !await confirmRefind(context, ref, shotId)) break;
+    final bool isNewVideo =
+        ref
+            .read(shotLibraryProvider)
+            .value
+            ?.findShot(shotId)
+            ?.isDailyAnalysisUncounted ??
+        false;
+    if (!context.mounted ||
+        !await confirmRefind(
+          context,
+          ref,
+          shotId,
+          reservedNewVideoCount: acceptedNewVideoCount,
+        )) {
+      break;
+    }
     acceptedShotIds.add(shotId);
+    if (isNewVideo) acceptedNewVideoCount++;
   }
   return acceptedShotIds;
 }

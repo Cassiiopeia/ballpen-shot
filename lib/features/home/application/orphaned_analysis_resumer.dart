@@ -50,7 +50,6 @@ class OrphanedAnalysisResumer {
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
   /// 재예약 실행: 직전 종료 사유·분석 중 표식 반영(분석 도중 꺼졌으면 지연) 뒤 보관함을 다시 읽어 처리 (그 사이 요청이 생기면 미룸)
-  /// 분석을 시작했던 샷은 하루 분석 수에서 뺌 (앱이 꺼져 이어 하는 분석)
   Future<void> resume() async {
     if (_isResuming) return;
     _isResuming = true;
@@ -61,8 +60,6 @@ class OrphanedAnalysisResumer {
       if (!_ref.mounted || _hasRequestInFlight()) return;
       if (!_isPreviousExitApplied) {
         _isPreviousExitApplied = true;
-        // 되돌리기 전에: 분석을 시작했던 샷은 앱이 꺼져 이어 하는 분석
-        await _exemptStartedShotsFromDailyCount();
         await _revertAttemptsForUnrelatedExit(previousExit);
         if (await _recordInterruptedShot(marker, previousExit)) {
           await _waitBeforeResumingInterruptedAnalysis();
@@ -80,15 +77,6 @@ class OrphanedAnalysisResumer {
       return await _ref.read(previousProcessExitProvider.future);
     } catch (_) {
       return PreviousProcessExit.unknown;
-    }
-  }
-
-  /// 앱이 꺼지기 전에 분석을 시작했던 샷 > 하루 분석 수에서 뺌
-  Future<void> _exemptStartedShotsFromDailyCount() async {
-    for (final Shot shot in _findOrphanedShots()) {
-      if ((shot.analysis?.attemptCount ?? 0) == 0) continue;
-      if (!shot.isDailyAnalysisUncounted) continue;
-      await _recorder.recordDailyExempt(shot.id);
     }
   }
 

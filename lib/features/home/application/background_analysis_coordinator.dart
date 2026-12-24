@@ -161,8 +161,6 @@ class BackgroundAnalysisCoordinator {
     AppLogger.info(_logTag, 'paused shot resumed');
     await _runRequest(() async {
       await _recorder.recordPausedResumed(shotId);
-      // 앱이 꺼져 이어 하는 분석은 하루 분석 수에 넣지 않음
-      await _recorder.recordDailyExempt(shotId);
       if (!_ref.mounted) return;
       final Shot? shot = _readLibrary()?.findShot(shotId);
       if (shot != null) _enqueueShot(shot, shouldRunNext: true);

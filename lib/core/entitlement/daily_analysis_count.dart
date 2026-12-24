@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -10,7 +11,7 @@ import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 /// 지금 시각 (시험에서 다른 날짜를 넣음)
 final currentTimeProvider = Provider<DateTime Function()>((_) => DateTime.now);
 
-/// 하루 분석 성공 수: 센 날짜(기기 현지 0시 기준)와 그날의 수
+/// 하루 분석 수 (분석을 시작한 새 영상): 센 날짜(기기 현지 0시 기준)와 그날의 수
 @immutable
 class DailyAnalysisCount {
   const DailyAnalysisCount({required this.day, this.count = 0});
@@ -64,31 +65,45 @@ final dailyAnalysisCountProvider =
       DailyAnalysisCountNotifier.new,
     );
 
-/// 저장된 하루 분석 수 불러오기와 더하기
+/// 저장된 하루 분석 수 불러오기, 더하기, 날짜가 바뀌면 0
 class DailyAnalysisCountNotifier extends Notifier<DailyAnalysisCount> {
-  // preferences.json: 하루 분석 성공 수 {day, count}
+  // preferences.json: 하루 분석 수 {day, count}
   static const String preferenceKey = 'dailyAnalysisCount';
   static const String _logTag = 'daily analysis count';
 
   /// 저장값을 다 읽은 뒤 끝남: 남은 수를 판단하기 전에 기다림
   late final Future<void> restored = _load();
 
+  // 다음 0시에 다시 계산
+  Timer? _resetTimer;
+
   @override
   DailyAnalysisCount build() {
+    ref.onDispose(() => _resetTimer?.cancel());
     restored;
     return DailyAnalysisCount(day: DailyAnalysisCount.toDay(_now()));
   }
 
   DateTime _now() => ref.read(currentTimeProvider)();
 
-  /// 오늘 성공한 분석 수
+  /// 오늘 센 수
   int readTodayCount() => state.rolledTo(_now()).count;
 
-  /// 분석 성공 1건 더하기
+  /// 날짜가 지났으면 0으로 바꿔 알림 + 다음 0시 예약 (자정, 앱 복귀, 남은 수 확인 전)
+  void refresh() {
+    final DateTime now = _now();
+    state = state.rolledTo(now);
+    _resetTimer?.cancel();
+    final Duration untilReset = state.resetAt.difference(now);
+    if (untilReset > Duration.zero) _resetTimer = Timer(untilReset, refresh);
+  }
+
+  /// 분석 시작 1건 더하기
   Future<void> add() async {
     await restored;
     if (!ref.mounted) return;
-    state = state.rolledTo(_now()).added();
+    refresh();
+    state = state.added();
     AppLogger.info(_logTag, 'added : count=${state.count}');
     try {
       await ref
@@ -108,8 +123,9 @@ class DailyAnalysisCountNotifier extends Notifier<DailyAnalysisCount> {
       final DailyAnalysisCount? saved = DailyAnalysisCount.fromJsonText(
         await ref.read(appPreferenceStoreProvider).readString(preferenceKey),
       );
-      if (!ref.mounted || saved == null) return;
-      state = saved.rolledTo(_now());
+      if (!ref.mounted) return;
+      if (saved != null) state = saved;
+      refresh();
     } catch (error) {
       AppLogger.warning(
         _logTag,

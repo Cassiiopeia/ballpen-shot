@@ -75,7 +75,7 @@ class Shot {
   /// 편집 화면에서 궤적을 바꿔 저장했는지 (다시 분석으로 교체하기 전 확인용, 자동 결과로 교체되면 false)
   final bool hasUserEditedFlights;
 
-  /// 새 영상인데 아직 하루 분석 수에 넣지 않음 (타구가 나오면 한 번 셈, 이전 저장분은 false)
+  /// 새 영상인데 아직 하루 분석 수에 넣지 않음 (분석을 시작하면 한 번 셈, 이전 저장분은 false)
   final bool isDailyAnalysisUncounted;
 
   /// 타구를 다시 찾은 수 (이전 저장분은 0)
@@ -120,7 +120,7 @@ class Shot {
       copyWith(analysis: () => analysis?.withPausedResumed());
 
   /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
-  /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록, 타구가 나오면 하루 분석 수에 셀 대상에서 해제
+  /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록
   Shot withAnalysisFinished({
     required List<BallFlight> confirmedFlights,
     required int possibleShotCount,
@@ -138,8 +138,6 @@ class Shot {
           ? content.copyWith(flights: confirmedFlights)
           : null,
       hasUserEditedFlights: shouldApplyFlights ? false : null,
-      isDailyAnalysisUncounted:
-          isDailyAnalysisUncounted && confirmedFlights.isEmpty,
       analysis: () => ShotAnalysis(
         status: ShotAnalysisStatus.finished,
         attemptCount: analysis?.attemptCount ?? 0,
