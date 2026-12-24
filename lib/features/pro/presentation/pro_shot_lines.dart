@@ -9,7 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
 
-/// PRO 화면 장면 선 공통: 그리기는 편집 화면과 같은 TrajectoryPainter (미리 본 모양 = 실제 모양)
+/// 장면 선은 편집 화면과 같은 TrajectoryPainter 로 그림 (미리 본 모양 = 저장되는 모양)
 typedef ProLine = ({TrajectoryCurve curve, TrajectoryStyle style});
 
 // 장면에 맞춘 선 두께 배율 (편집 화면보다 여러 선이 겹침)
