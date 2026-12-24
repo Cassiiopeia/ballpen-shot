@@ -11,7 +11,10 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trim_co
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_dock.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_timeline_bar.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_glass_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 아래 유리 판 (영상 아래 자리, 영상을 덮지 않음): 조작 줄 > 타임라인 > 옵션 시트(탭 눌렀을 때만) > 도크
@@ -33,22 +36,32 @@ class EditorBottomPanel extends ConsumerWidget {
     final double safeBottom = MediaQuery.paddingOf(context).bottom;
     return BsGlassPanel(
       canUseBlur: !_isLowMemoryDevice(),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (isTrimming)
-            Padding(
-              padding: EdgeInsets.only(bottom: safeBottom),
-              child: EditorTrimPanel(playback: playback),
+      // 판 높이가 부드럽게 바뀌고 새 내용이 나타남
+      child: BsAnimatedSize(
+        alignment: Alignment.bottomCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (isTrimming)
+              BsRiseIn(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: safeBottom),
+                  child: EditorTrimPanel(playback: playback),
+                ),
+              ),
+            // 지우지 않고 숨김: 지우면 분석 탭이 보던 상태가 버려짐
+            Visibility(
+              visible: !isTrimming,
+              maintainState: true,
+              child: AnimatedOpacity(
+                opacity: isTrimming ? 0 : 1,
+                duration: BsMotion.resolve(context, BsMotion.slow),
+                child: _buildEditingControls(safeBottom),
+              ),
             ),
-          // 지우지 않고 숨김: 지우면 분석 탭이 보던 상태가 버려짐
-          Visibility(
-            visible: !isTrimming,
-            maintainState: true,
-            child: _buildEditingControls(safeBottom),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -21,10 +21,7 @@ class EditorControlRow extends StatelessWidget {
         height: BsSizes.touchTarget,
         child: Stack(
           children: <Widget>[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: EditorFrameNumber(playback: playback),
-            ),
+            Align(alignment: Alignment.centerLeft, child: _buildFrameNumber()),
             Center(child: EditorTransportControls(playback: playback)),
             Align(
               alignment: Alignment.centerRight,
@@ -39,6 +36,25 @@ class EditorControlRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// 재생 위치: 가운데 버튼 앞까지만 차지, 큰 글자·긴 영상에서는 줄여서 맞춤 (#810)
+  Widget _buildFrameNumber() {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth:
+                  (constraints.maxWidth - EditorTransportControls.width) / 2 -
+                  BsSpacing.xxs,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: EditorFrameNumber(playback: playback),
+            ),
+          ),
     );
   }
 }

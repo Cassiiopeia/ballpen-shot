@@ -1,12 +1,12 @@
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 
 /// iOS 직전 종료 추정 사유: packageUpdated 앱 버전 바뀜, crash MetricKit 크래시 진단,
-/// lowMemoryLikely 포그라운드 분석 중 끊김(메모리 한도 추정), systemOrUser 백그라운드·비활성·정상 종료 뒤 끊김(시스템·사용자 구분 불가),
+/// interruptedWhileAnalyzing 포그라운드 분석 중 끊김(원인 모름, 메모리·감시 종료 구분 불가), systemOrUser 백그라운드·비활성·정상 종료 뒤 끊김(시스템·사용자 구분 불가),
 /// unknown 그 외 (포그라운드 분석 밖 끊김, 첫 기록)
 enum IosPreviousExitReason {
   packageUpdated,
   crash,
-  lowMemoryLikely,
+  interruptedWhileAnalyzing,
   systemOrUser,
   unknown,
 }
@@ -23,6 +23,7 @@ abstract final class IosPreviousExitEstimator {
   static const String hasAnalyzingMarkerKey = 'hasAnalyzingMarker';
   static const String metricKitCrashKey = 'metricKitCrash';
   static const String appExitMetricKey = 'appExitMetric';
+  static const String appExitMetricAtLaunchKey = 'appExitMetricAtLaunch';
   // 크래시 진단 안 크래시 시각 키
   static const String _crashedAtKey = 'crashedAtMs';
 
@@ -41,7 +42,7 @@ abstract final class IosPreviousExitEstimator {
     }
     return switch (lastLifecycleState) {
       IosLifecycleState.foreground when hasAnalyzingMarker => (
-        reason: IosPreviousExitReason.lowMemoryLikely,
+        reason: IosPreviousExitReason.interruptedWhileAnalyzing,
         isEstimated: true,
       ),
       IosLifecycleState.inactive ||
@@ -98,6 +99,7 @@ abstract final class IosPreviousExitEstimator {
       'hasAnalyzingMarker': hasAnalyzingMarker,
       'metricKitCrash': crashDiagnostic,
       'appExitMetric': diagnostics[appExitMetricKey],
+      'appExitMetricAtLaunch': diagnostics[appExitMetricAtLaunchKey],
     };
   }
 

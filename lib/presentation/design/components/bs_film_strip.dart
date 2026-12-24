@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import 'bs_film_playhead.dart';
 import 'bs_film_reel.dart';
@@ -12,6 +14,7 @@ import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 /// 필름 줄 (#313): 영상 썸네일을 가로로 이어 붙이고 가운데 재생 위치 선은 고정, 필름을 밀어 위치 이동
 /// 탭: 누른 자리 시각으로 이동 (눈금 근처면 그 눈금으로 이동하고 알림), 위 가운데 시각 알약
 /// 필름 위: 타구 구간 띠, 타구 요점 점, 후보 고리 (썸네일을 읽기 전에는 빈 칸)
+/// isFittedToWidth면 영상 전체를 줄 폭에 맞추고 재생 위치 선이 움직임 (자른 구간이 한눈에)
 /// range가 있으면 양 끝 손잡이를 끌어 구간 조절 (잡은 동안 필름 고정, 멈추면 확대), keptRange 밖은 어둡게
 class BsFilmStrip extends StatefulWidget {
   const BsFilmStrip({
@@ -32,6 +35,7 @@ class BsFilmStrip extends StatefulWidget {
     this.onRangeDragStart,
     this.onRangeDragged,
     this.onRangeDragEnd,
+    this.isFittedToWidth = false,
     this.semanticLabel = '재생 위치',
   });
 
@@ -61,6 +65,8 @@ class BsFilmStrip extends StatefulWidget {
   final void Function(bool isStart, double progress)? onRangeDragged;
   final void Function(bool isStart)? onRangeDragEnd;
   final String semanticLabel;
+  // true: 필름 전체를 줄 폭에 맞춤 (바뀌면 미끄러지며 전환)
+  final bool isFittedToWidth;
 
   @override
   State<BsFilmStrip> createState() => _BsFilmStripState();
@@ -74,6 +80,8 @@ class _BsFilmStripState extends State<BsFilmStrip>
   static const double _markerPressRadius = 14;
   // 필름 위 끝 (위 가운데 시각 알약 아래 일부가 필름과 겹침)
   static const double _filmTopInset = 12;
+  // 폭에 맞춘 필름의 좌우 여백
+  static const double _fittedInset = BsSpacing.sm;
 
   late final BsFilmHandleGrab _grab = BsFilmHandleGrab(
     tickerProvider: this,
@@ -92,18 +100,15 @@ class _BsFilmStripState extends State<BsFilmStrip>
   }
 
   /// 손잡이 자리를 눌렀으면 잡음
-  void _onPointerDown(double localX, double stripWidth) {
-    final bool? isStart = _isStartHandleAt(localX, stripWidth);
+  void _onPointerDown(double localX, BsFilmViewport viewport) {
+    final bool? isStart = _isStartHandleAt(localX, viewport);
     final (double, double)? range = widget.range;
     if (isStart == null || range == null) return;
     _grab.grab(
       isStart: isStart,
       pointerX: localX,
       handleProgress: isStart ? range.$1 : range.$2,
-      viewport: (
-        left: stripWidth / 2 - clampDouble(widget.progress, 0, 1) * _filmWidth,
-        width: _filmWidth,
-      ),
+      viewport: viewport,
     );
   }
 
@@ -115,28 +120,35 @@ class _BsFilmStripState extends State<BsFilmStrip>
     widget.onRangeDragEnd?.call(isStart);
   }
 
-  /// 줄 안 가로 위치 > 0..1 값 (가운데 선 = 현재 위치)
-  double _toValue(double localX, double stripWidth) => clampDouble(
-    widget.progress + (localX - stripWidth / 2) / _filmWidth,
-    0,
-    1,
-  );
+  /// 평소(재생 위치가 가운데) 자리 > 폭에 맞춘 자리 사이, fitAmount 0..1
+  BsFilmViewport _toRestingViewport(double stripWidth, double fitAmount) {
+    final double centeredLeft =
+        stripWidth / 2 - clampDouble(widget.progress, 0, 1) * _filmWidth;
+    return (
+      left: lerpDouble(centeredLeft, _fittedInset, fitAmount)!,
+      width: lerpDouble(_filmWidth, stripWidth - _fittedInset * 2, fitAmount)!,
+    );
+  }
+
+  /// 줄 안 가로 위치 > 0..1 값
+  double _toValue(double localX, BsFilmViewport viewport) =>
+      clampDouble((localX - viewport.left) / viewport.width, 0, 1);
 
   /// 누른 자리에서 가장 가까운 눈금이 반경 안이면 그 눈금으로 이동하고 알림
-  bool _tryPressNearestMarker(double localX, double stripWidth) {
+  bool _tryPressNearestMarker(double localX, BsFilmViewport viewport) {
     double nearestDistance = _markerPressRadius;
     VoidCallback? pressNearest;
     void consider(List<double> markers, ValueChanged<int>? onPressed) {
       if (onPressed == null) return;
       for (final (int markerIndex, double marker) in markers.indexed) {
-        final double markerX =
-            stripWidth / 2 + (marker - widget.progress) * _filmWidth;
+        final double markerX = viewport.left + marker * viewport.width;
         final double distance = (markerX - localX).abs();
         if (distance <= nearestDistance) {
           nearestDistance = distance;
+          // 타구 먼저 고름: 자동 자르기 구간이 따라간 뒤에 그 시각으로 이동
           pressNearest = () {
-            widget.onChanged(marker);
             onPressed(markerIndex);
+            widget.onChanged(marker);
           };
         }
       }
@@ -151,12 +163,11 @@ class _BsFilmStripState extends State<BsFilmStrip>
   }
 
   /// 누른 자리의 구간 손잡이가 시작 쪽인지 (손잡이 반경 밖이면 null)
-  bool? _isStartHandleAt(double localX, double stripWidth) {
+  bool? _isStartHandleAt(double localX, BsFilmViewport viewport) {
     final (double, double)? range = widget.range;
     if (range == null) return null;
     double toDistance(double progress) =>
-        (stripWidth / 2 + (progress - widget.progress) * _filmWidth - localX)
-            .abs();
+        (viewport.left + progress * viewport.width - localX).abs();
     final double startDistance = toDistance(range.$1);
     final double endDistance = toDistance(range.$2);
     if (math.min(startDistance, endDistance) > BsSizes.touchTarget / 2) {
@@ -166,7 +177,8 @@ class _BsFilmStripState extends State<BsFilmStrip>
   }
 
   /// 손잡이를 잡았으면 구간 조절, 아니면 필름을 민 만큼 반대로 이동 (손가락을 따라 필름이 움직임)
-  void _onDragUpdate(DragUpdateDetails details, double stripWidth) {
+  /// 폭에 맞춘 필름은 고정이라 손가락 자리로 이동
+  void _onDragUpdate(DragUpdateDetails details, BsFilmViewport viewport) {
     if (_grab.isStart case final bool isStart) {
       if (!_isRangeDragStarted) {
         _isRangeDragStarted = true;
@@ -179,7 +191,9 @@ class _BsFilmStripState extends State<BsFilmStrip>
       return;
     }
     widget.onChanged(
-      clampDouble(widget.progress, 0, 1) - details.delta.dx / _filmWidth,
+      widget.isFittedToWidth
+          ? _toValue(details.localPosition.dx, viewport)
+          : clampDouble(widget.progress, 0, 1) - details.delta.dx / _filmWidth,
     );
   }
 
@@ -201,39 +215,48 @@ class _BsFilmStripState extends State<BsFilmStrip>
       decreasedValue: _toPercentLabel(clampedProgress - _semanticStep),
       onIncrease: () => _stepBy(_semanticStep),
       onDecrease: () => _stepBy(-_semanticStep),
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double stripWidth = constraints.maxWidth;
-          final BsFilmViewport viewport = _grab.resolve((
-            left: stripWidth / 2 - clampedProgress * _filmWidth,
-            width: _filmWidth,
-          ));
-          // 손잡이는 누른 순간 잡음 (움직이지 않고 오래 눌러도 확대)
-          return Listener(
-            onPointerDown: (PointerDownEvent event) =>
-                _onPointerDown(event.localPosition.dx, stripWidth),
-            onPointerUp: (_) => _onPointerReleased(),
-            onPointerCancel: (_) => _onPointerReleased(),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (TapUpDetails details) {
-                if (_grab.hasZoomed ||
-                    _tryPressNearestMarker(
-                      details.localPosition.dx,
-                      stripWidth,
-                    )) {
-                  return;
-                }
-                widget.onChanged(
-                  _toValue(details.localPosition.dx, stripWidth),
-                );
-              },
-              onHorizontalDragUpdate: (DragUpdateDetails details) =>
-                  _onDragUpdate(details, stripWidth),
-              child: _buildTrack(viewport, stripWidth, clampedProgress),
-            ),
-          );
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: widget.isFittedToWidth ? 1 : 0),
+        duration: BsMotion.resolve(context, BsMotion.slow),
+        curve: BsMotion.curve,
+        builder: (BuildContext context, double fitAmount, _) => LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints constraints) =>
+              _buildGestureArea(
+                constraints.maxWidth,
+                fitAmount,
+                clampedProgress,
+              ),
+        ),
+      ),
+    );
+  }
+
+  /// 손잡이는 누른 순간 잡음 (움직이지 않고 오래 눌러도 확대)
+  Widget _buildGestureArea(
+    double stripWidth,
+    double fitAmount,
+    double clampedProgress,
+  ) {
+    final BsFilmViewport viewport = _grab.resolve(
+      _toRestingViewport(stripWidth, fitAmount),
+    );
+    return Listener(
+      onPointerDown: (PointerDownEvent event) =>
+          _onPointerDown(event.localPosition.dx, viewport),
+      onPointerUp: (_) => _onPointerReleased(),
+      onPointerCancel: (_) => _onPointerReleased(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (TapUpDetails details) {
+          if (_grab.hasZoomed ||
+              _tryPressNearestMarker(details.localPosition.dx, viewport)) {
+            return;
+          }
+          widget.onChanged(_toValue(details.localPosition.dx, viewport));
         },
+        onHorizontalDragUpdate: (DragUpdateDetails details) =>
+            _onDragUpdate(details, viewport),
+        child: _buildTrack(viewport, stripWidth, clampedProgress),
       ),
     );
   }
@@ -244,6 +267,7 @@ class _BsFilmStripState extends State<BsFilmStrip>
     double stripWidth,
     double clampedProgress,
   ) {
+    final double playheadX = viewport.left + clampedProgress * viewport.width;
     return SizedBox(
       height: BsSizes.touchTarget,
       child: Stack(
@@ -270,13 +294,13 @@ class _BsFilmStripState extends State<BsFilmStrip>
             ),
           ),
           BsFilmPlayhead(
-            left:
-                viewport.left +
-                clampedProgress * viewport.width -
-                BsSizes.filmPlayheadWidth / 2,
+            left: playheadX - BsSizes.filmPlayheadWidth / 2,
             top: _filmTopInset - BsSpacing.xs,
           ),
-          BsFilmTimeLabel(label: widget.timeLabel),
+          BsFilmTimeLabel(
+            label: widget.timeLabel,
+            alignmentX: clampDouble(playheadX / stripWidth * 2 - 1, -1, 1),
+          ),
         ],
       ),
     );

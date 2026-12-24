@@ -11,6 +11,7 @@ typedef EditorEditSnapshot = ({
   String? selectedPresetId,
   ShotOverlay overlay,
   ShotTrimRange? trim,
+  bool isTrimAuto,
 });
 
 /// 되돌리기·다시 실행 기록: 편집 직전 모습을 쌓고, 되돌리면 현재 모습을 다시 실행 쪽으로 넘김

@@ -58,6 +58,8 @@ final class ProcessExitRecorder: NSObject, MXMetricManagerSubscriber {
   private var previousLifecycleState: String?
   private var previousLifecycleChangedAtMs: Double?
   private var hasAnalyzingMarker = false
+  // 이번 실행이 새 지표를 받기 전의 앱 종료 횟수 (끊김 뒤 증가분 기준)
+  private var exitMetricTotalsAtLaunch: [String: Any]?
   // 직전 실행 크래시 진단 (MetricKit 이 이번 실행 중 늦게 전달할 수 있음, 메인 큐에서만 읽고 씀)
   private var previousCrashDiagnostic: [String: Any]?
   private var isLaunchCaptured = false
@@ -72,6 +74,7 @@ final class ProcessExitRecorder: NSObject, MXMetricManagerSubscriber {
     previousLifecycleState = defaults.string(forKey: ProcessExitRecorder.lifecycleStateKey)
     previousLifecycleChangedAtMs = defaults.object(forKey: ProcessExitRecorder.lifecycleChangedAtKey) as? Double
     hasAnalyzingMarker = ProcessExitRecorder.readAnalyzingMarker()
+    exitMetricTotalsAtLaunch = defaults.dictionary(forKey: ProcessExitRecorder.appExitMetricTotalsKey)
     // 진단을 켜지 않은 실행에서 직전 값이 다음 실행까지 남지 않게
     defaults.removeObject(forKey: ProcessExitRecorder.lifecycleStateKey)
     defaults.removeObject(forKey: ProcessExitRecorder.lifecycleChangedAtKey)
@@ -122,6 +125,7 @@ final class ProcessExitRecorder: NSObject, MXMetricManagerSubscriber {
     diagnostics["lastLifecycleState"] = previousLifecycleState
     diagnostics["lastLifecycleChangedAtMs"] = previousLifecycleChangedAtMs.map { Int64($0) }
     diagnostics["metricKitCrash"] = previousCrashDiagnostic
+    diagnostics["appExitMetricAtLaunch"] = exitMetricTotalsAtLaunch
     if let totals = defaults.dictionary(forKey: ProcessExitRecorder.appExitMetricTotalsKey), !totals.isEmpty {
       diagnostics["appExitMetric"] = totals
     }

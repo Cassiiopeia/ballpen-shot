@@ -195,15 +195,21 @@ class _RemainingAnalysisLine extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: BsSpacing.floatingStackGap),
       // 격자 위에 뜬 자리에서는 글이 묻히지 않게 판에 담음
-      child: isFloating
-          ? BsPanel(
-              padding: const EdgeInsets.symmetric(
-                horizontal: BsSpacing.lg,
-                vertical: BsSpacing.sm,
-              ),
-              child: text,
-            )
-          : text,
+      // 높이를 토큰에 맞춤: 삭제 알림 위치 계산과 같은 값
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: BsSizes.floatingCountPillHeight,
+        ),
+        child: isFloating
+            ? BsPanel(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: BsSpacing.lg,
+                  vertical: BsSpacing.sm,
+                ),
+                child: Center(widthFactor: 1, heightFactor: 1, child: text),
+              )
+            : Center(heightFactor: 1, child: text),
+      ),
     );
   }
 }

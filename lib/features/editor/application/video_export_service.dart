@@ -58,6 +58,18 @@ class VideoExportService {
         trim: request.trim,
       );
 
+  /// 요청 > 저장될 영상 길이: (남기는 원본 구간 / 배속) + 마지막 화면을 멈춰 두는 시간
+  Duration toSavedDuration(VideoExportRequest request) {
+    final Duration kept = request.trim?.duration ?? request.videoDuration;
+    final Duration played = Duration(
+      microseconds: (kept.inMicroseconds / request.options.playbackSpeed.factor)
+          .round(),
+    );
+    return request.options.isTrajectoryIncluded
+        ? played + buildPlan(request).lastFrameHoldDuration
+        : played;
+  }
+
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException
   Future<String> export({
     required VideoExportRequest request,

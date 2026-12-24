@@ -26,6 +26,7 @@ class EditorState {
     this.selectedPresetId,
     this.overlay = ShotOverlay.none,
     this.trim,
+    this.isTrimAuto = false,
     this.selectedTab = EditorTab.preset,
     this.isOptionSheetOpen = false,
     this.selectedPointIndex,
@@ -47,6 +48,7 @@ class EditorState {
              isMirrored: isMirrored,
              overlay: overlay,
              trim: trim,
+             isTrimAuto: isTrimAuto,
            );
 
   static final BallFlight _noFlight = BallFlight();
@@ -66,6 +68,9 @@ class EditorState {
 
   /// 남길 구간 (null: 영상 전체)
   final ShotTrimRange? trim;
+
+  /// 자를 구간을 자동으로 정한 상태 (고른 타구를 바꾸면 따라감)
+  final bool isTrimAuto;
 
   final EditorTab selectedTab;
 
@@ -137,6 +142,7 @@ class EditorState {
     isMirrored: isMirrored,
     overlay: overlay,
     trim: trim,
+    isTrimAuto: isTrimAuto,
   );
 
   /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간이 바뀌었는지 (자동 예측 꼬리 차이는 제외)
@@ -155,6 +161,7 @@ class EditorState {
     String? Function()? selectedPresetId,
     ShotOverlay? overlay,
     ShotTrimRange? Function()? trim,
+    bool? isTrimAuto,
     EditorTab? selectedTab,
     bool? isOptionSheetOpen,
     int? Function()? selectedPointIndex,
@@ -178,6 +185,7 @@ class EditorState {
           : this.selectedPresetId,
       overlay: overlay ?? this.overlay,
       trim: trim != null ? trim() : this.trim,
+      isTrimAuto: isTrimAuto ?? this.isTrimAuto,
       selectedTab: selectedTab ?? this.selectedTab,
       isOptionSheetOpen: isOptionSheetOpen ?? this.isOptionSheetOpen,
       selectedPointIndex: selectedPointIndex != null

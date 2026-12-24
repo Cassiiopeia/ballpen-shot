@@ -1,7 +1,7 @@
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 
-/// 직전 실행이 끝난 방식 2가지: crash 크래시·ANR, memoryKill 메모리 부족으로 종료됨
-enum PreviousRunCrashKind { crash, memoryKill }
+/// 직전 실행이 끝난 방식 3가지: crash 크래시·ANR, memoryKill 메모리 부족으로 종료됨, analysisInterrupted 앞 화면 분석 중 끊김(원인 모름)
+enum PreviousRunCrashKind { crash, memoryKill, analysisInterrupted }
 
 /// 직전 실행 크래시 기록: 종료 사유 + 크래시 스택 + 직전 실행 마지막 로그
 /// 기기 안에서만 쓰고, 사용자가 보고서 보내기를 고른 때만 메일 본문에 들어감
@@ -22,7 +22,7 @@ class PreviousRunCrash {
 
   final PreviousRunCrashKind kind;
 
-  /// 종료 사유 이름 (crash, lowMemory, lowMemoryLikely)
+  /// 종료 사유 이름 (crash, lowMemory, interruptedWhileAnalyzing)
   final String reasonName;
 
   /// 같은 종료를 두 번 묻지 않기 위한 값: 사유 + 종료 시각
