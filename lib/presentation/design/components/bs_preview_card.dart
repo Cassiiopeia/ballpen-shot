@@ -63,16 +63,23 @@ class BsPreviewCard extends StatelessWidget {
                   right: BsSpacing.sm - BsSpacing.xxs,
                   child: ExcludeSemantics(child: BsLockMark()),
                 ),
+              // 큰 글자에서도 이름이 아래 띠를 넘지 않게 줄여 넣음
               Positioned(
                 left: BsSpacing.sm,
+                right: BsSpacing.sm,
                 bottom: BsSpacing.sm - BsSpacing.xxs,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: BsTypography.caption.copyWith(
-                    color: isSelected
-                        ? BsColors.textPrimary
-                        : BsColors.textSecondary,
+                height: _labelBandHeight - BsSpacing.xs,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: BsTypography.caption.copyWith(
+                      color: isSelected
+                          ? BsColors.textPrimary
+                          : BsColors.textSecondary,
+                    ),
                   ),
                 ),
               ),
