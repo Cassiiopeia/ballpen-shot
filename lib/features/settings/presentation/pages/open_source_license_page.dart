@@ -10,12 +10,11 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activit
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 오픈소스 라이선스 목록: 패키지 줄 > 본문 화면
 class OpenSourceLicensePage extends ConsumerWidget {
   const OpenSourceLicensePage({super.key});
-
-  static const String title = '오픈소스 라이선스';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,7 +22,7 @@ class OpenSourceLicensePage extends ConsumerWidget {
         .watch(openSourceLicensesProvider)
         .value;
     return SettingsScreenScaffold(
-      title: title,
+      title: AppLocalizations.of(context).licensesTitle,
       body: licenses == null
           ? const Center(child: TrajectoryLoading())
           : ListView(

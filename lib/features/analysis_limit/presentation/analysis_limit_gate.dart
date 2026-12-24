@@ -12,7 +12,7 @@ import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sh
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 저장된 등급과 오늘 분석 수를 읽은 뒤의 남은 새 영상 수 (제한 없으면 null)
 Future<int?> readRemainingAnalysisCount(WidgetRef ref) async {
@@ -37,9 +37,9 @@ Future<List<String>> confirmNewVideos(
       if (await showDailyLimitSheet(context, ref)) accepted = videoPaths;
     } else if (await showBsConfirmDialog(
       context: context,
-      title: '오늘 $remaining개 남았어요',
-      confirmLabel: '$remaining개만 분석',
-      cancelLabel: BsLabels.cancel,
+      title: AppLocalizations.of(context).limitRemaining(remaining),
+      confirmLabel: AppLocalizations.of(context).limitAnalyzeOnly(remaining),
+      cancelLabel: AppLocalizations.of(context).commonCancel,
     )) {
       accepted = videoPaths.sublist(0, remaining);
     }

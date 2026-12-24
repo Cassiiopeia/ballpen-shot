@@ -15,43 +15,39 @@ import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// "정보" 구역: 처음 안내 다시 보기, 의견 보내기, 개인정보처리방침, 오픈소스 라이선스, 앱 버전
 class SettingsInfoSection extends ConsumerWidget {
   const SettingsInfoSection({super.key});
 
-  static const String sectionTitle = '정보';
-  static const String privacyPolicyTitle = '개인정보처리방침';
-  static const String appVersionTitle = '앱 버전';
-  static const String replayIntroTitle = '앱 소개 다시 보기';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     void openPage(Widget page) => Navigator.of(
       context,
     ).push(BsFadeScaleRoute<void>(builder: (BuildContext context) => page));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const BsSectionLabel(sectionTitle),
+        BsSectionLabel(texts.infoSection),
         BsCardGroup(
           children: <Widget>[
             BsListRow(
               icon: BsRowIcons.intro,
-              title: replayIntroTitle,
+              title: texts.infoReplayIntro,
               onPressed: () => openPage(const _ReplayIntroPage()),
             ),
             const _ReplayEditorGuideRow(),
             BsListRow(
               icon: BsRowIcons.feedback,
-              title: BsLabels.sendFeedback,
+              title: texts.commonSendFeedback,
               onPressed: () => openPage(const FeedbackPage()),
             ),
             BsListRow(
               icon: BsRowIcons.privacyPolicy,
-              title: privacyPolicyTitle,
+              title: texts.infoPrivacyPolicy,
               onPressed: () => unawaited(
                 ref.read(externalLinkOpenerProvider)(
                   Uri.parse(AppConfig.privacyPolicyUrl),
@@ -60,12 +56,12 @@ class SettingsInfoSection extends ConsumerWidget {
             ),
             BsListRow(
               icon: BsRowIcons.licenses,
-              title: OpenSourceLicensePage.title,
+              title: texts.licensesTitle,
               onPressed: () => openPage(const OpenSourceLicensePage()),
             ),
             BsListRow(
               icon: BsRowIcons.appVersion,
-              title: appVersionTitle,
+              title: texts.infoAppVersion,
               valueText: ref.watch(appVersionProvider).value ?? '',
             ),
           ],
@@ -85,10 +81,6 @@ class _ReplayEditorGuideRow extends ConsumerStatefulWidget {
 }
 
 class _ReplayEditorGuideRowState extends ConsumerState<_ReplayEditorGuideRow> {
-  static const String _title = '처음 안내 다시 보기';
-  static const String _requestedValue = '다음 편집에서';
-  static const String _failedValue = '다시 눌러 주세요';
-
   // null: 아직 누르지 않음
   bool? _isReplayRequested;
 
@@ -101,13 +93,14 @@ class _ReplayEditorGuideRowState extends ConsumerState<_ReplayEditorGuideRow> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return BsListRow(
       icon: BsRowIcons.editorGuide,
-      title: _title,
+      title: texts.infoReplayGuide,
       valueText: switch (_isReplayRequested) {
         null => null,
-        true => _requestedValue,
-        false => _failedValue,
+        true => texts.infoReplayGuideRequested,
+        false => texts.infoReplayGuideFailed,
       },
       onPressed: () => unawaited(_onPressed()),
     );

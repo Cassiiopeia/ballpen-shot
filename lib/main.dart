@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/field_feedback/application/field_feedback_
 import 'package:ballpen_shot/features/library/application/shot_analysis_method_labeler.dart';
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +39,11 @@ void main() {
           const ProVideoEditorSourceVideoReader(),
         ),
         shotAnalysisMethodLabelerProvider.overrideWithValue(
-          AnalysisMethodLabels.toResultKeyLabel,
+          // 보관함 정보 시트는 아직 한국어만 (홈·보관함 번역 때 기기 언어로)
+          (String resultKey) => AnalysisMethodLabels.toResultKeyLabel(
+            lookupAppLocalizations(const Locale('ko')),
+            resultKey,
+          ),
         ),
         // 직전 실행이 분석 중 꺼졌으면 이 실행의 분석을 한 단계 낮춰 시작 (#496)
         interruptedPreviousRunCallbackProvider.overrideWithValue(
