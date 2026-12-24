@@ -158,3 +158,28 @@ fun readFramePeriodUs(inputPath: String): Double {
     }
     return 1_000_000.0 / (framesPerSecond?.takeIf { it > 0 } ?: 30.0)
 }
+
+// ballpen-shot (#781): 영상 트랙의 마지막 프레임 시각 (못 읽으면 null)
+fun readLastFramePtsUs(inputPath: String): Long? {
+    val extractor = MediaExtractor()
+    return try {
+        extractor.setDataSource(inputPath)
+        val videoTrack = (0 until extractor.trackCount).first {
+            extractor.getTrackFormat(it)
+                .getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+        }
+        extractor.selectTrack(videoTrack)
+        // 마지막 키프레임부터 끝까지 (B 프레임은 저장 순서와 시각 순서가 다름)
+        extractor.seekTo(Long.MAX_VALUE, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        var lastPtsUs = -1L
+        while (extractor.sampleTime >= 0) {
+            lastPtsUs = maxOf(lastPtsUs, extractor.sampleTime)
+            if (!extractor.advance()) break
+        }
+        lastPtsUs.takeIf { it >= 0 }
+    } catch (error: Exception) {
+        null
+    } finally {
+        extractor.release()
+    }
+}
