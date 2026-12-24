@@ -38,13 +38,16 @@ class EditorTrimModeNotifier extends Notifier<EditorTrimMode> {
   void end() => state = EditorTrimMode.viewing;
 
   void cancel() {
-    ref
-        .read(editorProvider.notifier)
-        .setTrim(
-          _trimBefore,
-          shouldRecordUndo: false,
-          isAuto: _isTrimAutoBefore,
-        );
+    final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
+    editorNotifier.setTrim(
+      _trimBefore,
+      shouldRecordUndo: false,
+      isAuto: _isTrimAutoBefore,
+    );
+    // 편집 중 고른 타구가 바뀌었으면 그 타구 구간으로
+    if (ref.read(editorProvider).selectedFlightIndex != null) {
+      editorNotifier.resolveAutoTrim();
+    }
     end();
   }
 }
