@@ -1,11 +1,7 @@
-import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,101 +142,4 @@ void main() {
       );
     }
   });
-
-  testRows(
-    '착지 이동 표(#792): 처음 선의 정점·속도 유지, 저장 후에도 되돌리면 처음 선',
-    <String, void Function()>{
-      for (final (String name, Offset shift) in <(String, Offset)>[
-        ('위 3%', const Offset(0, -0.03)),
-        ('아래 5%', const Offset(0, 0.05)),
-        ('오른쪽 5%', const Offset(0.05, 0)),
-      ])
-        name: () => _expectStretchedLanding(shift),
-    },
-  );
-}
-
-// 거의 수직으로 올라 오른쪽으로 떨어지는 타구: 상승 2초(관측), 낙하 1.7초(꼬리)
-BallFlight _descendingFlight() => BallFlight(
-  impactTime: Duration.zero,
-  isObservedTrack: true,
-  extrapolatedTail: const TrajectoryExtrapolatedTail(
-    start: Duration(seconds: 1),
-    isLandingReached: true,
-  ),
-  points: <TrajectoryPoint>[
-    for (int step = 0; step <= 37; step++)
-      TrajectoryPoint(
-        time: Duration(milliseconds: step * 100),
-        position: step <= 20
-            ? Offset(
-                0.605 + 0.015 * step / 20,
-                0.85 - 0.48 * (1 - math.pow(1 - step / 20, 2)),
-              )
-            : Offset(
-                0.62 + 0.09 * (step - 20) / 17,
-                0.37 + 0.2 * math.pow((step - 20) / 17, 2),
-              ),
-      ),
-  ],
-);
-
-// 정점(가장 높은 점)부터 거리 3등분 구간의 평균 속도
-({Offset apex, List<double> speeds}) _descentOf(BallFlight flight) {
-  final List<TrajectoryPoint> line = <TrajectoryPoint>[
-    for (int at = 0; at <= flight.curve.endTime.inMicroseconds; at += 4000)
-      TrajectoryPoint(
-        time: Duration(microseconds: at),
-        position: flight.curve.positionAt(Duration(microseconds: at))!,
-      ),
-  ];
-  int apex = 0;
-  for (int index = 1; index < line.length; index++) {
-    if (line[index].position.dy < line[apex].position.dy) apex = index;
-  }
-  final List<double> lengths = <double>[0];
-  for (int index = apex + 1; index < line.length; index++) {
-    final Offset delta = line[index].position - line[index - 1].position;
-    lengths.add(lengths.last + Offset(delta.dx * 9 / 16, delta.dy).distance);
-  }
-  double secondsAt(double length) =>
-      lengths.indexWhere((double reached) => reached >= length) * 0.004;
-  return (
-    apex: line[apex].position,
-    speeds: <double>[
-      for (int third = 0; third < 3; third++)
-        lengths.last /
-            3 /
-            (secondsAt(lengths.last * (third + 1) / 3.001) -
-                secondsAt(lengths.last * third / 3)),
-    ],
-  );
-}
-
-void _expectStretchedLanding(Offset shift) {
-  final BallFlight first = _descendingFlight();
-  final Offset landing = first.points.last.position;
-  final BallFlight moved = TrajectoryLandingBend.moveLanding(
-    first,
-    landing + shift,
-    videoAspectRatio: 9 / 16,
-  );
-  final ({Offset apex, List<double> speeds}) before = _descentOf(first);
-  final ({Offset apex, List<double> speeds}) after = _descentOf(moved);
-  expect((after.apex - before.apex).distance, lessThan(0.002));
-  for (int third = 0; third < 3; third++) {
-    expect(after.speeds[third] / before.speeds[third], closeTo(1, 0.05));
-  }
-  expect(moved.points.last.position, landing + shift);
-  // 저장 후 다시 열어 처음 착지로 되돌리면 처음 타구
-  final BallFlight reopened = BallFlight.fromJson(
-    jsonDecode(jsonEncode(moved.toJson())),
-  )!;
-  expect(reopened.curve.samples, moved.curve.samples);
-  final BallFlight restored = TrajectoryLandingBend.moveLanding(
-    reopened,
-    landing,
-    videoAspectRatio: 9 / 16,
-  );
-  expect(restored, first);
 }

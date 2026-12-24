@@ -13,7 +13,7 @@ abstract final class TrajectoryLandingStretch {
   static const double _sampleSeconds = 1 / 60;
   static const double _launchSampleSeconds = 1 / 480;
   static const Duration _launchSpan = Duration(milliseconds: 250);
-  // 정점과 착지의 최소 높이 차 (화면 비율): 이보다 얕으면 늘일 수 없음
+  // 정점과 착지의 최소 높이 차 (화면 비율): 착지를 올릴 수 있는 한계
   static const double _minimumDescent = 0.01;
   // 거리 0으로 보는 값 (화면 비율)
   static const double _minimumStep = 1e-9;
@@ -71,7 +71,7 @@ abstract final class TrajectoryLandingStretch {
   }
 
   /// original(착지를 옮기기 전 타구)의 선을 landing(저장 좌표)까지 늘인 시각별 점
-  /// 착지가 정점보다 위이거나 처음 선에 내려오는 구간이 없으면 null
+  /// 착지가 정점보다 높으면 정점 바로 아래에 멈춤, 처음 선에 내려오는 구간이 없으면 null
   static List<TrajectoryPoint>? toDrawnPath(
     BallFlight original,
     Offset landing, {
@@ -93,13 +93,9 @@ abstract final class TrajectoryLandingStretch {
     final TrajectoryPoint apex = line[pivot];
     final TrajectoryPoint end = line.last;
     final double descent = end.position.dy - apex.position.dy;
-    if (descent < _minimumDescent ||
-        landing.dy - apex.position.dy < _minimumDescent) {
-      return null;
-    }
+    if (descent < _minimumDescent) return null;
     // 정점에서 시작하면 낙차 비율(정점 기울기 0), 이미 내려오던 관측 끝이면 시간 비율 제곱(이음새 기울기 유지)
     final bool isApexPivot = pivot > tailIndex;
-    final Offset shift = landing - end.position;
     final int spanMicroseconds = (end.time - apex.time).inMicroseconds;
     double weightOf(TrajectoryPoint point) {
       if (isApexPivot) {
@@ -110,25 +106,45 @@ abstract final class TrajectoryLandingStretch {
       return progress * progress;
     }
 
+    // 착지는 올릴 수 있는 가장 높은 자리에서 멈춤 (더 끌어도 같은 방식이 이어짐)
+    final double highestShift = math.max(
+      apex.position.dy + _minimumDescent - end.position.dy,
+      isApexPivot
+          ? double.negativeInfinity
+          : _toHighestShift(line.sublist(pivot), weightOf),
+    );
+    final Offset shift = Offset(
+      landing.dx - end.position.dx,
+      math.max(landing.dy - end.position.dy, highestShift),
+    );
     final List<Offset> positions = <Offset>[
       for (int index = pivot; index < line.length; index++)
-        index == line.length - 1
-            ? landing
-            : line[index].position +
-                  shift * (index == pivot ? 0 : weightOf(line[index])),
+        line[index].position +
+            shift * (index == pivot ? 0 : weightOf(line[index])),
     ];
-    if (!isApexPivot && !_isFalling(positions)) return null;
+    positions.last = end.position + shift;
     return <TrajectoryPoint>[
       ...line.sublist(0, pivot),
       ..._retime(line.sublist(pivot), positions, aspectRatio),
     ];
   }
 
-  static bool _isFalling(List<Offset> positions) {
-    for (int index = 1; index < positions.length; index++) {
-      if (positions[index].dy < positions[index - 1].dy) return false;
+  /// 내려오는 선에 올림을 더해도 다시 올라가지 않는 가장 큰 올림 (음수, 화면 y)
+  static double _toHighestShift(
+    List<TrajectoryPoint> falling,
+    double Function(TrajectoryPoint point) weightOf,
+  ) {
+    double highest = double.negativeInfinity;
+    for (int index = 1; index < falling.length; index++) {
+      final double drop =
+          falling[index].position.dy - falling[index - 1].position.dy;
+      final double weightGain =
+          weightOf(falling[index]) - weightOf(falling[index - 1]);
+      if (drop > 0 && weightGain > 0) {
+        highest = math.max(highest, -drop / weightGain);
+      }
     }
-    return true;
+    return highest;
   }
 
   /// 새 위치들에 시각 붙임: 거리 비율이 같은 자리의 처음 속도를 그대로, 걸리는 시간은 길이에 비례
