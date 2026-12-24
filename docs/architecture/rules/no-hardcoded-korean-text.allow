@@ -81,6 +81,9 @@ lib/features/library/presentation/widgets/shot_library_view.dart
 lib/features/library/presentation/widgets/shot_line_sheet.dart
 lib/features/library/presentation/widgets/shot_selection_action_bar.dart
 lib/features/library/presentation/widgets/shot_video_info_texts.dart
+lib/features/pro/presentation/pro_comparison_table.dart
+lib/features/pro/presentation/pro_effect_preview.dart
+lib/features/pro/presentation/pro_feature_cards.dart
 lib/features/pro/presentation/pro_offer_sheet.dart
 lib/features/pro/presentation/settings_pro_section.dart
 lib/features/settings/presentation/pages/feedback_page.dart
