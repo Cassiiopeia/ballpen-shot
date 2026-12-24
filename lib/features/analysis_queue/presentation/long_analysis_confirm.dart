@@ -20,15 +20,22 @@ Future<bool> confirmLongAnalysis(
   final AnalysisMethodSettings settings = ref.read(
     analysisMethodSettingsProvider,
   );
+  final double videoDurationSeconds =
+      videoDuration.inMilliseconds / Duration.millisecondsPerSecond;
   final AnalysisDurationEstimate? estimate = AnalysisDurationEstimator.estimate(
     methodSettings: settings,
-    videoDurationSeconds:
-        videoDuration.inMilliseconds / Duration.millisecondsPerSecond,
+    videoDurationSeconds: videoDurationSeconds,
     recordedSecondsPerVideoSecond:
         ref.read(analysisSpeedRecordProvider)[settings.resultKey] ??
         const <double>[],
   );
-  if (estimate == null || estimate.seconds < longAnalysisThreshold.inSeconds) {
+  final double? warningSeconds = AnalysisDurationEstimator.toWarningSeconds(
+    methodSettings: settings,
+    videoDurationSeconds: videoDurationSeconds,
+    estimate: estimate,
+  );
+  if (warningSeconds == null ||
+      warningSeconds < longAnalysisThreshold.inSeconds) {
     return true;
   }
   return _showConfirm(context, estimate);
@@ -37,17 +44,18 @@ Future<bool> confirmLongAnalysis(
 /// 확인 창 (시간은 이 휴대폰 기록이 있을 때만 말함) > 분석하면 true
 Future<bool> _showConfirm(
   BuildContext context,
-  AnalysisDurationEstimate estimate,
+  AnalysisDurationEstimate? estimate,
 ) {
   final AppLocalizations texts = AppLocalizations.of(context);
-  final int totalMinutes = (estimate.seconds / Duration.secondsPerMinute)
-      .round();
+  final bool isMeasured = estimate?.isMeasuredOnDevice ?? false;
+  final int totalMinutes =
+      ((estimate?.seconds ?? 0) / Duration.secondsPerMinute).round();
   final int hours = totalMinutes ~/ Duration.minutesPerHour;
   final int minutes = totalMinutes % Duration.minutesPerHour;
   return showBsConfirmDialog(
     context: context,
     title: texts.longVideoTitle,
-    message: !estimate.isMeasuredOnDevice
+    message: !isMeasured
         ? texts.longVideoUnmeasured
         : hours > 0
         ? texts.longVideoHours(hours, minutes)
