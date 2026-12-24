@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
@@ -11,6 +12,7 @@ import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifie
 import 'package:ballpen_shot/features/home/application/orphaned_analysis_resumer.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_recorder.dart';
+import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -70,19 +72,20 @@ class BackgroundAnalysisCoordinator {
     required double videoAspectRatio,
     bool shouldRunNext = false,
   }) async {
-    final ShotLibraryState? library = _readLibrary();
-    if (library == null) return null;
+    if (_readLibrary() == null) return null;
     return _runRequest(() async {
       final bool isMirrored = await _ref
           .read(newShotMirrorProvider.notifier)
           .readIsMirrored();
+      // 저장된 등급을 읽은 뒤에 기본 선을 정함 (구매자의 선이 투어로 바뀌지 않게)
+      await _ref.read(featureAccessProvider.notifier).restored;
       final Shot? shot = await _ref
           .read(shotLibraryProvider.notifier)
           .createAnalyzingShot(
             sourceVideoPath: sourceVideoPath,
             videoAspectRatio: videoAspectRatio,
             content: EditorSession.newVideo(
-              defaultStyle: library.defaultStyle,
+              defaultStyle: _ref.read(newVideoStyleProvider),
               isMirrored: isMirrored,
             ).content,
           );
@@ -158,6 +161,8 @@ class BackgroundAnalysisCoordinator {
     AppLogger.info(_logTag, 'paused shot resumed');
     await _runRequest(() async {
       await _recorder.recordPausedResumed(shotId);
+      // 앱이 꺼져 이어 하는 분석은 하루 분석 수에 넣지 않음
+      await _recorder.recordDailyExempt(shotId);
       if (!_ref.mounted) return;
       final Shot? shot = _readLibrary()?.findShot(shotId);
       if (shot != null) _enqueueShot(shot, shouldRunNext: true);

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
+import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sheet.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_state.dart';
 import 'package:ballpen_shot/features/video_import/presentation/video_import_labels.dart';
@@ -46,6 +49,7 @@ class HomePickVideoAction extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         _buildOpenFailedMessage(importState),
+        _RemainingAnalysisLine(isFloating: isFloating),
         _buildPickVideoButton(isImportRunning: importState.isRunning),
       ],
     );
@@ -162,6 +166,44 @@ class HomePickVideoAction extends ConsumerWidget {
                 ),
               ),
       ),
+    );
+  }
+}
+
+/// 무료의 남은 분석 수 한 줄: "오늘 2개 남음", 다 쓰면 다시 열리는 때 (제한 없으면 안 보임)
+class _RemainingAnalysisLine extends ConsumerWidget {
+  const _RemainingAnalysisLine({required this.isFloating});
+
+  final bool isFloating;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final int? remaining = ref.watch(remainingAnalysisCountProvider);
+    if (remaining == null) return const SizedBox.shrink();
+    final DateTime now = ref.watch(currentTimeProvider)();
+    final String line = remaining > 0
+        ? '오늘 $remaining개 남음'
+        : DailyLimitSheet.formatResetLine(
+            ref.watch(dailyAnalysisCountProvider).rolledTo(now).resetAt,
+            now,
+          );
+    final Widget text = Text(
+      line,
+      textAlign: TextAlign.center,
+      style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: BsSpacing.floatingStackGap),
+      // 격자 위에 뜬 자리에서는 글이 묻히지 않게 판에 담음
+      child: isFloating
+          ? BsPanel(
+              padding: const EdgeInsets.symmetric(
+                horizontal: BsSpacing.lg,
+                vertical: BsSpacing.sm,
+              ),
+              child: text,
+            )
+          : text,
     );
   }
 }

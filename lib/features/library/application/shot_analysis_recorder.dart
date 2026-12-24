@@ -84,6 +84,22 @@ class ShotAnalysisRecorder {
         latestShot.withAnalysisFailed(failureReasonName: reason.name, now: now),
   );
 
+  /// 하루 분석 수에서 뺌: 앱이 꺼져 이어 하는 분석
+  Future<void> recordDailyExempt(String shotId) => _changeShot(
+    'daily count exempted',
+    shotId,
+    (Shot latestShot, _) =>
+        latestShot.copyWith(isDailyAnalysisUncounted: false),
+  );
+
+  /// 타구 다시 찾기 1회 씀
+  Future<void> recordRefind(String shotId) => _changeShot(
+    'refind used',
+    shotId,
+    (Shot latestShot, _) =>
+        latestShot.copyWith(refindCount: latestShot.refindCount + 1),
+  );
+
   /// 분석 취소: 기록을 지워 다시 예약되지 않게 함
   Future<void> clearAnalysis(String shotId) => _changeShot(
     'analysis cleared',
