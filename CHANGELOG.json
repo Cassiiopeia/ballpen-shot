@@ -1,14 +1,38 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T06:19:59Z",
-    "currentVersion": "0.73.0",
+    "lastUpdated": "2026-12-24T07:22:37Z",
+    "currentVersion": "0.73.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 107
+    "totalReleases": 108
   },
   "releases": [
+    {
+      "version": "0.73.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 776,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **버그 수정**\n  * 선의 점을 끌어 고칠 때 S자로 꺾이지 않고 자연스럽게 휘어요\n  * 임팩트 때 튄 티나 흙을 공으로 따라가던 문제를 고쳤어요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "선의 점을 끌어 고칠 때 S자로 꺾이지 않고 자연스럽게 휘어요",
+            "임팩트 때 튄 티나 흙을 공으로 따라가던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Dragging a point now bends the line smoothly instead of kinking it into an S\n- Fixed the line following a flying tee or dirt instead of the ball at impact",
+        "ja-JP": "- 線の点をドラッグして直すとき、S字に折れず自然に曲がるようになりました\n- インパクトで跳ねたティーや土をボールと間違えて追う不具合を直しました"
+      }
+    },
     {
       "version": "0.73.0",
       "project_type": "flutter",
