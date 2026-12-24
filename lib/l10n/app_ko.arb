@@ -1,0 +1,46 @@
+{
+  "@@locale": "ko",
+  "introTitle": "공이 날아간 선을 그려요",
+  "introLine": "스윙 영상만 고르면 돼요",
+  "introNext": "다음",
+  "introSkip": "건너뛰기",
+  "introConfirm": "확인",
+  "introSceneDescription": "골퍼가 친 공이 날아가며 선이 그려지는 그림",
+  "introPickTitle": "내 선 고르기",
+  "introContinueWithFreeLine": "투어로 계속",
+  "introQuestionsTitle": "나에게 맞게",
+  "introDistanceQuestion": "거리",
+  "introAnalysisQuestion": "분석",
+  "unitMeter": "미터",
+  "unitYard": "야드",
+  "analysisFast": "빠르게",
+  "analysisBest": "가장 정확하게",
+  "introTimePerShotHint": "한 샷에 빠르게 약 3분 · 가장 정확하게 약 7~12분",
+  "introChangeLaterHint": "휴대폰마다 달라요 · 설정에서 바꿀 수 있어요",
+  "introPickVideo": "영상 고르기",
+  "lineStylePresetTitle": "선 모양",
+  "lineStyleColorTitle": "색",
+  "lineStyleThicknessTitle": "두께",
+  "lineStyleTailTitle": "꼬리",
+  "lineStyleFadeTitle": "자동 페이드",
+  "lineStyleFadeDescription": "착지 후 선이 서서히 사라져요",
+  "lineStyleMoreTitle": "두께·꼬리·페이드",
+  "lineThicknessThin": "가늘게",
+  "lineThicknessMedium": "보통",
+  "lineThicknessThick": "굵게",
+  "lineTailFull": "전체",
+  "lineTailLong": "길게",
+  "lineTailShort": "짧게",
+  "linePresetName": "{id, select, other{{name}}}",
+  "@linePresetName": {
+    "description": "선 모양 프리셋 이름 (한국어는 앱 기본 이름 name)",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  }
+}

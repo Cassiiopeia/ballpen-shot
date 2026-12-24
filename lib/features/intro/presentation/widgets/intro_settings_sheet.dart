@@ -5,24 +5,22 @@ import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
-import 'package:ballpen_shot/features/intro/presentation/intro_texts.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 소개의 두 질문 한 판: 거리 단위, 분석 방식 (고르면 바로 보통 설정에 저장, 둘째 사본 없음)
 /// 분석 방식은 두 가지만: 빠르게(fast), 가장 정확하게(best)
 class IntroSettingsSheet extends ConsumerWidget {
-  const IntroSettingsSheet({super.key, required this.texts});
-
-  // 질문·선택지 글 (한 샷 분석 시간은 아이폰 12 mini 실측 #556)
-  final IntroTexts texts;
+  const IntroSettingsSheet({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final DistanceUnit unit = ref.watch(distanceUnitProvider);
     final AnalysisAccuracyMode mode = ref.watch(analysisAccuracyModeProvider);
     return Column(
@@ -34,14 +32,14 @@ class IntroSettingsSheet extends ConsumerWidget {
           child: _Questions(
             rows: <(String, Widget)>[
               (
-                texts.distanceQuestion,
+                texts.introDistanceQuestion,
                 BsSegmentedControl<DistanceUnit>(
                   options: <BsSegmentOption<DistanceUnit>>[
                     for (final DistanceUnit option in DistanceUnit.values)
                       BsSegmentOption<DistanceUnit>(
                         label: switch (option) {
-                          DistanceUnit.meter => texts.meter,
-                          DistanceUnit.yard => texts.yard,
+                          DistanceUnit.meter => texts.unitMeter,
+                          DistanceUnit.yard => texts.unitYard,
                         },
                         value: option,
                       ),
@@ -51,7 +49,7 @@ class IntroSettingsSheet extends ConsumerWidget {
                 ),
               ),
               (
-                texts.analysisQuestion,
+                texts.introAnalysisQuestion,
                 BsSegmentedControl<AnalysisAccuracyMode>(
                   options: <BsSegmentOption<AnalysisAccuracyMode>>[
                     for (final AnalysisAccuracyMode option
@@ -61,8 +59,8 @@ class IntroSettingsSheet extends ConsumerWidget {
                         ])
                       BsSegmentOption<AnalysisAccuracyMode>(
                         label: option == AnalysisAccuracyMode.best
-                            ? texts.best
-                            : texts.fast,
+                            ? texts.analysisBest
+                            : texts.analysisFast,
                         value: option,
                       ),
                   ],
@@ -80,15 +78,15 @@ class IntroSettingsSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         Text(
-          KoreanLineBreak.keepWordsWhole(texts.timePerShotHint),
-          semanticsLabel: texts.timePerShotHint,
+          KoreanLineBreak.keepWordsWhole(texts.introTimePerShotHint),
+          semanticsLabel: texts.introTimePerShotHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
         ),
         const SizedBox(height: BsSpacing.xs),
         Text(
-          KoreanLineBreak.keepWordsWhole(texts.changeLaterHint),
-          semanticsLabel: texts.changeLaterHint,
+          KoreanLineBreak.keepWordsWhole(texts.introChangeLaterHint),
+          semanticsLabel: texts.introChangeLaterHint,
           textAlign: TextAlign.center,
           style: BsTypography.caption.copyWith(color: BsColors.textMeta),
         ),
