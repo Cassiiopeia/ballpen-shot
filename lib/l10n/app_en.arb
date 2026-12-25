@@ -344,5 +344,7 @@
   "longVideoUnmeasured": "Analysis may take a long time",
   "longVideoMinutes": "Takes about {minutes} min on this phone",
   "longVideoHours": "Takes about {hours} hr {minutes} min on this phone",
-  "longVideoAnalyze": "Analyze"
+  "longVideoAnalyze": "Analyze",
+  "videoTargetLabel": "Target",
+  "videoFlightTime": "{seconds}s"
 }

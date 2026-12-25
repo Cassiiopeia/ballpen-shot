@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/l10n/device_localizations.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_number_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
@@ -142,11 +143,15 @@ class ShotNumberPainter extends CustomPainter {
         ),
       if (window.flightTime case final Duration flightTime)
         (
-          text: ShotMarkerTexts.toFlightTimeLabel(flightTime * progress),
-          finalText: ShotMarkerTexts.toFlightTimeLabel(flightTime),
+          text: _toFlightTimeLabel(flightTime * progress),
+          finalText: _toFlightTimeLabel(flightTime),
         ),
     ];
   }
+
+  /// 비행 시간 > 저장할 때 기기 언어의 글자 (5.6초, 5.6s, 5.6秒)
+  String _toFlightTimeLabel(Duration flightTime) => lookupDeviceLocalizations()
+      .videoFlightTime(ShotMarkerTexts.toFlightSecondsText(flightTime));
 
   /// 최종 값 글자에 안 여백을 더한 판 크기
   Size _plateSizeOf(
