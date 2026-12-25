@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_request.da
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/data/platform_exported_video_delivery.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_exported_frame_reader.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_export_engine.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
@@ -29,6 +30,10 @@ final exportedVideoDeliveryProvider = Provider<ExportedVideoDelivery>(
 
 final exportSourceVideoReaderProvider = Provider<ExportSourceVideoReader>(
   (Ref ref) => const ProVideoEditorSourceVideoReader(),
+);
+
+final exportedVideoFrameReaderProvider = Provider<ExportedVideoFrameReader>(
+  (Ref ref) => const ProVideoEditorExportedFrameReader(),
 );
 
 final videoExportServiceProvider = Provider<VideoExportService>(
@@ -47,15 +52,26 @@ final videoExportProvider =
 
 /// 영상 내보내기 진행: 시작, 취소, 다시 시도, 보관함 저장·공유, 결과 정리
 class VideoExportNotifier extends Notifier<VideoExportState> {
+  // 담기가 이보다 오래 걸리면 닫기를 열어 둠
+  static const Duration slowSavingThreshold = Duration(seconds: 10);
+  // 저장 전에 기다리는 일(광고)의 상한: 광고 SDK 가 끝을 알리지 않아도 저장은 진행
+  static const Duration deliveryGateTimeout = Duration(minutes: 2);
+
   // 다시 시도에 쓰는 마지막 실행
   Future<void> Function()? _lastRun;
   bool _isCancelRequested = false;
+  // 만든 뒤 담기의 결과 (시트를 먼저 닫아도 알릴 수 있게, 담는 중이 아니면 null)
+  Completer<VideoExportDeliveryNotice>? _autoSaveResult;
   // 진행 중인 전달: "{동작}:{영상 경로}" > 끝남 (자동 저장 중 저장 버튼을 눌러도 두 번 담지 않음)
   final Map<String, Completer<void>> _runningDeliveries =
       <String, Completer<void>>{};
 
   @override
   VideoExportState build() => const VideoExportState();
+
+  /// 지금 담는 중인 결과 (담는 중이 아니면 null)
+  Future<VideoExportDeliveryNotice>? get pendingAutoSave =>
+      _autoSaveResult?.future;
 
   /// 내보내기 시작: 만드는 중 > 완료 / 실패 / 취소됨 (이미 진행 중이면 무시)
   /// deliveryGate: 저장·공유를 이 일이 끝난 뒤에 실행 (저장 중 광고 위로 권한·공유 창이 뜨지 않게)
@@ -110,14 +126,19 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       state = VideoExportState(
         status: VideoExportStatus.completed,
         progress: 1,
+        // 담는 동안 단계 문구가 처음으로 돌아가지 않게 유지
+        stage: state.stage,
         outputVideoPath: outputVideoPath,
+        isSavingAfterExport: afterAction == ExportAfterAction.saveToGallery,
       );
-      if (deliveryGate != null) await deliveryGate;
       // 옵션의 저장 후 동작을 이어서 실행 (실패해도 완료 화면에서 다시 고를 수 있음)
-      await switch (afterAction) {
-        ExportAfterAction.saveToGallery => saveToGallery(),
-        ExportAfterAction.share => share(),
-      };
+      switch (afterAction) {
+        case ExportAfterAction.saveToGallery:
+          await _saveAfterExport(outputVideoPath, deliveryGate);
+        case ExportAfterAction.share:
+          await _waitForGate(deliveryGate);
+          await share();
+      }
     } on VideoExportCancelledException {
       AppLogger.info('video export cancelled', 'stopped by user');
       state = const VideoExportState(status: VideoExportStatus.cancelled);
@@ -127,6 +148,53 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       state = VideoExportState(
         status: VideoExportStatus.failed,
         failureReason: reason,
+      );
+    }
+  }
+
+  /// 만든 영상을 이어서 담기: 게이트 > 담기 > 담는 중 해제 (성공·실패 공통)
+  /// 게이트를 기다리는 동안 닫아도 파일이 남게, 시작부터 진행 중인 전달로 등록
+  Future<void> _saveAfterExport(
+    String outputVideoPath,
+    Future<void>? deliveryGate,
+  ) async {
+    final String pendingKey = 'auto save:$outputVideoPath';
+    final Completer<void> finished = Completer<void>();
+    final Completer<VideoExportDeliveryNotice> result =
+        Completer<VideoExportDeliveryNotice>();
+    _runningDeliveries[pendingKey] = finished;
+    _autoSaveResult = result;
+    final Timer slowTimer = Timer(slowSavingThreshold, () {
+      if (state.outputVideoPath == outputVideoPath) {
+        state = state.withSlowSaving();
+      }
+    });
+    VideoExportDeliveryNotice notice = VideoExportDeliveryNotice.galleryFailed;
+    try {
+      await _waitForGate(deliveryGate);
+      notice = await _deliverToGallery(outputVideoPath);
+    } finally {
+      slowTimer.cancel();
+      _runningDeliveries.remove(pendingKey);
+      finished.complete();
+      if (_autoSaveResult == result) _autoSaveResult = null;
+      result.complete(notice);
+      if (state.outputVideoPath == outputVideoPath) {
+        state = state.withAutoSaveEnded();
+      }
+    }
+  }
+
+  /// 게이트가 실패하거나 끝나지 않아도 저장·공유는 이어 감
+  Future<void> _waitForGate(Future<void>? deliveryGate) async {
+    if (deliveryGate == null) return;
+    try {
+      await deliveryGate.timeout(deliveryGateTimeout);
+    } catch (error) {
+      AppLogger.warning(
+        'video export delivery',
+        'gate skipped : ${FailureReasonClassifier.classify(error).name}',
+        error: error,
       );
     }
   }
@@ -143,20 +211,32 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
 
   /// 완료한 영상을 사진 보관함에 저장: 권한 요청(처음이면 OS 창) > 허용이면 저장
   /// 거절·제한이면 galleryAccessDenied 알림 (영상 저장 시트가 권한 시트를 띄움)
-  Future<void> saveToGallery() => _deliver(
-    deliver: _saveToGalleryWithAccess,
-    successNotice: VideoExportDeliveryNotice.savedToGallery,
-    failureNotice: VideoExportDeliveryNotice.galleryFailed,
-    actionName: 'gallery save',
-  );
+  Future<void> saveToGallery() async {
+    final String? outputVideoPath = state.outputVideoPath;
+    if (outputVideoPath != null) await _deliverToGallery(outputVideoPath);
+  }
+
+  Future<VideoExportDeliveryNotice> _deliverToGallery(String videoPath) =>
+      _deliver(
+        videoPath: videoPath,
+        deliver: _saveToGalleryWithAccess,
+        successNotice: VideoExportDeliveryNotice.savedToGallery,
+        failureNotice: VideoExportDeliveryNotice.galleryFailed,
+        actionName: 'gallery save',
+      );
 
   /// 완료한 영상을 공유 시트로 보냄
-  Future<void> share() => _deliver(
-    deliver: ref.read(exportedVideoDeliveryProvider).share,
-    successNotice: VideoExportDeliveryNotice.none,
-    failureNotice: VideoExportDeliveryNotice.shareFailed,
-    actionName: 'share',
-  );
+  Future<void> share() async {
+    final String? outputVideoPath = state.outputVideoPath;
+    if (outputVideoPath == null) return;
+    await _deliver(
+      videoPath: outputVideoPath,
+      deliver: ref.read(exportedVideoDeliveryProvider).share,
+      successNotice: VideoExportDeliveryNotice.none,
+      failureNotice: VideoExportDeliveryNotice.shareFailed,
+      actionName: 'share',
+    );
+  }
 
   /// 시트를 닫을 때: 대기 상태 > 진행 중인 저장·공유가 끝나면 내보낸 영상 삭제 (만드는 중에는 무시)
   /// 삭제는 뒤에서 함: 시트를 닫은 화면이 전달 끝까지 밀리지 않게
@@ -179,40 +259,41 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     );
   }
 
-  Future<void> _deliver({
+  /// 영상 하나 전달: 결과 알림 반환 (같은 전달이 진행 중이면 none)
+  Future<VideoExportDeliveryNotice> _deliver({
+    required String videoPath,
     required Future<void> Function(String videoPath) deliver,
     required VideoExportDeliveryNotice successNotice,
     required VideoExportDeliveryNotice failureNotice,
     required String actionName,
   }) async {
-    final String? outputVideoPath = state.outputVideoPath;
-    if (outputVideoPath == null) return;
-    final String deliveryKey = '$actionName:$outputVideoPath';
-    if (_runningDeliveries.containsKey(deliveryKey)) return;
+    final String deliveryKey = '$actionName:$videoPath';
+    if (_runningDeliveries.containsKey(deliveryKey)) {
+      return VideoExportDeliveryNotice.none;
+    }
     final Completer<void> finished = Completer<void>();
     _runningDeliveries[deliveryKey] = finished;
     // 같은 알림이 다시 와도 화면이 변화를 알아채도록 먼저 비움
-    state = state.withDeliveryNotice(VideoExportDeliveryNotice.none);
+    _noteDelivery(videoPath, VideoExportDeliveryNotice.none);
+    VideoExportDeliveryNotice notice = failureNotice;
     try {
-      await deliver(outputVideoPath);
-      _noteDelivery(outputVideoPath, successNotice);
+      await deliver(videoPath);
+      notice = successNotice;
     } on PhotoSaveAccessDeniedException {
       AppLogger.warning('video export $actionName', 'photo access denied');
-      _noteDelivery(
-        outputVideoPath,
-        VideoExportDeliveryNotice.galleryAccessDenied,
-      );
+      notice = VideoExportDeliveryNotice.galleryAccessDenied;
     } catch (error) {
       AppLogger.error(
         'video export $actionName',
         FailureReasonClassifier.classify(error).name,
         error: error,
       );
-      _noteDelivery(outputVideoPath, failureNotice);
     } finally {
       _runningDeliveries.remove(deliveryKey);
       finished.complete();
     }
+    _noteDelivery(videoPath, notice);
+    return notice;
   }
 
   /// 전달 결과 알림: 그 영상의 화면일 때만 (닫았거나 새로 만든 결과에 덮어쓰지 않음)

@@ -26,6 +26,8 @@ abstract final class BsMotion {
   static const Duration fadeIn = Duration(milliseconds: 200);
   static const Duration enter = Duration(milliseconds: 320);
   static const double enterRiseDistance = 8;
+  // 저장 완료: 영상 카드가 솟고 착지 물결이 퍼지는 시간
+  static const Duration savedCardRise = Duration(milliseconds: 900);
   // 막대·진행 장면이 값을 따라가는 시간 (motion-fill 600ms)
   static const Duration fill = Duration(milliseconds: 600);
   // 순서대로 등장할 때 항목 사이 지연

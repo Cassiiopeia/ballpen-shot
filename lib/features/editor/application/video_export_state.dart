@@ -18,7 +18,7 @@ enum VideoExportDeliveryNotice {
   shareFailed,
 }
 
-/// 내보내기 상태: 단계, 진행률(0..1), 완료한 영상 경로, 실패 사유, 전달 알림, 갤러리 저장 여부
+/// 내보내기 상태: 단계, 진행률(0..1), 완료한 영상 경로, 실패 사유, 전달 알림, 갤러리 저장 여부, 담는 중
 @immutable
 class VideoExportState {
   const VideoExportState({
@@ -29,6 +29,8 @@ class VideoExportState {
     this.failureReason,
     this.deliveryNotice = VideoExportDeliveryNotice.none,
     this.isSavedToGallery = false,
+    this.isSavingAfterExport = false,
+    this.isSavingSlow = false,
   });
 
   final VideoExportStatus status;
@@ -41,8 +43,42 @@ class VideoExportState {
   final VideoExportDeliveryNotice deliveryNotice;
   // 이 결과를 갤러리에 담은 적이 있음 (공유로 알림이 바뀌어도 유지, 중복 저장 방지)
   final bool isSavedToGallery;
+  // '갤러리에 저장'으로 시작한 저장이 담기까지 끝나지 않음 (화면은 만드는 중 그대로, #806)
+  final bool isSavingAfterExport;
+  // 담기가 오래 걸려 닫기를 열어 둠 (닫아도 담기는 계속)
+  final bool isSavingSlow;
 
   bool get isRunning => status == VideoExportStatus.running;
+
+  /// 사용자가 보기에 아직 끝나지 않음: 만드는 중 또는 담는 중
+  bool get isBusy => isRunning || isSavingAfterExport;
+
+  /// 시트를 끌거나 뒤로 가서 닫을 수 없음
+  bool get isDismissLocked =>
+      isRunning || (isSavingAfterExport && !isSavingSlow);
+
+  VideoExportState withSlowSaving() => VideoExportState(
+    status: status,
+    progress: progress,
+    stage: stage,
+    outputVideoPath: outputVideoPath,
+    failureReason: failureReason,
+    deliveryNotice: deliveryNotice,
+    isSavedToGallery: isSavedToGallery,
+    isSavingAfterExport: isSavingAfterExport,
+    isSavingSlow: true,
+  );
+
+  /// 담기가 끝남 (성공·실패 공통)
+  VideoExportState withAutoSaveEnded() => VideoExportState(
+    status: status,
+    progress: progress,
+    stage: stage,
+    outputVideoPath: outputVideoPath,
+    failureReason: failureReason,
+    deliveryNotice: deliveryNotice,
+    isSavedToGallery: isSavedToGallery,
+  );
 
   VideoExportState withProgress(double progress) => VideoExportState(
     status: status,
@@ -52,6 +88,8 @@ class VideoExportState {
     failureReason: failureReason,
     deliveryNotice: deliveryNotice,
     isSavedToGallery: isSavedToGallery,
+    isSavingAfterExport: isSavingAfterExport,
+    isSavingSlow: isSavingSlow,
   );
 
   VideoExportState withStage(VideoExportStage stage) => VideoExportState(
@@ -62,6 +100,8 @@ class VideoExportState {
     failureReason: failureReason,
     deliveryNotice: deliveryNotice,
     isSavedToGallery: isSavedToGallery,
+    isSavingAfterExport: isSavingAfterExport,
+    isSavingSlow: isSavingSlow,
   );
 
   VideoExportState withDeliveryNotice(VideoExportDeliveryNotice notice) =>
@@ -75,5 +115,7 @@ class VideoExportState {
         isSavedToGallery:
             isSavedToGallery ||
             notice == VideoExportDeliveryNotice.savedToGallery,
+        isSavingAfterExport: isSavingAfterExport,
+        isSavingSlow: isSavingSlow,
       );
 }
