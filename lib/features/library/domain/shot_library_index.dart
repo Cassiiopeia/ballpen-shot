@@ -76,9 +76,9 @@ class ShotLibraryIndex {
     isRecovered: isRecovered,
   );
 
-  static Shot? _readShotOrNull(Object? value) {
+  static Shot? _readShotOrNull(Object? shotValue) {
     try {
-      return Shot.fromJson(value);
+      return Shot.fromJson(shotValue);
     } catch (_) {
       return null;
     }
@@ -89,17 +89,18 @@ class ShotLibraryIndex {
     _defaultStyleKey: defaultStyle?.toJson(),
     _shotsKey: <Object?>[
       for (final Shot shot in shots) shot.toJson(),
-      for (final Object? value in unreadableShotValues) _toEncodable(value),
+      for (final Object? shotValue in unreadableShotValues)
+        _toEncodable(shotValue),
     ],
   };
 
   /// 다시 쓸 수 없는 원본(넘치는 수)은 글로 남김: 저장이 막히지 않고 id 가 남아 파일 보존
-  static Object? _toEncodable(Object? value) {
+  static Object? _toEncodable(Object? shotValue) {
     try {
-      jsonEncode(value);
-      return value;
+      jsonEncode(shotValue);
+      return shotValue;
     } on JsonUnsupportedObjectError {
-      return <String, Object?>{'unreadable': value.toString()};
+      return <String, Object?>{'unreadable': shotValue.toString()};
     }
   }
 
