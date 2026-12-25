@@ -76,9 +76,15 @@ class BsPillButton extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: _horizontalPadding()),
         decoration: BoxDecoration(
           color: _fillColor(),
-          border: _isOutlined ? Border.all(color: BsColors.line) : null,
           borderRadius: BorderRadius.circular(BsRadius.pill),
         ),
+        // 선은 덧그림: 버튼 폭이 늘어 머리 줄이 접히지 않게
+        foregroundDecoration: _isOutlined
+            ? BoxDecoration(
+                border: Border.all(color: BsColors.line),
+                borderRadius: BorderRadius.circular(BsRadius.pill),
+              )
+            : null,
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,

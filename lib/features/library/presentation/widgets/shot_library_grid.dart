@@ -39,9 +39,6 @@ class ShotLibraryGrid extends StatelessWidget {
         crossAxisSpacing: BsSizes.libraryTileGap,
         childAspectRatio: _tileAspectRatio,
       );
-  // 아래 떠 있는 주 버튼(또는 작업 줄)이 덮는 높이
-  static const double _bottomOverlayHeight =
-      BsSizes.floatingBarHeight + BsSpacing.screenEdge;
 
   final ShotLibraryState library;
   final List<ShotDateGroup> dateGroups;
@@ -55,6 +52,10 @@ class ShotLibraryGrid extends StatelessWidget {
   final ValueChanged<String> onDragStarted;
   final ValueChanged<String> onDragMoved;
   final VoidCallback onDragEnded;
+
+  // 아래 떠 있는 주 버튼(또는 작업 줄)이 덮는 높이 (선택 모드 작업 줄은 두 줄까지)
+  double get _bottomOverlayHeight =>
+      BsSizes.floatingBarHeight * (isSelecting ? 2 : 1) + BsSpacing.screenEdge;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +74,7 @@ class ShotLibraryGrid extends StatelessWidget {
             _buildDateGroupGrid(texts, dateGroup),
           ],
           // 마지막 줄이 아래 버튼·작업 줄에 가리지 않게
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: SizedBox(height: _bottomOverlayHeight + BsSpacing.xl),
           ),
         ],
