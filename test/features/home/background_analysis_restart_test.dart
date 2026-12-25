@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dar
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/memory_shot_repository.dart';
+import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
@@ -90,6 +91,38 @@ void main() {
       expect(
         harness.readShot(container, 'finished').analysis!.status,
         ShotAnalysisStatus.finished,
+      );
+    },
+    '분석 중 삭제 > 되돌리기는 시도로 세지 않아 다시 켜도 분석을 이어 감 (#934)': () async {
+      harness.reset();
+      final MemoryShotRepository repository = MemoryShotRepository(
+        readNow: () => harness.now,
+        initialIndex: ShotLibraryIndex(
+          shots: <Shot>[createPendingShot('undone', 9, 0)],
+        ),
+      );
+      final ProviderContainer container = await harness.createContainer(
+        repository: repository,
+      );
+      for (int turn = 0; turn < 3; turn++) {
+        final ShotDeletionNotifier deletion = container.read(
+          shotDeletionProvider.notifier,
+        );
+        deletion.scheduleDeletion(<String>{'undone'});
+        await settleBackgroundWork();
+        deletion.undoDeletion();
+        await settleBackgroundWork();
+      }
+      expect(harness.readShot(container, 'undone').analysis!.attemptCount, 1);
+      container.dispose();
+
+      final ProviderContainer relaunched = await harness.createContainer(
+        repository: repository,
+      );
+      expect(harness.readJobs(relaunched), hasLength(1));
+      expect(
+        harness.readShot(relaunched, 'undone').analysis!.status,
+        ShotAnalysisStatus.pending,
       );
     },
     '두 번 꺼진 샷은 실패가 아닌 멈춤: 자동 시작 없이 다음 샷 진행, 눌러서 낮은 메모리로 이어 함 (#526)': () async {
