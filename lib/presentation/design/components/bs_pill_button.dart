@@ -5,6 +5,7 @@ import '../tokens/bs_haptics.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_label_fit.dart';
 import 'bs_pressable.dart';
 import 'bs_swap_transition.dart';
 
@@ -49,6 +50,16 @@ class BsPillButton extends StatelessWidget {
   final bool shouldShrinkLabel;
   // 누를 때마다 글자가 바뀌는 버튼: 새 글자가 올라오며 바뀜
   final bool isLabelAnimated;
+
+  /// 줄이지 않았을 때의 버튼 폭 (옆 안내가 들어갈 자리 계산용)
+  double measureWidth(BuildContext context) {
+    final double iconWidth = icon == null
+        ? 0
+        : BsSizes.iconSmall + (isCompact ? BsSpacing.xs : BsSpacing.sm);
+    return BsLabelFit.measureWidth(context, label, BsTypography.label) +
+        iconWidth +
+        _horizontalPadding() * 2;
+  }
 
   @override
   Widget build(BuildContext context) {

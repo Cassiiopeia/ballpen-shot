@@ -10,20 +10,50 @@ abstract final class BsLabelFit {
     String label,
     TextStyle style,
   ) {
+    final TextPainter painter = _createPainter(context, label, style, 1)
+      ..layout();
+    final double width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  /// 주어진 폭에서 maximumLines 줄 안에 다 보이는지
+  static bool canFitLines(
+    BuildContext context,
+    String text,
+    TextStyle style, {
+    required double maximumWidth,
+    required int maximumLines,
+  }) {
+    if (maximumWidth <= 0) return false;
+    final TextPainter painter = _createPainter(
+      context,
+      text,
+      style,
+      maximumLines,
+    )..layout(maxWidth: maximumWidth);
+    final bool canFit = !painter.didExceedMaxLines;
+    painter.dispose();
+    return canFit;
+  }
+
+  static TextPainter _createPainter(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    int maximumLines,
+  ) {
     TextStyle resolvedStyle = DefaultTextStyle.of(context).style.merge(style);
     if (MediaQuery.boldTextOf(context)) {
       resolvedStyle = resolvedStyle.copyWith(fontWeight: FontWeight.bold);
     }
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: label, style: resolvedStyle),
+    return TextPainter(
+      text: TextSpan(text: text, style: resolvedStyle),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
-      maxLines: 1,
-    )..layout();
-    final double width = painter.width;
-    painter.dispose();
-    return width;
+      maxLines: maximumLines,
+    );
   }
 
   /// 가장 긴 글자가 칸에 들어가는 비율 (모두 들어가면 1)

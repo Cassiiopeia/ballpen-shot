@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
@@ -187,12 +188,15 @@ class _EditorAnalysisIndicatorState
       semanticLabel: label,
       semanticValue: _isExpanded ? texts.editorExpanded : texts.editorCollapsed,
       onPressed: _onPillPressed,
-      child: SizedBox(
-        height: BsSizes.touchTarget,
+      child: ConstrainedBox(
+        // 두 줄 문구는 높이를 늘림
+        constraints: const BoxConstraints(minHeight: BsSizes.touchTarget),
         child: Padding(
-          padding: const EdgeInsets.only(
-            left: BsSpacing.md,
-            right: BsSpacing.sm,
+          padding: const EdgeInsets.fromLTRB(
+            BsSpacing.md,
+            BsSpacing.xxs,
+            BsSpacing.sm,
+            BsSpacing.xxs,
           ),
           child: Row(
             children: <Widget>[
@@ -200,8 +204,9 @@ class _EditorAnalysisIndicatorState
               const SizedBox(width: BsSpacing.sm),
               Expanded(
                 child: Text(
-                  label,
-                  maxLines: 1,
+                  KoreanLineBreak.keepWordsWhole(label),
+                  semanticsLabel: label,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: BsTypography.label.copyWith(
                     fontFeatures: const <FontFeature>[

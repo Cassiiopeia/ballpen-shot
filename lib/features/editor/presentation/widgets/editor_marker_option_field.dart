@@ -17,9 +17,11 @@ class EditorMarkerOptionField<T> extends ConsumerWidget {
     required this.valueOf,
     required this.withValue,
     this.onSelected,
+    this.isLabelInline = false,
   });
 
   final String label;
+  final bool isLabelInline;
   final List<BsSegmentOption<T>> options;
   // 표식 설정 > 이 옵션의 현재 값
   final T Function(ShotMarkerSettings markers) valueOf;
@@ -38,6 +40,7 @@ class EditorMarkerOptionField<T> extends ConsumerWidget {
     );
     return EditorOptionField(
       label: label,
+      isLabelInline: isLabelInline,
       child: BsSegmentedControl<T>(
         options: options,
         selectedValue: selectedValue,

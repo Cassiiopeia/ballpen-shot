@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import '../tokens/bs_typography.dart';
 
 /// 시트·대화상자 가운데 큰 제목
@@ -15,7 +16,8 @@ class BsHeadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget headline = Text(
-      title,
+      KoreanLineBreak.keepWordsWhole(title),
+      semanticsLabel: title,
       textAlign: TextAlign.center,
       style: BsTypography.headline,
     );
@@ -27,6 +29,7 @@ class BsHeadline extends StatelessWidget {
     );
   }
 
+  /// 가장 긴 줄(문구에 \n 이 있으면 여러 줄)이 줄여서 들어갈 만한지
   bool _canFitOneLine(BuildContext context, double maximumWidth) {
     final TextPainter painter = TextPainter(
       text: TextSpan(
@@ -35,7 +38,6 @@ class BsHeadline extends StatelessWidget {
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
     )..layout();
     final bool canFit = painter.width <= maximumWidth * _maximumShrinkRatio;
     painter.dispose();

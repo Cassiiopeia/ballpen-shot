@@ -3,11 +3,15 @@
 abstract final class KoreanLineBreak {
   static const String _zeroWidthJoiner = '\u200D';
 
+  // 한글 음절 (이 글자가 든 낱말만 이음, 일본어·영어는 원래 줄바꿈 유지)
+  static final RegExp _hangul = RegExp(r'[\uAC00-\uD7A3]');
+
   static String keepWordsWhole(String text) => text
       .split(' ')
       .map(
-        (String word) =>
-            word.runes.map(String.fromCharCode).join(_zeroWidthJoiner),
+        (String word) => _hangul.hasMatch(word)
+            ? word.runes.map(String.fromCharCode).join(_zeroWidthJoiner)
+            : word,
       )
       .join(' ');
 }

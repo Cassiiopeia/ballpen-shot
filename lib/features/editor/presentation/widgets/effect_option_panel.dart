@@ -102,6 +102,10 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
       ),
     ),
     EffectOptionGroup.head => EditorOptionPair(
+      firstChoiceLabels: <String>[
+        for (final TrajectoryHeadEffect effect in TrajectoryHeadEffect.values)
+          TrajectoryOptionLabels.toHeadEffectLabel(texts, effect),
+      ],
       first: _buildEnumField<TrajectoryHeadEffect>(
         texts.editorHeadEffect,
         TrajectoryHeadEffect.values,
@@ -118,8 +122,21 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
         (TrajectoryStyle style, bool isEnabled) =>
             style.copyWith(hasApexMarker: isEnabled),
       ),
+      stackedSecond: _buildToggleField(
+        texts,
+        texts.editorPointApex,
+        (TrajectoryStyle style) => style.hasApexMarker,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(hasApexMarker: isEnabled),
+        isLabelInline: true,
+      ),
     ),
     EffectOptionGroup.landing => EditorOptionPair(
+      firstChoiceLabels: <String>[
+        for (final TrajectoryLandingEffect effect
+            in TrajectoryLandingEffect.values)
+          TrajectoryOptionLabels.toLandingEffectLabel(texts, effect),
+      ],
       first: _buildEnumField<TrajectoryLandingEffect>(
         texts.editorLandingEffect,
         TrajectoryLandingEffect.values,
@@ -137,6 +154,16 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
             style.copyWith(isFadeOutEnabled: isEnabled),
         // 켬 = 착지 후 잠시 뒤 사라짐
         enabledLabel: texts.editorFadeAfterLanding,
+      ),
+      stackedSecond: _buildToggleField(
+        texts,
+        texts.editorFade,
+        (TrajectoryStyle style) => style.isFadeOutEnabled,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(isFadeOutEnabled: isEnabled),
+        // 켬 = 착지 후 잠시 뒤 사라짐
+        enabledLabel: texts.editorFadeAfterLanding,
+        isLabelInline: true,
       ),
     ),
     EffectOptionGroup.line => _buildLineFields(texts),
@@ -211,9 +238,11 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
     bool Function(TrajectoryStyle style) valueOf,
     TrajectoryStyle Function(TrajectoryStyle style, bool isEnabled) withValue, {
     String? enabledLabel,
+    bool isLabelInline = false,
   }) {
     return EditorStyleOptionField<bool>(
       label: label,
+      isLabelInline: isLabelInline,
       options: EditorStyleOptionField.toggleOptions(
         texts,
         enabledLabel: enabledLabel,

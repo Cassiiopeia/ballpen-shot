@@ -39,6 +39,28 @@ class BsSegmentedControl<T> extends StatelessWidget {
   final T selectedValue;
   final ValueChanged<T> onChanged;
 
+  // 글자를 이 비율 아래로 줄여야 하면 좁은 자리로 봄
+  static const double _crampedLabelScale = 0.85;
+
+  /// 주어진 폭에 선택지를 넣으면 글자가 눈에 띄게 작아지는지 (한 줄 전체 폭을 쓸지 판단)
+  static bool isCramped(
+    BuildContext context,
+    List<String> labels,
+    double width,
+  ) {
+    final BsSegmentLayout layout = BsSegmentLayout.resolve(
+      rowWidth: width - BsSpacing.xs * 2,
+      cellPadding: BsSpacing.xs,
+      contentWidths: <double>[
+        for (final String label in labels)
+          BsLabelFit.measureWidth(context, label, BsTypography.label),
+      ],
+      isIconCells: List<bool>.filled(labels.length, false),
+      minimumLabelScale: _crampedLabelScale,
+    );
+    return layout.labelScale < _crampedLabelScale;
+  }
+
   @override
   Widget build(BuildContext context) {
     final double trackInset = isCompact
