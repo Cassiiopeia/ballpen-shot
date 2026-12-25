@@ -39,6 +39,9 @@ class StoreProPurchaseService implements ProPurchaseService {
   late final StreamSubscription<List<PurchaseDetails>> _subscription;
   ProductDetails? _product;
 
+  // 지금까지 도착한 구매 수: 조회 중에 늘었으면 그 조회 결과는 구매 전 상태 (#826)
+  int _arrivedPurchaseCount = 0;
+
   // 겹친 보유 조회(시작·복귀·복원)는 결과를 함께 씀
   Future<bool?>? _ownedQuery;
 
@@ -113,8 +116,16 @@ class StoreProPurchaseService implements ProPurchaseService {
 
   @override
   Future<bool?> hasOwnedPurchase() =>
-      _ownedQuery ??= (isAndroid ? _queryAndroidOwned() : _queryIosOwned())
-          .whenComplete(() => _ownedQuery = null);
+      _ownedQuery ??= _queryOwned().whenComplete(() => _ownedQuery = null);
+
+  /// 플랫폼 보유 조회 > 조회 중에 구매가 도착했으면 보유 (늦게 끝난 조회가 산 사람을 미보유로 덮지 않게)
+  Future<bool?> _queryOwned() async {
+    final int purchaseCountBefore = _arrivedPurchaseCount;
+    final bool? isOwned = await (isAndroid
+        ? _queryAndroidOwned()
+        : _queryIosOwned());
+    return _arrivedPurchaseCount == purchaseCountBefore ? isOwned : true;
+  }
 
   /// Android: 대상 상품이 purchased 로 있으면 보유 (미확인이면 확인까지). 조회 실패는 null
   Future<bool?> _queryAndroidOwned() async {
@@ -230,6 +241,7 @@ class StoreProPurchaseService implements ProPurchaseService {
           if (purchase.productID.isEmpty) {
             await _emitOwnedIfOwned();
           } else if (!isQueryResult) {
+            _arrivedPurchaseCount++;
             if (isAndroid) await _complete(purchase);
             _events.add(const ProOwned());
           }
