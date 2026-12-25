@@ -9,4 +9,9 @@ abstract final class AppConfig {
   // 개인정보처리방침 (web/privacy.html 을 GitHub Pages 로 배포한 주소)
   static const String privacyPolicyUrl =
       'https://cassiiopeia.github.io/ballpen-shot/privacy.html';
+
+  /// 처리방침 주소 + 앱 언어 (?lang=ko|en|ja, 페이지에 없는 언어는 영어)
+  static Uri toPrivacyPolicyUri(String languageCode) => Uri.parse(
+    privacyPolicyUrl,
+  ).replace(queryParameters: <String, String>{'lang': languageCode});
 }
