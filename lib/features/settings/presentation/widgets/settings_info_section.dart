@@ -50,7 +50,10 @@ class SettingsInfoSection extends ConsumerWidget {
               title: texts.infoPrivacyPolicy,
               onPressed: () => unawaited(
                 ref.read(externalLinkOpenerProvider)(
-                  Uri.parse(AppConfig.privacyPolicyUrl),
+                  // 페이지가 앱과 같은 언어로 열리게
+                  AppConfig.toPrivacyPolicyUri(
+                    Localizations.localeOf(context).languageCode,
+                  ),
                 ),
               ),
             ),
