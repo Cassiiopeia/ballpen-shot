@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_job_row.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_state.dart';
@@ -52,9 +53,9 @@ class AnalysisProgressCard extends ConsumerWidget {
     final int? seenBatch = ref.watch(seenAnalysisBatchProvider);
     final AppLocalizations texts = AppLocalizations.of(context);
     final Widget? card = importState.isShownInBar
-        ? _buildImportCard(ref, importState, texts)
+        ? _buildImportCard(context, ref, importState, texts)
         : _isShown(summary, seenBatch)
-        ? _buildQueueCard(ref, summary, texts)
+        ? _buildQueueCard(context, ref, summary, texts)
         : null;
     return BsAnimatedSize(
       alignment: Alignment.topCenter,
@@ -75,6 +76,7 @@ class AnalysisProgressCard extends ConsumerWidget {
           summary.batchJobs.first.batchNumber > (seenBatch ?? -1));
 
   Widget _buildImportCard(
+    BuildContext context,
     WidgetRef ref,
     VideoImportState importState,
     AppLocalizations texts,
@@ -93,6 +95,7 @@ class AnalysisProgressCard extends ConsumerWidget {
       _ => VideoImportLabels.toPreparing(texts),
     };
     return _buildCard(
+      context: context,
       title: title,
       line: texts.analysisCardImportNote,
       progress: importState.isCountUnknown
@@ -117,6 +120,7 @@ class AnalysisProgressCard extends ConsumerWidget {
   }
 
   Widget _buildQueueCard(
+    BuildContext context,
     WidgetRef ref,
     AnalysisQueueSummary summary,
     AppLocalizations texts,
@@ -144,6 +148,7 @@ class AnalysisProgressCard extends ConsumerWidget {
         ? texts.analysisCardFailedNote(summary.failedCount)
         : texts.analysisCardOpenResultNote;
     return _buildCard(
+      context: context,
       title: title,
       line: line,
       progress: isDone ? 1 : summary.overallFraction,
@@ -184,6 +189,7 @@ class AnalysisProgressCard extends ConsumerWidget {
   }
 
   Widget _buildCard({
+    required BuildContext context,
     required String title,
     required String line,
     required double? progress,
@@ -194,69 +200,76 @@ class AnalysisProgressCard extends ConsumerWidget {
     Widget? trailing,
     VoidCallback? onPressed,
   }) {
+    final bool isActionBelow = AnalysisJobRow.isActionBelow(context);
+    final Widget summaryRow = Row(
+      children: <Widget>[
+        SizedBox.square(
+          dimension: BsSizes.analysisCardRing,
+          child: Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              ClipOval(
+                child: SizedBox.square(
+                  dimension: BsSizes.analysisCardRing - BsSpacing.sm,
+                  child: thumbnail,
+                ),
+              ),
+              if (hasRing)
+                BsProgressSpinner(
+                  progress: progress,
+                  dimension: BsSizes.analysisCardRing,
+                  isDanger: isDanger,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: BsSpacing.md),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                // 큰 글자에서 두 줄이 될 때 단어 중간에 끊지 않음
+                KoreanLineBreak.keepWordsWhole(title),
+                maxLines: _maximumTextLines,
+                overflow: TextOverflow.ellipsis,
+                style: BsTypography.label.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+              const SizedBox(height: BsSpacing.xxs),
+              Text(
+                KoreanLineBreak.keepWordsWhole(line),
+                maxLines: _maximumTextLines,
+                overflow: TextOverflow.ellipsis,
+                style: BsTypography.caption.copyWith(
+                  color: BsColors.textSecondary,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null && !isActionBelow) ...<Widget>[
+          const SizedBox(width: BsSpacing.sm),
+          trailing,
+        ],
+      ],
+    );
     final Widget card = BsPanel(
       padding: const EdgeInsets.all(BsSpacing.md),
-      child: Row(
-        children: <Widget>[
-          SizedBox.square(
-            dimension: BsSizes.analysisCardRing,
-            child: Stack(
-              alignment: Alignment.center,
-              children: <Widget>[
-                ClipOval(
-                  child: SizedBox.square(
-                    dimension: BsSizes.analysisCardRing - BsSpacing.sm,
-                    child: thumbnail,
-                  ),
-                ),
-                if (hasRing)
-                  BsProgressSpinner(
-                    progress: progress,
-                    dimension: BsSizes.analysisCardRing,
-                    isDanger: isDanger,
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: BsSpacing.md),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  // 큰 글자에서 두 줄이 될 때 단어 중간에 끊지 않음
-                  KoreanLineBreak.keepWordsWhole(title),
-                  maxLines: _maximumTextLines,
-                  overflow: TextOverflow.ellipsis,
-                  style: BsTypography.label.copyWith(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: BsSpacing.xxs),
-                Text(
-                  KoreanLineBreak.keepWordsWhole(line),
-                  maxLines: _maximumTextLines,
-                  overflow: TextOverflow.ellipsis,
-                  style: BsTypography.caption.copyWith(
-                    color: BsColors.textSecondary,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (trailing != null) ...<Widget>[
-            const SizedBox(width: BsSpacing.sm),
-            trailing,
-          ],
-        ],
-      ),
+      child: trailing != null && isActionBelow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[summaryRow, trailing],
+            )
+          : summaryRow,
     );
     return onPressed == null
         ? card
