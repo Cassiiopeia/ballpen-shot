@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/long_analysis_confirm.dart';
 import 'package:ballpen_shot/core/video/analysis_range.dart';
@@ -42,11 +44,21 @@ Future<SwingVideoPickResult> Function() guardNewVideo(
         return pickResult;
       case LongAnalysisChoice.trim:
         if (!context.mounted) break;
-        final AnalysisRange? range = await chooseAnalysisRange(
-          context,
-          ref,
-          videoPath!,
-        );
+        final AnalysisRange? range;
+        try {
+          range = await chooseAnalysisRange(context, ref, videoPath!);
+        } catch (error) {
+          // 영상을 다시 열지 못함: 열기 실패 안내
+          AppLogger.warning(
+            'video import',
+            'range choice open failed : '
+                'reason=${FailureReasonClassifier.classify(error).name}',
+            error: error,
+          );
+          await controller.dispose();
+          await pickResult.releaseTemporaryVideos();
+          return const SwingVideoPickResult.failed();
+        }
         if (range == null) break;
         // 전체를 고르면 구간 없음
         final bool isWholeVideo =
@@ -104,7 +116,12 @@ Future<AnalysisRange?> chooseAnalysisRange(
   final VideoPlayerController rangeController = VideoPlayerController.file(
     File(videoPath),
   );
-  await rangeController.initialize();
+  try {
+    await rangeController.initialize();
+  } catch (_) {
+    await rangeController.dispose();
+    rethrow;
+  }
   if (!context.mounted) {
     await rangeController.dispose();
     return null;

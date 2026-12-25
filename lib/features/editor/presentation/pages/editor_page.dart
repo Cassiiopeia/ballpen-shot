@@ -63,6 +63,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
   late final ActiveEditorPlayback _activePlayback = ref.read(
     activeEditorPlaybackProvider,
   );
+  // 연 때의 값 (닫히는 동안 다음 편집 세션이 열려도 화면 유지)
+  late final bool _isChoosingAnalysisRange;
   bool _isSavingShot = false;
   // 보관함에 저장하기 전에 영상을 갤러리에 담음
   bool _hasUnrecordedGallerySave = false;
@@ -70,6 +72,9 @@ class _EditorPageState extends ConsumerState<EditorPage>
   @override
   void initState() {
     super.initState();
+    _isChoosingAnalysisRange = ref
+        .read(editorSessionProvider)
+        .isChoosingAnalysisRange;
     _playback = VideoEditorPlayback(
       controller: widget.controller,
       tickerProvider: this,
@@ -356,7 +361,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
   @override
   Widget build(BuildContext context) {
     // 구간 고르기: 영상과 가위만 (결과는 고른 AnalysisRange, 닫으면 null)
-    if (ref.read(editorSessionProvider).isChoosingAnalysisRange) {
+    if (_isChoosingAnalysisRange) {
       return Scaffold(
         backgroundColor: BsColors.background,
         body: EditorRangeChoice(
