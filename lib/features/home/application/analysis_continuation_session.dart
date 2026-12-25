@@ -189,7 +189,7 @@ class AnalysisContinuationSession {
     }
   }
 
-  /// 묶음 끝: 이어 가기 끝내기 > 앱이 뒤에 있고 알림 권한이 있으면 완료 알림 (앞이면 분석 줄이 보여 줌)
+  /// 묶음 끝: 이어 가기 끝내기 > 앱이 뒤에 있고 알림 권한이 있으면 완료 알림 (앞이면 분석 카드가 보여 줌)
   Future<void> _finishBatch(AnalysisContinuationProgress progress) async {
     final bool didRun = _mode.isRunning;
     _mode = AnalysisContinuationMode.unavailable;

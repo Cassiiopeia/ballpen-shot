@@ -31,6 +31,8 @@ abstract final class BsMotion {
   // 순서대로 등장할 때 항목 사이 지연
   static const Duration staggerStep = Duration(milliseconds: 40);
   // 분석이 끝난 칸에 궤적이 그려지며 나타나는 시간
+  // 분석 시트에서 찾은 선을 보여 주는 시간
+  static const Duration foundLineHold = Duration(seconds: 2);
   static const Duration flightReveal = Duration(milliseconds: 700);
   // 분석 진행 표시 고리 한 바퀴 회전 시간 (분석이 돌고 있음을 보여 주는 움직임)
   static const Duration activityRotation = Duration(milliseconds: 1600);
@@ -50,8 +52,6 @@ abstract final class BsMotion {
   static const double surfacePressedScale = 0.98;
   // 동작 줄이기에서 눌림을 알리는 불투명도
   static const double reducedMotionPressedOpacity = 0.6;
-  // 잠시 멈춘 분석 장면의 밝기 (실패처럼 꺼 보이지 않게 절반보다 조금 밝게)
-  static const double pausedSceneOpacity = 0.55;
   // 지금 누를 수 없는 주 버튼 (가져오는 중)
   static const double disabledControlOpacity = 0.4;
   // 화면·대화상자 등장 시작 배율

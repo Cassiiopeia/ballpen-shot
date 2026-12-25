@@ -21,7 +21,7 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
   static const String runningRecordPreferenceKey = 'runningVideoImport';
   // 취소 안내를 보여 주는 시간
   static const Duration cancelledNoticeDuration = Duration(seconds: 3);
-  // 끝까지 넣은 뒤 12/12 가득을 보여 주는 시간 (분석 줄로 바뀌기 전)
+  // 끝까지 넣은 뒤 12/12 가득을 보여 주는 시간 (분석 카드로 바뀌기 전)
   static const Duration completedHoldDuration = Duration(milliseconds: 900);
 
   Timer? _noticeTimer;
@@ -79,7 +79,7 @@ class VideoImportNotifier extends Notifier<VideoImportState> {
     }
   }
 
-  /// 끝까지 넣음: 전체/전체를 가득 채워 잠깐 보인 뒤 처음 상태 (분석 줄이 이어받음)
+  /// 끝까지 넣음: 전체/전체를 가득 채워 잠깐 보인 뒤 처음 상태 (분석 카드가 이어받음)
   Future<void> finish() async {
     _isCancelRequested = false;
     await _clearRecord();

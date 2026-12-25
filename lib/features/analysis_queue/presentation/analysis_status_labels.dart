@@ -4,9 +4,9 @@ import 'package:ballpen_shot/features/auto_track/application/analysis_progress.d
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 분석 목록 문구: 작업 상태 한 줄, 결과, 분석 줄 제목·보조 글·구분, 끝난 수, 잠시 멈춤 안내 (단계·실패 문구는 AutoTrackStatusLabels)
+/// 분석 목록 문구: 작업 상태 한 줄, 결과, 분석 카드 제목·한 줄, 끝난 수, 잠시 멈춤 안내 (단계·실패 문구는 AutoTrackStatusLabels)
 abstract final class AnalysisStatusLabels {
-  // 분석 줄 제목과 상태 글 사이 구분 (단계 · 진행률과 같은 글자)
+  // 단계와 남은 시간 사이 구분 (단계 · 진행률과 같은 글자)
   static const String barSegmentSeparator = ' · ';
 
   // 끝났는데 공을 못 찾음: 다음 행동 한 줄 (다른 영상 또는 편집 화면의 '치는 순간 지정')
@@ -67,38 +67,44 @@ abstract final class AnalysisStatusLabels {
     ),
   };
 
-  /// 분석 줄 제목: 진행 중이면 "분석 중 2/5", 끝났으면 "분석 끝 5개"
-  static String formatBarTitle(
+  /// 진행 중 카드 제목: "분석 중 2/5"
+  static String formatCardTitle(
     AppLocalizations texts,
     AnalysisQueueSummary summary, {
     bool isPaused = false,
-  }) => summary.hasActiveJob
-      ? '${isPaused ? texts.analysisStatusPaused : texts.analysisStatusAnalyzing} ${summary.endedCount + 1}/${summary.totalCount}'
-      : texts.queueFinishedTitle(summary.totalCount);
+  }) =>
+      '${isPaused ? texts.analysisStatusPaused : texts.analysisStatusAnalyzing} '
+      '${summary.endedCount + 1}/${summary.totalCount}';
 
-  /// 분석 줄 보조 글: 진행 중이면 단계 · 진행률, 끝났으면 실패 수 (없으면 빈 글)
-  static String formatBarDetail(
+  /// 진행 중 카드 한 줄: 단계 · 진행률 (아직 시작 전이면 대기)
+  static String formatCardLine(
     AppLocalizations texts,
-    AnalysisQueueSummary summary, {
-    bool isPaused = false,
-  }) {
+    AnalysisQueueSummary summary,
+  ) {
     final AnalysisJob? analyzingJob = summary.analyzingJob;
-    if (analyzingJob != null) {
-      // 멈춤이면 제목이 상태를 말하므로 진행률만
-      if (isPaused) {
-        return AutoTrackStatusLabels.formatPercent(analyzingJob.progress);
-      }
-      return AutoTrackStatusLabels.formatAnalyzing(
-        texts,
-        analyzingJob.progress,
-      );
+    return analyzingJob == null
+        ? AutoTrackStatusLabels.toWaitingTitle(texts)
+        : AutoTrackStatusLabels.formatAnalyzing(texts, analyzingJob.progress);
+  }
+
+  /// 끝난 묶음 제목: "5개 중 4개 찾음" (한 개면 결과 문장)
+  static String formatDoneTitle(
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+  ) {
+    final int foundCount = summary.batchJobs
+        .where(
+          (AnalysisJob job) =>
+              job.outcome == AnalysisJobOutcome.foundShots ||
+              job.outcome == AnalysisJobOutcome.foundPossibles,
+        )
+        .length;
+    if (summary.totalCount == 1) {
+      return foundCount == 1
+          ? texts.analysisCardBallFound
+          : texts.analysisCardBallNotFound;
     }
-    if (summary.hasActiveJob) {
-      return AutoTrackStatusLabels.toWaitingTitle(texts);
-    }
-    return summary.failedCount > 0
-        ? texts.analysisStatusFailedCount(summary.failedCount)
-        : '';
+    return texts.analysisCardFoundCount(summary.totalCount, foundCount);
   }
 
   /// 목록 시트 머리 오른쪽: "3/5 끝"

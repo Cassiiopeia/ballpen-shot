@@ -12,20 +12,17 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 샷 삭제 알림 층: 본문 위 아래 주 버튼(남은 수 알약·분석 줄이 보이면 그 위) 가운데에 "샷 3개를 삭제했어요 · 되돌리기"
+/// 샷 삭제 알림 층: 본문 위 아래 주 버튼(남은 수 알약이 보이면 그 위) 가운데에 "샷 3개를 삭제했어요 · 되돌리기"
 /// 삭제 알림이 없을 때는 보관함 알림 한 줄(분석 중 편집 저장, 적용 대기 남은 분석 끝)
 /// 본문이 시작 화면으로 바뀌어도 유지, 앱이 가려지면(백그라운드) 예약된 삭제를 바로 실행
 class ShotDeletionToastLayer extends ConsumerStatefulWidget {
   const ShotDeletionToastLayer({
     super.key,
     required this.child,
-    this.isAnalysisBarVisible = false,
     this.onNoticeActionPressed,
   });
 
   final Widget child;
-  // 주 버튼 위 분석 줄이 보이는지 (보이면 알림을 그 위로)
-  final bool isAnalysisBarVisible;
   // 보관함 알림의 "영상 저장" 버튼: 그 알림의 샷
   final void Function(Shot shot)? onNoticeActionPressed;
 
@@ -116,7 +113,7 @@ class _ShotDeletionToastLayerState
     if (shot != null) widget.onNoticeActionPressed?.call(shot);
   }
 
-  /// 알림 아래 끝: 주 버튼 위, 남은 수 알약·분석 줄이 보이면 그 위 (쌓기 간격 같음)
+  /// 알림 아래 끝: 주 버튼 위, 남은 수 알약이 보이면 그 위 (쌓기 간격 같음)
   double _calculateToastBottom() {
     // 남은 분석 수 알약은 제한 대상(무료)에게만 보임
     final bool isRemainingLineVisible = ref.watch(
@@ -127,9 +124,6 @@ class _ShotDeletionToastLayerState
         BsSpacing.floatingStackGap +
         (isRemainingLineVisible
             ? BsSizes.floatingCountPillHeight + BsSpacing.floatingStackGap
-            : 0) +
-        (widget.isAnalysisBarVisible
-            ? BsSizes.floatingStatusBarHeight + BsSpacing.floatingStackGap
             : 0);
   }
 
