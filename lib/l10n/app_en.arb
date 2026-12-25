@@ -544,5 +544,17 @@
   "analysisCardBallFound": "Found the ball",
   "analysisCardBallNotFound": "Couldn’t find the ball",
   "analysisCardFoundCount": "Found {found} of {total}",
-  "analysisCardFailedNote": "Couldn’t analyze {count}"
+  "analysisCardFailedNote": "Couldn’t analyze {count}",
+  "editorResaveTitle": "Save {count, plural, =1{1 video} other{{count} videos}}",
+  "editorBatchRunning": "Saving {current} of {total}",
+  "editorStageGallery": "Adding to gallery",
+  "editorBatchSaved": "Saved {count, plural, =1{1 video} other{{count} videos}}",
+  "editorBatchPartlySaved": "Saved {saved} of {total} videos",
+  "editorBatchStopQuestion": "Stop saving the rest?",
+  "editorBatchStopNote": "Saved videos are kept",
+  "editorBatchSaveRemaining": "Save the remaining {count, plural, =1{video} other{{count} videos}}",
+  "editorBatchRetry": "Retry {count, plural, =1{1 video} other{{count} videos}}",
+  "libraryResaveAction": "Save again",
+  "editorBatchExcluded": "Skipped {count, plural, =1{1 video} other{{count} videos}} with no line to save",
+  "editorBatchNotSaved": "{count, plural, =1{1 video was} other{{count} videos were}} not saved"
 }

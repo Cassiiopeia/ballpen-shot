@@ -117,6 +117,12 @@ class VideoExportService {
           ) +
       toCardFrameTime(requests.last);
 
+  /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 또는 그릴 선·스코어 표시
+  bool hasSomethingToSave(VideoExportRequest request) =>
+      !request.options.isTrajectoryIncluded ||
+      request.trim != null ||
+      !buildPlan(request).isEmpty;
+
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException
   Future<String> export({
     required VideoExportRequest request,

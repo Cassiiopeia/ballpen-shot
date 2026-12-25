@@ -20,6 +20,7 @@ import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifie
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/editor/presentation/export/shot_batch_export_launcher.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
@@ -111,15 +112,20 @@ class _HomePageState extends ConsumerState<HomePage>
     );
   }
 
-  /// 고른 타구를 한 영상으로 저장 (영상 하나라도 못 읽으면 오류 한 줄)
-  Future<void> _onJoinShotsPressed(List<Shot> shots) async {
+  /// 여러 샷 저장 (join: 한 영상으로, 아니면 하나씩): 영상 하나라도 못 읽으면 오류 한 줄
+  Future<void> _onShotsSavePressed(
+    List<Shot> shots, {
+    bool isJoin = false,
+  }) async {
+    if (!isJoin && shots.length == 1) return _onExportShotPressed(shots.single);
     commitPendingDeletion();
-    final bool isOpened = await showShotJoinExportSheet(
-      context,
-      ref,
-      shots: shots,
-      resolveVideoFilePath: _resolveVideoFilePath,
-    );
+    final bool isOpened =
+        await (isJoin ? showShotJoinExportSheet : showShotBatchExportSheet)(
+          context,
+          ref,
+          shots: shots,
+          resolveVideoFilePath: _resolveVideoFilePath,
+        );
     if (mounted) setState(() => hasOpenFailed = !isOpened);
   }
 
@@ -153,6 +159,7 @@ class _HomePageState extends ConsumerState<HomePage>
       videoAspectRatio: shot.videoAspectRatio,
       sourceVideo: sourceVideo,
       readContent: () => shot.content,
+      onSavedToGallery: toGallerySaveRecorder(ref, shot.id),
     );
     if (mounted) {
       await ref.read(adCoordinatorProvider.notifier).showReturnAdIfPending();
@@ -316,6 +323,7 @@ class _HomePageState extends ConsumerState<HomePage>
         onOpenRequested: onSharedVideosReceived,
         child: Scaffold(
           body: ShotDeletionToastLayer(
+            onResaveShotsPressed: _onShotsSavePressed,
             onNoticeActionPressed: _onExportShotPressed,
             child: _buildBody(homeBody),
           ),
@@ -346,7 +354,9 @@ class _HomePageState extends ConsumerState<HomePage>
           _HomeBody.library => ShotLibraryView(
             onShotPressed: _onShotPressed,
             onExportShotPressed: _onExportShotPressed,
-            onJoinShotsPressed: _onJoinShotsPressed,
+            onJoinShotsPressed: (List<Shot> shots) =>
+                _onShotsSavePressed(shots, isJoin: true),
+            onResaveShotsPressed: _onShotsSavePressed,
             analysisCard: _buildAnalysisCard(),
             headerTrailing: Padding(
               padding: const EdgeInsets.only(right: BsSpacing.sm),

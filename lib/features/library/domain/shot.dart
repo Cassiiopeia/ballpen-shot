@@ -21,6 +21,7 @@ class Shot {
     this.hasUserEditedFlights = false,
     this.isDailyAnalysisUncounted = false,
     this.refindCount = 0,
+    this.gallerySavedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -47,6 +48,7 @@ class Shot {
   static const String _hasUserEditedFlightsKey = 'hasUserEditedFlights';
   static const String _isDailyAnalysisUncountedKey = 'isDailyAnalysisUncounted';
   static const String _refindCountKey = 'refindCount';
+  static const String _gallerySavedAtKey = 'gallerySavedAt';
   static const String _createdAtKey = 'createdAt';
   static const String _updatedAtKey = 'updatedAt';
 
@@ -80,6 +82,9 @@ class Shot {
 
   /// 타구를 다시 찾은 수 (이전 저장분은 0)
   final int refindCount;
+
+  /// 영상을 갤러리에 마지막으로 저장한 시각 (null: 저장한 적 없거나 기록 전에 저장해 알 수 없음)
+  final DateTime? gallerySavedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -189,6 +194,7 @@ class Shot {
     hasUserEditedFlights: hasUserEditedFlights,
     isDailyAnalysisUncounted: isDailyAnalysisUncounted,
     refindCount: refindCount,
+    gallerySavedAt: gallerySavedAt,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
@@ -202,6 +208,7 @@ class Shot {
     bool? hasUserEditedFlights,
     bool? isDailyAnalysisUncounted,
     int? refindCount,
+    DateTime? gallerySavedAt,
     DateTime? updatedAt,
   }) {
     return Shot(
@@ -219,6 +226,7 @@ class Shot {
       isDailyAnalysisUncounted:
           isDailyAnalysisUncounted ?? this.isDailyAnalysisUncounted,
       refindCount: refindCount ?? this.refindCount,
+      gallerySavedAt: gallerySavedAt ?? this.gallerySavedAt,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -238,6 +246,8 @@ class Shot {
     _hasUserEditedFlightsKey: hasUserEditedFlights,
     if (isDailyAnalysisUncounted) _isDailyAnalysisUncountedKey: true,
     if (refindCount > 0) _refindCountKey: refindCount,
+    if (gallerySavedAt != null)
+      _gallerySavedAtKey: gallerySavedAt!.toIso8601String(),
     _createdAtKey: createdAt.toIso8601String(),
     _updatedAtKey: updatedAt.toIso8601String(),
   };
@@ -287,6 +297,7 @@ class Shot {
       refindCount: refindCountValue is int && refindCountValue > 0
           ? refindCountValue
           : 0,
+      gallerySavedAt: _readDateTime(json[_gallerySavedAtKey]),
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
