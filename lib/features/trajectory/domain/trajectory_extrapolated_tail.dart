@@ -14,6 +14,7 @@ class TrajectoryExtrapolatedTail {
     this.isLandingMoved = false,
     this.isPredictionRemoved = false,
     this.isAppended = false,
+    this.isAppendedAfterRemoval = false,
     this.seenLine = const <Offset>[],
     this.seenRatio = 1,
     this.original,
@@ -27,6 +28,7 @@ class TrajectoryExtrapolatedTail {
   static const String _isPredictionRemovedKey = 'isPredictionRemoved';
 
   static const String _isAppendedKey = 'isAppended';
+  static const String _isAppendedAfterRemovalKey = 'isAppendedAfterRemoval';
 
   static const String _seenLineKey = 'seenLine';
   static const String _seenRatioKey = 'seenRatio';
@@ -57,6 +59,9 @@ class TrajectoryExtrapolatedTail {
   // 처음 꼬리 없는 타구에 착지를 옮기며 덧붙인 꼬리: 다시 옮길 때 떼고 계산 (#648, 키 없는 이전 저장본은 false)
   final bool isAppended;
 
+  // 예측을 지운 타구에 덧붙인 꼬리: 떼고 계산할 때 지움 표시를 되살림 (자동 예측이 다시 붙지 않게)
+  final bool isAppendedAfterRemoval;
+
   bool isExtrapolated(Duration time) => !isPredictionRemoved && time > start;
 
   /// 편집에서 옮긴 착지 (사용자가 정한 끝이라 착지까지 닿은 꼬리로 봄)
@@ -71,6 +76,7 @@ class TrajectoryExtrapolatedTail {
     seenRatio: shownRatio ?? seenRatio,
     original: original,
     isAppended: isAppended,
+    isAppendedAfterRemoval: isAppendedAfterRemoval,
   );
 
   /// 처음 선을 함께 저장하는 꼬리
@@ -84,6 +90,7 @@ class TrajectoryExtrapolatedTail {
         seenRatio: seenRatio,
         original: kept,
         isAppended: isAppended,
+        isAppendedAfterRemoval: isAppendedAfterRemoval,
       );
 
   /// 점을 고친 타구: 저장한 관측 선과 처음 선을 버리고 점에서 다시 계산
@@ -93,19 +100,22 @@ class TrajectoryExtrapolatedTail {
     isLandingMoved: isLandingMoved,
     isPredictionRemoved: isPredictionRemoved,
     isAppended: isAppended,
+    isAppendedAfterRemoval: isAppendedAfterRemoval,
   );
 
   /// 덧붙인 꼬리 표시
-  TrajectoryExtrapolatedTail asAppended() => TrajectoryExtrapolatedTail(
-    start: start,
-    isLandingReached: isLandingReached,
-    isLandingMoved: isLandingMoved,
-    isPredictionRemoved: isPredictionRemoved,
-    seenLine: seenLine,
-    seenRatio: seenRatio,
-    original: original,
-    isAppended: true,
-  );
+  TrajectoryExtrapolatedTail asAppended({required bool isAfterRemoval}) =>
+      TrajectoryExtrapolatedTail(
+        start: start,
+        isLandingReached: isLandingReached,
+        isLandingMoved: isLandingMoved,
+        isPredictionRemoved: isPredictionRemoved,
+        seenLine: seenLine,
+        seenRatio: seenRatio,
+        original: original,
+        isAppended: true,
+        isAppendedAfterRemoval: isAfterRemoval,
+      );
 
   Map<String, Object?> toJson() => <String, Object?>{
     _startKey: start.inMicroseconds,
@@ -113,6 +123,7 @@ class TrajectoryExtrapolatedTail {
     if (isLandingMoved) _isLandingMovedKey: true,
     if (isPredictionRemoved) _isPredictionRemovedKey: true,
     if (isAppended) _isAppendedKey: true,
+    if (isAppendedAfterRemoval) _isAppendedAfterRemovalKey: true,
     if (seenLine.isNotEmpty)
       _seenLineKey: <Object?>[
         for (final Offset position in seenLine)
@@ -134,6 +145,7 @@ class TrajectoryExtrapolatedTail {
       isLandingMoved: json[_isLandingMovedKey] == true,
       isPredictionRemoved: json[_isPredictionRemovedKey] == true,
       isAppended: json[_isAppendedKey] == true,
+      isAppendedAfterRemoval: json[_isAppendedAfterRemovalKey] == true,
       seenLine: _readSeenLine(json[_seenLineKey]),
       seenRatio: switch (json[_seenRatioKey]) {
         final num ratio when ratio >= 0 && ratio <= 1 => ratio.toDouble(),
@@ -171,6 +183,7 @@ class TrajectoryExtrapolatedTail {
           other.isLandingMoved == isLandingMoved &&
           other.isPredictionRemoved == isPredictionRemoved &&
           other.isAppended == isAppended &&
+          other.isAppendedAfterRemoval == isAppendedAfterRemoval &&
           other.seenRatio == seenRatio &&
           other.original == original &&
           listEquals(other.seenLine, seenLine);
@@ -182,6 +195,7 @@ class TrajectoryExtrapolatedTail {
     isLandingMoved,
     isPredictionRemoved,
     isAppended,
+    isAppendedAfterRemoval,
     seenRatio,
     Object.hashAll(seenLine),
     original,
