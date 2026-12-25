@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_library_retry.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -80,8 +79,8 @@ class HomeStartView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: BsSpacing.xl),
-        const Text(
-          AppBrand.displayName,
+        Text(
+          texts.appName,
           textAlign: TextAlign.center,
           style: BsTypography.display,
         ),

@@ -23,6 +23,9 @@ PODS:
   - GoogleUserMessagingPlatform (3.1.0)
   - image_picker_ios (0.0.1):
     - Flutter
+  - in_app_purchase_storekit (0.0.1):
+    - Flutter
+    - FlutterMacOS
   - onnxruntime-c (1.28.0)
   - onnxruntime-objc (1.28.0):
     - onnxruntime-c (= 1.28.0)
@@ -55,6 +58,7 @@ DEPENDENCIES:
   - gal (from `.symlinks/plugins/gal/darwin`)
   - google_mobile_ads (from `.symlinks/plugins/google_mobile_ads/ios`)
   - image_picker_ios (from `.symlinks/plugins/image_picker_ios/ios`)
+  - in_app_purchase_storekit (from `.symlinks/plugins/in_app_purchase_storekit/darwin`)
   - onnxruntime-c (from `LocalPods/onnxruntime-c.podspec`)
   - onnxruntime-objc (from `LocalPods/onnxruntime-objc.podspec`)
   - package_info_plus (from `.symlinks/plugins/package_info_plus/ios`)
@@ -88,6 +92,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/google_mobile_ads/ios"
   image_picker_ios:
     :path: ".symlinks/plugins/image_picker_ios/ios"
+  in_app_purchase_storekit:
+    :path: ".symlinks/plugins/in_app_purchase_storekit/darwin"
   onnxruntime-c:
     :podspec: LocalPods/onnxruntime-c.podspec
   onnxruntime-objc:
@@ -120,6 +126,7 @@ SPEC CHECKSUMS:
   google_mobile_ads: b01c3081664fbaa3199582e094a5be95225511ce
   GoogleUserMessagingPlatform: befe603da6501006420c206222acd449bba45a9c
   image_picker_ios: e0ece4aa2a75771a7de3fa735d26d90817041326
+  in_app_purchase_storekit: 22cca7d08eebca9babdf4d07d0baccb73325d3c8
   onnxruntime-c: 0de4b158ad0c0b22c88e6041fd32b839f8892afb
   onnxruntime-objc: a6fa1dce6e91aeafe94756bc50d883e75276a538
   package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499

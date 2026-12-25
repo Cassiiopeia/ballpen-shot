@@ -1,4 +1,3 @@
-import 'package:ballpen_shot/core/format/korean_object_particle.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -21,10 +20,7 @@ void removeSelectedFlightWithNotice({
   );
   editorNotifier.removeSelectedFlight();
   noticeNotifier.showRemoved(
-    flightNumber == null
-        ? '타구를 삭제했어요'
-        : '${FlightNumbering.toName(flightNumber)}'
-              '${KoreanObjectParticle.afterNumber(flightNumber)} 삭제했어요',
+    EditorNoticeMessage(EditorNoticeKind.flightRemoved, number: flightNumber),
   );
 }
 
@@ -48,9 +44,11 @@ void removePointWithNotice({
   editorNotifier.removePoint(pointIndex);
   noticeNotifier.showRemoved(
     isPrediction
-        ? '착지 예측을 삭제했어요'
-        : '점 $pointNumber'
-              '${KoreanObjectParticle.afterNumber(pointNumber)} 삭제했어요',
+        ? const EditorNoticeMessage(EditorNoticeKind.predictionRemoved)
+        : EditorNoticeMessage(
+            EditorNoticeKind.pointRemoved,
+            number: pointNumber,
+          ),
   );
 }
 
@@ -60,5 +58,7 @@ void restoreSelectedFlightToAutoWithNotice({
   required EditorNoticeNotifier noticeNotifier,
 }) {
   editorNotifier.restoreSelectedFlightToAuto();
-  noticeNotifier.showRemoved('자동 결과로 복원했어요');
+  noticeNotifier.showRemoved(
+    const EditorNoticeMessage(EditorNoticeKind.autoResultRestored),
+  );
 }

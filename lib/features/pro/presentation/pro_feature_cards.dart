@@ -278,9 +278,7 @@ class _StyleTile extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                AppLocalizations.of(
-                  context,
-                ).linePresetName(preset.id, preset.name),
+                AppLocalizations.of(context).linePresetName(preset.id),
                 maxLines: 1,
                 style: BsTypography.caption.copyWith(
                   color: BsColors.textSecondary,

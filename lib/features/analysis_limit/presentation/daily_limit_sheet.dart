@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
@@ -61,7 +60,7 @@ class DailyLimitSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.xl),
         BsPillButton(
-          label: texts.limitOffer(AppBrand.displayName),
+          label: texts.limitOffer(texts.appName),
           isExpanded: true,
           isPrimary: true,
           onPressed: () => Navigator.of(context).pop(true),

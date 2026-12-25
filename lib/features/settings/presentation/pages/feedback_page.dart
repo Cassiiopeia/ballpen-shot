@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
 import 'package:ballpen_shot/features/settings/application/feedback_message_builder.dart';
@@ -64,7 +63,7 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
     final FeedbackSubmitOutcome outcome = await ref
         .read(feedbackSubmitterProvider)
         .sendByMail(
-          subject: '[${AppBrand.displayName}] ${texts.commonSendFeedback}',
+          subject: '[${texts.appName}] ${texts.commonSendFeedback}',
           body: body,
         );
     if (!mounted) return;

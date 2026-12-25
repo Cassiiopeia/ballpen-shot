@@ -22,9 +22,9 @@ import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 저장 시트 표시: 옵션 고르기 > 진행 > 결과를 한 시트에서 이어서 보여 줌, 닫힐 때 내보낸 영상 정리
 /// 아래로 끌기·바깥 탭으로 닫힘. 만드는 중에는 닫히지 않고 취소 확인 후에만 멈춤
@@ -36,7 +36,7 @@ Future<void> showEditorExportSheet(
   required VoidCallback onSavePressed,
   required Duration Function() readSavedDuration,
   ValueNotifier<bool>? mirrorChoice,
-  String title = EditorExportSheet.optionsTitle,
+  String? title,
   bool isProRequired = false,
 }) async {
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
@@ -73,12 +73,12 @@ class EditorExportSheet extends ConsumerWidget {
     required this.onSavePressed,
     required this.readSavedDuration,
     this.mirrorChoice,
-    this.title = optionsTitle,
+    this.title,
     this.isProRequired = false,
   });
 
-  // 옵션 화면 제목
-  final String title;
+  // 옵션 화면 제목 (null: 영상 저장)
+  final String? title;
   // 타구 이어 저장처럼 PRO 여야 저장하는 경우
   final bool isProRequired;
 
@@ -90,25 +90,6 @@ class EditorExportSheet extends ConsumerWidget {
   final Duration Function() readSavedDuration;
   // 보관함에서는 저장된 방향을 그대로 사용
   final ValueNotifier<bool>? mirrorChoice;
-
-  static const String optionsTitle = BsLabels.saveVideo;
-  static const String savedDurationLabel = '저장 길이';
-  static const String overlayStageLabel = '1/2 궤적 그림 준비 중';
-  static const String encodeStageLabel = '2/2 영상 합성 중';
-  static const String encodeOnlyStageLabel = '영상 합성 중';
-  static const String joinStageLabel = '타구를 이어 붙이는 중';
-
-  static const String runningTitle = '영상을 만들고 있어요';
-  static const String completedTitle = '영상이 준비됐어요';
-  static const String savedTitle = '갤러리에 저장했어요';
-  static const String failedTitle = '영상을 만들지 못했어요';
-  static const String cancelledTitle = '영상 저장을 취소했어요';
-  static const String saveToGalleryLabel = BsLabels.saveToGallery;
-  static const String shareLabel = BsLabels.share;
-  static const String retryLabel = BsLabels.retry;
-  static const String cancelConfirmTitle = '영상 저장을 취소할까요?';
-  static const String keepMakingLabel = '계속 저장';
-  static const String cancelExportLabel = '저장 취소';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -134,7 +115,7 @@ class EditorExportSheet extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          ..._buildHeader(ref, state),
+          ..._buildHeader(context, ref, state),
           SizedBox(height: headerBottomGap),
           ..._buildBody(context, ref, state),
         ],
@@ -143,14 +124,19 @@ class EditorExportSheet extends ConsumerWidget {
   }
 
   /// 옵션: 제목 + 저장 길이·예상 크기 / 결과: 마스코트 + 가운데 제목(갤러리에 담았으면 저장 완료 제목) / 만드는 중: 날아가는 공 + 가운데 제목
-  List<Widget> _buildHeader(WidgetRef ref, VideoExportState state) {
+  List<Widget> _buildHeader(
+    BuildContext context,
+    WidgetRef ref,
+    VideoExportState state,
+  ) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final VideoExportStatus status = state.status;
     if (status == VideoExportStatus.idle) {
       return <Widget>[
         BsSheetTitle(
-          title,
+          title ?? texts.commonSaveVideo,
           trailing: Text(
-            '$savedDurationLabel '
+            '${texts.editorSavedLength} '
             '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
             '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}',
             textAlign: TextAlign.end,
@@ -182,17 +168,22 @@ class EditorExportSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
       ],
-      BsHeadline(state.isSavedToGallery ? savedTitle : _titleOf(status)),
+      BsHeadline(
+        state.isSavedToGallery
+            ? texts.editorSavedToGallery
+            : _titleOf(texts, status),
+      ),
     ];
   }
 
-  static String _titleOf(VideoExportStatus status) => switch (status) {
-    VideoExportStatus.completed => completedTitle,
-    VideoExportStatus.failed => failedTitle,
-    VideoExportStatus.cancelled => cancelledTitle,
-    VideoExportStatus.idle => optionsTitle,
-    VideoExportStatus.running => runningTitle,
-  };
+  static String _titleOf(AppLocalizations texts, VideoExportStatus status) =>
+      switch (status) {
+        VideoExportStatus.completed => texts.editorExportCompleted,
+        VideoExportStatus.failed => texts.editorExportFailed,
+        VideoExportStatus.cancelled => texts.editorExportCancelled,
+        VideoExportStatus.idle => texts.commonSaveVideo,
+        VideoExportStatus.running => texts.editorExportRunning,
+      };
 
   List<Widget> _buildBody(
     BuildContext context,
@@ -200,15 +191,16 @@ class EditorExportSheet extends ConsumerWidget {
     VideoExportState state,
   ) {
     final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
+    final AppLocalizations texts = AppLocalizations.of(context);
     return switch (state.status) {
       VideoExportStatus.idle => _buildOptions(context, ref),
       VideoExportStatus.running => <Widget>[
         _buildProgress(state.progress),
         const SizedBox(height: BsSpacing.sm),
-        _buildMessage(_stageLabelOf(state.stage, ref)),
+        _buildMessage(_stageLabelOf(texts, state.stage, ref)),
         const SizedBox(height: BsSpacing.xl),
         _buildButton(
-          label: BsLabels.cancel,
+          label: texts.commonCancel,
           onPressed: () => _confirmCancel(context, notifier),
         ),
       ],
@@ -216,7 +208,7 @@ class EditorExportSheet extends ConsumerWidget {
         EditorExportDeliveryActions(state: state),
       ],
       VideoExportStatus.failed => <Widget>[
-        if (EditorExportTexts.failureMessageOf(state.failureReason)
+        if (EditorExportTexts.failureMessageOf(texts, state.failureReason)
             case final String message)
           _buildMessage(message),
         const SizedBox(height: BsSpacing.xl),
@@ -228,18 +220,19 @@ class EditorExportSheet extends ConsumerWidget {
 
   /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)
   List<Widget> _buildOptions(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return <Widget>[
       Flexible(child: EditorExportCollapsedOptions(mirrorChoice: mirrorChoice)),
       const SizedBox(height: BsSpacing.lg),
       _buildButton(
-        label: saveToGalleryLabel,
+        label: texts.commonSaveToGallery,
         isPrimary: true,
         onPressed: () =>
             _startWith(context, ref, ExportAfterAction.saveToGallery),
       ),
       const SizedBox(height: BsSpacing.sm),
       _buildButton(
-        label: shareLabel,
+        label: texts.commonShare,
         onPressed: () => _startWith(context, ref, ExportAfterAction.share),
       ),
     ];
@@ -264,15 +257,19 @@ class EditorExportSheet extends ConsumerWidget {
     onSavePressed();
   }
 
-  String _stageLabelOf(VideoExportStage stage, WidgetRef ref) {
-    if (stage == VideoExportStage.joining) return joinStageLabel;
+  String _stageLabelOf(
+    AppLocalizations texts,
+    VideoExportStage stage,
+    WidgetRef ref,
+  ) {
+    if (stage == VideoExportStage.joining) return texts.editorStageJoin;
     final bool isTrajectoryIncluded = ref
         .read(videoExportOptionsProvider)
         .isTrajectoryIncluded;
-    if (!isTrajectoryIncluded) return encodeOnlyStageLabel;
+    if (!isTrajectoryIncluded) return texts.editorStageEncodeOnly;
     return stage == VideoExportStage.preparingOverlay
-        ? overlayStageLabel
-        : encodeStageLabel;
+        ? texts.editorStageOverlay
+        : texts.editorStageEncode;
   }
 
   /// 다시 시도(강조) + 닫기
@@ -280,15 +277,16 @@ class EditorExportSheet extends ConsumerWidget {
     BuildContext context,
     VideoExportNotifier notifier,
   ) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return <Widget>[
       _buildButton(
-        label: retryLabel,
+        label: texts.commonRetry,
         isPrimary: true,
         onPressed: notifier.retry,
       ),
       const SizedBox(height: BsSpacing.sm),
       _buildButton(
-        label: BsLabels.close,
+        label: texts.commonClose,
         onPressed: () => Navigator.of(context).pop(),
       ),
     ];
@@ -334,11 +332,12 @@ class EditorExportSheet extends ConsumerWidget {
     BuildContext context,
     VideoExportNotifier notifier,
   ) async {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final bool isCancelConfirmed = await showBsConfirmDialog(
       context: context,
-      title: cancelConfirmTitle,
-      confirmLabel: cancelExportLabel,
-      cancelLabel: keepMakingLabel,
+      title: texts.editorCancelExportQuestion,
+      confirmLabel: texts.editorStopSaving,
+      cancelLabel: texts.editorKeepSaving,
       isDestructive: true,
     );
     if (isCancelConfirmed) await notifier.cancel();

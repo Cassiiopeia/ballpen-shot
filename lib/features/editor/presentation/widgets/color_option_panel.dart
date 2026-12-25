@@ -20,7 +20,6 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 class ColorOptionPanel extends ConsumerWidget {
   const ColorOptionPanel({super.key});
 
-  static const String _gradientLabel = '그라데이션';
   // 견본 한 줄 개수
   static const int _swatchesPerRow = 5;
 
@@ -45,7 +44,9 @@ class ColorOptionPanel extends ConsumerWidget {
                 children: <Widget>[
                   _buildSwatchRows(ref),
                   const SizedBox(height: BsSpacing.sm),
-                  EditorOptionPair(first: _buildGradientField()),
+                  EditorOptionPair(
+                    first: _buildGradientField(AppLocalizations.of(context)),
+                  ),
                 ],
               );
             }
@@ -63,7 +64,9 @@ class ColorOptionPanel extends ConsumerWidget {
                   swatchWidth: swatchWidth,
                 ),
                 const SizedBox(width: BsSpacing.md),
-                Expanded(child: _buildGradientField()),
+                Expanded(
+                  child: _buildGradientField(AppLocalizations.of(context)),
+                ),
               ],
             );
           },
@@ -130,10 +133,10 @@ class ColorOptionPanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildGradientField() {
+  Widget _buildGradientField(AppLocalizations texts) {
     return EditorStyleOptionField<bool>(
-      label: _gradientLabel,
-      options: EditorStyleOptionField.toggleOptions(),
+      label: texts.editorGradient,
+      options: EditorStyleOptionField.toggleOptions(texts),
       valueOf: (TrajectoryStyle style) => style.gradientEndColor != null,
       // 이미 그 상태면 그대로, 다르면 켬 <-> 끔 전환
       withValue: (TrajectoryStyle style, bool isEnabled) =>

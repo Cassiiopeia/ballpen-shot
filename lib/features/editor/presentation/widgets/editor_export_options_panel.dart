@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 저장 옵션 선택: 해상도, 궤적 포함, 궤적 표시 방식, 배속을 칩 줄로 고름
 
@@ -22,30 +22,14 @@ class EditorExportOptionsPanel extends ConsumerWidget {
 
   final ValueNotifier<bool>? mirrorChoice;
 
-  static const String resolutionTitle = '해상도';
-  static const String trajectoryTitle = '궤적';
-  static const String displayTitle = '궤적 표시';
-  static const String speedTitle = '배속';
-  static const String mirrorTitle = '좌우 반전';
-
-  static const Map<ExportResolution, String> resolutionLabels =
-      <ExportResolution, String>{
-        ExportResolution.original: '원본',
-        ExportResolution.p1080: '1080p',
-        ExportResolution.p720: '720p',
-      };
-  static const String trajectoryIncludedLabel = '궤적 입힌 영상';
-  static const String trajectoryExcludedLabel = '원본 영상';
-  static const Map<ExportTrajectoryDisplay, String> displayLabels =
-      <ExportTrajectoryDisplay, String>{
-        ExportTrajectoryDisplay.drawAlongPlayback: '재생에 맞춰 그려짐',
-        ExportTrajectoryDisplay.showFullPath: '처음부터 전체 표시',
-      };
-  static const Map<ExportPlaybackSpeed, String> speedLabels =
-      <ExportPlaybackSpeed, String>{
-        ExportPlaybackSpeed.normal: '원래 속도',
-        ExportPlaybackSpeed.half: '0.5배',
-      };
+  /// 해상도 선택지 이름 (설정의 저장 기본값과 같이 씀)
+  static Map<ExportResolution, String> toResolutionLabels(
+    AppLocalizations texts,
+  ) => <ExportResolution, String>{
+    ExportResolution.original: texts.exportResolutionOriginal,
+    ExportResolution.p1080: '1080p',
+    ExportResolution.p720: '720p',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,14 +45,15 @@ class EditorExportOptionsPanel extends ConsumerWidget {
     final VideoExportOptionsNotifier notifier = ref.read(
       videoExportOptionsProvider.notifier,
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         _OptionGroup(
-          title: resolutionTitle,
+          title: texts.exportResolution,
           chips: _buildChoiceChips<ExportResolution>(
-            labels: resolutionLabels,
+            labels: toResolutionLabels(texts),
             selected: options.resolution,
             onSelected: (ExportResolution choice) => notifier.change(
               (VideoExportOptions current) =>
@@ -77,11 +62,11 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ),
         ),
         _OptionGroup(
-          title: trajectoryTitle,
+          title: texts.exportTrajectory,
           chips: _buildChoiceChips<bool>(
-            labels: const <bool, String>{
-              true: trajectoryIncludedLabel,
-              false: trajectoryExcludedLabel,
+            labels: <bool, String>{
+              true: texts.editorWithLine,
+              false: texts.editorOriginalVideo,
             },
             selected: options.isTrajectoryIncluded,
             onSelected: (bool isIncluded) => notifier.change(
@@ -92,9 +77,13 @@ class EditorExportOptionsPanel extends ConsumerWidget {
         ),
         if (options.isTrajectoryIncluded)
           _OptionGroup(
-            title: displayTitle,
+            title: texts.editorTrajectoryDisplay,
             chips: _buildChoiceChips<ExportTrajectoryDisplay>(
-              labels: displayLabels,
+              labels: <ExportTrajectoryDisplay, String>{
+                ExportTrajectoryDisplay.drawAlongPlayback:
+                    texts.exportDrawAlong,
+                ExportTrajectoryDisplay.showFullPath: texts.exportFullPath,
+              },
               selected: options.trajectoryDisplay,
               isLocked: (ExportTrajectoryDisplay choice) =>
                   !hasAllChoices &&
@@ -107,10 +96,13 @@ class EditorExportOptionsPanel extends ConsumerWidget {
             ),
           ),
         _OptionGroup(
-          title: speedTitle,
+          title: texts.exportSpeed,
           isLast: mirrorChoice == null,
           chips: _buildChoiceChips<ExportPlaybackSpeed>(
-            labels: speedLabels,
+            labels: <ExportPlaybackSpeed, String>{
+              ExportPlaybackSpeed.normal: texts.exportSpeedNormal,
+              ExportPlaybackSpeed.half: texts.exportSpeedHalf,
+            },
             selected: options.playbackSpeed,
             isLocked: (ExportPlaybackSpeed choice) =>
                 !hasAllChoices && choice != ExportPlaybackSpeed.normal,
@@ -125,21 +117,22 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ValueListenableBuilder<bool>(
             valueListenable: choice,
             builder: (context, isMirrored, child) =>
-                _buildMirrorGroup(choice, isMirrored),
+                _buildMirrorGroup(texts, choice, isMirrored),
           ),
       ],
     );
   }
 
-  Widget _buildMirrorGroup(ValueNotifier<bool> choice, bool isMirrored) {
+  Widget _buildMirrorGroup(
+    AppLocalizations texts,
+    ValueNotifier<bool> choice,
+    bool isMirrored,
+  ) {
     return _OptionGroup(
-      title: mirrorTitle,
+      title: texts.editorMirror,
       isLast: true,
       chips: _buildChoiceChips<bool>(
-        labels: const <bool, String>{
-          false: TrajectoryStyleOptions.offLabel,
-          true: TrajectoryStyleOptions.onLabel,
-        },
+        labels: <bool, String>{false: texts.commonOff, true: texts.commonOn},
         selected: isMirrored,
         onSelected: (bool isChosen) => choice.value = isChosen,
       ),

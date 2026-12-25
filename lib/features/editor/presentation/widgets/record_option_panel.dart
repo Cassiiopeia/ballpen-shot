@@ -12,7 +12,6 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_o
 import 'package:ballpen_shot/features/editor/presentation/widgets/record_distance_option_pair.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/record_number_option_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/record_scorecard_option_row.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
@@ -23,6 +22,8 @@ import 'package:ballpen_shot/presentation/design/components/bs_step_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_option_labels.dart';
 
 /// 기록 탭: 묶음 칩 한 줄(스코어·비거리·모양·크기·라벨·거리·타석, 큰 글자로 넘치면 옆으로 밀기) > 고른 묶음 조절 한 줄 (효과 탭과 같은 틀)
 /// 스코어: 입력 시트·보이는 구간, 모양: 타깃 6종, 크기: −/+ 단계·착지에 맞추기, 라벨: 종류·모양, 거리: 입력 시트·단위, 타석: 켬끔, 비거리: 입력 시트·비행 시간 켬끔·단위
@@ -37,19 +38,8 @@ class RecordOptionPanel extends ConsumerStatefulWidget {
 }
 
 class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
-  static const String _scorecardLabel = '스코어';
-  static const String _shapeLabel = '타깃 모양';
-  static const String _sizeLabel = '크기';
-  static const String _positionLabel = '자리';
-  static const String _snapToLandingLabel = '착지에 맞추기';
-  static const String _labelKindLabel = '라벨';
-  static const String _labelStyleLabel = '라벨 모양';
-  static const String _distanceLabel = '거리';
-  static const String _teeLabel = '타석';
   static const String _sizeDownLabel = '−';
   static const String _sizeUpLabel = '+';
-  static const String _sizeDownSemanticLabel = '표식 작게';
-  static const String _sizeUpSemanticLabel = '표식 크게';
 
   @override
   void initState() {
@@ -73,22 +63,26 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
     final RecordOptionGroup selectedGroup = ref.watch(
       recordOptionGroupProvider,
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionPanelScroll(
       children: <Widget>[
-        _buildGroupChips(selectedGroup),
-        _buildGroupFields(selectedGroup),
+        _buildGroupChips(texts, selectedGroup),
+        _buildGroupFields(texts, selectedGroup),
       ],
     );
   }
 
-  Widget _buildGroupChips(RecordOptionGroup selectedGroup) {
+  Widget _buildGroupChips(
+    AppLocalizations texts,
+    RecordOptionGroup selectedGroup,
+  ) {
     return BsEdgeFadeScroll(
       child: Row(
         spacing: BsSpacing.xs,
         children: <Widget>[
           for (final RecordOptionGroup group in RecordOptionGroup.values)
             BsFilterChip(
-              label: _toGroupLabel(group),
+              label: _toGroupLabel(texts, group),
               isDense: true,
               isSelected: group == selectedGroup,
               onPressed: () =>
@@ -99,67 +93,74 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
     );
   }
 
-  static String _toGroupLabel(RecordOptionGroup group) => switch (group) {
-    RecordOptionGroup.scorecard => _scorecardLabel,
-    RecordOptionGroup.shape => '모양',
-    RecordOptionGroup.size => _sizeLabel,
-    RecordOptionGroup.label => _labelKindLabel,
-    RecordOptionGroup.distance => _distanceLabel,
-    RecordOptionGroup.tee => _teeLabel,
-    RecordOptionGroup.number => RecordNumberOptionRow.carryLabel,
+  static String _toGroupLabel(
+    AppLocalizations texts,
+    RecordOptionGroup group,
+  ) => switch (group) {
+    RecordOptionGroup.scorecard => texts.editorScorecardScore,
+    RecordOptionGroup.shape => texts.editorMarkerShape,
+    RecordOptionGroup.size => texts.editorMarkerSize,
+    RecordOptionGroup.label => texts.editorMarkerLabel,
+    RecordOptionGroup.distance => texts.editorTargetDistance,
+    RecordOptionGroup.tee => texts.editorBallSpot,
+    RecordOptionGroup.number => texts.editorCarry,
   };
 
-  Widget _buildGroupFields(RecordOptionGroup group) => switch (group) {
-    RecordOptionGroup.scorecard => RecordScorecardOptionRow(
-      playback: widget.playback,
-    ),
-    RecordOptionGroup.shape => _buildEnumField<TargetMarkerShape>(
-      _shapeLabel,
-      TargetMarkerShape.values,
-      ShotMarkerTexts.toShapeLabel,
-      (ShotMarkerSettings markers) => markers.targetShape,
-      (ShotMarkerSettings markers, TargetMarkerShape shape) =>
-          markers.copyWith(targetShape: shape),
-    ),
-    RecordOptionGroup.size => EditorOptionPair(
-      first: _buildSizeField(),
-      second: _buildSnapToLandingField(),
-    ),
-    RecordOptionGroup.label => EditorOptionPair(
-      first: _buildEnumField<TargetMarkerLabel>(
-        _labelKindLabel,
-        TargetMarkerLabel.values,
-        ShotMarkerTexts.toLabelKindLabel,
-        (ShotMarkerSettings markers) => markers.targetLabel,
-        (ShotMarkerSettings markers, TargetMarkerLabel label) =>
-            markers.copyWith(targetLabel: label),
-      ),
-      second: _buildEnumField<TargetLabelStyle>(
-        _labelStyleLabel,
-        TargetLabelStyle.values,
-        ShotMarkerTexts.toLabelStyleLabel,
-        (ShotMarkerSettings markers) => markers.targetLabelStyle,
-        (ShotMarkerSettings markers, TargetLabelStyle style) =>
-            markers.copyWith(targetLabelStyle: style),
-      ),
-    ),
-    RecordOptionGroup.distance => RecordDistanceOptionPair(
-      onDistanceChanged: _revealMarkers,
-    ),
-    RecordOptionGroup.tee => EditorOptionPair(
-      first: EditorMarkerOptionField<bool>(
-        label: _teeLabel,
-        options: EditorStyleOptionField.toggleOptions(),
-        valueOf: (ShotMarkerSettings markers) => markers.isTeeVisible,
-        withValue: (ShotMarkerSettings markers, bool isVisible) =>
-            markers.copyWith(isTeeVisible: isVisible),
-        onSelected: (_) => _revealMarkers(),
-      ),
-    ),
-    RecordOptionGroup.number => RecordNumberOptionRow(
-      playback: widget.playback,
-    ),
-  };
+  Widget _buildGroupFields(AppLocalizations texts, RecordOptionGroup group) =>
+      switch (group) {
+        RecordOptionGroup.scorecard => RecordScorecardOptionRow(
+          playback: widget.playback,
+        ),
+        RecordOptionGroup.shape => _buildEnumField<TargetMarkerShape>(
+          texts.editorTargetShape,
+          TargetMarkerShape.values,
+          (TargetMarkerShape shape) =>
+              ShotOptionLabels.toShapeLabel(texts, shape),
+          (ShotMarkerSettings markers) => markers.targetShape,
+          (ShotMarkerSettings markers, TargetMarkerShape shape) =>
+              markers.copyWith(targetShape: shape),
+        ),
+        RecordOptionGroup.size => EditorOptionPair(
+          first: _buildSizeField(texts),
+          second: _buildSnapToLandingField(texts),
+        ),
+        RecordOptionGroup.label => EditorOptionPair(
+          first: _buildEnumField<TargetMarkerLabel>(
+            texts.editorMarkerLabel,
+            TargetMarkerLabel.values,
+            (TargetMarkerLabel label) =>
+                ShotOptionLabels.toLabelKindLabel(texts, label),
+            (ShotMarkerSettings markers) => markers.targetLabel,
+            (ShotMarkerSettings markers, TargetMarkerLabel label) =>
+                markers.copyWith(targetLabel: label),
+          ),
+          second: _buildEnumField<TargetLabelStyle>(
+            texts.editorMarkerLabelStyle,
+            TargetLabelStyle.values,
+            (TargetLabelStyle style) =>
+                ShotOptionLabels.toLabelStyleLabel(texts, style),
+            (ShotMarkerSettings markers) => markers.targetLabelStyle,
+            (ShotMarkerSettings markers, TargetLabelStyle style) =>
+                markers.copyWith(targetLabelStyle: style),
+          ),
+        ),
+        RecordOptionGroup.distance => RecordDistanceOptionPair(
+          onDistanceChanged: _revealMarkers,
+        ),
+        RecordOptionGroup.tee => EditorOptionPair(
+          first: EditorMarkerOptionField<bool>(
+            label: texts.editorBallSpot,
+            options: EditorStyleOptionField.toggleOptions(texts),
+            valueOf: (ShotMarkerSettings markers) => markers.isTeeVisible,
+            withValue: (ShotMarkerSettings markers, bool isVisible) =>
+                markers.copyWith(isTeeVisible: isVisible),
+            onSelected: (_) => _revealMarkers(),
+          ),
+        ),
+        RecordOptionGroup.number => RecordNumberOptionRow(
+          playback: widget.playback,
+        ),
+      };
 
   Widget _buildEnumField<T extends Enum>(
     String label,
@@ -181,7 +182,7 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
   }
 
   /// 크기: − 100% + (sizePercentStep씩, 범위 끝이면 그쪽 버튼 꺼짐)
-  Widget _buildSizeField() {
+  Widget _buildSizeField(AppLocalizations texts) {
     final int sizePercent = ref.watch(
       editorProvider.select(
         (EditorState state) => state.overlay.markers.sizePercent,
@@ -202,12 +203,12 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
     }
 
     return EditorOptionField(
-      label: _sizeLabel,
+      label: texts.editorMarkerSize,
       child: Row(
         children: <Widget>[
           BsStepButton(
             label: _sizeDownLabel,
-            semanticLabel: _sizeDownSemanticLabel,
+            semanticLabel: texts.editorSmallerMarker,
             onPressed: sizePercent > ShotMarkerSettings.minimumSizePercent
                 ? () => changeSize(-1)
                 : null,
@@ -222,7 +223,7 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
           ),
           BsStepButton(
             label: _sizeUpLabel,
-            semanticLabel: _sizeUpSemanticLabel,
+            semanticLabel: texts.editorLargerMarker,
             onPressed: sizePercent < ShotMarkerSettings.maximumSizePercent
                 ? () => changeSize(1)
                 : null,
@@ -233,7 +234,7 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
   }
 
   /// 자리: 끌어 옮긴 타깃을 착지 점으로 되돌림 (옮긴 적 없으면 꺼짐)
-  Widget _buildSnapToLandingField() {
+  Widget _buildSnapToLandingField(AppLocalizations texts) {
     final bool hasMovedTarget = ref.watch(
       editorProvider.select(
         (EditorState state) => switch (state.targetFlightIndex) {
@@ -244,9 +245,10 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
       ),
     );
     return EditorOptionField(
-      label: _positionLabel,
+      label: texts.editorPosition,
       child: BsPillButton(
-        label: _snapToLandingLabel,
+        label: texts.editorSnapToLanding,
+        shouldShrinkLabel: true,
         isCompact: true,
         isDense: true,
         isExpanded: true,

@@ -8,13 +8,11 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 기본 스타일 알약: 지금 스타일을 새 영상의 시작 스타일로 지정, 이미 기본값이면 체크 표시
 class EditorDefaultStyleButton extends ConsumerWidget {
   const EditorDefaultStyleButton({super.key});
-
-  static const String _useAsDefaultLabel = '기본값으로 사용';
-  static const String _isDefaultLabel = '기본값';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,11 +25,14 @@ class EditorDefaultStyleButton extends ConsumerWidget {
       ),
     );
     final bool isDefaultStyle = style == defaultStyle;
+    final AppLocalizations texts = AppLocalizations.of(context);
     return AnimatedSwitcher(
       duration: BsMotion.resolve(context, BsMotion.fast),
       child: BsPillButton(
         key: ValueKey<bool>(isDefaultStyle),
-        label: isDefaultStyle ? _isDefaultLabel : _useAsDefaultLabel,
+        label: isDefaultStyle
+            ? texts.editorIsDefault
+            : texts.editorUseAsDefault,
         icon: isDefaultStyle ? Icons.check_rounded : null,
         isCompact: true,
         onPressed: () =>

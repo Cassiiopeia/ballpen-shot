@@ -208,9 +208,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
               Flexible(
                 child: Padding(
                   // 옆 칸 글자·면 둥근 끝과 붙지 않는 간격
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: BsSpacing.xxs,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(

@@ -65,9 +65,6 @@ final editorPlayableRangeProvider =
 
 /// 자르기 편집 동작: 자동 켜고 끄기, 손잡이 끌기, 전체로, 잘리는 타구 경고
 abstract final class EditorTrimEditing {
-  static const String cutFlightsNoticeSuffix = '개가 일부 잘려요';
-  static const String _cutFlightsNoticePrefix = '타구 ';
-
   /// 가위 한 번: 자동이면 전체로, 아니면 고른 타구의 자동 구간으로
   /// 자동 구간을 정할 타구가 없으면 false (자르기 판을 열어야 함)
   static bool toggleAuto(WidgetRef ref, {required Duration videoDuration}) {
@@ -120,6 +117,8 @@ abstract final class EditorTrimEditing {
     if (cutCount == 0) return;
     ref
         .read(editorNoticeProvider.notifier)
-        .showInfo('$_cutFlightsNoticePrefix$cutCount$cutFlightsNoticeSuffix');
+        .showInfo(
+          EditorNoticeMessage(EditorNoticeKind.flightsCut, number: cutCount),
+        );
   }
 }

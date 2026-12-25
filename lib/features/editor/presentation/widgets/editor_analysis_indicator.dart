@@ -185,7 +185,7 @@ class _EditorAnalysisIndicatorState
           );
     return BsPressable(
       semanticLabel: label,
-      semanticValue: _isExpanded ? '펼침' : '접힘',
+      semanticValue: _isExpanded ? texts.editorExpanded : texts.editorCollapsed,
       onPressed: _onPillPressed,
       child: SizedBox(
         height: BsSizes.touchTarget,

@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_burst_scene.dart';
@@ -276,12 +275,15 @@ class _BrandTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Wrap(
+    return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: BsSpacing.sm,
       children: <Widget>[
-        Text(AppBrand.displayName, style: BsTypography.headline),
-        BsProMark(height: BsSizes.proMarkHeight),
+        Text(
+          AppLocalizations.of(context).appName,
+          style: BsTypography.headline,
+        ),
+        const BsProMark(height: BsSizes.proMarkHeight),
       ],
     );
   }

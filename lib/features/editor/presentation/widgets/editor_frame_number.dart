@@ -7,6 +7,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 조작 줄 재생 위치 "1.60 / 10.0초": 눌리지 않는 표시 (#407)
 class EditorFrameNumber extends StatelessWidget {
@@ -30,8 +31,10 @@ class EditorFrameNumber extends StatelessWidget {
             vertical: BsSpacing.xs,
           ),
           child: Text(
-            '${_toSeconds(position).toStringAsFixed(2)} / '
-            '${_toSeconds(playback.videoDuration).toStringAsFixed(1)}초',
+            AppLocalizations.of(context).editorPlaybackSeconds(
+              _toSeconds(position).toStringAsFixed(2),
+              _toSeconds(playback.videoDuration).toStringAsFixed(1),
+            ),
             maxLines: 1,
             style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
           ),

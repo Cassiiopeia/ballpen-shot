@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 샷 영상 저장 시트 열기 (편집 화면·보관함 공통): 옵션 시트 > 저장 > 그 시점의 편집 내용·옵션으로 내보내기 시작
 /// readContent는 저장을 누를 때 읽음 (편집 화면은 지금 편집 중인 내용, 보관함은 저장된 내용)
@@ -212,7 +213,7 @@ Future<bool> showShotJoinExportSheet(
   await showEditorExportSheet(
     context,
     ref,
-    title: '타구 ${shots.length}개 이어 저장',
+    title: AppLocalizations.of(context).editorJoinShots(shots.length),
     isProRequired: true,
     sourceVideoBytes: <int>[
       for (final (int index, Shot shot) in shots.indexed)

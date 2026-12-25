@@ -1,0 +1,3 @@
+/* 공유 확장 실패 안내 (키 목록은 세 언어가 같아야 함) */
+"shareImportFailedTitle" = "Couldn't import the video";
+"close" = "Close";
