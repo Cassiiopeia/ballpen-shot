@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_done_seen_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
@@ -223,7 +224,8 @@ class AnalysisProgressCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  title,
+                  // 큰 글자에서 두 줄이 될 때 단어 중간에 끊지 않음
+                  KoreanLineBreak.keepWordsWhole(title),
                   maxLines: _maximumTextLines,
                   overflow: TextOverflow.ellipsis,
                   style: BsTypography.label.copyWith(
@@ -235,7 +237,7 @@ class AnalysisProgressCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: BsSpacing.xxs),
                 Text(
-                  line,
+                  KoreanLineBreak.keepWordsWhole(line),
                   maxLines: _maximumTextLines,
                   overflow: TextOverflow.ellipsis,
                   style: BsTypography.caption.copyWith(

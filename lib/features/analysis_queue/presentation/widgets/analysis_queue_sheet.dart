@@ -224,6 +224,10 @@ class AnalysisQueueSheet extends ConsumerWidget {
                         .read(seenAnalysisBatchProvider.notifier)
                         .markSeen(summary.batchJobs.first.batchNumber);
                     ref.read(analysisQueueProvider.notifier).dismissEndedJobs();
+                    // 샷의 끝난 작업은 남으므로 직접 닫음 (전부 비면 위 listen 이 닫음)
+                    if (ref.read(analysisQueueProvider).isNotEmpty) {
+                      Navigator.of(ref.context).pop();
+                    }
                   },
                 ),
         ),
