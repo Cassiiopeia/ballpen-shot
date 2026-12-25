@@ -1,14 +1,55 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T06:35:12Z",
-    "currentVersion": "0.84.0",
+    "lastUpdated": "2026-12-25T09:03:00Z",
+    "currentVersion": "0.85.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 123
+    "totalReleases": 124
   },
   "releases": [
+    {
+      "version": "0.85.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 949,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n* 화면을 새로 다듬었어요. 버튼·판·목록이 가는 선으로 정돈돼 영상과 선 색이 더 잘 보여요\n* 글자를 크게 써도 잘리거나 낱말 중간에서 끊기지 않게 고쳤어요\n* 영어·일본어 문구를 다듬었어요\n* 분석이 중간에 끊기거나 실패해도 하루 무료 횟수가 잘못 줄지 않게 고쳤어요\n* 보관함 목록 파일이 깨져도 저장한 샷을 다시 찾아 줘요\n* 구간 분석을 취소해도 고른 구간이 남아요",
+      "parsed_changes": {
+        "화면을_새로_다듬었어요__버튼_판_목록이_가는_선으로_정돈돼_영상과_선_색이_더_잘_보여요": {
+          "title": "화면을 새로 다듬었어요. 버튼·판·목록이 가는 선으로 정돈돼 영상과 선 색이 더 잘 보여요",
+          "items": []
+        },
+        "글자를_크게_써도_잘리거나_낱말_중간에서_끊기지_않게_고쳤어요": {
+          "title": "글자를 크게 써도 잘리거나 낱말 중간에서 끊기지 않게 고쳤어요",
+          "items": []
+        },
+        "영어_일본어_문구를_다듬었어요": {
+          "title": "영어·일본어 문구를 다듬었어요",
+          "items": []
+        },
+        "분석이_중간에_끊기거나_실패해도_하루_무료_횟수가_잘못_줄지_않게_고쳤어요": {
+          "title": "분석이 중간에 끊기거나 실패해도 하루 무료 횟수가 잘못 줄지 않게 고쳤어요",
+          "items": []
+        },
+        "보관함_목록_파일이_깨져도_저장한_샷을_다시_찾아_줘요": {
+          "title": "보관함 목록 파일이 깨져도 저장한 샷을 다시 찾아 줘요",
+          "items": []
+        },
+        "구간_분석을_취소해도_고른_구간이_남아요": {
+          "title": "구간 분석을 취소해도 고른 구간이 남아요",
+          "items": []
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- A refreshed look: thin lines tidy up buttons, panels and lists so your video and line colors stand out\n- Large text sizes no longer cut off or break words\n- Polished English and Japanese wording\n- Interrupted or failed analyses no longer take away free daily uses by mistake\n- Saved shots are recovered if the library index gets damaged\n- A selected range is kept after you cancel a range analysis",
+        "ja-JP": "- 画面デザインを整えました。細い線でボタンやパネルがすっきりし、動画と線の色が見やすくなりました\n- 文字を大きくしても、切れたり単語の途中で改行されたりしないようにしました\n- 英語と日本語の表現を整えました\n- 解析が中断・失敗しても、1日の無料回数が誤って減らないようにしました\n- 保存一覧のファイルが壊れても、保存したショットを復元します\n- 区間解析をキャンセルしても、選んだ区間が残ります"
+      }
+    },
     {
       "version": "0.84.0",
       "project_type": "flutter",
