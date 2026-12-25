@@ -81,12 +81,15 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
         spacing: BsSpacing.xs,
         children: <Widget>[
           for (final RecordOptionGroup group in RecordOptionGroup.values)
-            BsFilterChip(
-              label: _toGroupLabel(texts, group),
-              isDense: true,
+            BsScrollRevealTarget(
               isSelected: group == selectedGroup,
-              onPressed: () =>
-                  ref.read(recordOptionGroupProvider.notifier).select(group),
+              child: BsFilterChip(
+                label: _toGroupLabel(texts, group),
+                isDense: true,
+                isSelected: group == selectedGroup,
+                onPressed: () =>
+                    ref.read(recordOptionGroupProvider.notifier).select(group),
+              ),
             ),
         ],
       ),

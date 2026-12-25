@@ -12,6 +12,9 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_label_fit.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 색상 탭: 색 견본 10개(5개씩 2줄) 옆에 그라데이션 켬·끔, 폭이 모자라면 그라데이션을 견본 아래 줄로
@@ -29,11 +32,14 @@ class ColorOptionPanel extends ConsumerWidget {
       children: <Widget>[
         LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
+            final double gradientFieldWidth = _measureGradientFieldWidth(
+              context,
+            );
             double spareWidthWith(double swatchWidth) =>
                 constraints.maxWidth -
                 swatchWidth * _swatchesPerRow -
                 BsSpacing.md -
-                BsSizes.gradientFieldMinWidth;
+                gradientFieldWidth;
             final double swatchWidth = spareWidthWith(BsSizes.touchTarget) >= 0
                 ? BsSizes.touchTarget
                 : BsSizes.narrowSwatchWidth;
@@ -72,6 +78,19 @@ class ColorOptionPanel extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+
+  /// 그라데이션 칸 필요 폭: 이름 + PRO 표식이 줄지 않고 들어가는 폭 (최소 폭 이상)
+  double _measureGradientFieldWidth(BuildContext context) {
+    final double labelWidth = BsLabelFit.measureWidth(
+      context,
+      AppLocalizations.of(context).editorGradient,
+      BsTypography.caption,
+    );
+    return math.max(
+      BsSizes.gradientFieldMinWidth,
+      labelWidth + BsSpacing.xs + BsProMark.toWidth(BsSizes.proMarkSmallHeight),
     );
   }
 

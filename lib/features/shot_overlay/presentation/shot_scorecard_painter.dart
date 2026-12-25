@@ -3,10 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/l10n/device_localizations.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
@@ -81,7 +82,7 @@ class ShotScorecardPainter extends CustomPainter {
       scale,
     );
     final TextPainter summary = _layout(
-      ShotScorecardTexts.toSummaryLine(scorecard),
+      ShotScorecardTexts.toSummaryLine(lookupDeviceLocalizations(), scorecard),
       BsTypography.label,
       scale,
     );
@@ -117,8 +118,8 @@ class ShotScorecardPainter extends CustomPainter {
 
   /// 카드: 왼쪽 구석, 이름(크게) > 골프장 > 홀·파·샷 > 타수(크게)
   void _drawCard(Canvas canvas, Size size, double scale) {
-    final String? relative = ShotScorecardTexts.toRelativeLabel(scorecard);
     final String holeLine = ShotScorecardTexts.toSummaryLine(
+      lookupDeviceLocalizations(),
       scorecard.copyWith(strokes: () => null),
     );
     final List<TextPainter> lines = <TextPainter>[
@@ -127,9 +128,12 @@ class ShotScorecardPainter extends CustomPainter {
       if (scorecard.courseName.isNotEmpty)
         _layout(scorecard.courseName, BsTypography.meta, scale, isDim: true),
       if (holeLine.isNotEmpty) _layout(holeLine, BsTypography.label, scale),
-      if (scorecard.strokes case final int strokeCount)
+      if (scorecard.strokes != null)
         _layout(
-          relative == null ? '$strokeCount타' : '$strokeCount타 $relative',
+          ShotScorecardTexts.toStrokesLine(
+            lookupDeviceLocalizations(),
+            scorecard,
+          ),
           BsTypography.largeTitle,
           scale,
         ),
@@ -168,7 +172,7 @@ class ShotScorecardPainter extends CustomPainter {
         : _layout(titleLine, BsTypography.label, scale);
     final List<(TextPainter, TextPainter)> cells = <(TextPainter, TextPainter)>[
       for (final ({String label, String text}) cell
-          in ShotScorecardTexts.toCells(scorecard))
+          in ShotScorecardTexts.toCells(lookupDeviceLocalizations(), scorecard))
         (
           _layout(cell.label, BsTypography.caption, scale, isDim: true),
           _layout(cell.text, BsTypography.sectionTitle, scale),

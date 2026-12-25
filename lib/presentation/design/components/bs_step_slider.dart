@@ -6,6 +6,7 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_label_fit.dart';
 import 'bs_pressable.dart';
 import 'bs_segmented_control.dart';
 
@@ -35,14 +36,27 @@ class BsStepSlider<T> extends StatelessWidget {
         // 읽기 도구는 아래 이름 버튼을 씀
         ExcludeSemantics(child: _buildTrack()),
         const SizedBox(height: BsSpacing.xs),
-        Row(
+        _buildLabels(),
+      ],
+    );
+  }
+
+  /// 단계 이름 줄: 균등 칸, 글자 크기는 가장 긴 이름에 맞춘 하나
+  Widget _buildLabels() {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double labelScale = BsLabelFit.toSharedScale(<double>[
+          for (final BsSegmentOption<T> option in options)
+            BsLabelFit.measureWidth(context, option.label, BsTypography.label),
+        ], constraints.maxWidth / options.length - BsSpacing.xs * 2);
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             for (final BsSegmentOption<T> option in options)
-              Expanded(child: _buildLabel(option)),
+              Expanded(child: _buildLabel(option, labelScale)),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -124,14 +138,13 @@ class BsStepSlider<T> extends StatelessWidget {
     );
   }
 
-  Widget _buildLabel(BsSegmentOption<T> option) {
+  Widget _buildLabel(BsSegmentOption<T> option, double labelScale) {
     final bool isSelected = option.value == selectedValue;
     return BsPressable(
       semanticLabel: option.label,
       isSelected: isSelected,
       haptic: BsHaptics.selection,
       onPressed: () => onChanged(option.value),
-      // 좁은 화면·큰 글자에서는 글자를 줄여 옆 이름과 붙지 않게
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
         child: FittedBox(
@@ -139,9 +152,10 @@ class BsStepSlider<T> extends StatelessWidget {
           child: Text(
             option.label,
             maxLines: 1,
-            style: BsTypography.label.copyWith(
-              color: isSelected ? BsColors.textPrimary : BsColors.textMeta,
-            ),
+            style: BsLabelFit.scaleStyle(BsTypography.label, labelScale)
+                .copyWith(
+                  color: isSelected ? BsColors.textPrimary : BsColors.textMeta,
+                ),
           ),
         ),
       ),
