@@ -13,6 +13,7 @@ class TrajectoryExtrapolatedTail {
     required this.isLandingReached,
     this.isLandingMoved = false,
     this.isPredictionRemoved = false,
+    this.isAppended = false,
     this.seenLine = const <Offset>[],
     this.seenRatio = 1,
     this.original,
@@ -24,6 +25,8 @@ class TrajectoryExtrapolatedTail {
   static const String _isLandingMovedKey = 'isLandingMoved';
 
   static const String _isPredictionRemovedKey = 'isPredictionRemoved';
+
+  static const String _isAppendedKey = 'isAppended';
 
   static const String _seenLineKey = 'seenLine';
   static const String _seenRatioKey = 'seenRatio';
@@ -51,6 +54,9 @@ class TrajectoryExtrapolatedTail {
   // 사용자가 예측 구간을 지움: 외삽 점 없음, 자동 예측 대상 아님 (#371, 키 없는 이전 저장본은 false)
   final bool isPredictionRemoved;
 
+  // 처음 꼬리 없는 타구에 착지를 옮기며 덧붙인 꼬리: 다시 옮길 때 떼고 계산 (#648, 키 없는 이전 저장본은 false)
+  final bool isAppended;
+
   bool isExtrapolated(Duration time) => !isPredictionRemoved && time > start;
 
   /// 편집에서 옮긴 착지 (사용자가 정한 끝이라 착지까지 닿은 꼬리로 봄)
@@ -64,6 +70,7 @@ class TrajectoryExtrapolatedTail {
     seenLine: shownLine ?? seenLine,
     seenRatio: shownRatio ?? seenRatio,
     original: original,
+    isAppended: isAppended,
   );
 
   /// 처음 선을 함께 저장하는 꼬리
@@ -76,6 +83,7 @@ class TrajectoryExtrapolatedTail {
         seenLine: seenLine,
         seenRatio: seenRatio,
         original: kept,
+        isAppended: isAppended,
       );
 
   /// 점을 고친 타구: 저장한 관측 선과 처음 선을 버리고 점에서 다시 계산
@@ -84,6 +92,19 @@ class TrajectoryExtrapolatedTail {
     isLandingReached: isLandingReached,
     isLandingMoved: isLandingMoved,
     isPredictionRemoved: isPredictionRemoved,
+    isAppended: isAppended,
+  );
+
+  /// 덧붙인 꼬리 표시
+  TrajectoryExtrapolatedTail asAppended() => TrajectoryExtrapolatedTail(
+    start: start,
+    isLandingReached: isLandingReached,
+    isLandingMoved: isLandingMoved,
+    isPredictionRemoved: isPredictionRemoved,
+    seenLine: seenLine,
+    seenRatio: seenRatio,
+    original: original,
+    isAppended: true,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -91,6 +112,7 @@ class TrajectoryExtrapolatedTail {
     if (isLandingReached) _isLandingReachedKey: true,
     if (isLandingMoved) _isLandingMovedKey: true,
     if (isPredictionRemoved) _isPredictionRemovedKey: true,
+    if (isAppended) _isAppendedKey: true,
     if (seenLine.isNotEmpty)
       _seenLineKey: <Object?>[
         for (final Offset position in seenLine)
@@ -111,6 +133,7 @@ class TrajectoryExtrapolatedTail {
       isLandingReached: json[_isLandingReachedKey] == true,
       isLandingMoved: json[_isLandingMovedKey] == true,
       isPredictionRemoved: json[_isPredictionRemovedKey] == true,
+      isAppended: json[_isAppendedKey] == true,
       seenLine: _readSeenLine(json[_seenLineKey]),
       seenRatio: switch (json[_seenRatioKey]) {
         final num ratio when ratio >= 0 && ratio <= 1 => ratio.toDouble(),
@@ -147,6 +170,7 @@ class TrajectoryExtrapolatedTail {
           other.isLandingReached == isLandingReached &&
           other.isLandingMoved == isLandingMoved &&
           other.isPredictionRemoved == isPredictionRemoved &&
+          other.isAppended == isAppended &&
           other.seenRatio == seenRatio &&
           other.original == original &&
           listEquals(other.seenLine, seenLine);
@@ -157,6 +181,7 @@ class TrajectoryExtrapolatedTail {
     isLandingReached,
     isLandingMoved,
     isPredictionRemoved,
+    isAppended,
     seenRatio,
     Object.hashAll(seenLine),
     original,
