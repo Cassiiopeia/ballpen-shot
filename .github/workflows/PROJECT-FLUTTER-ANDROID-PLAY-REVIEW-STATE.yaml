@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  APP_ROOT: "."  # @wizard auto:flutter-root
+  APP_ROOT: "."
 
 jobs:
   play-review-state:
