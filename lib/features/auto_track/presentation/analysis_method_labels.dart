@@ -87,7 +87,7 @@ abstract final class AnalysisMethodLabels {
     ),
   );
 
-  /// 예상 시간 > "약 3분" (1분 미만은 "1분 안쪽", 근거 없으면 "측정 전")
+  /// 예상 시간 > "약 3분" (1분 미만은 "1분 이내", 근거 없으면 "측정 전")
   static String formatEstimate(
     AppLocalizations texts,
     AnalysisDurationEstimate? estimate,
