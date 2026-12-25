@@ -87,9 +87,15 @@ class ShotGridTile extends StatelessWidget {
                   thumbnailFilePath: thumbnailFilePath,
                 ),
               ),
-              ShotAnalysisStatusOverlay(shot: shot),
-              if (shot.videoInfo case final ShotVideoInfo videoInfo)
-                _buildDurationLabel(videoInfo),
+              ShotAnalysisStatusOverlay(
+                shot: shot,
+                durationLabel: switch (shot.videoInfo) {
+                  final ShotVideoInfo videoInfo => _buildDurationLabel(
+                    videoInfo,
+                  ),
+                  null => null,
+                },
+              ),
               if (shot.isFavorite) _buildFavoriteStar(),
               _buildSelectionMark(context),
               _ShotHighlightRing(shotId: shot.id),
@@ -116,20 +122,16 @@ class ShotGridTile extends StatelessWidget {
     );
   }
 
-  /// 영상 길이: 오른쪽 아래, 분석 막대 위 (왼쪽 아래는 분석 표시 자리)
+  /// 영상 길이 글자 (자리는 분석 표시 줄이 정함)
   Widget _buildDurationLabel(ShotVideoInfo videoInfo) {
-    return Positioned(
-      right: BsSpacing.xs,
-      bottom: BsSpacing.xs + BsSizes.progressBarThickness,
-      child: IgnorePointer(
-        child: Text(
-          ShotVideoInfoTexts.formatTileDuration(videoInfo),
-          style: BsTypography.caption.copyWith(
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            shadows: const <Shadow>[
-              Shadow(color: BsColors.handleOutline, blurRadius: BsSpacing.xs),
-            ],
-          ),
+    return IgnorePointer(
+      child: Text(
+        ShotVideoInfoTexts.formatTileDuration(videoInfo),
+        style: BsTypography.caption.copyWith(
+          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          shadows: const <Shadow>[
+            Shadow(color: BsColors.handleOutline, blurRadius: BsSpacing.xs),
+          ],
         ),
       ),
     );

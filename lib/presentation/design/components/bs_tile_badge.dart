@@ -5,7 +5,7 @@ import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 
-/// 칸 딱지: 그림 위에 얹는 작은 어두운 알약. 아이콘 > 짧은 라벨
+/// 칸 딱지: 그림 위에 얹는 작은 어두운 알약. 아이콘 > 짧은 라벨 (칸보다 넓으면 통째로 축소)
 class BsTileBadge extends StatelessWidget {
   const BsTileBadge({
     super.key,
@@ -24,7 +24,7 @@ class BsTileBadge extends StatelessWidget {
     final Color contentColor = isDanger
         ? BsColors.danger
         : BsColors.textPrimary;
-    return DecoratedBox(
+    final Widget badge = DecoratedBox(
       decoration: BoxDecoration(
         color: BsColors.scrim,
         borderRadius: BorderRadius.circular(BsRadius.pill),
@@ -41,22 +41,19 @@ class BsTileBadge extends StatelessWidget {
               Icon(icon, size: BsSizes.tileBadgeIcon, color: contentColor),
               const SizedBox(width: BsSpacing.xs),
             ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: BsTypography.caption.copyWith(
-                  color: contentColor,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
+            Text(
+              label,
+              maxLines: 1,
+              style: BsTypography.caption.copyWith(
+                color: contentColor,
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
       ),
     );
+    // 칸보다 넓으면 말줄임 대신 딱지째 줄여 글자를 모두 보임
+    return FittedBox(fit: BoxFit.scaleDown, child: badge);
   }
 }
