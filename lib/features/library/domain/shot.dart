@@ -109,11 +109,13 @@ class Shot {
     updatedAt: now,
   );
 
-  /// 분석 취소: 기록은 지우고 고른 구간만 남김
-  Shot withAnalysisCleared() => copyWith(
-    analysis: () => null,
-    clearedAnalysisRange: analysis?.analysisRange,
-  );
+  /// 분석 취소: 기록은 지우고 그 분석의 구간만 남김 (전체였으면 남기지 않음, 기록이 없으면 그대로)
+  Shot withAnalysisCleared() => analysis == null
+      ? this
+      : copyWith(
+          analysis: () => null,
+          clearedAnalysisRange: () => analysis!.analysisRange,
+        );
 
   /// 다시 분석 요청: pending, 시도 0회 (구간과 적용 대기 타구는 유지), shouldReplaceFlights면 끝날 때 궤적 교체
   Shot withAnalysisRequested({bool shouldReplaceFlights = false}) => copyWith(
@@ -125,6 +127,8 @@ class Shot {
       pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],
       shouldReplaceFlights: shouldReplaceFlights,
     ),
+    // 구간은 새 분석 기록이 가짐
+    clearedAnalysisRange: () => null,
   );
 
   /// 분석 시작: 시도 횟수 +1
@@ -226,7 +230,7 @@ class Shot {
     ShotContent? content,
     bool? isFavorite,
     ShotAnalysis? Function()? analysis,
-    AnalysisRange? clearedAnalysisRange,
+    AnalysisRange? Function()? clearedAnalysisRange,
     bool? hasUserEditedFlights,
     bool? isDailyAnalysisUncounted,
     DateTime? Function()? dailyCountedDay,
@@ -245,7 +249,9 @@ class Shot {
       content: content ?? this.content,
       isFavorite: isFavorite ?? this.isFavorite,
       analysis: analysis != null ? analysis() : this.analysis,
-      clearedAnalysisRange: clearedAnalysisRange ?? this.clearedAnalysisRange,
+      clearedAnalysisRange: clearedAnalysisRange != null
+          ? clearedAnalysisRange()
+          : this.clearedAnalysisRange,
       hasUserEditedFlights: hasUserEditedFlights ?? this.hasUserEditedFlights,
       isDailyAnalysisUncounted:
           isDailyAnalysisUncounted ?? this.isDailyAnalysisUncounted,

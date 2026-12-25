@@ -37,6 +37,18 @@ void main() {
     final Shot cancelled = reload(shot.withAnalysisCleared());
     expect(cancelled.analysis, isNull);
     expect(cancelled.withAnalysisRequested().analysis!.analysisRange, range);
+    // 구간 A 취소 > 앱 재시작 > 다시 분석: 이어받은 뒤에는 따로 남기지 않음
+    final Shot requestedAgain = reload(cancelled.withAnalysisRequested());
+    expect(requestedAgain.analysis!.analysisRange, range);
+    expect(requestedAgain.clearedAnalysisRange, isNull);
+    // 구간 A 취소 > 전체 분석 > 취소 > 다시 분석: 옛 구간이 살아나지 않음
+    final Shot wholeCancelled = cancelled
+        .copyWith(analysis: () => ShotAnalysis.requested)
+        .withAnalysisCleared();
+    expect(
+      reload(wholeCancelled).withAnalysisRequested().analysis!.analysisRange,
+      isNull,
+    );
     expect(
       reload(
         createTestShot(id: 'whole', createdAt: DateTime(2026, 12, 25)),
