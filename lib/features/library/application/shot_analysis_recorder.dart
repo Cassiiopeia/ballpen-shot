@@ -114,11 +114,11 @@ class ShotAnalysisRecorder {
         latestShot.copyWith(refindCount: latestShot.refindCount + 1),
   );
 
-  /// 분석 취소: 기록을 지워 다시 예약되지 않게 함
+  /// 분석 취소: 기록을 지워 다시 예약되지 않게 함 (고른 구간은 남김)
   Future<void> clearAnalysis(String shotId) => _changeShot(
     'analysis cleared',
     shotId,
-    (Shot latestShot, _) => latestShot.copyWith(analysis: () => null),
+    (Shot latestShot, _) => latestShot.withAnalysisCleared(),
   );
 
   /// 적용 대기 타구를 쓰지 않기로 함 (없으면 기록하지 않음)
