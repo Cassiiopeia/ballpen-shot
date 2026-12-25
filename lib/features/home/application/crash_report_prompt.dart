@@ -84,7 +84,7 @@ class CrashReportPromptNotifier extends Notifier<CrashReportPromptState> {
       .read(appPreferenceStoreProvider)
       .writeString(answeredFingerprintPreferenceKey, crash.fingerprint);
 
-  /// 끊긴 분석 기록에 넣을 영상 사양 (파일 이름·경로·촬영 시각은 담지 않음, #526)
+  /// 끊긴 분석 기록에 넣을 영상 길이·프레임 수 (방침에 적힌 항목만, #526)
   String? _describeVideo(String shotId) {
     final ShotVideoInfo? videoInfo = ref
         .read(shotLibraryProvider)
@@ -94,9 +94,9 @@ class CrashReportPromptNotifier extends Notifier<CrashReportPromptState> {
     if (videoInfo == null) return null;
     final double lengthSeconds =
         videoInfo.duration.inMilliseconds / Duration.millisecondsPerSecond;
-    return 'video=${videoInfo.widthPixels}x${videoInfo.heightPixels}'
-        ' fps=${videoInfo.framesPerSecond.round()}'
-        ' lengthSeconds=${lengthSeconds.toStringAsFixed(1)}';
+    final int frameCount = (lengthSeconds * videoInfo.framesPerSecond).round();
+    return 'lengthSeconds=${lengthSeconds.toStringAsFixed(1)}'
+        ' frames=$frameCount';
   }
 
   /// 직전 실행 크래시 확인 > 물을 조건이면 시트 요청

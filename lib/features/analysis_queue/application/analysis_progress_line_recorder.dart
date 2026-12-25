@@ -74,7 +74,7 @@ class AnalysisProgressLineRecorder with WidgetsBindingObserver {
   final bool Function() _isImportingVideos;
   final Future<DeviceMemoryBudget?> Function() _readMemory;
   late final AppLifecycleListener _lifecycleListener;
-  // 샷 > 영상 사양 글 (보관함을 아는 home 이 넣음, 파일 이름·경로 없이)
+  // 샷 > 영상 길이·프레임 수 글 (보관함을 아는 home 이 넣음, 파일 이름·경로 없이)
   String? Function(String shotId)? describeVideo;
   Timer? _timer;
   // 지금 영상: 작업 번호, 분석 시작 시각, 그 뒤 메모리 경고 횟수
@@ -138,7 +138,7 @@ class AnalysisProgressLineRecorder with WidgetsBindingObserver {
   }
 
   /// 예: at=... stage=findingBall clip=3/14 app=resumed importing=false appMemoryMb=812 availableMb=1430 thermal=1
-  /// elapsedSeconds=42 video=3840x2160 fps=60 lengthSeconds=7.1 memoryWarnings=1
+  /// elapsedSeconds=42 lengthSeconds=7.1 frames=426 memoryWarnings=1
   static String formatLine({
     required List<AnalysisJob> jobs,
     required AnalysisJob job,
@@ -164,7 +164,7 @@ class AnalysisProgressLineRecorder with WidgetsBindingObserver {
         ' availableMb=${memory?.availableMegabytes ?? 'unknown'}'
         ' thermal=${memory?.thermalState ?? 'unknown'}'
         ' elapsedSeconds=${elapsed.inSeconds}'
-        ' ${videoDescription ?? 'video=unknown'}'
+        ' ${videoDescription ?? 'lengthSeconds=unknown frames=unknown'}'
         ' memoryWarnings=$memoryWarningCount';
   }
 
