@@ -45,7 +45,7 @@ class DeviceMemoryBudget {
   // Android Java 힙 한도 (기록용: 분석 메모리는 대부분 네이티브라 예산 계산에는 안 씀)
   final int? memoryClassMegabytes;
   final int? largeMemoryClassMegabytes;
-  // iOS 만: 앱이 지금 쓰는 메모리 (phys_footprint)
+  // 앱이 지금 쓰는 메모리: iOS phys_footprint, Android 상주 크기(RSS). 기록용, 예산 계산에는 안 씀
   final int? footprintMegabytes;
   // 발열 단계 (iOS 0..3, Android 0..6, 클수록 뜨거움)
   final int? thermalState;
