@@ -248,7 +248,9 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
             (AnalysisJob current) => current.copyWith(
               draftShots: <AutoTrackCandidate>[
                 ...current.draftShots,
-                shiftAutoTrackCandidate(draftShot, readStartOffset()),
+                readStartOffset() == Duration.zero
+                    ? draftShot
+                    : shiftAutoTrackCandidate(draftShot, readStartOffset()),
               ],
             ),
           );
@@ -430,7 +432,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       if (!run.isCancelled) {
         _markJobFinished(
           job,
-          shiftAutoTrackResult(autoTrackResult, readStartOffset()),
+          // 전체 분석은 결과를 그대로 (구간 분석만 시각 되돌림)
+          rangedSource == null
+              ? autoTrackResult
+              : shiftAutoTrackResult(autoTrackResult, readStartOffset()),
           service.effectiveMethodSettings,
         );
         unawaited(

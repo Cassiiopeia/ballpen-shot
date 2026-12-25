@@ -39,6 +39,7 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
   // 원본 영상 정보와 구간 첫 프레임 번호 (readVideoInfo 에서 정함)
   SwingVideoInfo? _originalInfo;
   int _firstFrame = 0;
+  bool _isToVideoEnd = false;
 
   /// 구간 첫 프레임의 원본 영상 시각 (프레임 경계에 맞춤)
   Duration get startOffset => Duration(
@@ -68,13 +69,29 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
       _firstFrame,
       totalFrameCount,
     );
+    // 끝까지면 원본 길이에서 그대로 빼고(전체 구간은 원본과 같은 값), 중간 끝은 반 프레임 여유로 마지막 프레임 유지
+    _isToVideoEnd = endFrame >= totalFrameCount;
     return SwingVideoInfo(
       framesPerSecond: framesPerSecond,
-      // 반 프레임 여유: 나눗셈 오차로 마지막 프레임이 빠지지 않게
-      durationSeconds: (endFrame - _firstFrame + 0.5) / framesPerSecond,
-      // videoStartSeconds 0: 잘라 낸 소리의 0초가 구간 첫 프레임
+      durationSeconds: _isToVideoEnd
+          ? originalInfo.durationSeconds - _offsetSeconds
+          : (endFrame - _firstFrame + 0.5) / framesPerSecond,
+      // 소리도 같은 만큼 잘라 소리·영상 어긋남은 그대로
+      videoStartSeconds: originalInfo.videoStartSeconds,
       analysisWidth: originalInfo.analysisWidth,
       analysisHeight: originalInfo.analysisHeight,
+    );
+  }
+
+  /// 원본 영상 정보에 요청한 분석 크기 (카메라 움직임처럼 단계마다 다른 크기로 읽음)
+  SwingVideoInfo _toOriginalInfo(SwingVideoInfo requested) {
+    final SwingVideoInfo originalInfo = _originalInfo!;
+    return SwingVideoInfo(
+      framesPerSecond: originalInfo.framesPerSecond,
+      durationSeconds: originalInfo.durationSeconds,
+      videoStartSeconds: originalInfo.videoStartSeconds,
+      analysisWidth: requested.analysisWidth,
+      analysisHeight: requested.analysisHeight,
     );
   }
 
@@ -95,7 +112,7 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
     SwingVideoInfo videoInfo,
   ) async => (await inner.readGrayFrames(
     _toOriginalFrames(frameIndices),
-    _originalInfo!,
+    _toOriginalInfo(videoInfo),
   )).map(_toRangeFrame).toList();
 
   @override
@@ -104,7 +121,7 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
     SwingVideoInfo videoInfo,
   ) async => (await inner.readSceneFrames(
     _toOriginalFrames(frameIndices),
-    _originalInfo!,
+    _toOriginalInfo(videoInfo),
   )).map(_toRangeFrame).toList();
 
   @override
@@ -118,7 +135,7 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
   ) async => <RegionFrame>[
     for (final RegionFrame frame in await inner.readRegionFrames(
       _toOriginalFrames(frameIndices),
-      _originalInfo!,
+      _toOriginalInfo(videoInfo),
       region,
     ))
       RegionFrame(
@@ -134,11 +151,11 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
     PixelRegion region,
   ) => inner.readColorRegionFrames(
     _toOriginalFrames(frameIndices),
-    _originalInfo!,
+    _toOriginalInfo(videoInfo),
     region,
   );
 
-  /// 구간의 소리만 (원본 소리 시간축의 어긋남 videoStartSeconds 반영)
+  /// 구간의 소리만: 0초가 구간 시작이 되게 앞을 자름 (영상 끝까지면 뒤는 그대로)
   @override
   Future<AudioSamples?> readAudioSamples() async {
     final AudioSamples? audio = await inner.readAudioSamples();
@@ -148,23 +165,25 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
     int toSample(double soundSeconds) => (soundSeconds * audio.sampleRate)
         .round()
         .clamp(0, audio.samples.length);
-    final double firstSoundSeconds =
-        originalInfo.videoStartSeconds + _offsetSeconds;
-    final double lastSoundSeconds =
-        originalInfo.videoStartSeconds +
-        end.inMicroseconds / Duration.microsecondsPerSecond;
+    final int firstSample = toSample(_offsetSeconds);
+    final int lastSample = _isToVideoEnd
+        ? audio.samples.length
+        : toSample(
+            originalInfo.videoStartSeconds +
+                end.inMicroseconds / Duration.microsecondsPerSecond,
+          );
     return AudioSamples(
-      samples: audio.samples.sublist(
-        toSample(firstSoundSeconds),
-        toSample(lastSoundSeconds),
-      ),
+      samples: audio.samples.sublist(firstSample, lastSample),
       sampleRate: audio.sampleRate,
     );
   }
 
   @override
   void planGrayFrames(List<int> frameIndices, SwingVideoInfo videoInfo) =>
-      inner.planGrayFrames(_toOriginalFrames(frameIndices), _originalInfo!);
+      inner.planGrayFrames(
+        _toOriginalFrames(frameIndices),
+        _toOriginalInfo(videoInfo),
+      );
 
   @override
   void planSourceFrames(List<int> frameIndices) =>
