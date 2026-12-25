@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -25,6 +26,13 @@ class AnalysisJobRow extends StatelessWidget {
     required this.onCancelPressed,
     this.isPaused = false,
   });
+
+  // 이 글자 배율부터 글 버튼을 아래 줄로 (옆에 두면 이름·사유가 잘림)
+  static const double _stackedTextScale = 1.3;
+
+  /// 분석 카드·목록 줄의 글 버튼을 글 아래 줄에 둘지
+  static bool isActionBelow(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
 
   final AnalysisJob job;
   final String title;
@@ -68,23 +76,35 @@ class AnalysisJobRow extends StatelessWidget {
         ],
       ),
     );
+    final Widget openArea = canOpen
+        ? BsPressable(
+            semanticLabel: texts.queueEditSemantic(title),
+            onPressed: onOpenPressed,
+            child: content,
+          )
+        : content;
+    // 글 버튼([다시 분석])만 아래 줄로, 아이콘 버튼은 그대로 옆
+    if (job.status == AnalysisJobStatus.failed && isActionBelow(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[openArea, _buildAction(texts)],
+      );
+    }
     return Row(
       children: <Widget>[
-        Expanded(
-          child: canOpen
-              ? BsPressable(
-                  semanticLabel: texts.queueEditSemantic(title),
-                  onPressed: onOpenPressed,
-                  child: content,
-                )
-              : content,
-        ),
+        Expanded(child: openArea),
         _buildAction(texts),
       ],
     );
   }
 
   Widget _buildTexts(AppLocalizations texts) {
+    final String statusLine = AnalysisStatusLabels.formatJobStatus(
+      texts,
+      job,
+      waitingPosition,
+      isPaused: isPaused,
+    );
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,14 +117,11 @@ class AnalysisJobRow extends StatelessWidget {
         ),
         const SizedBox(height: BsSpacing.xxs),
         Text(
-          AnalysisStatusLabels.formatJobStatus(
-            texts,
-            job,
-            waitingPosition,
-            isPaused: isPaused,
-          ),
-          // 실패 이유는 큰 글자에서도 잘리지 않게 줄바꿈
-          maxLines: job.status == AnalysisJobStatus.failed ? 3 : 1,
+          // 큰 글자에서 낱말 중간에 끊지 않음
+          KoreanLineBreak.keepWordsWhole(statusLine),
+          semanticsLabel: statusLine,
+          // 실패 이유·진행률은 큰 글자에서도 잘리지 않게 줄바꿈
+          maxLines: job.status == AnalysisJobStatus.failed ? 3 : 2,
           overflow: TextOverflow.ellipsis,
           style: BsTypography.caption.copyWith(
             color: job.status == AnalysisJobStatus.failed
