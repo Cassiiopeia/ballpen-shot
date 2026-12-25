@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -26,6 +27,8 @@ class ShotDateGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations texts = AppLocalizations.of(context);
+    final VoidCallback? onToggleSelectionPressed =
+        this.onToggleSelectionPressed;
     return Semantics(
       header: true,
       child: Padding(
@@ -35,54 +38,64 @@ class ShotDateGroupHeader extends StatelessWidget {
           // 오른쪽 버튼 자리(touchTarget)가 위아래 여백을 겸함
           top: BsSpacing.xs,
         ),
-        child: Row(
-          children: <Widget>[
-            // 날짜·개수는 남는 폭 전부, 버튼은 오른쪽 끝 (큰 글자에서 모자라면 날짜를 줄임표로)
-            Expanded(
-              child: Row(
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      dateLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BsTypography.sectionTitle,
-                    ),
-                  ),
-                  const SizedBox(width: BsSpacing.sm),
-                  Text(
-                    texts.libraryShotCount(shotCount),
-                    style: BsTypography.caption.copyWith(
-                      color: BsColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _buildSelectionToggle(texts),
-          ],
+        // 날짜·개수는 왼쪽, 버튼은 오른쪽 끝 (큰 글자에서 모자라면 버튼이 아래 줄로)
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: BsSpacing.sm,
+            children: <Widget>[
+              _buildDateLine(texts),
+              if (onToggleSelectionPressed != null)
+                _buildSelectionToggle(texts, onToggleSelectionPressed),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// 선택 모드에서만: 글자 버튼 (머리글 높이를 바꾸지 않게 선택 모드 밖에서도 같은 높이 유지)
-  Widget _buildSelectionToggle(AppLocalizations texts) {
-    final VoidCallback? onToggleSelectionPressed =
-        this.onToggleSelectionPressed;
+  /// 날짜 + 개수 (버튼이 없어도 선택 모드와 같은 높이 유지)
+  Widget _buildDateLine(AppLocalizations texts) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: BsSizes.touchTarget),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              KoreanLineBreak.keepWordsWhole(dateLabel),
+              semanticsLabel: dateLabel,
+              style: BsTypography.sectionTitle,
+            ),
+          ),
+          const SizedBox(width: BsSpacing.sm),
+          Text(
+            texts.libraryShotCount(shotCount),
+            style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 선택 모드 글자 버튼
+  Widget _buildSelectionToggle(
+    AppLocalizations texts,
+    VoidCallback onToggleSelectionPressed,
+  ) {
     return SizedBox(
       height: BsSizes.touchTarget,
-      child: onToggleSelectionPressed == null
-          ? null
-          : BsPillButton(
-              label: isWholeGroupSelected
-                  ? texts.libraryGroupDeselect
-                  : texts.libraryGroupSelectAll,
-              isCompact: true,
-              isDense: true,
-              isTextOnly: true,
-              onPressed: onToggleSelectionPressed,
-            ),
+      child: BsPillButton(
+        label: isWholeGroupSelected
+            ? texts.libraryGroupDeselect
+            : texts.libraryGroupSelectAll,
+        isCompact: true,
+        isDense: true,
+        isTextOnly: true,
+        onPressed: onToggleSelectionPressed,
+      ),
     );
   }
 }
