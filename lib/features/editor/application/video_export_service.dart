@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/editor/application/export_file_namer.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
@@ -28,7 +29,8 @@ class VideoExportService {
   static const int overlayLongSidePixels = 1280;
   // 진행률 중 겹침 그림 만들기가 차지하는 비율
   static const double rasterizeProgressShare = 0.2;
-  static const String outputFileName = 'ballpen_shot_trajectory.mp4';
+  // 이어 붙이기 전 타구별 중간 영상 (밖으로 나가지 않아 이름을 쓰지 않음)
+  static const String _joinPartFileName = 'join_part.mp4';
   // 카드 장면: 착지 뒤 (지우기 전 유지 시간 안), 영상 끝에서 띄움, 선 없을 때의 위치
   static const Duration _cardFrameDelayAfterLanding = Duration(
     milliseconds: 300,
@@ -36,6 +38,8 @@ class VideoExportService {
   static const Duration _cardFrameEndMargin = Duration(milliseconds: 100);
   static const double _cardFrameRatioWithoutLine = 0.75;
 
+  // 저장·공유 파일 이름을 만드는 한 곳
+  final ExportFileNamer _fileNamer = ExportFileNamer();
   final VideoExportEngine _engine;
   final Future<Directory> Function() _resolveWorkDirectory;
   final Duration _fadeOutDuration;
@@ -130,6 +134,7 @@ class VideoExportService {
     required ValueChanged<double> onProgress,
     required ValueChanged<VideoExportStage> onStageChanged,
     required bool Function() isCancelRequested,
+    bool isJoinPart = false,
   }) async {
     // 궤적 없는 원본 저장은 그림 없이 합성만
     final bool isTrajectoryIncluded = request.options.isTrajectoryIncluded;
@@ -146,7 +151,8 @@ class VideoExportService {
     final Directory exportDirectory = await _createExportDirectory();
     final Directory frameDirectory = Directory('${exportDirectory.path}/frames')
       ..createSync();
-    final String outputVideoPath = '${exportDirectory.path}/$outputFileName';
+    final String outputVideoPath =
+        '${exportDirectory.path}/${isJoinPart ? _joinPartFileName : _fileNamer.next()}';
     try {
       AppLogger.info(
         'video export start',
@@ -209,6 +215,7 @@ class VideoExportService {
                 onProgress((index + progress) / stepCount),
             onStageChanged: (_) {},
             isCancelRequested: isCancelRequested,
+            isJoinPart: true,
           ),
         );
       }
@@ -228,7 +235,8 @@ class VideoExportService {
     int stepCount,
   ) async {
     final Directory exportDirectory = await _createExportDirectory();
-    final String outputVideoPath = '${exportDirectory.path}/$outputFileName';
+    final String outputVideoPath =
+        '${exportDirectory.path}/${_fileNamer.next()}';
     try {
       await _engine.join(
         videoPaths: clipPaths,
