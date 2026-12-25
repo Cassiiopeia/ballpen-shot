@@ -341,6 +341,14 @@
   "libraryInfoElapsed": "Time taken",
   "libraryInfoUnknown": "Unknown",
   "longVideoTitle": "This video is long",
+  "longVideosTitle": "{count} videos, long in total",
+  "@longVideosTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoUnmeasured": "Analysis may take a long time",
   "longVideoMinutes": "Takes about {minutes} min on this phone",
   "longVideoHours": "Takes about {hours} hr {minutes} min on this phone",
