@@ -36,6 +36,7 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     required this.bottomAction,
     this.onExportShotPressed,
     this.onJoinShotsPressed,
+    this.onResaveShotsPressed,
     this.onReanalyzeShotsPressed,
     this.analysisCard = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
@@ -47,6 +48,8 @@ class ShotLibraryView extends ConsumerStatefulWidget {
   final ValueChanged<Shot>? onExportShotPressed;
   // 촬영 순서(오래된 것부터)로 넘김
   final ValueChanged<List<Shot>>? onJoinShotsPressed;
+  // 고른 여러 샷을 하나씩 다시 저장 (촬영 순서)
+  final ValueChanged<List<Shot>>? onResaveShotsPressed;
 
   // 선택 모드에서 고른 샷 다시 분석 (격자 순서, null이면 비활성)
   final ValueChanged<List<String>>? onReanalyzeShotsPressed;
@@ -215,22 +218,30 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     onReanalyzeShotsPressed(<String>[for (final Shot shot in shots) shot.id]);
   }
 
-  /// 영상 저장: 고른 샷 한 개 > 선택 모드 종료 > 받은 동작 실행 (편집 화면과 같은 저장 시트)
+  /// 영상 저장: 선택 모드 종료 > 한 개면 저장 시트, 여러 개면 하나씩 저장
   void _onExportPressed() {
     final ValueChanged<Shot>? onExportShotPressed = widget.onExportShotPressed;
     final List<Shot> selectedShots = _selectedShots;
     if (selectedShots.length > 1) {
       _setSelecting(false);
-      widget.onJoinShotsPressed?.call(
-        <Shot>[...selectedShots]
-          ..sort((Shot a, Shot b) => a.createdAt.compareTo(b.createdAt)),
-      );
+      widget.onResaveShotsPressed?.call(_sortByCreated(selectedShots));
       return;
     }
     if (onExportShotPressed == null || selectedShots.isEmpty) return;
     _setSelecting(false);
     onExportShotPressed(selectedShots.single);
   }
+
+  /// 이어 저장: 고른 샷을 촬영 순서로 한 영상에
+  void _onJoinPressed() {
+    final List<Shot> selectedShots = _selectedShots;
+    _setSelecting(false);
+    widget.onJoinShotsPressed?.call(_sortByCreated(selectedShots));
+  }
+
+  static List<Shot> _sortByCreated(List<Shot> shots) =>
+      <Shot>[...shots]
+        ..sort((Shot a, Shot b) => a.createdAt.compareTo(b.createdAt));
 
   /// 삭제: 확인 없이 칸이 줄어들며 사라짐 > 지연 삭제 예약(되돌리기 알림) > 선택 모드 종료
   Future<void> _onDeletePressed() async {
@@ -377,6 +388,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
           ? null
           : _onExportPressed,
       onDeletePressed: _onDeletePressed,
+      onJoinPressed: _onJoinPressed,
       isJoinOffered:
           widget.onJoinShotsPressed != null && ref.watch(isProOfferedProvider),
     );

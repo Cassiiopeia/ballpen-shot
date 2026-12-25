@@ -62,6 +62,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   bool _isCancelRequested = false;
   // 만든 뒤 담기의 결과 (시트를 먼저 닫아도 알릴 수 있게, 담는 중이 아니면 null)
   Completer<VideoExportDeliveryNotice>? _autoSaveResult;
+  // 지금 만든 영상을 갤러리에 담았을 때 할 일 (저장 이력 기록)
+  void Function()? _onSavedToGallery;
   // 진행 중인 전달: "{동작}:{영상 경로}" > 끝남 (자동 저장 중 저장 버튼을 눌러도 두 번 담지 않음)
   final Map<String, Completer<void>> _runningDeliveries =
       <String, Completer<void>>{};
@@ -75,13 +77,16 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
 
   /// 내보내기 시작: 만드는 중 > 완료 / 실패 / 취소됨 (이미 진행 중이면 무시)
   /// deliveryGate: 저장·공유를 이 일이 끝난 뒤에 실행 (저장 중 광고 위로 권한·공유 창이 뜨지 않게)
+  /// onSavedToGallery: 갤러리에 담는 데 성공했을 때 (저장 이력 기록)
   Future<void> start(
     VideoExportRequest request,
     OverlayFrameRasterizer rasterizer, {
     Future<void>? deliveryGate,
+    void Function()? onSavedToGallery,
   }) => _run(
     afterAction: request.options.afterAction,
     deliveryGate: deliveryGate,
+    onSavedToGallery: onSavedToGallery,
     produce: (VideoExportService service) => service.export(
       request: request,
       rasterizer: rasterizer,
@@ -109,10 +114,16 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     required Future<String> Function(VideoExportService service) produce,
     VideoExportStage stage = VideoExportStage.preparingOverlay,
     Future<void>? deliveryGate,
+    void Function()? onSavedToGallery,
   }) async {
     if (state.isRunning) return;
-    _lastRun = () =>
-        _run(afterAction: afterAction, produce: produce, stage: stage);
+    _onSavedToGallery = onSavedToGallery;
+    _lastRun = () => _run(
+      afterAction: afterAction,
+      produce: produce,
+      stage: stage,
+      onSavedToGallery: onSavedToGallery,
+    );
     _isCancelRequested = false;
     state = VideoExportState(status: VideoExportStatus.running, stage: stage);
     final VideoExportService service = ref.read(videoExportServiceProvider);
@@ -134,7 +145,11 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       // 옵션의 저장 후 동작을 이어서 실행 (실패해도 완료 화면에서 다시 고를 수 있음)
       switch (afterAction) {
         case ExportAfterAction.saveToGallery:
-          await _saveAfterExport(outputVideoPath, deliveryGate);
+          await _saveAfterExport(
+            outputVideoPath,
+            deliveryGate,
+            onSavedToGallery,
+          );
         case ExportAfterAction.share:
           await _waitForGate(deliveryGate);
           await share();
@@ -157,6 +172,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   Future<void> _saveAfterExport(
     String outputVideoPath,
     Future<void>? deliveryGate,
+    void Function()? onSavedToGallery,
   ) async {
     final String pendingKey = 'auto save:$outputVideoPath';
     final Completer<void> finished = Completer<void>();
@@ -172,7 +188,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     VideoExportDeliveryNotice notice = VideoExportDeliveryNotice.galleryFailed;
     try {
       await _waitForGate(deliveryGate);
-      notice = await _deliverToGallery(outputVideoPath);
+      notice = await _deliverToGallery(outputVideoPath, onSavedToGallery);
     } finally {
       slowTimer.cancel();
       _runningDeliveries.remove(pendingKey);
@@ -213,17 +229,28 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   /// 거절·제한이면 galleryAccessDenied 알림 (영상 저장 시트가 권한 시트를 띄움)
   Future<void> saveToGallery() async {
     final String? outputVideoPath = state.outputVideoPath;
-    if (outputVideoPath != null) await _deliverToGallery(outputVideoPath);
+    if (outputVideoPath != null) {
+      await _deliverToGallery(outputVideoPath, _onSavedToGallery);
+    }
   }
 
-  Future<VideoExportDeliveryNotice> _deliverToGallery(String videoPath) =>
-      _deliver(
-        videoPath: videoPath,
-        deliver: _saveToGalleryWithAccess,
-        successNotice: VideoExportDeliveryNotice.savedToGallery,
-        failureNotice: VideoExportDeliveryNotice.galleryFailed,
-        actionName: 'gallery save',
-      );
+  /// 갤러리에 담기 > 성공이면 저장 이력 기록 (화면을 먼저 닫아도 기록)
+  Future<VideoExportDeliveryNotice> _deliverToGallery(
+    String videoPath,
+    void Function()? onSavedToGallery,
+  ) async {
+    final VideoExportDeliveryNotice notice = await _deliver(
+      videoPath: videoPath,
+      deliver: _saveToGalleryWithAccess,
+      successNotice: VideoExportDeliveryNotice.savedToGallery,
+      failureNotice: VideoExportDeliveryNotice.galleryFailed,
+      actionName: 'gallery save',
+    );
+    if (notice == VideoExportDeliveryNotice.savedToGallery) {
+      onSavedToGallery?.call();
+    }
+    return notice;
+  }
 
   /// 완료한 영상을 공유 시트로 보냄
   Future<void> share() async {

@@ -4,12 +4,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_batch_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_collapsed_options.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_parts.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
@@ -35,14 +37,19 @@ Future<void> showEditorExportSheet(
   required int sourceVideoBytes,
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
-  required Duration Function() readSavedDuration,
+  required Duration Function()? readSavedDuration,
   required Duration Function() readCardFrameTime,
   required Color lineColor,
   ValueNotifier<bool>? mirrorChoice,
   String? title,
   bool isProRequired = false,
+  bool isBatch = false,
+  String? headerNote,
 }) async {
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
+  final VideoExportBatchNotifier batchNotifier = ref.read(
+    videoExportBatchProvider.notifier,
+  );
   await showBsBottomSheet<void>(
     context: context,
     // 만드는 중에는 끌어 닫기 잠금
@@ -50,7 +57,7 @@ Future<void> showEditorExportSheet(
       child: frame,
       builder: (BuildContext context, WidgetRef ref, Widget? child) =>
           BsSheetDragLock(
-            isLocked: ref.watch(videoExportProvider).isDismissLocked,
+            isLocked: ref.watch(exportDismissLockProvider),
             child: child!,
           ),
     ),
@@ -64,6 +71,8 @@ Future<void> showEditorExportSheet(
       mirrorChoice: mirrorChoice,
       title: title,
       isProRequired: isProRequired,
+      isBatch: isBatch,
+      headerNote: headerNote,
     ),
   );
   // 담는 중에 닫았으면 결과를 아래 화면에 알림 (화면이 바뀌어도 남는 최상위 겹침)
@@ -72,6 +81,7 @@ Future<void> showEditorExportSheet(
   if (pendingAutoSave != null && context.mounted) {
     unawaited(showDetachedSaveNotice(context, pendingAutoSave));
   }
+  await batchNotifier.clear();
   await notifier.reset();
 }
 
@@ -88,19 +98,25 @@ class EditorExportSheet extends ConsumerWidget {
     this.mirrorChoice,
     this.title,
     this.isProRequired = false,
+    this.isBatch = false,
+    this.headerNote,
   });
 
   // 옵션 화면 제목 (null: 영상 저장)
   final String? title;
   // 타구 이어 저장처럼 PRO 여야 저장하는 경우
   final bool isProRequired;
+  // 여러 샷을 하나씩 저장: 공유 없음, 진행·결과 화면이 묶음 기준 (#799)
+  final bool isBatch;
+  // 여러 개 저장의 머리 오른쪽 한 줄 (null: 없음)
+  final String? headerNote;
 
   // 예상 파일 크기 계산용 원본 영상 크기와 짧은 변
   final int sourceVideoBytes;
   final int sourceShortSidePixels;
   final VoidCallback onSavePressed;
-  // 지금 옵션으로 저장하면 나올 영상 길이
-  final Duration Function() readSavedDuration;
+  // 지금 옵션으로 저장하면 나올 영상 길이 (null: 여러 개 저장)
+  final Duration Function()? readSavedDuration;
   // 완료 카드에 보일 저장 영상의 시각
   final Duration Function() readCardFrameTime;
   // 저장 장면의 선 색 (사용자가 고른 선)
@@ -122,13 +138,23 @@ class EditorExportSheet extends ConsumerWidget {
         }
       },
     );
+    final bool isLocked = ref.watch(exportDismissLockProvider);
+    if (ref.watch(videoExportBatchProvider).isActive) {
+      return PopScope(
+        canPop: !isLocked,
+        child: EditorExportBatchPanel(
+          lineColor: lineColor,
+          readCardFrameTime: readCardFrameTime,
+        ),
+      );
+    }
     // 옵션 상태는 다른 시트와 같은 머리 아래 간격, 장면·큰 말 상태는 넓게
     final double headerBottomGap = state.status == VideoExportStatus.idle
         ? BsSpacing.md
         : BsSpacing.lg;
     return PopScope(
       // 만드는 중에는 뒤로 가기로 닫히지 않음 (취소 버튼으로만 멈춤)
-      canPop: !state.isDismissLocked,
+      canPop: !isLocked,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -155,13 +181,7 @@ class EditorExportSheet extends ConsumerWidget {
       return <Widget>[
         BsSheetTitle(
           title ?? texts.commonSaveVideo,
-          trailing: Text(
-            '${texts.editorSavedLength} '
-            '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
-            '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}',
-            textAlign: TextAlign.end,
-            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
-          ),
+          trailing: _buildHeaderTrailing(texts, ref),
         ),
       ];
     }
@@ -183,6 +203,22 @@ class EditorExportSheet extends ConsumerWidget {
             : _titleOf(texts, status),
       ),
     ];
+  }
+
+  /// 머리 오른쪽: 저장 길이·예상 크기, 여러 개 저장은 안내 한 줄
+  Widget? _buildHeaderTrailing(AppLocalizations texts, WidgetRef ref) {
+    final Duration Function()? readSavedDuration = this.readSavedDuration;
+    final String? text = readSavedDuration == null
+        ? headerNote
+        : '${texts.editorSavedLength} '
+              '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
+              '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
+    if (text == null) return null;
+    return Text(
+      text,
+      textAlign: TextAlign.end,
+      style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+    );
   }
 
   static String _titleOf(AppLocalizations texts, VideoExportStatus status) =>
@@ -211,7 +247,7 @@ class EditorExportSheet extends ConsumerWidget {
       VideoExportStatus.failed => <Widget>[
         if (EditorExportTexts.failureMessageOf(texts, state.failureReason)
             case final String message)
-          _buildMessage(message),
+          ExportMessageText(message),
         const SizedBox(height: BsSpacing.xl),
         ..._buildRetryButtons(context, notifier),
       ],
@@ -219,30 +255,13 @@ class EditorExportSheet extends ConsumerWidget {
     };
   }
 
-  /// 만드는 중 본문 높이를 바닥으로 깔고 지금 본문을 아래에 붙임 (완료로 바뀌어도 장면 자리가 그대로)
   Widget _buildSteadyBody(
     BuildContext context,
     WidgetRef ref,
     VideoExportState state,
-  ) => Stack(
-    alignment: Alignment.bottomCenter,
-    children: <Widget>[
-      Visibility(
-        visible: false,
-        maintainSize: true,
-        maintainAnimation: true,
-        maintainState: true,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: _buildRunningBody(context, ref, const VideoExportState()),
-        ),
-      ),
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: _buildBody(context, ref, state),
-      ),
-    ],
+  ) => ExportSteadyBody(
+    heightReference: _buildRunningBody(context, ref, const VideoExportState()),
+    children: _buildBody(context, ref, state),
   );
 
   /// 진행률 + 단계 + 취소 (담는 중에는 멈출 수 없어 자리만 남기고, 오래 걸리면 닫기)
@@ -254,9 +273,9 @@ class EditorExportSheet extends ConsumerWidget {
     final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
     final AppLocalizations texts = AppLocalizations.of(context);
     return <Widget>[
-      _buildProgress(state.progress),
+      ExportProgressText(state.progress),
       const SizedBox(height: BsSpacing.sm),
-      _buildMessage(_stageLabelOf(texts, state.stage, ref)),
+      ExportMessageText(_stageLabelOf(texts, state.stage, ref)),
       const SizedBox(height: BsSpacing.xl),
       Visibility(
         visible: !state.isSavingAfterExport || state.isSavingSlow,
@@ -288,11 +307,13 @@ class EditorExportSheet extends ConsumerWidget {
         onPressed: () =>
             _startWith(context, ref, ExportAfterAction.saveToGallery),
       ),
-      const SizedBox(height: BsSpacing.sm),
-      _buildButton(
-        label: texts.commonShare,
-        onPressed: () => _startWith(context, ref, ExportAfterAction.share),
-      ),
+      if (!isBatch) ...<Widget>[
+        const SizedBox(height: BsSpacing.sm),
+        _buildButton(
+          label: texts.commonShare,
+          onPressed: () => _startWith(context, ref, ExportAfterAction.share),
+        ),
+      ],
     ];
   }
 
@@ -348,23 +369,6 @@ class EditorExportSheet extends ConsumerWidget {
         onPressed: () => Navigator.of(context).pop(),
       ),
     ];
-  }
-
-  /// 진행률: 장면 아래 큰 숫자
-  Widget _buildProgress(double progress) {
-    return Text(
-      PercentLabelFormatter.formatProgress(progress),
-      textAlign: TextAlign.center,
-      style: BsTypography.display,
-    );
-  }
-
-  Widget _buildMessage(String message) {
-    return Text(
-      message,
-      textAlign: TextAlign.center,
-      style: BsTypography.body.copyWith(color: BsColors.textSecondary),
-    );
   }
 
   Widget _buildButton({

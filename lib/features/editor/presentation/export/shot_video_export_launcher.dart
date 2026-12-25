@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
@@ -20,6 +21,12 @@ import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_not
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
+/// 저장 성공 > 그 샷의 저장 시각 기록 (시트를 먼저 닫아도 남게 보관함 객체를 미리 잡음)
+void Function() toGallerySaveRecorder(WidgetRef ref, String shotId) {
+  final ShotLibraryNotifier library = ref.read(shotLibraryProvider.notifier);
+  return () => unawaited(library.markGallerySaved(shotId));
+}
+
 /// 샷 영상 저장 시트 열기 (편집 화면·보관함 공통): 옵션 시트 > 저장 > 그 시점의 편집 내용·옵션으로 내보내기 시작
 /// readContent는 저장을 누를 때 읽음 (편집 화면은 지금 편집 중인 내용, 보관함은 저장된 내용)
 /// canChooseMirror: 편집 화면에서만 이번 출력의 방향을 선택
@@ -30,6 +37,7 @@ Future<void> showShotVideoExportSheet(
   required double videoAspectRatio,
   required ExportSourceVideoInfo sourceVideo,
   required ShotContent Function() readContent,
+  required void Function() onSavedToGallery,
   bool canChooseMirror = false,
 }) async {
   // 다시 시도할 때도 같은 방향을 쓰고 시트를 닫으면 선택을 버림
@@ -51,7 +59,7 @@ Future<void> showShotVideoExportSheet(
       );
   try {
     // 저장 길이·카드 장면 시각 계산에 쓰는 지금 요청
-    VideoExportRequest readRequest() => _buildClip(
+    VideoExportRequest readRequest() => buildShotExportClip(
       ref,
       sourceVideoPath: sourceVideoPath,
       videoAspectRatio: videoAspectRatio,
@@ -63,7 +71,7 @@ Future<void> showShotVideoExportSheet(
     await showEditorExportSheet(
       context,
       ref,
-      sourceVideoBytes: _toKeptBytes(sourceVideo, initialContent),
+      sourceVideoBytes: toKeptSourceBytes(sourceVideo, initialContent),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
       lineColor: initialContent.style.color,
@@ -81,6 +89,7 @@ Future<void> showShotVideoExportSheet(
         content: readContent(),
         isExportMirrored: mirrorChoice?.value,
         isOverlayMotionEnabled: !BsMotion.isReduced(context),
+        onSavedToGallery: onSavedToGallery,
       ),
     );
   } finally {
@@ -92,7 +101,7 @@ Future<void> showShotVideoExportSheet(
 }
 
 /// 예상 크기의 기준: 자른 구간이 있으면 원본 크기 x 남는 비율
-int _toKeptBytes(ExportSourceVideoInfo sourceVideo, ShotContent content) {
+int toKeptSourceBytes(ExportSourceVideoInfo sourceVideo, ShotContent content) {
   final ShotTrimRange? trim = content
       .withResolvedTrim(sourceVideo.duration)
       .trim;
@@ -112,11 +121,12 @@ void _startExport(
   required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
   required Future<void> deliveryGate,
+  required void Function() onSavedToGallery,
 }) {
   final (
     VideoExportRequest request,
     OverlayFrameRasterizer rasterizer,
-  ) = _buildClip(
+  ) = buildShotExportClip(
     ref,
     sourceVideoPath: sourceVideoPath,
     videoAspectRatio: videoAspectRatio,
@@ -128,12 +138,17 @@ void _startExport(
   unawaited(
     ref
         .read(videoExportProvider.notifier)
-        .start(request, rasterizer, deliveryGate: deliveryGate),
+        .start(
+          request,
+          rasterizer,
+          deliveryGate: deliveryGate,
+          onSavedToGallery: onSavedToGallery,
+        ),
   );
 }
 
 /// 타구 하나의 내보내기 요청과 겹침 그림 (옵션은 저장을 누른 시점 값)
-(VideoExportRequest, OverlayFrameRasterizer) _buildClip(
+(VideoExportRequest, OverlayFrameRasterizer) buildShotExportClip(
   WidgetRef ref, {
   required String sourceVideoPath,
   required double videoAspectRatio,
@@ -173,6 +188,37 @@ void _startExport(
   );
 }
 
+/// 여러 샷의 영상 위치와 영상 정보
+typedef ShotExportSources = ({
+  List<String> videoFilePaths,
+  List<ExportSourceVideoInfo> videos,
+});
+
+/// 샷마다 영상 위치·정보 읽기 (하나라도 못 읽으면 null)
+Future<ShotExportSources?> readShotExportSources(
+  WidgetRef ref, {
+  required List<Shot> shots,
+  required String? Function(Shot shot) resolveVideoFilePath,
+}) async {
+  final List<String> videoFilePaths = <String>[
+    for (final Shot shot in shots) ?resolveVideoFilePath(shot),
+  ];
+  if (videoFilePaths.length != shots.length) return null;
+  final ExportSourceVideoReader reader = ref.read(
+    exportSourceVideoReaderProvider,
+  );
+  final List<ExportSourceVideoInfo> videos = <ExportSourceVideoInfo>[];
+  try {
+    for (final String videoFilePath in videoFilePaths) {
+      videos.add(await reader.read(videoFilePath));
+    }
+  } catch (error) {
+    AppLogger.error('library video sources', 'read failed', error: error);
+    return null;
+  }
+  return (videoFilePaths: videoFilePaths, videos: videos);
+}
+
 /// 여러 타구를 한 영상으로: 영상 정보 읽기 > 저장 시트 > PRO 확인 > 타구별 합성 > 순서대로 이어 붙임
 /// 영상 하나라도 못 읽으면 시트를 열지 않고 false
 Future<bool> showShotJoinExportSheet(
@@ -181,28 +227,23 @@ Future<bool> showShotJoinExportSheet(
   required List<Shot> shots,
   required String? Function(Shot shot) resolveVideoFilePath,
 }) async {
-  final List<String> videoFilePaths = <String>[
-    for (final Shot shot in shots) ?resolveVideoFilePath(shot),
-  ];
-  if (videoFilePaths.length != shots.length) return false;
-  final List<ExportSourceVideoInfo> sources = <ExportSourceVideoInfo>[];
-  try {
-    for (final String videoFilePath in videoFilePaths) {
-      sources.add(
-        await ref.read(exportSourceVideoReaderProvider).read(videoFilePath),
-      );
-    }
-  } catch (error) {
-    AppLogger.error('library video join', 'source read failed', error: error);
-    return false;
-  }
+  final ShotExportSources? read = await readShotExportSources(
+    ref,
+    shots: shots,
+    resolveVideoFilePath: resolveVideoFilePath,
+  );
+  if (read == null) return false;
   if (!context.mounted) return true;
+  final (List<String> videoFilePaths, List<ExportSourceVideoInfo> sources) = (
+    read.videoFilePaths,
+    read.videos,
+  );
   final bool isMotionEnabled = !BsMotion.isReduced(context);
   // 저장 길이 계산과 내보내기가 같은 요청 목록을 씀
   List<(VideoExportRequest, OverlayFrameRasterizer)> buildClips() =>
       <(VideoExportRequest, OverlayFrameRasterizer)>[
         for (final (int index, Shot shot) in shots.indexed)
-          _buildClip(
+          buildShotExportClip(
             ref,
             sourceVideoPath: videoFilePaths[index],
             videoAspectRatio: shot.videoAspectRatio,
@@ -220,7 +261,7 @@ Future<bool> showShotJoinExportSheet(
     lineColor: shots.first.content.style.color,
     sourceVideoBytes: <int>[
       for (final (int index, Shot shot) in shots.indexed)
-        _toKeptBytes(sources[index], shot.content),
+        toKeptSourceBytes(sources[index], shot.content),
     ].fold(0, (int total, int bytes) => total + bytes),
     sourceShortSidePixels: sources.first.shortSidePixels,
     readSavedDuration: () => <Duration>[

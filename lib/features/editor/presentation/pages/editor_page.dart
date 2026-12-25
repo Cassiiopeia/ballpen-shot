@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -55,6 +56,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
     activeEditorPlaybackProvider,
   );
   bool _isSavingShot = false;
+  // 보관함에 저장하기 전에 영상을 갤러리에 담음
+  bool _hasUnrecordedGallerySave = false;
 
   @override
   void initState() {
@@ -142,6 +145,11 @@ class _EditorPageState extends ConsumerState<EditorPage>
     if (!mounted) return;
     setState(() => _isSavingShot = false);
     if (savedShotId != null) {
+      if (_hasUnrecordedGallerySave) {
+        unawaited(
+          ref.read(shotLibraryProvider.notifier).markGallerySaved(savedShotId),
+        );
+      }
       _noticeSavedToLibrary(savedShotId);
       Navigator.of(context).pop();
       return;
@@ -244,8 +252,20 @@ class _EditorPageState extends ConsumerState<EditorPage>
         fileBytes: sourceVideoBytes,
       ),
       readContent: () => ref.read(editorProvider).currentContent,
+      onSavedToGallery: _noteGallerySave,
       canChooseMirror: true,
     );
+  }
+
+  /// 갤러리 저장 기록: 저장된 샷은 바로, 새 영상은 보관함에 저장할 때
+  void _noteGallerySave() {
+    if (!mounted) return;
+    final String? shotId = ref.read(editorSessionProvider).shotId;
+    if (shotId == null) {
+      _hasUnrecordedGallerySave = true;
+      return;
+    }
+    unawaited(ref.read(shotLibraryProvider.notifier).markGallerySaved(shotId));
   }
 
   ShotContent? _readStoredContent() {

@@ -58,6 +58,12 @@ class ShotLineChangeNotifier extends Notifier<ShotLineChangeResult?> {
     return null;
   }
 
+  /// 알림 닫기 (알림에서 다른 동작을 골랐을 때)
+  void dismiss() {
+    _hideTimer?.cancel();
+    state = null;
+  }
+
   /// 고른 샷에 change 적용 (palette: 색을 바꿀 때 그라데이션 끝 색을 고르는 견본)
   Future<void> apply(
     Set<String> shotIds,
