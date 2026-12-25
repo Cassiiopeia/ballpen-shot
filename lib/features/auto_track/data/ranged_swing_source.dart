@@ -1,0 +1,165 @@
+import 'dart:math' as math;
+
+import '../domain/gray_frame.dart';
+import '../domain/impact_sound_finder.dart';
+import '../domain/model_input_builder.dart';
+import '../domain/region_frame.dart';
+import 'swing_frame_source.dart';
+import 'swing_region_source.dart';
+import 'swing_resource_releaser.dart';
+import 'swing_video_file_source.dart';
+
+/// 영상의 한 구간만 있는 것처럼 읽는 소스: 프레임 번호·시각·소리를 구간 시작 기준으로 바꿈 (#738)
+/// 분석 단계는 그대로, 구간 밖 프레임은 읽지 않음 (분석 결과 시각은 startOffset 을 더해 원본 기준으로)
+class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
+  RangedSwingSource({
+    required this.inner,
+    required this.start,
+    required this.end,
+  });
+
+  final SwingVideoFileSource inner;
+  final Duration start;
+  final Duration end;
+
+  // 원본 영상 정보와 구간 첫 프레임 번호 (readVideoInfo 에서 정함)
+  SwingVideoInfo? _originalInfo;
+  int _firstFrame = 0;
+
+  /// 구간 첫 프레임의 원본 영상 시각 (프레임 경계에 맞춤)
+  Duration get startOffset => Duration(
+    microseconds: (_offsetSeconds * Duration.microsecondsPerSecond).round(),
+  );
+
+  double get _offsetSeconds {
+    final SwingVideoInfo? originalInfo = _originalInfo;
+    return originalInfo == null
+        ? 0
+        : _firstFrame / originalInfo.framesPerSecond;
+  }
+
+  @override
+  Future<SwingVideoInfo> readVideoInfo() async {
+    final SwingVideoInfo originalInfo = await inner.readVideoInfo();
+    _originalInfo = originalInfo;
+    final double framesPerSecond = originalInfo.framesPerSecond;
+    final int totalFrameCount = originalInfo.totalFrameCount;
+    double secondsOf(Duration time) =>
+        time.inMicroseconds / Duration.microsecondsPerSecond;
+    _firstFrame = (secondsOf(start) * framesPerSecond).floor().clamp(
+      0,
+      math.max(0, totalFrameCount - 1),
+    );
+    final int endFrame = (secondsOf(end) * framesPerSecond).ceil().clamp(
+      _firstFrame,
+      totalFrameCount,
+    );
+    return SwingVideoInfo(
+      framesPerSecond: framesPerSecond,
+      // 반 프레임 여유: 나눗셈 오차로 마지막 프레임이 빠지지 않게
+      durationSeconds: (endFrame - _firstFrame + 0.5) / framesPerSecond,
+      // videoStartSeconds 0: 잘라 낸 소리의 0초가 구간 첫 프레임
+      analysisWidth: originalInfo.analysisWidth,
+      analysisHeight: originalInfo.analysisHeight,
+    );
+  }
+
+  List<int> _toOriginalFrames(List<int> frameIndices) => <int>[
+    for (final int frameIndex in frameIndices) frameIndex + _firstFrame,
+  ];
+
+  GrayFrame _toRangeFrame(GrayFrame frame) => GrayFrame(
+    width: frame.width,
+    height: frame.height,
+    pixels: frame.pixels,
+    timeSeconds: frame.timeSeconds - _offsetSeconds,
+  );
+
+  @override
+  Future<List<GrayFrame>> readGrayFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+  ) async => (await inner.readGrayFrames(
+    _toOriginalFrames(frameIndices),
+    _originalInfo!,
+  )).map(_toRangeFrame).toList();
+
+  @override
+  Future<List<GrayFrame>> readSceneFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+  ) async => (await inner.readSceneFrames(
+    _toOriginalFrames(frameIndices),
+    _originalInfo!,
+  )).map(_toRangeFrame).toList();
+
+  @override
+  Future<SourceSize> readSourceSize() => inner.readSourceSize();
+
+  @override
+  Future<List<RegionFrame>> readRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) async => <RegionFrame>[
+    for (final RegionFrame frame in await inner.readRegionFrames(
+      _toOriginalFrames(frameIndices),
+      _originalInfo!,
+      region,
+    ))
+      RegionFrame(
+        brightness: _toRangeFrame(frame.brightness),
+        blue: _toRangeFrame(frame.blue),
+      ),
+  ];
+
+  @override
+  Future<List<RgbPlane>> readColorRegionFrames(
+    List<int> frameIndices,
+    SwingVideoInfo videoInfo,
+    PixelRegion region,
+  ) => inner.readColorRegionFrames(
+    _toOriginalFrames(frameIndices),
+    _originalInfo!,
+    region,
+  );
+
+  /// 구간의 소리만 (원본 소리 시간축의 어긋남 videoStartSeconds 반영)
+  @override
+  Future<AudioSamples?> readAudioSamples() async {
+    final AudioSamples? audio = await inner.readAudioSamples();
+    if (audio == null) return null;
+    final SwingVideoInfo originalInfo =
+        _originalInfo ?? await inner.readVideoInfo();
+    int toSample(double soundSeconds) => (soundSeconds * audio.sampleRate)
+        .round()
+        .clamp(0, audio.samples.length);
+    final double firstSoundSeconds =
+        originalInfo.videoStartSeconds + _offsetSeconds;
+    final double lastSoundSeconds =
+        originalInfo.videoStartSeconds +
+        end.inMicroseconds / Duration.microsecondsPerSecond;
+    return AudioSamples(
+      samples: audio.samples.sublist(
+        toSample(firstSoundSeconds),
+        toSample(lastSoundSeconds),
+      ),
+      sampleRate: audio.sampleRate,
+    );
+  }
+
+  @override
+  void planGrayFrames(List<int> frameIndices, SwingVideoInfo videoInfo) =>
+      inner.planGrayFrames(_toOriginalFrames(frameIndices), _originalInfo!);
+
+  @override
+  void planSourceFrames(List<int> frameIndices) =>
+      inner.planSourceFrames(_toOriginalFrames(frameIndices));
+
+  @override
+  Future<void> releaseAnalysisResources() async {
+    final Object source = inner;
+    if (source is SwingResourceReleaser)
+      await source.releaseAnalysisResources();
+  }
+}
