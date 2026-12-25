@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_flowing_lines.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
@@ -21,7 +20,6 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 class SettingsProSection extends ConsumerWidget {
   const SettingsProSection({super.key, this.onPickLines});
 
-  static const String title = '${AppBrand.displayName} ${BsProMark.label}';
   // 설명 글이 차지하는 카드 안쪽 폭 비율
   static const double _statusWidthFraction = 0.6;
   // 이 배율을 넘으면 글자가 선 그림까지 뻗음
@@ -33,6 +31,8 @@ class SettingsProSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isPro = ref.watch(featureAccessProvider).isPro;
+    final String title =
+        '${AppLocalizations.of(context).appName} ${BsProMark.label}';
     final String statusText = isPro
         ? AppLocalizations.of(context).proInUse
         : AppLocalizations.of(
@@ -70,7 +70,7 @@ class SettingsProSection extends ConsumerWidget {
                   children: <Widget>[
                     const BsProMark(height: BsSizes.proMarkHeight),
                     const SizedBox(height: BsSpacing.xl),
-                    const Text(title, style: BsTypography.sectionTitle),
+                    Text(title, style: BsTypography.sectionTitle),
                     const SizedBox(height: BsSpacing.xxs),
                     // 긴 번역이 오른쪽 선 그림까지 뻗지 않게 폭 제한
                     FractionallySizedBox(

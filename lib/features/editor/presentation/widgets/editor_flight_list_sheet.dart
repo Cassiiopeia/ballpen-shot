@@ -9,6 +9,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_sheet_choice_row.
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 타구 목록 시트: 번호·시각·자동/수동 한 줄씩 > 새 타구, 고르면 닫히며 그 타구 번호(flights 안 위치)를 알림
 class EditorFlightListSheet extends StatelessWidget {
@@ -21,10 +22,6 @@ class EditorFlightListSheet extends StatelessWidget {
   final List<BallFlight> flights;
   final int? selectedFlightIndex;
 
-  static const String title = '타구 고르기';
-  static const String autoLabel = '자동';
-  static const String manualLabel = '수동';
-  static const String addFlightLabel = '새 타구';
   // 새 타구를 고른 경우의 돌려주는 값 (타구 번호는 0부터)
   static const int newFlightChoice = -1;
 
@@ -44,25 +41,27 @@ class EditorFlightListSheet extends StatelessWidget {
   }
 
   /// "타구 2 · 0:13 · 자동" (읽기 도구용 줄 이름)
-  static String toRowLabel({
+  static String toRowLabel(
+    AppLocalizations texts, {
     required int flightNumber,
     required BallFlight flight,
-  }) => '${FlightNumbering.toName(flightNumber)} · ${_toRowValue(flight)}';
+  }) => '${texts.editorShotName(flightNumber)} · ${_toRowValue(texts, flight)}';
 
   /// "0:13 · 자동"
-  static String _toRowValue(BallFlight flight) {
+  static String _toRowValue(AppLocalizations texts, BallFlight flight) {
     final Duration markerTime = flight.markerTime ?? Duration.zero;
     return '${PlaybackTimeFormatter.formatWholeSeconds(markerTime)}'
-        ' · ${flight.impactTime != null ? autoLabel : manualLabel}';
+        ' · ${flight.impactTime != null ? texts.commonAuto : texts.editorManualShot}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const BsSheetTitle(title),
+        BsSheetTitle(texts.editorPickShot),
         const SizedBox(height: BsSpacing.md),
         Flexible(
           child: SingleChildScrollView(
@@ -75,9 +74,10 @@ class EditorFlightListSheet extends StatelessWidget {
                       case final int flightNumber) ...<Widget>[
                     if (flightIndex > 0) const SizedBox(height: BsSpacing.sm),
                     BsSheetChoiceRow(
-                      title: FlightNumbering.toName(flightNumber),
-                      valueText: _toRowValue(flight),
+                      title: texts.editorShotName(flightNumber),
+                      valueText: _toRowValue(texts, flight),
                       semanticLabel: toRowLabel(
+                        texts,
                         flightNumber: flightNumber,
                         flight: flight,
                       ),
@@ -94,7 +94,7 @@ class EditorFlightListSheet extends StatelessWidget {
         ),
         const SizedBox(height: BsSpacing.sm),
         BsPillButton(
-          label: addFlightLabel,
+          label: texts.editorNewShot,
           icon: Icons.add_rounded,
           isTextOnly: true,
           isExpanded: true,

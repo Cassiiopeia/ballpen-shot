@@ -213,9 +213,7 @@ class _NameChip extends StatelessWidget {
             ),
             const SizedBox(width: BsSpacing.sm),
             Text(
-              AppLocalizations.of(
-                context,
-              ).linePresetName(preset.id, preset.name),
+              AppLocalizations.of(context).linePresetName(preset.id),
               style: BsTypography.caption,
             ),
           ],

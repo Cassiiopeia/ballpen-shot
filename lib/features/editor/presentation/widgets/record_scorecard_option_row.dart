@@ -9,12 +9,12 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_input_sheet.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/scorecard_profile_memory.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 기록 탭 스코어 줄: 스코어 표시 입력 시트 + 보이는 구간(필름 손잡이로 줄인 뒤 전체로 되돌림)
 class RecordScorecardOptionRow extends ConsumerStatefulWidget {
@@ -29,12 +29,6 @@ class RecordScorecardOptionRow extends ConsumerStatefulWidget {
 
 class _RecordScorecardOptionRowState
     extends ConsumerState<RecordScorecardOptionRow> {
-  static const String _inputLabel = '입력';
-  static const String _editLabel = '고치기';
-  static const String _rangeLabel = '보이는 구간';
-  static const String _wholeVideoLabel = '영상 전체';
-  static const String _resetRangeLabel = '전체로';
-
   @override
   Widget build(BuildContext context) {
     final (bool hasContent, bool hasLimitedRange) = ref.watch(
@@ -45,11 +39,12 @@ class _RecordScorecardOptionRowState
         ),
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionPair(
       first: EditorOptionField(
-        label: ShotScorecardTexts.title,
+        label: texts.editorScorecardTitle,
         child: BsPillButton(
-          label: hasContent ? _editLabel : _inputLabel,
+          label: hasContent ? texts.editorEdit : texts.editorEnter,
           isCompact: true,
           isDense: true,
           isExpanded: true,
@@ -57,10 +52,10 @@ class _RecordScorecardOptionRowState
         ),
       ),
       second: EditorOptionField(
-        label: _rangeLabel,
+        label: texts.editorVisibleRange,
         child: hasLimitedRange
             ? BsPillButton(
-                label: _resetRangeLabel,
+                label: texts.editorShowAll,
                 isCompact: true,
                 isDense: true,
                 isExpanded: true,
@@ -72,7 +67,7 @@ class _RecordScorecardOptionRowState
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    _wholeVideoLabel,
+                    texts.analysisRangeWholeVideo,
                     maxLines: 1,
                     style: BsTypography.label.copyWith(
                       color: BsColors.textPrimary,

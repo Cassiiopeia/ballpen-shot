@@ -25,9 +25,6 @@ class TrajectoryStylePanelTexts {
     required this.tailTitle,
     required this.fadeTitle,
     required this.fadeDescription,
-    this.toPresetName,
-    this.thicknessLabels,
-    this.tailLabels,
     this.moreTitle = '',
   });
 
@@ -41,18 +38,6 @@ class TrajectoryStylePanelTexts {
         fadeTitle: texts.lineStyleFadeTitle,
         fadeDescription: texts.lineStyleFadeDescription,
         moreTitle: texts.lineStyleMoreTitle,
-        thicknessLabels: <String>[
-          texts.lineThicknessThin,
-          texts.lineThicknessMedium,
-          texts.lineThicknessThick,
-        ],
-        tailLabels: <String>[
-          texts.lineTailFull,
-          texts.lineTailLong,
-          texts.lineTailShort,
-        ],
-        toPresetName: (TrajectoryPreset preset) =>
-            texts.linePresetName(preset.id, preset.name),
       );
 
   final String presetTitle;
@@ -63,10 +48,6 @@ class TrajectoryStylePanelTexts {
   final String fadeDescription;
   // 접어 둘 때 여는 줄 이름 (접지 않으면 쓰지 않음)
   final String moreTitle;
-  // 프리셋 이름 (null: 앱 기본 이름), 두께·꼬리 선택지 이름 (null: 기본 이름, 순서는 값 순서)
-  final String Function(TrajectoryPreset preset)? toPresetName;
-  final List<String>? thicknessLabels;
-  final List<String>? tailLabels;
 }
 
 /// 선 고르기 판 묶음: 모양 > 색 > 두께·꼬리 > 자동 페이드, 설정의 새 영상의 선과 첫 실행이 같이 씀
@@ -134,7 +115,6 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
         child: TrajectoryPresetPicker(
           selectedPresetId: selectedPresetId,
           hasAllLineStyles: widget.hasAllLineStyles,
-          toName: widget.texts.toPresetName,
           onPicked: (TrajectoryPreset preset) =>
               widget.onSave(preset.styleKeepingUserChoices(widget.saved)),
           onLockedPicked: (TrajectoryPreset preset) =>
@@ -175,8 +155,6 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
     return TrajectoryLinePanel(
       thicknessTitle: widget.texts.thicknessTitle,
       tailTitle: widget.texts.tailTitle,
-      thicknessLabels: widget.texts.thicknessLabels,
-      tailLabels: widget.texts.tailLabels,
       selectedThickness: shown.thickness,
       selectedTail: shown.tail,
       isLocked: _isLocked,

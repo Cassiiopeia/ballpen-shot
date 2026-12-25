@@ -10,7 +10,7 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 - 주석은 현재 동작, 코드가 보여 주지 못하는 이유, 값의 뜻을 한국어 한 줄로 쓴다. 경위·변경 이력·대화 흔적은 커밋에 남긴다
 - 로직을 바꾸면 그 위 주석을 현재 동작에 맞춘다. 건드리지 않은 코드의 주석은 고치지 않는다
 - 얼린 목록(`docs/architecture/rules/*.allow`)에는 줄을 추가하지 않는다 (줄 삭제만 가능)
-- 용어는 `docs/glossary.md` 용어표를 따른다. 화면 문구의 원본은 `lib/l10n/app_ko.arb`·`app_en.arb`·`app_ja.arb`, 아직 번역 전인 편집 화면의 공용 문구만 `BsLabels` (#91, #813)
+- 용어는 `docs/glossary.md` 용어표를 따른다. 화면 문구의 원본은 `lib/l10n/app_ko.arb`·`app_en.arb`·`app_ja.arb`, 여러 화면이 같이 쓰는 문구는 `common...` 키 (#813)
 
 ## 코드 점검 (pro-code-consult)
 
@@ -22,7 +22,7 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 - 위치: `test/architecture/` (직접 짠 규칙 테스트 4건: 계층 의존, 개발자 도구, 화면 코드 직접 사용, 500줄 상한 + `docs/architecture/rules/*.rule`을 읽는 `architecture_rules_test.dart` 1건)
 - 실행: `flutter test test/architecture` (전체는 `flutter test`, 정적 분석은 `flutter analyze`)
 - 새 규칙은 먼저 `.rule` 파일로 추가하고, 위반이 있으면 코드를 고친다. 규칙 형식은 `docs/architecture/rules/README.md`
-- 여러 화면이 같이 쓰는 문구를 `BsLabels` 밖에 다시 적는 것은 `no-redeclared-shared-label.rule` 이 막음. `BsLabels` 에 문구를 더하면 규칙 pattern 에도 추가
+- 화면 문구를 코드에 한글로 적는 것은 `no-hardcoded-korean-text.rule` 이 막음
 
 ## 테스트 예산 (#669)
 

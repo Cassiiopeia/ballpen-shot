@@ -1,12 +1,11 @@
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
-/// 점 편집 보조: 이전·다음 점, 점 역할 이름(시작·정점·끝)
-abstract final class PointNavigation {
-  static const String startRoleLabel = '시작';
-  static const String apexRoleLabel = '정점';
-  static const String endRoleLabel = '끝';
+/// 점 역할: start 시작, apex 정점, end 끝
+enum PointRole { start, apex, end }
 
+/// 점 편집 보조: 이전·다음 점, 점 역할(시작·정점·끝)
+abstract final class PointNavigation {
   /// 이동·번호 대상: 손잡이가 있는 점 번호 (예측 꼬리의 숨은 점 제외)
   static List<int> toHandleIndexes(BallFlight flight) => <int>[
     for (int index = 0; index < flight.points.length; index++)
@@ -26,11 +25,11 @@ abstract final class PointNavigation {
     return handleIndexes[(order + step).clamp(0, handleIndexes.length - 1)];
   }
 
-  /// 점 역할 이름: 첫 점 시작, 마지막 점 끝, 가장 높은 점 정점 (그 외 null)
-  static String? toRoleLabel(List<TrajectoryPoint> points, int pointIndex) {
+  /// 점 역할: 첫 점 시작, 마지막 점 끝, 가장 높은 점 정점 (그 외 null)
+  static PointRole? toRole(List<TrajectoryPoint> points, int pointIndex) {
     if (points.isEmpty) return null;
-    if (pointIndex == 0) return startRoleLabel;
-    if (pointIndex == points.length - 1) return endRoleLabel;
+    if (pointIndex == 0) return PointRole.start;
+    if (pointIndex == points.length - 1) return PointRole.end;
     // 화면 위쪽일수록 y가 작음
     int apexIndex = 0;
     for (int index = 1; index < points.length; index++) {
@@ -38,6 +37,6 @@ abstract final class PointNavigation {
         apexIndex = index;
       }
     }
-    return apexIndex == pointIndex ? apexRoleLabel : null;
+    return apexIndex == pointIndex ? PointRole.apex : null;
   }
 }

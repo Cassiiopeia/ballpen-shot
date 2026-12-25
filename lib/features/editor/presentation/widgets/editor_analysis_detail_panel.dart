@@ -9,7 +9,6 @@ import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_step_progress.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -77,7 +76,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
                     )
                   : _AnalysisTimeLine(progress: progress),
             ),
-            _buildCancelButton(),
+            _buildCancelButton(texts),
           ],
         ),
       ],
@@ -93,7 +92,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
             style: BsTypography.sectionTitle,
           ),
         ),
-        _buildCancelButton(),
+        _buildCancelButton(texts),
       ],
     );
   }
@@ -109,14 +108,14 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
         ),
         _buildActionRow(<Widget>[
           BsPillButton(
-            label: BsLabels.close,
+            label: texts.commonClose,
             isTextOnly: true,
             isCompact: true,
             onPressed: onDismissFailurePressed,
           ),
           const SizedBox(width: BsSpacing.sm),
           BsPillButton(
-            label: BsLabels.reanalyze,
+            label: texts.commonReanalyze,
             icon: Icons.refresh_rounded,
             isPrimary: true,
             isCompact: true,
@@ -135,9 +134,9 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildCancelButton() {
+  Widget _buildCancelButton(AppLocalizations texts) {
     return BsPillButton(
-      label: BsLabels.cancelAnalysis,
+      label: texts.commonCancelAnalysis,
       isTextOnly: true,
       isCompact: true,
       onPressed: onCancelPressed,

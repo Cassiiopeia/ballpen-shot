@@ -9,6 +9,7 @@ import '../tokens/bs_spacing.dart';
 import 'bs_glow_pulse.dart';
 import 'bs_scrubber_painter.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 재생 위치 스크러버: 탭·수평 드래그 > 0..1 값, 드래그 중 트랙 굵어짐
 /// 눈금 3종: 점 눈금(작은 점, onMarkerPressed 있으면 고를 수 있음), 강조 눈금(세로 줄, 고를 수 있음), 암시 눈금(빈 고리, 고를 수 있음)
@@ -29,7 +30,7 @@ class BsScrubber extends StatefulWidget {
     this.hintMarkers = const <double>[],
     this.selectedHintIndex,
     this.onHintMarkerPressed,
-    this.semanticLabel = '재생 위치',
+    this.semanticLabel,
     this.height = BsSizes.touchTarget,
   });
 
@@ -52,7 +53,8 @@ class BsScrubber extends StatefulWidget {
   final List<double> hintMarkers;
   final int? selectedHintIndex;
   final ValueChanged<int>? onHintMarkerPressed;
-  final String semanticLabel;
+  // null: 재생 위치
+  final String? semanticLabel;
   // 터치 영역 높이
   final double height;
 
@@ -169,7 +171,9 @@ class _BsScrubberState extends State<BsScrubber>
     return Semantics(
       container: true,
       slider: true,
-      label: widget.semanticLabel,
+      label:
+          widget.semanticLabel ??
+          AppLocalizations.of(context).editorPlaybackPosition,
       value: _toPercentLabel(clampedValue),
       increasedValue: _toPercentLabel(clampedValue + _semanticStep),
       decreasedValue: _toPercentLabel(clampedValue - _semanticStep),

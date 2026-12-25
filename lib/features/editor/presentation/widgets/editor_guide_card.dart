@@ -12,6 +12,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 처음 안내 한 줄 (영상 아래, 영상을 덮지 않음): 공 캐릭터 > 할 일 한 가지 > 건너뛰기
 /// 타구가 있을 때만 (구간 반복 탭이 열린 동안은 재생 단계를 세지 않음), 그 행동을 하면 다음 단계, 영상 아래쪽에 겹침 (#414)
@@ -20,13 +21,12 @@ class EditorGuideCard extends ConsumerStatefulWidget {
 
   final EditorPlayback playback;
 
-  static const String skipLabel = '건너뛰기';
-
-  static String toMessage(EditorGuideStep step) => switch (step) {
-    EditorGuideStep.play => '영상을 눌러 공과 선을 맞춰요',
-    EditorGuideStep.selectLine => '선을 눌러 고쳐요',
-    EditorGuideStep.save => '위의 영상 저장을 눌러요',
-  };
+  static String toMessage(AppLocalizations texts, EditorGuideStep step) =>
+      switch (step) {
+        EditorGuideStep.play => texts.editorGuidePlay,
+        EditorGuideStep.selectLine => texts.editorGuideSelectLine,
+        EditorGuideStep.save => texts.editorGuideSave,
+      };
 
   @override
   ConsumerState<EditorGuideCard> createState() => _EditorGuideCardState();
@@ -86,6 +86,7 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
   }
 
   Widget _buildRow(EditorGuideStep step) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.screenEdge,
@@ -105,14 +106,16 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
               liveRegion: true,
               child: Text(
                 // 좁은 폭에서 "보세 / 요"처럼 단어 중간에서 끊지 않음
-                KoreanLineBreak.keepWordsWhole(EditorGuideCard.toMessage(step)),
+                KoreanLineBreak.keepWordsWhole(
+                  EditorGuideCard.toMessage(texts, step),
+                ),
                 maxLines: 2,
                 style: BsTypography.label,
               ),
             ),
           ),
           BsPillButton(
-            label: EditorGuideCard.skipLabel,
+            label: texts.introSkip,
             isTextOnly: true,
             isCompact: true,
             onPressed: ref.read(editorGuideProvider.notifier).finish,

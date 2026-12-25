@@ -63,7 +63,6 @@ class ShotLineOptions extends StatelessWidget {
                     ?.id,
               ),
               hasAllLineStyles: hasAllLineStyles,
-              toName: panelTexts.toPresetName,
               onPicked: (TrajectoryPreset preset) =>
                   onPicked(ShotLineChange.preset(preset)),
               onLockedPicked: (TrajectoryPreset preset) =>
@@ -85,8 +84,6 @@ class ShotLineOptions extends StatelessWidget {
         TrajectoryLinePanel(
           thicknessTitle: panelTexts.thicknessTitle,
           tailTitle: panelTexts.tailTitle,
-          thicknessLabels: panelTexts.thicknessLabels,
-          tailLabels: panelTexts.tailLabels,
           selectedThickness: _findCommonValue<double>(
             (TrajectoryStyle style) =>
                 TrajectoryStyleOptions.toNearestThicknessStep(style.thickness),

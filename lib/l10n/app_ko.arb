@@ -31,14 +31,11 @@
   "lineTailFull": "전체",
   "lineTailLong": "길게",
   "lineTailShort": "짧게",
-  "linePresetName": "{id, select, other{{name}}}",
+  "linePresetName": "{id, select, tour{투어} broadcast_duo{중계 2색} clean{클린} ballpen{볼펜} highlighter{형광펜} neon{네온} chalk{분필} comet{혜성} broadcast{중계} sunset{노을} thin_line{얇은 선} tracer{트레이서} meteor{유성} laser{레이저} pro_broadcast{프로 중계} spark{불꽃} aurora{오로라} dot{도트} gold_line{골드 라인} other{{id}}}",
   "@linePresetName": {
-    "description": "선 모양 프리셋 이름 (한국어는 앱 기본 이름 name)",
+    "description": "선 모양 프리셋 이름 (id 로 고름)",
     "placeholders": {
       "id": {
-        "type": "String"
-      },
-      "name": {
         "type": "String"
       }
     }
@@ -772,5 +769,247 @@
         "type": "String"
       }
     }
+  },
+  "appName": "볼핀샷",
+  "@appName": {
+    "description": "화면에 그리는 앱 이름 (네이티브 표시 이름: Info.plist, AndroidManifest, web/manifest.json 은 따로)"
+  },
+  "commonShare": "공유하기",
+  "commonPickImpactMoment": "치는 순간 지정",
+  "commonOn": "켬",
+  "commonOff": "끔",
+  "commonDone": "완료",
+  "commonNone": "없음",
+  "commonAuto": "자동",
+  "commonConfirm": "확인",
+  "editorCloseQuestion": "편집을 저장할까요?",
+  "editorSave": "저장",
+  "editorDiscard": "저장 안 함",
+  "editorDiscardMessage": "저장하지 않으면 바꾼 내용이 사라져요",
+  "editorSaveFailed": "저장하지 못했어요",
+  "editorColorTab": "색상",
+  "editorEffectTab": "효과",
+  "editorRecordTab": "기록",
+  "editorRedo": "다시 실행",
+  "editorPlay": "재생",
+  "editorPause": "정지",
+  "editorPreviousFrame": "이전 프레임",
+  "editorNextFrame": "다음 프레임",
+  "editorHideLine": "선 숨기기",
+  "editorShowLine": "선 보이기",
+  "editorPlaybackSeconds": "{position} / {duration}초",
+  "@editorPlaybackSeconds": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "editorPlaybackPosition": "재생 위치",
+  "editorResetZoom": "원래 크기",
+  "editorGuidePlay": "영상을 눌러 공과 선을 맞춰요",
+  "editorGuideSelectLine": "선을 눌러 고쳐요",
+  "editorGuideSave": "위의 영상 저장을 눌러요",
+  "editorPauseAtImpactHint": "공이 맞는 장면에서 멈춰 주세요",
+  "editorPauseToAddHint": "멈추면 점을 찍을 수 있어요",
+  "editorCandidateQuestion": "여기가 맞나요?",
+  "editorAddPoint": "점 찍기",
+  "editorPreviousPoint": "이전 점",
+  "editorNextPoint": "다음 점",
+  "editorDeletePoint": "점 삭제",
+  "editorFinishPointEdit": "점 편집 끝",
+  "editorCreateLine": "궤적 만들기",
+  "editorPauseBeforeImpactHint": "공이 맞기 직전에 멈춰 주세요",
+  "editorShotNotFound": "타구를 못 찾았어요",
+  "editorAnalyzeHere": "여기서 분석",
+  "editorPlacingHint": "공을 눌러 점을 찍어 주세요",
+  "editorFinishPlacing": "점 찍기 끝",
+  "editorDeleteThisPoint": "이 점 삭제",
+  "editorSinglePointHint": "다음 장면에서 빈 곳을 길게 눌러요",
+  "editorSpacingSpeedHint": "점 간격이 바뀌면 속도도 달라져요",
+  "editorLongPressAddHint": "빈 곳을 길게 눌러 점을 추가해요",
+  "editorPauseToEditHint": "영상을 멈추면 점을 편집할 수 있어요",
+  "editorShowLineToEditHint": "눈 아이콘을 눌러 선을 표시하면 편집할 수 있어요",
+  "editorPointStart": "시작",
+  "editorPointApex": "정점",
+  "editorPointEnd": "끝",
+  "editorShotName": "타구 {number}",
+  "@editorShotName": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "editorPickShot": "타구 고르기",
+  "editorManualShot": "수동",
+  "editorNewShot": "새 타구",
+  "editorPreviousShot": "이전 타구",
+  "editorNextShot": "다음 타구",
+  "editorShotPosition": "타구 {position}/{total}",
+  "@editorShotPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "editorRestoreAuto": "자동 결과로 복원",
+  "editorGoToShot": "이 타구로 이동",
+  "editorDeleteShot": "타구 삭제",
+  "editorPredictLanding": "착지 예측",
+  "editorShotDeleted": "타구를 삭제했어요",
+  "editorShotNumberDeleted": "타구 {number}{objectParticle} 삭제했어요",
+  "@editorShotNumberDeleted": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "objectParticle": {
+        "type": "String"
+      }
+    }
+  },
+  "editorPredictionDeleted": "착지 예측을 삭제했어요",
+  "editorPointNumberDeleted": "점 {number}{objectParticle} 삭제했어요",
+  "@editorPointNumberDeleted": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "objectParticle": {
+        "type": "String"
+      }
+    }
+  },
+  "editorAutoRestored": "자동 결과로 복원했어요",
+  "editorShotsPartlyCut": "타구 {count}개가 일부 잘려요",
+  "@editorShotsPartlyCut": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editorTrim": "자르기",
+  "editorTrimManual": "직접",
+  "editorTrimRestore": "원래대로",
+  "editorAutoAnalyze": "자동 분석",
+  "editorNotAnalyzed": "아직 자동 분석하지 않았어요",
+  "editorBallNotFound": "공을 찾지 못했어요",
+  "editorAnalysisFailed": "분석하지 못했어요",
+  "editorExpanded": "펼침",
+  "editorCollapsed": "접힘",
+  "editorGradient": "그라데이션",
+  "editorLineEnd": "선 끝",
+  "editorUseAsDefault": "기본값으로 사용",
+  "editorIsDefault": "기본값",
+  "editorGlow": "글로우",
+  "editorShadow": "그림자",
+  "editorFlow": "흐름",
+  "editorStreak": "잔상",
+  "editorHeadEffect": "머리 효과",
+  "editorLandingEffect": "착지 효과",
+  "editorFade": "페이드",
+  "editorLinePattern": "선 모양",
+  "editorGroundFade": "지면 페이드",
+  "editorFullPath": "전체 궤적",
+  "editorGroupLight": "빛",
+  "editorGroupMotion": "움직임",
+  "editorGroupHead": "머리",
+  "editorGroupLanding": "착지",
+  "editorGroupLine": "선",
+  "editorLineEndRound": "둥글게",
+  "editorLineEndTapered": "뾰족하게",
+  "editorEffectSoft": "약하게",
+  "editorEffectStrong": "강하게",
+  "editorFadeAfterLanding": "착지 후",
+  "editorHeadBall": "공",
+  "editorHeadFlare": "빛",
+  "editorHeadSparks": "불꽃",
+  "editorLandingMarker": "자리",
+  "editorLandingRipple": "파동",
+  "editorLandingBurst": "터짐",
+  "editorPatternSolid": "실선",
+  "editorPatternDotted": "점선",
+  "editorMarkerRing": "고리",
+  "editorMarkerBullseye": "과녁",
+  "editorMarkerFlag": "깃발",
+  "editorMarkerPin": "핀",
+  "editorMarkerCross": "십자",
+  "editorTargetDistance": "거리",
+  "editorLabelBubble": "말풍선",
+  "editorLabelPlain": "글자만",
+  "editorScorecardTitle": "스코어 표시",
+  "editorScorecardName": "이름",
+  "editorScorecardCourse": "골프장",
+  "editorScorecardHole": "홀",
+  "editorScorecardPar": "파",
+  "editorScorecardShot": "샷",
+  "editorScorecardScore": "스코어",
+  "editorScorecardBand": "띠",
+  "editorScorecardCard": "카드",
+  "editorScorecardBoard": "점수판",
+  "editorScorecardTop": "위",
+  "editorScorecardBottom": "아래",
+  "editorPosition": "자리",
+  "editorTargetShape": "타깃 모양",
+  "editorMarkerSize": "크기",
+  "editorSnapToLanding": "착지에 맞추기",
+  "editorMarkerLabel": "라벨",
+  "editorMarkerLabelStyle": "라벨 모양",
+  "editorBallSpot": "타석",
+  "editorSmallerMarker": "표식 작게",
+  "editorLargerMarker": "표식 크게",
+  "editorMarkerShape": "모양",
+  "editorCarry": "비거리",
+  "editorFlightTime": "비행 시간",
+  "editorEnter": "입력",
+  "editorEdit": "고치기",
+  "editorVisibleRange": "보이는 구간",
+  "editorShowAll": "전체로",
+  "editorTargetDistanceTitle": "타깃 거리",
+  "editorUnits": "단위",
+  "editorTrajectoryDisplay": "궤적 표시",
+  "editorMirror": "좌우 반전",
+  "editorWithLine": "궤적 입힌 영상",
+  "editorOriginalVideo": "원본 영상",
+  "editorChangeOptions": "옵션 바꾸기",
+  "editorSavedLength": "저장 길이",
+  "editorStageOverlay": "1/2 궤적 그림 준비 중",
+  "editorStageEncode": "2/2 영상 합성 중",
+  "editorStageEncodeOnly": "영상 합성 중",
+  "editorStageJoin": "타구를 이어 붙이는 중",
+  "editorExportRunning": "영상을 만들고 있어요",
+  "editorExportCompleted": "영상이 준비됐어요",
+  "editorSavedToGallery": "갤러리에 저장했어요",
+  "editorExportFailed": "영상을 만들지 못했어요",
+  "editorExportCancelled": "영상 저장을 취소했어요",
+  "editorCancelExportQuestion": "영상 저장을 취소할까요?",
+  "editorKeepSaving": "계속 저장",
+  "editorStopSaving": "저장 취소",
+  "editorPhotoAccessOff": "사진 권한이 꺼져 있어요",
+  "editorGallerySaveFailed": "갤러리에 저장하지 못했어요",
+  "editorShareFailed": "공유하지 못했어요",
+  "editorExportFileFailed": "저장 공간이 부족하거나 영상 파일을 읽을 수 없어요",
+  "editorExportNoLine": "이 영상 구간에는 입힐 궤적이 없어요",
+  "editorGoAdFree": "광고 없이 쓰기",
+  "editorJoinShots": "타구 {count}개 이어 저장",
+  "@editorJoinShots": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editorTargetLabelDistance": "거리",
+  "@editorTargetLabelDistance": {
+    "description": "타깃 라벨 선택지: 거리를 적음 (칸이 좁아 따로 둠)"
   }
 }
