@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/home/presentation/long_video_gate.dart';
+import 'package:ballpen_shot/features/home/presentation/new_video_gate.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_job_leading.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
@@ -121,11 +121,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     required bool shouldRunNext,
   }) {
     return _openEditor(
-      openVideo: guardLongVideo(context, ref, openVideo),
+      openVideo: guardNewVideo(context, ref, openVideo),
       createSession: (SwingVideoPickResult pickResult) async {
         final String? sourceVideoPath = pickResult.sourceVideoPath;
         final double? videoAspectRatio =
             pickResult.controller?.value.aspectRatio;
+        // 샷 만들기 직전 재확인 (확인창이 떠 있는 동안 다른 영상이 자리를 쓸 수 있음)
         if (!mounted || !await confirmNewVideo(context, ref, sourceVideoPath)) {
           return null;
         }
