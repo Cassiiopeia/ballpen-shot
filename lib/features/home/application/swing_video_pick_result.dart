@@ -1,5 +1,7 @@
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
+
 import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 
 /// 영상 고르기 결과 상태: opened 한 개 재생 준비 완료, multiple 여러 개 골라 분석 대기열로,
@@ -12,16 +14,19 @@ class SwingVideoPickResult {
     VideoPlayerController this.controller, {
     this.sourceVideoPath,
     this.temporaryVideoPaths = const <String>[],
+    this.analysisRange,
   }) : status = SwingVideoPickStatus.opened,
        videoPaths = const <String>[],
        skippedCount = 0;
   const SwingVideoPickResult.multiple(this.videoPaths, {this.skippedCount = 0})
     : status = SwingVideoPickStatus.multiple,
+      analysisRange = null,
       controller = null,
       sourceVideoPath = null,
       temporaryVideoPaths = const <String>[];
   const SwingVideoPickResult.cancelled()
     : status = SwingVideoPickStatus.cancelled,
+      analysisRange = null,
       controller = null,
       sourceVideoPath = null,
       temporaryVideoPaths = const <String>[],
@@ -29,6 +34,7 @@ class SwingVideoPickResult {
       skippedCount = 0;
   const SwingVideoPickResult.failed()
     : status = SwingVideoPickStatus.failed,
+      analysisRange = null,
       controller = null,
       sourceVideoPath = null,
       temporaryVideoPaths = const <String>[],
@@ -36,6 +42,18 @@ class SwingVideoPickResult {
       skippedCount = 0;
 
   final SwingVideoPickStatus status;
+
+  // 분석 전에 고른 구간 (null 이면 전체, #738)
+  final AnalysisRange? analysisRange;
+
+  /// 열린 영상에 분석 구간을 붙인 사본
+  SwingVideoPickResult withAnalysisRange(AnalysisRange? range) =>
+      SwingVideoPickResult.opened(
+        controller!,
+        sourceVideoPath: sourceVideoPath,
+        temporaryVideoPaths: temporaryVideoPaths,
+        analysisRange: range,
+      );
 
   // 소유권은 받는 쪽 (dispose 책임)
   final VideoPlayerController? controller;

@@ -744,6 +744,24 @@
       }
     }
   },
+  "longVideoTrim": "구간 자르기",
+  "analysisRangeStart": "이 구간 분석하기",
+  "analysisRangeEstimate": "이 구간은 약 {minutes}분 걸려요",
+  "@analysisRangeEstimate": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisRangeTooShort": "{seconds}초 이상 골라 주세요",
+  "@analysisRangeTooShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoUnmeasured": "분석에 오래 걸릴 수 있어요",
   "longVideoMinutes": "이 휴대폰에서 약 {minutes}분 걸려요",
   "@longVideoMinutes": {

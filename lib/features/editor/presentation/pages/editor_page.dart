@@ -24,6 +24,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_range_choice.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_screen_layout.dart';
 import 'package:ballpen_shot/features/field_feedback/presentation/widgets/field_feedback_button.dart';
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
@@ -36,7 +37,14 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 /// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 닫을 때 샷 저장, 컨트롤러·시계 소유와 정리
 /// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
 class EditorPage extends ConsumerStatefulWidget {
-  const EditorPage({super.key, required this.controller});
+  const EditorPage({
+    super.key,
+    required this.controller,
+    this.describeRangeEstimate,
+  });
+
+  // 분석 전 구간 고르기에서 고른 길이의 예상 시간 문구 (null 이면 줄 없음)
+  final String? Function(Duration rangeDuration)? describeRangeEstimate;
 
   // initialize가 끝난 컨트롤러 (이 화면이 dispose)
   final VideoPlayerController controller;
@@ -114,7 +122,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     if (!mounted) return;
     final EditorSession session = ref.read(editorSessionProvider);
     final String? analysisVideoPath = session.analysisVideoPath;
-    if (analysisVideoPath == null) return;
+    if (analysisVideoPath == null || session.isChoosingAnalysisRange) return;
     final AutoTrackNotifier notifier = ref.read(autoTrackProvider.notifier);
     final AutoTrackResult? analysisResult = session.analysisResult;
     if (session.shotId == null && analysisResult != null) {
@@ -325,6 +333,18 @@ class _EditorPageState extends ConsumerState<EditorPage>
 
   @override
   Widget build(BuildContext context) {
+    // 구간 고르기: 영상과 가위만 (결과는 고른 AnalysisRange, 닫으면 null)
+    if (ref.read(editorSessionProvider).isChoosingAnalysisRange) {
+      return Scaffold(
+        backgroundColor: BsColors.background,
+        body: EditorRangeChoice(
+          playback: _playback,
+          video: VideoPlayer(widget.controller),
+          videoAspectRatio: widget.controller.value.aspectRatio,
+          describeRangeEstimate: widget.describeRangeEstimate,
+        ),
+      );
+    }
     ref.listen<double>(
       editorProvider.select((EditorState state) => state.playbackSpeed),
       (_, double playbackSpeed) => _playback.setPlaybackSpeed(playbackSpeed),

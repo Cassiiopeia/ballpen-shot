@@ -76,6 +76,7 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
                 sourceVideoPath: sourceVideoPath,
                 videoAspectRatio: videoAspectRatio,
                 shouldRunNext: shouldRunNext,
+                analysisRange: pickResult.analysisRange,
               );
         return shot == null
             ? await createNewVideoSession(sourceVideoPath)
