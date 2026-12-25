@@ -33,6 +33,7 @@ Future<void> showEditorExportSheet(
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
   required Duration Function() readSavedDuration,
+  required Duration Function() readCardFrameTime,
   required Color lineColor,
   ValueNotifier<bool>? mirrorChoice,
   String? title,
@@ -46,7 +47,7 @@ Future<void> showEditorExportSheet(
       child: frame,
       builder: (BuildContext context, WidgetRef ref, Widget? child) =>
           BsSheetDragLock(
-            isLocked: ref.watch(videoExportProvider).isRunning,
+            isLocked: ref.watch(videoExportProvider).isBusy,
             child: child!,
           ),
     ),
@@ -55,6 +56,7 @@ Future<void> showEditorExportSheet(
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
       readSavedDuration: readSavedDuration,
+      readCardFrameTime: readCardFrameTime,
       lineColor: lineColor,
       mirrorChoice: mirrorChoice,
       title: title,
@@ -72,6 +74,7 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceShortSidePixels,
     required this.onSavePressed,
     required this.readSavedDuration,
+    required this.readCardFrameTime,
     required this.lineColor,
     this.mirrorChoice,
     this.title,
@@ -89,6 +92,8 @@ class EditorExportSheet extends ConsumerWidget {
   final VoidCallback onSavePressed;
   // 지금 옵션으로 저장하면 나올 영상 길이
   final Duration Function() readSavedDuration;
+  // 완료 카드에 보일 저장 영상의 시각
+  final Duration Function() readCardFrameTime;
   // 저장 장면의 선 색 (사용자가 고른 선)
   final Color lineColor;
   // 보관함에서는 저장된 방향을 그대로 사용
@@ -114,13 +119,16 @@ class EditorExportSheet extends ConsumerWidget {
         : BsSpacing.lg;
     return PopScope(
       // 만드는 중에는 뒤로 가기로 닫히지 않음 (취소 버튼으로만 멈춤)
-      canPop: !state.isRunning,
+      canPop: !state.isBusy,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           ..._buildHeader(context, ref, state),
           SizedBox(height: headerBottomGap),
-          ..._buildBody(context, ref, state),
+          if (state.status == VideoExportStatus.idle)
+            ..._buildBody(context, ref, state)
+          else
+            _buildSteadyBody(context, ref, state),
         ],
       ),
     );
@@ -154,12 +162,14 @@ class EditorExportSheet extends ConsumerWidget {
         child: ExportResultScene(
           state: state,
           lineColor: lineColor,
-          readSavedDuration: readSavedDuration,
+          readCardFrameTime: readCardFrameTime,
         ),
       ),
       const SizedBox(height: BsSpacing.md),
       BsHeadline(
-        state.isSavedToGallery
+        state.isSavingAfterExport
+            ? texts.editorExportRunning
+            : state.isSavedToGallery
             ? texts.editorSavedToGallery
             : _titleOf(texts, status),
       ),
@@ -182,18 +192,10 @@ class EditorExportSheet extends ConsumerWidget {
   ) {
     final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
     final AppLocalizations texts = AppLocalizations.of(context);
+    if (state.isBusy) return _buildRunningBody(context, ref, state);
     return switch (state.status) {
       VideoExportStatus.idle => _buildOptions(context, ref),
-      VideoExportStatus.running => <Widget>[
-        _buildProgress(state.progress),
-        const SizedBox(height: BsSpacing.sm),
-        _buildMessage(_stageLabelOf(texts, state.stage, ref)),
-        const SizedBox(height: BsSpacing.xl),
-        _buildButton(
-          label: texts.commonCancel,
-          onPressed: () => _confirmCancel(context, notifier),
-        ),
-      ],
+      VideoExportStatus.running => _buildRunningBody(context, ref, state),
       VideoExportStatus.completed => <Widget>[
         EditorExportDeliveryActions(state: state),
       ],
@@ -206,6 +208,58 @@ class EditorExportSheet extends ConsumerWidget {
       ],
       VideoExportStatus.cancelled => _buildRetryButtons(context, notifier),
     };
+  }
+
+  /// 만드는 중 본문 높이를 바닥으로 깔고 지금 본문을 아래에 붙임 (완료로 바뀌어도 장면 자리가 그대로)
+  Widget _buildSteadyBody(
+    BuildContext context,
+    WidgetRef ref,
+    VideoExportState state,
+  ) => Stack(
+    alignment: Alignment.bottomCenter,
+    children: <Widget>[
+      Visibility(
+        visible: false,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: _buildRunningBody(context, ref, const VideoExportState()),
+        ),
+      ),
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _buildBody(context, ref, state),
+      ),
+    ],
+  );
+
+  /// 진행률 + 단계 + 취소 (담는 중에는 멈출 수 없어 취소 자리만 남김)
+  List<Widget> _buildRunningBody(
+    BuildContext context,
+    WidgetRef ref,
+    VideoExportState state,
+  ) {
+    final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
+    final AppLocalizations texts = AppLocalizations.of(context);
+    return <Widget>[
+      _buildProgress(state.progress),
+      const SizedBox(height: BsSpacing.sm),
+      _buildMessage(_stageLabelOf(texts, state.stage, ref)),
+      const SizedBox(height: BsSpacing.xl),
+      Visibility(
+        visible: !state.isSavingAfterExport,
+        maintainSize: true,
+        maintainAnimation: true,
+        maintainState: true,
+        child: _buildButton(
+          label: texts.commonCancel,
+          onPressed: () => _confirmCancel(context, notifier),
+        ),
+      ),
+    ];
   }
 
   /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)

@@ -50,6 +50,16 @@ Future<void> showShotVideoExportSheet(
         },
       );
   try {
+    // 저장 길이·카드 장면 시각 계산에 쓰는 지금 요청
+    VideoExportRequest readRequest() => _buildClip(
+      ref,
+      sourceVideoPath: sourceVideoPath,
+      videoAspectRatio: videoAspectRatio,
+      sourceVideo: sourceVideo,
+      content: readContent(),
+      isExportMirrored: mirrorChoice?.value,
+      isOverlayMotionEnabled: !BsMotion.isReduced(context),
+    ).$1;
     await showEditorExportSheet(
       context,
       ref,
@@ -57,19 +67,10 @@ Future<void> showShotVideoExportSheet(
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
       lineColor: initialContent.style.color,
-      readSavedDuration: () => ref
-          .read(videoExportServiceProvider)
-          .toSavedDuration(
-            _buildClip(
-              ref,
-              sourceVideoPath: sourceVideoPath,
-              videoAspectRatio: videoAspectRatio,
-              sourceVideo: sourceVideo,
-              content: readContent(),
-              isExportMirrored: mirrorChoice?.value,
-              isOverlayMotionEnabled: !BsMotion.isReduced(context),
-            ).$1,
-          ),
+      readSavedDuration: () =>
+          ref.read(videoExportServiceProvider).toSavedDuration(readRequest()),
+      readCardFrameTime: () =>
+          ref.read(videoExportServiceProvider).toCardFrameTime(readRequest()),
       onSavePressed: () => _startExport(
         ref,
         // 저장은 바로 시작하고 광고는 그 위에서 진행
@@ -226,6 +227,11 @@ Future<bool> showShotJoinExportSheet(
       for (final (VideoExportRequest request, _) in buildClips())
         ref.read(videoExportServiceProvider).toSavedDuration(request),
     ].fold(Duration.zero, (Duration total, Duration clip) => total + clip),
+    readCardFrameTime: () => ref
+        .read(videoExportServiceProvider)
+        .toJoinedCardFrameTime(<VideoExportRequest>[
+          for (final (VideoExportRequest request, _) in buildClips()) request,
+        ]),
     onSavePressed: () => unawaited(
       ref.read(videoExportProvider.notifier).startJoined(buildClips()),
     ),

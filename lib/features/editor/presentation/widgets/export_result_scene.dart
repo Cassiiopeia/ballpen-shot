@@ -1,76 +1,76 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/library/application/export_card_thumbnail.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/export_save_scene.dart';
 
-/// 저장 시트의 장면: 내보내기 상태 > 장면 값, 완료하면 저장한 영상의 한 장면을 뽑아 카드로
-class ExportResultScene extends StatefulWidget {
+/// 저장 시트의 장면: 내보내기 상태 > 장면 값, 영상이 만들어지면 한 장면을 뽑아 완료 카드로
+class ExportResultScene extends ConsumerStatefulWidget {
   const ExportResultScene({
     super.key,
     required this.state,
     required this.lineColor,
-    required this.readSavedDuration,
-    this.thumbnail = const ExportCardThumbnail(),
+    required this.readCardFrameTime,
   });
 
   final VideoExportState state;
   final Color lineColor;
-  final Duration Function() readSavedDuration;
-  final ExportCardThumbnail thumbnail;
+  final Duration Function() readCardFrameTime;
 
   @override
-  State<ExportResultScene> createState() => _ExportResultSceneState();
+  ConsumerState<ExportResultScene> createState() => _ExportResultSceneState();
 }
 
-class _ExportResultSceneState extends State<ExportResultScene> {
-  // 카드 장면 시각: 선이 거의 다 그려진 뒤 (저장 길이 대비)
-  static const double _frameRatio = 0.75;
-
-  String? _thumbnailFilePath;
+class _ExportResultSceneState extends ConsumerState<ExportResultScene> {
+  ExportSavedFrame? _savedFrame;
   String? _requestedVideoPath;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_extractThumbnail());
+    unawaited(_readSavedFrame());
   }
 
   @override
   void didUpdateWidget(ExportResultScene oldWidget) {
     super.didUpdateWidget(oldWidget);
-    unawaited(_extractThumbnail());
+    unawaited(_readSavedFrame());
   }
 
-  /// 완료한 영상마다 한 번: 장면 추출 > 카드 표시 (실패하면 카드 없이 착지 장면만)
-  Future<void> _extractThumbnail() async {
+  /// 만든 영상마다 한 번: 장면 읽기 > 비율 확인 > 카드 (담는 중에 미리 읽어 완료와 함께 솟음, 실패하면 착지 장면만)
+  Future<void> _readSavedFrame() async {
     final String? videoPath = widget.state.outputVideoPath;
-    if (widget.state.status != VideoExportStatus.completed ||
-        videoPath == null ||
-        videoPath == _requestedVideoPath) {
-      return;
-    }
+    if (videoPath == null || videoPath == _requestedVideoPath) return;
     _requestedVideoPath = videoPath;
-    final String? thumbnailPath = await widget.thumbnail.extract(
-      videoPath,
-      widget.readSavedDuration() * _frameRatio,
+    final Uint8List? imageBytes = await ref
+        .read(exportedVideoFrameReaderProvider)
+        .readFrame(videoPath, widget.readCardFrameTime());
+    if (imageBytes == null || !mounted) return;
+    final ui.Image image = await decodeImageFromList(imageBytes);
+    final double aspectRatio = image.width / image.height;
+    image.dispose();
+    if (!mounted) return;
+    setState(
+      () => _savedFrame = (imageBytes: imageBytes, aspectRatio: aspectRatio),
     );
-    if (thumbnailPath == null || !mounted) return;
-    setState(() => _thumbnailFilePath = thumbnailPath);
   }
 
   @override
   Widget build(BuildContext context) {
     final VideoExportState state = widget.state;
-    final bool isCompleted = state.status == VideoExportStatus.completed;
+    final bool isFinished =
+        state.status == VideoExportStatus.completed && !state.isBusy;
     return ExportSaveScene(
-      progress: state.isRunning ? state.progress : 0,
+      progress: state.isBusy ? state.progress : 0,
       lineColor: widget.lineColor,
-      isCompleted: isCompleted,
-      isFlightShown: state.isRunning || isCompleted,
-      thumbnailFilePath: isCompleted ? _thumbnailFilePath : null,
+      isCompleted: isFinished,
+      isFlightShown: state.isBusy || isFinished,
+      savedFrame: isFinished ? _savedFrame : null,
     );
   }
 }

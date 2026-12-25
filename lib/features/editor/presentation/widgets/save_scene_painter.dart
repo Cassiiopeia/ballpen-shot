@@ -163,8 +163,13 @@ class SaveScenePainter extends CustomPainter {
       (2.6, 0.18),
       (1, 1),
     ]) {
+      // 조각을 불투명하게 그린 뒤 층째로 옅게 (겹치는 이음매가 진해지지 않음)
+      canvas.saveLayer(
+        null,
+        Paint()..color = lineColor.withValues(alpha: opacity),
+      );
       final Paint line = Paint()
-        ..color = lineColor.withValues(alpha: opacity)
+        ..color = lineColor.withValues(alpha: 1)
         ..strokeCap = StrokeCap.round;
       Offset previous = _pointAt(0);
       for (int index = 1; index <= segmentCount; index++) {
@@ -174,6 +179,7 @@ class SaveScenePainter extends CustomPainter {
         canvas.drawLine(previous, point, line);
         previous = point;
       }
+      canvas.restore();
     }
     if (flight < 1) {
       final double radius = 11 - 8 * math.pow(flight, 0.6).toDouble();

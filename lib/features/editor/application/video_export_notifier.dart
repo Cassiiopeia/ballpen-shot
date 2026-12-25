@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_request.da
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/data/platform_exported_video_delivery.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_exported_frame_reader.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_export_engine.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
@@ -29,6 +30,10 @@ final exportedVideoDeliveryProvider = Provider<ExportedVideoDelivery>(
 
 final exportSourceVideoReaderProvider = Provider<ExportSourceVideoReader>(
   (Ref ref) => const ProVideoEditorSourceVideoReader(),
+);
+
+final exportedVideoFrameReaderProvider = Provider<ExportedVideoFrameReader>(
+  (Ref ref) => const ProVideoEditorExportedFrameReader(),
 );
 
 final videoExportServiceProvider = Provider<VideoExportService>(
@@ -110,7 +115,10 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       state = VideoExportState(
         status: VideoExportStatus.completed,
         progress: 1,
+        // 담는 동안 단계 문구가 처음으로 돌아가지 않게 유지
+        stage: state.stage,
         outputVideoPath: outputVideoPath,
+        isSavingAfterExport: afterAction == ExportAfterAction.saveToGallery,
       );
       if (deliveryGate != null) await deliveryGate;
       // 옵션의 저장 후 동작을 이어서 실행 (실패해도 완료 화면에서 다시 고를 수 있음)
@@ -118,6 +126,9 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         ExportAfterAction.saveToGallery => saveToGallery(),
         ExportAfterAction.share => share(),
       };
+      if (state.outputVideoPath == outputVideoPath) {
+        state = state.withAutoSaveEnded();
+      }
     } on VideoExportCancelledException {
       AppLogger.info('video export cancelled', 'stopped by user');
       state = const VideoExportState(status: VideoExportStatus.cancelled);
