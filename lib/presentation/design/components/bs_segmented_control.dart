@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
@@ -6,7 +8,9 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_label_fit.dart';
 import 'bs_pressable.dart';
+import 'bs_segment_layout.dart';
 
 /// 세그먼트 한 칸: 화면에 보이는 라벨(아이콘이 있으면 아이콘, 라벨은 음성 안내) + 고르면 반환되는 값
 class BsSegmentOption<T> {
@@ -19,6 +23,7 @@ class BsSegmentOption<T> {
 
 /// 옵션 선택 한 줄: 고를 수 있는 값을 모두 보여 주고 누르면 바로 선택
 /// 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 보이는 바탕과 고른 바탕은 안쪽으로 들임
+/// 글자 크기는 한 줄이 같음: 균등 폭 > 하한(12)에 걸리면 글자 길이에 비례한 폭
 class BsSegmentedControl<T> extends StatelessWidget {
   const BsSegmentedControl({
     super.key,
@@ -58,50 +63,93 @@ class BsSegmentedControl<T> extends StatelessWidget {
           padding: EdgeInsets.symmetric(
             horizontal: isCompact ? BsSpacing.xxs : BsSpacing.xs,
           ),
-          child: Stack(
-            children: <Widget>[
-              if (selectedIndex >= 0)
-                Positioned.fill(
-                  top: trackInset + BsSpacing.xxs,
-                  bottom: trackInset + BsSpacing.xxs,
-                  child: _buildIndicator(context, selectedIndex),
-                ),
-              Row(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final BsSegmentLayout layout = _resolveLayout(
+                context,
+                constraints.maxWidth,
+              );
+              return Stack(
                 children: <Widget>[
-                  for (final BsSegmentOption<T> option in options)
-                    Expanded(child: _buildSegment(option)),
+                  if (selectedIndex >= 0)
+                    _buildIndicator(context, layout, selectedIndex, trackInset),
+                  _buildRow(layout),
                 ],
-              ),
-            ],
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  /// 고른 칸 바탕: 칸 사이를 미끄러지며 이동
-  Widget _buildIndicator(BuildContext context, int selectedIndex) {
-    return AnimatedAlign(
+  double get _cellPadding => isCompact ? BsSpacing.xxs : BsSpacing.xs;
+
+  TextStyle get _labelStyle =>
+      isCompact ? BsTypography.meta : BsTypography.label;
+
+  /// 글자 폭 재기 > 칸 폭과 글자 비율 결정
+  BsSegmentLayout _resolveLayout(BuildContext context, double rowWidth) {
+    final double scaledFontSize = MediaQuery.textScalerOf(
+      context,
+    ).scale(_labelStyle.fontSize!);
+    return BsSegmentLayout.resolve(
+      rowWidth: rowWidth,
+      cellPadding: _cellPadding,
+      contentWidths: <double>[
+        for (final BsSegmentOption<T> option in options)
+          option.icon != null
+              ? BsSizes.iconSmall
+              : BsLabelFit.measureWidth(context, option.label, _labelStyle),
+      ],
+      isIconCells: <bool>[
+        for (final BsSegmentOption<T> option in options) option.icon != null,
+      ],
+      // 화면에 그려지는 글자가 가장 작은 글자 토큰 아래로 내려가지 않는 비율
+      minimumLabelScale: math.min(
+        1,
+        BsTypography.caption.fontSize! / scaledFontSize,
+      ),
+    );
+  }
+
+  /// 고른 칸 바탕: 그 칸의 위치·폭으로 미끄러지며 이동
+  Widget _buildIndicator(
+    BuildContext context,
+    BsSegmentLayout layout,
+    int selectedIndex,
+    double trackInset,
+  ) {
+    return AnimatedPositioned(
       duration: BsMotion.resolve(context, BsMotion.tabSlide),
       curve: BsMotion.curve,
-      alignment: Alignment(
-        options.length == 1 ? 0 : selectedIndex / (options.length - 1) * 2 - 1,
-        0,
-      ),
-      child: FractionallySizedBox(
-        widthFactor: 1 / options.length,
-        heightFactor: 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: BsColors.accent,
-            borderRadius: BorderRadius.circular(BsRadius.pill),
-          ),
+      left: layout.toCellLeft(selectedIndex),
+      width: layout.cellWidths[selectedIndex],
+      top: trackInset + BsSpacing.xxs,
+      bottom: trackInset + BsSpacing.xxs,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: BsColors.accent,
+          borderRadius: BorderRadius.circular(BsRadius.pill),
         ),
       ),
     );
   }
 
-  Widget _buildSegment(BsSegmentOption<T> option) {
+  Widget _buildRow(BsSegmentLayout layout) {
+    return Row(
+      children: <Widget>[
+        for (final (int index, BsSegmentOption<T> option) in options.indexed)
+          Expanded(
+            // 폭 비율을 정수로 (균등 배치면 모두 같은 값)
+            flex: (layout.cellWidths[index] * 1000).round(),
+            child: _buildSegment(option, layout.labelScale),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSegment(BsSegmentOption<T> option, double labelScale) {
     final bool isSelected = option.value == selectedValue;
     return BsPressable(
       semanticLabel: option.label,
@@ -111,29 +159,33 @@ class BsSegmentedControl<T> extends StatelessWidget {
       child: Container(
         height: BsSizes.touchTarget,
         alignment: Alignment.center,
-        // 칸 폭이 모자라면 글자를 줄여 옆 칸 글자와 붙지 않게
-        padding: EdgeInsets.symmetric(
-          horizontal: isCompact ? BsSpacing.xxs : BsSpacing.xs,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: _cellPadding),
         child: _buildSegmentContent(
           option,
           isSelected ? BsColors.onAccent : BsColors.textPrimary,
+          labelScale,
         ),
       ),
     );
   }
 
-  Widget _buildSegmentContent(BsSegmentOption<T> option, Color color) {
+  Widget _buildSegmentContent(
+    BsSegmentOption<T> option,
+    Color color,
+    double labelScale,
+  ) {
     final IconData? icon = option.icon;
     if (icon != null) return Icon(icon, size: BsSizes.iconSmall, color: color);
+    // FittedBox: 글자 폭 반올림 오차만 흡수
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
         option.label,
         maxLines: 1,
-        style: (isCompact ? BsTypography.meta : BsTypography.label).copyWith(
-          color: color,
-        ),
+        style: BsLabelFit.scaleStyle(
+          _labelStyle,
+          labelScale,
+        ).copyWith(color: color),
       ),
     );
   }

@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 가로 스크롤 줄: 더 넘길 내용이 남은 쪽 끝을 흐리게 해 이어짐을 알린다 (#601)
@@ -62,7 +64,8 @@ class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
       },
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
-        shaderCallback: _buildFadeShader,
+        // 빌드마다 새 함수 > 흐림 상태가 바뀌면 다시 그림 (같은 메서드 참조는 다시 그리지 않음)
+        shaderCallback: (Rect bounds) => _buildFadeShader(bounds),
         child: SingleChildScrollView(
           controller: _scrollController,
           scrollDirection: Axis.horizontal,
@@ -91,4 +94,78 @@ class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
       stops: <double>[0, fadeStop, 1 - fadeStop, 1],
     ).createShader(bounds);
   }
+}
+
+/// 가로 줄의 고른 항목: 처음 보일 때와 새로 골랐을 때 흐림 폭 바깥의 보이는 자리로 스크롤 (#813)
+class BsScrollRevealTarget extends StatefulWidget {
+  const BsScrollRevealTarget({
+    required this.isSelected,
+    required this.child,
+    super.key,
+  });
+
+  final bool isSelected;
+  final Widget child;
+
+  @override
+  State<BsScrollRevealTarget> createState() => _BsScrollRevealTargetState();
+}
+
+class _BsScrollRevealTargetState extends State<BsScrollRevealTarget> {
+  @override
+  void initState() {
+    super.initState();
+    // 처음에는 움직임 없이 제자리로
+    if (widget.isSelected) _revealAfterLayout(isAnimated: false);
+  }
+
+  @override
+  void didUpdateWidget(BsScrollRevealTarget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isSelected && !oldWidget.isSelected) {
+      _revealAfterLayout(isAnimated: true);
+    }
+  }
+
+  void _revealAfterLayout({required bool isAnimated}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reveal(isAnimated: isAnimated);
+    });
+  }
+
+  /// 가장 가까운 가로 스크롤만 움직임 (바깥 세로 스크롤은 그대로)
+  void _reveal({required bool isAnimated}) {
+    final ScrollableState? scrollable = Scrollable.maybeOf(
+      context,
+      axis: Axis.horizontal,
+    );
+    final RenderObject? target = context.findRenderObject();
+    if (scrollable == null || target == null) return;
+    final ScrollPosition position = scrollable.position;
+    final RenderAbstractViewport viewport = RenderAbstractViewport.of(target);
+    // 왼쪽 끝에 맞춘 위치, 오른쪽 끝에 맞춘 위치 (흐림 폭만큼 안쪽)
+    final double startAligned =
+        viewport.getOffsetToReveal(target, 0).offset - BsSpacing.xl;
+    final double endAligned =
+        viewport.getOffsetToReveal(target, 1).offset + BsSpacing.xl;
+    final double wantedOffset = math.max(
+      math.min(position.pixels, startAligned),
+      endAligned,
+    );
+    final double offset = wantedOffset.clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (offset == position.pixels) return;
+    position.moveTo(
+      offset,
+      duration: isAnimated
+          ? BsMotion.resolve(context, BsMotion.tabSlide)
+          : Duration.zero,
+      curve: BsMotion.curve,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

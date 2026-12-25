@@ -100,7 +100,8 @@ class _CustomSettingItem<T> extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text(title, style: BsTypography.label),
+              // 큰 글자·긴 이름은 줄바꿈
+              Flexible(child: Text(title, style: BsTypography.label)),
               const SizedBox(width: BsSpacing.sm),
               BsTileBadge(
                 label: AppLocalizations.of(context).analysisResultChanges,

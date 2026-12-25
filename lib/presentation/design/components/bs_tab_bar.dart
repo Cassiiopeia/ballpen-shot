@@ -6,6 +6,7 @@ import '../tokens/bs_haptics.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_label_fit.dart';
 import 'bs_pressable.dart';
 
 /// 탭 한 칸: 고르면 반환되는 값 + 아이콘 + 항상 보이는 이름
@@ -46,12 +47,7 @@ class BsTabBar<T> extends StatelessWidget {
       height: BsSizes.tabBarHeight,
       child: Stack(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              for (final BsTabItem<T> tab in tabs)
-                Expanded(child: _buildTab(tab)),
-            ],
-          ),
+          _buildTabRow(),
           if (selectedIndex >= 0)
             Positioned.fill(child: _buildIndicator(context, selectedIndex)),
         ],
@@ -59,7 +55,25 @@ class BsTabBar<T> extends StatelessWidget {
     );
   }
 
-  Widget _buildTab(BsTabItem<T> tab) {
+  /// 탭 줄: 균등 칸, 이름 글자 크기는 가장 긴 이름에 맞춘 하나
+  Widget _buildTabRow() {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double labelScale = BsLabelFit.toSharedScale(<double>[
+          for (final BsTabItem<T> tab in tabs)
+            BsLabelFit.measureWidth(context, tab.label, BsTypography.caption),
+        ], constraints.maxWidth / tabs.length - BsSpacing.xs * 2);
+        return Row(
+          children: <Widget>[
+            for (final BsTabItem<T> tab in tabs)
+              Expanded(child: _buildTab(tab, labelScale)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildTab(BsTabItem<T> tab, double labelScale) {
     final bool isSelected = tab.value == selectedValue;
     final Color foreground = isSelected
         ? BsColors.textPrimary
@@ -77,7 +91,6 @@ class BsTabBar<T> extends StatelessWidget {
           children: <Widget>[
             Icon(tab.icon, size: BsSizes.iconSmall, color: foreground),
             const SizedBox(height: BsSpacing.xxs),
-            // 큰 글자에서 옆 탭 이름과 붙지 않게 칸 안에서 줄임
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
               child: FittedBox(
@@ -85,7 +98,10 @@ class BsTabBar<T> extends StatelessWidget {
                 child: Text(
                   tab.label,
                   maxLines: 1,
-                  style: BsTypography.caption.copyWith(color: foreground),
+                  style: BsLabelFit.scaleStyle(
+                    BsTypography.caption,
+                    labelScale,
+                  ).copyWith(color: foreground),
                 ),
               ),
             ),

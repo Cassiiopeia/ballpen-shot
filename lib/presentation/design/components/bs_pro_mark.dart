@@ -15,6 +15,9 @@ class BsProMark extends StatelessWidget {
 
   final double height;
 
+  /// 표식 높이 > 알약 폭
+  static double toWidth(double height) => height * _widthRatio;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -23,7 +26,7 @@ class BsProMark extends StatelessWidget {
       child: CustomPaint(
         painter: const _ProMarkOutlinePainter(),
         child: SizedBox(
-          width: height * _widthRatio,
+          width: toWidth(height),
           height: height,
           // 글자 크기 설정과 무관하게 알약 안에 맞춤
           child: Padding(
