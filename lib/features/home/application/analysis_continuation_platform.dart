@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/format/analysis_resume_hint.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
@@ -134,7 +135,7 @@ abstract final class AnalysisContinuationTexts {
     AppLocalizations texts,
     AnalysisContinuationProgress progress,
   ) => progress.isPaused
-      ? '${progress.percent}% · ${texts.analysisStatusResumeLine}'
+      ? '${progress.percent}% · ${AnalysisResumeHint.toLine(texts)}'
       : '${progress.percent}%';
 
   // 시스템이 이어 가기를 끝냈을 때 진행 화면 한 줄
