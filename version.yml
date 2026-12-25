@@ -41,24 +41,27 @@
 # - 버전은 항상 높은 버전으로 자동 동기화됩니다
 # ===================================================================
 
-version: "0.83.1"
-version_code: 153 # app build number
+version: "0.84.0"
+version_code: 154 # app build number
 project_types: ["flutter"]   # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 project_paths:                # 타입별 프로젝트 폴더 (레포 루트 기준 상대경로)
   flutter: "."   # pubspec.yaml
 metadata:
-  last_updated: "2026-12-25 06:10:33"
+  last_updated: "2026-12-25 06:35:12"
   last_updated_by: "Cassiiopeia"
   default_branch: "main"
   integrated_from: "projectops"
   integration_date: "2026-12-25"
   template:
     source: "projectops"
-    version: "4.201.13"
+    version: "4.208.1"
     mode: "full"   # 통합 범위(full/version/workflows) — 업데이트 모드 재실행 기준
     integrated_date: "2026-12-25"
     last_update_date: "2026-12-25"
     options:
+      # 코드 PR 에 code-consult 기록이 없으면 merge-pr 가 병합하지 않음
+      merge_gate:
+        code_consult: true
       intent: "none"   # 프로젝트 성격(app/library/both/none/manual) — 배포 질문 유도 기준
       deploy: "none"
       publish: []

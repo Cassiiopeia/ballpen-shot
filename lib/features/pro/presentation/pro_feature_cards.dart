@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_shot_lines.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
@@ -64,9 +65,9 @@ class _PictureCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(title, style: BsTypography.sectionTitle),
+          BsWordText(title, style: BsTypography.sectionTitle),
           const SizedBox(height: BsSpacing.xxs),
-          Text(subtitle, style: BsTypography.meta),
+          BsWordText(subtitle, style: BsTypography.meta),
           const SizedBox(height: BsSpacing.md),
           child,
         ],

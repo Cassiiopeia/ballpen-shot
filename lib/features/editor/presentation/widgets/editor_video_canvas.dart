@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/flight_landing_completion_runner.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bounce_handle.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
@@ -164,6 +165,12 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             dragFocalPoint: _dragFocalPoint,
             canvasZoom: widget.canvasZoom,
             position: widget.playback.position,
+          ),
+          // 착지 뒤 튐의 멈춘 자리 손잡이
+          EditorBounceHandle(
+            playback: widget.playback,
+            canvasZoom: widget.canvasZoom,
+            isPointDragging: widget.isPointDragging,
           ),
           EditorPointRemoveBadge(
             playback: widget.playback,

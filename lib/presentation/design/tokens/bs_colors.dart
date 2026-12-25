@@ -1,31 +1,33 @@
 import 'dart:ui';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 색 토큰: 순수 검정 바탕, 밝기로만 나누는 면 3단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
+/// 색 토큰: 그래파이트 바탕, 밝기와 1px 선으로 나누는 면 3단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
 abstract final class BsColors {
-  // 바탕 (순수 검정). 면은 테두리·그림자 없이 밝기 차로만 구분
-  static const Color background = Color(0xff000000);
+  // 바탕 (그래파이트). 면은 밝기 차와 1px 선으로 구분 (그림자 없음)
+  static const Color background = Color(0xff0d0d0f);
   // 코스 그림의 밤하늘: 장면 위로 하늘을 이어 그릴 때 (ball_course 윗부분 색)
   static const Color courseSky = Color(0xff040c20);
   // 영상 칸 빈 바탕
-  static const Color surface = Color(0xff0d0d0d);
+  static const Color surface = Color(0xff151518);
   // 판 (화면 위 카드)
-  static const Color card = Color(0xff1a1a1a);
+  static const Color card = Color(0xff19191c);
   // 시트·대화상자
-  static const Color sheet = Color(0xff232323);
+  static const Color sheet = Color(0xff1c1c20);
   // 판·시트 안의 판, 보조 버튼, 안 고른 칩
-  static const Color raised = Color(0xff2e2e2e);
+  static const Color raised = Color(0xff26262a);
 
-  // 판 안 줄 구분, 원형 버튼의 옅은 테두리: 흰색 9%
-  static const Color separatorLine = Color(0x17ffffff);
+  // 판·안쪽 판 1px 테두리: 선 색의 원본
+  static const Color line = Color(0xff2a2a2f);
+  // 판 안 줄 구분, 원형 버튼의 옅은 테두리
+  static const Color separatorLine = line;
   // 시트 손잡이: 흰색 24%
   static const Color sheetHandle = Color(0x3dffffff);
   // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)
   static const Color videoOverlayFill = Color(0x8c000000);
   // 유리 면 위 가장자리 반사광: 흰색 18%
   static const Color glassEdgeHighlight = Color(0x2effffff);
-  // 격자 위 떠 있는 작업 줄 바탕: 안쪽 판(#2e2e2e) 94% (뒤 격자가 은은히 비침)
-  static const Color floatingBarFill = Color(0xf02e2e2e);
+  // 격자 위 떠 있는 작업 줄 바탕: 안쪽 판(raised) 94% (뒤 격자가 은은히 비침)
+  static const Color floatingBarFill = Color(0xf026262a);
 
   // 글자: 제목 > 읽는 설명 > 시각·묶음 이름 > 못 누르는 것 (읽는 글은 면 위 명암비 4.5 이상)
   static const Color textPrimary = Color(0xfff5f5f5);

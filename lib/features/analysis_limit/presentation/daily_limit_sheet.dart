@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -53,7 +54,7 @@ class DailyLimitSheet extends ConsumerWidget {
       children: <Widget>[
         BsHeadline(texts.limitTitle(FeatureAccess.freeDailyAnalysisCount)),
         const SizedBox(height: BsSpacing.xs),
-        Text(
+        BsWordText(
           formatResetLine(texts, resetAt, now),
           textAlign: TextAlign.center,
           style: BsTypography.body.copyWith(color: BsColors.textSecondary),

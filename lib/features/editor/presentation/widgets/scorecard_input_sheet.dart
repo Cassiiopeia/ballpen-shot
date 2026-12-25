@@ -9,6 +9,7 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_style_card_row.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_height_reporter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -116,7 +117,11 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
           children: <Widget>[
             BsSheetTitle(texts.editorScorecardTitle),
             const SizedBox(height: BsSpacing.md),
-            Flexible(child: SingleChildScrollView(child: _buildFields(texts))),
+            Flexible(
+              child: BsBottomFade(
+                child: SingleChildScrollView(child: _buildFields(texts)),
+              ),
+            ),
             const SizedBox(height: BsSpacing.md),
             BsPillButton(
               label: texts.commonConfirm,

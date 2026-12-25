@@ -330,7 +330,9 @@ class FileShotRepository implements ShotRepository {
     try {
       final File file = File(path);
       if (await file.exists()) await file.delete();
-    } on FileSystemException catch (_) {}
+    } on FileSystemException catch (error) {
+      AppLogger.warning('shot library delete', 'leftover delete failed', error: error);
+    }
   }
 
   /// 색인 파일 교체 성공 후에만 메모리 색인 갱신
@@ -400,7 +402,9 @@ class FileShotRepository implements ShotRepository {
           await entity.delete();
         }
       }
-    } on FileSystemException catch (_) {}
+    } on FileSystemException catch (error) {
+      AppLogger.warning('shot library delete', 'partial video sweep failed', error: error);
+    }
   }
 
   /// HDR 영상은 SDR 사본으로, 그 외는 그대로 복사 (변환 실패도 원본 복사)
@@ -419,9 +423,7 @@ class FileShotRepository implements ShotRepository {
         await File(partialPath).rename(destinationPath);
         return;
       }
-      try {
-        await File(partialPath).delete();
-      } on FileSystemException catch (_) {}
+      await _deleteQuietly(partialPath);
     }
     await _copyVideoAtomically(sourceVideoPath, destinationPath);
   }
@@ -436,9 +438,7 @@ class FileShotRepository implements ShotRepository {
       await File(sourceVideoPath).copy(partialPath);
       await File(partialPath).rename(destinationPath);
     } catch (_) {
-      try {
-        await File(partialPath).delete();
-      } on FileSystemException catch (_) {}
+      await _deleteQuietly(partialPath);
       rethrow;
     }
   }

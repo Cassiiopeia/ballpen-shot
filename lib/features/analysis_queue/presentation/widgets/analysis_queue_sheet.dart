@@ -68,7 +68,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
 
   // 목록이 미리 잡는 최대 줄 수 (넘으면 스크롤), 안내 자리 줄 수
   static const int _maximumVisibleRows = 5;
-  static const int _noteLineCount = 2;
+  static const int _noteLineCount = 3;
 
   final AnalysisJobRowSource rowSource;
 

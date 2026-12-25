@@ -19,6 +19,7 @@ import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
@@ -51,23 +52,15 @@ class AnalysisOptionPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: BsSpacing.screenEdge,
-        vertical: BsSpacing.sm,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          AnalysisMethodPicker(
-            referenceVideoSeconds: videoDurationSeconds,
-            onCustomSettingsPressed: () => _showCustomSettingsSheet(context),
-          ),
-          const SizedBox(height: BsSpacing.sm),
-          _buildFooter(ref),
-        ],
-      ),
+    // 큰 글자에서 버튼 줄이 늘면 패널 안에서 스크롤
+    return EditorOptionPanelScroll(
+      children: <Widget>[
+        AnalysisMethodPicker(
+          referenceVideoSeconds: videoDurationSeconds,
+          onCustomSettingsPressed: () => _showCustomSettingsSheet(context),
+        ),
+        _buildFooter(ref),
+      ],
     );
   }
 

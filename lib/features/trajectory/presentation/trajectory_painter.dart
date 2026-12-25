@@ -249,6 +249,7 @@ class TrajectoryPainter extends CustomPainter {
     final visibleRange = frame.visibleRange;
     if (visibleRange != null) {
       _drawLine(canvas, size, frame, visibleRange, strokeWidthPixels);
+      _drawBounce(canvas, size, frame.bounceSamples, strokeWidthPixels);
     } else {
       // 선은 다 사라짐: 착지 효과 위치만 계산
       _updateVisiblePath(frame.samples, size, 1, 1);
@@ -308,6 +309,33 @@ class TrajectoryPainter extends CustomPainter {
         strokeWidthPixels: strokeWidthPixels,
       );
     }
+  }
+
+  /// 착지 뒤 튐: 선 끝 색의 가는 선 (#241)
+  void _drawBounce(
+    Canvas canvas,
+    Size size,
+    List<Offset> bounceSamples,
+    double strokeWidthPixels,
+  ) {
+    if (bounceSamples.length < 2) return;
+    final Path path = Path()
+      ..addPolygon(<Offset>[
+        for (final Offset sample in bounceSamples)
+          Offset(sample.dx * size.width, sample.dy * size.height),
+      ], false);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        // 선 끝의 원근 굵기에 맞춤
+        ..strokeWidth =
+            strokeWidthPixels *
+            _visiblePath.depthWidthFactorAt(_visiblePath.lastSampleIndex)
+        ..color = _strokeRenderer.colorAt(1),
+    );
   }
 
   /// 선 위 강조: 흐름(마지막 조각 위), 정점 반짝임

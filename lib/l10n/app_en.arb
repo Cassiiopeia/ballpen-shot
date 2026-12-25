@@ -465,6 +465,7 @@
   "editorStreak": "Trail",
   "editorHeadEffect": "Head effect",
   "editorLandingEffect": "Landing effect",
+  "editorBounce": "Bounce",
   "editorFade": "Fade",
   "editorLinePattern": "Pattern",
   "editorGroundFade": "Ground fade",

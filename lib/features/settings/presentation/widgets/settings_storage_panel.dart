@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_cle
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_usage_bar.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -68,11 +69,13 @@ class SettingsStoragePanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Row(
+        // 큰 글자에서 한 줄에 못 들어가면 용량이 아래 줄로
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: BsSpacing.md,
           children: <Widget>[
-            Expanded(
-              child: Text(texts.storageTitle, style: BsTypography.sectionTitle),
-            ),
+            BsWordText(texts.storageTitle, style: BsTypography.sectionTitle),
             Text(
               totalLabel,
               style: BsTypography.headline.copyWith(
