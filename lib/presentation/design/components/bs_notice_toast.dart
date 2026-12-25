@@ -18,7 +18,7 @@ class BsNoticeToast extends StatelessWidget {
     this.onUndoPressed,
     this.actionLabel,
     this.style = BsSurfaceStyle.floatingBar,
-    this.maxLines = 1,
+    this.maxLines = 2,
     this.secondaryActionLabel,
     this.onSecondaryPressed,
   });
@@ -50,7 +50,8 @@ class BsNoticeToast extends StatelessWidget {
     );
     return BsPanel(
       style: style,
-      radius: maxLines > 1 ? BsRadius.card : BsRadius.pill,
+      // 세 줄 이상 허용하는 알림만 판 모서리
+      radius: maxLines > 2 ? BsRadius.card : BsRadius.pill,
       padding: EdgeInsets.only(
         left: BsSpacing.lg,
         right: onUndoPressed != null ? BsSpacing.sm : BsSpacing.lg,

@@ -10,7 +10,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_lock_mark.dart';
 import 'bs_pressable.dart';
 
-/// 칩: 선택 시 흰 채움 + 검은 글자, 아니면 안쪽 판 색
+/// 칩: 선택 시 흰 채움 + 검은 글자, 아니면 판 색 + 1px 선 + 흐린 글자
 class BsFilterChip extends StatelessWidget {
   const BsFilterChip({
     super.key,
@@ -41,7 +41,7 @@ class BsFilterChip extends StatelessWidget {
     final IconData? icon = this.icon;
     final Color foreground = isSelected
         ? BsColors.onAccent
-        : BsColors.textPrimary;
+        : BsColors.textSecondary;
     return BsPressable(
       semanticLabel: isLocked
           ? '$label, ${AppLocalizations.of(context).commonLocked}'
@@ -61,7 +61,10 @@ class BsFilterChip extends StatelessWidget {
           horizontal: isDense ? BsSpacing.sm : _horizontalPadding,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? BsColors.accent : BsColors.raised,
+          color: isSelected ? BsColors.accent : BsColors.card,
+          border: Border.all(
+            color: isSelected ? BsColors.accent : BsColors.line,
+          ),
           borderRadius: BorderRadius.circular(BsRadius.pill),
         ),
         child: Row(

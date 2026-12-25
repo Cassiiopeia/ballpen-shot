@@ -24,9 +24,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 저장 시트 표시: 옵션 고르기 > 진행 > 결과를 한 시트에서 이어서 보여 줌, 닫힐 때 내보낸 영상 정리
@@ -189,7 +187,7 @@ class EditorExportSheet extends ConsumerWidget {
       return <Widget>[
         BsSheetTitle(
           title ?? texts.commonSaveVideo,
-          trailing: _buildSavedEstimate(texts, ref),
+          summary: _describeSavedEstimate(texts, ref),
         ),
       ];
     }
@@ -213,17 +211,13 @@ class EditorExportSheet extends ConsumerWidget {
     ];
   }
 
-  /// 머리 오른쪽: 저장 길이·예상 크기 (여러 개 저장은 없음)
-  Widget? _buildSavedEstimate(AppLocalizations texts, WidgetRef ref) {
+  /// 머리 요약: 저장 길이·예상 크기 (여러 개 저장은 없음)
+  String? _describeSavedEstimate(AppLocalizations texts, WidgetRef ref) {
     final Duration Function()? readSavedDuration = this.readSavedDuration;
     if (readSavedDuration == null) return null;
-    return Text(
-      '${texts.editorSavedLength} '
-      '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
-      '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}',
-      textAlign: TextAlign.end,
-      style: BsTypography.label.copyWith(color: BsColors.textSecondary),
-    );
+    return '${texts.editorSavedLength} '
+        '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
+        '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
   }
 
   static String _titleOf(AppLocalizations texts, VideoExportStatus status) =>

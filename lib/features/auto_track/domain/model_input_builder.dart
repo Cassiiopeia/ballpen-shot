@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
+import 'align_kernels.dart';
 import 'plane_transform.dart';
 
 /// 컬러 영역 한 장: RGB 화소(행 우선, 3바이트), 영상 프레임 좌표의 왼쪽 위
@@ -62,6 +64,30 @@ abstract final class ModelInputBuilder {
     final int planeSize = width * height;
     for (int frameOrder = 0; frameOrder < _framesPerInput; frameOrder++) {
       final RgbPlane frame = frames[frameOrder];
+      if (AlignKernels.isUsable &&
+          AlignKernelBounds.canReadRgb(
+            rgb: frame.rgb,
+            sourceWidth: frame.width,
+            sourceHeight: frame.height,
+            width: width,
+            height: height,
+          )) {
+        AlignKernels.stackPlane(
+          frame.rgb,
+          frame.width,
+          frame.height,
+          left,
+          top,
+          width,
+          height,
+          Float32List.sublistView(
+            stacked,
+            frameOrder * _channels * planeSize,
+            (frameOrder + 1) * _channels * planeSize,
+          ),
+        );
+        continue;
+      }
       for (int row = 0; row < height; row++) {
         final int sourceRow = top + row;
         if (sourceRow < 0 || sourceRow >= frame.height) continue;
@@ -90,6 +116,29 @@ abstract final class ModelInputBuilder {
     required int height,
   }) {
     final Uint8List warped = Uint8List(width * height * _channels);
+    if (AlignKernels.isUsable &&
+        AlignKernelBounds.canReadRgb(
+          rgb: source.rgb,
+          sourceWidth: source.width,
+          sourceHeight: source.height,
+          width: width,
+          height: height,
+        ) &&
+        AlignKernels.warpBox(
+          source.rgb,
+          source.width,
+          source.height,
+          source.left.toDouble(),
+          source.top.toDouble(),
+          Float64List.fromList(transform.matrix),
+          boxLeft,
+          boxTop,
+          width,
+          height,
+          warped,
+        )) {
+      return RgbPlane(width: width, height: height, rgb: warped);
+    }
     final _Sampler sampler = _Sampler(source);
     // 행렬 값·행마다 같은 곱은 반복 밖에서 한 번 (PlaneTransform.apply 와 같은 식·순서: 결과 비트 동일)
     final List<double> m = transform.matrix;

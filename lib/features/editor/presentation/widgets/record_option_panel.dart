@@ -128,6 +128,10 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
           second: _buildSnapToLandingField(texts),
         ),
         RecordOptionGroup.label => EditorOptionPair(
+          firstChoiceLabels: <String>[
+            for (final TargetMarkerLabel label in TargetMarkerLabel.values)
+              ShotOptionLabels.toLabelKindLabel(texts, label),
+          ],
           first: _buildEnumField<TargetMarkerLabel>(
             texts.editorMarkerLabel,
             TargetMarkerLabel.values,
@@ -137,15 +141,8 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
             (ShotMarkerSettings markers, TargetMarkerLabel label) =>
                 markers.copyWith(targetLabel: label),
           ),
-          second: _buildEnumField<TargetLabelStyle>(
-            texts.editorMarkerLabelStyle,
-            TargetLabelStyle.values,
-            (TargetLabelStyle style) =>
-                ShotOptionLabels.toLabelStyleLabel(texts, style),
-            (ShotMarkerSettings markers) => markers.targetLabelStyle,
-            (ShotMarkerSettings markers, TargetLabelStyle style) =>
-                markers.copyWith(targetLabelStyle: style),
-          ),
+          second: _buildLabelStyleField(texts),
+          stackedSecond: _buildLabelStyleField(texts, isLabelInline: true),
         ),
         RecordOptionGroup.distance => RecordDistanceOptionPair(
           onDistanceChanged: _revealMarkers,
@@ -165,15 +162,32 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
         ),
       };
 
+  Widget _buildLabelStyleField(
+    AppLocalizations texts, {
+    bool isLabelInline = false,
+  }) => _buildEnumField<TargetLabelStyle>(
+    texts.editorMarkerLabelStyle,
+    TargetLabelStyle.values,
+    (TargetLabelStyle style) =>
+        ShotOptionLabels.toLabelStyleLabel(texts, style),
+    (ShotMarkerSettings markers) => markers.targetLabelStyle,
+    (ShotMarkerSettings markers, TargetLabelStyle style) =>
+        markers.copyWith(targetLabelStyle: style),
+    isLabelInline: isLabelInline,
+  );
+
   Widget _buildEnumField<T extends Enum>(
     String label,
     List<T> choices,
     String Function(T choice) labelOf,
     T Function(ShotMarkerSettings markers) valueOf,
-    ShotMarkerSettings Function(ShotMarkerSettings markers, T choice) withValue,
-  ) {
+    ShotMarkerSettings Function(ShotMarkerSettings markers, T choice)
+    withValue, {
+    bool isLabelInline = false,
+  }) {
     return EditorMarkerOptionField<T>(
       label: label,
+      isLabelInline: isLabelInline,
       options: <BsSegmentOption<T>>[
         for (final T choice in choices)
           BsSegmentOption<T>(label: labelOf(choice), value: choice),

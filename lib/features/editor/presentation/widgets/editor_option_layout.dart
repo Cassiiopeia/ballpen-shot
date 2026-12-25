@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -99,14 +100,45 @@ class EditorOptionPair extends StatelessWidget {
     required this.first,
     this.second,
     this.third,
+    this.firstChoiceLabels = const <String>[],
+    this.stackedSecond,
   });
 
   final Widget first;
   final Widget? second;
   final Widget? third;
+  // 첫 칸의 선택지: 절반 폭에서 글자가 작아지면 두 칸을 위아래로 한 줄씩
+  final List<String> firstChoiceLabels;
+  // 위아래로 놓을 때의 둘째 칸 (이름을 같은 줄에 두어 패널 높이를 줄임)
+  final Widget? stackedSecond;
 
   @override
   Widget build(BuildContext context) {
+    if (firstChoiceLabels.isEmpty) return _buildSideBySide();
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          BsSegmentedControl.isCramped(
+            context,
+            firstChoiceLabels,
+            (constraints.maxWidth - BsSpacing.md) / 2,
+          )
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                first,
+                if (stackedSecond ?? second
+                    case final Widget below) ...<Widget>[
+                  const SizedBox(height: BsSpacing.sm),
+                  below,
+                ],
+              ],
+            )
+          : _buildSideBySide(),
+    );
+  }
+
+  Widget _buildSideBySide() {
     final Widget? second = this.second;
     return Row(
       // 위 정렬: 칸마다 라벨 높이가 달라도 이름 줄이 나란함 (#414)

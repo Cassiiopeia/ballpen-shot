@@ -79,4 +79,43 @@ abstract final class AlignKernels {
     int stride,
     Float64List shift,
   ) => throw UnsupportedError('align kernels');
+
+  static void stackPlane(
+    Uint8List rgb,
+    int sourceWidth,
+    int sourceHeight,
+    int left,
+    int top,
+    int width,
+    int height,
+    Float32List stacked,
+  ) => throw UnsupportedError('align kernels');
+
+  static bool warpBox(
+    Uint8List rgb,
+    int sourceWidth,
+    int sourceHeight,
+    double planeLeft,
+    double planeTop,
+    Float64List matrix,
+    int boxLeft,
+    int boxTop,
+    int width,
+    int height,
+    Uint8List warped,
+  ) => throw UnsupportedError('align kernels');
+
+  static bool trackLevel({
+    required Float32List fromPixels,
+    required Float32List gradientX,
+    required Float32List gradientY,
+    required int fromWidth,
+    required int fromHeight,
+    required Float32List toPixels,
+    required int toWidth,
+    required int toHeight,
+    required Float64List start,
+    required Float64List next,
+    required Uint8List tracked,
+  }) => throw UnsupportedError('align kernels');
 }

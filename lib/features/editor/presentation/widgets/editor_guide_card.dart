@@ -109,7 +109,6 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
                 KoreanLineBreak.keepWordsWhole(
                   EditorGuideCard.toMessage(texts, step),
                 ),
-                maxLines: 2,
                 style: BsTypography.label,
               ),
             ),

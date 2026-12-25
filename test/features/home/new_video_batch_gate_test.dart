@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
@@ -76,7 +77,11 @@ void main() {
       tester,
       eachDuration: const Duration(hours: 1),
     );
-    expect(find.text(texts.longVideosTitle(2)), findsOneWidget);
+    // 큰 제목은 낱말이 갈리지 않게 이어 그림
+    expect(
+      find.text(KoreanLineBreak.keepWordsWhole(texts.longVideosTitle(2))),
+      findsOneWidget,
+    );
     await tester.tap(find.text(texts.longVideoAnalyze));
     await tester.pumpAndSettle();
     expect(accepted, videoPaths);

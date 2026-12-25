@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
@@ -47,7 +46,7 @@ class EditorExportBatchPanel extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         // 큰 글자에서 낱말 중간이 끊기지 않게
-        BsHeadline(KoreanLineBreak.keepWordsWhole(_titleOf(texts, batch))),
+        BsHeadline(_titleOf(texts, batch)),
         const SizedBox(height: BsSpacing.lg),
         ExportSteadyBody(
           heightReference: _buildRunningBody(

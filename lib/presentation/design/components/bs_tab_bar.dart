@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_colors.dart';
-import '../tokens/bs_glow.dart';
 import '../tokens/bs_haptics.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
@@ -22,7 +21,7 @@ class BsTabItem<T> {
   final IconData icon;
 }
 
-/// 아래 탭 줄: 아이콘 위 이름 아래, 선택 탭은 위쪽 가는 흰 선(+ 약한 glow)이 미끄러지듯 이동 (선택 없음 null > 선 숨김)
+/// 아래 탭 줄: 아이콘 위 이름 아래, 선택 탭은 위쪽 가는 색 띠(PRO 표식 색)가 미끄러지듯 이동 (선택 없음 null > 선 숨김)
 class BsTabBar<T> extends StatelessWidget {
   const BsTabBar({
     super.key,
@@ -111,7 +110,7 @@ class BsTabBar<T> extends StatelessWidget {
     );
   }
 
-  /// 위쪽 가는 흰 선: 선택 칸 위로 0.28초 곡선 이동
+  /// 위쪽 가는 색 띠: 선택 칸 위로 0.28초 곡선 이동
   Widget _buildIndicator(BuildContext context, int selectedIndex) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -131,8 +130,9 @@ class BsTabBar<T> extends StatelessWidget {
                   height: BsSizes.tabIndicatorHeight,
                   child: const DecoratedBox(
                     decoration: BoxDecoration(
-                      color: BsColors.accent,
-                      boxShadow: BsGlow.tabIndicator,
+                      gradient: LinearGradient(
+                        colors: BsColors.proMarkStroke,
+                      ),
                     ),
                   ),
                 ),

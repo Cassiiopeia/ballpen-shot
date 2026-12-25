@@ -23,11 +23,6 @@ abstract final class BsGlow {
     BoxShadow(color: _white55, blurRadius: 10),
   ];
 
-  // 탭 표시 선 빛 번짐: 0 0 10 흰 60%
-  static const List<BoxShadow> tabIndicator = <BoxShadow>[
-    BoxShadow(color: Color(0x99ffffff), blurRadius: 10),
-  ];
-
   // 저장 완료 영상 카드 그림자: 0 0 24 검정
   static const List<BoxShadow> savedCard = <BoxShadow>[
     BoxShadow(color: BsSceneColors.shadow, blurRadius: 24),

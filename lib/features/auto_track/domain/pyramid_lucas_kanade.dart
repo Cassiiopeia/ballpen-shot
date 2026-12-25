@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'align_kernel_bounds.dart';
+import 'align_kernels.dart';
 import 'corner_feature_detector.dart';
 import 'optical_flow_pyramid.dart';
 
@@ -27,10 +29,65 @@ abstract final class PyramidLucasKanade {
     OpticalFlowPyramid to,
     List<FeaturePoint> points,
   ) {
+    if (AlignKernels.isUsable && points.isNotEmpty) {
+      final List<FeaturePoint?>? tracked = _trackNative(from, to, points);
+      if (tracked != null) return tracked;
+    }
     final _WindowBuffers buffers = _WindowBuffers();
     return <FeaturePoint?>[
       for (final FeaturePoint point in points)
         _trackPoint(from, to, point, buffers),
+    ];
+  }
+
+  /// track 과 같은 계산을 층마다 C 로 (좌표가 수가 아니거나 버퍼가 작으면 null > Dart)
+  static List<FeaturePoint?>? _trackNative(
+    OpticalFlowPyramid from,
+    OpticalFlowPyramid to,
+    List<FeaturePoint> points,
+  ) {
+    final int count = points.length;
+    final Float64List start = Float64List(count * 2);
+    final Float64List next = Float64List(count * 2);
+    final Uint8List tracked = Uint8List(count);
+    for (int level = maximumLevel; level >= 0; level--) {
+      final OpticalFlowLevel source = from.levels[level];
+      final OpticalFlowLevel target = to.levels[level];
+      final double scale = 1 / (1 << level);
+      for (int index = 0; index < count; index++) {
+        start[index * 2] = points[index].x * scale - _half;
+        start[index * 2 + 1] = points[index].y * scale - _half;
+        if (level == maximumLevel) {
+          next[index * 2] = start[index * 2];
+          next[index * 2 + 1] = start[index * 2 + 1];
+        } else {
+          next[index * 2] = next[index * 2] * 2 + _half;
+          next[index * 2 + 1] = next[index * 2 + 1] * 2 + _half;
+        }
+      }
+      if (!AlignKernelBounds.holds(source.pixels, source.width, source.height) ||
+          !AlignKernelBounds.holds(target.pixels, target.width, target.height) ||
+          !AlignKernels.trackLevel(
+            fromPixels: source.pixels,
+            gradientX: source.gradientX,
+            gradientY: source.gradientY,
+            fromWidth: source.width,
+            fromHeight: source.height,
+            toPixels: target.pixels,
+            toWidth: target.width,
+            toHeight: target.height,
+            start: start,
+            next: next,
+            tracked: tracked,
+          )) {
+        return null;
+      }
+    }
+    return <FeaturePoint?>[
+      for (int index = 0; index < count; index++)
+        tracked[index] == 1
+            ? (x: next[index * 2] + _half, y: next[index * 2 + 1] + _half)
+            : null,
     ];
   }
 

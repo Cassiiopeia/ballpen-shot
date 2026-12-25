@@ -109,6 +109,10 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
       ),
     ),
     EffectOptionGroup.head => EditorOptionPair(
+      firstChoiceLabels: <String>[
+        for (final TrajectoryHeadEffect effect in TrajectoryHeadEffect.values)
+          TrajectoryOptionLabels.toHeadEffectLabel(texts, effect),
+      ],
       first: _buildEnumField<TrajectoryHeadEffect>(
         texts.editorHeadEffect,
         TrajectoryHeadEffect.values,
@@ -125,8 +129,21 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
         (TrajectoryStyle style, bool isEnabled) =>
             style.copyWith(hasApexMarker: isEnabled),
       ),
+      stackedSecond: _buildToggleField(
+        texts,
+        texts.editorPointApex,
+        (TrajectoryStyle style) => style.hasApexMarker,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(hasApexMarker: isEnabled),
+        isLabelInline: true,
+      ),
     ),
     EffectOptionGroup.landing => _LandingFields(
+      effectLabels: <String>[
+        for (final TrajectoryLandingEffect effect
+            in TrajectoryLandingEffect.values)
+          TrajectoryOptionLabels.toLandingEffectLabel(texts, effect),
+      ],
       effect: _buildEnumField<TrajectoryLandingEffect>(
         texts.editorLandingEffect,
         TrajectoryLandingEffect.values,
@@ -144,6 +161,16 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
             style.copyWith(isFadeOutEnabled: isEnabled),
         // 켬 = 착지 후 잠시 뒤 사라짐
         enabledLabel: texts.editorFadeAfterLanding,
+      ),
+      stackedSecond: _buildToggleField(
+        texts,
+        texts.editorFade,
+        (TrajectoryStyle style) => style.isFadeOutEnabled,
+        (TrajectoryStyle style, bool isEnabled) =>
+            style.copyWith(isFadeOutEnabled: isEnabled),
+        // 켬 = 착지 후 잠시 뒤 사라짐
+        enabledLabel: texts.editorFadeAfterLanding,
+        isLabelInline: true,
       ),
     ),
     EffectOptionGroup.line => _buildLineFields(texts),
@@ -218,9 +245,11 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
     bool Function(TrajectoryStyle style) valueOf,
     TrajectoryStyle Function(TrajectoryStyle style, bool isEnabled) withValue, {
     String? enabledLabel,
+    bool isLabelInline = false,
   }) {
     return EditorStyleOptionField<bool>(
       label: label,
+      isLabelInline: isLabelInline,
       options: EditorStyleOptionField.toggleOptions(
         texts,
         enabledLabel: enabledLabel,
@@ -233,17 +262,33 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
 
 /// 착지 묶음: 착지 효과 · 페이드 · 착지 뒤 튐 (튐은 끝이 착지인 타구가 정해질 때만)
 class _LandingFields extends ConsumerWidget {
-  const _LandingFields({required this.effect, required this.fade});
+  const _LandingFields({
+    required this.effectLabels,
+    required this.effect,
+    required this.fade,
+    required this.stackedSecond,
+  });
 
+  // 착지 효과 선택지: 칸 폭에서 글자가 작아지면 한 줄 전체 폭
+  final List<String> effectLabels;
   final Widget effect;
   final Widget fade;
+  // 두 칸을 위아래로 놓을 때의 페이드 칸
+  final Widget stackedSecond;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final BallFlight? flight = ref.watch(
       editorProvider.select(EditorBounceActions.findBounceTarget),
     );
-    if (flight == null) return EditorOptionPair(first: effect, second: fade);
+    if (flight == null) {
+      return EditorOptionPair(
+        firstChoiceLabels: effectLabels,
+        first: effect,
+        second: fade,
+        stackedSecond: stackedSecond,
+      );
+    }
     final AppLocalizations texts = AppLocalizations.of(context);
     final bool isPro = ref.watch(
       featureAccessProvider.select(
@@ -254,28 +299,44 @@ class _LandingFields extends ConsumerWidget {
     void apply(bool isNextEnabled) => ref
         .read(editorProvider.notifier)
         .setBounceEnabled(isEnabled: isNextEnabled);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: <Widget>[
-        Expanded(child: effect),
-        const SizedBox(width: BsSpacing.md),
-        Expanded(child: fade),
-        const SizedBox(width: BsSpacing.md),
-        Expanded(
-          child: EditorOptionField(
-            label: texts.editorBounce,
-            isLocked: !isPro,
-            child: TrajectorySegmentPicker<bool>(
-              options: EditorStyleOptionField.toggleOptions(texts),
-              selectedValue: isEnabled,
-              // 켜는 것만 잠금: 지우기는 누구나
-              isLocked: !isPro && !isEnabled,
-              onPicked: apply,
-              onLockedPicked: (_) => unawaited(_offerPro(context, ref, apply)),
-            ),
-          ),
-        ),
-      ],
+    final Widget bounce = EditorOptionField(
+      label: texts.editorBounce,
+      isLocked: !isPro,
+      child: TrajectorySegmentPicker<bool>(
+        options: EditorStyleOptionField.toggleOptions(texts),
+        selectedValue: isEnabled,
+        // 켜는 것만 잠금: 지우기는 누구나
+        isLocked: !isPro && !isEnabled,
+        onPicked: apply,
+        onLockedPicked: (_) => unawaited(_offerPro(context, ref, apply)),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double columnWidth =
+            (constraints.maxWidth - BsSpacing.md * 2) / 3;
+        if (BsSegmentedControl.isCramped(context, effectLabels, columnWidth)) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              effect,
+              const SizedBox(height: BsSpacing.sm),
+              EditorOptionPair(first: fade, second: bounce),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Expanded(child: effect),
+            const SizedBox(width: BsSpacing.md),
+            Expanded(child: fade),
+            const SizedBox(width: BsSpacing.md),
+            Expanded(child: bounce),
+          ],
+        );
+      },
     );
   }
 }
