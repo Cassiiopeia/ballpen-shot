@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 선 고르기 판의 문구: 화면 언어마다 하나
 class TrajectoryStylePanelTexts {
@@ -30,14 +31,29 @@ class TrajectoryStylePanelTexts {
     this.moreTitle = '',
   });
 
-  static const TrajectoryStylePanelTexts korean = TrajectoryStylePanelTexts(
-    presetTitle: TrajectoryOptionPanel.presetTitle,
-    colorTitle: TrajectoryOptionPanel.colorTitle,
-    thicknessTitle: TrajectoryOptionPanel.thicknessTitle,
-    tailTitle: TrajectoryOptionPanel.tailTitle,
-    fadeTitle: '자동 페이드',
-    fadeDescription: '착지 후 선이 서서히 사라져요',
-  );
+  /// 번역 > 판이 받는 글 묶음 (설정의 새 영상의 선, 첫 실행, 보관함 선 바꾸기)
+  factory TrajectoryStylePanelTexts.of(AppLocalizations texts) =>
+      TrajectoryStylePanelTexts(
+        presetTitle: texts.lineStylePresetTitle,
+        colorTitle: texts.lineStyleColorTitle,
+        thicknessTitle: texts.lineStyleThicknessTitle,
+        tailTitle: texts.lineStyleTailTitle,
+        fadeTitle: texts.lineStyleFadeTitle,
+        fadeDescription: texts.lineStyleFadeDescription,
+        moreTitle: texts.lineStyleMoreTitle,
+        thicknessLabels: <String>[
+          texts.lineThicknessThin,
+          texts.lineThicknessMedium,
+          texts.lineThicknessThick,
+        ],
+        tailLabels: <String>[
+          texts.lineTailFull,
+          texts.lineTailLong,
+          texts.lineTailShort,
+        ],
+        toPresetName: (TrajectoryPreset preset) =>
+            texts.linePresetName(preset.id, preset.name),
+      );
 
   final String presetTitle;
   final String colorTitle;

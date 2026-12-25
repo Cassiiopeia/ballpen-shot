@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -23,6 +22,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 목록 시트 한 줄의 내용과 동작: 샷을 아는 쪽(홈)이 채움
 class AnalysisJobRowSource {
@@ -65,8 +65,6 @@ Future<void> showAnalysisQueueSheet(
 class AnalysisQueueSheet extends ConsumerWidget {
   const AnalysisQueueSheet({super.key, required this.rowSource});
 
-  static const String title = '분석';
-  static const String dismissAllLabel = '모두 지우기';
   // 목록이 미리 잡는 최대 줄 수 (넘으면 스크롤), 안내 자리 줄 수
   static const int _maximumVisibleRows = 5;
   static const int _noteLineCount = 2;
@@ -75,6 +73,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AnalysisQueueSummary summary = ref.watch(
       analysisQueueProvider.select(AnalysisQueueSummary.fromJobs),
     );
@@ -109,14 +108,14 @@ class AnalysisQueueSheet extends ConsumerWidget {
             buildPreview: rowSource.buildPreview,
           ),
         ),
-        _buildHeader(ref, summary),
+        _buildHeader(ref, texts, summary),
         SizedBox(
           height:
               textScaler.scale(BsTypography.label.fontSize!) *
                   (BsTypography.label.height ?? 1.4) *
                   _noteLineCount +
               BsSpacing.sm,
-          child: _buildNotes(summary, isPaused),
+          child: _buildNotes(texts, summary, isPaused),
         ),
         ConstrainedBox(
           constraints: const BoxConstraints(
@@ -154,16 +153,20 @@ class AnalysisQueueSheet extends ConsumerWidget {
   }
 
   /// 머리 줄 아래 안내: 메모리 대기면 멈춤 두 줄, 진행 중이면 앱 밖 분석 안내, 다 못 찾으면 다음 행동
-  Widget _buildNotes(AnalysisQueueSummary summary, bool isPaused) {
+  Widget _buildNotes(
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+    bool isPaused,
+  ) {
     final List<String> lines = isPaused
-        ? const <String>[
-            AutoTrackStatusLabels.pausedForMemoryLine,
-            AnalysisPauseLabels.resumeLine,
+        ? <String>[
+            AutoTrackStatusLabels.toPausedForMemoryLine(texts),
+            texts.analysisStatusResumeLine,
           ]
         : summary.hasActiveJob
         ? <String>[rowSource.readBackgroundLine()]
         : summary.failedCount == 0 && !_hasFoundBall(summary)
-        ? const <String>[AnalysisStatusLabels.nothingFoundLine]
+        ? <String>[AnalysisStatusLabels.toNothingFoundLine(texts)]
         : const <String>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,9 +194,13 @@ class AnalysisQueueSheet extends ConsumerWidget {
       );
 
   /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
-  Widget _buildHeader(WidgetRef ref, AnalysisQueueSummary summary) {
+  Widget _buildHeader(
+    WidgetRef ref,
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+  ) {
     return BsSheetTitle(
-      title,
+      texts.queueTitle,
       // 글과 버튼이 바뀌어도 머리 줄 높이는 같음
       trailing: SizedBox(
         height: BsSizes.rowButtonHeight,
@@ -201,7 +208,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
           widthFactor: 1,
           child: summary.hasActiveJob
               ? Text(
-                  AnalysisStatusLabels.formatEndedCount(summary),
+                  AnalysisStatusLabels.formatEndedCount(texts, summary),
                   style: BsTypography.label.copyWith(
                     color: BsColors.textSecondary,
                     fontFeatures: const <FontFeature>[
@@ -210,7 +217,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
                   ),
                 )
               : BsPillButton(
-                  label: dismissAllLabel,
+                  label: texts.queueDismissAll,
                   isCompact: true,
                   onPressed: () {
                     ref

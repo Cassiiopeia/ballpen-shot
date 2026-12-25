@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/l10n/app_localizations.dart';
-import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_done_seen_notifier.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
@@ -19,7 +18,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_progress_spinner.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
@@ -82,13 +80,15 @@ class AnalysisProgressCard extends ConsumerWidget {
     final String title = switch (importState.phase) {
       VideoImportPhase.importing ||
       VideoImportPhase.completed => VideoImportLabels.formatImporting(
+        texts,
         importState.importedCount,
         importState.totalCount,
       ),
       VideoImportPhase.cancelled => VideoImportLabels.formatCancelled(
+        texts,
         importState.importedCount,
       ),
-      _ => VideoImportLabels.preparing,
+      _ => VideoImportLabels.toPreparing(texts),
     };
     return _buildCard(
       title: title,
@@ -104,7 +104,7 @@ class AnalysisProgressCard extends ConsumerWidget {
       ),
       trailing: importState.isRunning
           ? BsPillButton(
-              label: BsLabels.cancel,
+              label: texts.commonCancel,
               isCompact: true,
               isDense: true,
               onPressed: () =>
@@ -128,14 +128,18 @@ class AnalysisProgressCard extends ConsumerWidget {
     // 분석 중인 영상, 끝났으면 마지막 영상 그림
     final AnalysisJob shownJob = summary.analyzingJob ?? jobs.last;
     final String title = isDone
-        ? AnalysisStatusLabels.formatDoneTitle(summary)
-        : AnalysisStatusLabels.formatCardTitle(summary, isPaused: isPaused);
+        ? AnalysisStatusLabels.formatDoneTitle(texts, summary)
+        : AnalysisStatusLabels.formatCardTitle(
+            texts,
+            summary,
+            isPaused: isPaused,
+          );
     final String line = !isDone
         ? (isPaused
-              ? AnalysisPauseLabels.resumeLine
-              : AnalysisStatusLabels.formatCardLine(summary))
+              ? texts.analysisStatusResumeLine
+              : AnalysisStatusLabels.formatCardLine(texts, summary))
         : hasFailed
-        ? AnalysisStatusLabels.formatFailedNote(summary.failedCount)
+        ? texts.analysisCardFailedNote(summary.failedCount)
         : texts.analysisCardOpenResultNote;
     return _buildCard(
       title: title,
@@ -145,7 +149,7 @@ class AnalysisProgressCard extends ConsumerWidget {
       thumbnail: buildThumbnail(shownJob),
       trailing: hasFailed
           ? BsPillButton(
-              label: BsLabels.retry,
+              label: texts.commonRetry,
               isCompact: true,
               isDense: true,
               isPrimary: true,

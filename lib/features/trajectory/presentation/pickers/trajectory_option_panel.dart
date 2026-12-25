@@ -14,12 +14,6 @@ class TrajectoryOptionPanel extends StatelessWidget {
     this.isLocked = false,
   });
 
-  // 구역 이름
-  static const String presetTitle = '선 모양';
-  static const String colorTitle = '색';
-  static const String thicknessTitle = '두께';
-  static const String tailTitle = '꼬리';
-
   final String title;
   final Widget child;
   final bool isLocked;

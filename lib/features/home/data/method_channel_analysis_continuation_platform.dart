@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:ballpen_shot/core/config/native_channel_names.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/core/l10n/device_localizations.dart';
 
 /// 네이티브 채널 기반 앱 밖 이어 가기 (#152)
 /// Android AnalysisContinuationService(포그라운드 서비스), iOS AnalysisContinuationChannel.swift
@@ -71,16 +73,18 @@ class MethodChannelAnalysisContinuationPlatform
       });
 
   /// 진행 > 채널 인자 (문구는 Dart 원본, 진행률은 0..100)
-  Map<String, Object?> _toArguments(AnalysisContinuationProgress progress) =>
-      <String, Object?>{
-        'title': AnalysisContinuationTexts.toProgressTitle(progress),
-        'detail': AnalysisContinuationTexts.toProgressDetail(progress),
-        'percent': progress.percent,
-        // iOS: 시스템이 작업을 끝낼 때 보여 줄 문구
-        'pausedTitle': AnalysisContinuationTexts.toPausedTitle(progress),
-        'pausedDetail': AnalysisContinuationTexts.resumeOnOpenDetail,
-        'cancelLabel': AnalysisContinuationTexts.cancelAction,
-      };
+  Map<String, Object?> _toArguments(AnalysisContinuationProgress progress) {
+    final AppLocalizations texts = lookupDeviceLocalizations();
+    return <String, Object?>{
+      'title': AnalysisContinuationTexts.toProgressTitle(texts, progress),
+      'detail': AnalysisContinuationTexts.toProgressDetail(texts, progress),
+      'percent': progress.percent,
+      // iOS: 시스템이 작업을 끝낼 때 보여 줄 문구
+      'pausedTitle': AnalysisContinuationTexts.toPausedTitle(texts, progress),
+      'pausedDetail': AnalysisContinuationTexts.toResumeOnOpenDetail(texts),
+      'cancelLabel': AnalysisContinuationTexts.toCancelAction(texts),
+    };
+  }
 
   /// 네이티브 > Dart 사건 + 사유 인자 (모르는 메서드는 무시)
   Future<void> _onNativeCall(MethodCall call) async {

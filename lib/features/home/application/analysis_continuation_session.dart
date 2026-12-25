@@ -15,6 +15,8 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/data/method_channel_analysis_continuation_platform.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/core/l10n/device_localizations.dart';
 
 /// 앱 밖 이어 가기를 쓸 수 있는 플랫폼인지 (Android, iOS)
 final isAnalysisContinuationSupportedProvider = Provider<bool>(
@@ -201,9 +203,10 @@ class AnalysisContinuationSession {
       'batch ended outside app : finished=${progress.finishedCount}'
       ' failed=${progress.failedCount}',
     );
+    final AppLocalizations texts = lookupDeviceLocalizations();
     await _notifyIfPermitted(
-      title: AnalysisContinuationTexts.toCompletionTitle(progress),
-      detail: AnalysisContinuationTexts.toCompletionDetail(progress),
+      title: AnalysisContinuationTexts.toCompletionTitle(texts, progress),
+      detail: AnalysisContinuationTexts.toCompletionDetail(texts, progress),
     );
   }
 
@@ -233,10 +236,14 @@ class AnalysisContinuationSession {
         final AnalysisContinuationProgress pausedProgress = _progress;
         _pauseQueue();
         if (!isTimeLimited) return;
+        final AppLocalizations texts = lookupDeviceLocalizations();
         unawaited(
           _notifyIfPermitted(
-            title: AnalysisContinuationTexts.toPausedTitle(pausedProgress),
-            detail: AnalysisContinuationTexts.resumeOnOpenDetail,
+            title: AnalysisContinuationTexts.toPausedTitle(
+              texts,
+              pausedProgress,
+            ),
+            detail: AnalysisContinuationTexts.toResumeOnOpenDetail(texts),
           ),
         );
     }

@@ -17,7 +17,7 @@
   "analysisBest": "가장 정확하게",
   "introTimePerShotHint": "한 샷에 빠르게 약 3분 · 가장 정확하게 약 7~12분",
   "introChangeLaterHint": "휴대폰마다 달라요 · 설정에서 바꿀 수 있어요",
-  "introPickVideo": "영상 고르기",
+  "commonPickVideo": "영상 고르기",
   "lineStylePresetTitle": "선 모양",
   "lineStyleColorTitle": "색",
   "lineStyleThicknessTitle": "두께",
@@ -382,13 +382,405 @@
       }
     }
   },
+  "commonBack": "뒤로",
+  "commonFavorites": "즐겨찾기",
+  "commonCancelAnalysis": "분석 취소",
+  "commonReanalyze": "다시 분석",
+  "commonRetry": "다시 시도",
+  "commonUndo": "되돌리기",
+  "commonAnalysisContinues": "다른 앱을 써도 계속 분석해요",
+  "commonAnalysisNeedsApp": "앱을 켜 두면 끝까지 분석해요",
+  "commonImportingVideo": "영상 가져오는 중",
+  "commonColorRed": "빨강",
+  "commonColorWhite": "흰색",
+  "commonColorYellow": "노랑",
+  "commonColorOrange": "주황",
+  "commonColorLime": "라임",
+  "commonColorMint": "민트",
+  "commonColorSky": "하늘",
+  "commonColorBlue": "파랑",
+  "commonColorPurple": "보라",
+  "commonColorPink": "분홍",
+  "analysisStatusAnalyzing": "분석 중",
+  "analysisStatusPaused": "잠시 멈춤",
+  "analysisStatusResumeLine": "여유가 생기면 이어서 할게요",
+  "analysisStatusPausedForMemory": "메모리가 부족해 잠시 멈췄어요",
+  "analysisStatusStepFinding": "공 찾는 중",
+  "analysisStatusStepImpact": "치는 순간 확인",
+  "analysisStatusStepDrawing": "궤적 그리는 중",
+  "analysisStatusShortFinding": "공 찾기",
+  "analysisStatusShortImpact": "치는 순간",
+  "analysisStatusShortLine": "궤적",
+  "analysisStatusWaitingTitle": "분석 대기 중",
+  "analysisStatusWaiting": "분석 대기",
+  "analysisStatusFailedPill": "분석 실패",
+  "analysisStatusPercent": "분석 {percent}",
+  "@analysisStatusPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisStatusElapsed": "{duration} 지남",
+  "@analysisStatusElapsed": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisStatusRemaining": "약 {duration} 남음",
+  "@analysisStatusRemaining": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "analysisStatusFailureTimeout": "시간 안에 분석하지 못했어요",
+  "analysisStatusFailureFile": "영상 파일을 읽지 못했어요",
+  "analysisStatusFailureFormat": "영상 형식을 읽지 못했어요",
+  "analysisStatusFailureOpen": "영상을 열지 못했어요",
+  "analysisStatusFailureIncomplete": "분석을 끝내지 못했어요",
+  "analysisStatusFailureMemory": "메모리가 부족해 멈췄어요",
+  "analysisStatusFailureUnknown": "영상을 분석하지 못했어요",
+  "analysisStatusShotCount": "타구 {count}개",
+  "@analysisStatusShotCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisStatusShotsFound": "타구 {count}개 찾음",
+  "@analysisStatusShotsFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisStatusPossibleCount": "후보 {count}개",
+  "@analysisStatusPossibleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisStatusPointCount": "점 {count}개",
+  "@analysisStatusPointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisStatusNotFound": "못 찾음",
+  "analysisStatusFailedCount": "실패 {count}개",
+  "@analysisStatusFailedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisStatusApplyAuto": "자동 궤적 적용",
+  "analysisStatusImpactNotFound": "임팩트를 찾지 못했어요",
+  "queueTitle": "분석",
+  "queueDismissAll": "모두 지우기",
+  "queueSceneDescription": "공이 날아가며 분석 진행을 보여 주는 장면",
+  "queueNothingFound": "공을 못 찾았어요. 다른 영상으로 하거나 편집에서 치는 순간을 직접 지정해 보세요",
+  "queueWaitingPosition": "대기 · {position}번째",
+  "@queueWaitingPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "queueFinishedTitle": "분석 끝 {count}개",
+  "@queueFinishedTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueEndedCount": "{ended}/{total} 끝",
+  "@queueEndedCount": {
+    "placeholders": {
+      "ended": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "queueEditSemantic": "{title} 편집",
+  "@queueEditSemantic": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationAnalysisDone": "분석 완료 {count}개",
+  "@notificationAnalysisDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationAnalysisFailed": "분석 실패 {count}개",
+  "@notificationAnalysisFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationMemoryDetail": "앱에서 다시 분석해 주세요",
+  "notificationResumeOnOpen": "앱을 열면 이어서 할게요",
+  "homeIntroduction": "스윙 영상 위에 공 궤적을 그려요",
+  "homeLibraryReadFailed": "보관함을 읽지 못했어요",
+  "homeOpeningVideo": "영상 여는 중",
+  "homeOpenFailed": "영상을 열지 못했어요. 다른 영상을 골라 주세요",
+  "homeSkippedVideos": "영상 {count}개를 가져오지 못했어요. 다시 골라 주세요",
+  "@homeSkippedVideos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeImportLowSpaceTitle": "저장 공간이 부족해요",
+  "homeImportLowSpaceBody": "{count}개만 가져왔어요. 공간을 비우고 다시 골라 주세요.",
+  "@homeImportLowSpaceBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeImportProgress": "가져오는 중 {imported}/{total}",
+  "@homeImportProgress": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "homeImportCancelled": "{count}개 가져왔어요",
+  "@homeImportCancelled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeImportSaveFailedTitle": "영상을 저장하지 못했어요",
+  "homeImportSaveFailedBody": "{count}개만 가져왔어요. 다시 골라 주세요.",
+  "@homeImportSaveFailedBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeImportInterrupted": "영상 {count}개를 가져오지 못했어요. 다시 골라 주세요.",
+  "@homeImportInterrupted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSharedAdded": "받은 영상은 보관함에 담았어요",
+  "homeSharedRejected": "영상만 가져올 수 있어요",
+  "homeSharedFailed": "영상을 가져오지 못했어요. 다시 공유해 주세요",
+  "homeSharedPartlyMissed": "일부 영상은 가져오지 못했어요. 다시 공유해 주세요",
+  "homeNotificationPromptTitle": "분석이 끝나면 알려 드릴까요?",
+  "homeNotificationPromptAccept": "알림 받기",
+  "homeNotificationPromptDecline": "나중에",
+  "homeCrashPromptTitle": "앱이 갑자기 꺼졌어요. 보고서를 보낼까요?",
+  "homeCrashPromptAccept": "보고서 보내기",
+  "homeCrashPromptDecline": "보내지 않기",
+  "homeTuningRunning": "이 휴대폰에 맞게 최적화하고 있어요",
+  "homeTuningRunningLargeText": "이 휴대폰에 맞게\n최적화하고 있어요",
+  "homeTuningDone": "준비됐어요",
+  "librarySelect": "선택",
+  "libraryFinishSelection": "완료",
+  "libraryFilterAll": "전체",
+  "librarySelectAll": "모두 선택",
+  "libraryClearAll": "모두 해제",
+  "librarySelectedCount": "{count}개 선택",
+  "@librarySelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupSelectAll": "전체 선택",
+  "libraryGroupDeselect": "선택 해제",
+  "libraryLoading": "보관함 읽는 중",
+  "libraryNoFavorites": "즐겨찾기한 샷이 없어요",
+  "libraryDatePattern": "M월 d일 (E)",
+  "libraryTimePattern": "a h:mm",
+  "libraryDateTimePattern": "y년 M월 d일 (E) a h:mm",
+  "libraryShotTitle": "{time} 샷",
+  "@libraryShotTitle": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryShotSemantic": "{date} 샷 {number}",
+  "@libraryShotSemantic": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryNoticeEditSaved": "저장했어요",
+  "libraryNoticeShotSaved": "보관함에 저장했어요",
+  "libraryNoticeAnalysisDone": "분석이 끝났어요",
+  "libraryNoticeResumed": "앱이 꺼졌던 영상을 이어서 분석해요",
+  "libraryNoticeDeleteFailed": "삭제하지 못했어요. 저장 공간을 확인해 주세요",
+  "libraryNoticeChangeFailed": "저장하지 못했어요. 저장 공간을 확인해 주세요",
+  "libraryNoticePaused": "앱이 두 번 꺼져 멈췄어요. 눌러서 이어 하세요",
+  "libraryBadgePaused": "멈춤",
+  "libraryBadgeFailed": "실패",
+  "libraryBadgePendingFlights": "적용 대기",
+  "libraryDeleted": "샷 {count}개를 삭제했어요",
+  "@libraryDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "librarySavedVideoNote": "저장한 영상은 그대로예요",
+  "libraryLineRestored": "원래 선으로 되돌렸어요",
+  "libraryLineRestoreFailed": "샷 {count}개를 되돌리지 못했어요",
+  "@libraryLineRestoreFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryLineChangeFailed": "샷 {count}개를 바꾸지 못했어요",
+  "@libraryLineChangeFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryLineChanged": "샷 {count}개를 바꿨어요",
+  "@libraryLineChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryLineFailedSuffix": "{count}개 실패",
+  "@libraryLineFailedSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryLineSheetTitle": "선 바꾸기",
+  "libraryLineApply": "샷 {count}개 바꾸기",
+  "@libraryLineApply": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryBarReanalyze": "다시 분석",
+  "libraryBarFavorite": "즐겨찾기",
+  "libraryBarLine": "선 바꾸기",
+  "libraryBarSave": "영상 저장",
+  "libraryBarJoin": "이어 저장",
+  "libraryBarInfo": "정보",
+  "libraryBarDelete": "삭제",
+  "libraryRemoveFavorite": "즐겨찾기 해제",
+  "libraryReanalyzeTitle": "다시 분석할까요?",
+  "libraryReanalyzeMessage": "고친 선이 바뀌어요",
+  "libraryInfoTitle": "영상 정보",
+  "libraryInfoReadFailed": "영상 정보를 읽지 못했어요",
+  "libraryInfoAnalysis": "분석",
+  "libraryInfoDuration": "길이",
+  "libraryInfoResolution": "해상도",
+  "libraryInfoFrameRate": "프레임률",
+  "libraryInfoFileSize": "파일 크기",
+  "libraryInfoRecordedAt": "찍은 시각",
+  "libraryInfoSavedAt": "저장한 시각",
+  "libraryInfoMethod": "분석 방식",
+  "libraryInfoOutcome": "결과",
+  "libraryInfoElapsed": "걸린 시간",
+  "libraryInfoUnknown": "모름",
   "longVideoTitle": "영상이 길어요",
   "longVideoUnmeasured": "분석에 오래 걸릴 수 있어요",
   "longVideoMinutes": "이 휴대폰에서 약 {minutes}분 걸려요",
-  "@longVideoMinutes": {"placeholders": {"minutes": {"type": "int"}}},
+  "@longVideoMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoHours": "이 휴대폰에서 약 {hours}시간 {minutes}분 걸려요",
-  "@longVideoHours": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "@longVideoHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoAnalyze": "분석하기",
   "analysisCardImportNote": "가져온 영상부터 분석해요",
-  "analysisCardOpenResultNote": "눌러서 결과 보기"
+  "analysisCardOpenResultNote": "눌러서 결과 보기",
+  "analysisCardBallFound": "공을 찾았어요",
+  "analysisCardBallNotFound": "공을 못 찾았어요",
+  "analysisCardFoundCount": "{total}개 중 {found}개 찾음",
+  "@analysisCardFoundCount": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "found": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisCardFailedNote": "{count}개는 분석하지 못했어요",
+  "@analysisCardFailedNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/features/library/application/shot_library_service.dart';
+import 'package:ballpen_shot/features/library/presentation/shot_date_labels.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_date_gro
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_drag_select_region.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_grid_tile.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 보관함 격자: 날짜 묶음마다 머리글 + 3열 격자 (보이는 칸만 만듦), 오래 눌러 끌기 선택 영역
 /// 선택 상태는 받은 값만 그림 (고르는 규칙은 보관함 본문이 가짐)
@@ -27,7 +28,6 @@ class ShotLibraryGrid extends StatelessWidget {
     required this.onDragEnded,
   });
 
-  static const ShotLibraryService _libraryService = ShotLibraryService();
   static const int _columnCount = 3;
   // 칸 가로 / 세로 (세로 영상 기준)
   static const double _tileAspectRatio = 3 / 4;
@@ -58,6 +58,7 @@ class ShotLibraryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return ShotDragSelectRegion(
       scrollController: scrollController,
       bottomOverlayHeight: _bottomOverlayHeight,
@@ -68,8 +69,8 @@ class ShotLibraryGrid extends StatelessWidget {
         controller: scrollController,
         slivers: <Widget>[
           for (final ShotDateGroup dateGroup in dateGroups) ...<Widget>[
-            SliverToBoxAdapter(child: _buildDateGroupHeader(dateGroup)),
-            _buildDateGroupGrid(dateGroup),
+            SliverToBoxAdapter(child: _buildDateGroupHeader(texts, dateGroup)),
+            _buildDateGroupGrid(texts, dateGroup),
           ],
           // 마지막 줄이 아래 버튼·작업 줄에 가리지 않게
           const SliverToBoxAdapter(
@@ -80,9 +81,12 @@ class ShotLibraryGrid extends StatelessWidget {
     );
   }
 
-  Widget _buildDateGroupHeader(ShotDateGroup dateGroup) {
+  Widget _buildDateGroupHeader(
+    AppLocalizations texts,
+    ShotDateGroup dateGroup,
+  ) {
     return ShotDateGroupHeader(
-      dateLabel: _libraryService.formatDateHeader(dateGroup.date),
+      dateLabel: ShotDateLabels.formatDateHeader(texts, dateGroup.date),
       shotCount: dateGroup.shots.length,
       onToggleSelectionPressed: isSelecting
           ? () => onDateGroupSelectionToggled(dateGroup)
@@ -93,8 +97,8 @@ class ShotLibraryGrid extends StatelessWidget {
     );
   }
 
-  Widget _buildDateGroupGrid(ShotDateGroup group) {
-    final String dateLabel = _libraryService.formatDateHeader(group.date);
+  Widget _buildDateGroupGrid(AppLocalizations texts, ShotDateGroup group) {
+    final String dateLabel = ShotDateLabels.formatDateHeader(texts, group.date);
     // 가장자리까지 채운 격자, 칸 사이 2px
     return SliverGrid.builder(
       gridDelegate: tileGridDelegate,
@@ -107,7 +111,7 @@ class ShotLibraryGrid extends StatelessWidget {
           thumbnailFilePath: library.resolveFilePath(
             shot.thumbnailRelativePath,
           ),
-          semanticLabel: '$dateLabel 샷 ${shotPosition + 1}',
+          semanticLabel: texts.libraryShotSemantic(dateLabel, shotPosition + 1),
           isSelecting: isSelecting,
           isSelected: selectedShotIds.contains(shot.id),
           isRemoving: removingShotIds.contains(shot.id),
