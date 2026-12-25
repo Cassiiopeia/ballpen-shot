@@ -1,14 +1,54 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T21:16:33Z",
-    "currentVersion": "0.77.0",
+    "lastUpdated": "2026-12-25T01:00:55Z",
+    "currentVersion": "0.78.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 115
+    "totalReleases": 116
   },
   "releases": [
+    {
+      "version": "0.78.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 853,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 긴 영상은 분석하기 전에 알려 주고 자를지 물어봐요\n* **개선**\n  * 분석 진행 상황을 보관함 위 카드에서 볼 수 있어요\n  * 영어와 일본어로 보이는 화면을 늘렸어요\n* **버그 수정**\n  * 착지점을 뒤로 끌어도 선이 둥글게 이어져요\n  * 화면 아래쪽의 착지점도 다시 끌 수 있어요\n  * 저장 직후 화면을 닫으면 저장이 실패하던 문제를 고쳤어요\n  * 공유로 영상을 더 보낼 때도 무료 하루 한도가 정확히 적용돼요\n  * 분석 직접 설정의 설명이 고른 값과 맞게 보여요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "긴 영상은 분석하기 전에 알려 주고 자를지 물어봐요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석 진행 상황을 보관함 위 카드에서 볼 수 있어요",
+            "영어와 일본어로 보이는 화면을 늘렸어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "착지점을 뒤로 끌어도 선이 둥글게 이어져요",
+            "화면 아래쪽의 착지점도 다시 끌 수 있어요",
+            "저장 직후 화면을 닫으면 저장이 실패하던 문제를 고쳤어요",
+            "공유로 영상을 더 보낼 때도 무료 하루 한도가 정확히 적용돼요",
+            "분석 직접 설정의 설명이 고른 값과 맞게 보여요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Long videos now ask before analysis whether you want to trim them\n- Analysis progress now shows in a card at the top of your library\n- More screens are available in English and Japanese\n- The line stays rounded when you drag the landing point back\n- You can drag a landing point near the bottom of the screen again\n- Fixed saving failing when you closed the screen right after saving\n- The daily free limit now applies correctly to videos sent by sharing\n- Manual analysis settings now show the right description",
+        "ja-JP": "- 長い動画は解析の前に、切り取るかどうかを確認します\n- 解析の進み具合をライブラリ上部のカードで確認できます\n- 英語と日本語で表示できる画面を増やしました\n- 着地点を後ろに動かしても線が丸くつながります\n- 画面の下の方にある着地点も再び動かせます\n- 保存直後に画面を閉じると保存に失敗する問題を直しました\n- 共有で送った動画にも無料の1日の上限が正しく適用されます\n- 解析の手動設定の説明が選んだ値に合うようになりました"
+      }
+    },
     {
       "version": "0.77.0",
       "project_type": "flutter",
