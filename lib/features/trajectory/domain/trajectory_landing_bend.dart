@@ -48,7 +48,7 @@ abstract final class TrajectoryLandingBend {
   }) {
     if (flight.landingIndex == null) return flight;
     // 늘 처음 선에서 다시 계산해 여러 번 옮겨도 쌓이지 않음
-    final BallFlight base = flight.originalFlight ?? flight;
+    final BallFlight base = flight.originalFlight ?? _toTailless(flight);
     final TrajectoryPoint end = base.points.last;
     if ((storedLanding - end.position).distance < _snapDistance) return base;
     final TrajectoryExtrapolatedTail? tail = base.extrapolatedTail;
@@ -76,8 +76,38 @@ abstract final class TrajectoryLandingBend {
     final LandingEnd moved = redrawn ?? _toMovedEnd(base, storedLanding);
     return TrajectoryLandingJoin.join(
       base,
-      hasTail ? _keepOriginal(moved, base, tail) : moved,
+      hasTail
+          ? _keepOriginal(moved, base, tail)
+          : redrawn != null
+          ? LandingEnd(points: moved.points, tail: moved.tail.asAppended())
+          : moved,
       isEndMovable: redrawn == null,
+    );
+  }
+
+  /// 처음 꼬리 없이 덧붙인 꼬리를 뗀 타구 (그런 타구가 아니면 그대로, #648)
+  /// 덧붙인 꼬리를 다시 늘이면 고리가 정점 훨씬 아래에서 멈춤
+  static BallFlight _toTailless(BallFlight flight) {
+    final TrajectoryExtrapolatedTail? tail = flight.extrapolatedTail;
+    if (tail == null || !tail.isAppended) return flight;
+    final BallFlight tailless = flight.withPrediction(
+      points: <TrajectoryPoint>[
+        for (final TrajectoryPoint point in flight.points)
+          if (!tail.isExtrapolated(point.time)) point,
+      ],
+      virtualSpans: flight.virtualSpans,
+      tail: null,
+    );
+    if (_isAutoEndInAir(tailless)) return tailless;
+    // 끝이 공중이 아닌데 꼬리가 붙은 타구 = 예측을 지운 타구: 그 표시를 되살려 관측 점은 그대로
+    return tailless.withPrediction(
+      points: tailless.points,
+      virtualSpans: tailless.virtualSpans,
+      tail: TrajectoryExtrapolatedTail(
+        start: tailless.points.last.time,
+        isLandingReached: false,
+        isPredictionRemoved: true,
+      ),
     );
   }
 
