@@ -18,8 +18,8 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 class SettingsStoragePanel extends ConsumerWidget {
   const SettingsStoragePanel({super.key});
 
-  static const Color _libraryColor = BsColors.accent;
-  static const Color _temporaryColor = BsColors.textMeta;
+  static const Color _libraryColor = BsColors.textMeta;
+  static const Color _temporaryColor = BsColors.usageTemporary;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
