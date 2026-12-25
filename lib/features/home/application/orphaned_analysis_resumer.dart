@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.da
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
+import 'package:ballpen_shot/features/home/application/daily_analysis_charge.dart';
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
@@ -210,6 +211,7 @@ class OrphanedAnalysisResumer {
           failureReasonName: reason.name,
         );
     await _recorder.recordFailed(shot.id, reason);
+    await DailyAnalysisCharge(_ref).settle(shot.id, hasResult: false);
   }
 
   Shot? _findShot(String shotId) =>
