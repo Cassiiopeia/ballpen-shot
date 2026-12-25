@@ -138,10 +138,11 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     );
     final TrajectoryStyle drawnStyle = lockedPreview ?? style;
     _drawClock.updateOverrun(
-      TrajectoryOverrun.measure(
+      TrajectoryOverrun.ofShot(
         flights: flights,
         videoDuration: widget.videoDuration,
-        isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
+        style: style,
+        isFullPathVisible: isFullPathVisible,
       ),
     );
     return IgnorePointer(
@@ -176,8 +177,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
                                     lockedPreview != null ||
                                     (selectedFlightIndex == flightIndex &&
                                         _isEditPreviewShown),
-                                isLandingMarkerShown:
-                                    flight.isLandingEnd && !isDragging,
+                                isLandingHidden: isDragging,
                               ),
                         ),
                   ),
@@ -194,14 +194,12 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     BallFlight flight,
     TrajectoryStyle style, {
     required bool isFullPathVisible,
-    required bool isLandingMarkerShown,
+    required bool isLandingHidden,
   }) {
     return CustomPaint(
-      painter: TrajectoryPainter(
-        curve: flight.curve,
-        cameraMotion: flight.cameraMotion,
-        isLandingEnd: isLandingMarkerShown,
-        visibleUntil: flight.visibleUntil,
+      painter: TrajectoryPainter.flight(
+        flight: flight,
+        isLandingHidden: isLandingHidden,
         style: style,
         readPosition: () => _stylePreview.drawTimeOf(flight, _drawClock.value),
         isFullPathVisible: isFullPathVisible,

@@ -105,6 +105,14 @@ class CameraMotionTrack {
     )!;
   }
 
+  /// 기준 프레임 좌표 목록 > time 프레임 좌표 목록
+  List<Offset> toFramePositions(
+    List<Offset> positions,
+    Duration time,
+  ) => <Offset>[
+    for (final Offset position in positions) toFramePosition(position, time),
+  ];
+
   /// time 프레임 좌표 > 기준 프레임 좌표 (층 섞기는 닫힌 꼴 역변환이 없음: 먼 배경 역변환에서 시작 > 뉴턴 반복)
   Offset toReferencePosition(Offset framePosition, Duration time) {
     final CameraMotionSample pose = poseAt(time);

@@ -1,0 +1,4 @@
+description=Screen code must not decide the visible range or landing progress itself (use TrajectoryFrameResolver)
+paths=lib/features/ads/presentation/,lib/features/analysis_limit/presentation/,lib/features/analysis_queue/presentation/,lib/features/auto_track/presentation/,lib/features/dev_tools/presentation/,lib/features/device_tuning/presentation/,lib/features/editor/presentation/,lib/features/field_feedback/presentation/,lib/features/home/presentation/,lib/features/intro/presentation/,lib/features/library/presentation/,lib/features/pro/presentation/,lib/features/settings/presentation/,lib/features/shot_overlay/presentation/,lib/features/trajectory/presentation/,lib/features/video_import/presentation/
+extensions=.dart
+pattern=TrajectoryVisibleRange\.at\(|landingProgressAt\(

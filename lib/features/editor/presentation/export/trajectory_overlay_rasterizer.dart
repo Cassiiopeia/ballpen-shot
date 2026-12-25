@@ -86,11 +86,8 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
     ).paint(canvas, size);
     for (final BallFlight flight in flights) {
       if (flight.points.isEmpty) continue;
-      TrajectoryPainter(
-        curve: flight.curve,
-        cameraMotion: flight.cameraMotion,
-        isLandingEnd: flight.isLandingEnd,
-        visibleUntil: flight.visibleUntil,
+      TrajectoryPainter.flight(
+        flight: flight,
         style: style,
         readPosition: () => sampleTime,
         isFullPathVisible: isFullPathVisible,
