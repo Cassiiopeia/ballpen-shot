@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/library/application/new_video_style_provid
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -282,21 +283,25 @@ class _IntroPageState extends ConsumerState<IntroPage>
 
   // 장면을 더 줄일 수 없을 만큼 글이 크면 글 영역 안에서 스크롤
   Widget _buildScenePage() {
-    return SingleChildScrollView(
-      child: Column(
-        children: <Widget>[
-          _buildEntrance(index: 0, child: _buildTitle(_texts.introTitle)),
-          const SizedBox(height: BsSpacing.md),
-          _buildEntrance(
-            index: 1,
-            child: Text(
-              KoreanLineBreak.keepWordsWhole(_texts.introLine),
-              semanticsLabel: _texts.introLine,
-              textAlign: TextAlign.center,
-              style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+    return BsBottomFade(
+      child: SingleChildScrollView(
+        child: Column(
+          children: <Widget>[
+            _buildEntrance(index: 0, child: _buildTitle(_texts.introTitle)),
+            const SizedBox(height: BsSpacing.md),
+            _buildEntrance(
+              index: 1,
+              child: Text(
+                KoreanLineBreak.keepWordsWhole(_texts.introLine),
+                semanticsLabel: _texts.introLine,
+                textAlign: TextAlign.center,
+                style: BsTypography.body.copyWith(
+                  color: BsColors.textSecondary,
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -307,7 +312,9 @@ class _IntroPageState extends ConsumerState<IntroPage>
         _buildTitle(_texts.introQuestionsTitle),
         const SizedBox(height: BsSpacing.md),
         Expanded(
-          child: SingleChildScrollView(child: const IntroSettingsSheet()),
+          child: BsBottomFade(
+            child: SingleChildScrollView(child: const IntroSettingsSheet()),
+          ),
         ),
       ],
     );
