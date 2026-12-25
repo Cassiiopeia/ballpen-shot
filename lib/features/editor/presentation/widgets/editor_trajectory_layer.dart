@@ -30,7 +30,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 /// 타구를 선택하면 선택하지 않은 타구는 흐리게 (선택 없으면 모두 그대로), 멈춘 동안 선택한 타구는 끝까지 그림
 /// 재생 시각 변화는 위젯 재빌드 없이 다시 그리기만 (재생 여부가 바뀌면 타구 선만 다시 만듦)
 /// 영상 끝을 넘는 궤적은 끝 프레임에 멈춘 채 마저 그림 (TrajectoryDrawClock)
-/// 정지 중 꼬리·페이드 등 움직임 스타일을 바꾸면 한 번 다시 그려 보여 줌 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
+/// 정지 중 움직임 스타일 변경·첫 선 생성 시 출발부터 한 번 다시 그려 보임 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
 class EditorTrajectoryLayer extends ConsumerStatefulWidget {
   const EditorTrajectoryLayer({
     super.key,
@@ -81,6 +81,18 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     _stylePreview.start(ref.read(editorProvider).flights, next);
   }
 
+  /// 선이 처음 생김(분석 결과 적용): 정지 중이면 출발부터 한 번 그려 보임
+  void _onFlightsChanged(List<BallFlight>? previous, List<BallFlight> next) {
+    final bool isFirstLine =
+        (previous?.every((BallFlight flight) => flight.points.isEmpty) ??
+            false) &&
+        next.any((BallFlight flight) => flight.points.length > 1);
+    if (!isFirstLine || widget.isPlaying.value || BsMotion.isReduced(context)) {
+      return;
+    }
+    _stylePreview.start(next, ref.read(editorProvider).style);
+  }
+
   TrajectoryDrawClock _createDrawClock() => TrajectoryDrawClock(
     position: widget.position,
     isPlaying: widget.isPlaying,
@@ -116,6 +128,10 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     ref.listen<TrajectoryStyle>(
       editorProvider.select((EditorState state) => state.style),
       _onStyleChanged,
+    );
+    ref.listen<List<BallFlight>>(
+      editorProvider.select((EditorState state) => state.flights),
+      _onFlightsChanged,
     );
     final (
       List<BallFlight> flights,
