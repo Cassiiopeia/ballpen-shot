@@ -47,9 +47,16 @@ Future<List<String>> confirmNewVideos(
     }
   }
   // 창이 떠 있는 동안 다른 영상이 자리를 썼을 수 있음: 지금 남은 수만큼만 (PRO 구매로 풀렸으면 null) (#827)
-  final int? latestRemaining = context.mounted
+  int? latestRemaining = context.mounted
       ? ref.read(remainingAnalysisCountProvider)
       : null;
+  // 그사이 자리가 다 찼으면 조용히 끝내지 않고 한도 안내 (PRO 를 사면 그대로 진행)
+  if (latestRemaining == 0 && accepted.isNotEmpty && context.mounted) {
+    await showDailyLimitSheet(context, ref);
+    latestRemaining = context.mounted
+        ? ref.read(remainingAnalysisCountProvider)
+        : null;
+  }
   if (latestRemaining != null && latestRemaining < accepted.length) {
     accepted = accepted.sublist(0, latestRemaining);
   }
