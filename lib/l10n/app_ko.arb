@@ -631,7 +631,7 @@
   "libraryNoFavorites": "즐겨찾기한 샷이 없어요",
   "libraryDatePattern": "M월 d일 (E)",
   "libraryTimePattern": "a h:mm",
-  "libraryDateTimePattern": "y년 M월 d일 (E) a h:mm",
+  "libraryDateTimePattern": "y년 M월 d일 (E) a\u00a0h:mm",
   "libraryShotTitle": "{time} 샷",
   "@libraryShotTitle": {
     "placeholders": {
@@ -1011,6 +1011,62 @@
   "editorTargetLabelDistance": "거리",
   "@editorTargetLabelDistance": {
     "description": "타깃 라벨 선택지: 거리를 적음 (칸이 좁아 따로 둠)"
+  },
+  "videoPlayerName": "이름",
+  "@videoPlayerName": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구"
+  },
+  "videoHole": "홀",
+  "@videoHole": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구"
+  },
+  "videoPar": "파",
+  "@videoPar": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구"
+  },
+  "videoShot": "샷",
+  "@videoShot": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구"
+  },
+  "videoScore": "스코어",
+  "@videoScore": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구"
+  },
+  "videoHoleNumber": "{number}홀",
+  "@videoHoleNumber": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "videoParValue": "파{number}",
+  "@videoParValue": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "videoShotNumber": "{number}번째 샷",
+  "@videoShotNumber": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "videoStrokes": "{count}타",
+  "@videoStrokes": {
+    "description": "저장 영상에 찍히는 스코어 표시 문구",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "analysisCardImportNote": "가져온 영상부터 분석해요",
   "analysisCardOpenResultNote": "눌러서 결과 보기",
