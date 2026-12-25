@@ -17,14 +17,16 @@ class ShotAnalysisJobRecorder {
 
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
-  /// 시작(시도 +1, 멈췄다 다시 시작은 제외, 새 영상은 하루 분석 수에 더함) / 끝 / 실패 반영, 끝·실패는 판단값도 저장
+  /// 시작(시도 +1, 새 영상은 하루 분석 수에 더함) / 멈춤(시도 -1) / 끝 / 실패 반영, 끝·실패는 판단값도 저장
   Future<void> recordJobStatus(String shotId, AnalysisJob job) async {
     final autoTrackResult = job.autoTrackResult;
     switch (job.status) {
       case AnalysisJobStatus.waiting:
-        return;
+        // 멈춘 시도는 세지 않음: 멈춘 채 앱이 종료돼도 상한에 쌓이지 않음 (#556)
+        if (job.isResumedAfterPause) {
+          await _recorder.recordAttemptReverted(shotId);
+        }
       case AnalysisJobStatus.analyzing:
-        if (job.isResumedAfterPause) return;
         await _recorder.recordStarted(shotId);
         await _countNewVideo(shotId);
       case AnalysisJobStatus.finished:
