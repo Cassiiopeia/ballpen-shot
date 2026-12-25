@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
@@ -47,8 +48,15 @@ class _EditorBounceHandleState extends ConsumerState<EditorBounceHandle> {
             (state.selectedFlight, state.isMirrored, state.isTrajectoryVisible),
       ),
     );
+    // PRO 가 아니면 손잡이 없음 (저장돼 있는 튐은 그대로 그림)
+    final bool canEditBounce = ref.watch(
+      featureAccessProvider.select(
+        (FeatureAccess access) => access.hasAllLineStyles,
+      ),
+    );
     final Offset? restOffset = flight?.bounceRestOffset;
-    if (flight == null ||
+    if (!canEditBounce ||
+        flight == null ||
         restOffset == null ||
         !isTrajectoryVisible ||
         flight.bounceSamples.isEmpty) {
