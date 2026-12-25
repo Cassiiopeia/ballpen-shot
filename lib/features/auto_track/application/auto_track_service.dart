@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/auto_track/application/flight_landing_stag
 import 'package:ballpen_shot/features/auto_track/application/foot_region_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/model_flight_fallback.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
+import 'package:ballpen_shot/features/auto_track/data/native_heap_trim.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_resource_releaser.dart';
@@ -78,9 +79,11 @@ class AutoTrackService {
         isPaused: () => budget.isPausedForMemory.value,
         waitUntilResumed: budget.waitWhilePausedForMemory,
         releaseMemory: () async {
-          // 디코더·프레임 캐시·모델 세션 (실측 약 230MB)
+          // 디코더·프레임 캐시·히트맵 모델 세션 (실측 약 230MB)
           await _releaseSourceResources(frameSource, audioSource);
           await ballModelRuntime?.releaseIdleSessions();
+          // 위에서 닫은 것의 빈 페이지를 시스템에 돌려줌 (재개까지의 여유를 늘림)
+          NativeHeapTrim.run();
         },
       );
     }

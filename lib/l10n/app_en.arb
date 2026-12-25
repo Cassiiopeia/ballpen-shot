@@ -218,6 +218,7 @@
   "analysisStatusAnalyzing": "Analyzing",
   "analysisStatusPaused": "Paused",
   "analysisStatusResumeLine": "It will resume when memory frees up",
+  "analysisStatusResumeLineCloseApps": "Close other apps and it resumes",
   "analysisStatusPausedForMemory": "Paused because memory is low",
   "analysisStatusStepFinding": "Finding the ball",
   "analysisStatusStepImpact": "Checking impact",

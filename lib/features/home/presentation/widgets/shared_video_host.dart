@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/home/presentation/new_video_gate.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/application/shared_video_batch.dart';
@@ -109,7 +110,10 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
       isOpeningVideo: widget.isOpeningVideo(),
       hasUnsavedEdit:
           !isHomeInFront && ref.read(editorProvider).hasUnsavedChanges,
-      isExportRunning: ref.read(videoExportProvider).isRunning,
+      // 담는 중·묶음 저장 중에 화면을 닫으면 남은 저장이 멈춤
+      isExportRunning:
+          ref.read(videoExportProvider).isBusy ||
+          ref.read(videoExportBatchProvider).isRunning,
     );
     AppLogger.info(_logTag, 'delivery : ${delivery.name}');
     if (delivery == SharedVideoDelivery.addToLibrary) {

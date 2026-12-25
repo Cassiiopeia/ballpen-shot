@@ -218,6 +218,7 @@
   "analysisStatusAnalyzing": "解析中",
   "analysisStatusPaused": "一時停止",
   "analysisStatusResumeLine": "余裕ができたら再開します",
+  "analysisStatusResumeLineCloseApps": "他のアプリを閉じるとすぐに再開します",
   "analysisStatusPausedForMemory": "メモリ不足のため一時停止しました",
   "analysisStatusStepFinding": "ボールを検索中",
   "analysisStatusStepImpact": "インパクトを確認",

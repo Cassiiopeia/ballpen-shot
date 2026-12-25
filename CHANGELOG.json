@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T05:27:58Z",
-    "currentVersion": "0.81.0",
+    "lastUpdated": "2026-12-25T05:35:24Z",
+    "currentVersion": "0.82.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 119
+    "totalReleases": 120
   },
   "releases": [
+    {
+      "version": "0.82.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 884,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 저장하는 동안 공이 날아가는 화면이 보여요\n  * 선을 바꾼 뒤 저장했던 영상을 한 번에 다시 저장할 수 있어요\n  * 저장한 영상 파일 이름에 날짜와 시각이 붙어요\n* **개선**\n  * 갤럭시에서 분석이 잠시 멈추면 다른 앱을 닫으라고 알려 줘요\n  * 분석 중 메모리를 덜 써요\n  * 여러 개를 고를 때 체크 표시가 바로 바뀌어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "저장하는 동안 공이 날아가는 화면이 보여요",
+            "선을 바꾼 뒤 저장했던 영상을 한 번에 다시 저장할 수 있어요",
+            "저장한 영상 파일 이름에 날짜와 시각이 붙어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "갤럭시에서 분석이 잠시 멈추면 다른 앱을 닫으라고 알려 줘요",
+            "분석 중 메모리를 덜 써요",
+            "여러 개를 고를 때 체크 표시가 바로 바뀌어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Saving a video now shows your ball in flight\n- After changing your line, save your earlier videos again all at once\n- Saved video files now include the date and time in their names\n- On Galaxy phones, a paused analysis now tells you to close other apps\n- Uses less memory during analysis\n- Selection checks now change right away",
+        "ja-JP": "- 動画の保存中にボールが飛ぶ画面を表示します\n- 線を変えたあと、保存した動画をまとめてもう一度保存できます\n- 保存した動画のファイル名に日付と時刻が付きます\n- Galaxy で解析が一時停止したときは、他のアプリを閉じるようにお知らせします\n- 解析中のメモリ使用量を減らしました\n- 複数選択のチェックがすぐに切り替わります"
+      }
+    },
     {
       "version": "0.81.0",
       "project_type": "flutter",

@@ -15,14 +15,12 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_refit.da
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_shape_rule.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_tail_start.dart';
 
-/// 예측 꼬리 고치기 (#249, #312, #371, #625): 착지 옮기기, 고친 꼬리는 자동 예측이 덮지 않음(isLandingMoved)
-/// 착지: 착지까지 닿은 꼬리는 처음 선을 늘임 / 그 외 물리 꼬리 > 2D 꼬리 > 끝 점만
-/// 2D 꼬리의 착지 쪽 모양은 TrajectoryLandingArc, 예측 구간 손잡이는 착지 점만 (휨은 3D 탄도가 정함)
-/// 관측 점은 바뀌지 않고, 보이던 관측 선은 꼬리에 따로 저장해 다시 계산하지 않음 (#555)
 /// 관측 끝 뒤 storedLanding까지 물리 꼬리 점 (끝 점 = storedLanding), 못 만들면 null (편집 쪽이 3D 탄도로 주입, #625)
 typedef PhysicalLandingTailBuilder =
     List<TrajectoryPoint>? Function(BallFlight flight, Offset storedLanding);
 
+/// 예측 꼬리 고치기: 착지 옮기기 (닿은 꼬리는 처음 선 늘임 / 그 외 물리 꼬리 > 2D 꼬리 > 끝 점만)
+/// 관측 점·보이던 관측 선은 그대로, 고친 꼬리는 자동 예측이 덮지 않음 (#555, #625)
 abstract final class TrajectoryLandingBend {
   // 붙이는 꼬리 점 간격 (초, 자동 외삽 꼬리와 같은 1/15초)
   static const double appendedTailPointSpacingSeconds = 1 / 15;

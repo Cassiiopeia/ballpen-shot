@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/format/analysis_resume_hint.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
@@ -129,12 +130,12 @@ abstract final class AnalysisContinuationTexts {
       '${progress.isPaused ? texts.analysisStatusPaused : texts.analysisStatusAnalyzing}'
       ' ${progress.currentNumber}/${progress.totalCount}';
 
-  /// 진행 한 줄: "57%", 멈춤이면 "57% · 여유가 생기면 이어서 할게요"
+  /// 진행 한 줄: "57%", 멈춤이면 뒤에 다음 행동 (AnalysisResumeHint)
   static String toProgressDetail(
     AppLocalizations texts,
     AnalysisContinuationProgress progress,
   ) => progress.isPaused
-      ? '${progress.percent}% · ${texts.analysisStatusResumeLine}'
+      ? '${progress.percent}% · ${AnalysisResumeHint.toLine(texts)}'
       : '${progress.percent}%';
 
   // 시스템이 이어 가기를 끝냈을 때 진행 화면 한 줄

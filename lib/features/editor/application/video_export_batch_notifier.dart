@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:ballpen_shot/core/device/screen_awake_holder.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
@@ -49,8 +49,8 @@ class VideoExportBatchState {
   /// 담기가 오래 걸릴 때 닫아도 남은 샷이 말없이 버려지지 않는지 (마지막 건이거나 멈춤을 확인한 뒤)
   bool get isSafeToCloseWhileSaving => isLastInQueue || isStopRequested;
 
-  /// 지금 건 뒤에 저장하지 않고 남는 수
-  int get countAfterCurrent => queue.isEmpty ? 0 : queue.length - position - 1;
+  /// 담는 중인 지금 건을 뺀 저장하지 않은 수 (앞에서 실패, 남은 것, 선이 없어 뺀 것)
+  int get unsavedCountBesidesCurrent => remainingCount - 1 + excludedCount;
 
   /// 남은 것 중 아직 해 보지 않은 것이 있는지
   bool get hasUnattempted => items.length > savedCount + failedIndexes.length;
@@ -86,12 +86,6 @@ final videoExportBatchProvider =
     NotifierProvider<VideoExportBatchNotifier, VideoExportBatchState>(
       VideoExportBatchNotifier.new,
     );
-
-/// 화면 자동 꺼짐 막기
-final exportScreenAwakeProvider = Provider<Future<void> Function(bool)>(
-  (Ref ref) =>
-      (bool isAwake) => WakelockPlus.toggle(enable: isAwake),
-);
 
 /// 저장 시트를 끌거나 뒤로 가서 닫을 수 없는지 (묶음은 끝날 때까지, 담기가 오래 걸리면 열림)
 final exportDismissLockProvider = Provider<bool>((Ref ref) {
@@ -167,6 +161,8 @@ class VideoExportBatchNotifier extends Notifier<VideoExportBatchState> {
       if (state.isStopRequested) break;
       // 다른 작업이 껐을 수 있어 건마다 다시 켬
       await _keepScreenAwake(true);
+      // 켜는 동안 누른 멈춤도 지킴
+      if (state.isStopRequested) break;
       // 앞 건의 임시 영상 정리 (마지막 건은 완료 카드에 쓰고 시트를 닫을 때 정리)
       await exporter.reset();
       if (generation != _generation) break;
@@ -211,16 +207,7 @@ class VideoExportBatchNotifier extends Notifier<VideoExportBatchState> {
     state = state.copyWith(isRunning: false);
   }
 
-  /// 화면 켜 두기 (실패해도 저장은 계속)
-  Future<void> _keepScreenAwake(bool isAwake) async {
-    try {
-      await ref.read(exportScreenAwakeProvider)(isAwake);
-    } catch (error) {
-      AppLogger.warning(
-        'video export batch',
-        'screen awake failed',
-        error: error,
-      );
-    }
-  }
+  Future<void> _keepScreenAwake(bool isAwake) => ref
+      .read(screenAwakeHolderProvider)
+      .setNeeded(ScreenAwakeReason.videoSave, isNeeded: isAwake);
 }
