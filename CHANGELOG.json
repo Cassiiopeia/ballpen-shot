@@ -1,14 +1,44 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T05:35:24Z",
-    "currentVersion": "0.82.0",
+    "lastUpdated": "2026-12-25T05:43:48Z",
+    "currentVersion": "0.83.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 120
+    "totalReleases": 121
   },
   "releases": [
+    {
+      "version": "0.83.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 889,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 긴 영상은 원하는 구간만 골라 분석할 수 있어요\n* **개선**\n  * 착지점을 여러 번 옮겨도 손가락을 잘 따라와요\n  * 착지점이 더 올라갈 수 없으면 점선과 가벼운 진동으로 알려 줘요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "긴 영상은 원하는 구간만 골라 분석할 수 있어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "착지점을 여러 번 옮겨도 손가락을 잘 따라와요",
+            "착지점이 더 올라갈 수 없으면 점선과 가벼운 진동으로 알려 줘요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- For long videos, you can pick just the part you want to analyze\n- The landing point now follows your finger even after moving it several times\n- A dotted line and a light tap show when the landing point can't go any higher",
+        "ja-JP": "- 長い動画は、解析したい区間だけを選べるようになりました\n- 着地点を何度動かしても、指についてくるようになりました\n- 着地点がこれ以上上がらないときは、点線と軽い振動でお知らせします"
+      }
+    },
     {
       "version": "0.82.0",
       "project_type": "flutter",
