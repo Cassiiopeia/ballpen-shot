@@ -297,7 +297,7 @@
   "libraryDateTimePattern": "y年M月d日(E) H:mm",
   "libraryShotTitle": "{time}のショット",
   "libraryShotSemantic": "{date} ショット{number}",
-  "libraryNoticeRecovered": "ライブラリを復元しました。線をご確認ください",
+  "libraryNoticeRecovered": "ライブラリを復元しました。ショットをご確認ください",
   "libraryNoticeEditSaved": "保存しました",
   "libraryNoticeShotSaved": "ライブラリに保存しました",
   "libraryNoticeAnalysisDone": "解析が終わりました",

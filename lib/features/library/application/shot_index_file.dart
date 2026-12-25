@@ -24,6 +24,8 @@ class ShotIndexFile {
   final File _indexFile;
   final File _backupFile;
   final File _corruptFile;
+  // 지금 색인을 이번 실행에 정상으로 읽었거나 직접 씀 (정상본으로 남길 때 다시 풀지 않음)
+  bool _isIndexVerified = false;
 
   /// 색인 읽기: 처음 쓰는 폴더면 빈 색인, 깨졌거나 사라졌으면 보관 후 다시 만든 색인
   /// 파일을 못 여는 오류(FileSystemException)는 그대로 던짐: 빈 목록으로 덮어쓰지 않게
@@ -34,7 +36,9 @@ class ShotIndexFile {
     final bool hasIndexFile = await _indexFile.exists();
     if (hasIndexFile) {
       try {
-        return _parse(await readUtf8Text(_indexFile));
+        final ShotLibraryIndex index = _parse(await readUtf8Text(_indexFile));
+        _isIndexVerified = true;
+        return index;
       } on FormatException catch (error) {
         AppLogger.error('shot library index', 'unreadable', error: error);
         await _keepCorruptCopy();
@@ -114,17 +118,17 @@ class ShotIndexFile {
         await _keepBackup();
       },
     );
+    _isIndexVerified = true;
   }
 
-  /// 지금 색인이 읽히면 직전 정상본으로 복사 (실패해도 저장은 계속, 깨진 색인은 복사하지 않음)
+  /// 지금 색인이 정상이면 직전 정상본으로 복사 (실패해도 저장은 계속, 깨진 색인은 복사하지 않음)
   Future<void> _keepBackup() async {
     if (!await _indexFile.exists()) return;
     try {
-      _parse(await readUtf8Text(_indexFile));
-      await AtomicFileWriter.replaceString(
-        _backupFile,
-        await readUtf8Text(_indexFile),
-      );
+      if (!_isIndexVerified) _parse(await readUtf8Text(_indexFile));
+      final File temporaryFile = AtomicFileWriter.temporaryFileFor(_backupFile);
+      await _indexFile.copy(temporaryFile.path);
+      await temporaryFile.rename(_backupFile.path);
     } on FormatException {
       return;
     } on FileSystemException catch (error) {

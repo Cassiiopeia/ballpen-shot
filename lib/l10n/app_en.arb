@@ -297,7 +297,7 @@
   "libraryDateTimePattern": "EEE, MMM d, y, h:mm a",
   "libraryShotTitle": "{time} shot",
   "libraryShotSemantic": "{date}, shot {number}",
-  "libraryNoticeRecovered": "Library restored. Please check your lines",
+  "libraryNoticeRecovered": "Library restored. Please check your shots",
   "libraryNoticeEditSaved": "Saved",
   "libraryNoticeShotSaved": "Saved to library",
   "libraryNoticeAnalysisDone": "Analysis finished",

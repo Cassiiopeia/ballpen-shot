@@ -121,6 +121,7 @@ abstract final class ShotIndexRecovery {
   /// 샷 id > 영상 파일 이름 (HDR 교체 중 원본만 남은 것 포함)
   static Future<Map<String, String>> _listVideos(Directory directory) async {
     final Map<String, String> videoNameById = <String, String>{};
+    if (!await directory.exists()) return videoNameById;
     await for (final FileSystemEntity entry in directory.list()) {
       if (entry is! File) continue;
       String name = entry.uri.pathSegments.last;
