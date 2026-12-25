@@ -26,11 +26,8 @@ import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_opacity.dart';
 
-/// 궤적 층: 타구마다 곡선을 따로 그림 (각자 자기 구간의 영상 시각에 맞춰 나타남, 스타일은 공유)
-/// 타구를 선택하면 선택하지 않은 타구는 흐리게 (선택 없으면 모두 그대로), 멈춘 동안 선택한 타구는 끝까지 그림
-/// 재생 시각 변화는 위젯 재빌드 없이 다시 그리기만 (재생 여부가 바뀌면 타구 선만 다시 만듦)
-/// 영상 끝을 넘는 궤적은 끝 프레임에 멈춘 채 마저 그림 (TrajectoryDrawClock)
-/// 정지 중 움직임 스타일 변경·첫 선 생성 시 출발부터 한 번 다시 그려 보임 (TrajectoryStylePreview, 재생·탐색하면 멈춤)
+/// 궤적 층: 타구마다 곡선을 각자의 영상 시각에 그림, 선택 안 한 타구는 흐리게
+/// 재생 중에는 재빌드 없이 다시 그리기만, 영상 끝 뒤 남은 궤적·스타일 변경은 한 번 마저·다시 그려 보임
 class EditorTrajectoryLayer extends ConsumerStatefulWidget {
   const EditorTrajectoryLayer({
     super.key,

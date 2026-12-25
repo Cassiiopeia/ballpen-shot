@@ -32,12 +32,8 @@ typedef _TrackedChain = ({
   bool isTailDroppedAfterGap,
 });
 
-/// 비행 모델 추적 (원본: m5_flight_e2e.extract_event + track_event, 가중치 fv3, 동결 설정 m12 τ0.15·놓침 8, 타일 160)
-/// 이탈 -3 ~ +76 프레임 원본 영역 > 이탈 -2 기준 코너 광류 정합 (flightlib) > 정렬 상자 > 타일 히트맵 > 비행 점 연쇄 > 끝 정리 > 화면 점
-/// 76 프레임까지 살아 있는 연쇄는 +180 까지 이어 감 (#233, 프레임은 필요할 때만 읽고 추론)
-/// 약한 연쇄가 높이 솟으면 허용 반경을 넓혀 한 번 더 잇고, 그래도 약하면 화면 점을 비움: 확정 타구면 긴 규칙 경로 점만 대체 (판정은 그대로, #430)
-/// 솟자마자 떨어지는 연쇄(티, 잔디 조각)도 화면 점만 정리 (#668)
-/// 급꺾임 연쇄는 화면 점만 정리: 클럽 머리 원호는 비움(확정 타구면 규칙 경로 점으로 대체), 뒤쪽 급꺾임은 그 앞까지 (판정은 그대로, #233)
+/// 비행 모델 추적: 원본 영역 광류 정합 > 타일 히트맵 > 비행 점 연쇄 > 화면 점 (원본 m5_flight_e2e, 동결 설정 m12 τ0.15·놓침 8)
+/// 약한 연쇄·솟자마자 하강·급꺾임은 화면 점만 정리, 타구 판정은 그대로 (#233, #430, #668)
 abstract final class BallFlightModelStage {
   static const BallFlightTrackerSettings trackerSettings =
       BallFlightTrackerSettings.m5Frozen;
