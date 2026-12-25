@@ -60,7 +60,9 @@ class TemporaryVideoCopies {
         }
         return;
       }
-    } on FileSystemException catch (_) {}
+    } on FileSystemException catch (error) {
+      AppLogger.warning('temporary video copies', 'delete failed', error: error);
+    }
   }
 
   /// 오래된 SDR 사본, 영상만 남은 선택기 폴더 삭제

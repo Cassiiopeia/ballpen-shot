@@ -1,0 +1,4 @@
+description=Do not swallow exceptions with an empty catch block (log with AppLogger or handle it)
+paths=lib/
+extensions=.dart
+pattern=catch\s*\([^)]*\)\s*\{\s*\}

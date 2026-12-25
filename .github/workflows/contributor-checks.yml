@@ -1,6 +1,6 @@
 name: Contributor checks
 
-# flutter test for pull requests, with a hint on how to fix a failure.
+# flutter test and web build for pull requests, with a hint on how to fix a failure.
 # (PROJECT-Flutter-CI runs flutter analyze and the app builds, not the tests.)
 on:
   pull_request:
@@ -28,6 +28,9 @@ jobs:
       - run: flutter pub get
       - name: Run tests
         run: flutter test
+      # web build breaks otherwise only show up in the deploy workflow (#710)
+      - name: Build web
+        run: flutter build web --release
       - name: How to fix a failure
         if: failure()
         run: |
