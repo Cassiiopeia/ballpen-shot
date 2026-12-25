@@ -79,13 +79,13 @@ Future<void> showEditorExportSheet(
   final Future<VideoExportDeliveryNotice>? pendingAutoSave =
       notifier.pendingAutoSave;
   if (pendingAutoSave != null && context.mounted) {
-    // 오래 걸린 건을 두고 닫았으면 저장하지 않고 남은 수도 함께
+    // 오래 걸린 건을 두고 닫았으면 결과 화면 대신 저장하지 않은 수(실패·남음·제외)도 함께
     final VideoExportBatchState batch = ref.read(videoExportBatchProvider);
     unawaited(
       showDetachedSaveNotice(
         context,
         pendingAutoSave,
-        unsavedCount: batch.isRunning ? batch.countAfterCurrent : 0,
+        unsavedCount: batch.isRunning ? batch.unsavedCountBesidesCurrent : 0,
       ),
     );
   }
