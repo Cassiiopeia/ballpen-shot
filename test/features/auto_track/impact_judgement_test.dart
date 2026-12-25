@@ -26,7 +26,10 @@ ImpactCandidate candidateWith(List<TimedScreenPoint> trackPoints) =>
     );
 
 void main() {
-  testRows('발사 방향 표: 위로 뜨는 발사만 통과, 몸·클럽·아래 방향은 거부', <String, FutureOr<void> Function()>{
+  testRows('발사 방향 표: 위로 뜨는 발사만 통과, 몸·클럽·아래 방향은 거부', <
+    String,
+    FutureOr<void> Function()
+  >{
     '모델 타구 0개의 대체 타구는 발사 비행이 있는 것만 씀 (#515)': () async {
       ImpactCandidate ruleShot(ImpactCandidateKind kind) =>
           ImpactCandidate(timeSeconds: 1, confidence: 0.8, kind: kind);
@@ -39,8 +42,35 @@ void main() {
               ruleShot(ImpactCandidateKind.ballLaunch),
             ],
           );
-      expect(kept.map((ImpactCandidate shot) => shot.kind), <ImpactCandidateKind>[
-        ImpactCandidateKind.ballLaunch,
+      expect(
+        kept.map((ImpactCandidate shot) => shot.kind),
+        <ImpactCandidateKind>[ImpactCandidateKind.ballLaunch],
+      );
+    },
+    '대체 타구는 비행 점이 적거나 방향이 틀리면 버리지 않고 후보로만 (#515)': () async {
+      List<TimedScreenPoint> climbing(int count, {double drift = 0}) =>
+          <TimedScreenPoint>[
+            for (int index = 1; index <= count; index++)
+              screenPoint(
+                1 + index * 0.03,
+                0.78 - index * drift,
+                0.61 - index * 0.05,
+              ),
+          ];
+      final List<ImpactCandidate> kept =
+          await ModelFlightFallback.fillEmptyFlights(
+            modelCandidates: const <ImpactCandidate>[],
+            framesPerSecond: 30,
+            analyzeByRules: () async => <ImpactCandidate>[
+              candidateWith(climbing(8)).verifiedByFootRegion(0.9),
+              candidateWith(climbing(7)).verifiedByFootRegion(0.9),
+              candidateWith(climbing(8, drift: 0.08)).verifiedByFootRegion(0.9),
+            ],
+          );
+      expect(kept.map(ImpactConfidenceScorer.isConfirmedShot), <bool>[
+        true,
+        false,
+        false,
       ]);
     },
     '티에서 위쪽으로 뜨는 발사는 통과': () {

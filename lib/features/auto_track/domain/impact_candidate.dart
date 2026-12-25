@@ -41,6 +41,7 @@ class ImpactCandidate {
     this.isModelFlightDiscarded = false,
     this.isFlightTailDroppedAfterGap = false,
     this.isStrongLaunchFlight = false,
+    this.isDoubtfulFallback = false,
   });
 
   final double timeSeconds;
@@ -83,6 +84,8 @@ class ImpactCandidate {
   final bool isFlightTailDroppedAfterGap;
   // 비행 모델 점의 평균 확률이 높음: 점이 적어도 착지 예측을 인정하는 근거
   final bool isStrongLaunchFlight;
+  // 대체 경로 타구의 발사 비행이 미덥지 않음: 확정하지 않고 후보로만 보임
+  final bool isDoubtfulFallback;
 
   /// 발밑 영역 확인을 표시한 사본 (정지 물체 판정은 저해상도 기준이라 버림)
   ImpactCandidate verifiedByFootRegion(double verifiedConfidence) =>
@@ -129,4 +132,34 @@ class ImpactCandidate {
         clubCategory: clubCategory,
         isFootRegionVerified: isFootRegionVerified,
       );
+
+  /// 확정에서 빼는 표시를 단 사본 (값은 그대로)
+  ImpactCandidate markedDoubtfulFallback() => ImpactCandidate(
+    timeSeconds: timeSeconds,
+    confidence: confidence,
+    kind: kind,
+    ballX: ballX,
+    ballY: ballY,
+    trackPoints: trackPoints,
+    draftPoints: draftPoints,
+    isSlowMotionSuspected: isSlowMotionSuspected,
+    hasMeaningfulSoundCandidate: hasMeaningfulSoundCandidate,
+    clickScore: clickScore,
+    screenSpeedDiametersPerSecond: screenSpeedDiametersPerSecond,
+    launchSpeedMetersPerSecond: launchSpeedMetersPerSecond,
+    launchElevationDegrees: launchElevationDegrees,
+    backspinRpm: backspinRpm,
+    clubCategory: clubCategory,
+    trajectorySanity: trajectorySanity,
+    launchRejectionReason: launchRejectionReason,
+    flightTrace: flightTrace,
+    isWeakRestBall: isWeakRestBall,
+    shotShape: shotShape,
+    restObject: restObject,
+    isFootRegionVerified: isFootRegionVerified,
+    isModelFlightDiscarded: isModelFlightDiscarded,
+    isFlightTailDroppedAfterGap: isFlightTailDroppedAfterGap,
+    isStrongLaunchFlight: isStrongLaunchFlight,
+    isDoubtfulFallback: true,
+  );
 }
