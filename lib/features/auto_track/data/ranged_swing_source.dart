@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'dart:math' as math;
 
 import '../domain/gray_frame.dart';
@@ -17,6 +18,19 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
     required this.start,
     required this.end,
   });
+
+  /// 구간이 없거나 파일 소스가 아니면 null (원본 그대로 분석)
+  static RangedSwingSource? wrapOrNull(
+    SwingFrameSource frameSource,
+    AnalysisRange? range,
+  ) {
+    if (range == null || frameSource is! SwingVideoFileSource) return null;
+    return RangedSwingSource(
+      inner: frameSource,
+      start: range.start,
+      end: range.end,
+    );
+  }
 
   final SwingVideoFileSource inner;
   final Duration start;
@@ -159,7 +173,8 @@ class RangedSwingSource implements SwingVideoFileSource, SwingResourceReleaser {
   @override
   Future<void> releaseAnalysisResources() async {
     final Object source = inner;
-    if (source is SwingResourceReleaser)
+    if (source is SwingResourceReleaser) {
       await source.releaseAnalysisResources();
+    }
   }
 }

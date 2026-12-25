@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/analysis_limit/application/reserved_new_video_count_provider.dart';
@@ -75,6 +76,7 @@ class BackgroundAnalysisCoordinator {
     required String sourceVideoPath,
     required double videoAspectRatio,
     bool shouldRunNext = false,
+    AnalysisRange? analysisRange,
   }) async {
     _reservation.reserve(1);
     try {
@@ -82,6 +84,7 @@ class BackgroundAnalysisCoordinator {
         sourceVideoPath: sourceVideoPath,
         videoAspectRatio: videoAspectRatio,
         shouldRunNext: shouldRunNext,
+        analysisRange: analysisRange,
       );
     } finally {
       if (_ref.mounted) _reservation.release(1);
@@ -93,6 +96,7 @@ class BackgroundAnalysisCoordinator {
     required String sourceVideoPath,
     required double videoAspectRatio,
     bool shouldRunNext = false,
+    AnalysisRange? analysisRange,
   }) async {
     if (_readLibrary() == null) return null;
     return _runRequest(() async {
@@ -110,6 +114,7 @@ class BackgroundAnalysisCoordinator {
               defaultStyle: _ref.read(newVideoStyleProvider),
               isMirrored: isMirrored,
             ).content,
+            analysisRange: analysisRange,
           );
       if (shot == null || !_ref.mounted) return null;
       _enqueueShot(shot, shouldRunNext: shouldRunNext);
@@ -314,6 +319,7 @@ class BackgroundAnalysisCoordinator {
           shot.videoRelativePath,
       shouldRunNext: shouldRunNext,
       isLowMemoryRetry: shot.analysis?.hasUsedLowMemoryRetry ?? false,
+      analysisRange: shot.analysis?.analysisRange,
     );
   }
 

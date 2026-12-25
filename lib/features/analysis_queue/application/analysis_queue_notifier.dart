@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/core/lifecycle/app_foreground_state.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_time_shift.dart';
+import 'package:ballpen_shot/features/auto_track/data/ranged_swing_source.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
@@ -81,6 +84,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     required String videoPath,
     bool shouldRunNext = false,
     bool isLowMemoryRetry = false,
+    AnalysisRange? analysisRange,
   }) {
     if (!isAnalysisSupported) return;
     // 번호 먼저 (이전 작업을 뺀 뒤 정하면 다시 시도가 새 묶음이 됨)
@@ -92,6 +96,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       shotId: shotId,
       batchNumber: batchNumber,
       isLowMemoryRetry: isLowMemoryRetry,
+      analysisRange: analysisRange,
     );
     final int firstWaitingPosition = state.indexWhere(
       (AnalysisJob queuedJob) => queuedJob.status == AnalysisJobStatus.waiting,
@@ -229,7 +234,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   }
 
   /// 영상 하나의 분석 실행: 진행률(앞으로만)·초안 타구를 그 영상 상태에 반영 (현재 실행일 때만)
-  AutoTrackRun _createRunFor(AnalysisJob job) {
+  AutoTrackRun _createRunFor(
+    AnalysisJob job, {
+    required Duration Function() readStartOffset,
+  }) {
     late final AutoTrackRun run;
     run = AutoTrackRun(
       isLowMemoryRetry: job.isLowMemoryRetry,
@@ -240,7 +248,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
             (AnalysisJob current) => current.copyWith(
               draftShots: <AutoTrackCandidate>[
                 ...current.draftShots,
-                draftShot,
+                shiftAutoTrackCandidate(draftShot, readStartOffset()),
               ],
             ),
           );
@@ -382,7 +390,13 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     final AnalysisJob job = state[waitingPosition];
     _isRunningJob = true;
     _didLeaveAppDuringRun = !ref.read(isAppInForegroundProvider)();
-    final AutoTrackRun run = _createRunFor(job);
+    // 구간 분석이면 구간만 있는 영상처럼 읽고, 결과 시각은 원본 기준으로 되돌림
+    RangedSwingSource? rangedSource;
+    Duration readStartOffset() => rangedSource?.startOffset ?? Duration.zero;
+    final AutoTrackRun run = _createRunFor(
+      job,
+      readStartOffset: readStartOffset,
+    );
     _currentRun = run;
     AppLogger.info(
       _logTag,
@@ -399,18 +413,26 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       final SwingSources sources = ref.read(swingSourcesFactoryProvider)(
         job.videoPath,
       );
+      rangedSource = RangedSwingSource.wrapOrNull(
+        sources.frameSource,
+        job.analysisRange,
+      );
       final AutoTrackService service = ref.read(autoTrackServiceProvider);
       final AutoTrackResult autoTrackResult = await run.abandonAfterCancel(
         service.analyze(
-          frameSource: sources.frameSource,
-          audioSource: sources.audioSource,
+          frameSource: rangedSource ?? sources.frameSource,
+          audioSource: rangedSource ?? sources.audioSource,
           run: run,
           videoFileName: LogValueSanitizer.fileNameOf(job.videoPath),
         ),
         _cancelledRunGrace,
       );
       if (!run.isCancelled) {
-        _markJobFinished(job, autoTrackResult, service.effectiveMethodSettings);
+        _markJobFinished(
+          job,
+          shiftAutoTrackResult(autoTrackResult, readStartOffset()),
+          service.effectiveMethodSettings,
+        );
         unawaited(
           ref
               .read(analysisSpeedRecordProvider.notifier)
