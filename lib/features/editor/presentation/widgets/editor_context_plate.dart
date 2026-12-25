@@ -1,9 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
-
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 
@@ -34,10 +31,8 @@ class EditorContextPlate extends StatelessWidget {
   Widget build(BuildContext context) {
     final Widget plate = BsPanel(
       style: BsSurfaceStyle.videoOverlay,
-      // 두 줄이면 알약 대신 판 모서리
-      radius: EditorContextLine.isStacked(context)
-          ? BsRadius.card
-          : BsRadius.pill,
+      // 한 줄 높이의 절반: 한 줄이면 알약, 두 줄로 늘면 판 모서리
+      radius: BsSizes.editorVideoContextStripHeight / 2,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minHeight: BsSizes.editorVideoContextStripHeight,

@@ -31,12 +31,10 @@ class BsTopBar extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: BsTypography.barTitle,
+              // 긴 제목은 자르지 않고 칸에 맞게 줄임
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(title, maxLines: 1, style: BsTypography.barTitle),
               ),
             ),
           ),

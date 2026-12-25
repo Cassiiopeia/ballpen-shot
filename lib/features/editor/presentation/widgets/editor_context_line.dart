@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_label_fit.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -12,42 +15,80 @@ class EditorContextHint extends StatelessWidget {
 
   final String message;
 
+  static TextStyle get style =>
+      BsTypography.caption.copyWith(color: BsColors.textSecondary);
+
   @override
   Widget build(BuildContext context) {
-    final bool isStacked = EditorContextLine.isStacked(context);
+    // 줄 수 제한 없음: 옆자리 두 줄에 못 들어가면 [EditorContextLine] 이 윗줄로 올림
     return BsRiseIn(
       child: Text(
-        message,
-        // 줄을 나눈 큰 글자에서는 전체 문구 표시
-        maxLines: isStacked ? null : 2,
-        overflow: isStacked ? null : TextOverflow.ellipsis,
-        style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
+        KoreanLineBreak.keepWordsWhole(message),
+        semanticsLabel: message,
+        style: style,
       ),
     );
   }
 }
 
 /// 타구 줄 안내·버튼 배치: 좌우 여백(영상 위 줄 바깥 여백 sm과 합쳐 화면 가장자리 여백), 자식 순서대로 등장 지연
-/// 큰 글자에서 안내가 있으면 안내 위 > 버튼 아래 두 줄, Spacer·Expanded·Flexible은 지연 없이 그대로 배치
+/// 안내가 버튼 옆 두 줄에 못 들어가면 안내 위 > 버튼 아래, Spacer·Expanded·Flexible은 지연 없이 그대로 배치
 class EditorContextLine extends StatelessWidget {
   const EditorContextLine({super.key, required this.children});
 
   final List<Widget> children;
 
-  // 이 배율을 넘으면 안내와 버튼을 한 줄에 두지 않음
-  static const double _stackedTextScale = 1.3;
+  // 버튼 옆 안내의 최대 줄 수
+  static const int _maximumHintLines = 2;
 
-  static bool isStacked(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(1) > _stackedTextScale;
+  /// 안내 옆에 others 를 두고도 안내가 두 줄 안에 들어가는지
+  static bool canFitBeside(
+    BuildContext context, {
+    required String message,
+    required double maximumWidth,
+    required Iterable<Widget> others,
+  }) {
+    // 안내 옆 간격 sm + 옆자리 사이 간격 xs
+    double occupiedWidth = BsSpacing.sm - BsSpacing.xs;
+    for (final Widget other in others) {
+      if (other is Spacer) continue;
+      // 버튼이 아닌 자식은 작은 표시 아이콘
+      occupiedWidth +=
+          (other is BsPillButton
+              ? other.measureWidth(context)
+              : BsSizes.iconSmall) +
+          BsSpacing.xs;
+    }
+    return BsLabelFit.canFitLines(
+      context,
+      KoreanLineBreak.keepWordsWhole(message),
+      EditorContextHint.style,
+      maximumWidth: maximumWidth - occupiedWidth,
+      maximumLines: _maximumHintLines,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bool hasHint = children.any(
-      (Widget child) => child is EditorContextHint,
-    );
+    final EditorContextHint? hint = children
+        .whereType<EditorContextHint>()
+        .firstOrNull;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: BsSpacing.sm),
-      child: hasHint && isStacked(context) ? _buildStacked() : _buildRow(),
+      // 안내 없는 줄은 내용 폭 칩에도 쓰여 폭을 재지 않음
+      child: hint == null
+          ? _buildRow()
+          : LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) =>
+                  canFitBeside(
+                    context,
+                    message: hint.message,
+                    maximumWidth: constraints.maxWidth,
+                    others: children.where((Widget child) => child != hint),
+                  )
+                  ? _buildRow()
+                  : _buildStacked(hint),
+            ),
     );
   }
 
@@ -70,32 +111,43 @@ class EditorContextLine extends StatelessWidget {
     );
   }
 
-  Widget _buildStacked() {
+  /// 윗줄: 표시 아이콘 + 안내, 아랫줄: 버튼
+  Widget _buildStacked(EditorContextHint hint) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (final Widget hint in children.whereType<EditorContextHint>())
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BsSpacing.sm,
-              BsSpacing.sm,
-              BsSpacing.sm,
-              BsSpacing.xxs,
-            ),
-            child: hint,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            BsSpacing.sm,
+            BsSpacing.sm,
+            BsSpacing.sm,
+            BsSpacing.xxs,
           ),
+          child: Row(
+            children: <Widget>[
+              for (final Widget child in children)
+                if (_isMark(child)) ...<Widget>[
+                  child,
+                  const SizedBox(width: BsSpacing.sm),
+                ],
+              Expanded(child: hint),
+            ],
+          ),
+        ),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
             for (final (int childIndex, Widget child) in children.indexed)
-              if (child is! EditorContextHint && child is! Spacer)
-                _buildAnimated(childIndex, child),
+              if (child is BsPillButton) _buildAnimated(childIndex, child),
           ],
         ),
       ],
     );
   }
+
+  static bool _isMark(Widget child) =>
+      child is! EditorContextHint && child is! BsPillButton && child is! Spacer;
 
   Widget _buildAnimated(int childIndex, Widget child) {
     return Padding(
