@@ -71,8 +71,10 @@ class MemoryBudgetController {
   static const Duration resumeStableDuration = Duration(seconds: 5);
   // 바닥에서 경고를 받은 뒤 이 시간 안에는 이어 가지 않음
   static const Duration hardWarningQuietDuration = Duration(seconds: 10);
-  // 멈춤 최대 시간: 넘으면 이어 감 (실패로 끝내지 않음)
+  // 멈춤 최대 시간: 넘었을 때 여유가 있으면 이어 감, 없으면 메모리 부족 실패
   static const Duration maximumPauseDuration = Duration(minutes: 10);
+  // 멈춘 동안 여유·앱 사용량을 남기는 간격 (재개 기준을 정할 근거, #471)
+  static const Duration pauseSampleInterval = Duration(seconds: 10);
   // 분석 시작 직전 이 시간 안에 경고가 있었으면 선택 등급에서 한 단계 낮춤
   static const Duration recentWarningWindow = Duration(seconds: 60);
   static const String _logTag = 'memory budget';
@@ -94,6 +96,9 @@ class MemoryBudgetController {
   final ValueNotifier<bool> isPausedForMemory = ValueNotifier<bool>(false);
   Completer<void>? _resumeSignal;
   DateTime? _pausedAt;
+  DateTime? _pauseSampledAt;
+  // 마지막으로 읽은 앱 사용량 MB (기록용, 판단에는 안 씀)
+  int? _footprintMegabytes;
   DateTime? _roomSince;
   DateTime? _raiseEligibleSince;
   DateTime? _hardWarningAt;
@@ -186,6 +191,7 @@ class MemoryBudgetController {
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
     final int? budgetMegabytes = budget?.budgetMegabytes;
     if (budgetMegabytes == null || _activeAnalysisCount == 0) return;
+    _footprintMegabytes = budget?.footprintMegabytes;
     _updateMemoryPause(budgetMegabytes);
     final MemoryBudgetTier refreshedTier = MemoryBudgetTierTable.selectTier(
       budgetMegabytes,
@@ -231,6 +237,7 @@ class MemoryBudgetController {
       }
       return;
     }
+    _samplePause(now, budgetMegabytes);
     final bool hasRoom =
         budgetMegabytes >= MemoryBudgetTierTable.resumeAtBudgetMegabytes &&
         !_hasHardWarning();
@@ -251,6 +258,16 @@ class MemoryBudgetController {
     }
   }
 
+  /// 멈춘 동안 일정 간격으로 여유를 남김 (멈춤·이어 가기 판단은 바꾸지 않음)
+  void _samplePause(DateTime now, int budgetMegabytes) {
+    final DateTime? sampledAt = _pauseSampledAt;
+    if (sampledAt != null && now.difference(sampledAt) < pauseSampleInterval) {
+      return;
+    }
+    _pauseSampledAt = now;
+    _recordPauseChange('pauseSample', budgetMegabytes);
+  }
+
   /// 멈춘 채로 끝내기: 기다리던 읽기에 메모리 부족 예외 전달 (그대로 이어 가면 시스템이 앱을 종료)
   void _stopForMemory(int budgetMegabytes) {
     _isStoppedForMemory = true;
@@ -266,6 +283,7 @@ class MemoryBudgetController {
   void _enterMemoryPause(int? budgetMegabytes) {
     if (isPausedForMemory.value) return;
     _pausedAt = _readNow();
+    _pauseSampledAt = _pausedAt;
     _roomSince = null;
     _resumeSignal = Completer<void>();
     isPausedForMemory.value = true;
@@ -296,7 +314,8 @@ class MemoryBudgetController {
     }
     AppLogger.info(
       _logTag,
-      '$reason : tier=${_currentTier.name} budget=${budgetMegabytes ?? 'unknown'}MB',
+      '$reason : tier=${_currentTier.name} budget=${budgetMegabytes ?? 'unknown'}MB'
+      ' app=${_footprintMegabytes ?? 'unknown'}MB',
     );
     _notifyRecordChanged();
   }
