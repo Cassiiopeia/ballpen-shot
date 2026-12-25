@@ -22,7 +22,7 @@ class BsSegmentOption<T> {
 }
 
 /// 옵션 선택 한 줄: 고를 수 있는 값을 모두 보여 주고 누르면 바로 선택
-/// 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 보이는 바탕과 고른 바탕은 안쪽으로 들임
+/// 바탕은 판 색 + 1px 선, 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 보이는 바탕과 고른 바탕은 안쪽으로 들임
 /// 글자 크기는 한 줄이 같음: 균등 폭 > 하한(12)에 걸리면 글자 길이에 비례한 폭
 class BsSegmentedControl<T> extends StatelessWidget {
   const BsSegmentedControl({
@@ -54,7 +54,8 @@ class BsSegmentedControl<T> extends StatelessWidget {
           bottom: trackInset,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: BsColors.raised,
+              color: BsColors.card,
+              border: Border.all(color: BsColors.line),
               borderRadius: BorderRadius.circular(BsRadius.pill),
             ),
           ),
@@ -162,7 +163,7 @@ class BsSegmentedControl<T> extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: _cellPadding),
         child: _buildSegmentContent(
           option,
-          isSelected ? BsColors.onAccent : BsColors.textPrimary,
+          isSelected ? BsColors.onAccent : BsColors.textSecondary,
           labelScale,
         ),
       ),

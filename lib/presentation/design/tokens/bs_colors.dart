@@ -20,6 +20,8 @@ abstract final class BsColors {
   static const Color line = Color(0xff2a2a2f);
   // 판 안 줄 구분, 원형 버튼의 옅은 테두리
   static const Color separatorLine = line;
+  // 한 단계 진한 1px 선: 시트 윗변
+  static const Color lineStrong = Color(0xff44444c);
   // 시트 손잡이: 흰색 24%
   static const Color sheetHandle = Color(0x3dffffff);
   // 영상 위 조작부 바탕: 검정 55% (흰 기운 없음)

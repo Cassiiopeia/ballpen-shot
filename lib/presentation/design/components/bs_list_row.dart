@@ -55,7 +55,7 @@ class BsListRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           if (icon != null) ...<Widget>[
-            Icon(icon, size: BsSizes.rowIcon, color: BsColors.textPrimary),
+            Icon(icon, size: BsSizes.rowIcon, color: BsColors.textSecondary),
             const SizedBox(width: BsSpacing.lg),
           ],
           Expanded(child: _buildTexts(title, description)),
