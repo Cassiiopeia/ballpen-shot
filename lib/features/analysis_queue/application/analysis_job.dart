@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_judgement_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -29,6 +30,7 @@ class AnalysisJob {
     this.failureReason,
     this.isResumedAfterPause = false,
     this.isLowMemoryRetry = false,
+    this.analysisRange,
   });
 
   final int id;
@@ -52,6 +54,8 @@ class AnalysisJob {
   final bool isResumedAfterPause;
   // 메모리 부족으로 거듭 꺼진 샷의 마지막 시도 (#281): 낮은 메모리 설정, 선택 단계 끔
   final bool isLowMemoryRetry;
+  // 분석할 영상 구간, 원본 영상 기준 (null 이면 전체, #738)
+  final AnalysisRange? analysisRange;
 
   bool get isActive =>
       status == AnalysisJobStatus.waiting ||
@@ -112,6 +116,7 @@ class AnalysisJob {
       failureReason: failureReason ?? this.failureReason,
       isResumedAfterPause: isResumedAfterPause ?? this.isResumedAfterPause,
       isLowMemoryRetry: isLowMemoryRetry,
+      analysisRange: analysisRange,
     );
   }
 }

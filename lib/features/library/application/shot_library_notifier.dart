@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/file_shot_repository.dart';
@@ -92,6 +93,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     required String sourceVideoPath,
     required double videoAspectRatio,
     required ShotContent content,
+    AnalysisRange? analysisRange,
   }) async {
     Shot? createdShot;
     await _applyChange('create', () async {
@@ -99,7 +101,10 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
         sourceVideoPath: sourceVideoPath,
         videoAspectRatio: videoAspectRatio,
         content: content,
-        analysis: ShotAnalysis.requested,
+        analysis: ShotAnalysis(
+          status: ShotAnalysisStatus.pending,
+          analysisRange: analysisRange,
+        ),
         isDailyAnalysisUncounted: true,
       );
       createdShot = index.shots.last;
