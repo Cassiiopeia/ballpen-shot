@@ -36,7 +36,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 닫을 때 샷 저장, 컨트롤러·시계 소유와 정리
-/// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
+/// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정 (구간 고르기 세션이면 영상과 가위만)
 class EditorPage extends ConsumerStatefulWidget {
   const EditorPage({
     super.key,
@@ -125,7 +125,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
   }
 
-  /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없어 제외)
+  /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없고, 구간 고르기는 분석 전이라 제외)
   void _startAutoTrack() {
     if (!mounted) return;
     final EditorSession session = ref.read(editorSessionProvider);

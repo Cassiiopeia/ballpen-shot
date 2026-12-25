@@ -349,7 +349,8 @@
       }
     }
   },
-  "longVideoTrim": "範囲を切り取る",
+  "longVideoTrim": "範囲を選ぶ",
+  "longVideoAnalyzeAll": "全体を解析",
   "analysisRangeStart": "この範囲を解析",
   "analysisRangeEstimate": "この範囲は約{minutes}分かかります",
   "@analysisRangeEstimate": {
@@ -367,9 +368,9 @@
       }
     }
   },
-  "longVideoUnmeasured": "解析に時間がかかる場合があります",
-  "longVideoMinutes": "この端末では約{minutes}分かかります",
-  "longVideoHours": "この端末では約{hours}時間{minutes}分かかります",
+  "longVideoUnmeasured": "時間がかかる場合があります",
+  "longVideoMinutes": "約{minutes}分かかります",
+  "longVideoHours": "約{hours}時間{minutes}分かかります",
   "longVideoAnalyze": "解析する",
   "videoTargetLabel": "ターゲット",
   "videoFlightTime": "{seconds}秒",

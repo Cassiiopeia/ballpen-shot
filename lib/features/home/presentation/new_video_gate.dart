@@ -14,7 +14,7 @@ import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 
-/// 새 영상 열기 감싸기 (한 개): 남은 분석 수 확인 > 긴 영상이면 분석할지 확인 > 거절이면 임시 사본을 지우고 고르지 않은 것으로
+/// 새 영상 열기 감싸기 (한 개): 남은 분석 수 확인 > 긴 영상이면 전체·구간 확인 > 거절이면 임시 사본을 지우고 고르지 않은 것으로
 Future<SwingVideoPickResult> Function() guardNewVideo(
   BuildContext context,
   WidgetRef ref,
@@ -30,8 +30,41 @@ Future<SwingVideoPickResult> Function() guardNewVideo(
     pickResult.sourceVideoPath,
   );
   if (isWithinLimit && context.mounted) {
-    final Duration videoDuration = controller.value.duration;
-    final String? videoPath = pickResult.sourceVideoPath;
+    try {
+      final SwingVideoPickResult? confirmed = await _confirmAnalysisScope(
+        context,
+        ref,
+        pickResult,
+      );
+      if (confirmed != null) return confirmed;
+    } catch (error) {
+      // 구간을 고를 영상을 다시 열지 못함: 열기 실패 안내
+      AppLogger.warning(
+        'video import',
+        'range choice open failed : '
+            'reason=${FailureReasonClassifier.classify(error).name}',
+        error: error,
+      );
+      await controller.dispose();
+      await pickResult.releaseTemporaryVideos();
+      return const SwingVideoPickResult.failed();
+    }
+  }
+  await controller.dispose();
+  await pickResult.releaseTemporaryVideos();
+  return const SwingVideoPickResult.cancelled();
+};
+
+/// 긴 영상 확인 > 분석할 결과 (전체 또는 고른 구간, 취소면 null). 구간 화면에서 뒤로 가면 다시 물음
+Future<SwingVideoPickResult?> _confirmAnalysisScope(
+  BuildContext context,
+  WidgetRef ref,
+  SwingVideoPickResult pickResult,
+) async {
+  final Duration videoDuration = pickResult.controller!.value.duration;
+  final String? videoPath = pickResult.sourceVideoPath;
+  while (true) {
+    if (!context.mounted) return null;
     final LongAnalysisChoice choice = await confirmLongAnalysis(
       context,
       ref,
@@ -42,36 +75,23 @@ Future<SwingVideoPickResult> Function() guardNewVideo(
     switch (choice) {
       case LongAnalysisChoice.analyze:
         return pickResult;
+      case LongAnalysisChoice.cancel:
+        return null;
       case LongAnalysisChoice.trim:
-        if (!context.mounted) break;
-        final AnalysisRange? range;
-        try {
-          range = await chooseAnalysisRange(context, ref, videoPath!);
-        } catch (error) {
-          // 영상을 다시 열지 못함: 열기 실패 안내
-          AppLogger.warning(
-            'video import',
-            'range choice open failed : '
-                'reason=${FailureReasonClassifier.classify(error).name}',
-            error: error,
-          );
-          await controller.dispose();
-          await pickResult.releaseTemporaryVideos();
-          return const SwingVideoPickResult.failed();
-        }
-        if (range == null) break;
+        if (!context.mounted) return null;
+        final AnalysisRange? range = await chooseAnalysisRange(
+          context,
+          ref,
+          videoPath!,
+        );
+        if (range == null) continue;
         // 전체를 고르면 구간 없음
         final bool isWholeVideo =
             range.start == Duration.zero && range.end >= videoDuration;
         return pickResult.withAnalysisRange(isWholeVideo ? null : range);
-      case LongAnalysisChoice.cancel:
-        break;
     }
   }
-  await controller.dispose();
-  await pickResult.releaseTemporaryVideos();
-  return const SwingVideoPickResult.cancelled();
-};
+}
 
 /// 새 영상 여러 개: 남은 분석 수 확인 > 합친 길이가 길면 한 번 확인 > 남은 수 재확인 > 분석할 영상 (거절이면 임시 사본을 지우고 빈 목록)
 Future<List<String>> confirmNewVideoBatch(

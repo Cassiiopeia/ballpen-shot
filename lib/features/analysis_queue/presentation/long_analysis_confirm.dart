@@ -15,7 +15,7 @@ const Duration longAnalysisThreshold = Duration(minutes: 10);
 enum LongAnalysisChoice { analyze, trim, cancel }
 
 /// 긴 영상이면 분석할지 확인 (짧거나 근거가 없으면 묻지 않고 analyze)
-/// 여러 개면 videoDuration 은 합계, videoCount 는 영상 수. 구간 자르기는 canTrim 일 때만
+/// 여러 개면 videoDuration 은 합계, videoCount 는 영상 수. 구간 고르기는 canTrim 일 때만
 Future<LongAnalysisChoice> confirmLongAnalysis(
   BuildContext context,
   WidgetRef ref,
@@ -109,7 +109,7 @@ Future<LongAnalysisChoice> _showConfirm(
     title: title,
     message: message,
     primaryLabel: texts.longVideoTrim,
-    secondaryLabel: texts.longVideoAnalyze,
+    secondaryLabel: texts.longVideoAnalyzeAll,
     cancelLabel: texts.commonCancel,
   )) {
     BsStackedChoice.primary => LongAnalysisChoice.trim,

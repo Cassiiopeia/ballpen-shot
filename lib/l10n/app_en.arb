@@ -349,7 +349,8 @@
       }
     }
   },
-  "longVideoTrim": "Trim first",
+  "longVideoTrim": "Choose a part",
+  "longVideoAnalyzeAll": "Analyze all",
   "analysisRangeStart": "Analyze this part",
   "analysisRangeEstimate": "This part takes about {minutes} min",
   "@analysisRangeEstimate": {

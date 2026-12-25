@@ -31,6 +31,8 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
 
   bool isOpeningVideo = false;
   bool hasOpenFailed = false;
+  // 고른 구간을 남길 샷을 저장하지 못해 가져오기를 멈춤
+  bool hasRangeSaveFailed = false;
   // 마지막으로 고른 영상 중 가져오지 못해 건너뛴 수
   int skippedVideoCount = 0;
 
@@ -55,7 +57,7 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
         shouldRunNext: false,
       );
 
-  /// 새 영상 가져오기: 선택·초기화 > 남은 분석 수 확인 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
+  /// 새 영상 가져오기: 선택·초기화 > 남은 분석 수 확인 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집, 고른 구간이 있으면 저장 실패 안내 후 멈춤)
   Future<void> _openImportedVideo({
     required Future<SwingVideoPickResult> Function() openVideo,
     required bool shouldRunNext,
@@ -78,9 +80,13 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
                 shouldRunNext: shouldRunNext,
                 analysisRange: pickResult.analysisRange,
               );
-        return shot == null
-            ? await createNewVideoSession(sourceVideoPath)
-            : createShotSession(shot);
+        if (shot != null) return createShotSession(shot);
+        // 구간은 샷에만 남음: 저장 실패면 전체를 분석하지 않고 멈춤
+        if (pickResult.analysisRange != null) {
+          hasRangeSaveFailed = true;
+          return null;
+        }
+        return createNewVideoSession(sourceVideoPath);
       },
     );
   }
@@ -88,7 +94,7 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
   /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수·합친 길이 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 카드), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
   Future<void> openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
-    // null 이면 열지 않음 (남은 분석 수 부족)
+    // null 이면 열지 않음 (남은 분석 수 부족, 구간 저장 실패)
     required Future<EditorSession?> Function(SwingVideoPickResult pickResult)
     createSession,
   }) async {
@@ -97,6 +103,7 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
     setState(() {
       isOpeningVideo = true;
       hasOpenFailed = false;
+      hasRangeSaveFailed = false;
       skippedVideoCount = 0;
     });
     final SwingVideoPickResult pickResult = await openVideo();

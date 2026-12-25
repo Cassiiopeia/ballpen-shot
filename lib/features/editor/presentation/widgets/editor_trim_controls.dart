@@ -60,7 +60,7 @@ class EditorTrimToggleButton extends ConsumerWidget {
 }
 
 /// 자르기 편집 판 (아래 판 자리): 남는 구간 시각 > 전체 영상 필름 > 취소 · 원래대로 · 완료
-/// 원본 영상은 그대로라 다시 들어와 구간을 넓히거나 원래대로 되돌림
+/// footer 를 주면 마지막 줄 대신 놓음. 원본 영상은 그대로라 다시 들어와 구간을 넓히거나 원래대로 되돌림
 class EditorTrimPanel extends ConsumerWidget {
   const EditorTrimPanel({super.key, required this.playback, this.footer});
 

@@ -8,7 +8,7 @@ import 'package:ballpen_shot/features/video_import/application/temporary_video_c
 /// cancelled 고르지 않음, failed 열기 실패
 enum SwingVideoPickStatus { opened, multiple, cancelled, failed }
 
-/// 영상 고르기 결과: 상태 + 준비된 컨트롤러·원본 경로·임시 사본(opened일 때만), 여러 개면 경로 목록과 가져오지 못해 건너뛴 개수(multiple일 때만)
+/// 영상 고르기 결과: 상태 + 준비된 컨트롤러·원본 경로·임시 사본·분석 구간(opened일 때만), 여러 개면 경로 목록과 가져오지 못해 건너뛴 개수(multiple일 때만)
 class SwingVideoPickResult {
   const SwingVideoPickResult.opened(
     VideoPlayerController this.controller, {

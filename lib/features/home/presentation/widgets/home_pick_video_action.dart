@@ -19,12 +19,13 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 영상 고르기 주 버튼 자리: 열기 실패 한 줄 또는 가져오기 안내(공간 부족·끊김) + 버튼 (여는 중에는 진행 표시, 가져오는 중에는 비활성)
+/// 영상 고르기 주 버튼 자리: 열기·저장 실패 한 줄 또는 가져오기 안내(공간 부족·끊김) + 버튼 (여는 중에는 진행 표시, 가져오는 중에는 비활성)
 class HomePickVideoAction extends ConsumerWidget {
   const HomePickVideoAction({
     super.key,
     required this.isOpeningVideo,
     required this.hasOpenFailed,
+    this.hasSaveFailed = false,
     this.skippedVideoCount = 0,
     required this.onPressed,
     this.isFloating = false,
@@ -32,6 +33,8 @@ class HomePickVideoAction extends ConsumerWidget {
 
   final bool isOpeningVideo;
   final bool hasOpenFailed;
+  // 영상 1개를 보관함에 저장하지 못해 가져오기를 멈춤
+  final bool hasSaveFailed;
   // 고른 영상 중 복사하지 못해 건너뛴 수 (0이면 안 보임)
   final int skippedVideoCount;
   final VoidCallback onPressed;
@@ -97,19 +100,24 @@ class HomePickVideoAction extends ConsumerWidget {
     );
   }
 
-  /// 한 줄 안내: 열기 실패 > 건너뛴 영상 수 (둘 다 아니면 안 보임)
+  /// 한 줄 안내: 가져오기 안내 > 열기 실패 > 저장 실패 > 건너뛴 영상 수 (모두 아니면 안 보임)
   Widget _buildOpenFailedMessage(
     AppLocalizations texts,
     VideoImportState importState,
   ) {
     final Widget? importNotice = _buildImportNotice(texts, importState);
     final bool hasMessage =
-        importNotice != null || hasOpenFailed || skippedVideoCount > 0;
+        importNotice != null ||
+        hasOpenFailed ||
+        hasSaveFailed ||
+        skippedVideoCount > 0;
     final Widget message =
         importNotice ??
         Text(
           hasOpenFailed
               ? texts.homeOpenFailed
+              : hasSaveFailed
+              ? texts.homeImportSaveFailedTitle
               : texts.homeSkippedVideos(skippedVideoCount),
           textAlign: TextAlign.center,
           style: BsTypography.label.copyWith(color: BsColors.danger),

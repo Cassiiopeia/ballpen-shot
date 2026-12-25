@@ -744,7 +744,8 @@
       }
     }
   },
-  "longVideoTrim": "구간 자르기",
+  "longVideoTrim": "구간 고르기",
+  "longVideoAnalyzeAll": "전체 분석하기",
   "analysisRangeStart": "이 구간 분석하기",
   "analysisRangeEstimate": "이 구간은 약 {minutes}분 걸려요",
   "@analysisRangeEstimate": {
