@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 
@@ -48,20 +49,28 @@ class _HomeCoursePreviewState extends ConsumerState<HomeCoursePreview>
     // 멈출 때의 위치까지 그려야 끝나는 순간 선이 튀지 않음
     final double restProgress = TrajectoryPainter.previewRestProgressOf(style);
     return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(BsRadius.inner),
-        child: AspectRatio(
-          aspectRatio: TrajectoryCourse.aspectRatio,
-          child: AnimatedBuilder(
-            animation: _drawController,
-            builder: (BuildContext context, Widget? _) => TrajectoryCourse(
-              style: style,
-              progress: _drawController.isCompleted
-                  ? null
-                  : AlwaysStoppedAnimation<double>(
-                      BsMotion.curve.transform(_drawController.value) *
-                          restProgress,
-                    ),
+      // 그림 판 1px 선: 그림 위에 덧그려 크기는 그대로
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: Border.all(color: BsColors.line),
+          borderRadius: BorderRadius.circular(BsRadius.inner),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(BsRadius.inner),
+          child: AspectRatio(
+            aspectRatio: TrajectoryCourse.aspectRatio,
+            child: AnimatedBuilder(
+              animation: _drawController,
+              builder: (BuildContext context, Widget? _) => TrajectoryCourse(
+                style: style,
+                progress: _drawController.isCompleted
+                    ? null
+                    : AlwaysStoppedAnimation<double>(
+                        BsMotion.curve.transform(_drawController.value) *
+                            restProgress,
+                      ),
+              ),
             ),
           ),
         ),
