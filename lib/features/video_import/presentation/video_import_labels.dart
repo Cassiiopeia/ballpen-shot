@@ -1,6 +1,6 @@
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 가져오기 문구: 분석 줄 제목, 취소·공간 부족·끊김 안내 (취소 버튼 글자는 commonCancel)
+/// 가져오기 문구: 분석 카드 제목, 취소·공간 부족·끊김 안내 (취소 버튼 글자는 commonCancel)
 abstract final class VideoImportLabels {
   // 기기로 가져오는 중: 개수를 아직 모름
   static String toPreparing(AppLocalizations texts) =>

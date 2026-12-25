@@ -521,5 +521,11 @@
   "editorExportNoLine": "There’s no line to add in this part of the video",
   "editorGoAdFree": "Go ad-free",
   "editorJoinShots": "{count, plural, =1{Join 1 shot} other{Join {count} shots}}",
-  "editorTargetLabelDistance": "To target"
+  "editorTargetLabelDistance": "To target",
+  "analysisCardImportNote": "Analyzing what’s already imported",
+  "analysisCardOpenResultNote": "Tap to see results",
+  "analysisCardBallFound": "Found the ball",
+  "analysisCardBallNotFound": "Couldn’t find the ball",
+  "analysisCardFoundCount": "Found {found} of {total}",
+  "analysisCardFailedNote": "Couldn’t analyze {count}"
 }
