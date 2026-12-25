@@ -11,13 +11,19 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 격자 칸 분석 상태 (영상 가림 최소): 아래 얇은 막대 + 왼쪽 아래 작은 표시
+/// 격자 칸 분석 상태 (영상 가림 최소): 아래 얇은 막대 + 왼쪽 아래 작은 표시 (영상 길이도 같은 줄에 배치)
 /// 분석 중 = 진행 막대, 대기 = 칸 어둡게 + 빈 막대 + 시계, 실패 = 위험 색 막대 + "실패", 멈춤 = 칸 어둡게 + "멈춤" 딱지, 후보만·못 찾음·적용 대기 = 작은 딱지
 /// 타구를 찾아 궤적이 그려진 샷과 분석 기록이 없는 샷은 아무것도 없음
 class ShotAnalysisStatusOverlay extends ConsumerWidget {
-  const ShotAnalysisStatusOverlay({super.key, required this.shot});
+  const ShotAnalysisStatusOverlay({
+    super.key,
+    required this.shot,
+    this.durationLabel,
+  });
 
   final Shot shot;
+  // 오른쪽 아래 영상 길이 (길이를 모르면 없음)
+  final Widget? durationLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -50,14 +56,20 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
           left: BsSpacing.xs,
           bottom: BsSpacing.xs + BsSizes.progressBarThickness,
           right: BsSpacing.xs,
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: AnimatedSwitcher(
-              duration: switchDuration,
-              switchInCurve: BsMotion.curve,
-              switchOutCurve: BsMotion.curve,
-              child: _buildMark(texts, tileState),
-            ),
+          // 표시(왼쪽)와 영상 길이(오른쪽) 한 줄, 큰 글자로 안 들어가면 길이를 표시 위에 쌓음 (#856)
+          child: OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowSpacing: BsSpacing.xxs,
+            overflowDirection: VerticalDirection.up,
+            children: <Widget>[
+              AnimatedSwitcher(
+                duration: switchDuration,
+                switchInCurve: BsMotion.curve,
+                switchOutCurve: BsMotion.curve,
+                child: _buildMark(texts, tileState),
+              ),
+              durationLabel ?? const SizedBox.shrink(),
+            ],
           ),
         ),
         Positioned(
