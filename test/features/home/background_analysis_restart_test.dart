@@ -274,6 +274,12 @@ void main() {
       for (final MapEntry<PreviousProcessExitReason, (bool, int)> row
           in expectations.entries) {
         harness.reset();
+        // 직전 실행이 이 샷을 분석하던 중
+        await harness.markerStore.writeString(
+          AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+          'interrupted',
+        );
+        harness.interruptedResumeDelay = Duration.zero;
         final ProviderContainer container = await harness.createContainer(
           repository: MemoryShotRepository(
             readNow: () => harness.now,
