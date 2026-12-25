@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_hold_gate.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_progress_meter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_trace.dart';
@@ -127,6 +128,12 @@ class AutoTrackRun {
     _waitForMemory = waitUntilResumed;
   }
 
+  /// 앱 밖에서 이어 갈 수 없을 때 분석을 세우는 문 (#556)
+  final AnalysisHoldGate holdGate = AnalysisHoldGate();
+
+  // 다음 읽기를 미뤄야 하는지: 메모리 바닥 멈춤 또는 세움
+  bool get _shouldDelayReads => _isMemoryPaused() || holdGate.isHeld;
+
   /// 영상 길이에 맞춘 전체 시간 상한 (영상 정보를 읽은 뒤 서비스가 한 번)
   void useVideoDuration(double videoDurationSeconds) {
     final Duration scaled = Duration(
@@ -226,7 +233,7 @@ class AutoTrackRun {
       pending.then<void>((_) {}, onError: (Object _) {});
       return Future<T>.error(overTime);
     }
-    if (_isMemoryPaused()) return _guardAfterMemoryPause(pending, timeout);
+    if (_shouldDelayReads) return _guardAfterPause(pending, timeout);
     final Completer<T> guarded = Completer<T>();
     void onCancelled() {
       if (!guarded.isCompleted) {
@@ -283,16 +290,17 @@ class AutoTrackRun {
     return settled.future;
   }
 
-  /// 메모리 바닥 멈춤 중이면 이어 갈 때까지 기다린 뒤 읽기 대기 (시간 제한은 이어 간 뒤부터, 취소되면 바로 중단)
-  Future<T> _guardAfterMemoryPause<T>(
-    Future<T> pending,
-    Duration timeout,
-  ) async {
+  /// 멈춤·세움 중이면 이어 갈 때까지 기다린 뒤 읽기 대기 (시간 제한은 이어 간 뒤부터, 취소되면 바로 중단)
+  Future<T> _guardAfterPause<T>(Future<T> pending, Duration timeout) async {
     // 기다리는 동안 먼저 끝나는 읽기의 오류가 처리되지 않은 오류로 번지지 않게
     unawaited(pending.then<void>((_) {}, onError: (Object _) {}));
     // 진행 중 읽기가 끝난 뒤 비움 (먼저 비우면 그 읽기가 디코더를 다시 엶)
     await Future.any<void>(<Future<void>>[
       _releaseAfterRead(pending, timeout),
+      _cancelSignal.future,
+    ]);
+    await Future.any<void>(<Future<void>>[
+      holdGate.waitUntilReleased(),
       _cancelSignal.future,
     ]);
     try {
@@ -314,7 +322,7 @@ class AutoTrackRun {
     } catch (_) {
       // 읽기 오류는 이어 간 뒤 guard 가 전달
     }
-    if (!_isMemoryPaused() || isCancelled) return;
+    if (!_shouldDelayReads || isCancelled) return;
     try {
       await _releaseMemory();
     } catch (error) {

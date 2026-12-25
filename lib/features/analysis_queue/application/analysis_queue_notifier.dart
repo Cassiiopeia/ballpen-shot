@@ -9,6 +9,7 @@ import 'package:ballpen_shot/core/logging/log_value_sanitizer.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_time_shift.dart';
 import 'package:ballpen_shot/features/auto_track/data/ranged_swing_source.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_run_input.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
@@ -45,6 +46,8 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   // 지금 도는 분석 중에 앱이 뒤로 간 적이 있는지
   bool _didLeaveAppDuringRun = false;
   AutoTrackRun? _currentRun;
+  int? _heldJobId; // 메모리에 둔 채 세운 작업
+  late bool Function() _isRunInputUnchanged; // 지금 실행의 영상·방식 설정이 그대로인지
 
   @override
   List<AnalysisJob> build() {
@@ -133,14 +136,15 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     final AnalysisJob? job = _findJob(jobId);
     if (job == null || !job.isActive) return;
     AppLogger.info(_logTag, 'cancelled : job=$jobId status=${job.status.name}');
-    if (job.status == AnalysisJobStatus.analyzing) _currentRun?.cancel();
+    final bool isRunning = job.status == AnalysisJobStatus.analyzing;
+    if (isRunning || jobId == _heldJobId) _currentRun?.cancel();
     _removeJob(jobId);
   }
 
   /// 앱 밖에서 이어 갈 수 없어 멈췄는지 (다음 영상을 시작하지 않음)
   bool get isPaused => _isPaused;
 
-  /// 멈춤: 분석 중인 영상은 취소해 대기 줄 맨 앞으로 되돌림 (다시 시작하면 그 영상부터 처음부터)
+  /// 멈춤: 분석 중인 영상은 메모리에 둔 채 세우고 상태만 대기 (다시 시작하면 그 자리부터, 앱이 꺼지면 처음부터)
   /// 끝난 영상의 결과는 이미 샷에 저장돼 다시 분석하지 않음
   void pause() {
     if (_isPaused) return;
@@ -150,13 +154,12 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         .firstOrNull;
     AppLogger.info(_logTag, 'paused : job=${analyzingJob?.id}');
     if (analyzingJob == null) return;
-    _currentRun?.cancel();
+    _heldJobId = analyzingJob.id;
+    _currentRun?.holdGate.hold();
     _updateJob(
       analyzingJob.id,
       (AnalysisJob current) => current.copyWith(
         status: AnalysisJobStatus.waiting,
-        progress: AnalysisProgress.notStarted,
-        draftShots: const <AutoTrackCandidate>[],
         isResumedAfterPause: true,
       ),
     );
@@ -165,12 +168,32 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
   /// 앱이 뒤로 감: 지금 도는 분석이 실패하면 실패로 남기지 않고 다시 분석 (#556)
   void noteAppLeftForeground() => _didLeaveAppDuringRun = true;
 
-  /// 멈춤 풀기: 대기 중 첫 영상부터 이어서 분석
+  /// 멈춤 풀기: 세운 영상이 있으면 그 자리부터, 없으면 대기 중 첫 영상부터
   void resume() {
     if (!_isPaused) return;
     _isPaused = false;
-    AppLogger.info(_logTag, 'resumed');
+    AppLogger.info(_logTag, 'resumed : heldJob=$_heldJobId');
+    _releaseHeldJob();
     unawaited(_startNextJob());
+  }
+
+  /// 세운 작업 > 입력이 같으면 분석 중으로 되돌리고 읽기 재개, 다르면 버리고 처음부터
+  void _releaseHeldJob() {
+    final int? heldJobId = _heldJobId;
+    if (heldJobId == null) return;
+    _heldJobId = null;
+    if (!_isRunInputUnchanged()) {
+      AppLogger.info(_logTag, 'held input changed > restart : job=$heldJobId');
+      _currentRun?.cancel();
+      _returnToWaiting(heldJobId);
+      return;
+    }
+    _updateJob(
+      heldJobId,
+      (AnalysisJob current) =>
+          current.copyWith(status: AnalysisJobStatus.analyzing),
+    );
+    _currentRun?.holdGate.release();
   }
 
   /// 끝난·실패한 영상 지우기
@@ -420,6 +443,10 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
         job.analysisRange,
       );
       final AutoTrackService service = ref.read(autoTrackServiceProvider);
+      _isRunInputUnchanged = watchAnalysisRunInput(
+        videoPath: job.videoPath,
+        readService: () => ref.read(autoTrackServiceProvider),
+      );
       final AutoTrackResult autoTrackResult = await run.abandonAfterCancel(
         service.analyze(
           frameSource: rangedSource ?? sources.frameSource,
@@ -438,11 +465,14 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
               : shiftAutoTrackResult(autoTrackResult, readStartOffset()),
           service.effectiveMethodSettings,
         );
-        unawaited(
-          ref
-              .read(analysisSpeedRecordProvider.notifier)
-              .recordFinishedAnalysis(service, autoTrackResult),
-        );
+        // 세운 적 있으면 걸린 시간에 대기가 섞여 기기 속도에 넣지 않음
+        if (!run.holdGate.hasBeenHeld) {
+          unawaited(
+            ref
+                .read(analysisSpeedRecordProvider.notifier)
+                .recordFinishedAnalysis(service, autoTrackResult),
+          );
+        }
       }
     } on AutoTrackCancelledException {
       // 취소는 이미 목록에서 빠짐
@@ -461,6 +491,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
       }
     } finally {
       _currentRun = null;
+      _heldJobId = null;
       _isRunningJob = false;
       unawaited(_startNextJob());
     }

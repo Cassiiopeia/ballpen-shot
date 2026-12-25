@@ -38,10 +38,18 @@ class AnalysisQueueSummary {
       .where((AnalysisJob job) => job.status == AnalysisJobStatus.analyzing)
       .firstOrNull;
 
-  /// 묶음 전체 진행률 0..1: (끝난 수 + 분석 중 영상 진행률) / 전체 (영상이 바뀌어도 뒤로 가지 않음)
+  /// 묶음 전체 진행률 0..1: (끝난 수 + 진행 중·세운 영상 진행률) / 전체 (영상이 바뀌거나 세워도 뒤로 가지 않음)
   double get overallFraction => totalCount == 0
       ? 0
-      : (endedCount + (analyzingJob?.progress.fraction ?? 0)) / totalCount;
+      : (endedCount +
+                batchJobs
+                    .where((AnalysisJob job) => job.isActive)
+                    .fold<double>(
+                      0,
+                      (double sum, AnalysisJob job) =>
+                          sum + job.progress.fraction,
+                    )) /
+            totalCount;
 
   /// 분석 카드를 보일지: 진행 중이거나, 끝났어도 볼 것(실패, 샷으로 저장하지 못한 결과)이 남음
   bool get isVisible =>
