@@ -1,0 +1,153 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:ballpen_shot/features/home/presentation/new_video_gate.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
+import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart';
+import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
+import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
+import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
+import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
+
+/// 홈의 새 영상 가져오기: 고르기·공유 받기 > 한도·긴 영상 확인 > 샷 만들기·분석 예약 > 편집 화면
+/// 가져오기 상태(여는 중, 실패, 건너뛴 수)를 가지며 저장한 샷·분석 작업 열기도 같은 openEditor 를 씀
+mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
+    on ConsumerState<T> {
+  SwingVideoPicker get videoPicker;
+  BackgroundAnalysisCoordinator get analysisCoordinator;
+
+  /// 되돌리기 기간 중인 삭제를 지금 실행
+  void commitPendingDeletion();
+
+  EditorSession createShotSession(Shot shot);
+
+  Future<EditorSession> createNewVideoSession(String? sourceVideoPath);
+
+  bool isOpeningVideo = false;
+  bool hasOpenFailed = false;
+  // 마지막으로 고른 영상 중 가져오지 못해 건너뛴 수
+  int skippedVideoCount = 0;
+
+  /// 영상 고르기 버튼: 남은 분석 수 확인 > 고르기 > 가져오기
+  Future<void> onPickVideoPressed() async {
+    if (!await confirmVideoPicking(context, ref) || !mounted) return;
+    final VideoImportNotifier importNotifier = ref.read(
+      videoImportProvider.notifier,
+    );
+    importNotifier.dismissNotice();
+    return _openImportedVideo(
+      openVideo: () =>
+          videoPicker.pickAndOpen(onCopyStarted: importNotifier.beginPreparing),
+      shouldRunNext: true,
+    );
+  }
+
+  /// 공유받은 영상: 고른 영상과 같은 흐름, 분석은 대기 줄 끝 (분석 중인 묶음의 순서 유지, #332)
+  Future<void> onSharedVideosReceived(List<String> videoPaths) =>
+      _openImportedVideo(
+        openVideo: () => videoPicker.openReceivedVideos(videoPaths),
+        shouldRunNext: false,
+      );
+
+  /// 새 영상 가져오기: 선택·초기화 > 남은 분석 수 확인 > 샷 만들기·분석 예약 > 그 샷 편집 (샷을 만들 수 없으면 기본 스타일로 새 편집)
+  Future<void> _openImportedVideo({
+    required Future<SwingVideoPickResult> Function() openVideo,
+    required bool shouldRunNext,
+  }) {
+    return openEditor(
+      openVideo: guardNewVideo(context, ref, openVideo),
+      createSession: (SwingVideoPickResult pickResult) async {
+        final String? sourceVideoPath = pickResult.sourceVideoPath;
+        final double? videoAspectRatio =
+            pickResult.controller?.value.aspectRatio;
+        // 샷 만들기 직전 재확인 (확인창이 떠 있는 동안 다른 영상이 자리를 쓸 수 있음)
+        if (!mounted || !await confirmNewVideo(context, ref, sourceVideoPath)) {
+          return null;
+        }
+        final Shot? shot = sourceVideoPath == null || videoAspectRatio == null
+            ? null
+            : await analysisCoordinator.importVideo(
+                sourceVideoPath: sourceVideoPath,
+                videoAspectRatio: videoAspectRatio,
+                shouldRunNext: shouldRunNext,
+              );
+        return shot == null
+            ? await createNewVideoSession(sourceVideoPath)
+            : createShotSession(shot);
+      },
+    );
+  }
+
+  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 카드), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
+  Future<void> openEditor({
+    required Future<SwingVideoPickResult> Function() openVideo,
+    // null 이면 열지 않음 (남은 분석 수 부족)
+    required Future<EditorSession?> Function(SwingVideoPickResult pickResult)
+    createSession,
+  }) async {
+    if (isOpeningVideo) return;
+    commitPendingDeletion();
+    setState(() {
+      isOpeningVideo = true;
+      hasOpenFailed = false;
+      skippedVideoCount = 0;
+    });
+    final SwingVideoPickResult pickResult = await openVideo();
+    final controller = pickResult.controller;
+    EditorSession? session;
+    if (pickResult.status == SwingVideoPickStatus.multiple) {
+      final List<String> videoPaths = mounted
+          ? await confirmNewVideos(context, ref, pickResult.videoPaths)
+          : const <String>[];
+      // 하나씩 넣는 동안 홈을 막지 않음 (진행·취소는 분석 카드 자리)
+      if (videoPaths.isNotEmpty) {
+        unawaited(
+          analysisCoordinator.importVideos(
+            videoPaths,
+            readVideoAspectRatio: videoPicker.readVideoAspectRatio,
+          ),
+        );
+      }
+    } else {
+      ref.read(videoImportProvider.notifier).resetToIdle();
+      if (controller != null) session = await createSession(pickResult);
+    }
+    if (!mounted) {
+      await controller?.dispose();
+      return;
+    }
+    setState(() {
+      isOpeningVideo = false;
+      hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
+      // 취소로 남은 복사를 멈춘 경우는 건너뛴 영상 안내를 따로 하지 않음 (분석 카드가 개수를 알림)
+      skippedVideoCount =
+          ref.read(videoImportProvider.notifier).isCancelRequested
+          ? 0
+          : pickResult.skippedCount;
+    });
+    if (controller == null) return;
+    if (session == null) {
+      await controller.dispose();
+      return pickResult.releaseTemporaryVideos(); // 열지 않는 영상의 받은 사본·SDR 사본
+    }
+    ref.read(editorSessionProvider.notifier).open(session);
+    // 컨트롤러 소유권 이전 (EditorPage가 dispose)
+    await Navigator.of(context).push(
+      BsFadeScaleRoute<void>(
+        // 편집 화면은 필름·프레임 밀기와 겹치지 않게 가장자리 뒤로 밀기 없음
+        canSwipeBack: false,
+        builder: (BuildContext context) => EditorPage(controller: controller),
+      ),
+    );
+    if (session.shotId != null) await pickResult.releaseTemporaryVideos();
+    if (mounted) {
+      await ref.read(adCoordinatorProvider.notifier).showReturnAdIfPending();
+    }
+  }
+}
