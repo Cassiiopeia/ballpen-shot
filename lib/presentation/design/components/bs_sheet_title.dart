@@ -5,6 +5,7 @@ import '../tokens/bs_colors.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_label_fit.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 
 /// 목록·옵션 시트 머리 줄: 왼쪽 크고 굵은 제목 + 오른쪽 짧은 요약값이나 버튼
 /// 둘이 한 줄에 못 들어가면 요약값을 제목 아래로
@@ -94,17 +95,16 @@ class BsSheetTitle extends StatelessWidget {
   }
 
   Widget _buildTitle({required bool canShrink}) {
-    final Widget text = Text(
-      KoreanLineBreak.keepWordsWhole(title),
-      semanticsLabel: title,
-      style: BsTypography.headline,
+    // 줄여 한 줄에 못 넣는 제목은 여러 줄, 낱말 중간에서는 끊지 않음
+    if (!canShrink) return BsWordText(title, style: BsTypography.headline);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        KoreanLineBreak.keepWordsWhole(title),
+        semanticsLabel: title,
+        style: BsTypography.headline,
+      ),
     );
-    return canShrink
-        ? FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: text,
-          )
-        : text;
   }
 }

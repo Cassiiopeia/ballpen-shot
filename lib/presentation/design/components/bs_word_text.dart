@@ -17,16 +17,21 @@ class BsWordText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (BuildContext context, BoxConstraints constraints) {
-      final double scale = BsLabelFit.toSharedScale(<double>[
+      final List<String> words = <String>[
         for (final String word in text.split(' '))
-          if (!_kanaOrKanji.hasMatch(word))
-            BsLabelFit.measureWidth(context, word, style),
-      ], constraints.maxWidth);
+          if (!_kanaOrKanji.hasMatch(word)) word,
+      ];
       return Text(
         KoreanLineBreak.keepWordsWhole(text),
         semanticsLabel: text,
         textAlign: textAlign,
-        style: BsLabelFit.scaleStyle(style, scale),
+        // 그려지는 글 그대로 재야 함: 이음 글자에도 자간이 붙음
+        style: BsLabelFit.fitStyle(
+          context,
+          words.map(KoreanLineBreak.keepWordsWhole),
+          style,
+          constraints.maxWidth,
+        ),
       );
     },
   );

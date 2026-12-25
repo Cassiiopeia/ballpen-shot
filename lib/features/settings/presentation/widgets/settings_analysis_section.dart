@@ -18,6 +18,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_section_label.dar
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_step_slider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
@@ -135,7 +136,7 @@ class SettingsAnalysisSection extends ConsumerWidget {
           if (mode == null)
             Text(texts.analysisCustom, style: BsTypography.sectionTitle)
           else
-            Text(
+            BsWordText(
               AnalysisMethodLabels.toModeDescription(texts, mode),
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),

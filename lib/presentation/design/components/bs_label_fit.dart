@@ -63,6 +63,28 @@ abstract final class BsLabelFit {
     return math.max(slotWidth, 0) / longestWidth;
   }
 
+  /// 글들이 모두 폭에 들어가게 줄인 글자 모양
+  /// 자간은 글자 크기와 함께 줄지 않아, 줄인 크기로 다시 재서 맞춤
+  static TextStyle fitStyle(
+    BuildContext context,
+    Iterable<String> texts,
+    TextStyle style,
+    double slotWidth,
+  ) {
+    double scale = 1;
+    for (int attempt = 0; attempt < _fitAttempts; attempt++) {
+      final double shrink = toSharedScale(<double>[
+        for (final String text in texts)
+          measureWidth(context, text, scaleStyle(style, scale)),
+      ], slotWidth);
+      if (shrink == 1) break;
+      scale *= shrink;
+    }
+    return scaleStyle(style, scale);
+  }
+
+  static const int _fitAttempts = 3;
+
   static TextStyle scaleStyle(TextStyle style, double scale) =>
       scale == 1 ? style : style.copyWith(fontSize: style.fontSize! * scale);
 }

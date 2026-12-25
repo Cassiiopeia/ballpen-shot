@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show InputDecoration, TextField;
+import 'package:flutter/material.dart' show InputDecoration, TextField, Theme;
 import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:flutter/widgets.dart';
 
@@ -7,6 +7,7 @@ import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_label_fit.dart';
 import 'bs_panel.dart';
 
 /// 글 입력칸: 패널 안 입력 (여러 줄이면 줄바꿈 키, 키보드 음성 입력 그대로 사용)
@@ -25,6 +26,7 @@ class BsTextInputField extends StatelessWidget {
     this.keyboardType,
     this.isAutofocused = false,
     this.inputFormatters,
+    this.shouldShrinkHint = false,
   });
 
   final TextEditingController controller;
@@ -41,6 +43,8 @@ class BsTextInputField extends StatelessWidget {
   final bool isAutofocused;
   // 입력 글자 제한 (숫자만 등)
   final List<TextInputFormatter>? inputFormatters;
+  // 좁은 칸: 안내 글이 잘리지 않게 폭에 맞춰 줄임
+  final bool shouldShrinkHint;
 
   @override
   Widget build(BuildContext context) {
@@ -49,24 +53,42 @@ class BsTextInputField extends StatelessWidget {
       radius: BsRadius.inner,
       style: style,
       padding: EdgeInsets.all(isDense ? BsSpacing.md : BsSpacing.lg),
-      child: TextField(
-        controller: controller,
-        enabled: isEnabled,
-        minLines: minimumLines,
-        maxLines: maximumLines,
-        onChanged: onChanged,
-        autofocus: isAutofocused,
-        inputFormatters: inputFormatters,
-        keyboardType:
-            keyboardType ??
-            (isMultiline ? TextInputType.multiline : TextInputType.text),
-        cursorColor: BsColors.accent,
-        style: BsTypography.body,
-        decoration: InputDecoration.collapsed(
-          hintText: hint,
-          hintStyle: BsTypography.body.copyWith(color: BsColors.textMeta),
-        ),
-      ),
+      child: shouldShrinkHint
+          ? LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) =>
+                  _buildField(
+                    isMultiline,
+                    BsLabelFit.fitStyle(
+                      context,
+                      <String>[hint],
+                      // 안내 글은 테마 본문 모양(자간)을 물려받으므로 합친 모양으로 잼
+                      Theme.of(
+                        context,
+                      ).textTheme.bodyLarge!.merge(BsTypography.body),
+                      constraints.maxWidth,
+                    ),
+                  ),
+            )
+          : _buildField(isMultiline, BsTypography.body),
     );
   }
+
+  Widget _buildField(bool isMultiline, TextStyle hintStyle) => TextField(
+    controller: controller,
+    enabled: isEnabled,
+    minLines: minimumLines,
+    maxLines: maximumLines,
+    onChanged: onChanged,
+    autofocus: isAutofocused,
+    inputFormatters: inputFormatters,
+    keyboardType:
+        keyboardType ??
+        (isMultiline ? TextInputType.multiline : TextInputType.text),
+    cursorColor: BsColors.accent,
+    style: BsTypography.body,
+    decoration: InputDecoration.collapsed(
+      hintText: hint,
+      hintStyle: hintStyle.copyWith(color: BsColors.textMeta),
+    ),
+  );
 }
