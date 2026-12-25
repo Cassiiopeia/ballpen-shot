@@ -19,8 +19,13 @@ import 'package:ballpen_shot/features/library/application/shot_analysis_method_l
 import 'package:ballpen_shot/features/library/application/shot_video_info_reader.dart';
 import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 
+// 디코드한 그림 캐시 상한 (40MB, 기본 100MB): 3배 밀도 보관함 미리보기 약 80장 (#777)
+const int _decodedImageCacheMaximumBytes = 40 << 20;
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache.maximumSizeBytes =
+      _decodedImageCacheMaximumBytes;
   installAppErrorBoundary();
   AppLogger.info('app launch', 'started');
   // 화면 정렬 계산 경로 (#509)

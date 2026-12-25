@@ -218,6 +218,7 @@
   "analysisStatusAnalyzing": "解析中",
   "analysisStatusPaused": "一時停止",
   "analysisStatusResumeLine": "余裕ができたら再開します",
+  "analysisStatusResumeLineCloseApps": "他のアプリを閉じるとすぐに再開します",
   "analysisStatusPausedForMemory": "メモリ不足のため一時停止しました",
   "analysisStatusStepFinding": "ボールを検索中",
   "analysisStatusStepImpact": "インパクトを確認",
@@ -544,5 +545,17 @@
   "analysisCardBallFound": "ボールが見つかりました",
   "analysisCardBallNotFound": "ボールが見つかりませんでした",
   "analysisCardFoundCount": "{total}本中{found}本で検出",
-  "analysisCardFailedNote": "{count}本は解析できませんでした"
+  "analysisCardFailedNote": "{count}本は解析できませんでした",
+  "editorResaveTitle": "{count}件を保存",
+  "editorBatchRunning": "{total}件中{current}件目を保存中",
+  "editorStageGallery": "ギャラリーに追加中",
+  "editorBatchSaved": "{count}件を保存しました",
+  "editorBatchPartlySaved": "{total}件中{saved}件を保存しました",
+  "editorBatchStopQuestion": "残りの保存を中止しますか？",
+  "editorBatchStopNote": "保存した動画は残ります",
+  "editorBatchSaveRemaining": "残り{count}件を保存",
+  "editorBatchRetry": "{count}件を再試行",
+  "libraryResaveAction": "もう一度保存",
+  "editorBatchExcluded": "保存する線がない{count}件は除きました",
+  "editorBatchNotSaved": "{count}件は保存していません"
 }

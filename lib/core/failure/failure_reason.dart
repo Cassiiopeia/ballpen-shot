@@ -19,6 +19,19 @@ enum FailureReason {
 
 /// 예외 > 실패 사유 (catch-all 대신 사유를 상태·로그에 남기기 위한 단일 분류 지점)
 abstract final class FailureReasonClassifier {
+  // 저장 공간 부족의 POSIX 오류 번호 (ENOSPC)
+  static const int noSpaceErrorNumber = 28;
+
+  /// 저장 공간 부족인지: 파일 오류 번호, 또는 네이티브가 문구로 알린 경우
+  static bool isStorageFull(Object error) {
+    if (error is FileSystemException) {
+      return error.osError?.errorCode == noSpaceErrorNumber;
+    }
+    final String description = error.toString();
+    return description.contains('ENOSPC') ||
+        description.contains('No space left');
+  }
+
   static FailureReason classify(Object error) => switch (error) {
     FileSystemException() => FailureReason.fileAccess,
     FormatException() => FailureReason.invalidData,

@@ -14,16 +14,20 @@ const Duration _noticeDuration = Duration(seconds: 4);
 /// 저장 시트를 먼저 닫은 갤러리 저장의 결과 알림: 담기가 끝나면 지금 화면 위에 한 줄
 Future<void> showDetachedSaveNotice(
   BuildContext context,
-  Future<VideoExportDeliveryNotice> pendingSave,
-) async {
+  Future<VideoExportDeliveryNotice> pendingSave, {
+  int unsavedCount = 0,
+}) async {
   // 시트를 연 화면이 사라져도 남도록 최상위 겹침과 문구를 미리 잡음
   final OverlayState overlay = Overlay.of(context, rootOverlay: true);
   final AppLocalizations texts = AppLocalizations.of(context);
   final VideoExportDeliveryNotice notice = await pendingSave;
   if (!overlay.mounted || notice == VideoExportDeliveryNotice.none) return;
-  final String message = notice == VideoExportDeliveryNotice.savedToGallery
+  final String resultText = notice == VideoExportDeliveryNotice.savedToGallery
       ? texts.editorSavedToGallery
       : EditorExportTexts.deliveryNoticeOf(texts, notice);
+  final String message = unsavedCount > 0
+      ? '$resultText\n${texts.editorBatchNotSaved(unsavedCount)}'
+      : resultText;
   final OverlayEntry entry = OverlayEntry(
     builder: (BuildContext overlayContext) => Positioned(
       left: BsSpacing.screenEdge,

@@ -401,6 +401,7 @@
   "analysisStatusAnalyzing": "분석 중",
   "analysisStatusPaused": "잠시 멈춤",
   "analysisStatusResumeLine": "여유가 생기면 이어서 할게요",
+  "analysisStatusResumeLineCloseApps": "다른 앱을 닫으면 바로 이어 해요",
   "analysisStatusPausedForMemory": "메모리가 부족해 잠시 멈췄어요",
   "analysisStatusStepFinding": "공 찾는 중",
   "analysisStatusStepImpact": "치는 순간 확인",
@@ -1098,5 +1099,25 @@
         "type": "int"
       }
     }
-  }
+  },
+  "editorResaveTitle": "{count}개 저장",
+  "@editorResaveTitle": {"placeholders": {"count": {"type": "int"}}},
+  "editorBatchRunning": "{total}개 중 {current}번째 저장 중",
+  "@editorBatchRunning": {"placeholders": {"total": {"type": "int"}, "current": {"type": "int"}}},
+  "editorStageGallery": "갤러리에 담는 중",
+  "editorBatchSaved": "{count}개를 저장했어요",
+  "@editorBatchSaved": {"placeholders": {"count": {"type": "int"}}},
+  "editorBatchPartlySaved": "{total}개 중 {saved}개를 저장했어요",
+  "@editorBatchPartlySaved": {"placeholders": {"total": {"type": "int"}, "saved": {"type": "int"}}},
+  "editorBatchStopQuestion": "남은 저장을 멈출까요?",
+  "editorBatchStopNote": "저장한 영상은 남아요",
+  "editorBatchSaveRemaining": "남은 {count}개 저장",
+  "@editorBatchSaveRemaining": {"placeholders": {"count": {"type": "int"}}},
+  "editorBatchRetry": "{count}개 다시 시도",
+  "@editorBatchRetry": {"placeholders": {"count": {"type": "int"}}},
+  "libraryResaveAction": "다시 저장",
+  "editorBatchExcluded": "저장할 선이 없는 {count}개는 뺐어요",
+  "@editorBatchExcluded": {"placeholders": {"count": {"type": "int"}}},
+  "editorBatchNotSaved": "{count}개는 저장하지 않았어요",
+  "@editorBatchNotSaved": {"placeholders": {"count": {"type": "int"}}}
 }
