@@ -341,6 +341,14 @@
   "libraryInfoElapsed": "所要時間",
   "libraryInfoUnknown": "不明",
   "longVideoTitle": "動画が長めです",
+  "longVideosTitle": "動画{count}本、合わせると長めです",
+  "@longVideosTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoUnmeasured": "解析に時間がかかる場合があります",
   "longVideoMinutes": "この端末では約{minutes}分かかります",
   "longVideoHours": "この端末では約{hours}時間{minutes}分かかります",

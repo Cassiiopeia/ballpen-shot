@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/home/presentation/widgets/home_course_preview.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_library_retry.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -70,14 +70,7 @@ class HomeStartView extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        const Flexible(
-          child: BsRiseIn(
-            child: BsIllustration(
-              kind: BsIllustrationKind.homeFlight,
-              size: BsSizes.heroIllustration,
-            ),
-          ),
-        ),
+        const Flexible(child: BsRiseIn(child: HomeCoursePreview())),
         const SizedBox(height: BsSpacing.xl),
         Text(
           texts.appName,

@@ -1,14 +1,53 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T01:00:55Z",
-    "currentVersion": "0.78.0",
+    "lastUpdated": "2026-12-25T02:18:16Z",
+    "currentVersion": "0.79.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 116
+    "totalReleases": 117
   },
   "releases": [
+    {
+      "version": "0.79.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 865,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 여러 영상을 가져올 때 합친 길이가 길면 분석 전에 한 번 물어봐요\n  * 분석이 끝나면 선이 출발점부터 그려지며 나타나요\n* **개선**\n  * 저장 영상의 스코어 글자가 영어와 일본어로도 나와요\n  * 선택 줄의 글자 크기를 맞추고, 고른 항목이 잘리지 않게 했어요\n* **버그 수정**\n  * 보관함의 착지 표시 크기가 영상 비율마다 다르던 문제를 고쳤어요\n  * 큰 글자에서 '적용 대기' 표시와 영상 길이가 겹치던 문제를 고쳤어요\n  * 확인 창이 떠 있는 동안 무료 한도가 차면 안내 없이 끝나던 문제를 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "여러 영상을 가져올 때 합친 길이가 길면 분석 전에 한 번 물어봐요",
+            "분석이 끝나면 선이 출발점부터 그려지며 나타나요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "저장 영상의 스코어 글자가 영어와 일본어로도 나와요",
+            "선택 줄의 글자 크기를 맞추고, 고른 항목이 잘리지 않게 했어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "보관함의 착지 표시 크기가 영상 비율마다 다르던 문제를 고쳤어요",
+            "큰 글자에서 '적용 대기' 표시와 영상 길이가 겹치던 문제를 고쳤어요",
+            "확인 창이 떠 있는 동안 무료 한도가 차면 안내 없이 끝나던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Importing several long videos now asks once before analysis\n- After analysis, your shot line draws itself from the start\n- Score text on saved videos is now also in English and Japanese\n- Consistent text size in option rows, and the selected option stays visible\n- Fixed the landing mark size in the library varying by video shape\n- Fixed overlapping labels in the library with large text\n- Fixed a missing notice when the free limit filled while a dialog was open",
+        "ja-JP": "- 長い動画をまとめて読み込むとき、解析の前に一度確認します\n- 解析が終わると、線が打ち出し点から描かれて表示されます\n- 保存する動画のスコア文字が英語と日本語にも対応しました\n- 選択肢の文字サイズをそろえ、選んだ項目が切れないようにしました\n- ライブラリの着地マークの大きさが動画の比率で変わる問題を直しました\n- 大きな文字で表示が重なる問題を直しました\n- 確認画面の表示中に無料の上限に達すると案内が出ない問題を直しました"
+      }
+    },
     {
       "version": "0.78.0",
       "project_type": "flutter",

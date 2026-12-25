@@ -25,3 +25,36 @@ Future<SwingVideoPickResult> Function() guardNewVideo(
   await pickResult.releaseTemporaryVideos();
   return const SwingVideoPickResult.cancelled();
 };
+
+/// 새 영상 여러 개: 남은 분석 수 확인 > 합친 길이가 길면 한 번 확인 > 남은 수 재확인 > 분석할 영상 (거절이면 임시 사본을 지우고 빈 목록)
+Future<List<String>> confirmNewVideoBatch(
+  BuildContext context,
+  WidgetRef ref,
+  List<String> videoPaths, {
+  required Future<Duration?> Function(String videoFilePath) readVideoDuration,
+}) async {
+  final List<String> accepted = await confirmNewVideos(
+    context,
+    ref,
+    videoPaths,
+  );
+  if (accepted.isEmpty) return accepted;
+  // 길이를 못 읽은 영상은 합계에서 뺌
+  Duration totalDuration = Duration.zero;
+  for (final String path in accepted) {
+    totalDuration += await readVideoDuration(path) ?? Duration.zero;
+  }
+  if (context.mounted &&
+      await confirmLongAnalysis(
+        context,
+        ref,
+        totalDuration,
+        videoCount: accepted.length,
+      ) &&
+      context.mounted) {
+    // 확인창이 떠 있는 동안 다른 영상이 자리를 썼을 수 있음 (#827)
+    return confirmNewVideos(context, ref, accepted);
+  }
+  await deleteUnanalyzedVideos(accepted);
+  return const <String>[];
+}

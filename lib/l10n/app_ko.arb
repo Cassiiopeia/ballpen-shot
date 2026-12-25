@@ -736,6 +736,14 @@
   "libraryInfoElapsed": "걸린 시간",
   "libraryInfoUnknown": "모름",
   "longVideoTitle": "영상이 길어요",
+  "longVideosTitle": "영상 {count}개, 합치면 길어요",
+  "@longVideosTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoUnmeasured": "분석에 오래 걸릴 수 있어요",
   "longVideoMinutes": "이 휴대폰에서 약 {minutes}분 걸려요",
   "@longVideoMinutes": {

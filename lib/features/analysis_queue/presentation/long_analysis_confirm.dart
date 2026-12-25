@@ -12,11 +12,13 @@ import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.da
 const Duration longAnalysisThreshold = Duration(minutes: 10);
 
 /// 긴 영상이면 분석할지 확인 > 진행해도 되면 true (짧거나 근거가 없으면 묻지 않음)
+/// 여러 개면 videoDuration 은 합계, videoCount 는 영상 수
 Future<bool> confirmLongAnalysis(
   BuildContext context,
   WidgetRef ref,
-  Duration videoDuration,
-) async {
+  Duration videoDuration, {
+  int videoCount = 1,
+}) async {
   final AnalysisMethodSettings settings = ref.read(
     analysisMethodSettingsProvider,
   );
@@ -38,13 +40,14 @@ Future<bool> confirmLongAnalysis(
       warningSeconds < longAnalysisThreshold.inSeconds) {
     return true;
   }
-  return _showConfirm(context, estimate);
+  return _showConfirm(context, estimate, videoCount);
 }
 
 /// 확인 창 (시간은 이 휴대폰 기록이 있을 때만 말함) > 분석하면 true
 Future<bool> _showConfirm(
   BuildContext context,
   AnalysisDurationEstimate? estimate,
+  int videoCount,
 ) {
   final AppLocalizations texts = AppLocalizations.of(context);
   final bool isMeasured = estimate?.isMeasuredOnDevice ?? false;
@@ -54,7 +57,9 @@ Future<bool> _showConfirm(
   final int minutes = totalMinutes % Duration.minutesPerHour;
   return showBsConfirmDialog(
     context: context,
-    title: texts.longVideoTitle,
+    title: videoCount > 1
+        ? texts.longVideosTitle(videoCount)
+        : texts.longVideoTitle,
     message: !isMeasured
         ? texts.longVideoUnmeasured
         : hours > 0
