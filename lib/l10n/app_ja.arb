@@ -311,6 +311,7 @@
   "libraryBadgePendingFlights": "適用待ち",
   "libraryDeleted": "ショット{count}本を削除しました",
   "librarySavedVideoNote": "保存済みの動画はそのままです",
+  "libraryResaveNote": "新しい動画が追加されます\n保存済みの動画は残ります",
   "libraryLineRestored": "元の線に戻しました",
   "libraryLineRestoreFailed": "ショット{count}本を元に戻せませんでした",
   "libraryLineChangeFailed": "ショット{count}本を変更できませんでした",

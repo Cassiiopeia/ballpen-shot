@@ -84,13 +84,27 @@ class ShotAnalysisRecorder {
         latestShot.withAnalysisFailed(failureReasonName: reason.name, now: now),
   );
 
-  /// 하루 분석 수에 센 샷으로 표시
-  Future<void> recordDailyCounted(String shotId) => _changeShot(
-    'daily count marked',
-    shotId,
-    (Shot latestShot, _) =>
-        latestShot.copyWith(isDailyAnalysisUncounted: false),
-  );
+  /// 하루 분석 수에 센 샷으로 표시 (countedDay: 센 날, 결과가 없으면 돌려줄 근거)
+  Future<void> recordDailyCounted(String shotId, DateTime countedDay) =>
+      _changeShot(
+        'daily count marked',
+        shotId,
+        (Shot latestShot, _) => latestShot.copyWith(
+          isDailyAnalysisUncounted: false,
+          dailyCountedDay: () => countedDay,
+        ),
+      );
+
+  /// 센 것 확정, 돌려주면 다시 '세지 않은 새 영상'
+  Future<void> recordDailySettled(String shotId, {required bool isRefunded}) =>
+      _changeShot(
+        'daily count settled',
+        shotId,
+        (Shot latestShot, _) => latestShot.copyWith(
+          isDailyAnalysisUncounted: isRefunded,
+          dailyCountedDay: () => null,
+        ),
+      );
 
   /// 타구 다시 찾기 1회 씀
   Future<void> recordRefind(String shotId) => _changeShot(

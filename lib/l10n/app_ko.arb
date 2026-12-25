@@ -671,6 +671,7 @@
     }
   },
   "librarySavedVideoNote": "저장한 영상은 그대로예요",
+  "libraryResaveNote": "새 영상이 추가돼요\n저장한 영상은 그대로예요",
   "libraryLineRestored": "원래 선으로 되돌렸어요",
   "libraryLineRestoreFailed": "샷 {count}개를 되돌리지 못했어요",
   "@libraryLineRestoreFailed": {

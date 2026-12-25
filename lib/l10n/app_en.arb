@@ -311,6 +311,7 @@
   "libraryBadgePendingFlights": "To apply",
   "libraryDeleted": "{count, plural, =1{Deleted 1 shot} other{Deleted {count} shots}}",
   "librarySavedVideoNote": "Saved videos stay as they are",
+  "libraryResaveNote": "A new video is added\nSaved videos stay as they are",
   "libraryLineRestored": "Restored the original line",
   "libraryLineRestoreFailed": "{count, plural, =1{Couldn’t restore 1 shot} other{Couldn’t restore {count} shots}}",
   "libraryLineChangeFailed": "{count, plural, =1{Couldn’t change 1 shot} other{Couldn’t change {count} shots}}",
