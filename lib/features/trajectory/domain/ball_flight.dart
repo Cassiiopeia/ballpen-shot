@@ -1,17 +1,16 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
-import 'package:ballpen_shot/features/trajectory/domain/polyline_distance.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_bounce.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_stretch.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_reaching_weight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 타구 하나의 궤적: 시간순 점 목록과 임팩트 시각. 한 영상에 여러 개 있을 수 있음
@@ -31,6 +30,7 @@ class BallFlight {
     this.targetPosition,
     this.targetDistance,
     this.carryDistance,
+    this.bounceRestOffset,
   }) : virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
        points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
@@ -49,16 +49,10 @@ class BallFlight {
   static const String _virtualSpansKey = 'virtualSpans';
   static const String _visibleUntilKey = 'visibleUntilMicroseconds';
   static const String _extrapolatedTailKey = 'extrapolatedTail';
-  // 선 끝이 착지에 닿았다고 보는 거리 (화면 비율)
-  static const double _landingReachTolerance = 0.005;
-  // 꼭대기를 놓쳤다고 보는 거리, 여기서 _fullReachingMiss 더 벗어나면 닿는 곡선만 씀 (화면 비율)
-  static const double _apexMissTolerance = 0.02;
-  static const double _fullReachingMiss = 0.03;
-  // 좌우가 이만큼 더 뒤집히면 닿는 곡선만 씀 (화면 비율)
-  static const double _fullReversedShift = 0.08;
   static const String _targetPositionKey = 'targetPosition';
   static const String _targetDistanceKey = 'targetDistance';
   static const String _carryDistanceKey = 'carryDistance';
+  static const String _bounceRestOffsetKey = 'bounceRestOffset';
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -95,6 +89,21 @@ class BallFlight {
 
   /// 비거리 (사용자 입력, null = 표시 없음)
   final FlightDistance? carryDistance;
+
+  /// 착지 뒤 튐의 멈춘 자리: 착지에서의 차이, 저장 좌표 (null = 튐 없음, #241)
+  final Offset? bounceRestOffset;
+
+  /// 착지 뒤 튐 선 표본, 저장 좌표 (끝이 착지가 아니거나 튐이 없으면 빈 목록)
+  List<Offset> get bounceSamples {
+    final Offset? restOffset = bounceRestOffset;
+    return restOffset == null || landingIndex == null || !isLandingEnd
+        ? const <Offset>[]
+        : TrajectoryBounce.samples(points.last.position, restOffset);
+  }
+
+  /// 착지 뒤 튐이 그려지는 시간 (튐이 없으면 0)
+  Duration get bounceDuration =>
+      bounceSamples.isEmpty ? Duration.zero : TrajectoryBounce.duration;
 
   /// 끌어 옮길 수 있는 착지 점 번호: 선 끝 점 (점 2개 이상인 타구 전부, 없으면 null)
   int? get landingIndex => points.length >= 2 ? points.length - 1 : null;
@@ -202,38 +211,13 @@ class BallFlight {
   }
 
   // 착지까지 닿는 곡선 쪽 비율 (0: 2차 곡선, 1: 닿는 곡선). 2차 곡선은 좌우 반전 불가
-  // 대상: 좌우가 뒤집힌 착지 | 점 3개 타구에서 직접 끈 착지. 착지나 꼭대기를 크게 놓칠수록 1
   double _toReachingWeight(TrajectoryCurve curve) {
     if ((impactTime != null && !isLandingMoved) || points.length < 3) return 0;
-    final List<Offset> positions = <Offset>[
-      for (final TrajectoryPoint point in points) point.position,
-    ];
-    final double reversedShift = TrajectoryApexTurn.toReversedShift(positions);
-    final bool isPastApex = reversedShift > 0;
-    final bool isThreePointDrag = isLandingMoved && points.length == 3;
-    if (!isPastApex && !isThreePointDrag) return 0;
-    final double landingMiss =
-        (curve.samples.last - positions.last).distance - _landingReachTolerance;
-    final double apexMiss = isPastApex
-        ? toPolylineDistance(
-                curve.samples,
-
-                positions.reduce(
-                  (Offset highest, Offset position) =>
-                      position.dy < highest.dy ? position : highest,
-                ),
-              ) -
-              _apexMissTolerance
-        : 0;
-    final double missWeight =
-        (math.max(landingMiss, apexMiss) / _fullReachingMiss).clamp(0.0, 1.0);
-    // 여러 점 타구는 좌우가 뒤집히기 시작하는 경계에서 0부터 올려 곡선이 한 번에 바뀌지 않게 함
-    return isThreePointDrag
-        ? missWeight
-        : math.min(
-            missWeight,
-            (reversedShift / _fullReversedShift).clamp(0.0, 1.0),
-          );
+    return TrajectoryReachingWeight.of(
+      curve,
+      points,
+      isThreePointDrag: isLandingMoved && points.length == 3,
+    );
   }
 
   bool get _hasHandShapedTail =>
@@ -284,6 +268,7 @@ class BallFlight {
     targetPosition: targetPosition,
     targetDistance: targetDistance,
     carryDistance: carryDistance,
+    bounceRestOffset: bounceRestOffset,
   );
 
   /// 스크러버에 표시할 시각: 임팩트 시각, 없으면 첫 점 (점도 없으면 null)
@@ -309,6 +294,24 @@ class BallFlight {
     targetPosition: targetPosition,
     targetDistance: targetDistance,
     carryDistance: carryDistance,
+    bounceRestOffset: bounceRestOffset,
+  );
+
+  /// 착지 뒤 튐 교체 (null = 지움)
+  BallFlight withBounce(Offset? restOffset) => BallFlight(
+    points: points,
+    impactTime: impactTime,
+    isPathFollowing: isPathFollowing,
+    isObservedTrack: isObservedTrack,
+    isHandShaped: isHandShaped,
+    cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
+    extrapolatedTail: extrapolatedTail,
+    targetPosition: targetPosition,
+    targetDistance: targetDistance,
+    carryDistance: carryDistance,
+    bounceRestOffset: restOffset,
   );
 
   /// 사용자 기록(타깃 자리·거리, 비거리) 교체 (함수가 null이면 그대로, 함수가 null을 돌려주면 지움)
@@ -333,6 +336,7 @@ class BallFlight {
         ? targetDistance()
         : this.targetDistance,
     carryDistance: carryDistance != null ? carryDistance() : this.carryDistance,
+    bounceRestOffset: bounceRestOffset,
   );
 
   // 보관함 칸 그림: 첫 장면과 끝 프레임의 착지 자리가 이 거리(정규화)를 넘게 다르면 착지 링을 생략
@@ -401,6 +405,8 @@ class BallFlight {
       _targetDistanceKey: distance.toJson(),
     if (carryDistance case final FlightDistance carry)
       _carryDistanceKey: carry.toJson(),
+    if (bounceRestOffset case final Offset rest)
+      _bounceRestOffsetKey: <double>[rest.dx, rest.dy],
     pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
@@ -432,26 +438,13 @@ class BallFlight {
       extrapolatedTail: TrajectoryExtrapolatedTail.fromJson(
         json[_extrapolatedTailKey],
       ),
-      targetPosition: _readTargetPosition(json[_targetPositionKey]),
+      targetPosition: TrajectoryPoint.offsetFromJson(json[_targetPositionKey]),
       targetDistance: FlightDistance.fromJson(json[_targetDistanceKey]),
       carryDistance: FlightDistance.fromJson(json[_carryDistanceKey]),
+      bounceRestOffset: TrajectoryPoint.offsetFromJson(
+        json[_bounceRestOffsetKey],
+      ),
     );
-  }
-
-  /// [x, y] > 타깃 자리 (숫자 2개가 아니거나 한계 밖이면 null = 착지 점)
-  static Offset? _readTargetPosition(Object? json) {
-    if (json is! List || json.length != 2) return null;
-    final Object? horizontal = json.first;
-    final Object? vertical = json.last;
-    if (horizontal is! num ||
-        vertical is! num ||
-        !horizontal.isFinite ||
-        !vertical.isFinite ||
-        horizontal.abs() > TrajectoryPoint.maximumNormalizedExtent ||
-        vertical.abs() > TrajectoryPoint.maximumNormalizedExtent) {
-      return null;
-    }
-    return Offset(horizontal.toDouble(), vertical.toDouble());
   }
 
   @override
@@ -468,6 +461,7 @@ class BallFlight {
           other.targetPosition == targetPosition &&
           other.targetDistance == targetDistance &&
           other.carryDistance == carryDistance &&
+          other.bounceRestOffset == bounceRestOffset &&
           listEquals(other.virtualSpans, virtualSpans) &&
           listEquals(other.points, points);
 
@@ -483,6 +477,7 @@ class BallFlight {
     targetPosition,
     targetDistance,
     carryDistance,
+    bounceRestOffset,
     Object.hashAll(virtualSpans),
     Object.hashAll(points),
   );

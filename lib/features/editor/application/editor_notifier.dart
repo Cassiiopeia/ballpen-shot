@@ -9,6 +9,7 @@ import 'auto_flight_baseline.dart';
 import 'editor_draft_shot_actions.dart';
 import 'editor_point_edit_actions.dart';
 import 'editor_undo_actions.dart';
+import 'editor_bounce_actions.dart';
 import 'editor_landing_drag_actions.dart';
 import 'editor_draft_shot_sync.dart';
 import 'editor_shot_setting_actions.dart';
@@ -30,7 +31,8 @@ class EditorNotifier extends Notifier<EditorState>
         EditorPointEditActions,
         EditorDraftShotActions,
         EditorShotSettingActions,
-        EditorLandingDragActions {
+        EditorLandingDragActions,
+        EditorBounceActions {
   // 되돌리기 최대 단계
   static const int maximumUndoDepth = 50;
 

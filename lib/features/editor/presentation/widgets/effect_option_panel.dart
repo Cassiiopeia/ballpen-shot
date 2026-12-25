@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/editor/application/editor_bounce_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
@@ -119,8 +121,8 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
             style.copyWith(hasApexMarker: isEnabled),
       ),
     ),
-    EffectOptionGroup.landing => EditorOptionPair(
-      first: _buildEnumField<TrajectoryLandingEffect>(
+    EffectOptionGroup.landing => _LandingFields(
+      effect: _buildEnumField<TrajectoryLandingEffect>(
         texts.editorLandingEffect,
         TrajectoryLandingEffect.values,
         (TrajectoryLandingEffect effect) =>
@@ -129,7 +131,7 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
         (TrajectoryStyle style, TrajectoryLandingEffect effect) =>
             style.copyWith(landingEffect: effect),
       ),
-      second: _buildToggleField(
+      fade: _buildToggleField(
         texts,
         texts.editorFade,
         (TrajectoryStyle style) => style.isFadeOutEnabled,
@@ -220,6 +222,44 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
       ),
       valueOf: valueOf,
       withValue: withValue,
+    );
+  }
+}
+
+/// 착지 묶음: 착지 효과 · 페이드 · 착지 뒤 튐 (튐은 끝이 착지인 타구가 정해질 때만)
+class _LandingFields extends ConsumerWidget {
+  const _LandingFields({required this.effect, required this.fade});
+
+  final Widget effect;
+  final Widget fade;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final BallFlight? flight = ref.watch(
+      editorProvider.select(EditorBounceActions.findBounceTarget),
+    );
+    if (flight == null) return EditorOptionPair(first: effect, second: fade);
+    final AppLocalizations texts = AppLocalizations.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: <Widget>[
+        Expanded(child: effect),
+        const SizedBox(width: BsSpacing.md),
+        Expanded(child: fade),
+        const SizedBox(width: BsSpacing.md),
+        Expanded(
+          child: EditorOptionField(
+            label: texts.editorBounce,
+            child: BsSegmentedControl<bool>(
+              options: EditorStyleOptionField.toggleOptions(texts),
+              selectedValue: flight.bounceRestOffset != null,
+              onChanged: (bool isEnabled) => ref
+                  .read(editorProvider.notifier)
+                  .setBounceEnabled(isEnabled: isEnabled),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

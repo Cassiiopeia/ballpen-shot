@@ -164,6 +164,8 @@ class TrajectoryPainter extends CustomPainter {
 
   // thickness 기준 폭 (논리 픽셀): 영상 위, 작은 미리보기
   static const double _videoReferenceWidthPixels = 390;
+  // 튐 선 굵기: 비행 선 대비
+  static const double _bounceWidthRatio = 0.7;
   static const double _previewReferenceWidthPixels = 130;
 
   // 미리보기에서 꼬리 스타일의 머리 위치 (진행률)
@@ -249,6 +251,7 @@ class TrajectoryPainter extends CustomPainter {
     final visibleRange = frame.visibleRange;
     if (visibleRange != null) {
       _drawLine(canvas, size, frame, visibleRange, strokeWidthPixels);
+      _drawBounce(canvas, size, frame.bounceSamples, strokeWidthPixels);
     } else {
       // 선은 다 사라짐: 착지 효과 위치만 계산
       _updateVisiblePath(frame.samples, size, 1, 1);
@@ -308,6 +311,30 @@ class TrajectoryPainter extends CustomPainter {
         strokeWidthPixels: strokeWidthPixels,
       );
     }
+  }
+
+  /// 착지 뒤 튐: 선 끝 색의 가는 선 (#241)
+  void _drawBounce(
+    Canvas canvas,
+    Size size,
+    List<Offset> bounceSamples,
+    double strokeWidthPixels,
+  ) {
+    if (bounceSamples.length < 2) return;
+    final Path path = Path()
+      ..addPolygon(<Offset>[
+        for (final Offset sample in bounceSamples)
+          Offset(sample.dx * size.width, sample.dy * size.height),
+      ], false);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = strokeWidthPixels * _bounceWidthRatio
+        ..color = _strokeRenderer.colorAt(1),
+    );
   }
 
   /// 선 위 강조: 흐름(마지막 조각 위), 정점 반짝임
