@@ -138,10 +138,11 @@ class VideoExportPlan {
       return const VideoExportPlan._(<OverlayFrameSlot>[]);
     }
     // 영상 끝 뒤 남은 궤적: 마지막 프레임에 멈춘 채 마저 그림
-    final TrajectoryOverrun overrun = TrajectoryOverrun.measure(
+    final TrajectoryOverrun overrun = TrajectoryOverrun.ofShot(
       flights: drawnFlights,
       videoDuration: videoDuration,
-      isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
+      style: style,
+      isFullPathVisible: isFullPathVisible,
     );
     // 유지 시간 = 남은 궤적 + 착지 모습 (끝에서 바로 끊기면 착지가 한 번도 안 보임), 지우기가 더 길면 지우기 끝까지
     final Duration landingLookEnd = overrun.remainingDuration > Duration.zero
@@ -190,10 +191,7 @@ class VideoExportPlan {
       overrun: overrun,
     );
     if (slots.isEmpty) return const VideoExportPlan._(<OverlayFrameSlot>[]);
-    return VideoExportPlan._(
-      slots,
-      lastFrameHoldDuration: holdDuration,
-    );
+    return VideoExportPlan._(slots, lastFrameHoldDuration: holdDuration);
   }
 
   /// 선이 그려지는 구간: 첫 타구 시작 > 착지 뒤 변화 끝까지 움직임, 끝 모습이 남으면 영상 끝까지 그 모습

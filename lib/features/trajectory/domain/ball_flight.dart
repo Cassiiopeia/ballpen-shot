@@ -373,14 +373,8 @@ class BallFlight {
   }
 
   /// 곡선 표본 > time 프레임의 화면 좌표 (카메라 움직임 없으면 표본 그대로)
-  List<Offset> curveSamplesInFrameAt(Duration time) {
-    final CameraMotionTrack? motion = cameraMotion;
-    if (motion == null) return curve.samples;
-    return <Offset>[
-      for (final Offset sample in curve.samples)
-        motion.toFramePosition(sample, time),
-    ];
-  }
+  List<Offset> curveSamplesInFrameAt(Duration time) =>
+      cameraMotion?.toFramePositions(curve.samples, time) ?? curve.samples;
 
   /// time 프레임의 화면 좌표 > 저장 좌표 (직접 찍거나 옮긴 점)
   Offset toStoredPosition(Offset framePosition, Duration time) =>

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
 /// 영상 끝을 넘는 궤적: 남은 길이, 마지막 프레임에 멈춘 채 마저 그리는 시간, 재생 시각 > 그리기 시각
 /// 남은 길이가 1.2초 이하면 그대로, 넘으면 1.2초로 압축해 착지까지 보여 줌 (스크러버는 영상 길이 그대로, #84)
@@ -24,6 +25,18 @@ class TrajectoryOverrun {
 
   /// 마지막 프레임에 멈춘 채 그리는 시간 상한
   static const Duration maximumHoldDuration = Duration(milliseconds: 1200);
+
+  /// 편집·저장 공통: 전체 선 보기에서는 지우기 없음
+  factory TrajectoryOverrun.ofShot({
+    required Iterable<BallFlight> flights,
+    required Duration videoDuration,
+    required TrajectoryStyle style,
+    required bool isFullPathVisible,
+  }) => TrajectoryOverrun.measure(
+    flights: flights,
+    videoDuration: videoDuration,
+    isFadeOutEnabled: !isFullPathVisible && style.isFadeOutEnabled,
+  );
 
   /// 타구들 > 영상 끝 뒤 남은 궤적과 지우기 (영상 안에서 시작한 타구만, 없으면 none)
   factory TrajectoryOverrun.measure({
@@ -51,8 +64,7 @@ class TrajectoryOverrun {
         ? remaining
         : maximumHoldDuration;
     // 착지 뒤 지우기에 남은 시간: 압축 없이 실시간
-    final Duration eraseAfterLanding =
-        eraseEndTime - videoDuration - remaining;
+    final Duration eraseAfterLanding = eraseEndTime - videoDuration - remaining;
     final Duration hold = landingHold + eraseAfterLanding;
     if (remaining <= Duration.zero && hold <= Duration.zero) {
       return const TrajectoryOverrun.none();
