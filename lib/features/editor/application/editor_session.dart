@@ -30,6 +30,7 @@ class EditorSession {
     this.pendingFlights = const <BallFlight>[],
     this.hasNoAnalysisResult = false,
     this.lastAnalysisOutcome,
+    this.isChoosingAnalysisRange = false,
   });
 
   /// 새 영상: 기본 스타일(지정한 적 없으면 첫 프리셋)과 설정의 좌우 반전으로 시작
@@ -56,6 +57,16 @@ class EditorSession {
       ),
     );
   }
+
+  /// 분석 전 구간 고르기: 분석·저장 없이 가위만 (#738)
+  factory EditorSession.analysisRangeChoice(String videoPath) =>
+      EditorSession._(
+        shotId: null,
+        sourceVideoPath: videoPath,
+        analysisVideoPath: videoPath,
+        content: ShotContent(style: trajectoryPresets.first.style),
+        isChoosingAnalysisRange: true,
+      );
 
   /// 저장된 샷 이어서 편집 (analysisLink가 있으면 화면 밖에서 도는 그 샷의 분석을 따라감)
   factory EditorSession.savedShot(
@@ -84,6 +95,9 @@ class EditorSession {
         (analysis.status == ShotAnalysisStatus.finished &&
             analysis.confirmedShotCount == 0);
   }
+
+  /// 분석 전 구간 고르기 화면인지
+  final bool isChoosingAnalysisRange;
 
   /// 저장된 샷의 id (새 영상은 null)
   final String? shotId;

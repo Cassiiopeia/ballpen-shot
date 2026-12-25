@@ -76,53 +76,18 @@ class BsConfirmDialog extends StatelessWidget {
   final bool isDestructive;
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(BsSpacing.screenEdge),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: BsSizes.dialogMaxWidth),
-            child: Semantics(
-              scopesRoute: true,
-              namesRoute: true,
-              explicitChildNodes: true,
-              label: title,
-              child: Material(
-                type: MaterialType.transparency,
-                child: BsPanel(
-                  style: const BsSurfaceStyle(fillColor: BsColors.sheet),
-                  padding: const EdgeInsets.all(BsSpacing.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      BsHeadline(title),
-                      if (message != null) ...<Widget>[
-                        const SizedBox(height: BsSpacing.sm),
-                        Text(
-                          message!,
-                          textAlign: TextAlign.center,
-                          style: BsTypography.body.copyWith(
-                            color: BsColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: BsSpacing.xl),
-                      _ConfirmDialogButtons(
-                        cancelLabel: cancelLabel,
-                        confirmLabel: confirmLabel,
-                        isDestructive: isDestructive,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => _DialogPanel(
+    title: title,
+    message: message,
+    actions: <Widget>[
+      const SizedBox(height: BsSpacing.xl - BsSpacing.lg),
+      _ConfirmDialogButtons(
+        cancelLabel: cancelLabel,
+        confirmLabel: confirmLabel,
+        isDestructive: isDestructive,
       ),
-    );
-  }
+    ],
+  );
 }
 
 /// 대화상자 버튼: 취소(false 반환) · 확인(true 반환) 한 줄
@@ -195,5 +160,111 @@ class _ConfirmDialogButtons extends StatelessWidget {
     final bool isFitting = painter.width <= maxWidth;
     painter.dispose();
     return isFitting;
+  }
+}
+
+/// 세 갈래 고르기: primary 주 버튼, secondary 보조 버튼, cancel 취소
+enum BsStackedChoice { primary, secondary, cancel }
+
+/// 세 갈래 대화상자 표시 (버튼 위아래 배치), 바깥 탭은 cancel
+Future<BsStackedChoice> showBsStackedChoiceDialog({
+  required BuildContext context,
+  required String title,
+  required String primaryLabel,
+  required String secondaryLabel,
+  required String cancelLabel,
+  String? message,
+}) async =>
+    await showGeneralDialog<BsStackedChoice>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: cancelLabel,
+      barrierColor: BsColors.scrim,
+      transitionDuration: BsMotion.resolve(context, BsMotion.normal),
+      pageBuilder: (BuildContext dialogContext, _, _) {
+        Widget button(
+          String label,
+          BsStackedChoice choice, {
+          bool isPrimary = false,
+          bool isTextOnly = false,
+        }) => Padding(
+          padding: const EdgeInsets.only(top: BsSpacing.sm),
+          child: BsPillButton(
+            label: label,
+            isExpanded: true,
+            isPrimary: isPrimary,
+            isTextOnly: isTextOnly,
+            onPressed: () => Navigator.of(dialogContext).pop(choice),
+          ),
+        );
+        return _DialogPanel(
+          title: title,
+          message: message,
+          actions: <Widget>[
+            button(primaryLabel, BsStackedChoice.primary, isPrimary: true),
+            button(secondaryLabel, BsStackedChoice.secondary),
+            button(cancelLabel, BsStackedChoice.cancel, isTextOnly: true),
+          ],
+        );
+      },
+      transitionBuilder: BsFadeScaleRoute.buildFadeScaleTransition,
+    ) ??
+    BsStackedChoice.cancel;
+
+/// 대화상자 판: 제목 + 선택 본문 + 버튼 자리 (두 갈래·세 갈래 공통)
+class _DialogPanel extends StatelessWidget {
+  const _DialogPanel({
+    required this.title,
+    required this.actions,
+    this.message,
+  });
+
+  final String title;
+  final String? message;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(BsSpacing.screenEdge),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: BsSizes.dialogMaxWidth),
+            child: Semantics(
+              scopesRoute: true,
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: title,
+              child: Material(
+                type: MaterialType.transparency,
+                child: BsPanel(
+                  style: const BsSurfaceStyle(fillColor: BsColors.sheet),
+                  padding: const EdgeInsets.all(BsSpacing.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      BsHeadline(title),
+                      if (message != null) ...<Widget>[
+                        const SizedBox(height: BsSpacing.sm),
+                        Text(
+                          message!,
+                          textAlign: TextAlign.center,
+                          style: BsTypography.body.copyWith(
+                            color: BsColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: BsSpacing.lg),
+                      ...actions,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

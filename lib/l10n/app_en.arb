@@ -350,6 +350,25 @@
       }
     }
   },
+  "longVideoTrim": "Choose a part",
+  "longVideoAnalyzeAll": "Analyze all",
+  "analysisRangeStart": "Analyze this part",
+  "analysisRangeEstimate": "This part takes about {minutes} min",
+  "@analysisRangeEstimate": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisRangeTooShort": "Pick at least {seconds} seconds",
+  "@analysisRangeTooShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "longVideoUnmeasured": "Analysis may take a long time",
   "longVideoMinutes": "Takes about {minutes} min on this phone",
   "longVideoHours": "Takes about {hours} hr {minutes} min on this phone",

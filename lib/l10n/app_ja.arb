@@ -350,9 +350,28 @@
       }
     }
   },
-  "longVideoUnmeasured": "解析に時間がかかる場合があります",
-  "longVideoMinutes": "この端末では約{minutes}分かかります",
-  "longVideoHours": "この端末では約{hours}時間{minutes}分かかります",
+  "longVideoTrim": "範囲を選ぶ",
+  "longVideoAnalyzeAll": "全体を解析",
+  "analysisRangeStart": "この範囲を解析",
+  "analysisRangeEstimate": "この範囲は約{minutes}分かかります",
+  "@analysisRangeEstimate": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisRangeTooShort": "{seconds}秒以上を選んでください",
+  "@analysisRangeTooShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "longVideoUnmeasured": "時間がかかる場合があります",
+  "longVideoMinutes": "約{minutes}分かかります",
+  "longVideoHours": "約{hours}時間{minutes}分かかります",
   "longVideoAnalyze": "解析する",
   "videoTargetLabel": "ターゲット",
   "videoFlightTime": "{seconds}秒",

@@ -381,6 +381,7 @@ class _HomePageState extends ConsumerState<HomePage>
       isOpeningVideo:
           isOpeningVideo && !ref.watch(videoImportProvider).isRunning,
       hasOpenFailed: hasOpenFailed,
+      hasSaveFailed: hasRangeSaveFailed,
       skippedVideoCount: skippedVideoCount,
       onPressed: onPickVideoPressed,
       isFloating: isFloating,
