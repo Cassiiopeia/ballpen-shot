@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/analysis_resume_hint.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_done_seen_notifier.dart';
@@ -137,7 +138,7 @@ class AnalysisProgressCard extends ConsumerWidget {
           );
     final String line = !isDone
         ? (isPaused
-              ? texts.analysisStatusResumeLine
+              ? AnalysisResumeHint.toLine(texts)
               : AnalysisStatusLabels.formatCardLine(texts, summary))
         : hasFailed
         ? texts.analysisCardFailedNote(summary.failedCount)
