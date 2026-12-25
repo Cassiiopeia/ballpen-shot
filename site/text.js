@@ -32,7 +32,7 @@
       webBody: 'Runs in the browser. Manual tracing only, and edits last for the session.',
       androidTitle: 'Android',
       androidBody: 'In closed testing on Google Play, not yet public. You can build it from source.',
-      privacy: 'Privacy policy (Korean)',
+      privacy: 'Privacy policy',
       limits: 'Automatic analysis can miss a shot depending on video quality, background and camera angle. Draw it by hand when it does.'
     },
     ko: {

@@ -107,6 +107,8 @@ class AnalysisOptionPanel extends ConsumerWidget {
         // 버튼이 한 줄에 안 들어가면 다음 줄로 (글자 2.0, #916)
         final Widget buttonLine = Wrap(
           alignment: WrapAlignment.end,
+          // 줄이 나뉘면 주 버튼(마지막)이 윗줄
+          verticalDirection: VerticalDirection.up,
           spacing: BsSpacing.xs,
           runSpacing: BsSpacing.xs,
           children: buttons,
