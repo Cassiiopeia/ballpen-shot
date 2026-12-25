@@ -130,7 +130,7 @@ abstract final class AnalysisContinuationTexts {
       '${progress.isPaused ? texts.analysisStatusPaused : texts.analysisStatusAnalyzing}'
       ' ${progress.currentNumber}/${progress.totalCount}';
 
-  /// 진행 한 줄: "57%", 멈춤이면 "57% · 여유가 생기면 이어서 할게요"
+  /// 진행 한 줄: "57%", 멈춤이면 뒤에 다음 행동 (AnalysisResumeHint)
   static String toProgressDetail(
     AppLocalizations texts,
     AnalysisContinuationProgress progress,
