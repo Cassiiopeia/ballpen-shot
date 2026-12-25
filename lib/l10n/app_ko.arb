@@ -634,7 +634,7 @@
   "libraryNoFavorites": "즐겨찾기한 샷이 없어요",
   "libraryDatePattern": "M월 d일 (E)",
   "libraryTimePattern": "a h:mm",
-  "libraryDateTimePattern": "y년 M월 d일 (E) a h:mm",
+  "libraryDateTimePattern": "y년 M월 d일 (E) a\u00a0h:mm",
   "libraryShotTitle": "{time} 샷",
   "@libraryShotTitle": {
     "placeholders": {

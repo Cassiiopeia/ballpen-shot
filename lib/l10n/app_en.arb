@@ -258,7 +258,7 @@
   "notificationAnalysisFailed": "{count, plural, =1{Analysis failed: 1 video} other{Analysis failed: {count} videos}}",
   "notificationMemoryDetail": "Open the app and analyze again",
   "notificationResumeOnOpen": "Open the app to resume",
-  "homeIntroduction": "Draws the ball flight on your swing video",
+  "homeIntroduction": "Draws ball flight on your swing video",
   "homeLibraryReadFailed": "Couldn’t read your library",
   "homeOpeningVideo": "Opening video",
   "homeOpenFailed": "Couldn’t open the video. Choose another one",

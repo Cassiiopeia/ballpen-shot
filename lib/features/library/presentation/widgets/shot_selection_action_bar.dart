@@ -150,7 +150,10 @@ class ShotSelectionActionBar extends ConsumerWidget {
     return BsPanel(
       style: BsSurfaceStyle.floatingBar,
       radius: BsRadius.pill,
-      child: Row(children: actions),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xxs),
+        child: Row(children: actions),
+      ),
     );
   }
 
@@ -203,12 +206,18 @@ class ShotSelectionActionBar extends ConsumerWidget {
               const SizedBox(height: BsSpacing.xxs),
               // 긴 언어·큰 글자: 자르거나 넘치지 않고 칸에 맞게 줄임
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: BsTypography.caption.copyWith(color: foreground),
+                child: Padding(
+                  // 옆 칸 글자·면 둥근 끝과 붙지 않는 간격
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BsSpacing.xxs,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: BsTypography.caption.copyWith(color: foreground),
+                    ),
                   ),
                 ),
               ),

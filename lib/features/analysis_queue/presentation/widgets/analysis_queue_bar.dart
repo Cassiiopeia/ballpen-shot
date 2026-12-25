@@ -196,31 +196,33 @@ class AnalysisQueueBar extends ConsumerWidget {
   }
 
   Widget _buildTexts(String title, String detail) {
-    return Row(
-      children: <Widget>[
-        Text(
-          title,
-          maxLines: 1,
-          style: BsTypography.label.copyWith(
-            fontWeight: FontWeight.w600,
-            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+    // 긴 언어·큰 글자: 말줄임 대신 한 줄 전체를 폭에 맞게 줄임
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        children: <Widget>[
+          Text(
+            title,
+            maxLines: 1,
+            style: BsTypography.label.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
           ),
-        ),
-        Expanded(
-          child: Text(
+          Text(
             // 상태 글이 없으면(끝남, 실패 없음) 구분도 없음
             detail.isEmpty
                 ? detail
                 : '${AnalysisStatusLabels.barSegmentSeparator}$detail',
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: BsTypography.label.copyWith(
               color: BsColors.textSecondary,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

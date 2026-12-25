@@ -132,6 +132,12 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
     );
   }
 
+  /// 낱말 안에서는 줄을 바꾸지 않음 (한글은 글자 사이에서도 끊김): 글자 사이에 U+2060
+  String _keepWordsTogether(String value) => value
+      .split(' ')
+      .map((String word) => word.characters.join('\u2060'))
+      .join(' ');
+
   /// 한 줄: 왼쪽 이름(흐린 색) · 오른쪽 값
   List<Widget> _buildRows(List<ShotInfoRow> rows) {
     return <Widget>[
@@ -150,7 +156,8 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
               const SizedBox(width: BsSpacing.lg),
               Expanded(
                 child: Text(
-                  row.value,
+                  _keepWordsTogether(row.value),
+                  semanticsLabel: row.value,
                   textAlign: TextAlign.end,
                   style: BsTypography.body,
                 ),
