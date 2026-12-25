@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/library/domain/shot_date_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_filter_chip.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -108,24 +109,34 @@ class ShotLibraryHeader extends StatelessWidget {
     required VoidCallback onActionPressed,
     Widget leadingAction = const SizedBox.shrink(),
   }) {
-    return Row(
+    // 큰 글자에서 한 줄에 못 들어가면 버튼이 제목 아래 줄로 (제목은 자르지 않음)
+    return SizedBox(
       key: key,
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: BsSpacing.sm,
+        runSpacing: BsSpacing.sm,
+        children: <Widget>[
+          Text(
+            KoreanLineBreak.keepWordsWhole(title),
+            semanticsLabel: title,
             style: BsTypography.largeTitle,
           ),
-        ),
-        leadingAction,
-        BsPillButton(
-          label: actionLabel,
-          isCompact: true,
-          onPressed: onActionPressed,
-        ),
-      ],
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              leadingAction,
+              BsPillButton(
+                label: actionLabel,
+                isCompact: true,
+                onPressed: onActionPressed,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
