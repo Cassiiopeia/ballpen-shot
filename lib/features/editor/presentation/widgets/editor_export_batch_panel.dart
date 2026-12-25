@@ -67,6 +67,8 @@ class EditorExportBatchPanel extends ConsumerWidget {
       return texts.editorBatchRunning(batch.queue.length, batch.position + 1);
     }
     final int total = batch.items.length;
+    // 모두 선이 없어 저장한 것이 없음
+    if (total == 0) return texts.editorBatchExcluded(batch.excludedCount);
     if (batch.savedCount == total) return texts.editorBatchSaved(total);
     if (batch.savedCount > 0) {
       return texts.editorBatchPartlySaved(total, batch.savedCount);
@@ -91,7 +93,8 @@ class EditorExportBatchPanel extends ConsumerWidget {
         export.isSavingAfterExport ? texts.editorStageGallery : '',
       ),
       const SizedBox(height: BsSpacing.xl),
-      export.isSavingSlow
+      // 중간 건이 오래 걸리면 닫기 대신 취소 (남은 샷이 말없이 버려지지 않게)
+      export.isSavingSlow && batch.isSafeToCloseWhileSaving
           ? _buildButton(
               label: texts.commonClose,
               onPressed: () => Navigator.of(context).pop(),
@@ -112,9 +115,13 @@ class EditorExportBatchPanel extends ConsumerWidget {
     final AppLocalizations texts = AppLocalizations.of(context);
     final int remaining = batch.remainingCount;
     return <Widget>[
+      if (batch.excludedCount > 0 && batch.items.isNotEmpty) ...<Widget>[
+        ExportMessageText(texts.editorBatchExcluded(batch.excludedCount)),
+        const SizedBox(height: BsSpacing.sm),
+      ],
       if (remaining > 0) ...<Widget>[
         _buildButton(
-          label: batch.isStopRequested
+          label: batch.hasUnattempted
               ? texts.editorBatchSaveRemaining(remaining)
               : texts.editorBatchRetry(remaining),
           isPrimary: true,

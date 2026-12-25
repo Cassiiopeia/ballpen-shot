@@ -60,6 +60,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   // 다시 시도에 쓰는 마지막 실행
   Future<void> Function()? _lastRun;
   bool _isCancelRequested = false;
+  // 마지막 실행이 저장 공간 부족으로 실패함 (여러 개 저장은 여기서 멈춤)
+  bool _didRunOutOfStorage = false;
   // 만든 뒤 담기의 결과 (시트를 먼저 닫아도 알릴 수 있게, 담는 중이 아니면 null)
   Completer<VideoExportDeliveryNotice>? _autoSaveResult;
   // 지금 만든 영상을 갤러리에 담았을 때 할 일 (저장 이력 기록)
@@ -70,6 +72,8 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
 
   @override
   VideoExportState build() => const VideoExportState();
+
+  bool get didRunOutOfStorage => _didRunOutOfStorage;
 
   /// 지금 담는 중인 결과 (담는 중이 아니면 null)
   Future<VideoExportDeliveryNotice>? get pendingAutoSave =>
@@ -125,6 +129,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       onSavedToGallery: onSavedToGallery,
     );
     _isCancelRequested = false;
+    _didRunOutOfStorage = false;
     state = VideoExportState(status: VideoExportStatus.running, stage: stage);
     final VideoExportService service = ref.read(videoExportServiceProvider);
     try {
@@ -158,6 +163,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       AppLogger.info('video export cancelled', 'stopped by user');
       state = const VideoExportState(status: VideoExportStatus.cancelled);
     } catch (error) {
+      _didRunOutOfStorage = FailureReasonClassifier.isStorageFull(error);
       final FailureReason reason = FailureReasonClassifier.classify(error);
       AppLogger.error('video export failed', reason.name, error: error);
       state = VideoExportState(
@@ -180,17 +186,19 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         Completer<VideoExportDeliveryNotice>();
     _runningDeliveries[pendingKey] = finished;
     _autoSaveResult = result;
-    final Timer slowTimer = Timer(slowSavingThreshold, () {
-      if (state.outputVideoPath == outputVideoPath) {
-        state = state.withSlowSaving();
-      }
-    });
+    // 광고 시간은 느린 담기에 넣지 않아, 게이트가 끝난 뒤부터 셈
+    Timer? slowTimer;
     VideoExportDeliveryNotice notice = VideoExportDeliveryNotice.galleryFailed;
     try {
       await _waitForGate(deliveryGate);
+      slowTimer = Timer(slowSavingThreshold, () {
+        if (state.outputVideoPath == outputVideoPath) {
+          state = state.withSlowSaving();
+        }
+      });
       notice = await _deliverToGallery(outputVideoPath, onSavedToGallery);
     } finally {
-      slowTimer.cancel();
+      slowTimer?.cancel();
       _runningDeliveries.remove(pendingKey);
       finished.complete();
       if (_autoSaveResult == result) _autoSaveResult = null;
@@ -310,6 +318,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       AppLogger.warning('video export $actionName', 'photo access denied');
       notice = VideoExportDeliveryNotice.galleryAccessDenied;
     } catch (error) {
+      _didRunOutOfStorage = FailureReasonClassifier.isStorageFull(error);
       AppLogger.error(
         'video export $actionName',
         FailureReasonClassifier.classify(error).name,

@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_batch_noti
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/presentation/export/shot_video_export_launcher.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_sheet.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -33,15 +34,14 @@ Future<bool> showShotBatchExportSheet(
   final bool isMotionEnabled = !BsMotion.isReduced(context);
   final AdCoordinator adCoordinator = ref.read(adCoordinatorProvider.notifier);
   unawaited(adCoordinator.warmUp());
-  // 하나라도 저장되면 저장 한 번으로 셈 (광고 판정·복귀 광고 기준)
-  final ProviderSubscription<bool> savedWatch = ref.listenManual(
-    videoExportBatchProvider.select(
-      (VideoExportBatchState batch) => batch.savedCount > 0,
-    ),
-    (_, bool hasSaved) {
-      if (hasSaved) unawaited(adCoordinator.noteSaveCompleted());
-    },
-  );
+  // 하나라도 저장되면 저장 한 번으로 셈 (시트를 먼저 닫아도, 광고 판정·복귀 광고 기준)
+  bool isSaveCounted = false;
+  void countSaveOnce() {
+    if (isSaveCounted) return;
+    isSaveCounted = true;
+    unawaited(adCoordinator.noteSaveCompleted());
+  }
+
   // 저장을 누른 시점의 옵션으로 만든 묶음
   List<VideoExportBatchItem> buildItems() => <VideoExportBatchItem>[
     for (final (int index, Shot shot) in shots.indexed)
@@ -51,8 +51,28 @@ Future<bool> showShotBatchExportSheet(
         sourceVideoPath: sources.videoFilePaths[index],
         sourceVideo: sources.videos[index],
         isOverlayMotionEnabled: isMotionEnabled,
+        onSaved: countSaveOnce,
       ),
   ];
+  // 저장할 선이 없는 샷은 시작 전에 빼고 결과에 알림
+  void startBatch() {
+    final VideoExportService service = ref.read(videoExportServiceProvider);
+    final List<VideoExportBatchItem> items = buildItems();
+    final List<VideoExportBatchItem> savable = <VideoExportBatchItem>[
+      for (final VideoExportBatchItem batchItem in items)
+        if (service.hasSomethingToSave(batchItem.request)) batchItem,
+    ];
+    unawaited(
+      ref
+          .read(videoExportBatchProvider.notifier)
+          .start(
+            savable,
+            excludedCount: items.length - savable.length,
+            deliveryGate: savable.isEmpty ? null : runSaveAdBreak(context, ref),
+          ),
+    );
+  }
+
   final AppLocalizations texts = AppLocalizations.of(context);
   try {
     await showEditorExportSheet(
@@ -73,14 +93,9 @@ Future<bool> showShotBatchExportSheet(
             .read(videoExportServiceProvider)
             .toCardFrameTime(batch.items[batch.queue[batch.position]].request);
       },
-      onSavePressed: () => unawaited(
-        ref
-            .read(videoExportBatchProvider.notifier)
-            .start(buildItems(), deliveryGate: runSaveAdBreak(context, ref)),
-      ),
+      onSavePressed: startBatch,
     );
   } finally {
-    savedWatch.close();
     unawaited(adCoordinator.warmUp());
   }
   // 시트를 닫은 뒤 미뤄 둔 복귀 광고
@@ -94,6 +109,7 @@ VideoExportBatchItem _buildItem(
   required String sourceVideoPath,
   required ExportSourceVideoInfo sourceVideo,
   required bool isOverlayMotionEnabled,
+  required void Function() onSaved,
 }) {
   final (
     VideoExportRequest request,
@@ -107,9 +123,13 @@ VideoExportBatchItem _buildItem(
     isExportMirrored: null,
     isOverlayMotionEnabled: isOverlayMotionEnabled,
   );
+  final void Function() recordGallerySave = toGallerySaveRecorder(ref, shot.id);
   return (
     request: request,
     rasterizer: rasterizer,
-    onSavedToGallery: toGallerySaveRecorder(ref, shot.id),
+    onSavedToGallery: () {
+      recordGallerySave();
+      onSaved();
+    },
   );
 }

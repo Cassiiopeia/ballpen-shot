@@ -1114,5 +1114,9 @@
   "@editorBatchSaveRemaining": {"placeholders": {"count": {"type": "int"}}},
   "editorBatchRetry": "{count}개 다시 시도",
   "@editorBatchRetry": {"placeholders": {"count": {"type": "int"}}},
-  "libraryResaveAction": "다시 저장"
+  "libraryResaveAction": "다시 저장",
+  "editorBatchExcluded": "저장할 선이 없는 {count}개는 뺐어요",
+  "@editorBatchExcluded": {"placeholders": {"count": {"type": "int"}}},
+  "editorBatchNotSaved": "{count}개는 저장하지 않았어요",
+  "@editorBatchNotSaved": {"placeholders": {"count": {"type": "int"}}}
 }

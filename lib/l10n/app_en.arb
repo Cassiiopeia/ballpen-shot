@@ -554,5 +554,7 @@
   "editorBatchStopNote": "Saved videos are kept",
   "editorBatchSaveRemaining": "Save the remaining {count, plural, =1{video} other{{count} videos}}",
   "editorBatchRetry": "Retry {count, plural, =1{1 video} other{{count} videos}}",
-  "libraryResaveAction": "Save again"
+  "libraryResaveAction": "Save again",
+  "editorBatchExcluded": "Skipped {count, plural, =1{1 video} other{{count} videos}} with no line to save",
+  "editorBatchNotSaved": "{count, plural, =1{1 video was} other{{count} videos were}} not saved"
 }

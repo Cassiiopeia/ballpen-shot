@@ -554,5 +554,7 @@
   "editorBatchStopNote": "保存した動画は残ります",
   "editorBatchSaveRemaining": "残り{count}件を保存",
   "editorBatchRetry": "{count}件を再試行",
-  "libraryResaveAction": "もう一度保存"
+  "libraryResaveAction": "もう一度保存",
+  "editorBatchExcluded": "保存する線がない{count}件は除きました",
+  "editorBatchNotSaved": "{count}件は保存していません"
 }

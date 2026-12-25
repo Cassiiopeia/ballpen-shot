@@ -252,20 +252,22 @@ class _EditorPageState extends ConsumerState<EditorPage>
         fileBytes: sourceVideoBytes,
       ),
       readContent: () => ref.read(editorProvider).currentContent,
-      onSavedToGallery: _noteGallerySave,
+      onSavedToGallery: _createGallerySaveNote(),
       canChooseMirror: true,
     );
   }
 
-  /// 갤러리 저장 기록: 저장된 샷은 바로, 새 영상은 보관함에 저장할 때
-  void _noteGallerySave() {
-    if (!mounted) return;
+  /// 갤러리 저장 기록: 저장된 샷은 바로(화면을 나가도), 새 영상은 보관함에 저장할 때
+  void Function() _createGallerySaveNote() {
+    final ShotLibraryNotifier library = ref.read(shotLibraryProvider.notifier);
     final String? shotId = ref.read(editorSessionProvider).shotId;
-    if (shotId == null) {
-      _hasUnrecordedGallerySave = true;
-      return;
-    }
-    unawaited(ref.read(shotLibraryProvider.notifier).markGallerySaved(shotId));
+    return () {
+      if (shotId == null) {
+        _hasUnrecordedGallerySave = true;
+        return;
+      }
+      unawaited(library.markGallerySaved(shotId));
+    };
   }
 
   ShotContent? _readStoredContent() {
