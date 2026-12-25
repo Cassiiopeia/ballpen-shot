@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_end.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 
@@ -18,8 +19,8 @@ abstract final class TrajectoryLandingStretch {
   // 거리 0으로 보는 값 (화면 비율)
   static const double _minimumStep = 1e-9;
 
-  /// 처음 선을 착지에 맞춰 늘인 타구 (늘일 수 없으면 null), 처음 선은 꼬리에 보관
-  static BallFlight? stretch(
+  /// 처음 선을 착지에 맞춰 늘인 끝부분 (늘일 수 없으면 null), 처음 선은 꼬리에 보관
+  static LandingEnd? stretch(
     BallFlight base,
     TrajectoryExtrapolatedTail tail,
     Offset storedLanding, {
@@ -32,13 +33,9 @@ abstract final class TrajectoryLandingStretch {
       aspectRatio: aspectRatio,
     );
     if (path == null) return null;
-    return base.withPoints(
-      <TrajectoryPoint>[
-        for (final TrajectoryPoint point in base.points)
-          if (!tail.isExtrapolated(point.time)) point,
-        ..._toTailPoints(path, tail.start, tailPointSpacingSeconds),
-      ],
-      replacedTail: TrajectoryExtrapolatedTail(
+    return LandingEnd(
+      points: _toTailPoints(path, tail.start, tailPointSpacingSeconds),
+      tail: TrajectoryExtrapolatedTail(
         start: tail.start,
         isLandingReached: true,
         isLandingMoved: true,

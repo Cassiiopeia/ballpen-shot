@@ -99,16 +99,21 @@ class TrajectoryPainter extends CustomPainter {
        visibleWidthPixels = null,
        _isStill = false,
        sampleCameraDistances = null,
-       isFullPathVisible =
-           progress == null &&
-           style.tail == TrajectoryTail.full &&
-           style.streakLevel == TrajectoryEffectLevel.off &&
-           style.headEffect == TrajectoryHeadEffect.none,
+       isFullPathVisible = progress == null && _isPreviewFullPath(style),
        _referenceWidthPixels = isVideoScale
            ? _videoReferenceWidthPixels
            : _previewReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: progress);
+
+  /// 코스 미리보기가 멈춰 있는 위치 (진행률): 전체 선 모양이면 끝까지, 꼬리가 보이는 모양이면 머리 위치
+  static double previewRestProgressOf(TrajectoryStyle style) =>
+      _isPreviewFullPath(style) ? 1 : _previewTailHeadProgress;
+
+  static bool _isPreviewFullPath(TrajectoryStyle style) =>
+      style.tail == TrajectoryTail.full &&
+      style.streakLevel == TrajectoryEffectLevel.off &&
+      style.headEffect == TrajectoryHeadEffect.none;
 
   /// 정지 사진 위의 선 전체를 한 번 그림 (카메라 움직임은 사진의 영상 시각 기준, 없으면 첫 장면)
   TrajectoryPainter.thumbnail({

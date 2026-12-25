@@ -89,3 +89,9 @@ class ExportSourceVideoInfo {
 abstract interface class ExportSourceVideoReader {
   Future<ExportSourceVideoInfo> read(String videoPath);
 }
+
+/// 저장한 영상의 한 장면 읽기 (저장 완료 카드)
+abstract interface class ExportedVideoFrameReader {
+  /// 그 시각의 프레임 (영상 비율 유지 JPEG, 못 읽으면 null)
+  Future<Uint8List?> readFrame(String videoPath, Duration time);
+}

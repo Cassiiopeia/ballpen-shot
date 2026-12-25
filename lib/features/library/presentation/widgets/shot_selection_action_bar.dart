@@ -28,6 +28,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
     required this.onSaveVideoPressed,
     required this.onDeletePressed,
     this.isJoinOffered = false,
+    this.onJoinPressed,
   });
 
   // 패널 높이: 아래 떠 있는 주 요소 공통 (영상 고르기와 같음)
@@ -46,6 +47,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   final VoidCallback onDeletePressed;
   // 2개 이상 골랐을 때 이어 저장을 보여 주는가
   final bool isJoinOffered;
+  final VoidCallback? onJoinPressed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -121,7 +123,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
     );
   }
 
-  /// 1개일 때만 쓰는 칸: 영상 저장, 정보
+  /// 영상 저장(여러 개면 하나씩), 정보 (여러 개면 그 자리에 이어 저장)
   List<Widget> _buildSingleShotActions(
     BuildContext context,
     AppLocalizations texts,
@@ -130,18 +132,25 @@ class ShotSelectionActionBar extends ConsumerWidget {
     final bool isJoin = isJoinOffered && selectedShots.length > 1;
     return <Widget>[
       _buildAction(
-        label: isJoin ? texts.libraryBarJoin : texts.libraryBarSave,
-        semanticLabel: isJoin ? texts.libraryBarJoin : texts.commonSaveVideo,
-        icon: isJoin ? Icons.video_library_outlined : Icons.download_rounded,
-        onPressed: isSingleSelection || isJoin ? onSaveVideoPressed : null,
+        label: texts.libraryBarSave,
+        semanticLabel: texts.commonSaveVideo,
+        icon: Icons.download_rounded,
+        onPressed: selectedShots.isEmpty ? null : onSaveVideoPressed,
       ),
-      _buildAction(
-        label: texts.libraryBarInfo,
-        icon: Icons.info_outline_rounded,
-        onPressed: isSingleSelection
-            ? () => ShotVideoInfoSheet.show(context, selectedShots.single.id)
-            : null,
-      ),
+      if (isJoin)
+        _buildAction(
+          label: texts.libraryBarJoin,
+          icon: Icons.video_library_outlined,
+          onPressed: onJoinPressed,
+        )
+      else
+        _buildAction(
+          label: texts.libraryBarInfo,
+          icon: Icons.info_outline_rounded,
+          onPressed: isSingleSelection
+              ? () => ShotVideoInfoSheet.show(context, selectedShots.single.id)
+              : null,
+        ),
     ];
   }
 

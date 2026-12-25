@@ -141,6 +141,13 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return updatedShotIds;
   }
 
+  /// 갤러리에 저장한 시각 기록 (수정 시각·정렬은 그대로)
+  Future<void> markGallerySaved(String shotId) => updateShots(
+    'gallery saved',
+    <String>{shotId},
+    (Shot latestShot, DateTime now) => latestShot.copyWith(gallerySavedAt: now),
+  );
+
   /// 영상 정보: 저장된 값 그대로, 없으면(이전 저장분) 영상 사본에서 한 번 읽어 기록 (읽지 못하면 null)
   Future<ShotVideoInfo?> fillMissingVideoInfo(String shotId) async {
     final ShotLibraryState? library = state.value;

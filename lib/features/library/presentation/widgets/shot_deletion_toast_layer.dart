@@ -20,11 +20,14 @@ class ShotDeletionToastLayer extends ConsumerStatefulWidget {
     super.key,
     required this.child,
     this.onNoticeActionPressed,
+    this.onResaveShotsPressed,
   });
 
   final Widget child;
   // 보관함 알림의 "영상 저장" 버튼: 그 알림의 샷
   final void Function(Shot shot)? onNoticeActionPressed;
+  // 선 바꾸기 알림의 "다시 저장": 바꾼 샷 중 갤러리에 저장한 적 있는 것
+  final void Function(List<Shot> shots)? onResaveShotsPressed;
 
   static String formatLineChangeMessage(
     AppLocalizations texts,
@@ -113,6 +116,40 @@ class _ShotDeletionToastLayerState
     if (shot != null) widget.onNoticeActionPressed?.call(shot);
   }
 
+  /// 선을 바꾼 샷 중 갤러리에 저장한 적 있는 것 (촬영 순서)
+  List<Shot> _findResavableShots(ShotLineChangeResult change) {
+    final List<Shot> shots =
+        ref.read(shotLibraryProvider).value?.shots ?? const <Shot>[];
+    return <Shot>[
+      for (final Shot shot in shots)
+        if (shot.gallerySavedAt != null &&
+            change.previousContentByShotId.containsKey(shot.id))
+          shot,
+    ]..sort((Shot a, Shot b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  Widget _buildLineToast(AppLocalizations texts, ShotLineChangeResult change) {
+    final List<Shot> resavable = widget.onResaveShotsPressed == null
+        ? const <Shot>[]
+        : _findResavableShots(change);
+    return BsNoticeToast(
+      key: ValueKey<String>('line-${change.id}'),
+      message: ShotDeletionToastLayer.formatLineChangeMessage(texts, change),
+      actionLabel: texts.commonUndo,
+      maxLines: _lineNoticeMaxLines,
+      onUndoPressed: change.canUndo
+          ? ref.read(shotLineChangeProvider.notifier).undo
+          : null,
+      secondaryActionLabel: texts.libraryResaveAction,
+      onSecondaryPressed: resavable.isEmpty
+          ? null
+          : () {
+              ref.read(shotLineChangeProvider.notifier).dismiss();
+              widget.onResaveShotsPressed?.call(resavable);
+            },
+    );
+  }
+
   /// 알림 아래 끝: 주 버튼 위, 남은 수 알약이 보이면 그 위 (쌓기 간격 같음)
   double _calculateToastBottom() {
     // 남은 분석 수 알약은 제한 대상(무료)에게만 보임
@@ -151,17 +188,9 @@ class _ShotDeletionToastLayerState
           actionLabel: texts.commonUndo,
           onUndoPressed: ref.read(shotDeletionProvider.notifier).undoDeletion,
         ),
-        (null, final ShotLineChangeResult finished, _) => BsNoticeToast(
-          key: ValueKey<String>('line-${finished.id}'),
-          message: ShotDeletionToastLayer.formatLineChangeMessage(
-            texts,
-            finished,
-          ),
-          actionLabel: texts.commonUndo,
-          maxLines: _lineNoticeMaxLines,
-          onUndoPressed: finished.canUndo
-              ? ref.read(shotLineChangeProvider.notifier).undo
-              : null,
+        (null, final ShotLineChangeResult finished, _) => _buildLineToast(
+          texts,
+          finished,
         ),
         (null, null, final LibraryNotice notice) => BsNoticeToast(
           key: ValueKey<String>('notice-${notice.id}'),

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
@@ -18,6 +19,8 @@ class BsNoticeToast extends StatelessWidget {
     this.actionLabel,
     this.style = BsSurfaceStyle.floatingBar,
     this.maxLines = 1,
+    this.secondaryActionLabel,
+    this.onSecondaryPressed,
   });
 
   final String message;
@@ -28,10 +31,23 @@ class BsNoticeToast extends StatelessWidget {
   final BsSurfaceStyle style;
   // 좁은 자리(세로 영상 위)에서 말줄임 대신 줄바꿈할 최대 줄 수
   final int maxLines;
+  // 두 번째 동작 (있으면 문구 아래에 버튼 두 개를 놓아 좁은 화면·큰 글자에서도 눌림)
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryPressed;
 
   @override
   Widget build(BuildContext context) {
     final VoidCallback? onUndoPressed = this.onUndoPressed;
+    final VoidCallback? onSecondaryPressed = this.onSecondaryPressed;
+    final bool hasTwoActions =
+        onUndoPressed != null && onSecondaryPressed != null;
+    final Widget messageText = Text(
+      KoreanLineBreak.keepWordsWhole(message),
+      semanticsLabel: message,
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+      style: BsTypography.label,
+    );
     return BsPanel(
       style: style,
       radius: maxLines > 1 ? BsRadius.card : BsRadius.pill,
@@ -41,27 +57,48 @@ class BsNoticeToast extends StatelessWidget {
         top: BsSpacing.xs,
         bottom: BsSpacing.xs,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Flexible(
-            child: Text(
-              message,
-              maxLines: maxLines,
-              overflow: TextOverflow.ellipsis,
-              style: BsTypography.label,
+      child: hasTwoActions
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                messageText,
+                const SizedBox(height: BsSpacing.xs),
+                Wrap(
+                  spacing: BsSpacing.xs,
+                  runSpacing: BsSpacing.xs,
+                  alignment: WrapAlignment.end,
+                  children: <Widget>[
+                    _buildAction(context, actionLabel, onUndoPressed),
+                    _buildAction(
+                      context,
+                      secondaryActionLabel,
+                      onSecondaryPressed,
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(child: messageText),
+                if (onUndoPressed != null) ...<Widget>[
+                  const SizedBox(width: BsSpacing.xs),
+                  _buildAction(context, actionLabel, onUndoPressed),
+                ],
+              ],
             ),
-          ),
-          if (onUndoPressed != null) ...<Widget>[
-            const SizedBox(width: BsSpacing.xs),
-            BsPillButton(
-              label: actionLabel ?? AppLocalizations.of(context).commonUndo,
-              isCompact: true,
-              onPressed: onUndoPressed,
-            ),
-          ],
-        ],
-      ),
     );
   }
+
+  Widget _buildAction(
+    BuildContext context,
+    String? label,
+    VoidCallback onPressed,
+  ) => BsPillButton(
+    label: label ?? AppLocalizations.of(context).commonUndo,
+    isCompact: true,
+    onPressed: onPressed,
+  );
 }

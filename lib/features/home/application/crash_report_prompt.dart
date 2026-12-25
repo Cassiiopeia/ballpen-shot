@@ -8,6 +8,8 @@ import 'package:ballpen_shot/core/process_exit/previous_run_crash.dart';
 import 'package:ballpen_shot/core/process_exit/previous_run_crash_providers.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_progress_line_recorder.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 
 /// 크래시 보고 시트 상태 2개: idle 띄울 것 없음, requested 띄울 차례 (홈 화면이 띄우고 markShown)
 enum CrashReportPromptState { idle, requested }
@@ -82,6 +84,21 @@ class CrashReportPromptNotifier extends Notifier<CrashReportPromptState> {
       .read(appPreferenceStoreProvider)
       .writeString(answeredFingerprintPreferenceKey, crash.fingerprint);
 
+  /// 끊긴 분석 기록에 넣을 영상 길이·프레임 수 (방침에 적힌 항목만, #526)
+  String? _describeVideo(String shotId) {
+    final ShotVideoInfo? videoInfo = ref
+        .read(shotLibraryProvider)
+        .value
+        ?.findShot(shotId)
+        ?.videoInfo;
+    if (videoInfo == null) return null;
+    final double lengthSeconds =
+        videoInfo.duration.inMilliseconds / Duration.millisecondsPerSecond;
+    final int frameCount = (lengthSeconds * videoInfo.framesPerSecond).round();
+    return 'lengthSeconds=${lengthSeconds.toStringAsFixed(1)}'
+        ' frames=$frameCount';
+  }
+
   /// 직전 실행 크래시 확인 > 물을 조건이면 시트 요청
   Future<void> _checkPreviousRun() async {
     // 크래시 판정이 늦어도 이번 실행이 표식을 덮어쓰기 전에 직전 값 읽기
@@ -89,7 +106,8 @@ class CrashReportPromptNotifier extends Notifier<CrashReportPromptState> {
         .read(analyzingShotMarkerProvider)
         .readPreviousAnalyzingShotId();
     // 진행 한 줄 기록 시작
-    ref.read(analysisProgressLineRecorderProvider);
+    ref.read(analysisProgressLineRecorderProvider)?.describeVideo =
+        _describeVideo;
     final PreviousRunCrash? crash = await ref.read(
       previousRunCrashProvider.future,
     );

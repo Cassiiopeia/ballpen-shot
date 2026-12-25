@@ -1,14 +1,70 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T02:18:16Z",
-    "currentVersion": "0.79.0",
+    "lastUpdated": "2026-12-25T05:27:58Z",
+    "currentVersion": "0.81.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 117
+    "totalReleases": 119
   },
   "releases": [
+    {
+      "version": "0.81.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 876,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 영상을 저장하는 동안 공이 날아가는 장면이 보이고, 끝나면 저장한 영상 카드가 올라와요\n  * 저장이 오래 걸리면 창을 닫아도 계속 저장하고 결과를 알려 줘요\n  * 여러 개를 고를 때 체크 표시가 튀지 않고 바로 바뀌어요\n* **안정성**\n  * 분석이 도중에 끊기는 원인을 찾기 위한 기록을 보강했어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "영상을 저장하는 동안 공이 날아가는 장면이 보이고, 끝나면 저장한 영상 카드가 올라와요",
+            "저장이 오래 걸리면 창을 닫아도 계속 저장하고 결과를 알려 줘요",
+            "여러 개를 고를 때 체크 표시가 튀지 않고 바로 바뀌어요"
+          ]
+        },
+        "안정성": {
+          "title": "안정성",
+          "items": [
+            "분석이 도중에 끊기는 원인을 찾기 위한 기록을 보강했어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Saving a video now shows your ball in flight, then the saved video card\n- If saving takes long, you can close the sheet and still get the result\n- Selection checks now change right away\n- Added diagnostics to track down interrupted analysis",
+        "ja-JP": "- 動画の保存中はボールが飛ぶ場面を表示し、完了すると保存した動画のカードが現れます\n- 保存に時間がかかるときは、画面を閉じても保存を続けて結果をお知らせします\n- 複数選択のチェックがすぐに切り替わるようになりました\n- 解析が途中で止まる原因を調べるための記録を追加しました"
+      }
+    },
+    {
+      "version": "0.80.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 873,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 영어·일본어 휴대폰에서는 앱 이름이 BallPinShot 으로 보여요\n  * 처음 화면에서 결과 모습을 골프장 장면으로 미리 볼 수 있어요\n  * 다른 앱에서 긴 영상을 바로 담을 때도 분석 전에 한 번 물어봐요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "영어·일본어 휴대폰에서는 앱 이름이 BallPinShot 으로 보여요",
+            "처음 화면에서 결과 모습을 골프장 장면으로 미리 볼 수 있어요",
+            "다른 앱에서 긴 영상을 바로 담을 때도 분석 전에 한 번 물어봐요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- The app name now shows as BallPinShot on English and Japanese phones\n- The first screen now previews your result on a golf course\n- Long videos shared straight from another app also ask before analysis",
+        "ja-JP": "- 英語と日本語の端末ではアプリ名が BallPinShot と表示されます\n- 最初の画面で、ゴルフ場の場面に仕上がりを見られるようになりました\n- 他のアプリから長い動画を直接追加するときも、解析の前に確認します"
+      }
+    },
     {
       "version": "0.79.0",
       "project_type": "flutter",
