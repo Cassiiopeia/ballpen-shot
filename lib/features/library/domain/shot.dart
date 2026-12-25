@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
@@ -18,6 +19,7 @@ class Shot {
     required this.content,
     this.isFavorite = false,
     this.analysis,
+    this.clearedAnalysisRange,
     this.hasUserEditedFlights = false,
     this.isDailyAnalysisUncounted = false,
     this.dailyCountedDay,
@@ -46,6 +48,7 @@ class Shot {
   static const String _videoInfoKey = 'videoInfo';
   static const String _isFavoriteKey = 'isFavorite';
   static const String _analysisKey = 'analysis';
+  static const String _clearedAnalysisRangeKey = 'clearedAnalysisRange';
   static const String _hasUserEditedFlightsKey = 'hasUserEditedFlights';
   static const String _isDailyAnalysisUncountedKey = 'isDailyAnalysisUncounted';
   static const String _dailyCountedDayKey = 'dailyCountedDay';
@@ -76,6 +79,9 @@ class Shot {
   /// 자동 분석 기록 (분석한 적 없거나 이전 형식의 샷은 null)
   final ShotAnalysis? analysis;
 
+  /// 분석을 취소해 기록을 지울 때 남긴 구간 (다시 분석할 때 이어받음, 없으면 null)
+  final AnalysisRange? clearedAnalysisRange;
+
   /// 편집 화면에서 궤적을 바꿔 저장했는지 (다시 분석으로 교체하기 전 확인용, 자동 결과로 교체되면 false)
   final bool hasUserEditedFlights;
 
@@ -103,14 +109,26 @@ class Shot {
     updatedAt: now,
   );
 
-  /// 다시 분석 요청: pending, 시도 0회 (적용 대기 타구는 유지), shouldReplaceFlights면 끝날 때 궤적 교체
+  /// 분석 취소: 기록은 지우고 그 분석의 구간만 남김 (전체였으면 남기지 않음, 기록이 없으면 그대로)
+  Shot withAnalysisCleared() => analysis == null
+      ? this
+      : copyWith(
+          analysis: () => null,
+          clearedAnalysisRange: () => analysis!.analysisRange,
+        );
+
+  /// 다시 분석 요청: pending, 시도 0회 (구간과 적용 대기 타구는 유지), shouldReplaceFlights면 끝날 때 궤적 교체
   Shot withAnalysisRequested({bool shouldReplaceFlights = false}) => copyWith(
     analysis: () => ShotAnalysis(
-      analysisRange: analysis?.analysisRange,
+      analysisRange: analysis != null
+          ? analysis!.analysisRange
+          : clearedAnalysisRange,
       status: ShotAnalysisStatus.pending,
       pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],
       shouldReplaceFlights: shouldReplaceFlights,
     ),
+    // 구간은 새 분석 기록이 가짐
+    clearedAnalysisRange: () => null,
   );
 
   /// 분석 시작: 시도 횟수 +1
@@ -196,6 +214,7 @@ class Shot {
     content: content,
     isFavorite: isFavorite,
     analysis: analysis,
+    clearedAnalysisRange: clearedAnalysisRange,
     hasUserEditedFlights: hasUserEditedFlights,
     isDailyAnalysisUncounted: isDailyAnalysisUncounted,
     dailyCountedDay: dailyCountedDay,
@@ -211,6 +230,7 @@ class Shot {
     ShotContent? content,
     bool? isFavorite,
     ShotAnalysis? Function()? analysis,
+    AnalysisRange? Function()? clearedAnalysisRange,
     bool? hasUserEditedFlights,
     bool? isDailyAnalysisUncounted,
     DateTime? Function()? dailyCountedDay,
@@ -229,6 +249,9 @@ class Shot {
       content: content ?? this.content,
       isFavorite: isFavorite ?? this.isFavorite,
       analysis: analysis != null ? analysis() : this.analysis,
+      clearedAnalysisRange: clearedAnalysisRange != null
+          ? clearedAnalysisRange()
+          : this.clearedAnalysisRange,
       hasUserEditedFlights: hasUserEditedFlights ?? this.hasUserEditedFlights,
       isDailyAnalysisUncounted:
           isDailyAnalysisUncounted ?? this.isDailyAnalysisUncounted,
@@ -253,6 +276,8 @@ class Shot {
     ...content.toJson(),
     _isFavoriteKey: isFavorite,
     _analysisKey: analysis?.toJson(),
+    if (clearedAnalysisRange != null)
+      _clearedAnalysisRangeKey: clearedAnalysisRange!.toJson(),
     _hasUserEditedFlightsKey: hasUserEditedFlights,
     if (isDailyAnalysisUncounted) _isDailyAnalysisUncountedKey: true,
     if (dailyCountedDay != null)
@@ -302,6 +327,9 @@ class Shot {
       content: content,
       isFavorite: json[_isFavoriteKey] == true,
       analysis: analysis,
+      clearedAnalysisRange: AnalysisRange.fromJson(
+        json[_clearedAnalysisRangeKey],
+      ),
       hasUserEditedFlights: hasUserEditedFlightsValue is bool
           ? hasUserEditedFlightsValue
           : _isLegacyUserEditedFlights(content, analysis, updatedAt),
