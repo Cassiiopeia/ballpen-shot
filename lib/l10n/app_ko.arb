@@ -91,7 +91,7 @@
   "proRowEffects": "착지·정점 효과",
   "proRowSlowSave": "느린 배속 저장",
   "proRowTrajectoryDisplay": "궤적 표시 방식",
-  "proRowScorecard": "기록 카드 모양",
+  "proRowScorecard": "스코어 표시 모양",
   "proRowJoin": "타구 이어 저장",
   "proRowAds": "광고",
   "proValuePerDay": "하루 {count}개",
@@ -485,7 +485,7 @@
     }
   },
   "analysisStatusApplyAuto": "자동 궤적 적용",
-  "analysisStatusImpactNotFound": "임팩트를 찾지 못했어요",
+  "analysisStatusImpactNotFound": "치는 순간을 찾지 못했어요",
   "queueTitle": "분석",
   "queueDismissAll": "모두 지우기",
   "queueSceneDescription": "공이 날아가며 분석 진행을 보여 주는 장면",
