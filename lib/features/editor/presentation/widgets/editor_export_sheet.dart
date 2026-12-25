@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,6 +14,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/export_result_scene.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/detached_save_notice.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
@@ -47,7 +50,7 @@ Future<void> showEditorExportSheet(
       child: frame,
       builder: (BuildContext context, WidgetRef ref, Widget? child) =>
           BsSheetDragLock(
-            isLocked: ref.watch(videoExportProvider).isBusy,
+            isLocked: ref.watch(videoExportProvider).isDismissLocked,
             child: child!,
           ),
     ),
@@ -63,6 +66,12 @@ Future<void> showEditorExportSheet(
       isProRequired: isProRequired,
     ),
   );
+  // 담는 중에 닫았으면 결과를 아래 화면에 알림 (화면이 바뀌어도 남는 최상위 겹침)
+  final Future<VideoExportDeliveryNotice>? pendingAutoSave =
+      notifier.pendingAutoSave;
+  if (pendingAutoSave != null && context.mounted) {
+    unawaited(showDetachedSaveNotice(context, pendingAutoSave));
+  }
   await notifier.reset();
 }
 
@@ -119,7 +128,7 @@ class EditorExportSheet extends ConsumerWidget {
         : BsSpacing.lg;
     return PopScope(
       // 만드는 중에는 뒤로 가기로 닫히지 않음 (취소 버튼으로만 멈춤)
-      canPop: !state.isBusy,
+      canPop: !state.isDismissLocked,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -236,7 +245,7 @@ class EditorExportSheet extends ConsumerWidget {
     ],
   );
 
-  /// 진행률 + 단계 + 취소 (담는 중에는 멈출 수 없어 취소 자리만 남김)
+  /// 진행률 + 단계 + 취소 (담는 중에는 멈출 수 없어 자리만 남기고, 오래 걸리면 닫기)
   List<Widget> _buildRunningBody(
     BuildContext context,
     WidgetRef ref,
@@ -250,14 +259,19 @@ class EditorExportSheet extends ConsumerWidget {
       _buildMessage(_stageLabelOf(texts, state.stage, ref)),
       const SizedBox(height: BsSpacing.xl),
       Visibility(
-        visible: !state.isSavingAfterExport,
+        visible: !state.isSavingAfterExport || state.isSavingSlow,
         maintainSize: true,
         maintainAnimation: true,
         maintainState: true,
-        child: _buildButton(
-          label: texts.commonCancel,
-          onPressed: () => _confirmCancel(context, notifier),
-        ),
+        child: state.isSavingAfterExport
+            ? _buildButton(
+                label: texts.commonClose,
+                onPressed: () => Navigator.of(context).pop(),
+              )
+            : _buildButton(
+                label: texts.commonCancel,
+                onPressed: () => _confirmCancel(context, notifier),
+              ),
       ),
     ];
   }
