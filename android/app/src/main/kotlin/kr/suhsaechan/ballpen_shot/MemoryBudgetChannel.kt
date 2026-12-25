@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.system.Os
+import android.system.OsConstants
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -55,7 +57,7 @@ class MemoryBudgetChannel(private val context: Context) {
         mainHandler.post { channel?.invokeMethod(MEMORY_WARNING_METHOD, source) }
     }
 
-    // availableMb·thresholdMb·isLowMemory: 시스템 남은 메모리와 정리 시작 문턱, memoryClassMb·largeMemoryClassMb: Java 힙 한도 (기록용)
+    // availableMb·thresholdMb·isLowMemory: 시스템 남은 메모리와 정리 시작 문턱, memoryClassMb·largeMemoryClassMb: Java 힙 한도, footprintMb: 앱 상주 메모리 (뒤 셋은 기록용)
     private fun readMemoryBudget(): Map<String, Any> {
         val budget = mutableMapOf<String, Any>("platform" to "android")
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return budget
@@ -67,9 +69,16 @@ class MemoryBudgetChannel(private val context: Context) {
         budget["isLowMemory"] = memoryInfo.lowMemory
         budget["memoryClassMb"] = activityManager.memoryClass
         budget["largeMemoryClassMb"] = activityManager.largeMemoryClass
+        readResidentMegabytes()?.let { budget["footprintMb"] = it }
         readThermalState()?.let { budget["thermalState"] = it }
         return budget
     }
+
+    // 앱 상주 메모리(RSS): /proc/self/statm 둘째 값(페이지 수), 2초마다 불려 값이 싼 방법 사용
+    private fun readResidentMegabytes(): Long? = runCatching {
+        val residentPages = java.io.File("/proc/self/statm").readText().split(" ")[1].toLong()
+        residentPages * Os.sysconf(OsConstants._SC_PAGESIZE) / BYTES_PER_MEGABYTE
+    }.getOrNull()
 
     // 발열 단계 0 보통 ~ 6 종료 직전 (Android 10 이상)
     private fun readThermalState(): Int? {

@@ -96,6 +96,7 @@ class Shot {
   /// 다시 분석 요청: pending, 시도 0회 (적용 대기 타구는 유지), shouldReplaceFlights면 끝날 때 궤적 교체
   Shot withAnalysisRequested({bool shouldReplaceFlights = false}) => copyWith(
     analysis: () => ShotAnalysis(
+      analysisRange: analysis?.analysisRange,
       status: ShotAnalysisStatus.pending,
       pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],
       shouldReplaceFlights: shouldReplaceFlights,
@@ -139,6 +140,7 @@ class Shot {
           : null,
       hasUserEditedFlights: shouldApplyFlights ? false : null,
       analysis: () => ShotAnalysis(
+        analysisRange: analysis?.analysisRange,
         status: ShotAnalysisStatus.finished,
         attemptCount: analysis?.attemptCount ?? 0,
         confirmedShotCount: confirmedFlights.length,
@@ -160,6 +162,7 @@ class Shot {
     required DateTime now,
   }) => copyWith(
     analysis: () => ShotAnalysis(
+      analysisRange: analysis?.analysisRange,
       status: ShotAnalysisStatus.failed,
       attemptCount: analysis?.attemptCount ?? 0,
       interruptedAttemptCount: analysis?.interruptedAttemptCount ?? 0,

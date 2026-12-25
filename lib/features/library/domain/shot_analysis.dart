@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
 /// 샷 자동 분석 상태: pending 대기·분석 중, finished 끝남, failed 실패
@@ -21,6 +22,7 @@ class ShotAnalysis {
     this.pendingFlights = const <BallFlight>[],
     this.shouldReplaceFlights = false,
     this.hasUsedLowMemoryRetry = false,
+    this.analysisRange,
   });
 
   /// 분석 요청 직후 (시도 0회)
@@ -47,6 +49,7 @@ class ShotAnalysis {
   static const String _pendingFlightsKey = 'pendingFlights';
   static const String _shouldReplaceFlightsKey = 'shouldReplaceFlights';
   static const String _hasUsedLowMemoryRetryKey = 'hasUsedLowMemoryRetry';
+  static const String _analysisRangeKey = 'analysisRange';
 
   final ShotAnalysisStatus status;
 
@@ -79,6 +82,9 @@ class ShotAnalysis {
   /// 거듭 꺼진 뒤 사용자가 이어 하기를 눌러 낮은 메모리 설정으로 도는지 (#281, #526, pending 동안만 의미, 이전 저장분은 false)
   final bool hasUsedLowMemoryRetry;
 
+  /// 분석할 영상 구간, 원본 영상 기준 (null 이면 전체, 이전 저장분 포함). 다시 분석해도 유지 (#738)
+  final AnalysisRange? analysisRange;
+
   bool get canRetry => attemptCount < maximumAttemptCount;
 
   /// 분석 도중 앱이 상한만큼 꺼져 멈춘 상태 (실패 아님, 자동 시작하지 않음)
@@ -94,6 +100,7 @@ class ShotAnalysis {
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
     hasUsedLowMemoryRetry: hasUsedLowMemoryRetry,
+    analysisRange: analysisRange,
   );
 
   /// 샷 처리와 무관한 종료(앱 업데이트·설치, 사용자 종료)로 끊긴 시도를 되돌림: 시도 횟수 -1 (0 미만 없음)
@@ -122,6 +129,7 @@ class ShotAnalysis {
     elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
     shouldReplaceFlights: shouldReplaceFlights,
+    analysisRange: analysisRange,
   );
 
   /// 사용자 편집 저장 뒤: 적용 대기 타구 비움 + 궤적 교체 요청 취소 (방금 고친 선을 덮어쓰지 않게)
@@ -135,6 +143,7 @@ class ShotAnalysis {
     methodKey: methodKey,
     elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
+    analysisRange: analysisRange,
   );
 
   /// 횟수만 바꾼 사본 (나머지 기록 유지)
@@ -156,6 +165,7 @@ class ShotAnalysis {
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
     hasUsedLowMemoryRetry: hasUsedLowMemoryRetry ?? this.hasUsedLowMemoryRetry,
+    analysisRange: analysisRange,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -175,6 +185,7 @@ class ShotAnalysis {
     ],
     if (shouldReplaceFlights) _shouldReplaceFlightsKey: true,
     if (hasUsedLowMemoryRetry) _hasUsedLowMemoryRetryKey: true,
+    if (analysisRange != null) _analysisRangeKey: analysisRange!.toJson(),
   };
 
   /// JSON > 분석 기록 (객체가 아니거나 상태를 읽을 수 없으면 null = 분석 기록 없음)
@@ -215,6 +226,7 @@ class ShotAnalysis {
       ],
       shouldReplaceFlights: json[_shouldReplaceFlightsKey] == true,
       hasUsedLowMemoryRetry: json[_hasUsedLowMemoryRetryKey] == true,
+      analysisRange: AnalysisRange.fromJson(json[_analysisRangeKey]),
     );
   }
 
