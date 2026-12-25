@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
@@ -41,7 +40,7 @@ class ScorecardStyleCardRow extends StatelessWidget {
     final ShotScorecard preview = scorecard.hasContent
         ? scorecard
         : scorecard.copyWith(
-            playerName: ShotScorecardTexts.playerName,
+            playerName: AppLocalizations.of(context).videoPlayerName,
             hole: () => 1,
             par: () => ShotScorecard.parChoices[1],
           );

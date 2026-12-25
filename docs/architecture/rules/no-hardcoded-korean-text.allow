@@ -2,5 +2,3 @@
 # Remove a file from this list once it is fixed (the rule test flags leftover lines)
 lib/core/format/korean_object_particle.dart
 lib/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart
-lib/features/shot_overlay/application/shot_scorecard_texts.dart
-lib/features/shot_overlay/presentation/shot_scorecard_painter.dart

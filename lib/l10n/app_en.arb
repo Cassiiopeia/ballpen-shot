@@ -521,5 +521,14 @@
   "editorExportNoLine": "There’s no line to add in this part of the video",
   "editorGoAdFree": "Go ad-free",
   "editorJoinShots": "{count, plural, =1{Join 1 shot} other{Join {count} shots}}",
-  "editorTargetLabelDistance": "To target"
+  "editorTargetLabelDistance": "To target",
+  "videoPlayerName": "Name",
+  "videoHole": "Hole",
+  "videoPar": "Par",
+  "videoShot": "Shot",
+  "videoScore": "Score",
+  "videoHoleNumber": "Hole {number}",
+  "videoParValue": "Par {number}",
+  "videoShotNumber": "Shot {number}",
+  "videoStrokes": "{count, plural, =1{1 stroke} other{{count} strokes}}"
 }
