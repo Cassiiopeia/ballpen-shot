@@ -12,7 +12,4 @@ abstract final class FlightNumbering {
     }
     return number;
   }
-
-  /// 번호 > 이름 ("타구 2")
-  static String toName(int number) => '타구 $number';
 }

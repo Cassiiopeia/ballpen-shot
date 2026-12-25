@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 기록 탭 비거리 줄: 비거리 값(없으면 `입력`) + 비행 시간 켬끔 + 단위
 /// 바꾸면 최종 값이 보이는 시각으로 이동
@@ -23,17 +24,12 @@ class RecordNumberOptionRow extends ConsumerStatefulWidget {
 
   final EditorPlayback playback;
 
-  static const String carryLabel = '비거리';
-  static const String flightTimeLabel = '비행 시간';
-
   @override
   ConsumerState<RecordNumberOptionRow> createState() =>
       _RecordNumberOptionRowState();
 }
 
 class _RecordNumberOptionRowState extends ConsumerState<RecordNumberOptionRow> {
-  static const String _carryInputLabel = '입력';
-
   @override
   void initState() {
     super.initState();
@@ -73,11 +69,12 @@ class _RecordNumberOptionRowState extends ConsumerState<RecordNumberOptionRow> {
         },
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionField(
-      label: RecordNumberOptionRow.carryLabel,
+      label: texts.editorCarry,
       child: BsPillButton(
         label: carry == null
-            ? _carryInputLabel
+            ? texts.editorEnter
             : ShotMarkerTexts.toDistanceLabel(carry, displayUnit),
         isCompact: true,
         isDense: true,
@@ -95,10 +92,11 @@ class _RecordNumberOptionRowState extends ConsumerState<RecordNumberOptionRow> {
         (EditorState state) => state.overlay.numbers.isFlightTimeVisible,
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionField(
-      label: RecordNumberOptionRow.flightTimeLabel,
+      label: texts.editorFlightTime,
       child: BsSegmentedControl<bool>(
-        options: EditorStyleOptionField.toggleOptions(),
+        options: EditorStyleOptionField.toggleOptions(texts),
         selectedValue: isFlightTimeVisible,
         onChanged: (bool isVisible) {
           ref
@@ -124,7 +122,7 @@ class _RecordNumberOptionRowState extends ConsumerState<RecordNumberOptionRow> {
     final ({FlightDistance? distance})? sheetChoice =
         await DistanceInputSheet.show(
           context: context,
-          title: RecordNumberOptionRow.carryLabel,
+          title: AppLocalizations.of(context).editorCarry,
           distance: carry,
           displayUnit: displayUnit,
         );

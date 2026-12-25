@@ -21,6 +21,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_traject
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 위 겹침 (#414): 영상 위쪽 가장자리 안에 타구·상황 줄(가운데) > 원래 크기(오른쪽) > 후보 알림, 영상 아래쪽에 알림
 /// 영상이 비율대로 놓인 사각형 안에만 그려 검은 여백에 흩어지지 않음, 점을 끄는 동안에는 모두 숨김 (#362), 자르기 편집 중에는 화면에서 뺌
@@ -40,7 +41,6 @@ class EditorVideoOverlays extends StatelessWidget {
   final ValueListenable<bool> isPointDragging;
   final VoidCallback onResetZoomPressed;
 
-  static const String resetZoomLabel = '원래 크기';
   // 영상 모서리 겹침(원래 크기)이 영상 가장자리에서 안쪽으로 떨어진 거리 (#427)
   static const double _videoCornerInset = BsSpacing.sm;
   static const double _belowContextRowInset =
@@ -94,7 +94,7 @@ class EditorVideoOverlays extends StatelessWidget {
           rect: videoRect,
           child: Padding(
             padding: const EdgeInsets.all(_videoCornerInset),
-            child: _buildCornerOverlays(),
+            child: _buildCornerOverlays(context),
           ),
         ),
         _buildBottomOverlays(context, videoRect, videoBottomInset),
@@ -224,7 +224,7 @@ class EditorVideoOverlays extends StatelessWidget {
   }
 
   /// 타구·상황 줄 아래 한 줄: 원래 크기(오른쪽) > 후보 알림(가운데)
-  Widget _buildCornerOverlays() {
+  Widget _buildCornerOverlays(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: _belowContextRowInset),
       child: Column(
@@ -234,7 +234,7 @@ class EditorVideoOverlays extends StatelessWidget {
             height: BsSizes.touchTarget,
             child: Align(
               alignment: Alignment.centerRight,
-              child: _buildResetZoomButton(),
+              child: _buildResetZoomButton(context),
             ),
           ),
           Center(child: EditorStatusBadge(playback: playback)),
@@ -244,7 +244,7 @@ class EditorVideoOverlays extends StatelessWidget {
   }
 
   /// 원래 크기 버튼: 확대 상태에서만 나타남
-  Widget _buildResetZoomButton() {
+  Widget _buildResetZoomButton(BuildContext context) {
     return ValueListenableBuilder<CanvasZoom>(
       valueListenable: canvasZoom,
       builder: (BuildContext context, CanvasZoom zoom, Widget? button) {
@@ -255,7 +255,7 @@ class EditorVideoOverlays extends StatelessWidget {
       },
       child: BsIconButton(
         icon: Icons.zoom_in_map_rounded,
-        semanticLabel: resetZoomLabel,
+        semanticLabel: AppLocalizations.of(context).editorResetZoom,
         onPressed: onResetZoomPressed,
       ),
     );

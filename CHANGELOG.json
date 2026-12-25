@@ -1,14 +1,91 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-24T16:37:37Z",
-    "currentVersion": "0.75.1",
+    "lastUpdated": "2026-12-24T21:16:33Z",
+    "currentVersion": "0.77.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 113
+    "totalReleases": 115
   },
   "releases": [
+    {
+      "version": "0.77.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 834,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **새 기능**\n  * 처음 켤 때 내 선을 고를 수 있어요\n  * 만든 샷들의 선을 한 번에 바꿀 수 있어요\n  * 분석한 영상은 가위 한 번으로 치기 2초 전부터 잘라요\n  * 첫 실행, 설정, PRO 화면을 영어와 일본어로도 볼 수 있어요\n* **개선**\n  * PRO 안내 화면을 새로 바꿨어요\n  * 설정 화면의 모든 줄에 아이콘을 넣었어요\n  * 확인 창을 버튼 두 개와 짧은 문구로 바꿨어요\n  * 공이 아닌 것을 따라간 선은 걸러내요\n  * 무료는 하루 3개, 다시 찾기 1회이고 선 모양·효과는 PRO 예요\n* **버그 수정**\n  * 자동 자르기를 쓴 영상이 고른 타구가 아닌 구간으로 잘려 저장되던 문제를 고쳤어요\n  * 착지점을 옮겨도 선이 위로 솟지 않고 공이 처음과 같은 속도로 떨어져요\n  * 구매 복원 결과를 더 정확하게 확인해요\n  * 큰 글자에서 시간 표시, 타구 알림, 탭 이름이 잘 보여요\n  * 영상 저장과 공유 중에 생기던 문제를 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "처음 켤 때 내 선을 고를 수 있어요",
+            "만든 샷들의 선을 한 번에 바꿀 수 있어요",
+            "분석한 영상은 가위 한 번으로 치기 2초 전부터 잘라요",
+            "첫 실행, 설정, PRO 화면을 영어와 일본어로도 볼 수 있어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "PRO 안내 화면을 새로 바꿨어요",
+            "설정 화면의 모든 줄에 아이콘을 넣었어요",
+            "확인 창을 버튼 두 개와 짧은 문구로 바꿨어요",
+            "공이 아닌 것을 따라간 선은 걸러내요",
+            "무료는 하루 3개, 다시 찾기 1회이고 선 모양·효과는 PRO 예요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "자동 자르기를 쓴 영상이 고른 타구가 아닌 구간으로 잘려 저장되던 문제를 고쳤어요",
+            "착지점을 옮겨도 선이 위로 솟지 않고 공이 처음과 같은 속도로 떨어져요",
+            "구매 복원 결과를 더 정확하게 확인해요",
+            "큰 글자에서 시간 표시, 타구 알림, 탭 이름이 잘 보여요",
+            "영상 저장과 공유 중에 생기던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Choose your shot line when you first open the app\n- Change the line of all your shots at once\n- One tap on the scissors trims an analyzed video from 2 seconds before impact\n- The first run, settings and PRO screens are now in English and Japanese\n- A redesigned PRO screen, settings icons and simpler confirmation dialogs\n- Lines that followed something other than the ball are now filtered out\n- Free plan: 3 videos a day and 1 retry; line styles and effects are PRO\n- Fixed auto trim saving the wrong part of a video\n- Fixed the path shape and speed after moving the landing point\n- Restoring purchases is more reliable\n- Large text, saving and sharing problems fixed",
+        "ja-JP": "- 初回起動時に自分の線を選べます\n- 作ったショットの線をまとめて変更できます\n- はさみを一度押すと、打つ2秒前から切り取ります\n- 初回案内・設定・PRO画面が英語と日本語で表示できます\n- PRO画面を新しくし、設定にアイコンを追加、確認画面を簡潔にしました\n- ボール以外を追った線は除くようになりました\n- 無料は1日3本・再検索1回、線の形と効果はPROです\n- 自動トリミングで違う区間が保存される問題を直しました\n- 着地点を動かした後の線の形と速さを直しました\n- 購入の復元をより正確にしました\n- 大きな文字や保存・共有の問題を直しました"
+      }
+    },
+    {
+      "version": "0.76.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-24",
+      "pr_number": 824,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * PRO 안내 화면을 새로 바꿨어요\n  * 공이 아닌 것을 따라간 선은 걸러내요\n* **버그 수정**\n  * 글자를 크게 해도 타구 알림과 탭 이름이 잘 보여요\n  * 영상 저장과 공유 중에 생기던 문제를 고쳤어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "PRO 안내 화면을 새로 바꿨어요",
+            "공이 아닌 것을 따라간 선은 걸러내요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "글자를 크게 해도 타구 알림과 탭 이름이 잘 보여요",
+            "영상 저장과 공유 중에 생기던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- A redesigned PRO screen\n- Lines that followed something other than the ball are now filtered out\n- Shot notices and tab names stay readable with large text\n- Fixed problems while saving and sharing videos",
+        "ja-JP": "- PROの案内画面を新しくしました\n- ボール以外を追った線は除くようになりました\n- 文字を大きくしても通知とタブ名が見やすくなりました\n- 動画の保存と共有で起きていた問題を直しました"
+      }
+    },
     {
       "version": "0.75.1",
       "project_type": "flutter",

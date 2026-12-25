@@ -1,6 +1,6 @@
 {
-  "templateVersion": "4.127.0",
-  "installedAt": "2026-12-01 15:04:49",
+  "templateVersion": "4.201.13",
+  "installedAt": "2026-12-25 00:43:22",
   "files": {
     "PROJECT-COMMON-CLOSE-ISSUES-ON-RELEASE.yaml": {
       "installed": "sha256:413c297fdbfaf23128aced5215166a4a96c35aa98b5d841a16d6aa90a5d5e3c3",
@@ -69,6 +69,19 @@
     "PROJECT-FLUTTER-PROJECTOPS-APP-BUILD-TRIGGER.yaml": {
       "installed": "sha256:7c0796ed6ff2c99164dafe4aad07c9d220da0734e2cca4eeac97d74ea1e5f3f7",
       "rendered": "sha256:7c0796ed6ff2c99164dafe4aad07c9d220da0734e2cca4eeac97d74ea1e5f3f7"
+    },
+    "PROJECT-FLUTTER-IOS-RERUN.yaml": {
+      "installed": "sha256:61fd30f9d5403aef0dca08b4a807fba4e345a4f792712a94996f1bc9bbc30048",
+      "rendered": "sha256:61fd30f9d5403aef0dca08b4a807fba4e345a4f792712a94996f1bc9bbc30048"
     }
+  },
+  "templates": {
+    ".github/ISSUE_TEMPLATE/bug_report.md": "0cbb388714abcaee",
+    ".github/ISSUE_TEMPLATE/design_request.md": "bd69b52c47657059",
+    ".github/ISSUE_TEMPLATE/feature_request.md": "d53926720463595b",
+    ".github/ISSUE_TEMPLATE/qa_request.md": "a92d25c316f68529",
+    ".github/DISCUSSION_TEMPLATE/announcements.yaml": "62fd546b7d650383",
+    ".github/DISCUSSION_TEMPLATE/documents.yaml": "17371ad27a5ae04a",
+    ".github/config/issue-labels.yml": "d8591784c991c4f0"
   }
 }

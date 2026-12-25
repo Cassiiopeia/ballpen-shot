@@ -1,7 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -10,20 +11,23 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_job_row.dart';
-import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_progress_scene.dart';
+import 'package:ballpen_shot/features/analysis_queue/application/analysis_done_seen_notifier.dart';
+import 'package:ballpen_shot/features/analysis_queue/presentation/widgets/analysis_shot_preview.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
+import 'package:ballpen_shot/features/video_import/application/video_import_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 목록 시트 한 줄의 내용과 동작: 샷을 아는 쪽(홈)이 채움
 class AnalysisJobRowSource {
   const AnalysisJobRowSource({
-    required this.buildCourse,
+    required this.buildPreview,
     required this.readTitle,
     required this.buildLeading,
     required this.onOpenPressed,
@@ -32,7 +36,8 @@ class AnalysisJobRowSource {
     required this.readBackgroundLine,
   });
 
-  final Widget Function(Animation<double>) buildCourse;
+  // 시트 위 장면: 영상 장면과 찾은 선
+  final Widget Function(AnalysisJob job) buildPreview;
   final String Function(AnalysisJob job) readTitle;
   final Widget Function(AnalysisJob job) buildLeading;
   final ValueChanged<AnalysisJob> onOpenPressed;
@@ -42,7 +47,7 @@ class AnalysisJobRowSource {
   final String Function() readBackgroundLine;
 }
 
-/// 분석 목록 시트 열기: 분석 줄을 눌렀을 때
+/// 분석 목록 시트 열기: 분석 카드를 눌렀을 때
 Future<void> showAnalysisQueueSheet(
   BuildContext context,
   AnalysisJobRowSource rowSource,
@@ -54,19 +59,21 @@ Future<void> showAnalysisQueueSheet(
   );
 }
 
-/// 분석 목록: 진행 장면(실패가 있으면 마스코트) > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 안내 한 줄(메모리 대기 중이면 멈춤 안내, 아니면 앱 밖 분석 안내) > 지금 묶음 작업 줄들 (실시간 갱신)
-/// 편집 열기는 시트를 닫은 뒤 실행, 볼 것이 없어지면 시트를 닫음
+/// 분석 목록: 영상 장면 > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 안내 두 줄 자리 > 작업 줄들 (실시간 갱신)
+/// 목록 높이는 이번 묶음 영상 수만큼 미리 잡아 줄이 늘어도 보이는 줄이 안 움직임 (#808)
+/// 편집 열기는 시트를 닫은 뒤 실행, 작업이 하나도 없으면 시트를 닫음
 class AnalysisQueueSheet extends ConsumerWidget {
   const AnalysisQueueSheet({super.key, required this.rowSource});
 
-  static const String title = '분석';
-  static const String dismissAllLabel = '모두 지우기';
-  static const String _sceneSemanticLabel = '공이 날아가며 분석 진행을 보여 주는 장면';
+  // 목록이 미리 잡는 최대 줄 수 (넘으면 스크롤), 안내 자리 줄 수
+  static const int _maximumVisibleRows = 5;
+  static const int _noteLineCount = 2;
 
   final AnalysisJobRowSource rowSource;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AnalysisQueueSummary summary = ref.watch(
       analysisQueueProvider.select(AnalysisQueueSummary.fromJobs),
     );
@@ -74,68 +81,106 @@ class AnalysisQueueSheet extends ConsumerWidget {
     final bool isPaused =
         summary.hasActiveJob && ref.watch(isAnalysisPausedForMemoryProvider);
     ref.listen<bool>(
-      analysisQueueProvider.select(
-        (List<AnalysisJob> jobs) =>
-            AnalysisQueueSummary.fromJobs(jobs).isVisible,
-      ),
-      (_, bool isVisible) {
-        if (!isVisible) Navigator.of(context).maybePop();
+      analysisQueueProvider.select((List<AnalysisJob> jobs) => jobs.isEmpty),
+      (_, bool isEmpty) {
+        if (isEmpty) Navigator.of(context).maybePop();
       },
     );
+    if (summary.totalCount == 0) return const SizedBox.shrink();
+    // 가져오는 중이면 아직 안 들어온 영상 자리까지
+    final VideoImportState importState = ref.watch(videoImportProvider);
+    final int rowCount = math.min(
+      _maximumVisibleRows,
+      math.max(
+        summary.totalCount,
+        importState.isShownInBar ? importState.totalCount : 0,
+      ),
+    );
+    final TextScaler textScaler = MediaQuery.textScalerOf(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // 진행 중·실패 없음: 장면, 실패를 남기고 끝남: 시무룩한 공 (낮은 화면에서는 그림이 줄어듦)
-        if (summary.hasActiveJob || summary.failedCount == 0)
-          _buildProgressScene(summary, isPaused)
-        else
-          const Flexible(
-            child: BsIllustration(
-              kind: BsIllustrationKind.taskFailed,
-              size: BsSizes.sheetIllustration,
-            ),
+        // 낮은 화면·큰 글자에서는 장면이 줄어듦
+        Flexible(
+          child: AnalysisShotPreview(
+            summary: summary,
+            buildPreview: rowSource.buildPreview,
           ),
-        _buildHeader(ref, summary),
-        if (isPaused)
-          _buildNoteLines(const <String>[
-            AutoTrackStatusLabels.pausedForMemoryLine,
-            AnalysisPauseLabels.resumeLine,
-          ])
-        else if (summary.hasActiveJob)
-          _buildNoteLine(rowSource.readBackgroundLine())
-        else if (summary.failedCount == 0 && !_hasFoundBall(summary))
-          _buildNoteLine(AnalysisStatusLabels.nothingFoundLine),
-        const SizedBox(height: BsSpacing.sm),
+        ),
+        _buildHeader(ref, texts, summary),
+        SizedBox(
+          height:
+              textScaler.scale(BsTypography.label.fontSize!) *
+                  (BsTypography.label.height ?? 1.4) *
+                  _noteLineCount +
+              BsSpacing.sm,
+          child: _buildNotes(texts, summary, isPaused),
+        ),
         ConstrainedBox(
           constraints: const BoxConstraints(
             maxHeight: BsSizes.queueListMaxHeight,
           ),
-          child: ListView(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            children: <Widget>[
-              for (final AnalysisJob job in summary.batchJobs)
-                AnalysisJobRow(
-                  key: ValueKey<int>(job.id),
-                  job: job,
-                  title: rowSource.readTitle(job),
-                  leading: rowSource.buildLeading(job),
-                  waitingPosition: summary.waitingPositionOf(job),
-                  isPaused: isPaused,
-                  onOpenPressed: () {
-                    Navigator.of(context).pop();
-                    rowSource.onOpenPressed(job);
-                  },
-                  onRetryPressed: () => rowSource.onRetryPressed(job),
-                  onCancelPressed: () {
-                    BsHaptics.light();
-                    rowSource.onCancelPressed(job);
-                  },
-                ),
-            ],
+          child: SizedBox(
+            height: textScaler.scale(BsSizes.queueRowHeight) * rowCount,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: <Widget>[
+                for (final AnalysisJob job in summary.batchJobs)
+                  AnalysisJobRow(
+                    key: ValueKey<int>(job.id),
+                    job: job,
+                    title: rowSource.readTitle(job),
+                    leading: rowSource.buildLeading(job),
+                    waitingPosition: summary.waitingPositionOf(job),
+                    isPaused: isPaused,
+                    onOpenPressed: () {
+                      Navigator.of(context).pop();
+                      rowSource.onOpenPressed(job);
+                    },
+                    onRetryPressed: () => rowSource.onRetryPressed(job),
+                    onCancelPressed: () {
+                      BsHaptics.light();
+                      rowSource.onCancelPressed(job);
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
+      ],
+    );
+  }
+
+  /// 머리 줄 아래 안내: 메모리 대기면 멈춤 두 줄, 진행 중이면 앱 밖 분석 안내, 다 못 찾으면 다음 행동
+  Widget _buildNotes(
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+    bool isPaused,
+  ) {
+    final List<String> lines = isPaused
+        ? <String>[
+            AutoTrackStatusLabels.toPausedForMemoryLine(texts),
+            texts.analysisStatusResumeLine,
+          ]
+        : summary.hasActiveJob
+        ? <String>[rowSource.readBackgroundLine()]
+        : summary.failedCount == 0 && !_hasFoundBall(summary)
+        ? <String>[AnalysisStatusLabels.toNothingFoundLine(texts)]
+        : const <String>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final String line in lines)
+          Flexible(
+            child: Text(
+              // 좁은 폭·큰 글자에서 단어 중간에 끊지 않음
+              KoreanLineBreak.keepWordsWhole(line),
+              maxLines: _noteLineCount,
+              overflow: TextOverflow.ellipsis,
+              style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+            ),
+          ),
       ],
     );
   }
@@ -148,57 +193,45 @@ class AnalysisQueueSheet extends ConsumerWidget {
             job.outcome == AnalysisJobOutcome.foundPossibles,
       );
 
-  /// 머리 줄 아래 안내 두 줄 이하 (짧은 문장 하나씩)
-  Widget _buildNoteLines(List<String> lines) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: <Widget>[
-      for (int index = 0; index < lines.length; index++)
-        _buildNoteLine(lines[index], hasBottomGap: index == lines.length - 1),
-    ],
-  );
-
-  /// 머리 줄 아래 안내 한 줄: 제목과 같은 왼쪽 선
-  Widget _buildNoteLine(String line, {bool hasBottomGap = true}) => Padding(
-    padding: hasBottomGap
-        ? const EdgeInsets.only(bottom: BsSpacing.sm)
-        : EdgeInsets.zero,
-    child: Text(
-      // 좁은 폭·큰 글자에서 단어 중간에 끊지 않음
-      KoreanLineBreak.keepWordsWhole(line),
-      style: BsTypography.label.copyWith(color: BsColors.textSecondary),
-    ),
-  );
-
-  /// 분석 결과와 진행 상태를 홈이 제공한 코스 위에 표시
-  Widget _buildProgressScene(AnalysisQueueSummary summary, bool isPaused) =>
-      AnalysisProgressScene(
-        buildCourse: rowSource.buildCourse,
-        progressFraction: summary.overallFraction,
-        isDone: !summary.hasActiveJob,
-        hasFoundBall: _hasFoundBall(summary),
-        semanticLabel: _sceneSemanticLabel,
-        isPaused: isPaused,
-      );
-
   /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
-  Widget _buildHeader(WidgetRef ref, AnalysisQueueSummary summary) {
+  Widget _buildHeader(
+    WidgetRef ref,
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+  ) {
     return BsSheetTitle(
-      title,
-      trailing: summary.hasActiveJob
-          ? Text(
-              AnalysisStatusLabels.formatEndedCount(summary),
-              style: BsTypography.label.copyWith(
-                color: BsColors.textSecondary,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
-            )
-          : BsPillButton(
-              label: dismissAllLabel,
-              isCompact: true,
-              onPressed: ref
-                  .read(analysisQueueProvider.notifier)
-                  .dismissEndedJobs,
-            ),
+      texts.queueTitle,
+      // 글과 버튼이 바뀌어도 머리 줄 높이는 같음
+      trailing: SizedBox(
+        height: BsSizes.rowButtonHeight,
+        child: Center(
+          widthFactor: 1,
+          child: summary.hasActiveJob
+              ? Text(
+                  AnalysisStatusLabels.formatEndedCount(texts, summary),
+                  style: BsTypography.label.copyWith(
+                    color: BsColors.textSecondary,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                )
+              : BsPillButton(
+                  label: texts.queueDismissAll,
+                  isCompact: true,
+                  onPressed: () {
+                    ref
+                        .read(seenAnalysisBatchProvider.notifier)
+                        .markSeen(summary.batchJobs.first.batchNumber);
+                    ref.read(analysisQueueProvider.notifier).dismissEndedJobs();
+                    // 샷의 끝난 작업은 남으므로 직접 닫음 (전부 비면 위 listen 이 닫음)
+                    if (ref.read(analysisQueueProvider).isNotEmpty) {
+                      Navigator.of(ref.context).pop();
+                    }
+                  },
+                ),
+        ),
+      ),
     );
   }
 }

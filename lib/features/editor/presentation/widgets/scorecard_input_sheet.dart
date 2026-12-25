@@ -8,7 +8,6 @@ import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_style_card_row.dart';
-import 'package:ballpen_shot/features/shot_overlay/application/shot_scorecard_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_height_reporter.dart';
@@ -18,6 +17,8 @@ import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_text_input_field.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_option_labels.dart';
 
 /// 스코어 표시 입력 시트: 모양 카드 > 이름·골프장 > 홀·샷·스코어 > 파·자리, 바꾸는 대로 onChanged
 /// 위 영상이 보이도록 높이를 제한하고 배경을 어둡게 하지 않음, 가린 높이를 알려 편집 화면이 영상을 위로 맞춤
@@ -30,10 +31,6 @@ class ScorecardInputSheet extends StatefulWidget {
 
   final ShotScorecard initial;
   final ValueChanged<ShotScorecard> onChanged;
-
-  static const String confirmLabel = '확인';
-  static const String _placementLabel = '자리';
-  static const String _noParLabel = '없음';
 
   // 시트가 차지하는 화면 높이 상한 비율 (키보드가 있으면 남은 높이 기준)
   static const double _maximumHeightFraction = 0.55;
@@ -107,6 +104,7 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
         ? (screenHeight - keyboardHeight) *
               ScorecardInputSheet._maximumHeightFractionOverKeyboard
         : screenHeight * ScorecardInputSheet._maximumHeightFraction;
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Padding(
       // 키보드가 올라오면 시트를 그 위로
       padding: EdgeInsets.only(bottom: keyboardHeight),
@@ -116,12 +114,12 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const BsSheetTitle(ShotScorecardTexts.title),
+            BsSheetTitle(texts.editorScorecardTitle),
             const SizedBox(height: BsSpacing.md),
-            Flexible(child: SingleChildScrollView(child: _buildFields())),
+            Flexible(child: SingleChildScrollView(child: _buildFields(texts))),
             const SizedBox(height: BsSpacing.md),
             BsPillButton(
-              label: ScorecardInputSheet.confirmLabel,
+              label: texts.commonConfirm,
               isPrimary: true,
               isExpanded: true,
               onPressed: () => Navigator.of(context).pop(true),
@@ -132,7 +130,7 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
     );
   }
 
-  Widget _buildFields() {
+  Widget _buildFields(AppLocalizations texts) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -154,13 +152,13 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
         const SizedBox(height: BsSpacing.md),
         EditorOptionPair(
           first: _buildTextField(
-            ShotScorecardTexts.playerName,
+            texts.editorScorecardName,
             _playerName,
             ShotScorecard.maximumPlayerNameLength,
             (String text) => _scorecard.copyWith(playerName: text),
           ),
           second: _buildTextField(
-            ShotScorecardTexts.courseName,
+            texts.editorScorecardCourse,
             _courseName,
             ShotScorecard.maximumCourseNameLength,
             (String text) => _scorecard.copyWith(courseName: text),
@@ -169,19 +167,19 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
         const SizedBox(height: BsSpacing.sm),
         EditorOptionPair(
           first: _buildNumberField(
-            ShotScorecardTexts.hole,
+            texts.editorScorecardHole,
             _hole,
             ShotScorecard.maximumHole,
             (int? number) => _scorecard.copyWith(hole: () => number),
           ),
           second: _buildNumberField(
-            ShotScorecardTexts.shotNumber,
+            texts.editorScorecardShot,
             _shotNumber,
             ShotScorecard.maximumShotNumber,
             (int? number) => _scorecard.copyWith(shotNumber: () => number),
           ),
           third: _buildNumberField(
-            ShotScorecardTexts.strokes,
+            texts.editorScorecardScore,
             _strokes,
             ShotScorecard.maximumStrokes,
             (int? number) => _scorecard.copyWith(strokes: () => number),
@@ -189,8 +187,8 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
         ),
         const SizedBox(height: BsSpacing.sm),
         EditorOptionPair(
-          first: _buildParField(),
-          second: _buildPlacementField(),
+          first: _buildParField(texts),
+          second: _buildPlacementField(texts),
         ),
       ],
     );
@@ -249,15 +247,12 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
     );
   }
 
-  Widget _buildParField() {
+  Widget _buildParField(AppLocalizations texts) {
     return EditorOptionField(
-      label: ShotScorecardTexts.par,
+      label: texts.editorScorecardPar,
       child: BsSegmentedControl<int?>(
         options: <BsSegmentOption<int?>>[
-          const BsSegmentOption<int?>(
-            label: ScorecardInputSheet._noParLabel,
-            value: null,
-          ),
+          BsSegmentOption<int?>(label: texts.commonNone, value: null),
           for (final int par in ShotScorecard.parChoices)
             BsSegmentOption<int?>(label: '$par', value: par),
         ],
@@ -267,14 +262,14 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
     );
   }
 
-  Widget _buildPlacementField() {
+  Widget _buildPlacementField(AppLocalizations texts) {
     return EditorOptionField(
-      label: ScorecardInputSheet._placementLabel,
+      label: texts.editorPosition,
       child: BsSegmentedControl<ScorecardPlacement>(
         options: <BsSegmentOption<ScorecardPlacement>>[
           for (final ScorecardPlacement placement in ScorecardPlacement.values)
             BsSegmentOption<ScorecardPlacement>(
-              label: ShotScorecardTexts.toPlacementLabel(placement),
+              label: ShotOptionLabels.toPlacementLabel(texts, placement),
               value: placement,
             ),
         ],

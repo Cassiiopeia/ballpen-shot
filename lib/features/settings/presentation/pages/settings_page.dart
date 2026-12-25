@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/settings_pro_section.dart';
+import 'package:ballpen_shot/features/settings/presentation/pages/trajectory_default_style_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/permission_settings_section.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_analysis_section.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_display_section.dart';
@@ -19,19 +22,21 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_tra
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 설정 화면: PRO > 내 상태(저장 공간, 보관함) > 궤적 선 > 분석 방식 > 표시 > 영상 저장 > 권한 > 정보
 /// 파일을 못 쓰는 웹은 상태·선·저장 구역, 분석을 못 하면 분석 구역 숨김
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
-  static const String _title = '설정';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool isLibrarySupported = ref.watch(isShotLibrarySupportedProvider);
     final List<Widget> sections = <Widget>[
-      if (ref.watch(isProOfferedProvider)) SettingsProSection(),
+      if (ref.watch(isProOfferedProvider))
+        SettingsProSection(
+          onPickLines: () => unawaited(openTrajectoryDefaultStylePage(context)),
+        ),
       if (isLibrarySupported) const SettingsStoragePanel(),
       if (isLibrarySupported) const SettingsLibraryPanel(),
       if (isLibrarySupported) const SettingsTrajectorySection(),
@@ -45,7 +50,7 @@ class SettingsPage extends ConsumerWidget {
       const SettingsInfoSection(),
     ];
     return SettingsScreenScaffold(
-      title: _title,
+      title: AppLocalizations.of(context).settingsTitle,
       body: SingleChildScrollView(
         // 마지막 묶음 아래 여백 (스크롤 끝에서 화면 가장자리에 붙지 않게)
         padding: const EdgeInsets.fromLTRB(

@@ -11,24 +11,18 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 설정 맨 위 판: 저장 공간 합계 + 막대(보관함 영상, 임시 파일) > 임시 파일 정리 줄
 class SettingsStoragePanel extends ConsumerWidget {
   const SettingsStoragePanel({super.key});
-
-  static const String title = '저장 공간';
-  static const String libraryLegend = '보관함 영상';
-  static const String temporaryLegend = '임시 파일';
-  static const String cleanupTitle = '임시 파일 정리';
-  static const String _measuringLabel = '계산 중';
-  static const String _unavailableLabel = '확인 못 함';
-  static const String _busyLabel = '작업이 끝나면';
 
   static const Color _libraryColor = BsColors.accent;
   static const Color _temporaryColor = BsColors.textMeta;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AsyncValue<AppStorageUsage> measured = ref.watch(
       appStorageUsageProvider,
     );
@@ -41,17 +35,17 @@ class SettingsStoragePanel extends ConsumerWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.all(BsSpacing.cardInset),
-          child: _buildStatus(usage, hasFailed: measured.hasError),
+          child: _buildStatus(texts, usage, hasFailed: measured.hasError),
         ),
         // 임시 파일이 없으면 정리 줄을 숨김
         if (hasTemporaryFiles || usage == null)
           BsListRow(
             icon: BsRowIcons.cleanup,
-            title: cleanupTitle,
+            title: texts.storageCleanup,
             valueText: usage == null
                 ? null
                 : !canClear
-                ? _busyLabel
+                ? texts.storageBusy
                 : null,
             onPressed: hasTemporaryFiles && canClear
                 ? () => _onCleanupPressed(context, ref, usage!.temporaryBytes)
@@ -61,19 +55,23 @@ class SettingsStoragePanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatus(AppStorageUsage? usage, {required bool hasFailed}) {
+  Widget _buildStatus(
+    AppLocalizations texts,
+    AppStorageUsage? usage, {
+    required bool hasFailed,
+  }) {
     final String totalLabel = usage != null
         ? FileSizeLabelFormatter.format(usage.totalBytes)
         : hasFailed
-        ? _unavailableLabel
-        : _measuringLabel;
+        ? texts.storageUnavailable
+        : texts.storageMeasuring;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Expanded(
-              child: Text(title, style: BsTypography.sectionTitle),
+            Expanded(
+              child: Text(texts.storageTitle, style: BsTypography.sectionTitle),
             ),
             Text(
               totalLabel,
@@ -101,12 +99,12 @@ class SettingsStoragePanel extends ConsumerWidget {
             children: <Widget>[
               _Legend(
                 color: _libraryColor,
-                label: libraryLegend,
+                label: texts.storageLibraryVideos,
                 bytes: usage?.libraryBytes,
               ),
               _Legend(
                 color: _temporaryColor,
-                label: temporaryLegend,
+                label: texts.storageTemporaryFiles,
                 bytes: usage?.temporaryBytes,
               ),
             ],
@@ -162,11 +160,14 @@ class _Legend extends StatelessWidget {
           ),
         ),
         const SizedBox(width: BsSpacing.sm),
-        Text(
-          bytes == null
-              ? label
-              : '$label ${FileSizeLabelFormatter.format(bytes)}',
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+        // 큰 글자·긴 번역에서 판 밖으로 나가지 않게 줄바꿈
+        Flexible(
+          child: Text(
+            bytes == null
+                ? label
+                : '$label ${FileSizeLabelFormatter.format(bytes)}',
+            style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+          ),
         ),
       ],
     );

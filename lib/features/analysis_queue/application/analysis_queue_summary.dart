@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 
-/// 분석 줄 요약: 지금 묶음(가장 최근 batchNumber)의 작업, 전체·끝난·실패 수, 분석 중인 작업, 줄 표시 여부
+/// 분석 카드 요약: 지금 묶음(가장 최근 batchNumber)의 작업, 전체·끝난·실패 수, 분석 중인 작업, 줄 표시 여부
 /// 끝난 샷 작업만 남은 묶음은 숨김 (결과는 보관함 칸이 보여 줌)
 @immutable
 class AnalysisQueueSummary {
@@ -43,7 +43,7 @@ class AnalysisQueueSummary {
       ? 0
       : (endedCount + (analyzingJob?.progress.fraction ?? 0)) / totalCount;
 
-  /// 분석 줄을 보일지: 진행 중이거나, 끝났어도 볼 것(실패, 샷으로 저장하지 못한 결과)이 남음
+  /// 분석 카드를 보일지: 진행 중이거나, 끝났어도 볼 것(실패, 샷으로 저장하지 못한 결과)이 남음
   bool get isVisible =>
       hasActiveJob ||
       batchJobs.any(

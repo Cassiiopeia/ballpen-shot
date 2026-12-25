@@ -25,9 +25,10 @@ import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 분석 줄·주 버튼
-/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·선 바꾸기·영상 저장·삭제 (분석 줄 숨김)
+/// 보관함 본문: 머리 줄·거르기 칩 > 날짜 묶음별 3열 격자 > 아래 떠 있는 주 버튼
+/// 선택 모드(선택 버튼·칸 오래 누르기): 탭 = 고르기, 끌기 = 연속 고르기, 아래 작업 줄 = 다시 분석·즐겨찾기·선 바꾸기·영상 저장·삭제 (분석 카드 숨김)
 class ShotLibraryView extends ConsumerStatefulWidget {
   const ShotLibraryView({
     super.key,
@@ -36,7 +37,7 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     this.onExportShotPressed,
     this.onJoinShotsPressed,
     this.onReanalyzeShotsPressed,
-    this.analysisBar = const SizedBox.shrink(),
+    this.analysisCard = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
   });
 
@@ -50,8 +51,8 @@ class ShotLibraryView extends ConsumerStatefulWidget {
   // 선택 모드에서 고른 샷 다시 분석 (격자 순서, null이면 비활성)
   final ValueChanged<List<String>>? onReanalyzeShotsPressed;
 
-  // 주 버튼 위 분석 줄 (볼 것이 없으면 높이 0)
-  final Widget analysisBar;
+  // 머리 줄 아래 분석 카드 (볼 것이 없으면 높이 0)
+  final Widget analysisCard;
 
   // 머리 줄 오른쪽 끝, "선택" 앞 (설정 진입 버튼 등)
   final Widget headerTrailing;
@@ -65,7 +66,6 @@ class ShotLibraryView extends ConsumerStatefulWidget {
 
 class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   static const ShotLibraryService _libraryService = ShotLibraryService();
-  static const String _noFavoritesMessage = '즐겨찾기한 샷이 없어요';
 
   // 거르기마다 격자가 따로 (바꾸는 동안 두 격자가 함께 보여 하나를 공유할 수 없음)
   final Map<ShotFilter, ScrollController> _scrollControllerByFilter =
@@ -298,11 +298,22 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                       _visibleShots.isNotEmpty &&
                       _selectedShots.length == _visibleShots.length,
                 ),
+                BsAnimatedSize(
+                  alignment: Alignment.topCenter,
+                  child: _isSelecting
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: BsSpacing.screenEdge,
+                          ),
+                          child: widget.analysisCard,
+                        ),
+                ),
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: BsMotion.normal,
                     child: dateGroups.isEmpty
-                        ? _buildEmptyFilterMessage()
+                        ? _buildEmptyFilterMessage(context)
                         : _buildGrid(library, dateGroups),
                   ),
                 ),
@@ -321,15 +332,15 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
   }
 
   /// 거른 결과가 없을 때 가운데 빈 상태 (샷 자체가 없으면 시작 화면이 대신 보임)
-  Widget _buildEmptyFilterMessage() {
-    return const Padding(
-      key: ValueKey<bool>(false),
+  Widget _buildEmptyFilterMessage(BuildContext context) {
+    return Padding(
+      key: const ValueKey<bool>(false),
       // 아래 떠 있는 버튼을 뺀 영역의 가운데
-      padding: EdgeInsets.only(bottom: BsSizes.floatingBarHeight),
+      padding: const EdgeInsets.only(bottom: BsSizes.floatingBarHeight),
       child: Center(
         child: BsEmptyState(
           illustration: BsIllustrationKind.favoritesEmpty,
-          title: _noFavoritesMessage,
+          title: AppLocalizations.of(context).libraryNoFavorites,
         ),
       ),
     );
@@ -371,22 +382,11 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     );
   }
 
-  /// 아래 떠 있는 요소: 평소에는 분석 줄 + 받은 버튼, 선택 모드에서는 작업 줄만
+  /// 아래 떠 있는 요소: 평소에는 받은 버튼, 선택 모드에서는 작업 줄
   Widget _buildBottomAction() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        BsAnimatedSize(
-          alignment: Alignment.bottomCenter,
-          child: _isSelecting
-              ? const SizedBox(width: double.infinity)
-              : widget.analysisBar,
-        ),
-        BsFloatingActionSwitcher(
-          childKey: ValueKey<bool>(_isSelecting),
-          child: _isSelecting ? _buildSelectionActions() : widget.bottomAction,
-        ),
-      ],
+    return BsFloatingActionSwitcher(
+      childKey: ValueKey<bool>(_isSelecting),
+      child: _isSelecting ? _buildSelectionActions() : widget.bottomAction,
     );
   }
 }

@@ -5,10 +5,10 @@ import 'package:ballpen_shot/features/analysis_queue/presentation/analysis_statu
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 분석 목록 한 줄: 그림 > 제목 + 상태 한 줄 > 동작 하나
 /// 대기·분석 중 = 분석 취소, 실패 = [다시 분석](사유는 상태 줄), 끝남 = 열기 화살표
@@ -40,6 +40,7 @@ class AnalysisJobRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     // 샷이 있으면 분석 중·대기·실패도 편집 가능 (편집 화면이 분석을 이어 보여 줌)
     final bool canOpen =
         job.status == AnalysisJobStatus.finished || job.shotId != null;
@@ -56,7 +57,7 @@ class AnalysisJobRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: BsSpacing.md),
-          Expanded(child: _buildTexts()),
+          Expanded(child: _buildTexts(texts)),
           // 끝나기 전에도 열 수 있는 줄은 화살표로 표시 (끝난 줄은 오른쪽 동작 칸이 화살표)
           if (canOpen && job.status != AnalysisJobStatus.finished)
             const Icon(
@@ -72,18 +73,18 @@ class AnalysisJobRow extends StatelessWidget {
         Expanded(
           child: canOpen
               ? BsPressable(
-                  semanticLabel: '$title 편집',
+                  semanticLabel: texts.queueEditSemantic(title),
                   onPressed: onOpenPressed,
                   child: content,
                 )
               : content,
         ),
-        _buildAction(),
+        _buildAction(texts),
       ],
     );
   }
 
-  Widget _buildTexts() {
+  Widget _buildTexts(AppLocalizations texts) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,6 +98,7 @@ class AnalysisJobRow extends StatelessWidget {
         const SizedBox(height: BsSpacing.xxs),
         Text(
           AnalysisStatusLabels.formatJobStatus(
+            texts,
             job,
             waitingPosition,
             isPaused: isPaused,
@@ -116,10 +118,10 @@ class AnalysisJobRow extends StatelessWidget {
   }
 
   /// 오른쪽 동작: 상태마다 하나
-  Widget _buildAction() {
+  Widget _buildAction(AppLocalizations texts) {
     return switch (job.status) {
       AnalysisJobStatus.failed => BsPillButton(
-        label: BsLabels.reanalyze,
+        label: texts.commonReanalyze,
         icon: Icons.refresh_rounded,
         isCompact: true,
         isDense: true,
@@ -136,7 +138,7 @@ class AnalysisJobRow extends StatelessWidget {
       AnalysisJobStatus.waiting ||
       AnalysisJobStatus.analyzing => _buildIconButton(
         icon: Icons.close_rounded,
-        semanticLabel: BsLabels.cancelAnalysis,
+        semanticLabel: texts.commonCancelAnalysis,
         onPressed: onCancelPressed,
       ),
     };

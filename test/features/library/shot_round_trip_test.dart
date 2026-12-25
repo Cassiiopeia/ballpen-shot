@@ -331,26 +331,69 @@ void main() {
             isTrimAuto: isAuto,
           );
 
-      // 다시 분석·삭제로 타구가 바뀜 > 남은 타구 기준
-      final ShotContent replaced = contentOf(<BallFlight>[
-        flight(12, 14),
-      ]).withResolvedTrim(videoDuration);
-      expect(replaced.trim, autoRangeOf(flight(12, 14)));
-      expect(replaced.isTrimAuto, isTrue);
+      // 저장 구간(3~5초 타구, 1~7초)에 걸친 타구를 따라감: 표 (저장 구간의 타구들 > 남는 구간)
+      final Map<String, (List<BallFlight>, ShotTrimRange?)> ownerRows =
+          <String, (List<BallFlight>, ShotTrimRange?)>{
+            '둘째 타구를 골라 저장': (
+              <BallFlight>[flight(12, 14), flight(3, 5)],
+              staleRange,
+            ),
+            '분석 뒤 착지가 길어짐': (
+              <BallFlight>[flight(3, 8)],
+              autoRangeOf(flight(3, 8)),
+            ),
+            '앞 타구가 더 길게 걸쳐도 구간의 주인 유지': (
+              <BallFlight>[flight(1, 2), flight(3, 5)],
+              staleRange,
+            ),
+            '둘이 걸치면 자동 구간이 더 겹치는 타구': (
+              <BallFlight>[flight(6, 9), flight(4, 5)],
+              autoRangeOf(flight(4, 5)),
+            ),
+            '겹침이 같으면 앞 타구': (
+              <BallFlight>[flight(2, 5), flight(3, 6)],
+              autoRangeOf(flight(2, 5)),
+            ),
+            '앞 타구의 구간이 저장 구간을 덮어도 같은 구간의 타구': (
+              <BallFlight>[flight(2, 6), flight(3, 5)],
+              staleRange,
+            ),
+            '걸친 타구 없음 > 전체': (<BallFlight>[flight(12, 14)], null),
+          };
+      ownerRows.forEach((String name, (List<BallFlight>, ShotTrimRange?) row) {
+        final ShotContent resolved = contentOf(
+          row.$1,
+        ).withResolvedTrim(videoDuration);
+        expect(resolved.trim, row.$2, reason: name);
+        expect(resolved.isTrimAuto, isTrue, reason: name);
+      });
 
-      // 지금 타구의 자동 구간이면 유지 (둘째 타구를 골라 저장한 샷)
-      final ShotContent kept = contentOf(<BallFlight>[
-        flight(12, 14),
-        flight(3, 5),
-      ]).withResolvedTrim(videoDuration);
-      expect(kept.trim, staleRange);
+      // 영상 길이 정보가 달라도 끝에 붙은 타구를 유지
+      final ShotContent late = ShotContent(
+        flights: <BallFlight>[flight(3, 5), flight(17, 19)],
+        style: TrajectoryStyle.fallback,
+        trim: autoRangeOf(flight(17, 19)),
+        isTrimAuto: true,
+      ).withResolvedTrim(videoDuration + const Duration(milliseconds: 400));
+      expect(late.trim!.countCutFlights(<BallFlight>[flight(17, 19)]), 0);
 
-      // 자동 구간을 정할 수 없음 > 전체 + 자동 끔
+      // 자동 구간을 만들 수 없음 > 자동인 채 전체, 저장 왕복에도 유지
       final ShotContent full = contentOf(<BallFlight>[
         flight(1, 19),
       ]).withResolvedTrim(videoDuration);
       expect(full.trim, isNull);
-      expect(full.isTrimAuto, isFalse);
+      expect(full.isTrimAuto, isTrue);
+      final ShotContent reopened = ShotContent.fromJson(
+        _roundTripJson(full.toJson())! as Map<Object?, Object?>,
+      );
+      expect(reopened.isTrimAuto, isTrue);
+      expect(reopened.withResolvedTrim(videoDuration).trim, isNull);
+
+      // 타구가 없음 > 자동 끔
+      expect(
+        contentOf(<BallFlight>[]).withResolvedTrim(videoDuration).isTrimAuto,
+        isFalse,
+      );
 
       // 직접 정한 구간은 그대로
       final ShotContent manual = contentOf(<BallFlight>[

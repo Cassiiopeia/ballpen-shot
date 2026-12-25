@@ -11,9 +11,13 @@ import 'package:ballpen_shot/features/pro/domain/pro_purchase_service.dart';
 /// 스토어 일회성 상품 `ballpen_pro_unlock` 결제 (Play 일회성, App Store 비소모성)
 /// 흐름: 구매 스트림 구독(생성 즉시) > 상품 조회 > 결제 창 > 구매 확인(Android acknowledge, iOS finish)
 /// 보유 조회: Android 는 보유 내역 조회, iOS 는 StoreKit 2 currentEntitlements 복원 (로그인 창 없음, 환불 제외)
+/// iOS 복원 결과는 구매 스트림의 복원 묶음 1개 (보유 없으면 빈 묶음), 완료 응답보다 늦게 올 수 있음
 class StoreProPurchaseService implements ProPurchaseService {
-  StoreProPurchaseService({required this.isAndroid, InAppPurchase? store})
-    : _store = store ?? InAppPurchase.instance {
+  StoreProPurchaseService({
+    required this.isAndroid,
+    InAppPurchase? store,
+    this.restoreResultTimeout = const Duration(seconds: 10),
+  }) : _store = store ?? InAppPurchase.instance {
     _subscription = _store.purchaseStream.listen(
       _onPurchaseUpdates,
       onError: (Object error) =>
@@ -25,10 +29,10 @@ class StoreProPurchaseService implements ProPurchaseService {
   static const String productId = 'ballpen_pro_unlock';
   static const String _logTag = 'pro';
 
-  // 복원 응답 뒤 복원 거래가 스트림으로 늦게 도착할 여유 (iOS)
-  static const Duration _restoreSettleDuration = Duration(milliseconds: 600);
-
   final bool isAndroid;
+
+  // iOS 복원 완료 응답과 결과 묶음을 기다리는 최대 시간: 넘으면 보유 여부를 정하지 않음
+  final Duration restoreResultTimeout;
   final InAppPurchase _store;
   final StreamController<ProPurchaseEvent> _events =
       StreamController<ProPurchaseEvent>.broadcast();
@@ -38,8 +42,12 @@ class StoreProPurchaseService implements ProPurchaseService {
   // 겹친 보유 조회(시작·복귀·복원)는 결과를 함께 씀
   Future<bool?>? _ownedQuery;
 
-  // iOS 보유 조회 중 도착한 복원 거래 (조회 결과로만 쓰고 이벤트로 보내지 않음)
-  List<PurchaseDetails>? _restoredDuringQuery;
+  // iOS 보유 조회가 기다리는 복원 묶음 (조회 결과로만 쓰고 이벤트로 보내지 않음)
+  Completer<List<PurchaseDetails>>? _restoreBatch;
+
+  @override
+  bool get isOwnershipQueryUnfinished => _isOwnershipQueryUnfinished;
+  bool _isOwnershipQueryUnfinished = false;
 
   @override
   Stream<ProPurchaseEvent> get events => _events.stream;
@@ -146,21 +154,41 @@ class StoreProPurchaseService implements ProPurchaseService {
     }
   }
 
-  /// iOS: 복원 요청 > 도착한 복원 거래 수집 > 대상 상품이 있으면 보유. 실패이고 없으면 null
+  /// iOS: 복원 요청 > 완료 응답·복원 묶음 대기 > 묶음에 대상 상품이 있으면 보유
+  /// 묶음이 안 왔거나, 오류인데 대상 상품이 없으면 null (저장된 등급 유지)
   Future<bool?> _queryIosOwned() async {
-    final List<PurchaseDetails> restored = <PurchaseDetails>[];
+    _isOwnershipQueryUnfinished = false;
+    final Completer<List<PurchaseDetails>> batch =
+        Completer<List<PurchaseDetails>>();
     Object? restoreError;
+    Future<void> requestRestore() async {
+      try {
+        await _store.restorePurchases();
+      } catch (error) {
+        restoreError = error;
+      }
+      await batch.future;
+    }
+
     try {
       if (!await _store.isAvailable()) return null;
-      _restoredDuringQuery = restored;
-      await _store.restorePurchases();
-      await Future<void>.delayed(_restoreSettleDuration);
+      _restoreBatch = batch;
+      await requestRestore().timeout(restoreResultTimeout);
+    } on TimeoutException {
+      AppLogger.warning(_logTag, 'owned query unfinished');
     } catch (error) {
       restoreError = error;
     } finally {
-      _restoredDuringQuery = null;
+      _restoreBatch = null;
     }
-    final bool isOwned = restored.any(
+    if (!batch.isCompleted) {
+      _isOwnershipQueryUnfinished = restoreError == null;
+      if (restoreError != null) {
+        AppLogger.warning(_logTag, 'owned query failed', error: restoreError);
+      }
+      return null;
+    }
+    final bool isOwned = (await batch.future).any(
       (PurchaseDetails purchase) => purchase.productID == productId,
     );
     if (!isOwned && restoreError != null) {
@@ -173,6 +201,16 @@ class StoreProPurchaseService implements ProPurchaseService {
 
   /// 상태별 처리: 구매 확인·완료 > 이벤트. 상품 ID 가 빈 결과는 결제 창이 끝난 결과(취소·오류)
   Future<void> _onPurchaseUpdates(List<PurchaseDetails> purchases) async {
+    // 조회 중인 복원 묶음: 전부 restored (보유 없으면 빈 묶음)
+    final Completer<List<PurchaseDetails>>? batch = _restoreBatch;
+    final bool isQueryResult =
+        batch != null &&
+        !batch.isCompleted &&
+        purchases.every(
+          (PurchaseDetails purchase) =>
+              purchase.status == PurchaseStatus.restored,
+        );
+    if (isQueryResult) batch.complete(purchases);
     for (final PurchaseDetails purchase in purchases) {
       if (purchase.productID != productId && purchase.productID.isNotEmpty) {
         continue;
@@ -191,10 +229,7 @@ class StoreProPurchaseService implements ProPurchaseService {
           // 상품 ID 없는 성공 결과는 구매 정보가 없음 > 보유 조회로 확정
           if (purchase.productID.isEmpty) {
             await _emitOwnedIfOwned();
-          } else if (_restoredDuringQuery case final List<PurchaseDetails> list
-              when purchase.status == PurchaseStatus.restored) {
-            list.add(purchase);
-          } else {
+          } else if (!isQueryResult) {
             if (isAndroid) await _complete(purchase);
             _events.add(const ProOwned());
           }

@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 점 번호 '4/8' (손잡이 있는 점 기준), 아래 줄에 역할 (처음·정점·끝, 그 외는 빈 줄)
 class EditorPointPosition extends StatelessWidget {
@@ -22,7 +23,13 @@ class EditorPointPosition extends StatelessWidget {
     final List<TrajectoryPoint> points = flight.points;
     if (pointIndex >= points.length) return const SizedBox.shrink();
     final List<int> handleIndexes = PointNavigation.toHandleIndexes(flight);
-    final String? role = PointNavigation.toRoleLabel(points, pointIndex);
+    final AppLocalizations texts = AppLocalizations.of(context);
+    final String? role = switch (PointNavigation.toRole(points, pointIndex)) {
+      PointRole.start => texts.editorPointStart,
+      PointRole.apex => texts.editorPointApex,
+      PointRole.end => texts.editorPointEnd,
+      null => null,
+    };
     // 좁은 화면·큰 글자에서는 남는 폭에 맞춰 줄임
     return FittedBox(
       fit: BoxFit.scaleDown,

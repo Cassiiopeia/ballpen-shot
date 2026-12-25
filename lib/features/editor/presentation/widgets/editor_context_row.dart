@@ -20,9 +20,9 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_impact_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_position.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 타구 줄 (영상 위 가운데에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
 /// 검정 반투명 알약 안에 놓임: 타구 선택 상황은 내용 폭만큼(칩), 안내·점 편집·고르기 상황은 가득
@@ -33,16 +33,6 @@ class EditorContextRow extends ConsumerWidget {
   const EditorContextRow({super.key, required this.playback});
 
   final EditorPlayback playback;
-
-  static const String _noTrajectoryHint = '공이 맞는 장면에서 멈춰 주세요';
-  static const String playingHint = '멈추면 점을 찍을 수 있어요';
-  static const String _candidateHint = '여기가 맞나요?';
-  static const String addPointLabel = '점 찍기';
-  static const String previousPointLabel = '이전 점';
-  static const String nextPointLabel = '다음 점';
-  static const String removePointLabel = '점 삭제';
-  static const String finishPointEditLabel = '점 편집 끝';
-  static const String createFlightLabel = '궤적 만들기';
 
   // 내용 폭만큼만 차지하는 칩 상황 (나머지는 안내 문구가 있어 가득)
   static const Set<EditorSituation> _chipSituations = <EditorSituation>{
@@ -107,11 +97,13 @@ class EditorContextRow extends ConsumerWidget {
         playback: playback,
       ),
       EditorSituation.editingPoint => _buildEditingPointRow(
+        AppLocalizations.of(ref.context),
         editorNotifier,
         ref.read(editorNoticeProvider.notifier),
         editorState,
       ),
       EditorSituation.candidateSelected => _buildCandidateRow(
+        AppLocalizations.of(ref.context),
         editorNotifier,
         ref.read(autoTrackProvider.notifier),
         autoTrackState,
@@ -135,11 +127,16 @@ class EditorContextRow extends ConsumerWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: playback.isPlaying,
       builder: (BuildContext context, bool isPlaying, _) {
+        final AppLocalizations texts = AppLocalizations.of(context);
         return _buildLine(<Widget>[
-          EditorContextHint(isPlaying ? playingHint : _noTrajectoryHint),
+          EditorContextHint(
+            isPlaying
+                ? texts.editorPauseToAddHint
+                : texts.editorPauseAtImpactHint,
+          ),
           if (!isPlaying)
             BsPillButton(
-              label: addPointLabel,
+              label: texts.editorAddPoint,
               isCompact: true,
               isPrimary: true,
               onPressed: () => editorNotifier.addOrReplacePoint(
@@ -154,6 +151,7 @@ class EditorContextRow extends ConsumerWidget {
 
   /// 이전 점, 다음 점 > 점 번호(남는 폭) > 닫기(X), 점 삭제(위험 동작)
   Widget _buildEditingPointRow(
+    AppLocalizations texts,
     EditorNotifier editorNotifier,
     EditorNoticeNotifier noticeNotifier,
     EditorState editorState,
@@ -162,11 +160,11 @@ class EditorContextRow extends ConsumerWidget {
     if (selectedPointIndex == null) return const SizedBox.shrink();
     return _buildLine(<Widget>[
       _buildButton(
-        previousPointLabel,
+        texts.editorPreviousPoint,
         () => _selectPointByStep(editorNotifier, editorState, _previousStep),
       ),
       _buildButton(
-        nextPointLabel,
+        texts.editorNextPoint,
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
       ),
       Expanded(
@@ -177,12 +175,12 @@ class EditorContextRow extends ConsumerWidget {
       ),
       BsIconButton(
         icon: Icons.close_rounded,
-        semanticLabel: finishPointEditLabel,
+        semanticLabel: texts.editorFinishPointEdit,
         hasBackground: false,
         onPressed: () => editorNotifier.selectPoint(null),
       ),
       _buildButton(
-        removePointLabel,
+        texts.editorDeletePoint,
         () => removePointWithNotice(
           editorNotifier: editorNotifier,
           noticeNotifier: noticeNotifier,
@@ -196,19 +194,20 @@ class EditorContextRow extends ConsumerWidget {
 
   /// 안내 문구 > 취소, 궤적 만들기(주 버튼)
   Widget _buildCandidateRow(
+    AppLocalizations texts,
     EditorNotifier editorNotifier,
     AutoTrackNotifier autoTrackNotifier,
     AutoTrackState autoTrackState,
   ) {
     return _buildLine(<Widget>[
-      EditorContextHint(_candidateHint),
+      EditorContextHint(texts.editorCandidateQuestion),
       _buildButton(
-        BsLabels.cancel,
+        texts.commonCancel,
         () => autoTrackNotifier.selectPossible(null),
         isTextOnly: true,
       ),
       _buildButton(
-        createFlightLabel,
+        texts.editorCreateLine,
         () => createFlightFromPossible(
           editorNotifier: editorNotifier,
           autoTrackNotifier: autoTrackNotifier,

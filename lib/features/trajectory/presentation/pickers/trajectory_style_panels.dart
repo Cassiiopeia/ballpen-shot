@@ -14,6 +14,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_switch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 선 고르기 판의 문구: 화면 언어마다 하나
 class TrajectoryStylePanelTexts {
@@ -24,20 +25,20 @@ class TrajectoryStylePanelTexts {
     required this.tailTitle,
     required this.fadeTitle,
     required this.fadeDescription,
-    this.toPresetName,
-    this.thicknessLabels,
-    this.tailLabels,
     this.moreTitle = '',
   });
 
-  static const TrajectoryStylePanelTexts korean = TrajectoryStylePanelTexts(
-    presetTitle: TrajectoryOptionPanel.presetTitle,
-    colorTitle: TrajectoryOptionPanel.colorTitle,
-    thicknessTitle: TrajectoryOptionPanel.thicknessTitle,
-    tailTitle: TrajectoryOptionPanel.tailTitle,
-    fadeTitle: '자동 페이드',
-    fadeDescription: '착지 후 선이 서서히 사라져요',
-  );
+  /// 번역 > 판이 받는 글 묶음 (설정의 새 영상의 선, 첫 실행, 보관함 선 바꾸기)
+  factory TrajectoryStylePanelTexts.of(AppLocalizations texts) =>
+      TrajectoryStylePanelTexts(
+        presetTitle: texts.lineStylePresetTitle,
+        colorTitle: texts.lineStyleColorTitle,
+        thicknessTitle: texts.lineStyleThicknessTitle,
+        tailTitle: texts.lineStyleTailTitle,
+        fadeTitle: texts.lineStyleFadeTitle,
+        fadeDescription: texts.lineStyleFadeDescription,
+        moreTitle: texts.lineStyleMoreTitle,
+      );
 
   final String presetTitle;
   final String colorTitle;
@@ -47,10 +48,6 @@ class TrajectoryStylePanelTexts {
   final String fadeDescription;
   // 접어 둘 때 여는 줄 이름 (접지 않으면 쓰지 않음)
   final String moreTitle;
-  // 프리셋 이름 (null: 앱 기본 이름), 두께·꼬리 선택지 이름 (null: 기본 이름, 순서는 값 순서)
-  final String Function(TrajectoryPreset preset)? toPresetName;
-  final List<String>? thicknessLabels;
-  final List<String>? tailLabels;
 }
 
 /// 선 고르기 판 묶음: 모양 > 색 > 두께·꼬리 > 자동 페이드, 설정의 새 영상의 선과 첫 실행이 같이 씀
@@ -118,7 +115,6 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
         child: TrajectoryPresetPicker(
           selectedPresetId: selectedPresetId,
           hasAllLineStyles: widget.hasAllLineStyles,
-          toName: widget.texts.toPresetName,
           onPicked: (TrajectoryPreset preset) =>
               widget.onSave(preset.styleKeepingUserChoices(widget.saved)),
           onLockedPicked: (TrajectoryPreset preset) =>
@@ -159,8 +155,6 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
     return TrajectoryLinePanel(
       thicknessTitle: widget.texts.thicknessTitle,
       tailTitle: widget.texts.tailTitle,
-      thicknessLabels: widget.texts.thicknessLabels,
-      tailLabels: widget.texts.tailLabels,
       selectedThickness: shown.thickness,
       selectedTail: shown.tail,
       isLocked: _isLocked,

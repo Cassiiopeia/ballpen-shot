@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/analysis_limit/application/reserved_new_video_count_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 
-/// 남은 새 영상 분석 수 (제한 없으면 null): 오늘 분석을 시작한 새 영상 + 시작을 기다리는 새 영상을 뺀 값
+/// 남은 새 영상 분석 수 (제한 없으면 null): 분석을 시작한·시작을 기다리는·가져오는 중인 새 영상을 뺀 값
 final remainingAnalysisCountProvider = Provider<int?>((Ref ref) {
   ref.watch(dailyAnalysisCountProvider);
   final int? remaining = ref
@@ -28,5 +29,6 @@ final remainingAnalysisCountProvider = Provider<int?>((Ref ref) {
         shotId != null &&
         (library?.findShot(shotId)?.isDailyAnalysisUncounted ?? false);
   }).length;
-  return math.max(remaining - pendingNewVideoCount, 0);
+  final int importingVideoCount = ref.watch(reservedNewVideoCountProvider);
+  return math.max(remaining - pendingNewVideoCount - importingVideoCount, 0);
 });

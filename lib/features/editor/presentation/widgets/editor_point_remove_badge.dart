@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 길게 누른 점 위의 삭제(X) 버튼 (#371): 확대·반전 밖에 그려 화면 크기 일정, 눌러야 삭제(되돌리기 알림)
 /// 끄는 중·재생 중·선 숨기기 중에는 숨김, 위 자리가 없으면 점 아래
@@ -24,8 +25,6 @@ class EditorPointRemoveBadge extends ConsumerWidget {
     required this.canvasZoom,
     required this.isPointDragging,
   });
-
-  static const String removeLabel = '이 점 삭제';
 
   final EditorPlayback playback;
   final ValueListenable<CanvasZoom> canvasZoom;
@@ -77,7 +76,7 @@ class EditorPointRemoveBadge extends ConsumerWidget {
             intercepting: kIsWeb,
             child: BsIconButton(
               icon: Icons.close_rounded,
-              semanticLabel: removeLabel,
+              semanticLabel: AppLocalizations.of(context).editorDeleteThisPoint,
               onPressed: () => removePointWithNotice(
                 editorNotifier: ref.read(editorProvider.notifier),
                 noticeNotifier: ref.read(editorNoticeProvider.notifier),

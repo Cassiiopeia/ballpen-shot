@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_texts.dart';
 
 /// 영상 아래쪽 알림 알약: "타구 2를 삭제했어요 · 되돌리기"
 /// 알림이 바뀌면 페이드, 없으면 자리 차지 없음
@@ -40,13 +41,16 @@ class EditorNoticeToast extends ConsumerWidget {
 
   Widget _buildPanel(WidgetRef ref, EditorNotice notice) {
     return BsNoticeToast(
-      message: notice.message,
+      message: EditorNoticeTexts.format(
+        AppLocalizations.of(ref.context),
+        notice.message,
+      ),
       maxLines: 3,
       style: BsSurfaceStyle.videoOverlay,
       onUndoPressed: notice.isUndoable
           ? ref.read(editorNoticeProvider.notifier).undoRemoval
           : notice.onAction,
-      actionLabel: notice.actionLabel ?? BsLabels.undo,
+      actionLabel: notice.actionLabel,
     );
   }
 }

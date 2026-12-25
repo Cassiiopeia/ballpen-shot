@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 색 토큰: 순수 검정 바탕, 밝기로만 나누는 면 3단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
 abstract final class BsColors {
@@ -81,7 +82,19 @@ abstract final class BsColors {
   static const Color scorecardSecondaryText = Color(0xccffffff);
   static const Color scorecardDivider = Color(0x40ffffff);
 
-  // 궤적 색 10개 (trajectoryPaletteNames와 같은 순서)
+  // 설정 PRO 카드 바탕
+  static const Color proCard = Color(0xff0c1224);
+  static const Color proCardClear = Color(0x000c1224);
+  // PRO 표식 획: 선 팔레트의 민트 > 하늘 > 보라 > 분홍 > 노랑
+  static const List<Color> proMarkStroke = <Color>[
+    Color(0xff2ef2c0),
+    Color(0xff4fd8ff),
+    Color(0xffa259ff),
+    Color(0xffff4fa3),
+    Color(0xffffd84a),
+  ];
+
+  // 궤적 색 10개 (toTrajectoryPaletteNames와 같은 순서)
   static const List<Color> trajectoryPalette = <Color>[
     Color(0xffff3b30),
     Color(0xffffffff),
@@ -94,16 +107,17 @@ abstract final class BsColors {
     Color(0xffa259ff),
     Color(0xffff4fa3),
   ];
-  static const List<String> trajectoryPaletteNames = <String>[
-    '빨강',
-    '흰색',
-    '노랑',
-    '주황',
-    '라임',
-    '민트',
-    '하늘',
-    '파랑',
-    '보라',
-    '분홍',
-  ];
+  static List<String> toTrajectoryPaletteNames(AppLocalizations texts) =>
+      <String>[
+        texts.commonColorRed,
+        texts.commonColorWhite,
+        texts.commonColorYellow,
+        texts.commonColorOrange,
+        texts.commonColorLime,
+        texts.commonColorMint,
+        texts.commonColorSky,
+        texts.commonColorBlue,
+        texts.commonColorPurple,
+        texts.commonColorPink,
+      ];
 }

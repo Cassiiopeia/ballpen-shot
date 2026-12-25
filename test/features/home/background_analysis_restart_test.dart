@@ -148,8 +148,8 @@ void main() {
           isTrue,
         );
         expect(
-          container.read(libraryNoticeProvider)?.message,
-          LibraryNoticeNotifier.analysisPausedMessage,
+          container.read(libraryNoticeProvider)?.kind,
+          LibraryNoticeKind.analysisPaused,
         );
 
         await harness.readCoordinator(container).resumePausedShot('crashing');

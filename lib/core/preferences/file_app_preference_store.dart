@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
+import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
 
 /// 파일 설정값 저장소: {앱 지원 폴더}/preferences.json 한 파일에 키별 값 보관
 /// 쓰기는 임시 파일 > rename 교체 (중간 실패 시 기존 값 유지)
@@ -64,10 +65,7 @@ class FileAppPreferenceStore implements AppPreferenceStore {
     final File preferenceFile = await _resolveFile();
     if (!await preferenceFile.exists()) return <String, Object?>{};
     try {
-      // 바이트로 읽어 해석: readAsString 은 깨진 UTF-8 에 FileSystemException 을 던져 설정 저장까지 막힘
-      final Object? decoded = jsonDecode(
-        utf8.decode(await preferenceFile.readAsBytes()),
-      );
+      final Object? decoded = jsonDecode(await readUtf8Text(preferenceFile));
       return decoded is Map<String, Object?> ? decoded : <String, Object?>{};
     } on FormatException {
       return <String, Object?>{};

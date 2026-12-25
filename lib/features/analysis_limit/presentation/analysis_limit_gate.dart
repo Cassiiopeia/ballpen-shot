@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +14,7 @@ import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sh
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 저장된 등급과 오늘 분석 수를 읽은 뒤의 남은 새 영상 수 (제한 없으면 null)
 Future<int?> readRemainingAnalysisCount(WidgetRef ref) async {
@@ -37,18 +39,45 @@ Future<List<String>> confirmNewVideos(
       if (await showDailyLimitSheet(context, ref)) accepted = videoPaths;
     } else if (await showBsConfirmDialog(
       context: context,
-      title: '오늘 $remaining개 남았어요',
-      confirmLabel: '$remaining개만 분석',
-      cancelLabel: BsLabels.cancel,
+      title: AppLocalizations.of(context).limitRemaining(remaining),
+      confirmLabel: AppLocalizations.of(context).limitAnalyzeOnly(remaining),
+      cancelLabel: AppLocalizations.of(context).commonCancel,
     )) {
       accepted = videoPaths.sublist(0, remaining);
     }
   }
+  // 창이 떠 있는 동안 다른 영상이 자리를 썼을 수 있음: 지금 남은 수만큼만 (PRO 구매로 풀렸으면 null) (#827)
+  final int? latestRemaining = context.mounted
+      ? ref.read(remainingAnalysisCountProvider)
+      : null;
+  if (latestRemaining != null && latestRemaining < accepted.length) {
+    accepted = accepted.sublist(0, latestRemaining);
+  }
+  // 반환과 자리 예약(importVideos) 사이에 await 가 없게 삭제는 뒤에서
+  unawaited(_deleteTemporaryVideos(videoPaths.sublist(accepted.length)));
+  return accepted;
+}
+
+/// 분석하지 않는 영상의 임시 사본 삭제
+Future<void> _deleteTemporaryVideos(List<String> videoPaths) async {
   const TemporaryVideoCopies temporaryCopies = TemporaryVideoCopies();
-  for (final String path in videoPaths.skip(accepted.length)) {
+  for (final String path in videoPaths) {
     await temporaryCopies.delete(path);
   }
-  return accepted;
+}
+
+/// 새 영상 1개: 남은 수 확인 > 진행해도 되면 true (경로가 없으면 확인 없이 진행)
+/// 샷을 만들기 직전에 부름: 영상을 복사하는 동안 다른 영상이 자리를 썼을 수 있음 (#827)
+Future<bool> confirmNewVideo(
+  BuildContext context,
+  WidgetRef ref,
+  String? videoPath,
+) async {
+  if (videoPath == null) return true;
+  final List<String> accepted = await confirmNewVideos(context, ref, <String>[
+    videoPath,
+  ]);
+  return accepted.isNotEmpty;
 }
 
 /// 다시 분석 전: 아직 세지 않은 새 영상은 남은 분석 수 안에서, 센 영상은 다시 찾기 무료 1회

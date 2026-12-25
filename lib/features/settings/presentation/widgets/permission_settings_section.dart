@@ -11,30 +11,21 @@ import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 설정 "권한" 묶음: 사진 저장·알림(#152) 상태, 꺼져 있으면 [설정 열기], 알림을 아직 묻지 않았으면 [켜기]
 /// 설정 앱에서 돌아오면(앱 다시 활성) 상태를 다시 읽음
 class PermissionSettingsSection extends ConsumerStatefulWidget {
   const PermissionSettingsSection({super.key});
 
-  static const String sectionTitle = '권한';
-  static const String photoSaveTitle = BsLabels.saveToGallery;
-  static const String notificationTitle = '분석 완료 알림';
-  // 상태 값 3개: 허용, 거절·제한, 아직 묻지 않음 (묻는 때는 권한마다 다름)
-  static const String grantedLabel = '켜짐';
-  static const String deniedLabel = '꺼짐';
-  static const String notRequestedLabel = '저장할 때 물어봐요';
-  static const String notificationNotRequestedLabel = '분석할 때 물어봐요';
-  static const String turnOnLabel = '켜기';
-
   static String statusLabelOf(
+    AppLocalizations texts,
     AppPermissionStatus status, {
-    String notRequestedLabel = notRequestedLabel,
+    required String notRequestedLabel,
   }) => switch (status) {
-    AppPermissionStatus.granted => grantedLabel,
-    AppPermissionStatus.denied => deniedLabel,
+    AppPermissionStatus.granted => texts.permissionGranted,
+    AppPermissionStatus.denied => texts.permissionDenied,
     AppPermissionStatus.notRequested => notRequestedLabel,
   };
 
@@ -66,6 +57,7 @@ class _PermissionSettingsSectionState
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     // 읽는 중·실패면 값 칸을 비워 둠 (잘못된 상태를 보여 주지 않음)
     final AppPermissionStatus? photoSaveStatus = ref
         .watch(photoSaveAccessStatusProvider)
@@ -76,23 +68,22 @@ class _PermissionSettingsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const BsSectionLabel(PermissionSettingsSection.sectionTitle),
+        BsSectionLabel(texts.permissionSection),
         // 설정 앱에서 돌아와 상태가 바뀌면 줄 오른쪽이 부드럽게 바뀜
         BsAnimatedSize(
           child: BsCardGroup(
             children: <Widget>[
               _buildPermissionRow(
                 icon: BsRowIcons.photoSave,
-                title: PermissionSettingsSection.photoSaveTitle,
+                title: texts.commonSaveToGallery,
                 status: photoSaveStatus,
-                notRequestedLabel: PermissionSettingsSection.notRequestedLabel,
+                notRequestedLabel: texts.permissionAskOnSave,
               ),
               _buildPermissionRow(
                 icon: BsRowIcons.notification,
-                title: PermissionSettingsSection.notificationTitle,
+                title: texts.permissionNotification,
                 status: notificationStatus,
-                notRequestedLabel:
-                    PermissionSettingsSection.notificationNotRequestedLabel,
+                notRequestedLabel: texts.permissionAskOnAnalysis,
                 onTurnOnPressed: _onTurnOnNotificationPressed,
               ),
             ],
@@ -110,9 +101,11 @@ class _PermissionSettingsSectionState
     required String notRequestedLabel,
     VoidCallback? onTurnOnPressed,
   }) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final String? statusLabel = status == null
         ? null
         : PermissionSettingsSection.statusLabelOf(
+            texts,
             status,
             notRequestedLabel: notRequestedLabel,
           );
@@ -131,8 +124,8 @@ class _PermissionSettingsSectionState
       trailing: onButtonPressed != null
           ? BsPillButton(
               label: isDenied
-                  ? BsLabels.openSettings
-                  : PermissionSettingsSection.turnOnLabel,
+                  ? texts.commonOpenSettings
+                  : texts.permissionTurnOn,
               isCompact: true,
               onPressed: onButtonPressed,
             )

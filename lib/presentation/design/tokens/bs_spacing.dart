@@ -15,7 +15,7 @@ abstract final class BsSpacing {
   static const double sheetEdge = 24;
   // 화면 좌우 가장자리 여백 (아래 떠 있는 요소의 좌우·아래 여백도 같음)
   static const double screenEdge = 16;
-  // 아래 떠 있는 요소끼리 쌓을 때 사이 (분석 줄 > 영상 고르기, 삭제 알림)
+  // 아래 떠 있는 요소끼리 쌓을 때 사이 (남은 수 알약 > 영상 고르기, 삭제 알림)
   static const double floatingStackGap = 8;
 }
 
@@ -97,9 +97,9 @@ abstract final class BsSizes {
   static const double floatingBarHeight = 48;
   // 영상 고르기 위 남은 분석 수 알약의 최소 높이 (삭제 알림이 그 위에 뜸)
   static const double floatingCountPillHeight = 40;
-  // 아래 떠 있는 분석 줄 높이 (영상 고르기 위)
-  static const double floatingStatusBarHeight = 48;
-  // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 줄, 편집기 단계 막대)
+  // 분석 카드의 그림 + 진행 고리 지름
+  static const double analysisCardRing = 52;
+  // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 카드, 편집기 단계 막대)
   static const double progressBarThickness = 3;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
@@ -162,7 +162,26 @@ abstract final class BsSizes {
   static const double sheetIllustration = 144;
   // 저장 중·완료 장면 최대 높이
   static const double saveSceneMaxHeight = 300;
-  // 분석 장면 높이 (분석 목록 시트 위)
+  // PRO 표식 높이(작게: 잠긴 자리 이름 옆, 크게: 제목 옆), 획 굵기
+  static const double proMarkSmallHeight = 14;
+  static const double proMarkHeight = 24;
+  static const double proMarkStrokeWidth = 1.4;
+  // 구매 화면 첫 장면·구매 직후 장면 높이 (화면 높이 대비 상한은 화면이 정함)
+  static const double proHeroHeight = 360;
+  // 맨 위까지 채운 시트를 내렸을 때 손잡이·닫기 단추 뒤 그늘 높이
+  static const double scrolledTopScrimHeight = 72;
+  static const double proCelebrationHeight = 420;
+  // 설정 PRO 카드 최소 높이
+  static const double proCardHeight = 128;
+  // 구매 화면 그림 칸: 분석 영상 칸, 선 모양 칸, 효과 미리보기
+  static const double proFilmWidth = 72;
+  static const double proFilmHeight = 100;
+  static const double proStyleTileHeight = 64;
+  static const double proEffectHeight = 140;
+  // 비교표 값 열 폭, 머리 앱 아이콘 한 변
+  static const double proColumnWidth = 76;
+  static const double proAppIcon = 32;
+  // 분석 장면 높이 (분석 목록 시트 위 영상 장면, 궤적 대기 장면)
   static const double analysisSceneHeight = 160;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;

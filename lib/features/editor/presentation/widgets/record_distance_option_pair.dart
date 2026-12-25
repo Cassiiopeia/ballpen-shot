@@ -11,6 +11,8 @@ import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_option_labels.dart';
 
 /// 기록 탭 거리 줄: 거리 값(없으면 `입력`, 누르면 입력 시트) + 보여 줄 단위(미터·야드)
 class RecordDistanceOptionPair extends ConsumerWidget {
@@ -18,10 +20,6 @@ class RecordDistanceOptionPair extends ConsumerWidget {
 
   // 거리 반영 뒤 (숨은 표식이 보이는 시각으로 옮기기)
   final VoidCallback onDistanceChanged;
-
-  static const String _distanceLabel = '거리';
-  static const String _distanceInputLabel = '입력';
-  static const String _sheetTitle = '타깃 거리';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,11 +47,12 @@ class RecordDistanceOptionPair extends ConsumerWidget {
         },
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionField(
-      label: _distanceLabel,
+      label: texts.editorTargetDistance,
       child: BsPillButton(
         label: distance == null
-            ? _distanceInputLabel
+            ? texts.editorEnter
             : ShotMarkerTexts.toDistanceLabel(distance, displayUnit),
         isCompact: true,
         isDense: true,
@@ -75,7 +74,7 @@ class RecordDistanceOptionPair extends ConsumerWidget {
     final ({FlightDistance? distance})? sheetChoice =
         await DistanceInputSheet.show(
           context: context,
-          title: _sheetTitle,
+          title: AppLocalizations.of(context).editorTargetDistanceTitle,
           distance: distance,
           displayUnit: displayUnit,
         );
@@ -95,17 +94,16 @@ class RecordDistanceOptionPair extends ConsumerWidget {
 class RecordDistanceUnitField extends ConsumerWidget {
   const RecordDistanceUnitField({super.key});
 
-  static const String _unitLabel = '단위';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionField(
-      label: _unitLabel,
+      label: texts.editorUnits,
       child: BsSegmentedControl<DistanceUnit>(
         options: <BsSegmentOption<DistanceUnit>>[
           for (final DistanceUnit unit in DistanceUnit.values)
             BsSegmentOption<DistanceUnit>(
-              label: ShotMarkerTexts.toUnitLabel(unit),
+              label: ShotOptionLabels.toUnitLabel(texts, unit),
               value: unit,
             ),
         ],

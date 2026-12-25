@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/features/intro/presentation/widgets/course_swing_golfer.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_course_swing_golfer.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
@@ -42,8 +42,8 @@ class _IntroShotSceneState extends State<IntroShotScene>
   late final Animation<double> _flight = CurvedAnimation(
     parent: _swing,
     curve: const Interval(
-      CourseSwingGolfer.impactSeconds / _totalSeconds,
-      (CourseSwingGolfer.impactSeconds + _flightSeconds) / _totalSeconds,
+      BsCourseSwingGolfer.impactSeconds / _totalSeconds,
+      (BsCourseSwingGolfer.impactSeconds + _flightSeconds) / _totalSeconds,
       curve: Curves.easeOut,
     ),
   );
@@ -113,7 +113,7 @@ class _IntroShotSceneState extends State<IntroShotScene>
                         style: widget.style,
                         progress: _flight,
                         lineHeightFactor: lineHeightFactor,
-                        background: CourseSwingGolfer(
+                        background: BsCourseSwingGolfer(
                           swingSeconds: _swing.value * _totalSeconds,
                         ),
                       ),

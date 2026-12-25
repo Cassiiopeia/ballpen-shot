@@ -8,10 +8,11 @@ import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_option_labels.dart';
 
 /// 스타일 옵션 한 칸: 누르면 즉시 스타일에 반영, 무료는 자물쇠 + 누르면 미리 보기 뒤 PRO 안내 (두께·꼬리·효과 공통)
 class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
@@ -25,25 +26,24 @@ class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
   });
 
   /// 켬·끔 선택지 (켬 문구는 바꿀 수 있음)
-  static List<BsSegmentOption<bool>> toggleOptions({
-    String enabledLabel = TrajectoryStyleOptions.onLabel,
+  static List<BsSegmentOption<bool>> toggleOptions(
+    AppLocalizations texts, {
+    String? enabledLabel,
   }) => <BsSegmentOption<bool>>[
-    const BsSegmentOption<bool>(
-      label: TrajectoryStyleOptions.offLabel,
-      value: false,
-    ),
-    BsSegmentOption<bool>(label: enabledLabel, value: true),
+    BsSegmentOption<bool>(label: texts.commonOff, value: false),
+    BsSegmentOption<bool>(label: enabledLabel ?? texts.commonOn, value: true),
   ];
 
   /// 효과 세기 선택지 (끔 · 약하게 · 강하게)
-  static List<BsSegmentOption<TrajectoryEffectLevel>> effectLevelOptions() =>
-      <BsSegmentOption<TrajectoryEffectLevel>>[
-        for (final TrajectoryEffectLevel level in TrajectoryEffectLevel.values)
-          BsSegmentOption<TrajectoryEffectLevel>(
-            label: TrajectoryStyleOptions.toEffectLevelLabel(level),
-            value: level,
-          ),
-      ];
+  static List<BsSegmentOption<TrajectoryEffectLevel>> effectLevelOptions(
+    AppLocalizations texts,
+  ) => <BsSegmentOption<TrajectoryEffectLevel>>[
+    for (final TrajectoryEffectLevel level in TrajectoryEffectLevel.values)
+      BsSegmentOption<TrajectoryEffectLevel>(
+        label: TrajectoryOptionLabels.toEffectLevelLabel(texts, level),
+        value: level,
+      ),
+  ];
 
   final String label;
   final bool isLabelInline;

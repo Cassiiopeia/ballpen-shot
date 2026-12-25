@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -80,6 +81,24 @@ void main() {
       expect(TrajectoryStyle.fromJson(accentStyle.toJson()), accentStyle);
       // 옛 앱이 읽어도 머리가 보이도록 공 표식 켬을 함께 기록
       expect(accentStyle.toJson()['hasBallMarker'], isTrue);
+    },
+    '비교표에서 무료와 PRO 가 다른 줄은 무료에서 잠기고 PRO 에서 열림 (#788)': () {
+      for (final ProComparisonRow row in FeatureAccess.comparisonRows) {
+        if (row.free == row.pro) {
+          expect(row.isOpenTo, isNull, reason: row.feature.name);
+          continue;
+        }
+        expect(
+          row.isOpenTo!(const FeatureAccess(AppTier.free)),
+          isFalse,
+          reason: row.feature.name,
+        );
+        expect(
+          row.isOpenTo!(const FeatureAccess(AppTier.pro)),
+          isTrue,
+          reason: row.feature.name,
+        );
+      }
     },
     '앞 3개 프리셋 id 순서 유지': () {
       expect(

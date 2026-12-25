@@ -1,0 +1,5 @@
+# 번역 원본: lib/l10n/app_{ko,en,ja}.arb > flutter pub get 때 AppLocalizations 생성 (생성물은 커밋하지 않음)
+arb-dir: lib/l10n
+template-arb-file: app_ko.arb
+output-localization-file: app_localizations.dart
+nullable-getter: false

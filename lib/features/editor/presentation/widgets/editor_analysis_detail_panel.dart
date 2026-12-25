@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -10,9 +9,9 @@ import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_step_progress.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 분석 표시를 펼친 내용 (진행률은 위 알약): 분석 중 = 단계 막대 + 지금 하는 일 + 시간·남은 영상 + 분석 취소
 /// 대기 = 순번 + 분석 취소, 실패 = 사유 + 다시 분석·닫기
@@ -36,14 +35,15 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final int? waitingAheadCount = state.waitingAheadCount;
+    final AppLocalizations texts = AppLocalizations.of(context);
     return switch (state.status) {
-      AutoTrackStatus.failed => _buildFailed(),
-      _ when waitingAheadCount != null => _buildWaiting(),
-      _ => _buildAnalyzing(),
+      AutoTrackStatus.failed => _buildFailed(texts),
+      _ when waitingAheadCount != null => _buildWaiting(texts),
+      _ => _buildAnalyzing(texts),
     };
   }
 
-  Widget _buildAnalyzing() {
+  Widget _buildAnalyzing(AppLocalizations texts) {
     final AnalysisProgress progress = state.progress;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,7 +51,7 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
       children: <Widget>[
         const SizedBox(height: BsSpacing.xs),
         BsStepProgress(
-          stepLabels: AutoTrackStatusLabels.stepShortLabels,
+          stepLabels: AutoTrackStatusLabels.toStepShortLabels(texts),
           currentStepIndex: AutoTrackStatusLabels.toStepIndex(progress.stage),
           isPaused: isPaused,
         ),
@@ -59,9 +59,9 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
         Text(
           isPaused
               ? KoreanLineBreak.keepWordsWhole(
-                  AutoTrackStatusLabels.pausedForMemoryLine,
+                  AutoTrackStatusLabels.toPausedForMemoryLine(texts),
                 )
-              : AutoTrackStatusLabels.toActivityLine(progress.stage),
+              : AutoTrackStatusLabels.toActivityLine(texts, progress.stage),
           style: BsTypography.label,
         ),
         Row(
@@ -69,53 +69,53 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
             Expanded(
               child: isPaused
                   ? Text(
-                      AnalysisPauseLabels.resumeLine,
+                      texts.analysisStatusResumeLine,
                       style: BsTypography.label.copyWith(
                         color: BsColors.textSecondary,
                       ),
                     )
                   : _AnalysisTimeLine(progress: progress),
             ),
-            _buildCancelButton(),
+            _buildCancelButton(texts),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildWaiting() {
+  Widget _buildWaiting(AppLocalizations texts) {
     return Row(
       children: <Widget>[
         Expanded(
           child: Text(
-            AutoTrackStatusLabels.waitingTitle,
+            AutoTrackStatusLabels.toWaitingTitle(texts),
             style: BsTypography.sectionTitle,
           ),
         ),
-        _buildCancelButton(),
+        _buildCancelButton(texts),
       ],
     );
   }
 
-  Widget _buildFailed() {
+  Widget _buildFailed(AppLocalizations texts) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
-          AutoTrackStatusLabels.toFailureLine(state.failureReason),
+          AutoTrackStatusLabels.toFailureLine(texts, state.failureReason),
           style: BsTypography.sectionTitle,
         ),
         _buildActionRow(<Widget>[
           BsPillButton(
-            label: BsLabels.close,
+            label: texts.commonClose,
             isTextOnly: true,
             isCompact: true,
             onPressed: onDismissFailurePressed,
           ),
           const SizedBox(width: BsSpacing.sm),
           BsPillButton(
-            label: BsLabels.reanalyze,
+            label: texts.commonReanalyze,
             icon: Icons.refresh_rounded,
             isPrimary: true,
             isCompact: true,
@@ -134,9 +134,9 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildCancelButton() {
+  Widget _buildCancelButton(AppLocalizations texts) {
     return BsPillButton(
-      label: BsLabels.cancelAnalysis,
+      label: texts.commonCancelAnalysis,
       isTextOnly: true,
       isCompact: true,
       onPressed: onCancelPressed,
@@ -176,10 +176,11 @@ class _AnalysisTimeLineState extends State<_AnalysisTimeLine> {
   Widget build(BuildContext context) {
     final Duration? remaining = widget.progress.estimatedRemaining;
     final Duration? elapsed = widget.progress.elapsedAt(DateTime.now());
+    final AppLocalizations texts = AppLocalizations.of(context);
     final String timeLine = remaining != null
-        ? AutoTrackStatusLabels.formatEstimatedRemaining(remaining)
+        ? AutoTrackStatusLabels.formatEstimatedRemaining(texts, remaining)
         : elapsed != null
-        ? AutoTrackStatusLabels.formatElapsed(elapsed)
+        ? AutoTrackStatusLabels.formatElapsed(texts, elapsed)
         : '';
     return Text(
       timeLine,

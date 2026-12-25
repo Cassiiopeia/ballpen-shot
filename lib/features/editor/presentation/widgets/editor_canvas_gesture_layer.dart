@@ -97,12 +97,13 @@ class _EditorCanvasGestureLayerState
   bool _hasShownSpeedHint = false;
 
   // 한 줄에 들어가는 길이 (두 줄로 꺾여 글자 하나가 남지 않게)
-  static const String _speedHintMessage = '점 간격이 바뀌면 속도도 달라져요';
 
-  bool _tryShowHint(String message, {bool isAtTop = false}) {
+  bool _tryShowHint(EditorNoticeKind kind, {bool isAtTop = false}) {
     // 삭제 직후의 되돌리기와 적용 제안을 밀어내지 않음
     if (ref.read(editorNoticeProvider) != null) return false;
-    ref.read(editorNoticeProvider.notifier).showInfo(message, isAtTop: isAtTop);
+    ref
+        .read(editorNoticeProvider.notifier)
+        .showInfo(EditorNoticeMessage(kind), isAtTop: isAtTop);
     return true;
   }
 
@@ -256,7 +257,7 @@ class _EditorCanvasGestureLayerState
         !_isTargetEditing &&
         !_hasShownSpeedHint) {
       _hasShownSpeedHint = _tryShowHint(
-        _speedHintMessage,
+        EditorNoticeKind.speedChangesWithSpacing,
         isAtTop: isReleasedInLowerHalf,
       );
     }
@@ -296,7 +297,7 @@ class _EditorCanvasGestureLayerState
       if (!_hasShownAddHint &&
           !_isTargetEditing &&
           !ref.read(impactPickProvider).isPlacingPoints) {
-        _hasShownAddHint = _tryShowHint('빈 곳을 길게 눌러 점을 추가해요');
+        _hasShownAddHint = _tryShowHint(EditorNoticeKind.longPressToAddPoint);
       }
       return;
     }
@@ -331,8 +332,8 @@ class _EditorCanvasGestureLayerState
     if (!_canEditPoints) {
       _tryShowHint(
         widget.playback.isPlaying.value
-            ? '영상을 멈추면 점을 편집할 수 있어요'
-            : '눈 아이콘을 눌러 선을 표시하면 편집할 수 있어요',
+            ? EditorNoticeKind.pauseToEditPoints
+            : EditorNoticeKind.showLineToEditPoints,
       );
       return;
     }

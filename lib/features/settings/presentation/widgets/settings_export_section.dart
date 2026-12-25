@@ -12,8 +12,8 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_cho
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_section_label.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 저장 영상의 궤적: 재생에 맞춰 / 처음부터 전체 / 넣지 않음 (옵션 두 값을 한 줄로)
 enum _ExportTrajectoryChoice { drawAlongPlayback, showFullPath, excluded }
@@ -22,20 +22,15 @@ enum _ExportTrajectoryChoice { drawAlongPlayback, showFullPath, excluded }
 class SettingsExportSection extends ConsumerWidget {
   const SettingsExportSection({super.key});
 
-  static const String sectionTitle = BsLabels.saveVideo;
-  static const String trajectoryExcludedLabel = '넣지 않음';
-
-  static final Map<_ExportTrajectoryChoice, String> _trajectoryLabels =
-      <_ExportTrajectoryChoice, String>{
-        _ExportTrajectoryChoice.drawAlongPlayback: EditorExportOptionsPanel
-            .displayLabels[ExportTrajectoryDisplay.drawAlongPlayback]!,
-        _ExportTrajectoryChoice.showFullPath: EditorExportOptionsPanel
-            .displayLabels[ExportTrajectoryDisplay.showFullPath]!,
-        _ExportTrajectoryChoice.excluded: trajectoryExcludedLabel,
-      };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
+    final Map<_ExportTrajectoryChoice, String> trajectoryLabels =
+        <_ExportTrajectoryChoice, String>{
+          _ExportTrajectoryChoice.drawAlongPlayback: texts.exportDrawAlong,
+          _ExportTrajectoryChoice.showFullPath: texts.exportFullPath,
+          _ExportTrajectoryChoice.excluded: texts.exportLineExcluded,
+        };
     final VideoExportOptions saved = ref.watch(videoExportDefaultsProvider);
     final bool hasAllChoices = ref.watch(
       featureAccessProvider.select(
@@ -51,14 +46,14 @@ class SettingsExportSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const BsSectionLabel(sectionTitle),
+        BsSectionLabel(texts.commonSaveVideo),
         BsCardGroup(
           children: <Widget>[
             _buildChoiceRow<ExportResolution>(
               context,
               icon: BsRowIcons.resolution,
-              title: EditorExportOptionsPanel.resolutionTitle,
-              choiceLabels: EditorExportOptionsPanel.resolutionLabels,
+              title: texts.exportResolution,
+              choiceLabels: EditorExportOptionsPanel.toResolutionLabels(texts),
               selectedValue: options.resolution,
               onSelected: (ExportResolution resolution) => notifier.change(
                 (VideoExportOptions current) =>
@@ -68,12 +63,12 @@ class SettingsExportSection extends ConsumerWidget {
             _buildChoiceRow<_ExportTrajectoryChoice>(
               context,
               icon: BsRowIcons.trajectory,
-              title: EditorExportOptionsPanel.trajectoryTitle,
-              choiceLabels: _trajectoryLabels,
+              title: texts.exportTrajectory,
+              choiceLabels: trajectoryLabels,
               selectedValue: _toTrajectoryChoice(options),
               lockedChoices: hasAllChoices
                   ? const <_ExportTrajectoryChoice>{}
-                  : _trajectoryLabels.keys
+                  : trajectoryLabels.keys
                         .where(
                           (_ExportTrajectoryChoice choice) =>
                               _withTrajectoryChoice(
@@ -92,8 +87,11 @@ class SettingsExportSection extends ConsumerWidget {
             _buildChoiceRow<ExportPlaybackSpeed>(
               context,
               icon: BsRowIcons.playbackSpeed,
-              title: EditorExportOptionsPanel.speedTitle,
-              choiceLabels: EditorExportOptionsPanel.speedLabels,
+              title: texts.exportSpeed,
+              choiceLabels: <ExportPlaybackSpeed, String>{
+                ExportPlaybackSpeed.normal: texts.exportSpeedNormal,
+                ExportPlaybackSpeed.half: texts.exportSpeedHalf,
+              },
               selectedValue: options.playbackSpeed,
               lockedChoices: hasAllChoices
                   ? const <ExportPlaybackSpeed>{}

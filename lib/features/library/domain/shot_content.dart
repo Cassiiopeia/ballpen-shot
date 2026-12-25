@@ -45,7 +45,7 @@ class ShotContent {
   /// 남길 구간 (null: 영상 전체)
   final ShotTrimRange? trim;
 
-  /// 구간을 고른 타구에서 자동으로 정함 (손잡이를 끌면 false, trim이 없으면 뜻 없음)
+  /// 구간을 고른 타구에서 자동으로 정함 (손잡이를 끌면 false, trim이 없으면 만들 구간이 없어 전체)
   final bool isTrimAuto;
 
   /// 첫 타구의 점 (타구가 없으면 빈 목록)
@@ -97,7 +97,8 @@ class ShotContent {
     isTrimAuto: isTrimAuto,
   );
 
-  /// 자동 구간을 지금 타구에 맞춘 내용 (직접 정한 구간·길이를 모르면 그대로, 정할 수 없으면 전체 + 자동 끔)
+  /// 자동 구간을 지금 타구에 맞춘 내용 (직접 정한 구간·자동 전체·길이를 모르면 그대로)
+  /// 만들 구간이 없으면 자동인 채 전체, 타구가 없으면 자동 끔
   ShotContent withResolvedTrim(Duration videoDuration) {
     final ShotTrimRange? current = trim;
     if (!isTrimAuto || current == null || videoDuration <= Duration.zero) {
@@ -116,7 +117,7 @@ class ShotContent {
       isMirrored: isMirrored,
       overlay: overlay,
       trim: resolved,
-      isTrimAuto: resolved != null,
+      isTrimAuto: ShotTrimRange.flightSpansOf(flights).isNotEmpty,
     );
   }
 
@@ -137,7 +138,7 @@ class ShotContent {
     _isMirroredKey: isMirrored,
     if (!overlay.isNone) _overlayKey: overlay.toJson(),
     if (trim case final ShotTrimRange trim) _trimKey: trim.toJson(),
-    if (trim != null && isTrimAuto) _isTrimAutoKey: true,
+    if (isTrimAuto) _isTrimAutoKey: true,
   };
 
   /// JSON > 편집 내용 (읽을 수 없는 점은 건너뜀, 빠진 값은 기본값, 점은 시간순 정렬)

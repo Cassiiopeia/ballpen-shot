@@ -8,7 +8,7 @@ import '../tokens/bs_typography.dart';
 import 'bs_panel.dart';
 import 'bs_pressable.dart';
 import 'bs_progress_spinner.dart';
-import '../tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 상태 알약: 영상 위 검정 반투명 알약 한 줄. 진행 원·아이콘 > 라벨 > 값 > 닫기
 /// onPressed가 있으면 라벨 영역이 버튼, onClosePressed가 있으면 닫기 버튼 표시
@@ -21,7 +21,7 @@ class BsStatusPill extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.onClosePressed,
-    this.closeSemanticLabel = BsLabels.close,
+    this.closeSemanticLabel,
   });
 
   final String label;
@@ -31,7 +31,8 @@ class BsStatusPill extends StatelessWidget {
   final IconData? icon;
   final VoidCallback? onPressed;
   final VoidCallback? onClosePressed;
-  final String closeSemanticLabel;
+  // null: 닫기
+  final String? closeSemanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +58,8 @@ class BsStatusPill extends StatelessWidget {
                   child: Center(widthFactor: 1, child: content),
                 ),
               ),
-            if (onClosePressed != null) _buildCloseButton(onClosePressed),
+            if (onClosePressed != null)
+              _buildCloseButton(context, onClosePressed),
           ],
         ),
       ),
@@ -102,9 +104,10 @@ class BsStatusPill extends StatelessWidget {
     );
   }
 
-  Widget _buildCloseButton(VoidCallback onClosePressed) {
+  Widget _buildCloseButton(BuildContext context, VoidCallback onClosePressed) {
     return BsPressable(
-      semanticLabel: closeSemanticLabel,
+      semanticLabel:
+          closeSemanticLabel ?? AppLocalizations.of(context).commonClose,
       onPressed: onClosePressed,
       child: const SizedBox.square(
         dimension: BsSizes.touchTarget,

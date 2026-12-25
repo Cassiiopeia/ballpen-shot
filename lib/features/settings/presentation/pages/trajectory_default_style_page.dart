@@ -14,21 +14,29 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/settings_scr
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+
+/// 새 영상의 선 고르기 화면 열기 (설정 선 묶음, PRO 구매 직후가 같이 씀)
+Future<void> openTrajectoryDefaultStylePage(BuildContext context) =>
+    Navigator.of(context).push(
+      BsFadeScaleRoute<void>(
+        builder: (BuildContext context) => const TrajectoryDefaultStylePage(),
+      ),
+    );
 
 /// 새 영상의 선 고르기: 위 미리보기(고정) + 아래 프리셋·색·두께·꼬리·자동 페이드·기존 샷에도 적용, 누르면 바로 저장
 /// 편집 화면 "기본값으로 사용"과 같은 값
 class TrajectoryDefaultStylePage extends ConsumerWidget {
   const TrajectoryDefaultStylePage({super.key});
 
-  static const String title = '새 영상의 선';
-  static const String applyToShotsTitle = '기존 샷에도 적용';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     // 화면에 보이는 값 (무료는 투어 + 고른 색)
     final TrajectoryStyle shown = ref.watch(newVideoStyleProvider);
     // 저장하는 값 (무료에서 색만 바꿔도 저장해 둔 모양은 남음)
@@ -57,7 +65,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
       ),
     );
     return SettingsScreenScaffold(
-      title: title,
+      title: texts.defaultStyleTitle,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -70,7 +78,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
               padding: const EdgeInsets.all(BsSpacing.screenEdge),
               children: <Widget>[
                 TrajectoryStylePanels(
-                  texts: TrajectoryStylePanelTexts.korean,
+                  texts: TrajectoryStylePanelTexts.of(texts),
                   shown: shown,
                   saved: saved,
                   hasAllLineStyles: hasAllLineStyles,
@@ -81,7 +89,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                   const SizedBox(height: BsSpacing.md),
                   BsPanel(
                     child: BsListRow(
-                      title: applyToShotsTitle,
+                      title: texts.defaultStyleApplyToShots,
                       onPressed: () => _onApplyToShotsPressed(context, ref),
                     ),
                   ),

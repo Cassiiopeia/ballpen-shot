@@ -13,10 +13,10 @@ import 'package:ballpen_shot/presentation/design/components/bs_linear_progress.d
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_text_input_field.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 피드백 보내기 시트 내용 (테스트 빌드 전용): 전체 메모 > 시점 목록·이 시점 추가 > 진행률 > 닫기·보내기
 /// 보내는 중에 닫아도 업로드는 계속 (다시 열면 진행률이 보임)
@@ -184,7 +184,7 @@ class _FieldFeedbackSheetState extends ConsumerState<FieldFeedbackSheet> {
     FieldFeedbackDraftNotifier notifier,
   ) {
     final Widget closeButton = BsPillButton(
-      label: BsLabels.close,
+      label: AppLocalizations.of(context).commonClose,
       isExpanded: true,
       onPressed: () => Navigator.of(context).pop(),
     );

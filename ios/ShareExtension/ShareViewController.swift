@@ -7,8 +7,9 @@ final class ShareViewController: UIViewController {
   private static let appGroupIdentifier = "group.kr.suhsaechan.ballpenShot"
   private static let inboxDirectoryName = "SharedVideoInbox"
   private static let hostAppUrl = URL(string: "ballpenshot://shared-video")!
-  private static let failedTitle = "영상을 가져오지 못했어요"
-  private static let closeLabel = "닫기"
+  // 문구 원본: ShareExtension/<언어>.lproj/Localizable.strings
+  private static let failedTitle = NSLocalizedString("shareImportFailedTitle", comment: "")
+  private static let closeLabel = NSLocalizedString("close", comment: "")
 
   // 실패 모달 모양: lib/presentation/design 의 BsConfirmDialog 와 같은 값 (bs_colors, bs_radius, bs_spacing, bs_typography, bs_motion)
   private static let scrimColor = UIColor.black.withAlphaComponent(0.6)

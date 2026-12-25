@@ -3,9 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
-import 'package:ballpen_shot/features/intro/application/intro_language.dart';
-import 'package:ballpen_shot/features/intro/presentation/intro_line_texts.dart';
-import 'package:ballpen_shot/features/intro/presentation/intro_texts.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -14,13 +11,12 @@ import 'package:ballpen_shot/features/trajectory/presentation/locked_style_previ
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 첫 실행의 내 선 고르기: 고르면 바로 기본 선으로 저장, 잠긴 것은 위 장면에서 미리 보기만
 /// 결제 화면은 띄우지 않고, 다음으로 가면 무료 선(투어 + 고른 색)으로 시작
 class IntroLinePicker extends ConsumerWidget {
-  const IntroLinePicker({super.key, required this.language});
-
-  final IntroLanguage language;
+  const IntroLinePicker({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,7 +25,8 @@ class IntroLinePicker extends ConsumerWidget {
         ref.watch(shotLibraryProvider).value?.defaultStyle ??
         trajectoryPresets.first.style;
     final TrajectoryStyle? preview = ref.watch(lockedStylePreviewProvider);
-    final String title = IntroTexts.of(language).pickTitle;
+    final AppLocalizations texts = AppLocalizations.of(context);
+    final String title = texts.introPickTitle;
     final LockedStylePreviewNotifier previewNotifier = ref.read(
       lockedStylePreviewProvider.notifier,
     );
@@ -46,7 +43,7 @@ class IntroLinePicker extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         TrajectoryStylePanels(
-          texts: IntroLineTexts.of(language),
+          texts: TrajectoryStylePanelTexts.of(texts),
           shown: preview ?? shown,
           saved: saved,
           hasAllLineStyles: ref.watch(

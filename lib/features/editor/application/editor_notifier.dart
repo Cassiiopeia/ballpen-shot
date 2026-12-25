@@ -55,7 +55,7 @@ class EditorNotifier extends Notifier<EditorState>
   EditorState build() {
     _undoHistory.clear();
     attachLandingRedraw();
-    listenSelf((_, _) => resolveAutoTrim()); // 타구·선택이 바뀌는 모든 길
+    listenSelf(followFlightChange); // 타구·선택이 바뀌는 모든 길
     return _createInitialState(ref.watch(editorSessionProvider));
   }
 

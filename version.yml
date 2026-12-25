@@ -41,37 +41,35 @@
 # - 버전은 항상 높은 버전으로 자동 동기화됩니다
 # ===================================================================
 
-version: "0.75.1"
-version_code: 144 # app build number
+version: "0.77.0"
+version_code: 146 # app build number
 project_types: ["flutter"]   # 멀티타입 배열 — 첫 항목이 primary, 직접 편집 가능
 project_paths:                # 타입별 프로젝트 폴더 (레포 루트 기준 상대경로)
   flutter: "."   # pubspec.yaml
 metadata:
-  last_updated: "2026-12-24 16:37:36"
-  last_updated_by: "Cassiiopeia"
+  last_updated: "2026-12-25 00:43:22"
+  last_updated_by: "SUH SAECHAN"
   default_branch: "main"
   integrated_from: "projectops"
-  integration_date: "2026-12-01"
+  integration_date: "2026-12-25"
   template:
     source: "projectops"
-    version: "4.127.0"
+    version: "4.201.13"
     mode: "full"   # 통합 범위(full/version/workflows) — 업데이트 모드 재실행 기준
-    integrated_date: "2026-12-01"
-    last_update_date: "2026-12-01"
+    integrated_date: "2026-12-25"
+    last_update_date: "2026-12-25"
     options:
-      # finish-issue refuses to close an issue without result evidence (projectops #1774)
-      evidence:
-        level: block
       intent: "none"   # 프로젝트 성격(app/library/both/none/manual) — 배포 질문 유도 기준
       deploy: "none"
       publish: []
       secret_backup: false
       semver_auto: true   # 커밋 제목으로 버전 승격 폭 결정 (false면 항상 patch)
       projects_sync: false   # GitHub Projects 상태 동기화 워크플로우 포함 여부
+      issue_assignment: false   # 기여자 /assign 이슈 담당 워크플로우 포함 여부
       close_on_release: true   # 릴리스 머지 때 완료 라벨 이슈를 닫는다 (false/미기재면 닫지 않음)
+      store_locales: ["ko-KR", "en-US", "ja-JP"]   # 스토어 릴리스 노트 언어 목록, 첫 항목이 기본 언어 (미기재면 모든 스토어 언어에 같은 문구)
       language: ko   # 이슈/PR 템플릿 언어 (en | ko)
-      store_locales: ["ko-KR", "en-US", "ja-JP"]   # 스토어 언어 (첫 항목 기본) — 새 기능 노트·등록정보·스크린샷 언어, iOS 는 ko·en-US·ja 로 변환
-      issue_comment_language: auto   # issue helper comment follows the language of the issue (repo | auto | en | ko)
+      issue_comment_language: auto   # 이슈 도우미 댓글 언어 (repo | auto = 이슈에 쓴 언어 | en | ko)
       label_style: en   # 상태 라벨 표기 (en: status: todo / ko: 작업전)
       code_review:
         coderabbit: false
@@ -79,6 +77,8 @@ metadata:
       changelog:
         provider: "commit"
         base_url: ""
+      evidence:
+        level: block
       knowledge:                     # pro-brain knowledge capture (kept on updates)
         enabled: true
         capture_events: ["issue-done", "report"]

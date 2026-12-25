@@ -7,9 +7,9 @@ import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_text_input_field.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 거리 입력 시트 (기록 탭 타깃 거리·비거리): 보여 주는 단위로 숫자 입력 > 확인, 비우고 확인하면 거리 지움
 class DistanceInputSheet extends StatefulWidget {
@@ -23,8 +23,6 @@ class DistanceInputSheet extends StatefulWidget {
   final String title;
   final FlightDistance? distance;
   final DistanceUnit displayUnit;
-
-  static const String confirmLabel = '확인';
 
   /// 시트 결과: 그냥 닫으면 null, 확인이면 (distance: 입력 거리, 비웠으면 null)
   static Future<({FlightDistance? distance})?> show({
@@ -82,6 +80,7 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Padding(
       // 키보드가 올라오면 시트를 그 위로
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -112,7 +111,7 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
                 children: <Widget>[
                   Expanded(
                     child: BsPillButton(
-                      label: BsLabels.cancel,
+                      label: texts.commonCancel,
                       isExpanded: true,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -120,7 +119,7 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
                   const SizedBox(width: BsSpacing.md),
                   Expanded(
                     child: BsPillButton(
-                      label: DistanceInputSheet.confirmLabel,
+                      label: texts.commonConfirm,
                       isPrimary: true,
                       isExpanded: true,
                       onPressed: parsedInput == null

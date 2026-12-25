@@ -23,6 +23,9 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
 
   String? _runningTaskId;
 
+  // 작업 ID 가 생기기 전(색 변환, 해상도 읽기) 눌린 취소
+  bool _isCancelRequested = false;
+
   /// 뒤집기를 겹침·축소보다 먼저 영상에만 적용할지 (iOS·macOS)
   /// 플러그인 Apple 합성기의 기본 순서는 축소 전 중심으로 뒤집어, 축소 저장에서 화면이 (원본 폭 - 출력 폭)만큼 밀림 (#484)
   /// Android 합성기는 뒤집기가 겹침·축소보다 먼저라 그대로
@@ -48,6 +51,7 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required Duration? trimEnd,
     required ValueChanged<double> onProgress,
   }) async {
+    _isCancelRequested = false;
     final String sdrSourcePath = '$outputVideoPath$_sdrSourceSuffix';
     final EditorVideo sourceVideo = EditorVideo.file(
       await _prepareSource(sourceVideoPath, sdrSourcePath),
@@ -160,23 +164,27 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required List<String> videoPaths,
     required String outputVideoPath,
     required ValueChanged<double> onProgress,
-  }) => _renderToFile(
-    outputVideoPath,
-    VideoRenderData(
-      videoSegments: <VideoSegment>[
-        for (final String videoPath in videoPaths)
-          VideoSegment(video: EditorVideo.file(videoPath)),
-      ],
-    ),
-    onProgress,
-  );
+  }) {
+    _isCancelRequested = false;
+    return _renderToFile(
+      outputVideoPath,
+      VideoRenderData(
+        videoSegments: <VideoSegment>[
+          for (final String videoPath in videoPaths)
+            VideoSegment(video: EditorVideo.file(videoPath)),
+        ],
+      ),
+      onProgress,
+    );
+  }
 
-  /// 합성 1회: 취소용 작업 ID 보관 > 진행률 전달 > 파일 쓰기
+  /// 합성 1회: 취소 확인 > 작업 ID 보관 > 진행률 전달 > 파일 쓰기
   Future<void> _renderToFile(
     String outputVideoPath,
     VideoRenderData renderData,
     ValueChanged<double> onProgress,
   ) async {
+    if (_isCancelRequested) throw const VideoExportCancelledException();
     _runningTaskId = renderData.id;
     final StreamSubscription<ProgressModel> progressSubscription = renderData
         .progressStream
@@ -196,6 +204,7 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
 
   @override
   Future<void> cancel() async {
+    _isCancelRequested = true;
     await _colorConverter.cancel();
     final String? taskId = _runningTaskId;
     if (taskId != null) await ProVideoEditor.instance.cancel(taskId);
