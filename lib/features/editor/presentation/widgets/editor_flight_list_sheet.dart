@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/flight_numbering.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_choice_row.dart';
@@ -64,31 +65,33 @@ class EditorFlightListSheet extends StatelessWidget {
         BsSheetTitle(texts.editorPickShot),
         const SizedBox(height: BsSpacing.md),
         Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (final (int flightIndex, BallFlight flight)
-                    in flights.indexed)
-                  if (FlightNumbering.numberOf(flights, flightIndex)
-                      case final int flightNumber) ...<Widget>[
-                    if (flightIndex > 0) const SizedBox(height: BsSpacing.sm),
-                    BsSheetChoiceRow(
-                      title: texts.editorShotName(flightNumber),
-                      valueText: _toRowValue(texts, flight),
-                      semanticLabel: toRowLabel(
-                        texts,
-                        flightNumber: flightNumber,
-                        flight: flight,
+          child: BsBottomFade(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (final (int flightIndex, BallFlight flight)
+                      in flights.indexed)
+                    if (FlightNumbering.numberOf(flights, flightIndex)
+                        case final int flightNumber) ...<Widget>[
+                      if (flightIndex > 0) const SizedBox(height: BsSpacing.sm),
+                      BsSheetChoiceRow(
+                        title: texts.editorShotName(flightNumber),
+                        valueText: _toRowValue(texts, flight),
+                        semanticLabel: toRowLabel(
+                          texts,
+                          flightNumber: flightNumber,
+                          flight: flight,
+                        ),
+                        isSelected: flightIndex == selectedFlightIndex,
+                        trailing: _buildSelectedMark(
+                          flightIndex == selectedFlightIndex,
+                        ),
+                        onPressed: () => Navigator.of(context).pop(flightIndex),
                       ),
-                      isSelected: flightIndex == selectedFlightIndex,
-                      trailing: _buildSelectedMark(
-                        flightIndex == selectedFlightIndex,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(flightIndex),
-                    ),
-                  ],
-              ],
+                    ],
+                ],
+              ),
             ),
           ),
         ),

@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/pro/presentation/pro_burst_scene.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_comparison_table.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_feature_cards.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_shot_stack.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
@@ -86,33 +87,35 @@ class ProOfferSheet extends ConsumerWidget {
           child: Stack(
             children: <Widget>[
               BsScrolledTopScrim(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      SizedBox(
-                        height: sceneHeight,
-                        child: const ProShotStack(),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(BsSpacing.screenEdge),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            const _BrandTitle(),
-                            const SizedBox(height: BsSpacing.xs),
-                            Text(
-                              AppLocalizations.of(context).proSubtitle,
-                              style: _subtitleStyle,
-                            ),
-                            const SizedBox(height: BsSpacing.lg),
-                            const ProFeatureCards(),
-                            const SizedBox(height: BsSpacing.md),
-                            const ProComparisonTable(),
-                          ],
+                child: BsBottomFade(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        SizedBox(
+                          height: sceneHeight,
+                          child: const ProShotStack(),
                         ),
-                      ),
-                    ],
+                        Padding(
+                          padding: const EdgeInsets.all(BsSpacing.screenEdge),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              const _BrandTitle(),
+                              const SizedBox(height: BsSpacing.xs),
+                              Text(
+                                AppLocalizations.of(context).proSubtitle,
+                                style: _subtitleStyle,
+                              ),
+                              const SizedBox(height: BsSpacing.lg),
+                              const ProFeatureCards(),
+                              const SizedBox(height: BsSpacing.md),
+                              const ProComparisonTable(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -222,23 +225,25 @@ class ProOfferSheet extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                SizedBox(height: sceneHeight, child: const ProBurstScene()),
-                const SizedBox(height: BsSpacing.xl),
-                const Center(child: BsProMark(height: BsSizes.proMarkHeight)),
-                const SizedBox(height: BsSpacing.md),
-                BsHeadline(texts.proOwnedTitle),
-                const SizedBox(height: BsSpacing.xs),
-                Text(
-                  texts.proOwnedSubtitle,
-                  textAlign: TextAlign.center,
-                  style: _subtitleStyle,
-                ),
-                const SizedBox(height: BsSpacing.xl),
-              ],
+          child: BsBottomFade(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  SizedBox(height: sceneHeight, child: const ProBurstScene()),
+                  const SizedBox(height: BsSpacing.xl),
+                  const Center(child: BsProMark(height: BsSizes.proMarkHeight)),
+                  const SizedBox(height: BsSpacing.md),
+                  BsHeadline(texts.proOwnedTitle),
+                  const SizedBox(height: BsSpacing.xs),
+                  Text(
+                    texts.proOwnedSubtitle,
+                    textAlign: TextAlign.center,
+                    style: _subtitleStyle,
+                  ),
+                  const SizedBox(height: BsSpacing.xl),
+                ],
+              ),
             ),
           ),
         ),
