@@ -20,6 +20,7 @@ class Shot {
     this.analysis,
     this.hasUserEditedFlights = false,
     this.isDailyAnalysisUncounted = false,
+    this.dailyCountedDay,
     this.refindCount = 0,
     this.gallerySavedAt,
     required this.createdAt,
@@ -47,6 +48,7 @@ class Shot {
   static const String _analysisKey = 'analysis';
   static const String _hasUserEditedFlightsKey = 'hasUserEditedFlights';
   static const String _isDailyAnalysisUncountedKey = 'isDailyAnalysisUncounted';
+  static const String _dailyCountedDayKey = 'dailyCountedDay';
   static const String _refindCountKey = 'refindCount';
   static const String _gallerySavedAtKey = 'gallerySavedAt';
   static const String _createdAtKey = 'createdAt';
@@ -79,6 +81,9 @@ class Shot {
 
   /// 새 영상인데 아직 하루 분석 수에 넣지 않음 (분석을 시작하면 한 번 셈, 이전 저장분은 false)
   final bool isDailyAnalysisUncounted;
+
+  /// 하루 분석 수에 셌고 아직 결과가 없는 날 (실패·타구 0개면 돌려줌, 없으면 null)
+  final DateTime? dailyCountedDay;
 
   /// 타구를 다시 찾은 수 (이전 저장분은 0)
   final int refindCount;
@@ -193,6 +198,7 @@ class Shot {
     analysis: analysis,
     hasUserEditedFlights: hasUserEditedFlights,
     isDailyAnalysisUncounted: isDailyAnalysisUncounted,
+    dailyCountedDay: dailyCountedDay,
     refindCount: refindCount,
     gallerySavedAt: gallerySavedAt,
     createdAt: createdAt,
@@ -207,6 +213,7 @@ class Shot {
     ShotAnalysis? Function()? analysis,
     bool? hasUserEditedFlights,
     bool? isDailyAnalysisUncounted,
+    DateTime? Function()? dailyCountedDay,
     int? refindCount,
     DateTime? gallerySavedAt,
     DateTime? updatedAt,
@@ -225,6 +232,9 @@ class Shot {
       hasUserEditedFlights: hasUserEditedFlights ?? this.hasUserEditedFlights,
       isDailyAnalysisUncounted:
           isDailyAnalysisUncounted ?? this.isDailyAnalysisUncounted,
+      dailyCountedDay: dailyCountedDay != null
+          ? dailyCountedDay()
+          : this.dailyCountedDay,
       refindCount: refindCount ?? this.refindCount,
       gallerySavedAt: gallerySavedAt ?? this.gallerySavedAt,
       createdAt: createdAt,
@@ -245,6 +255,8 @@ class Shot {
     _analysisKey: analysis?.toJson(),
     _hasUserEditedFlightsKey: hasUserEditedFlights,
     if (isDailyAnalysisUncounted) _isDailyAnalysisUncountedKey: true,
+    if (dailyCountedDay != null)
+      _dailyCountedDayKey: dailyCountedDay!.toIso8601String(),
     if (refindCount > 0) _refindCountKey: refindCount,
     if (gallerySavedAt != null)
       _gallerySavedAtKey: gallerySavedAt!.toIso8601String(),
@@ -294,6 +306,7 @@ class Shot {
           ? hasUserEditedFlightsValue
           : _isLegacyUserEditedFlights(content, analysis, updatedAt),
       isDailyAnalysisUncounted: json[_isDailyAnalysisUncountedKey] == true,
+      dailyCountedDay: _readDateTime(json[_dailyCountedDayKey]),
       refindCount: refindCountValue is int && refindCountValue > 0
           ? refindCountValue
           : 0,

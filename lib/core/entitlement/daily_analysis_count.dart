@@ -33,6 +33,12 @@ class DailyAnalysisCount {
 
   DailyAnalysisCount added() => DailyAnalysisCount(day: day, count: count + 1);
 
+  /// countedDay 에 센 것 하나를 돌려줌: 날짜가 지났으면 그대로, 0 밑으로는 안 내려감
+  DailyAnalysisCount refunded(DateTime countedDay) =>
+      day == countedDay && count > 0
+      ? DailyAnalysisCount(day: day, count: count - 1)
+      : this;
+
   /// 다음에 다시 열리는 때 (센 날짜의 다음 0시)
   DateTime get resetAt => DateTime(day.year, day.month, day.day + 1);
 
@@ -65,7 +71,7 @@ final dailyAnalysisCountProvider =
       DailyAnalysisCountNotifier.new,
     );
 
-/// 저장된 하루 분석 수 불러오기, 더하기, 날짜가 바뀌면 0
+/// 저장된 하루 분석 수 불러오기, 더하기, 돌려주기, 날짜가 바뀌면 0
 class DailyAnalysisCountNotifier extends Notifier<DailyAnalysisCount> {
   // preferences.json: 하루 분석 수 {day, count}
   static const String preferenceKey = 'dailyAnalysisCount';
@@ -99,12 +105,26 @@ class DailyAnalysisCountNotifier extends Notifier<DailyAnalysisCount> {
   }
 
   /// 분석 시작 1건 더하기
-  Future<void> add() async {
+  Future<void> add() => _change('added', (DailyAnalysisCount today) {
+    return today.added();
+  });
+
+  /// 실패·타구 0개로 끝난 1건 돌려주기
+  Future<void> refund(DateTime countedDay) => _change(
+    'refunded',
+    (DailyAnalysisCount today) => today.refunded(countedDay),
+  );
+
+  /// 오늘 값 바꾸기 > 저장
+  Future<void> _change(
+    String changeName,
+    DailyAnalysisCount Function(DailyAnalysisCount today) change,
+  ) async {
     await restored;
     if (!ref.mounted) return;
     refresh();
-    state = state.added();
-    AppLogger.info(_logTag, 'added : count=${state.count}');
+    state = change(state);
+    AppLogger.info(_logTag, '$changeName : count=${state.count}');
     try {
       await ref
           .read(appPreferenceStoreProvider)
