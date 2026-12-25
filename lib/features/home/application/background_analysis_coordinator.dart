@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/new_shot_mirror_notifier.dart';
+import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 import 'package:ballpen_shot/features/home/application/orphaned_analysis_resumer.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_reader.dart';
 import 'package:ballpen_shot/features/home/application/shot_analysis_job_recorder.dart';
@@ -359,7 +360,7 @@ class BackgroundAnalysisCoordinator {
     if (deletedShotIds.isNotEmpty) _queue.removeShotJobs(deletedShotIds);
   }
 
-  /// 삭제 대기 변화: 새로 숨긴 샷의 작업 빼기(분석 기록은 남김) > 되돌려 다시 보이는 샷 중 분석이 끝나지 않은 샷 다시 대기열에
+  /// 삭제 대기 변화: 새로 숨긴 샷의 작업 빼기(분석 기록은 남기고 끊긴 시도는 세지 않음) > 되돌려 다시 보이는 샷 중 분석이 끝나지 않은 샷 다시 대기열에
   /// 실제 삭제된 샷은 보관함에 없어 건너뜀
   void _onHiddenShotsChanged(
     Set<String>? previousHiddenShotIds,
@@ -372,7 +373,14 @@ class BackgroundAnalysisCoordinator {
         _logTag,
         'jobs removed for deletion : count=${newlyHiddenShotIds.length}',
       );
+      // 분석 중이던 샷은 그 시도 -1 (대기 중이던 샷은 센 시도가 없음)
+      final String? analyzingShotId = AnalyzingShotMarker.findAnalyzingShotId(
+        _ref.read(analysisQueueProvider),
+      );
       _queue.removeShotJobs(newlyHiddenShotIds);
+      if (newlyHiddenShotIds.contains(analyzingShotId)) {
+        unawaited(_jobRecorder.revertAttempt(analyzingShotId!));
+      }
     }
     for (final String shotId in previous.difference(hiddenShotIds)) {
       final Shot? shot = _readLibrary()?.findShot(shotId);

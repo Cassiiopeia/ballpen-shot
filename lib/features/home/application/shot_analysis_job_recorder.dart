@@ -22,8 +22,15 @@ class ShotAnalysisJobRecorder {
   ShotAnalysisRecorder get _recorder => _ref.read(shotAnalysisRecorderProvider);
 
   /// 시작(시도 +1, 새 영상은 하루 분석 수에 더함) / 멈춤(시도 -1) / 끝 / 실패 반영(결과 없으면 하루 수 돌려줌), 끝·실패는 판단값도 저장
-  Future<void> recordJobStatus(String shotId, AnalysisJob job) {
-    final Future<void> recorded = _lastRecord.then((_) => _record(shotId, job));
+  Future<void> recordJobStatus(String shotId, AnalysisJob job) =>
+      _chain(() => _record(shotId, job));
+
+  /// 대기열에서 빼며 끊긴 시도 -1 (앞선 '시작' 기록 뒤에)
+  Future<void> revertAttempt(String shotId) =>
+      _chain(() => _recorder.recordAttemptReverted(shotId));
+
+  Future<void> _chain(Future<void> Function() record) {
+    final Future<void> recorded = _lastRecord.then((_) => record());
     // 한 건이 실패해도 다음 기록은 이어짐 (오류는 호출한 쪽으로)
     _lastRecord = recorded.catchError((Object _) {});
     return recorded;
