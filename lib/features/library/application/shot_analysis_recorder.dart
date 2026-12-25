@@ -106,13 +106,22 @@ class ShotAnalysisRecorder {
         ),
       );
 
-  /// 타구 다시 찾기 1회 씀
-  Future<void> recordRefind(String shotId) => _changeShot(
-    'refind used',
+  /// 타구 다시 찾기 요청: 결과가 나오면 셈
+  Future<void> recordRefindRequested(String shotId) => _changeShot(
+    'refind requested',
     shotId,
-    (Shot latestShot, _) =>
-        latestShot.copyWith(refindCount: latestShot.refindCount + 1),
+    (Shot latestShot, _) => latestShot.copyWith(isRefindPending: true),
   );
+
+  /// 편집 화면 안 분석(치는 순간 지정)이 타구를 찾음 (대기열 분석은 recordFinished 가 셈)
+  Future<void> recordRefindResult(String shotId) async {
+    if (!(_findShot(shotId)?.isRefindPending ?? false)) return;
+    await _changeShot(
+      'refind used',
+      shotId,
+      (Shot latestShot, _) => latestShot.withRefindResult(),
+    );
+  }
 
   /// 분석 취소: 기록을 지워 다시 예약되지 않게 함 (고른 구간은 남김)
   Future<void> clearAnalysis(String shotId) => _changeShot(

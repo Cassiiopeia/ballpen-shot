@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -183,7 +185,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     }
   }
 
-  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 타구의 완성 선 장면 > 점 수 알림 > 고르기 끝
+  /// 고른 순간에서 찾은 타구 적용: 추가 + 선택(점 손잡이 보임) > 첫 타구의 완성 선 장면 > 점 수 알림 > 고르기 끝 > 다시 찾기 결과 셈
   void _applyPickedShots() {
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
@@ -194,6 +196,11 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
     ref.read(impactPickProvider.notifier).finish();
+    final String? shotId = _session.shotId;
+    if (shotId == null) return;
+    unawaited(
+      ref.read(shotAnalysisRecorderProvider).recordRefindResult(shotId),
+    );
   }
 
   /// 분석 끝 > 다음 할 일 (실패로 바뀜, 못 찾음·후보 알림이 새로 뜸, 화면 밖 결과 포함)

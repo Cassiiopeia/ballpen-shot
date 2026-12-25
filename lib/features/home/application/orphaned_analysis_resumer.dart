@@ -26,7 +26,7 @@ final interruptedAnalysisResumeDelayProvider = Provider<Duration>(
 );
 
 /// 끝나지 않은 분석 재예약: 대기열에 작업이 없는데 pending 인 샷(앱이 도중에 꺼짐, 대기열 밖에서 만든 샷)을 다시 대기열에 넣거나 실패로 기록
-/// 순서(앱 실행당 한 번): 끝난 샷의 남은 하루 수 정산 (#933) > 직전 종료가 샷 처리와 무관하면 시도 되돌림 > 분석 중 표식이 남았으면 그 샷의 꺼진 횟수 +1·재개 지연 (#203)
+/// 순서(앱 실행당 한 번): 직전 종료가 샷 처리와 무관하면 시도 되돌림 > 분석 중 표식이 남았으면 그 샷의 꺼진 횟수 +1 > 끝났거나 멈춘 샷의 남은 하루 수 정산 > 재개 지연
 /// 이후 오래된 샷부터(꺼진 적 있는 샷은 뒤로) 재예약, 시도 상한이면 실패 기록·알림
 /// 꺼진 횟수 상한이면 실패가 아니라 멈춤: 자동 시작하지 않고 다음 샷 진행, 사용자가 눌러 이어 함 (#526)
 class OrphanedAnalysisResumer {
@@ -61,9 +61,13 @@ class OrphanedAnalysisResumer {
       if (!_ref.mounted || _hasRequestInFlight()) return;
       if (!_isPreviousExitApplied) {
         _isPreviousExitApplied = true;
-        await _settleEndedShots();
         await _revertAttemptsForUnrelatedExit(marker, previousExit);
-        if (await _recordInterruptedShot(marker, previousExit)) {
+        final bool wasInterrupted = await _recordInterruptedShot(
+          marker,
+          previousExit,
+        );
+        await _settleStoppedShots();
+        if (wasInterrupted) {
           await _waitBeforeResumingInterruptedAnalysis();
         }
       }
@@ -82,9 +86,9 @@ class OrphanedAnalysisResumer {
     }
   }
 
-  /// 끝난 기록만 저장하고 꺼진 샷: 센 날짜가 남아 있으면 결과에 따라 확정하거나 돌려줌
-  /// 대기열에 작업이 있는 샷은 그 작업이 정산하므로 건너뜀
-  Future<void> _settleEndedShots() async {
+  /// 끝난 기록만 저장하고 꺼진 샷, 거듭 꺼져 멈춘 샷: 센 날짜가 남아 있으면 결과에 따라 확정하거나 돌려줌
+  /// (멈춘 샷은 이어 분석을 시작할 때 다시 셈) 대기열에 작업이 있는 샷은 그 작업이 정산하므로 건너뜀
+  Future<void> _settleStoppedShots() async {
     final ShotLibraryState? library = _ref.read(shotLibraryProvider).value;
     if (library == null) return;
     final Set<String> queuedShotIds = <String>{
@@ -95,7 +99,8 @@ class OrphanedAnalysisResumer {
       final ShotAnalysis? analysis = shot.analysis;
       if (shot.dailyCountedDay == null ||
           analysis == null ||
-          analysis.status == ShotAnalysisStatus.pending ||
+          (analysis.status == ShotAnalysisStatus.pending &&
+              !analysis.isPausedByInterruptions) ||
           queuedShotIds.contains(shot.id)) {
         continue;
       }

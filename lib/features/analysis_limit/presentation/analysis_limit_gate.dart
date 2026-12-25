@@ -89,7 +89,7 @@ Future<bool> confirmNewVideo(
   return accepted.isNotEmpty;
 }
 
-/// 다시 분석 전: 아직 세지 않은 새 영상은 남은 분석 수 안에서, 센 영상은 다시 찾기 무료 1회
+/// 다시 분석 전: 아직 세지 않은 새 영상은 남은 분석 수 안에서, 센 영상은 다시 찾기 무료 1회 (요청만 남기고 결과가 나오면 셈)
 /// (결과를 못 얻은 분석의 재시도는 세지 않음, reservedNewVideoCount: 같은 묶음에서 먼저 통과한 새 영상 수)
 /// 진행해도 되면 true, 아니면 안내 시트를 보이고 false
 Future<bool> confirmRefind(
@@ -119,7 +119,7 @@ Future<bool> confirmRefind(
     await showProOfferSheet(context, ref);
     if (ref.read(featureAccessProvider).isLimited) return false;
   }
-  await ref.read(shotAnalysisRecorderProvider).recordRefind(shotId);
+  await ref.read(shotAnalysisRecorderProvider).recordRefindRequested(shotId);
   return true;
 }
 

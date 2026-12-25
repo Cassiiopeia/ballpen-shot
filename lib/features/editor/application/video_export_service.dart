@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/video/export_directory_name.dart';
 import 'package:ballpen_shot/features/editor/application/export_file_namer.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
@@ -316,7 +317,8 @@ class VideoExportService {
   Future<Directory> _createExportDirectory() async {
     final Directory workDirectory = await _resolveWorkDirectory();
     return Directory(
-      '${workDirectory.path}/video_export_${DateTime.now().microsecondsSinceEpoch}',
+      '${workDirectory.path}/$exportDirectoryNamePrefix'
+      '${DateTime.now().microsecondsSinceEpoch}',
     ).create(recursive: true);
   }
 

@@ -93,10 +93,16 @@ class _HomePageState extends ConsumerState<HomePage>
     if (mounted) await onPickVideoPressed();
   }
 
+  /// 멈춘 샷 이어 분석: 하루 수를 돌려받은 샷은 남은 분석 수 안에서
+  Future<void> _resumePausedShot(String shotId) async {
+    if (!await confirmRefind(context, ref, shotId) || !mounted) return;
+    await analysisCoordinator.resumePausedShot(shotId);
+  }
+
   /// 샷 열기: 예전 HDR 영상 SDR 교체(원본 보존) > 저장된 영상 사본 초기화 > 이어서 편집 (거듭 꺼져 멈춘 샷은 열지 않고 이어서 분석)
   Future<void> _onShotPressed(Shot shot) {
     if (shot.analysis?.isPausedByInterruptions ?? false) {
-      return analysisCoordinator.resumePausedShot(shot.id);
+      return _resumePausedShot(shot.id);
     }
     final String? videoFilePath = _resolveVideoFilePath(shot);
     return openEditor(
