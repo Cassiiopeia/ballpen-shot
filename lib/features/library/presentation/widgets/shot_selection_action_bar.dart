@@ -41,7 +41,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   // 왼쪽 패널의 주 동작 칸 수 (삭제 칸과 같은 폭이 되게 flex로 씀)
   static const int _mainActionCount = 5;
   // 작업 줄 글자 크기 하한 (이보다 작아지면 읽기 어려움)
-  static const double _minimumLabelSize = 9.5;
+  static const double _minimumLabelSize = 8.8;
 
   // 고른 샷 (격자 순서)
   final List<Shot> selectedShots;
@@ -105,7 +105,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
 
   /// 한 칸의 글자 폭: 간격을 뺀 6칸 등분 - 옆 칸과의 여백
   double _toLabelSlotWidth(double barWidth) =>
-      (barWidth - BsSpacing.sm) / (_mainActionCount + 1) - BsSpacing.xxs * 2;
+      (barWidth - BsSpacing.sm) / (_mainActionCount + 1) - BsSpacing.sm;
 
   /// 모든 칸이 함께 쓰는 글자 크기와 줄 수, null 이면 아이콘만
   ({double size, int lines})? _resolveLabelFit(
