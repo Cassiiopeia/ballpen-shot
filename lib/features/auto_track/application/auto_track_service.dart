@@ -1,34 +1,23 @@
-import 'package:ballpen_shot/features/auto_track/application/traced_compute.dart';
-
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
-import 'package:ballpen_shot/features/auto_track/application/auto_track_result_builder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/ball_model_stage.dart';
-import 'package:ballpen_shot/features/auto_track/application/camera_motion_stage.dart';
-import 'package:ballpen_shot/features/auto_track/application/coarse_scan_stage.dart';
-import 'package:ballpen_shot/features/auto_track/application/dense_range_reader.dart';
-import 'package:ballpen_shot/features/auto_track/application/flight_gap_bridge_stage.dart';
-import 'package:ballpen_shot/features/auto_track/application/flight_landing_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/foot_region_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/model_flight_fallback.dart';
+import 'package:ballpen_shot/features/auto_track/application/rule_analysis_stage.dart';
 import 'package:ballpen_shot/features/auto_track/application/sound_analysis_stage.dart';
+import 'package:ballpen_shot/features/auto_track/application/trajectory_assembly_stage.dart';
 import 'package:ballpen_shot/features/auto_track/data/native_heap_trim.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_audio_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_frame_source.dart';
 import 'package:ballpen_shot/features/auto_track/data/swing_resource_releaser.dart';
-import 'package:ballpen_shot/features/auto_track/data/swing_region_source.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_settings.dart';
 import 'package:ballpen_shot/features/auto_track/domain/ball_model_runtime.dart';
-import 'package:ballpen_shot/features/auto_track/domain/coarse_analyzer.dart';
-import 'package:ballpen_shot/features/auto_track/domain/dense_analyzer.dart';
 import 'package:ballpen_shot/features/auto_track/application/memory_budget_controller.dart';
-import 'package:ballpen_shot/features/auto_track/domain/gray_frame.dart';
 import 'package:ballpen_shot/features/auto_track/domain/impact_candidate.dart';
-import 'package:ballpen_shot/features/auto_track/domain/picked_impact_times.dart';
 
 /// 자동 감지 실행: 소리 분석 > (모델 실행기가 있으면) 학습 모델 경로 > 규칙 방식: 발밑 영역 원본 해상도 판정 > (타구가 없으면) 솎아 읽으며 묶음마다 정지 공 탐색(isolate) > 사라진 구간만 전 프레임 분석(isolate) > 타구 분류 > 카메라 움직임(isolate) > 장면 컷·끊긴 비행 잇기(#177)
 /// 모든 읽기에 시간 제한: 소리 실패는 무음으로 계속, 솎아 읽기 실패는 실패로 종료, 구간 읽기 실패는 그 구간만 건너뜀
@@ -58,8 +47,6 @@ class AutoTrackService {
   // 시간 제한: 영상 정보, 프레임 묶음 하나
   static const Duration infoTimeout = standstillTimeout;
   static const Duration chunkTimeout = standstillTimeout;
-  // 진행률 중 거친 탐색 마무리까지의 끝 (나머지는 구간 분석)
-  static const double coarseFinishProgressEnd = 0.75;
 
   /// 분석 실행 + 내부 판단값 요약 기록 (성공·실패·취소 공통)
   /// 메모리 예산이 있으면 시작 시 등급 선택 > 분석 중 등급 값 사용, 끝나면(성공·실패·취소 공통) 소스 자원 반환 + 주기 재확인 멈춤
@@ -201,7 +188,7 @@ class AutoTrackService {
       );
     }
     final List<ImpactCandidate> candidates = modelCandidates == null
-        ? await _analyzeByRules(
+        ? await RuleAnalysisStage.analyze(
             frameSource: frameSource,
             videoInfo: videoInfo,
             settings: settings,
@@ -209,6 +196,7 @@ class AutoTrackService {
             run: run,
             diagnostics: diagnostics,
             pickedImpactTime: pickedImpactTime,
+            chunkTimeout: chunkTimeout,
           )
         // 비행 점 0개 확정 타구는 규칙 발밑 영역 판정의 발사 점으로 대체 (#177)
         : await ModelFlightFallback.fillEmptyFlights(
@@ -228,68 +216,18 @@ class AutoTrackService {
             ),
           );
     run.throwIfCancelled();
-    final AutoTrackResult autoTrackResult = await _buildTrajectories(
+    final AutoTrackResult autoTrackResult = await TrajectoryAssemblyStage.build(
       candidates: candidates,
       frameSource: frameSource,
       videoInfo: videoInfo,
       run: run,
       diagnostics: diagnostics,
+      chunkTimeout: chunkTimeout,
     );
     run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
     run.report(AutoTrackStage.buildingTrajectory, 1);
     AutoTrackResultLogger.log(autoTrackResult);
     return autoTrackResult;
-  }
-
-  /// 궤적 조립: 결과 조립 > 카메라 움직임 > 끊긴 비행 잇기 > 착지 외삽
-  Future<AutoTrackResult> _buildTrajectories({
-    required List<ImpactCandidate> candidates,
-    required SwingFrameSource frameSource,
-    required SwingVideoInfo videoInfo,
-    required AutoTrackRun run,
-    required AnalysisDiagnosticsRecorder diagnostics,
-  }) async {
-    // 궤적 있는 후보에 임팩트 프레임 기준 카메라 움직임 붙이기 (#135)
-    final AutoTrackResult motionResult = await CameraMotionStage.attach(
-      trackedResult: AutoTrackResultBuilder.build(
-        candidates,
-        videoInfo,
-        run.stageMilliseconds,
-        diagnostics,
-      ),
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      run: run,
-      chunkTimeout: chunkTimeout,
-    );
-    // 장면 컷 뒤 숨김 + 시야 밖으로 나간 공을 하강과 잇기 (#177, 메모리 부족 재시도면 건너뜀 #281)
-    final AutoTrackResult bridgedResult = run.isLowMemoryRetry
-        ? _skipOptionalStage(motionResult, 'flightGapBridge')
-        : await FlightGapBridgeStage.apply(
-            trackedResult: motionResult,
-            frameSource: frameSource,
-            videoInfo: videoInfo,
-            run: run,
-            chunkTimeout: chunkTimeout,
-          );
-    // 관측이 끝난 뒤 정점·하강·착지를 원근 비행 맞춤으로 잇기 (#249)
-    return FlightLandingStage.apply(
-      trackedResult: bridgedResult,
-      videoInfo: videoInfo,
-      run: run,
-    );
-  }
-
-  /// 선택 단계 건너뜀 기록 > 결과 그대로
-  static AutoTrackResult _skipOptionalStage(
-    AutoTrackResult trackedResult,
-    String stageName,
-  ) {
-    AppLogger.info(
-      autoTrackAnalyzeLogTag,
-      'optional stage skipped : stage=$stageName reason=lowMemoryRetry',
-    );
-    return trackedResult;
   }
 
   /// 학습 모델 경로 (적용 불가·실패면 null, 실패는 로그 후 규칙 방식으로 물러남, 취소는 그대로 전달)
@@ -326,51 +264,6 @@ class AutoTrackService {
     }
   }
 
-  /// 규칙 방식: 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색으로 대체
-  /// 고른 타격 순간: 발밑 영역을 읽는 소스는 그 창 결과가 전부, 못 읽는 소스는 전체 탐색 뒤 고른 시각 앞뒤만
-  Future<List<ImpactCandidate>> _analyzeByRules({
-    required SwingFrameSource frameSource,
-    required SwingVideoInfo videoInfo,
-    required AnalysisSettings settings,
-    required SoundAnalysis sound,
-    required AutoTrackRun run,
-    required AnalysisDiagnosticsRecorder diagnostics,
-    required Duration? pickedImpactTime,
-  }) async {
-    final List<ImpactCandidate> footCandidates = await FootRegionStage.analyze(
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      settings: settings,
-      sound: sound,
-      run: run,
-      diagnostics: diagnostics,
-      chunkTimeout: chunkTimeout,
-    );
-    if (footCandidates.isNotEmpty ||
-        (pickedImpactTime != null && frameSource is SwingRegionSource)) {
-      return footCandidates;
-    }
-    final List<ImpactCandidate> wholeCandidates = await _analyzeWholeFrames(
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      settings: settings,
-      sound: sound,
-      run: run,
-      diagnostics: diagnostics,
-    );
-    if (pickedImpactTime == null) return wholeCandidates;
-    final double pickedSeconds =
-        pickedImpactTime.inMicroseconds / Duration.microsecondsPerSecond;
-    return <ImpactCandidate>[
-      for (final ImpactCandidate candidate in wholeCandidates)
-        if (PickedImpactTimes.isWithinPickedRange(
-          candidate.timeSeconds,
-          pickedSeconds,
-        ))
-          candidate,
-    ];
-  }
-
   /// 영상 정보 읽기 (프레임 0장이면 실패)
   Future<SwingVideoInfo> _readVideoInfo(
     SwingFrameSource frameSource,
@@ -392,104 +285,5 @@ class AutoTrackService {
     );
     diagnostics.recordVideoInfo(videoInfo);
     return videoInfo;
-  }
-
-  /// 저해상도 전체 탐색: 솎아 읽기 > 거친 탐색 마무리 > 구간 분석
-  Future<List<ImpactCandidate>> _analyzeWholeFrames({
-    required SwingFrameSource frameSource,
-    required SwingVideoInfo videoInfo,
-    required AnalysisSettings settings,
-    required SoundAnalysis sound,
-    required AutoTrackRun run,
-    required AnalysisDiagnosticsRecorder diagnostics,
-  }) async {
-    final CoarseScan coarseScan = await CoarseScanStage.scanFrames(
-      frameSource,
-      videoInfo,
-      settings,
-      run,
-      chunkTimeout,
-      progressStart: frameSource is SwingRegionSource
-          ? FootRegionStage.progressEnd
-          : SoundAnalysisStage.soundProgressEnd,
-    );
-    final CoarseAnalysisResult coarseResult = await CoarseScanStage.finish(
-      coarseScan,
-      settings,
-      videoInfo,
-      run,
-      diagnostics,
-    );
-    final List<ImpactCandidate> candidates = await _analyzeDenseRanges(
-      frameSource: frameSource,
-      videoInfo: videoInfo,
-      settings: settings,
-      sound: sound,
-      coarseScan: coarseScan,
-      denseRanges: coarseResult.denseRanges,
-      run: run,
-      diagnostics: diagnostics,
-    );
-    AutoTrackResultLogger.logWholeFrameScan(
-      restBallCount: coarseResult.restBallCount,
-      denseRangeCount: coarseResult.denseRanges.length,
-      coarseFrameCount: coarseScan.frameIndices.length,
-    );
-    return candidates;
-  }
-
-  /// 공이 사라진 구간만 전 프레임으로 다시 읽어 분석
-  Future<List<ImpactCandidate>> _analyzeDenseRanges({
-    required SwingFrameSource frameSource,
-    required SwingVideoInfo videoInfo,
-    required AnalysisSettings settings,
-    required SoundAnalysis sound,
-    required CoarseScan coarseScan,
-    required List<DenseRange> denseRanges,
-    required AutoTrackRun run,
-    required AnalysisDiagnosticsRecorder diagnostics,
-  }) async {
-    final List<ImpactCandidate> candidates = <ImpactCandidate>[];
-    for (final (int rangeIndex, DenseRange range) in denseRanges.indexed) {
-      double toProgress(double rangeShare) =>
-          coarseFinishProgressEnd +
-          (CameraMotionStage.progressStart - coarseFinishProgressEnd) *
-              (rangeIndex + rangeShare) /
-              denseRanges.length;
-      run.report(AutoTrackStage.buildingTrajectory, toProgress(0));
-      final List<GrayFrame>? denseFrames = await run.timeStage(
-        'denseRead',
-        () => DenseRangeReader.readOrNull(
-          frameSource,
-          range,
-          videoInfo,
-          run,
-          diagnostics,
-          chunkTimeout,
-          (double share) =>
-              run.report(AutoTrackStage.buildingTrajectory, toProgress(share)),
-        ),
-      );
-      if (denseFrames == null) continue;
-      candidates.addAll(
-        await run.timeStage(
-          'denseAnalysis',
-          () => tracedCompute(
-            DenseAnalyzer.analyze,
-            DenseAnalysisInput(
-              denseFrames: denseFrames,
-              range: range,
-              referencePixels: coarseScan.referencePixels!,
-              soundTransients: sound.soundTransients,
-              hasMeaningfulSoundCandidate: sound.hasMeaningfulSoundCandidate,
-              settings: settings,
-              videoDurationSeconds: videoInfo.durationSeconds,
-            ),
-            workName: 'denseAnalyze',
-          ),
-        ),
-      );
-    }
-    return candidates;
   }
 }
