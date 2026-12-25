@@ -77,7 +77,12 @@ abstract final class TrajectoryLandingBend {
       hasTail
           ? _keepOriginal(moved, base, tail)
           : redrawn != null
-          ? LandingEnd(points: moved.points, tail: moved.tail.asAppended())
+          ? LandingEnd(
+              points: moved.points,
+              tail: moved.tail.asAppended(
+                isAfterRemoval: base.isPredictionRemoved,
+              ),
+            )
           : moved,
       isEndMovable: redrawn == null,
     );
@@ -96,8 +101,8 @@ abstract final class TrajectoryLandingBend {
       virtualSpans: flight.virtualSpans,
       tail: null,
     );
-    if (_isAutoEndInAir(tailless)) return tailless;
-    // 끝이 공중이 아닌데 꼬리가 붙은 타구 = 예측을 지운 타구: 그 표시를 되살려 관측 점은 그대로
+    if (!tail.isAppendedAfterRemoval) return tailless;
+    // 지운 예측 표시 되살림
     return tailless.withPrediction(
       points: tailless.points,
       virtualSpans: tailless.virtualSpans,
