@@ -63,12 +63,12 @@ Future<List<String>> confirmNewVideos(
     accepted = accepted.sublist(0, latestRemaining);
   }
   // 반환과 자리 예약(importVideos) 사이에 await 가 없게 삭제는 뒤에서
-  unawaited(_deleteTemporaryVideos(videoPaths.sublist(accepted.length)));
+  unawaited(deleteUnanalyzedVideos(videoPaths.sublist(accepted.length)));
   return accepted;
 }
 
 /// 분석하지 않는 영상의 임시 사본 삭제
-Future<void> _deleteTemporaryVideos(List<String> videoPaths) async {
+Future<void> deleteUnanalyzedVideos(List<String> videoPaths) async {
   const TemporaryVideoCopies temporaryCopies = TemporaryVideoCopies();
   for (final String path in videoPaths) {
     await temporaryCopies.delete(path);

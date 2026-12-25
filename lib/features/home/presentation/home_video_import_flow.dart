@@ -84,7 +84,7 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
     );
   }
 
-  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 카드), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
+  /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수·합친 길이 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 카드), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
   Future<void> openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
     // null 이면 열지 않음 (남은 분석 수 부족)
@@ -103,7 +103,12 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
     EditorSession? session;
     if (pickResult.status == SwingVideoPickStatus.multiple) {
       final List<String> videoPaths = mounted
-          ? await confirmNewVideos(context, ref, pickResult.videoPaths)
+          ? await confirmNewVideoBatch(
+              context,
+              ref,
+              pickResult.videoPaths,
+              readVideoDuration: videoPicker.readVideoDuration,
+            )
           : const <String>[];
       // 하나씩 넣는 동안 홈을 막지 않음 (진행·취소는 분석 카드 자리)
       if (videoPaths.isNotEmpty) {
