@@ -7,6 +7,7 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_flowing_lines.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pressable.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -70,12 +71,12 @@ class SettingsProSection extends ConsumerWidget {
                   children: <Widget>[
                     const BsProMark(height: BsSizes.proMarkHeight),
                     const SizedBox(height: BsSpacing.xl),
-                    Text(title, style: BsTypography.sectionTitle),
+                    BsWordText(title, style: BsTypography.sectionTitle),
                     const SizedBox(height: BsSpacing.xxs),
                     // 긴 번역이 오른쪽 선 그림까지 뻗지 않게 폭 제한
                     FractionallySizedBox(
                       widthFactor: _statusWidthFraction,
-                      child: Text(statusText, style: BsTypography.meta),
+                      child: BsWordText(statusText, style: BsTypography.meta),
                     ),
                   ],
                 ),

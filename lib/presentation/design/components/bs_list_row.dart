@@ -6,6 +6,7 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
+import 'bs_word_text.dart';
 
 /// 목록 줄: [아이콘] 이름/설명 … [값] [오른쪽 위젯 | 꺾쇠]. 줄 전체가 누름 영역
 class BsListRow extends StatelessWidget {
@@ -105,10 +106,10 @@ class BsListRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(title, style: BsTypography.sectionTitle),
+        BsWordText(title, style: BsTypography.sectionTitle),
         if (description != null) ...<Widget>[
           const SizedBox(height: BsSpacing.xs),
-          Text(
+          BsWordText(
             description,
             style: BsTypography.body.copyWith(color: BsColors.textSecondary),
           ),
