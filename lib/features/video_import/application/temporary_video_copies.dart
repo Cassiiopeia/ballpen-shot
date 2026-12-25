@@ -5,8 +5,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/core/video/export_directory_name.dart';
 
-/// 영상을 들여오며 임시 폴더에 생기는 사본: 사용 끝난 사본 삭제, 지난 실행이 남긴 사본 정리
+/// 앱이 임시 폴더에 만드는 영상: 들여온 사본 삭제, 지난 실행이 남긴 사본·저장용 폴더 정리
 /// 임시 폴더 밖(갤러리 원본, 보관함)은 대상 아님
 class TemporaryVideoCopies {
   const TemporaryVideoCopies({
@@ -20,6 +21,9 @@ class TemporaryVideoCopies {
   static const String _logTag = 'temporary video';
 
   static final RegExp _sdrCopyName = RegExp('^$sdrCopyNamePrefix\\d+\\.mp4\$');
+  static final RegExp _exportDirectoryName = RegExp(
+    '^$exportDirectoryNamePrefix(\\d+)\$',
+  );
   // 영상 선택기가 사본마다 만드는 폴더 이름 (UUID)
   static final RegExp _pickerDirectoryName = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
@@ -61,11 +65,16 @@ class TemporaryVideoCopies {
         return;
       }
     } on FileSystemException catch (error) {
-      AppLogger.warning('temporary video copies', 'delete failed', error: error);
+      AppLogger.warning(
+        'temporary video copies',
+        'delete failed',
+        error: error,
+      );
     }
   }
 
-  /// 오래된 SDR 사본, 영상만 남은 선택기 폴더 삭제
+  /// 오래된 SDR 사본, 영상만 남은 선택기 폴더, now 전에 만든 저장용 폴더 삭제
+  /// now 는 앱을 켠 때: 그 뒤에 만든 저장용 폴더(지금 저장 중)는 건드리지 않음
   Future<void> deleteLeftovers({required DateTime now}) async {
     if (kIsWeb) return;
     int deletedCount = 0;
@@ -86,11 +95,21 @@ class TemporaryVideoCopies {
     }
   }
 
-  /// 항목 하나: 이름 확인 > 나이 확인 > 삭제
+  /// 항목 하나: 이름 확인 > 저장용 폴더는 만든 때, 그 밖은 나이 확인 > 삭제
   Future<bool> _deleteIfLeftover(FileSystemEntity entry, DateTime now) async {
     final String name = entry.uri.pathSegments.lastWhere(
       (String segment) => segment.isNotEmpty,
     );
+    final RegExpMatch? export = entry is Directory
+        ? _exportDirectoryName.firstMatch(name)
+        : null;
+    if (export != null) {
+      final int? createdAt = int.tryParse(export.group(1)!);
+      if (createdAt == null || createdAt >= now.microsecondsSinceEpoch) {
+        return false;
+      }
+      return _delete(entry);
+    }
     final bool isSdrCopy = entry is File && _sdrCopyName.hasMatch(name);
     final bool isPickerDirectory =
         entry is Directory && _pickerDirectoryName.hasMatch(name);
@@ -100,6 +119,15 @@ class TemporaryVideoCopies {
       final FileStat stat = await entry.stat();
       if (now.difference(stat.changed) < leftoverMinimumAge) return false;
       if (entry is Directory && !await _hasOnlyVideos(entry)) return false;
+    } on FileSystemException catch (error) {
+      AppLogger.warning(_logTag, 'delete skipped', error: error.message);
+      return false;
+    }
+    return _delete(entry);
+  }
+
+  Future<bool> _delete(FileSystemEntity entry) async {
+    try {
       await entry.delete(recursive: true);
       return true;
     } on FileSystemException catch (error) {

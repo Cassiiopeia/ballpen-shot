@@ -27,9 +27,21 @@ class DailyAnalysisCount {
   static DateTime toDay(DateTime time) =>
       DateTime(time.year, time.month, time.day);
 
-  /// now 기준 값: 날짜가 지났으면 0, 시계를 뒤로 돌렸으면 센 날짜와 수를 그대로 (늘지 않음)
-  DailyAnalysisCount rolledTo(DateTime now) =>
-      toDay(now).isAfter(day) ? DailyAnalysisCount(day: toDay(now)) : this;
+  // 센 날짜가 이보다 더 앞서 있으면 잘못된 폰 날짜로 봄 (그 이하는 시간대 이동)
+  static const int _maximumDaysAhead = 2;
+
+  /// now 기준 값: 날짜가 지났으면 0, 시계를 조금 뒤로 돌렸으면 센 날짜와 수를 그대로 (늘지 않음)
+  /// 센 날짜가 이틀 넘게 앞서 있으면 수는 두고 날짜만 오늘로 (그 날짜까지 잠기지 않게)
+  DailyAnalysisCount rolledTo(DateTime now) {
+    final DateTime today = toDay(now);
+    if (today.isAfter(day)) return DailyAnalysisCount(day: today);
+    return isTooFarAhead(now)
+        ? DailyAnalysisCount(day: today, count: count)
+        : this;
+  }
+
+  bool isTooFarAhead(DateTime now) =>
+      day.isAfter(DateTime(now.year, now.month, now.day + _maximumDaysAhead));
 
   DailyAnalysisCount added() => DailyAnalysisCount(day: day, count: count + 1);
 
@@ -95,10 +107,13 @@ class DailyAnalysisCountNotifier extends Notifier<DailyAnalysisCount> {
   /// 오늘 센 수
   int readTodayCount() => state.rolledTo(_now()).count;
 
-  /// 날짜가 지났으면 0으로 바꿔 알림 + 다음 0시 예약 (자정, 앱 복귀, 남은 수 확인 전)
+  /// 날짜가 지났으면 0으로 바꿔 알림 + 다음 0시 예약 (자정, 앱 복귀, 남은 수 확인 전), 앞선 날짜를 되돌렸으면 저장
   void refresh() {
     final DateTime now = _now();
+    final bool isCorrected = state.isTooFarAhead(now);
     state = state.rolledTo(now);
+    // 되돌린 날짜를 바로 저장: 저장해 두지 않으면 켤 때마다 '오늘'이 밀림
+    if (isCorrected) unawaited(_save());
     _resetTimer?.cancel();
     final Duration untilReset = state.resetAt.difference(now);
     if (untilReset > Duration.zero) _resetTimer = Timer(untilReset, refresh);
@@ -125,6 +140,10 @@ class DailyAnalysisCountNotifier extends Notifier<DailyAnalysisCount> {
     refresh();
     state = change(state);
     AppLogger.info(_logTag, '$changeName : count=${state.count}');
+    await _save();
+  }
+
+  Future<void> _save() async {
     try {
       await ref
           .read(appPreferenceStoreProvider)

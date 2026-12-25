@@ -40,6 +40,20 @@ void main() {
         expect(DailyAnalysisCount.fromJsonText(counted.toJsonText())!.count, 2);
         expect(DailyAnalysisCount.fromJsonText('broken'), isNull);
       },
+      '폰 날짜가 미래였다 돌아오면 이틀 넘게 앞선 날짜만 오늘로, 수는 그대로 (#935)': () {
+        final DailyAnalysisCount future = DailyAnalysisCount(
+          day: DateTime(2026, 12, 28),
+          count: 3,
+        );
+        final DailyAnalysisCount corrected = future.rolledTo(
+          DateTime(2026, 12, 25, 9),
+        );
+        expect(corrected.day, DateTime(2026, 12, 25));
+        expect(corrected.count, 3);
+        expect(corrected.rolledTo(DateTime(2026, 12, 26)).count, 0);
+        // 이틀까지는 시간대 이동으로 보고 그대로
+        expect(future.rolledTo(DateTime(2026, 12, 26)), same(future));
+      },
       '등급 판단: 무료는 3개·다시 찾기 1회·투어, 구매자와 상품 없음은 제한 없음': () {
         const FeatureAccess free = FeatureAccess(AppTier.free);
         const FeatureAccess pro = FeatureAccess(AppTier.pro);

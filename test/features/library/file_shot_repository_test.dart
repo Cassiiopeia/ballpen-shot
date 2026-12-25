@@ -14,6 +14,7 @@ import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
+import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../trajectory/camera_motion_test_factory.dart';
@@ -426,6 +427,48 @@ void main() {
 
         expect(cacheDirectory.listSync(), isEmpty);
         expect(keptFile.existsSync(), isTrue);
+      },
+      '켤 때 정리: 전에 남은 저장용 폴더만 지움, 지금 저장 중·이름이 다른 것·원본은 그대로 (#935)': () async {
+        await resetFixture();
+        final Directory temporary = await Directory(
+          '${sourceVideo.parent.path}/temp',
+        ).create();
+        final DateTime launchedAt = DateTime(2026, 12, 25, 9);
+        final int launched = launchedAt.microsecondsSinceEpoch;
+        Future<Directory> createFolder(String name) async {
+          final Directory folder = await Directory(
+            '${temporary.path}/$name/frames',
+          ).create(recursive: true);
+          await File('${folder.path}/frame_0.png').writeAsBytes(<int>[1]);
+          return folder.parent;
+        }
+
+        final Directory leftover = await createFolder(
+          'video_export_${launched - 1}',
+        );
+        final List<FileSystemEntity> kept = <FileSystemEntity>[
+          await createFolder('video_export_${launched + 1}'),
+          await createFolder('video_export_backup'),
+          await createFolder('my_video_export_1'),
+          await File('${temporary.path}/video_export_1').writeAsBytes(<int>[1]),
+          await Link(
+            '${temporary.path}/video_export_2',
+          ).create(sourceVideo.parent.path),
+          sourceVideo,
+        ];
+
+        await TemporaryVideoCopies(
+          resolveDirectories: () async => <Directory>[temporary],
+        ).deleteLeftovers(now: launchedAt);
+
+        expect(leftover.existsSync(), isFalse);
+        for (final FileSystemEntity entity in kept) {
+          expect(
+            FileSystemEntity.typeSync(entity.path, followLinks: false),
+            isNot(FileSystemEntityType.notFound),
+            reason: entity.path,
+          );
+        }
       },
       '확장자가 없거나 이상하면 mp4로 저장': () async {
         await resetFixture();

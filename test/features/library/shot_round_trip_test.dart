@@ -539,6 +539,18 @@ void main() {
         isNull,
       );
     },
+    '다시 찾기 대기 표시 왕복, 키 없는 이전 저장분은 없음과 저장된 횟수 그대로 (#935)': () {
+      final Shot shot = createTestShot(
+        id: 'refind',
+        createdAt: createdAt,
+      ).copyWith(refindCount: 1, isRefindPending: true);
+      final Shot restored = Shot.fromJson(_roundTripJson(shot.toJson()))!;
+      expect(restored.isRefindPending, isTrue);
+      expect(restored.refindCount, 1);
+      final Map<String, Object?> old = shot.toJson()..remove('isRefindPending');
+      expect(Shot.fromJson(_roundTripJson(old))!.isRefindPending, isFalse);
+      expect(Shot.fromJson(_roundTripJson(old))!.refindCount, 1);
+    },
     '점 0개 샷도 왕복': () {
       final Shot shot = createTestShot(
         id: 'empty',

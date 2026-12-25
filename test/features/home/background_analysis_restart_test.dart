@@ -6,6 +6,8 @@ import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
+import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
+import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/home/application/analyzing_shot_marker.dart';
 import 'package:ballpen_shot/core/failure/retry_exhausted_callback.dart';
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
@@ -19,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../analysis_queue/analysis_queue_test_support.dart';
 import '../auto_track/auto_track_test_factory.dart';
 import '../library/shot_test_factory.dart';
 import '../../support/table_test_runner.dart';
@@ -369,6 +372,136 @@ void main() {
       expect(reports, hasLength(1));
       expect(reports.single.$2, 3);
       expect(reports.single.$3, FailureReason.incompleteOperation.name);
+    },
+    '다시 찾기 표: 끝난 방식 × 들어온 길, 결과가 나왔을 때만 1회 (#935)': () async {
+      // 끝난 방식 > 다시 찾기를 쓴 수
+      const Map<String, int> endings = <String, int>{
+        'confirmed': 1,
+        'possible': 1,
+        'none': 0,
+        'failed': 0,
+        'cancelled': 0,
+        'relaunched': 1,
+      };
+      for (final String entry in <String>['single', 'bulk', 'picked']) {
+        for (final MapEntry<String, int> ending in endings.entries) {
+          // 치는 순간 지정은 편집 화면 안 분석: 찾음만 셈을 부름, 다시 켜면 남지 않음
+          final bool isPicked = entry == 'picked';
+          if (isPicked && ending.key == 'relaunched') continue;
+          final String reason = '$entry ${ending.key}';
+          harness.reset();
+          final MemoryShotRepository repository = MemoryShotRepository(
+            readNow: () => harness.now,
+            initialIndex: ShotLibraryIndex(
+              shots: <Shot>[
+                createTestShot(
+                  id: 'shot',
+                  createdAt: DateTime(2026, 12, 1),
+                  analysis: const ShotAnalysis(
+                    status: ShotAnalysisStatus.finished,
+                  ),
+                ),
+              ],
+            ),
+          );
+          ProviderContainer container = await harness.createContainer(
+            repository: repository,
+          );
+          final ShotAnalysisRecorder recorder = container.read(
+            shotAnalysisRecorderProvider,
+          );
+          await recorder.recordRefindRequested('shot');
+          if (isPicked) {
+            if (ending.value > 0) {
+              await recorder.recordRefindResult('shot');
+              // 같은 결과가 두 번 와도 한 번
+              await recorder.recordRefindResult('shot');
+            }
+          } else {
+            final BackgroundAnalysisCoordinator coordinator = harness
+                .readCoordinator(container);
+            await (entry == 'bulk'
+                ? coordinator.reanalyzeShots(<String>['shot'])
+                : coordinator.reanalyzeShot('shot'));
+            await settleBackgroundWork();
+            if (ending.key == 'relaunched') {
+              container.dispose();
+              harness.service = QueueFakeAutoTrackService();
+              container = await harness.createContainer(repository: repository);
+            }
+            switch (ending.key) {
+              case 'failed':
+                harness.service.fail(0, StateError('broken'));
+              case 'cancelled':
+                harness.readCoordinator(container).cancelAnalysis('shot');
+              default:
+                harness.service.complete(
+                  0,
+                  createTestResult(
+                    confirmedTimes: <double>[
+                      if (ending.key != 'none' && ending.key != 'possible') 2,
+                    ],
+                    possibleTimes: <double>[if (ending.key == 'possible') 2],
+                  ),
+                );
+            }
+            await settleBackgroundWork();
+          }
+          final Shot shot = harness.readShot(container, 'shot');
+          expect(shot.refindCount, ending.value, reason: reason);
+          expect(shot.isRefindPending, ending.value == 0, reason: reason);
+        }
+      }
+    },
+    '거듭 꺼져 멈춘 샷은 하루 수를 돌려주고 이어 할 때 다시 셈 (#935)': () async {
+      // 이번에 멈춤(꺼진 횟수 1 > 2), 이미 멈춰 있던 저장분
+      for (final int interruptedBefore in <int>[1, 2]) {
+        harness.reset();
+        if (interruptedBefore == 1) {
+          await harness.markerStore.writeString(
+            AnalyzingShotMarker.analyzingShotIdPreferenceKey,
+            'crashing',
+          );
+        }
+        final DateTime today = DailyAnalysisCount.toDay(harness.now);
+        final AppPreferenceStore preferences = MemoryAppPreferenceStore();
+        await preferences.writeString(
+          DailyAnalysisCountNotifier.preferenceKey,
+          DailyAnalysisCount(day: today, count: 1).toJsonText(),
+        );
+        final ProviderContainer container = await harness.createContainer(
+          repository: MemoryShotRepository(
+            readNow: () => harness.now,
+            initialIndex: ShotLibraryIndex(
+              shots: <Shot>[
+                createTestShot(
+                  id: 'crashing',
+                  createdAt: today,
+                  analysis: ShotAnalysis(
+                    status: ShotAnalysisStatus.pending,
+                    attemptCount: 2,
+                    interruptedAttemptCount: interruptedBefore,
+                  ),
+                ).copyWith(dailyCountedDay: () => today),
+              ],
+            ),
+          ),
+          extraOverrides: <Override>[
+            appPreferenceStoreProvider.overrideWithValue(preferences),
+            currentTimeProvider.overrideWithValue(() => harness.now),
+          ],
+        );
+        await container.read(dailyAnalysisCountProvider.notifier).restored;
+        await settleBackgroundWork();
+        expect(container.read(dailyAnalysisCountProvider).count, 0);
+        expect(
+          harness.readShot(container, 'crashing').isDailyAnalysisUncounted,
+          isTrue,
+        );
+        await harness.readCoordinator(container).resumePausedShot('crashing');
+        await settleBackgroundWork();
+        expect(container.read(dailyAnalysisCountProvider).count, 1);
+      }
     },
     '결과 없이 끝났는데 돌려주기 전에 꺼진 샷은 다음 실행에서 한 번만 돌려줌 (#933)': () async {
       harness.reset();

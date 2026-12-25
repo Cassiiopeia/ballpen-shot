@@ -24,6 +24,7 @@ class Shot {
     this.isDailyAnalysisUncounted = false,
     this.dailyCountedDay,
     this.refindCount = 0,
+    this.isRefindPending = false,
     this.gallerySavedAt,
     required this.createdAt,
     required this.updatedAt,
@@ -53,6 +54,7 @@ class Shot {
   static const String _isDailyAnalysisUncountedKey = 'isDailyAnalysisUncounted';
   static const String _dailyCountedDayKey = 'dailyCountedDay';
   static const String _refindCountKey = 'refindCount';
+  static const String _isRefindPendingKey = 'isRefindPending';
   static const String _gallerySavedAtKey = 'gallerySavedAt';
   static const String _createdAtKey = 'createdAt';
   static const String _updatedAtKey = 'updatedAt';
@@ -91,8 +93,11 @@ class Shot {
   /// 하루 분석 수에 셌고 아직 결과가 없는 날 (실패·타구 0개면 돌려줌, 없으면 null)
   final DateTime? dailyCountedDay;
 
-  /// 타구를 다시 찾은 수 (이전 저장분은 0)
+  /// 타구를 다시 찾아 결과를 얻은 수 (이전 저장분은 0)
   final int refindCount;
+
+  /// 다시 찾기를 요청했고 아직 결과가 없음: 결과가 나오면 한 번 셈 (취소·못 찾음·실패는 세지 않음)
+  final bool isRefindPending;
 
   /// 영상을 갤러리에 마지막으로 저장한 시각 (null: 저장한 적 없거나 기록 전에 저장해 알 수 없음)
   final DateTime? gallerySavedAt;
@@ -108,6 +113,11 @@ class Shot {
         !listEquals(editedContent.flights, content.flights),
     updatedAt: now,
   );
+
+  /// 다시 찾아 결과를 얻음: 요청해 둔 것이 있으면 1회 셈
+  Shot withRefindResult() => isRefindPending
+      ? copyWith(refindCount: refindCount + 1, isRefindPending: false)
+      : this;
 
   /// 분석 취소: 기록은 지우고 그 분석의 구간만 남김 (전체였으면 남기지 않음, 기록이 없으면 그대로)
   Shot withAnalysisCleared() => analysis == null
@@ -150,6 +160,7 @@ class Shot {
 
   /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
   /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록
+  /// 다시 찾기 요청이 있고 타구(후보 포함)를 얻었으면 1회 셈
   Shot withAnalysisFinished({
     required List<BallFlight> confirmedFlights,
     required int possibleShotCount,
@@ -162,7 +173,7 @@ class Shot {
     final bool shouldApplyFlights =
         confirmedFlights.isNotEmpty &&
         (!hasSavedFlights || isReplacementRequested);
-    return copyWith(
+    final Shot finished = copyWith(
       content: shouldApplyFlights
           ? content.copyWith(flights: confirmedFlights)
           : null,
@@ -182,6 +193,8 @@ class Shot {
       ),
       updatedAt: shouldApplyFlights ? now : null,
     );
+    final bool hasResult = confirmedFlights.isNotEmpty || possibleShotCount > 0;
+    return hasResult ? finished.withRefindResult() : finished;
   }
 
   /// 분석 실패: 사유와 시각 기록 (궤적, 적용 대기 타구, 시도·꺼진 횟수는 그대로)
@@ -219,6 +232,7 @@ class Shot {
     isDailyAnalysisUncounted: isDailyAnalysisUncounted,
     dailyCountedDay: dailyCountedDay,
     refindCount: refindCount,
+    isRefindPending: isRefindPending,
     gallerySavedAt: gallerySavedAt,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -235,6 +249,7 @@ class Shot {
     bool? isDailyAnalysisUncounted,
     DateTime? Function()? dailyCountedDay,
     int? refindCount,
+    bool? isRefindPending,
     DateTime? gallerySavedAt,
     DateTime? updatedAt,
   }) {
@@ -259,6 +274,7 @@ class Shot {
           ? dailyCountedDay()
           : this.dailyCountedDay,
       refindCount: refindCount ?? this.refindCount,
+      isRefindPending: isRefindPending ?? this.isRefindPending,
       gallerySavedAt: gallerySavedAt ?? this.gallerySavedAt,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -283,6 +299,7 @@ class Shot {
     if (dailyCountedDay != null)
       _dailyCountedDayKey: dailyCountedDay!.toIso8601String(),
     if (refindCount > 0) _refindCountKey: refindCount,
+    if (isRefindPending) _isRefindPendingKey: true,
     if (gallerySavedAt != null)
       _gallerySavedAtKey: gallerySavedAt!.toIso8601String(),
     _createdAtKey: createdAt.toIso8601String(),
@@ -338,6 +355,7 @@ class Shot {
       refindCount: refindCountValue is int && refindCountValue > 0
           ? refindCountValue
           : 0,
+      isRefindPending: json[_isRefindPendingKey] == true,
       gallerySavedAt: _readDateTime(json[_gallerySavedAtKey]),
       createdAt: createdAt,
       updatedAt: updatedAt,
