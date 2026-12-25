@@ -344,5 +344,7 @@
   "longVideoUnmeasured": "解析に時間がかかる場合があります",
   "longVideoMinutes": "この端末では約{minutes}分かかります",
   "longVideoHours": "この端末では約{hours}時間{minutes}分かかります",
-  "longVideoAnalyze": "解析する"
+  "longVideoAnalyze": "解析する",
+  "videoTargetLabel": "ターゲット",
+  "videoFlightTime": "{seconds}秒"
 }

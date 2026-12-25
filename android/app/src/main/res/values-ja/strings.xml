@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 분석 알림 채널 이름 (시스템 설정의 알림 항목에 보임) -->
+    <string name="analysis_progress_channel_name">解析の進行状況</string>
+    <string name="analysis_completion_channel_name">解析完了</string>
+</resources>
