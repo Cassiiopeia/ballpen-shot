@@ -10,7 +10,7 @@
 
 [English](README.md) | **한국어**
 
-[![App Store](https://img.shields.io/itunes/v/6841714689?label=App%20Store)](https://apps.apple.com/kr/app/id6841714689) [![CI](https://github.com/Cassiiopeia/ballpen-shot/actions/workflows/PROJECT-FLUTTER-CI.yaml/badge.svg?branch=main)](https://github.com/Cassiiopeia/ballpen-shot/actions/workflows/PROJECT-FLUTTER-CI.yaml) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/ballpen-shot?label=release)](https://github.com/Cassiiopeia/ballpen-shot/releases/latest) [![Site](https://img.shields.io/badge/site-live-4f46e5)](https://cassiiopeia.github.io/ballpen-shot/?lang=ko)
+[![App Store](https://img.shields.io/itunes/v/6841714689?label=App%20Store)](https://apps.apple.com/kr/app/id6841714689) [![CI](https://github.com/Cassiiopeia/ballpen-shot/actions/workflows/PROJECT-FLUTTER-CI.yaml/badge.svg?branch=main)](https://github.com/Cassiiopeia/ballpen-shot/actions/workflows/PROJECT-FLUTTER-CI.yaml) [![Version](https://img.shields.io/github/v/tag/Cassiiopeia/ballpen-shot?sort=semver&label=version)](CHANGELOG.md) [![Site](https://img.shields.io/badge/site-live-4f46e5)](https://cassiiopeia.github.io/ballpen-shot/?lang=ko)
 
 <img src="docs/images/editor.jpg" alt="스윙 영상 위 빨간 궤적" width="240"> <img src="docs/images/color.jpg" alt="궤적 색 바꾸기" width="240"> <img src="docs/images/library.jpg" alt="저장한 샷 보관함" width="240">
 
@@ -53,7 +53,7 @@ flutter run -d chrome  # 웹 편집기
 
 점검은 `flutter analyze`, `flutter test`. 코드 규칙 [CONVENTIONS.md](docs/architecture/CONVENTIONS.md), 용어 [glossary](docs/glossary.md), 문의와 버그는 [Issues](https://github.com/Cassiiopeia/ballpen-shot/issues).
 
-[전체 버전 기록](CHANGELOG.md) · [최신 릴리스](https://github.com/Cassiiopeia/ballpen-shot/releases/latest)
+[전체 버전 기록](CHANGELOG.md)
 
 ## 라이선스
 
