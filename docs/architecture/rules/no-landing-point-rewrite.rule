@@ -1,0 +1,4 @@
+description=Landing move functions must return LandingEnd only (join with TrajectoryLandingJoin, never rewrite flight points)
+paths=lib/features/trajectory/domain/trajectory_landing_bend.dart,lib/features/trajectory/domain/trajectory_tail_refit.dart,lib/features/trajectory/domain/trajectory_landing_stretch.dart
+extensions=.dart
+pattern=withPoints\(

@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_end.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_moved_projectile_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_polyline_length.dart';
@@ -37,7 +38,7 @@ abstract final class TrajectoryTailRefit {
 
   /// 꼬리를 새 착지까지 다시 풂: 관측 끝의 속도·휨을 이어 착지에 맞춤 (닿는 시각은 낙차로 정해지고, 곡선을 못 쓰면 거리에 비례)
   /// 직접 찍은 타구(임팩트 시각 없음)·땅볼은 끝 점만 옮김
-  static BallFlight? refit(
+  static LandingEnd? refit(
     BallFlight flight,
     TrajectoryExtrapolatedTail tail,
     Offset storedLanding,
@@ -80,10 +81,10 @@ abstract final class TrajectoryTailRefit {
           )
         : null;
     if (projectile != null) {
-      return flight.withPoints(<TrajectoryPoint>[
-        ...observed,
-        ...projectile,
-      ], replacedTail: tail.withLandingMoved(seenLine, seenRatio));
+      return LandingEnd(
+        points: projectile,
+        tail: tail.withLandingMoved(seenLine, seenRatio),
+      );
     }
     final Duration previousDuration = tailPoints.last.time - start.time;
     final ({List<Offset> positions, double lengthRatio}) moved = _toMovedTail(
@@ -97,23 +98,25 @@ abstract final class TrajectoryTailRefit {
       previousDuration: previousDuration,
       lengthRatio: moved.lengthRatio,
     );
-    return flight.withPoints(<TrajectoryPoint>[
-      ...observed,
-      for (int index = 0; index < tailPoints.length; index++)
-        TrajectoryPoint(
-          time:
-              start.time +
-              Duration(
-                microseconds:
-                    (tailMicroseconds *
-                            (tailPoints[index].time - start.time)
-                                .inMicroseconds /
-                            previousDuration.inMicroseconds)
-                        .round(),
-              ),
-          position: moved.positions[index + 1],
-        ),
-    ], replacedTail: tail.withLandingMoved(seenLine, seenRatio));
+    return LandingEnd(
+      points: <TrajectoryPoint>[
+        for (int index = 0; index < tailPoints.length; index++)
+          TrajectoryPoint(
+            time:
+                start.time +
+                Duration(
+                  microseconds:
+                      (tailMicroseconds *
+                              (tailPoints[index].time - start.time)
+                                  .inMicroseconds /
+                              previousDuration.inMicroseconds)
+                          .round(),
+                ),
+            position: moved.positions[index + 1],
+          ),
+      ],
+      tail: tail.withLandingMoved(seenLine, seenRatio),
+    );
   }
 
   /// 베지어로 옮긴 꼬리 위치 + 꼬리 시간 배율 (길이 비례)

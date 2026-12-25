@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fall_timing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_arc.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_end.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_stretch.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -53,42 +54,45 @@ abstract final class TrajectoryLandingBend {
     final TrajectoryExtrapolatedTail? tail = base.extrapolatedTail;
     final bool hasTail = tail != null && tail.isExtrapolated(end.time);
     if (hasTail && tail.isLandingReached && videoAspectRatio != null) {
-      final BallFlight? stretched = TrajectoryLandingStretch.stretch(
+      final LandingEnd? stretched = TrajectoryLandingStretch.stretch(
         base,
         tail,
         storedLanding,
         aspectRatio: videoAspectRatio,
         tailPointSpacingSeconds: appendedTailPointSpacingSeconds,
       );
-      if (stretched != null) return stretched;
+      if (stretched != null) {
+        return TrajectoryLandingJoin.join(base, stretched);
+      }
     }
-    final BallFlight redrawn = _redraw(
+    final LandingEnd? redrawn = _redraw(
       base,
       storedLanding,
       // 처음 선이 있는 타구는 끄는 동안 늦게 온 3D 결과로 바뀌지 않게 2D 꼬리만
       buildPhysicalTail: hasTail ? null : buildPhysicalTail,
     );
-    return hasTail ? _keepOriginal(redrawn, base, tail) : redrawn;
-  }
-
-  /// 다른 방식으로 그린 꼬리에도 처음 선을 남겨 되돌리면 처음 선
-  static BallFlight _keepOriginal(
-    BallFlight redrawn,
-    BallFlight base,
-    TrajectoryExtrapolatedTail tail,
-  ) {
-    final TrajectoryExtrapolatedTail? drawn = redrawn.extrapolatedTail;
-    if (drawn == null) return redrawn;
-    return redrawn.withPoints(
-      redrawn.points,
-      replacedTail: drawn.withOriginal(
-        TrajectoryOriginalTail.of(base.points, tail),
-      ),
+    // 예측을 지운 타구의 끝은 관측 점: 꼬리를 붙일 시간이 없으면 그대로
+    if (redrawn == null && base.isPredictionRemoved) return base;
+    final LandingEnd moved = redrawn ?? _toMovedEnd(base, storedLanding);
+    return TrajectoryLandingJoin.join(
+      base,
+      hasTail ? _keepOriginal(moved, base, tail) : moved,
+      isEndMovable: redrawn == null,
     );
   }
 
-  /// 처음 선을 늘일 수 없는 타구의 착지 이동: 물리 꼬리 > 2D 꼬리 > 끝 점만
-  static BallFlight _redraw(
+  /// 다른 방식으로 그린 꼬리에도 처음 선을 남겨 되돌리면 처음 선
+  static LandingEnd _keepOriginal(
+    LandingEnd drawn,
+    BallFlight base,
+    TrajectoryExtrapolatedTail tail,
+  ) => LandingEnd(
+    points: drawn.points,
+    tail: drawn.tail.withOriginal(TrajectoryOriginalTail.of(base.points, tail)),
+  );
+
+  /// 처음 선을 늘일 수 없는 타구의 꼬리 다시 그리기: 물리 꼬리 > 2D 꼬리 (못 그리면 null)
+  static LandingEnd? _redraw(
     BallFlight flight,
     Offset storedLanding, {
     required PhysicalLandingTailBuilder? buildPhysicalTail,
@@ -99,7 +103,7 @@ abstract final class TrajectoryLandingBend {
     final bool isTailRedrawn =
         hasTail || flight.isPredictionRemoved || _isAutoEndInAir(flight);
     if (isTailRedrawn && buildPhysicalTail != null) {
-      final BallFlight? physical = _withPhysicalTail(
+      final LandingEnd? physical = _withPhysicalTail(
         flight,
         storedLanding,
         buildPhysicalTail,
@@ -107,25 +111,30 @@ abstract final class TrajectoryLandingBend {
       if (physical != null) return physical;
     }
     if (hasTail) {
-      final BallFlight? reshaped =
+      final LandingEnd? reshaped =
           flight.impactTime == null || flight.isPathFollowing
           ? null
           : TrajectoryTailRefit.refit(flight, tail, storedLanding);
       if (reshaped != null) return reshaped;
     }
     if (flight.isPredictionRemoved || _isAutoEndInAir(flight)) {
-      final BallFlight? appended = _appendTail(flight, storedLanding);
-      if (appended != null) return appended;
-      // 예측을 지운 타구의 끝은 관측 점: 붙일 시간이 없으면 그대로
-      if (flight.isPredictionRemoved) return flight;
+      return _appendTail(flight, storedLanding);
     }
-    // 끝 점만 옮김 (꼬리를 붙일 수 없을 때도), 길이 0 꼬리로 사용자가 정한 착지 표시
-    return flight.withPoints(
-      <TrajectoryPoint>[
-        ...flight.points.take(flight.points.length - 1),
+    return null;
+  }
+
+  /// 끝 점만 옮김 (꼬리를 붙일 수 없을 때도), 길이 0 꼬리로 사용자가 정한 착지 표시
+  static LandingEnd _toMovedEnd(BallFlight flight, Offset storedLanding) {
+    final TrajectoryPoint end = flight.points.last;
+    return LandingEnd(
+      points: <TrajectoryPoint>[
+        // 고정 구간 뒤에 남는 예측 점
+        ...flight.points
+            .take(flight.points.length - 1)
+            .skip(TrajectoryLandingJoin.observedCountOf(flight)),
         TrajectoryPoint(time: end.time, position: storedLanding),
       ],
-      replacedTail: TrajectoryExtrapolatedTail(
+      tail: TrajectoryExtrapolatedTail(
         start: end.time,
         isLandingReached: true,
         isLandingMoved: true,
@@ -135,7 +144,7 @@ abstract final class TrajectoryLandingBend {
 
   /// 관측 점 뒤에 물리 꼬리를 붙인 타구 (만들 수 없으면 null, #625)
   /// 보이던 관측 선은 꼬리에 저장해 그대로 그림 (착지를 옮겨도 상승 선은 움직이지 않음)
-  static BallFlight? _withPhysicalTail(
+  static LandingEnd? _withPhysicalTail(
     BallFlight flight,
     Offset storedLanding,
     PhysicalLandingTailBuilder buildPhysicalTail,
@@ -152,9 +161,9 @@ abstract final class TrajectoryLandingBend {
     );
     if (tailPoints == null) return null;
     final Duration start = seen.last.time;
-    final BallFlight moved = flight.withPoints(
-      <TrajectoryPoint>[...seen, ...tailPoints],
-      replacedTail: TrajectoryExtrapolatedTail(
+    final LandingEnd physical = LandingEnd(
+      points: tailPoints,
+      tail: TrajectoryExtrapolatedTail(
         start: start,
         isLandingReached: true,
         isLandingMoved: true,
@@ -162,7 +171,8 @@ abstract final class TrajectoryLandingBend {
       ),
     );
     // 모양 규칙을 어기면 버림 (호출부가 2D 꼬리)
-    return TrajectoryTailShapeRule.isAcceptable(moved, seen) ? moved : null;
+    final BallFlight moved = TrajectoryLandingJoin.join(flight, physical);
+    return TrajectoryTailShapeRule.isAcceptable(moved, seen) ? physical : null;
   }
 
   /// 자동 감지 타구의 끝이 공중인지: 관측 경로(공을 놓친 자리) 또는 끝이 오르는 중 (화면 y 감소)
@@ -176,7 +186,7 @@ abstract final class TrajectoryLandingBend {
   }
 
   /// 끝 점 뒤에 착지 꼬리 붙임 (닿을 수 없으면 null)
-  static BallFlight? _appendTail(BallFlight flight, Offset storedLanding) {
+  static LandingEnd? _appendTail(BallFlight flight, Offset storedLanding) {
     final List<TrajectoryPoint> seen = flight.points;
     final TrajectoryPoint end = seen.last;
     final Offset velocity = TrajectoryTailStart.toEndVelocity(seen);
@@ -188,7 +198,7 @@ abstract final class TrajectoryLandingBend {
       seenLine,
       storedLanding,
     );
-    final BallFlight? projectile =
+    final LandingEnd? projectile =
         seenRatio >= TrajectoryProjectileTail.minimumSeenRatio
         ? _appendProjectileTail(flight, storedLanding, seenLine)
         : null;
@@ -225,9 +235,12 @@ abstract final class TrajectoryLandingBend {
       tailSeconds: tailSeconds,
       stepCount: stepCount,
     );
-    return flight.withPoints(
-      <TrajectoryPoint>[...seen, ...tailPoints],
-      replacedTail: TrajectoryExtrapolatedTail(
+    return LandingEnd(
+      points: <TrajectoryPoint>[
+        ...seen.skip(TrajectoryLandingJoin.observedCountOf(flight)),
+        ...tailPoints,
+      ],
+      tail: TrajectoryExtrapolatedTail(
         start: end.time,
         isLandingReached: true,
         isLandingMoved: true,
@@ -238,7 +251,7 @@ abstract final class TrajectoryLandingBend {
   }
 
   /// 끝 점 뒤에 관측 끝의 속도·휨을 이은 시간 기준 꼬리 붙임 (닿을 수 없으면 null, #602)
-  static BallFlight? _appendProjectileTail(
+  static LandingEnd? _appendProjectileTail(
     BallFlight flight,
     Offset storedLanding,
     List<Offset> seenLine,
@@ -259,9 +272,9 @@ abstract final class TrajectoryLandingBend {
       1,
       (tailSeconds / appendedTailPointSpacingSeconds).ceil(),
     );
-    return flight.withPoints(
-      <TrajectoryPoint>[
-        ...flight.points,
+    return LandingEnd(
+      points: <TrajectoryPoint>[
+        ...flight.points.skip(TrajectoryLandingJoin.observedCountOf(flight)),
         for (int step = 1; step <= stepCount; step++)
           TrajectoryPoint(
             time:
@@ -277,7 +290,7 @@ abstract final class TrajectoryLandingBend {
             position: projectile.positionAt(step / stepCount),
           ),
       ],
-      replacedTail: TrajectoryExtrapolatedTail(
+      tail: TrajectoryExtrapolatedTail(
         start: end.time,
         isLandingReached: true,
         isLandingMoved: true,
