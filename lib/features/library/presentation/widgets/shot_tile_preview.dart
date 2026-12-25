@@ -112,15 +112,9 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
       child: ShotTileTrajectoryImage(
         painters: <CustomPainter>[
           for (final BallFlight flight in flights)
-            TrajectoryPainter.thumbnail(
-              curve: flight.curve,
-              cameraMotion: flight.cameraMotion,
+            TrajectoryPainter.flightThumbnail(
+              flight: flight,
               thumbnailFrameTime: thumbnailFrameTime,
-              // 사진이 첫 장면인데 카메라가 따라 움직였으면 착지 링이 엉뚱한 곳이라 생략 (끝 프레임 사진으로 바뀌기 전)
-              isLandingEnd:
-                  flight.isLandingEnd &&
-                  (thumbnailFrameTime != null ||
-                      flight.isLandingSameInThumbnail),
               style: widget.shot.content.style,
             ),
         ],
