@@ -175,6 +175,8 @@ class ShotTrimRange {
     final Object? startValue = json[_startKey];
     final Object? endValue = json[_endKey];
     if (startValue is! num || endValue is! num) return null;
+    // 넘치는 수(1e999)는 Infinity 로 읽혀 round 가 던짐
+    if (!startValue.isFinite || !endValue.isFinite) return null;
     final Duration start = Duration(microseconds: startValue.round());
     final Duration end = Duration(microseconds: endValue.round());
     if (start < Duration.zero || end - start < minimumDuration) return null;
