@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -26,7 +27,8 @@ class ExportMessageText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    message,
+    KoreanLineBreak.keepWordsWhole(message),
+    semanticsLabel: message,
     textAlign: TextAlign.center,
     style: BsTypography.body.copyWith(color: BsColors.textSecondary),
   );

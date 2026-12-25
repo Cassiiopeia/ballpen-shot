@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
@@ -41,7 +42,8 @@ class BsNoticeToast extends StatelessWidget {
     final bool hasTwoActions =
         onUndoPressed != null && onSecondaryPressed != null;
     final Widget messageText = Text(
-      message,
+      KoreanLineBreak.keepWordsWhole(message),
+      semanticsLabel: message,
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       style: BsTypography.label,

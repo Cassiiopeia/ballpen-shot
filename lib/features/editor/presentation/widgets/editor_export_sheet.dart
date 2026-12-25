@@ -44,7 +44,7 @@ Future<void> showEditorExportSheet(
   String? title,
   bool isProRequired = false,
   bool isBatch = false,
-  String? headerNote,
+  String? savedVideoNote,
 }) async {
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
   final VideoExportBatchNotifier batchNotifier = ref.read(
@@ -72,7 +72,7 @@ Future<void> showEditorExportSheet(
       title: title,
       isProRequired: isProRequired,
       isBatch: isBatch,
-      headerNote: headerNote,
+      savedVideoNote: savedVideoNote,
     ),
   );
   // 담는 중에 닫았으면 결과를 아래 화면에 알림 (화면이 바뀌어도 남는 최상위 겹침)
@@ -99,7 +99,7 @@ class EditorExportSheet extends ConsumerWidget {
     this.title,
     this.isProRequired = false,
     this.isBatch = false,
-    this.headerNote,
+    this.savedVideoNote,
   });
 
   // 옵션 화면 제목 (null: 영상 저장)
@@ -108,8 +108,8 @@ class EditorExportSheet extends ConsumerWidget {
   final bool isProRequired;
   // 여러 샷을 하나씩 저장: 공유 없음, 진행·결과 화면이 묶음 기준 (#799)
   final bool isBatch;
-  // 여러 개 저장의 머리 오른쪽 한 줄 (null: 없음)
-  final String? headerNote;
+  // 여러 개 저장의 버튼 위 한 줄 (null: 없음, 제목 옆에 두면 큰 글자에서 제목이 쪼개짐)
+  final String? savedVideoNote;
 
   // 예상 파일 크기 계산용 원본 영상 크기와 짧은 변
   final int sourceVideoBytes;
@@ -181,7 +181,7 @@ class EditorExportSheet extends ConsumerWidget {
       return <Widget>[
         BsSheetTitle(
           title ?? texts.commonSaveVideo,
-          trailing: _buildHeaderTrailing(texts, ref),
+          trailing: _buildSavedEstimate(texts, ref),
         ),
       ];
     }
@@ -205,17 +205,14 @@ class EditorExportSheet extends ConsumerWidget {
     ];
   }
 
-  /// 머리 오른쪽: 저장 길이·예상 크기, 여러 개 저장은 안내 한 줄
-  Widget? _buildHeaderTrailing(AppLocalizations texts, WidgetRef ref) {
+  /// 머리 오른쪽: 저장 길이·예상 크기 (여러 개 저장은 없음)
+  Widget? _buildSavedEstimate(AppLocalizations texts, WidgetRef ref) {
     final Duration Function()? readSavedDuration = this.readSavedDuration;
-    final String? text = readSavedDuration == null
-        ? headerNote
-        : '${texts.editorSavedLength} '
-              '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
-              '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
-    if (text == null) return null;
+    if (readSavedDuration == null) return null;
     return Text(
-      text,
+      '${texts.editorSavedLength} '
+      '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
+      '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}',
       textAlign: TextAlign.end,
       style: BsTypography.label.copyWith(color: BsColors.textSecondary),
     );
@@ -301,6 +298,10 @@ class EditorExportSheet extends ConsumerWidget {
     return <Widget>[
       Flexible(child: EditorExportCollapsedOptions(mirrorChoice: mirrorChoice)),
       const SizedBox(height: BsSpacing.lg),
+      if (savedVideoNote case final String note) ...<Widget>[
+        ExportMessageText(note),
+        const SizedBox(height: BsSpacing.md),
+      ],
       _buildButton(
         label: texts.commonSaveToGallery,
         isPrimary: true,

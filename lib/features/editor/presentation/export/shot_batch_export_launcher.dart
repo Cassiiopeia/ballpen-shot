@@ -60,7 +60,7 @@ Future<bool> showShotBatchExportSheet(
       ref,
       title: texts.editorResaveTitle(shots.length),
       isBatch: true,
-      headerNote: shots.any((Shot shot) => shot.gallerySavedAt != null)
+      savedVideoNote: shots.any((Shot shot) => shot.gallerySavedAt != null)
           ? texts.librarySavedVideoNote
           : null,
       lineColor: shots.first.content.style.color,
