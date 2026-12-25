@@ -1,14 +1,39 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T05:43:48Z",
-    "currentVersion": "0.83.0",
+    "lastUpdated": "2026-12-25T06:10:34Z",
+    "currentVersion": "0.83.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 121
+    "totalReleases": 122
   },
   "releases": [
+    {
+      "version": "0.83.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 894,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n\n* **개선**\n  * 분석 중에 다른 앱에 다녀와도 멈춘 곳부터 이어서 분석해요\n  * 분석 중에 앱을 벗어나 실패로 끝나는 일을 줄였어요\n  * 구매 직후 확인이 늦게 끝나도 PRO 가 유지돼요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석 중에 다른 앱에 다녀와도 멈춘 곳부터 이어서 분석해요",
+            "분석 중에 앱을 벗어나 실패로 끝나는 일을 줄였어요",
+            "구매 직후 확인이 늦게 끝나도 PRO 가 유지돼요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- If you switch to another app during analysis, it now continues from where it paused\n- Leaving the app during analysis is less likely to end shots as failed\n- PRO stays unlocked even if an ownership check finishes late",
+        "ja-JP": "- 解析中に他のアプリへ切り替えても、止まった所から続けて解析します\n- 解析中にアプリを離れても失敗扱いになりにくくなりました\n- 購入直後の確認が遅れて終わってもPROが維持されます"
+      }
+    },
     {
       "version": "0.83.0",
       "project_type": "flutter",

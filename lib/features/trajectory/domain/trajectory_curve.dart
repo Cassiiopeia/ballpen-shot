@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_apex_turn.dar
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_blended_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve_fitting.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_line_progress.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_seen_split.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_path.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_pulled_path.dart';
@@ -114,19 +115,11 @@ class TrajectoryCurve {
     final FollowedPath path = isGroundPath
         ? FollowedPath.through(positions)
         : FollowedPath.smoothThrough(positions);
-    return TrajectoryCurve._(
-      keptPoints: List<TrajectoryPoint>.unmodifiable(points),
-      samples: List<Offset>.unmodifiable(<Offset>[
-        for (int index = 0; index < path.samples.length; index++)
-          path.positionAt(index / (path.samples.length - 1)),
-      ]),
-      droppedPointCount: 0,
-      path: path,
-      endParameter: 1,
-      progressMap: MonotoneProgressMap(<double>[
-        for (final TrajectoryPoint point in points)
-          TrajectoryCurveFitting.toSeconds(point.time),
-      ], path.knotParameters),
+    return TrajectoryCurve._alongPath(
+      path,
+      timedPoints: points,
+      progresses: path.knotParameters,
+      sampleCount: path.samples.length,
       isPathFollowing: isGroundPath,
     );
   }
@@ -141,29 +134,19 @@ class TrajectoryCurve {
       weight: weight,
     );
     final int sampleCount = math.max(samples.length, other.samples.length);
-    return TrajectoryCurve._(
-      keptPoints: other._keptPoints,
-      samples: List<Offset>.unmodifiable(<Offset>[
-        for (int index = 0; index < sampleCount; index++)
-          path.positionAt(index / (sampleCount - 1)),
-      ]),
+    return TrajectoryCurve._alongPath(
+      path,
+      timedPoints: other._keptPoints,
+      progresses: <double>[
+        for (final TrajectoryPoint point in other._keptPoints)
+          lerpDouble(
+            progressAt(point.time),
+            other.progressAt(point.time),
+            weight,
+          )!,
+      ],
+      sampleCount: sampleCount,
       droppedPointCount: other.droppedPointCount,
-      path: path,
-      endParameter: 1,
-      progressMap: MonotoneProgressMap(
-        <double>[
-          for (final TrajectoryPoint point in other._keptPoints)
-            TrajectoryCurveFitting.toSeconds(point.time),
-        ],
-        <double>[
-          for (final TrajectoryPoint point in other._keptPoints)
-            lerpDouble(
-              progressAt(point.time),
-              other.progressAt(point.time),
-              weight,
-            )!,
-        ],
-      ),
     );
   }
 
@@ -227,26 +210,15 @@ class TrajectoryCurve {
         timed[2].position,
       ),
     );
-    return TrajectoryCurve._(
-      keptPoints: List<TrajectoryPoint>.unmodifiable(timed),
-      samples: List<Offset>.unmodifiable(<Offset>[
-        for (int index = 0; index < path.samples.length; index++)
-          path.positionAt(index / (path.samples.length - 1)),
-      ]),
-      droppedPointCount: 0,
-      path: path,
-      endParameter: 1,
-      progressMap: MonotoneProgressMap(
-        <double>[
-          for (final TrajectoryPoint point in timed)
-            TrajectoryCurveFitting.toSeconds(point.time),
-        ],
-        <double>[
-          0,
-          path.knotParameters[TrajectoryApexTurn.samplesPerSegment],
-          1,
-        ],
-      ),
+    return TrajectoryCurve._alongPath(
+      path,
+      timedPoints: timed,
+      progresses: <double>[
+        0,
+        path.knotParameters[TrajectoryApexTurn.samplesPerSegment],
+        1,
+      ],
+      sampleCount: path.samples.length,
     );
   }
 
@@ -277,41 +249,16 @@ class TrajectoryCurve {
           ...seenPoints,
           ...tailPoints,
         ]);
-    final int seenCount = timedPoints.length - tailPoints.length;
-    int nearest = 0;
-    final List<double> progresses = <double>[];
-    for (int index = 0; index < timedPoints.length; index++) {
-      if (index >= seenCount) {
-        progresses.add(
-          path.knotParameters[seenLine.length + index - seenCount],
-        );
-        continue;
-      }
-      // 앞 점보다 뒤에서만 찾아 진행이 되돌아가지 않게, 끝 관측 점은 선 끝
-      final Offset position = timedPoints[index].position;
-      for (int sample = nearest + 1; sample < seenLine.length; sample++) {
-        if ((seenLine[sample] - position).distance <
-            (seenLine[nearest] - position).distance) {
-          nearest = sample;
-        }
-      }
-      if (index == seenCount - 1) nearest = seenLine.length - 1;
-      progresses.add(index == 0 ? 0 : path.knotParameters[nearest]);
-    }
-    final int sampleCount = (seenLine.length + tailPoints.length) * 4;
-    return TrajectoryCurve._(
-      keptPoints: List<TrajectoryPoint>.unmodifiable(timedPoints),
-      samples: List<Offset>.unmodifiable(<Offset>[
-        for (int index = 0; index < sampleCount; index++)
-          path.positionAt(index / (sampleCount - 1)),
-      ]),
-      droppedPointCount: 0,
-      path: path,
-      endParameter: 1,
-      progressMap: MonotoneProgressMap(<double>[
-        for (final TrajectoryPoint point in timedPoints)
-          TrajectoryCurveFitting.toSeconds(point.time),
-      ], progresses),
+    return TrajectoryCurve._alongPath(
+      path,
+      timedPoints: timedPoints,
+      progresses: TrajectorySeenLineProgress.of(
+        path: path,
+        seenLine: seenLine,
+        timedPoints: timedPoints,
+        tailCount: tailPoints.length,
+      ),
+      sampleCount: (seenLine.length + tailPoints.length) * 4,
     );
   }
 
@@ -360,20 +307,37 @@ class TrajectoryCurve {
     final FollowedPath path = FollowedPath.through(<Offset>[
       for (final TrajectoryPoint point in timed) point.position,
     ]);
-    final int sampleCount = timed.length * 2;
+    return TrajectoryCurve._alongPath(
+      path,
+      timedPoints: timed,
+      progresses: path.knotParameters,
+      sampleCount: timed.length * 2,
+    );
+  }
+
+  /// 정해진 경로 > 곡선: 표본은 경로 전체(0..1)를 균등하게, 진행률은 점 시각마다 progresses
+  factory TrajectoryCurve._alongPath(
+    TrajectoryPath path, {
+    required List<TrajectoryPoint> timedPoints,
+    required List<double> progresses,
+    required int sampleCount,
+    int droppedPointCount = 0,
+    bool isPathFollowing = false,
+  }) {
     return TrajectoryCurve._(
-      keptPoints: List<TrajectoryPoint>.unmodifiable(timed),
+      keptPoints: List<TrajectoryPoint>.unmodifiable(timedPoints),
       samples: List<Offset>.unmodifiable(<Offset>[
         for (int index = 0; index < sampleCount; index++)
           path.positionAt(index / (sampleCount - 1)),
       ]),
-      droppedPointCount: 0,
+      droppedPointCount: droppedPointCount,
       path: path,
       endParameter: 1,
       progressMap: MonotoneProgressMap(<double>[
-        for (final TrajectoryPoint point in timed)
+        for (final TrajectoryPoint point in timedPoints)
           TrajectoryCurveFitting.toSeconds(point.time),
-      ], path.knotParameters),
+      ], progresses),
+      isPathFollowing: isPathFollowing,
     );
   }
 
