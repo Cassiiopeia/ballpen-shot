@@ -14,7 +14,7 @@ class BsSelectionMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: BsMotion.fast,
+      duration: BsMotion.resolve(context, BsMotion.fast),
       curve: BsMotion.curve,
       width: BsSizes.selectionMark,
       height: BsSizes.selectionMark,
@@ -28,7 +28,7 @@ class BsSelectionMark extends StatelessWidget {
       ),
       child: AnimatedScale(
         scale: isSelected ? 1 : 0,
-        duration: BsMotion.normal,
+        duration: BsMotion.resolve(context, BsMotion.normal),
         curve: BsMotion.spring,
         child: const Icon(
           Icons.check_rounded,
