@@ -151,18 +151,19 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
       _TileAnalysisState.pendingFlights => BsTileBadge(
         key: const ValueKey<String>('pendingFlights'),
         label: texts.libraryBadgePendingFlights,
-        icon: Icons.auto_fix_high_rounded,
+        hasAttentionDot: true,
       ),
       _TileAnalysisState.possibles => BsTileBadge(
         key: const ValueKey<String>('possibles'),
         label: texts.analysisStatusPossibleCount(
           shot.analysis?.possibleShotCount ?? 0,
         ),
+        hasAttentionDot: true,
       ),
       _TileAnalysisState.notFound => BsTileBadge(
         key: const ValueKey<String>('notFound'),
         label: texts.analysisStatusNotFound,
-        icon: Icons.remove_rounded,
+        hasAttentionDot: true,
       ),
       _TileAnalysisState.analyzing || _TileAnalysisState.none =>
         const SizedBox.shrink(key: ValueKey<String>('none')),

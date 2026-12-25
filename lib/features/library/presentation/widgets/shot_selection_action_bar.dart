@@ -240,7 +240,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
     ];
   }
 
-  /// 떠 있는 반투명 면 (선 없음, 큰 둥근 모서리)
+  /// 떠 있는 반투명 면 (1px 선, 큰 둥근 모서리)
   Widget _buildBarPanel(List<Widget> actions) {
     return BsPanel(
       style: BsSurfaceStyle.floatingBar,

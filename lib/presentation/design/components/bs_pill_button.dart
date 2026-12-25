@@ -10,7 +10,7 @@ import 'bs_pressable.dart';
 import 'bs_swap_transition.dart';
 
 /// 알약 버튼 2크기: 주 행동 44, 줄 안 36(isCompact), 글자 크기는 같음
-/// 채움 4가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=안쪽 판 색, 글자만(isTextOnly), 영상 위(isOnVideo). 위험 동작은 붉은 글자, 주 버튼이면 붉은 채움 + 흰 글자
+/// 채움 4가지: 주=흰 바탕 검은 글자(가벼운 햅틱), 보조=판 색 + 1px 선, 글자만(isTextOnly), 영상 위(isOnVideo). 위험 동작은 붉은 글자, 주 버튼이면 붉은 채움 + 흰 글자
 class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
@@ -78,6 +78,13 @@ class BsPillButton extends StatelessWidget {
           color: _fillColor(),
           borderRadius: BorderRadius.circular(BsRadius.pill),
         ),
+        // 선은 덧그림: 버튼 폭이 늘어 머리 줄이 접히지 않게
+        foregroundDecoration: _isOutlined
+            ? BoxDecoration(
+                border: Border.all(color: BsColors.line),
+                borderRadius: BorderRadius.circular(BsRadius.pill),
+              )
+            : null,
         child: Row(
           mainAxisSize: isExpanded ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -123,9 +130,12 @@ class BsPillButton extends StatelessWidget {
   Color _fillColor() {
     if (isPrimary) return isDestructive ? BsColors.danger : BsColors.accent;
     if (isOnVideo) return BsColors.videoOverlayFill;
-    final bool isFilled = hasBackground && !isTextOnly;
-    return isFilled ? BsColors.raised : BsColors.transparent;
+    return _isOutlined ? BsColors.card : BsColors.transparent;
   }
+
+  /// 보조 버튼: 채움이 있고 주 버튼·영상 위가 아님
+  bool get _isOutlined =>
+      !isPrimary && !isOnVideo && hasBackground && !isTextOnly;
 
   Color _foregroundColor() {
     if (isDestructive) {

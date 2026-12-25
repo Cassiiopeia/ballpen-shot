@@ -29,5 +29,6 @@ class BsSurfaceStyle {
 
   static const BsSurfaceStyle floatingBar = BsSurfaceStyle(
     fillColor: BsColors.floatingBarFill,
+    borderColor: BsColors.line,
   );
 }

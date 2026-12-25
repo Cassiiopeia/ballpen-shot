@@ -20,6 +20,8 @@ abstract final class BsColors {
   static const Color line = Color(0xff2a2a2f);
   // 판 안 줄 구분, 원형 버튼의 옅은 테두리
   static const Color separatorLine = line;
+  // 칸 딱지의 확인 필요 점 (못 찾음, 후보, 적용 대기)
+  static const Color attentionDot = Color(0xffffb020);
   // 한 단계 진한 1px 선: 시트 윗변
   static const Color lineStrong = Color(0xff44444c);
   // 시트 손잡이: 흰색 24%
@@ -28,8 +30,8 @@ abstract final class BsColors {
   static const Color videoOverlayFill = Color(0x8c000000);
   // 유리 면 위 가장자리 반사광: 흰색 18%
   static const Color glassEdgeHighlight = Color(0x2effffff);
-  // 격자 위 떠 있는 작업 줄 바탕: 안쪽 판(raised) 94% (뒤 격자가 은은히 비침)
-  static const Color floatingBarFill = Color(0xf026262a);
+  // 격자 위 떠 있는 작업 줄 바탕: 판(card) 94% (뒤 격자가 은은히 비침)
+  static const Color floatingBarFill = Color(0xf019191c);
 
   // 글자: 제목 > 읽는 설명 > 시각·묶음 이름 > 못 누르는 것 (읽는 글은 면 위 명암비 4.5 이상)
   static const Color textPrimary = Color(0xfff5f5f5);
