@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_accent_timing.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_bounce.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_visible_range.dart';
@@ -17,9 +18,13 @@ class TrajectoryLine {
     this.cameraMotion,
     this.visibleUntil,
     this.isLandingEnd = true,
+    this.bounceSamples = const <Offset>[],
   });
 
   final TrajectoryCurve curve;
+
+  // 착지 뒤 튐 선 표본, 곡선과 같은 좌표 (빈 목록 = 튐 없음, #241)
+  final List<Offset> bounceSamples;
 
   // 곡선 표본 좌표의 카메라 움직임 (null: 화면 좌표 그대로)
   final CameraMotionTrack? cameraMotion;
@@ -65,7 +70,11 @@ class TrajectoryFrame {
     required this.isHeadFlying,
     required this.isLandingMarkerShown,
     required this.landingEffectProgress,
+    this.bounceSamples = const <Offset>[],
   });
+
+  // 지금 보이는 튐 선, 그 장면의 화면 좌표
+  final List<Offset> bounceSamples;
 
   // 선 위 움직임(잔상, 흐름, 머리 효과)의 기준 시각
   final Duration drawTime;
@@ -111,18 +120,22 @@ abstract final class TrajectoryFrameResolver {
     cameraMotion: flight.cameraMotion,
     visibleUntil: flight.visibleUntil,
     isLandingEnd: !isLandingHidden && flight.isLandingEnd,
+    bounceSamples: isLandingHidden ? const <Offset>[] : flight.bounceSamples,
   );
 
   /// 타구 > 정지 사진 위의 선 (장면 컷 숨김 없음)
   /// 사진이 첫 장면인데 카메라가 따라 움직였으면 착지 링이 엉뚱한 곳이라 생략
-  static TrajectoryLine stillLineOf(BallFlight flight, Duration? photoTime) =>
-      TrajectoryLine(
-        curve: flight.curve,
-        cameraMotion: flight.cameraMotion,
-        isLandingEnd:
-            flight.isLandingEnd &&
-            (photoTime != null || flight.isLandingSameInThumbnail),
-      );
+  static TrajectoryLine stillLineOf(BallFlight flight, Duration? photoTime) {
+    final bool isLandingEnd =
+        flight.isLandingEnd &&
+        (photoTime != null || flight.isLandingSameInThumbnail);
+    return TrajectoryLine(
+      curve: flight.curve,
+      cameraMotion: flight.cameraMotion,
+      isLandingEnd: isLandingEnd,
+      bounceSamples: isLandingEnd ? flight.bounceSamples : const <Offset>[],
+    );
+  }
 
   /// 그릴 것이 없으면 null (빈 곡선, 숨김 시각 뒤, 보이는 구간과 착지 효과 모두 없음)
   static TrajectoryFrame? resolve(
@@ -177,6 +190,35 @@ abstract final class TrajectoryFrameResolver {
           visibleRange.end >= 1 &&
           line.isLandingEnd,
       landingEffectProgress: landingEffectProgress,
+      // 튐: 머리가 착지까지 온 뒤
+      bounceSamples: visibleRange != null && visibleRange.end >= 1
+          ? _bounceSamplesAt(
+              line,
+              drawTime: drawTime,
+              sampleTime: sampleTime,
+              isFullPathVisible: isFullPathVisible,
+            )
+          : const <Offset>[],
     );
+  }
+
+  /// 착지 뒤 지난 시간만큼의 튐 선 (전체 보기는 전부), 그 장면의 화면 좌표
+  static List<Offset> _bounceSamplesAt(
+    TrajectoryLine line, {
+    required Duration drawTime,
+    required Duration sampleTime,
+    required bool isFullPathVisible,
+  }) {
+    if (line.bounceSamples.isEmpty) return const <Offset>[];
+    final double progress = isFullPathVisible
+        ? 1
+        : (drawTime - line.curve.endTime).inMicroseconds /
+              TrajectoryBounce.duration.inMicroseconds;
+    if (progress <= 0) return const <Offset>[];
+    final List<Offset> shown = TrajectoryBounce.revealed(
+      line.bounceSamples,
+      progress,
+    );
+    return line.cameraMotion?.toFramePositions(shown, sampleTime) ?? shown;
   }
 }

@@ -280,7 +280,11 @@ class VideoExportPlan {
     Duration fadeOutDuration,
   ) => _max(
     _max(
-      style.isFadeOutEnabled ? fadeOutDuration : Duration.zero,
+      _max(
+        style.isFadeOutEnabled ? fadeOutDuration : Duration.zero,
+        // 착지 뒤 튐
+        _latest(drawnFlights.map((BallFlight flight) => flight.bounceDuration)),
+      ),
       _latest(
         drawnFlights.map(
           (BallFlight flight) => TrajectoryVisibleRange.tailCatchUpDuration(

@@ -945,6 +945,7 @@
   "editorStreak": "잔상",
   "editorHeadEffect": "머리 효과",
   "editorLandingEffect": "착지 효과",
+  "editorBounce": "착지 뒤 튐",
   "editorFade": "페이드",
   "editorLinePattern": "선 모양",
   "editorGroundFade": "지면 페이드",

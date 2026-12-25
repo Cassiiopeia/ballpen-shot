@@ -18,6 +18,22 @@ class TrajectoryPoint {
   final Duration time;
   final Offset position;
 
+  /// [x, y] > 저장 좌표 (숫자 2개가 아니거나 한계 밖이면 null)
+  static Offset? offsetFromJson(Object? json) {
+    if (json is! List || json.length != 2) return null;
+    final Object? horizontal = json.first;
+    final Object? vertical = json.last;
+    if (horizontal is! num ||
+        vertical is! num ||
+        !horizontal.isFinite ||
+        !vertical.isFinite ||
+        horizontal.abs() > maximumNormalizedExtent ||
+        vertical.abs() > maximumNormalizedExtent) {
+      return null;
+    }
+    return Offset(horizontal.toDouble(), vertical.toDouble());
+  }
+
   Map<String, Object?> toJson() => <String, Object?>{
     _timeMicrosecondsKey: time.inMicroseconds,
     _horizontalKey: position.dx,

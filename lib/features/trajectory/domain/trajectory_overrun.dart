@@ -51,7 +51,9 @@ class TrajectoryOverrun {
       if (flight.points.isEmpty || flight.curve.startTime >= videoDuration) {
         continue;
       }
-      final Duration flightRemaining = flight.curve.endTime - videoDuration;
+      // 착지 뒤 튐도 영상 끝 뒤에 마저 그림
+      final Duration flightRemaining =
+          flight.curve.endTime + flight.bounceDuration - videoDuration;
       if (flightRemaining > remaining) remaining = flightRemaining;
       if (!isFadeOutEnabled) continue;
       final Duration flightEraseEndTime = TrajectoryFadeOut.eraseEndTime(
