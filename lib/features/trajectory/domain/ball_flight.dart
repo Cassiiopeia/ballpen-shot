@@ -96,9 +96,15 @@ class BallFlight {
   /// 착지 뒤 튐 선 표본, 저장 좌표 (끝이 착지가 아니거나 튐이 없으면 빈 목록)
   List<Offset> get bounceSamples {
     final Offset? restOffset = bounceRestOffset;
-    return restOffset == null || landingIndex == null || !isLandingEnd
-        ? const <Offset>[]
-        : TrajectoryBounce.samples(points.last.position, restOffset);
+    if (restOffset == null || landingIndex == null || !isLandingEnd) {
+      return const <Offset>[];
+    }
+    // 선 끝에서 이어 그림, 멈춘 자리는 착지 점 기준
+    final Offset lineEnd = curve.samples.last;
+    return TrajectoryBounce.samples(
+      lineEnd,
+      points.last.position + restOffset - lineEnd,
+    );
   }
 
   /// 착지 뒤 튐이 그려지는 시간 (튐이 없으면 0)

@@ -164,8 +164,6 @@ class TrajectoryPainter extends CustomPainter {
 
   // thickness 기준 폭 (논리 픽셀): 영상 위, 작은 미리보기
   static const double _videoReferenceWidthPixels = 390;
-  // 튐 선 굵기: 비행 선 대비
-  static const double _bounceWidthRatio = 0.7;
   static const double _previewReferenceWidthPixels = 130;
 
   // 미리보기에서 꼬리 스타일의 머리 위치 (진행률)
@@ -332,7 +330,10 @@ class TrajectoryPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..strokeWidth = strokeWidthPixels * _bounceWidthRatio
+        // 선 끝의 원근 굵기에 맞춤
+        ..strokeWidth =
+            strokeWidthPixels *
+            _visiblePath.depthWidthFactorAt(_visiblePath.lastSampleIndex)
         ..color = _strokeRenderer.colorAt(1),
     );
   }
