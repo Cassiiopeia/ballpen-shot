@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_app_icon.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -65,11 +65,8 @@ class ProComparisonTable extends StatelessWidget {
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: BsSpacing.md),
-                  child: Text(
-                    // 큰 글자에서 낱말 중간에 끊지 않음
-                    KoreanLineBreak.keepWordsWhole(
-                      _toFeatureLabel(texts, row.feature),
-                    ),
+                  child: BsWordText(
+                    _toFeatureLabel(texts, row.feature),
                     style: BsTypography.label,
                   ),
                 ),

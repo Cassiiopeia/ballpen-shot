@@ -232,6 +232,7 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
       child: BsTextInputField(
         controller: controller,
         hint: '1~$maximum',
+        shouldShrinkHint: true,
         isDense: true,
         style: BsSurfaceStyle.raised,
         keyboardType: TextInputType.number,

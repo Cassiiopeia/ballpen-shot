@@ -165,7 +165,7 @@ class _AnalysisPictureState extends State<_AnalysisPicture>
               ),
             const SizedBox(width: BsSpacing.xs),
             Expanded(
-              child: Text(
+              child: BsWordText(
                 AppLocalizations.of(
                   context,
                 ).proCardFreeLimit(FeatureAccess.freeDailyAnalysisCount),
