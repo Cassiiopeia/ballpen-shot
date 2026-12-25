@@ -1,4 +1,4 @@
-// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기 (#734)
+// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기·상자 정렬·광류 추적 (#734)
 // 식·연산 순서는 frame_warper.dart·plane_shift_estimator.dart·subpixel_shift_refiner.dart 와 같음
 // -ffp-contract=off 로 결과 비트 동일 (hook/build.dart), 메모리 할당 없음 (버퍼는 전부 Dart 소유)
 #include <math.h>
@@ -180,4 +180,169 @@ void bs_stack_plane(const uint8_t *rgb, int32_t sourceWidth, int32_t sourceHeigh
       blue[column] = scaled[from[2]];
     }
   }
+}
+
+// 비행 상자 정렬 (#734, model_input_builder.dart warpBox·_Sampler 와 같은 식·순서): 1/32 단위 좌표, 정수 가중치(합 1024), 영상 밖 이웃은 0
+// 좌표가 수가 아니거나 너무 크면 1 (Dart 는 그 좌표에서 예외를 내므로 호출부가 Dart 로 다시 계산), 성공 0
+#define SAMPLE_LIMIT 1.0e15
+int32_t bs_warp_box(const uint8_t *rgb, int32_t sourceWidth, int32_t sourceHeight, double planeLeft, double planeTop,
+                    const double *m, int32_t boxLeft, int32_t boxTop, int32_t width, int32_t height, uint8_t *warped) {
+  const double m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
+  for (int32_t row = 0; row < height; row++) {
+    const double y = (double)(boxTop + row);
+    const double m1y = m1 * y, m4y = m4 * y, m7y = m7 * y;
+    for (int32_t column = 0; column < width; column++) {
+      const double x = (double)(boxLeft + column);
+      const double w = m6 * x + m7y + m8;
+      const double frameX = (m0 * x + m1y + m2) / w;
+      const double frameY = (m3 * x + m4y + m5) / w;
+      const double scaledU = (frameX - planeLeft) * 32.0;
+      const double scaledV = (frameY - planeTop) * 32.0;
+      if (!(fabs(scaledU) < SAMPLE_LIMIT && fabs(scaledV) < SAMPLE_LIMIT)) return 1;
+      const int64_t scaledX = llround(scaledU), scaledY = llround(scaledV);
+      const int64_t sampleColumn = scaledX >> 5, sampleRow = scaledY >> 5;
+      const int32_t fractionX = (int32_t)(scaledX & 31), fractionY = (int32_t)(scaledY & 31);
+      const int32_t restX = 32 - fractionX, restY = 32 - fractionY;
+      const int32_t topLeftWeight = restX * restY, topRightWeight = fractionX * restY;
+      const int32_t bottomLeftWeight = restX * fractionY, bottomRightWeight = fractionX * fractionY;
+      uint8_t *target = warped + ((int64_t)row * width + column) * 3;
+      const int isInside = sampleColumn >= 0 && sampleRow >= 0 && sampleColumn + 1 < sourceWidth && sampleRow + 1 < sourceHeight;
+      for (int channel = 0; channel < 3; channel++) {
+        int32_t sum;
+        if (isInside) {
+          const uint8_t *topLeft = rgb + (sampleRow * sourceWidth + sampleColumn) * 3 + channel;
+          const uint8_t *bottomLeft = topLeft + (int64_t)sourceWidth * 3;
+          sum = topLeft[0] * topLeftWeight + topLeft[3] * topRightWeight + bottomLeft[0] * bottomLeftWeight +
+                bottomLeft[3] * bottomRightWeight;
+        } else {
+          sum = 0;
+          for (int corner = 0; corner < 4; corner++) {
+            const int64_t cornerColumn = sampleColumn + (corner & 1), cornerRow = sampleRow + (corner >> 1);
+            if (cornerColumn < 0 || cornerRow < 0 || cornerColumn >= sourceWidth || cornerRow >= sourceHeight) continue;
+            const int32_t weight = corner == 0 ? topLeftWeight : corner == 1 ? topRightWeight
+                                  : corner == 2 ? bottomLeftWeight : bottomRightWeight;
+            sum += rgb[(cornerRow * sourceWidth + cornerColumn) * 3 + channel] * weight;
+          }
+        }
+        const int32_t value = (sum + 512) >> 10;
+        target[channel] = (uint8_t)(value > 255 ? 255 : value);
+      }
+    }
+  }
+  return 0;
+}
+
+// 광류 루카스-카나데 한 층 (#734, pyramid_lucas_kanade.dart·optical_flow_pyramid.dart 와 같은 식·순서)
+// Dart 는 double 로 계산해 float 창에 담으므로 곱·뺄셈 전에 double 로 올림
+#define LK_SIDE 15
+#define LK_AREA (LK_SIDE * LK_SIDE)
+#define LK_HALF_LIMIT 1.0e9
+
+static inline int32_t reflected(int32_t position, int32_t size) {
+  if (size == 1) return 0;
+  while (position < 0 || position >= size) position = position < 0 ? -position : 2 * size - position - 2;
+  return position;
+}
+
+static void fill_window(const float *plane, int32_t width, int32_t height, double x, double y, float *window, int isReflected) {
+  const int32_t left = (int32_t)floor(x), top = (int32_t)floor(y);
+  const double partX = x - left, partY = y - top;
+  const double topLeft = (1 - partX) * (1 - partY);
+  const double topRight = partX * (1 - partY);
+  const double bottomLeft = (1 - partX) * partY;
+  const double bottomRight = partX * partY;
+  const int isInside = left >= 0 && top >= 0 && left + LK_SIDE < width && top + LK_SIDE < height;
+  for (int32_t row = 0; row < LK_SIDE; row++) {
+    for (int32_t column = 0; column < LK_SIDE; column++) {
+      const int32_t sourceColumn = left + column, sourceRow = top + row;
+      double value;
+      if (isInside) {
+        const float *at = plane + (int64_t)sourceRow * width + sourceColumn;
+        value = at[0] * topLeft + at[1] * topRight + at[width] * bottomLeft + at[width + 1] * bottomRight;
+      } else {
+        double corner[4];
+        for (int index = 0; index < 4; index++) {
+          int32_t cornerColumn = sourceColumn + (index & 1), cornerRow = sourceRow + (index >> 1);
+          if (cornerColumn < 0 || cornerRow < 0 || cornerColumn >= width || cornerRow >= height) {
+            if (!isReflected) {
+              corner[index] = 0;
+              continue;
+            }
+            cornerColumn = reflected(cornerColumn, width);
+            cornerRow = reflected(cornerRow, height);
+          }
+          corner[index] = plane[(int64_t)cornerRow * width + cornerColumn];
+        }
+        value = corner[0] * topLeft + corner[1] * topRight + corner[2] * bottomLeft + corner[3] * bottomRight;
+      }
+      window[row * LK_SIDE + column] = (float)value;
+    }
+  }
+}
+
+static int is_window_outside(int32_t width, int32_t height, double x, double y) {
+  const double left = floor(x), top = floor(y);
+  return left < -LK_SIDE || left >= width || top < -LK_SIDE || top >= height;
+}
+
+// next: 점마다 x, y (입력 = 시작값, 출력 = 보정값), tracked: 점마다 성공 1
+// 좌표가 수가 아니거나 너무 크면 1 (Dart 는 그 좌표에서 예외를 내므로 호출부가 Dart 로 다시 계산), 성공 0
+int32_t bs_lk_level(const float *fromPixels, const float *gradientX, const float *gradientY, int32_t fromWidth,
+                    int32_t fromHeight, const float *toPixels, int32_t toWidth, int32_t toHeight, const double *start,
+                    double *next, uint8_t *tracked, int32_t count) {
+  float window[LK_AREA], windowX[LK_AREA], windowY[LK_AREA], moved[LK_AREA];
+  const double minimumEigenvaluePerPixel = 0.1024, minimumDeterminant = 1.1920929e-7 * 1024 * 1024;
+  for (int32_t point = 0; point < count; point++) {
+    const double startX = start[point * 2], startY = start[point * 2 + 1];
+    double nextX = next[point * 2], nextY = next[point * 2 + 1];
+    tracked[point] = 0;
+    if (!(fabs(startX) < LK_HALF_LIMIT && fabs(startY) < LK_HALF_LIMIT && fabs(nextX) < LK_HALF_LIMIT &&
+          fabs(nextY) < LK_HALF_LIMIT))
+      return 1;
+    if (is_window_outside(fromWidth, fromHeight, startX, startY)) continue;
+    fill_window(fromPixels, fromWidth, fromHeight, startX, startY, window, 1);
+    fill_window(gradientX, fromWidth, fromHeight, startX, startY, windowX, 0);
+    fill_window(gradientY, fromWidth, fromHeight, startX, startY, windowY, 0);
+    double a11 = 0, a12 = 0, a22 = 0;
+    for (int index = 0; index < LK_AREA; index++) {
+      a11 += (double)windowX[index] * (double)windowX[index];
+      a12 += (double)windowX[index] * (double)windowY[index];
+      a22 += (double)windowY[index] * (double)windowY[index];
+    }
+    const double determinant = a11 * a22 - a12 * a12;
+    const double minimumEigenvalue = (a22 + a11 - sqrt((a11 - a22) * (a11 - a22) + 4 * a12 * a12)) / (2 * LK_AREA);
+    if (minimumEigenvalue < minimumEigenvaluePerPixel || determinant < minimumDeterminant) continue;
+    double previousStepX = 0, previousStepY = 0;
+    int isLost = 0;
+    for (int iteration = 0; iteration < 30; iteration++) {
+      if (!(fabs(nextX) < LK_HALF_LIMIT && fabs(nextY) < LK_HALF_LIMIT)) return 1;
+      if (is_window_outside(toWidth, toHeight, nextX, nextY)) {
+        isLost = 1;
+        break;
+      }
+      fill_window(toPixels, toWidth, toHeight, nextX, nextY, moved, 1);
+      double b1 = 0, b2 = 0;
+      for (int index = 0; index < LK_AREA; index++) {
+        const double difference = (double)moved[index] - (double)window[index];
+        b1 += difference * windowX[index];
+        b2 += difference * windowY[index];
+      }
+      const double stepX = (a12 * b2 - a22 * b1) / determinant;
+      const double stepY = (a12 * b1 - a11 * b2) / determinant;
+      nextX += stepX;
+      nextY += stepY;
+      if (stepX * stepX + stepY * stepY <= 0.0001) break;
+      if (iteration > 0 && fabs(stepX + previousStepX) < 0.01 && fabs(stepY + previousStepY) < 0.01) {
+        nextX -= stepX * 0.5;
+        nextY -= stepY * 0.5;
+        break;
+      }
+      previousStepX = stepX;
+      previousStepY = stepY;
+    }
+    next[point * 2] = nextX;
+    next[point * 2 + 1] = nextY;
+    tracked[point] = isLost ? 0 : 1;
+  }
+  return 0;
 }

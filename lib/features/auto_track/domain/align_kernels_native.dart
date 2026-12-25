@@ -171,6 +171,66 @@ external void _stackPlane(
   Pointer<Float> stacked,
 );
 
+@Native<
+  Int32 Function(
+    Pointer<Uint8>,
+    Int32,
+    Int32,
+    Double,
+    Double,
+    Pointer<Double>,
+    Int32,
+    Int32,
+    Int32,
+    Int32,
+    Pointer<Uint8>,
+  )
+>(symbol: 'bs_warp_box', isLeaf: true)
+external int _warpBox(
+  Pointer<Uint8> rgb,
+  int sourceWidth,
+  int sourceHeight,
+  double planeLeft,
+  double planeTop,
+  Pointer<Double> matrix,
+  int boxLeft,
+  int boxTop,
+  int width,
+  int height,
+  Pointer<Uint8> warped,
+);
+
+@Native<
+  Int32 Function(
+    Pointer<Float>,
+    Pointer<Float>,
+    Pointer<Float>,
+    Int32,
+    Int32,
+    Pointer<Float>,
+    Int32,
+    Int32,
+    Pointer<Double>,
+    Pointer<Double>,
+    Pointer<Uint8>,
+    Int32,
+  )
+>(symbol: 'bs_lk_level', isLeaf: true)
+external int _trackLevel(
+  Pointer<Float> fromPixels,
+  Pointer<Float> gradientX,
+  Pointer<Float> gradientY,
+  int fromWidth,
+  int fromHeight,
+  Pointer<Float> toPixels,
+  int toWidth,
+  int toHeight,
+  Pointer<Double> start,
+  Pointer<Double> next,
+  Pointer<Uint8> tracked,
+  int count,
+);
+
 /// native/align_kernels.c 호출 (버퍼는 복사 없이 넘김), 라이브러리가 없으면 Dart 계산
 abstract final class AlignKernels {
   /// false 면 Dart 계산 (시험에서 두 결과 비교)
@@ -341,4 +401,63 @@ abstract final class AlignKernels {
     height,
     stacked.address,
   );
+
+  /// 성공 true, 좌표가 수가 아니면 false (호출부가 Dart 로 다시 계산해 같은 예외를 냄)
+  static bool warpBox(
+    Uint8List rgb,
+    int sourceWidth,
+    int sourceHeight,
+    double planeLeft,
+    double planeTop,
+    Float64List matrix,
+    int boxLeft,
+    int boxTop,
+    int width,
+    int height,
+    Uint8List warped,
+  ) =>
+      _warpBox(
+        rgb.address,
+        sourceWidth,
+        sourceHeight,
+        planeLeft,
+        planeTop,
+        matrix.address,
+        boxLeft,
+        boxTop,
+        width,
+        height,
+        warped.address,
+      ) ==
+      0;
+
+  /// 루카스-카나데 한 층: next 를 보정값으로 덮음, 좌표가 수가 아니면 false (호출부가 Dart 로)
+  static bool trackLevel({
+    required Float32List fromPixels,
+    required Float32List gradientX,
+    required Float32List gradientY,
+    required int fromWidth,
+    required int fromHeight,
+    required Float32List toPixels,
+    required int toWidth,
+    required int toHeight,
+    required Float64List start,
+    required Float64List next,
+    required Uint8List tracked,
+  }) =>
+      _trackLevel(
+        fromPixels.address,
+        gradientX.address,
+        gradientY.address,
+        fromWidth,
+        fromHeight,
+        toPixels.address,
+        toWidth,
+        toHeight,
+        start.address,
+        next.address,
+        tracked.address,
+        tracked.length,
+      ) ==
+      0;
 }
