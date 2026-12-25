@@ -63,24 +63,28 @@ class EditorOptionField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _buildLabel(),
+        _buildLabel(isShrinkable: true),
         const SizedBox(height: BsSpacing.xs),
         child,
       ],
     );
   }
 
-  Widget _buildLabel() {
-    final Widget text = Text(
+  /// isShrinkable: 폭이 정해진 자리에서 긴 이름을 줄여 넣음 (같은 줄 배치는 폭이 없어 그대로)
+  Widget _buildLabel({bool isShrinkable = false}) {
+    Widget text = Text(
       label,
       maxLines: 1,
       style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
     );
+    if (isShrinkable) {
+      text = FittedBox(fit: BoxFit.scaleDown, child: text);
+    }
     if (!isLocked) return text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        text,
+        if (isShrinkable) Flexible(child: text) else text,
         const SizedBox(width: BsSpacing.xs),
         const BsLockMark(),
       ],

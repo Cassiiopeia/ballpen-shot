@@ -11,6 +11,29 @@ final editorNoticeProvider =
       EditorNoticeNotifier.new,
     );
 
+/// 알림 종류: 지움·복원 결과와 편집 안내 (문구는 화면이 만듦)
+enum EditorNoticeKind {
+  flightRemoved,
+  predictionRemoved,
+  pointRemoved,
+  autoResultRestored,
+  flightsCut,
+  speedChangesWithSpacing,
+  longPressToAddPoint,
+  pauseToEditPoints,
+  showLineToEditPoints,
+}
+
+/// 알림 내용: 종류와 그 문장에 들어갈 수
+@immutable
+class EditorNoticeMessage {
+  const EditorNoticeMessage(this.kind, {this.number});
+
+  final EditorNoticeKind kind;
+  // flightRemoved 타구 번호(없으면 null), pointRemoved 점 번호, flightsCut 잘리는 타구 수
+  final int? number;
+}
+
 /// 영상 아래 잠깐 보이는 알림: 안내 문구, 지운 뒤 되돌리기 버튼 여부 (id가 달라야 다른 알림)
 @immutable
 class EditorNotice {
@@ -24,7 +47,7 @@ class EditorNotice {
   });
 
   final int id;
-  final String message;
+  final EditorNoticeMessage message;
   // true: [되돌리기] 버튼 표시 (지운 직후)
   final bool isUndoable;
   // 되돌리기 말고 권하는 동작의 버튼 문구와 동작 (둘 다 있을 때만 버튼 표시)
@@ -71,7 +94,8 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
   }
 
   /// 지움 알림 표시: 호출은 지운 직후 (지우기 자체의 상태 변경 뒤)
-  void showRemoved(String message) => _show(message: message, isUndoable: true);
+  void showRemoved(EditorNoticeMessage message) =>
+      _show(message: message, isUndoable: true);
 
   /// 알림 내림
   void dismiss() {
@@ -86,12 +110,12 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
   }
 
   /// 안내만 (버튼 없음)
-  void showInfo(String message, {bool isAtTop = false}) =>
+  void showInfo(EditorNoticeMessage message, {bool isAtTop = false}) =>
       _show(message: message, isUndoable: false, isAtTop: isAtTop);
 
   /// 권하는 동작 알림: 버튼을 누르면 onAction 실행 > 알림 내림 (suggestionDuration 동안 표시)
   void showSuggestion({
-    required String message,
+    required EditorNoticeMessage message,
     required String actionLabel,
     required VoidCallback onAction,
   }) => _show(
@@ -106,7 +130,7 @@ class EditorNoticeNotifier extends Notifier<EditorNotice?> {
   );
 
   void _show({
-    required String message,
+    required EditorNoticeMessage message,
     required bool isUndoable,
     String? actionLabel,
     VoidCallback? onAction,

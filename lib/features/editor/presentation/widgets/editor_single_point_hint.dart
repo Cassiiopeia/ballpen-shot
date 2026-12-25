@@ -16,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 점 1개 안내: 선택한 타구의 점이 1개가 되면 점 위에 "다음 장면에서 빈 곳을 길게 눌러요" 3초
 /// 확대·반전 밖(뷰포트 좌표)에 그려 글자가 뒤집히지 않음, 재생 중·선 숨기기 중·점이 1개가 아니면 숨김
@@ -27,7 +28,6 @@ class EditorSinglePointHint extends ConsumerStatefulWidget {
     required this.isPlaying,
   });
 
-  static const String message = '다음 장면에서 빈 곳을 길게 눌러요';
   // 안내를 보여 주는 시간
   static const Duration visibleDuration = Duration(seconds: 3);
 
@@ -140,7 +140,7 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
           ),
           child: BsNoticeToast(
             message: KoreanLineBreak.keepWordsWhole(
-              EditorSinglePointHint.message,
+              AppLocalizations.of(context).editorSinglePointHint,
             ),
             // 좁은 세로 영상 위에서도 잘리지 않게 두 줄까지 (단어 중간에서 끊지 않음)
             maxLines: 2,

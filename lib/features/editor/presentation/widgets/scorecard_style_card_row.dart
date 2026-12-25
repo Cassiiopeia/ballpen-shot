@@ -6,6 +6,8 @@ import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/shot_overlay/presentation/shot_option_labels.dart';
 
 /// 스코어 모양 카드 줄: 지금 입력값을 그 모양으로 그린 미리보기 (칸이 비면 칸 이름으로)
 class ScorecardStyleCardRow extends StatelessWidget {
@@ -49,7 +51,10 @@ class ScorecardStyleCardRow extends StatelessWidget {
       children: <Widget>[
         for (final ScorecardStyle style in ScorecardStyle.values)
           BsPreviewCard(
-            label: ShotScorecardTexts.toStyleLabel(style),
+            label: ShotOptionLabels.toStyleLabel(
+              AppLocalizations.of(context),
+              style,
+            ),
             isSelected: style == scorecard.style,
             isLocked: _isLocked(style),
             onPressed: () =>

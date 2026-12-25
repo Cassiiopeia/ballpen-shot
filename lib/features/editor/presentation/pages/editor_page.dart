@@ -31,7 +31,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_notifier.
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 편집 화면: 영상 위 궤적 편집, 새 영상이면 자동 감지 시작, 닫을 때 샷 저장, 컨트롤러·시계 소유와 정리
 /// 편집 대상은 화면을 열기 전 editorSessionProvider에 지정
@@ -47,14 +47,8 @@ class EditorPage extends ConsumerStatefulWidget {
 
 class _EditorPageState extends ConsumerState<EditorPage>
     with SingleTickerProviderStateMixin {
-  static const String _closeConfirmTitle = '편집을 저장할까요?';
   // 첫 장면을 그리기 위한 탐색 위치 (약 1프레임)
   static const int _firstFrameSeekMicroseconds = 33000;
-  static const String _saveAndCloseLabel = '저장';
-  static const String _discardAndCloseLabel = '저장 안 함';
-  static const String _discardMessage = '저장하지 않으면 바꾼 내용이 사라져요';
-  static const String _saveFailedTitle = '저장하지 못했어요';
-  static const String _retrySaveLabel = BsLabels.retry;
 
   late final VideoEditorPlayback _playback;
   late final ActiveEditorPlayback _activePlayback = ref.read(
@@ -152,11 +146,12 @@ class _EditorPageState extends ConsumerState<EditorPage>
       Navigator.of(context).pop();
       return;
     }
+    final AppLocalizations texts = AppLocalizations.of(context);
     final bool shouldRetry = await showBsConfirmDialog(
       context: context,
-      title: _saveFailedTitle,
-      confirmLabel: _retrySaveLabel,
-      cancelLabel: BsLabels.cancel,
+      title: texts.editorSaveFailed,
+      confirmLabel: texts.commonRetry,
+      cancelLabel: texts.commonCancel,
     );
     if (shouldRetry && mounted) await _saveAndClose();
   }
@@ -311,12 +306,13 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
     // 보관함을 못 쓰는 환경(웹)은 버릴지만 확인
     final bool canSaveShot = ref.read(isShotLibrarySupportedProvider);
+    final AppLocalizations texts = AppLocalizations.of(context);
     final bool? isConfirmChosen = await showBsChoiceDialog(
       context: context,
-      title: _closeConfirmTitle,
-      message: _discardMessage,
-      confirmLabel: canSaveShot ? _saveAndCloseLabel : _discardAndCloseLabel,
-      cancelLabel: canSaveShot ? _discardAndCloseLabel : BsLabels.cancel,
+      title: texts.editorCloseQuestion,
+      message: texts.editorDiscardMessage,
+      confirmLabel: canSaveShot ? texts.editorSave : texts.editorDiscard,
+      cancelLabel: canSaveShot ? texts.editorDiscard : texts.commonCancel,
     );
     // 바깥 탭 = 계속 편집
     if (isConfirmChosen == null || !mounted) return;

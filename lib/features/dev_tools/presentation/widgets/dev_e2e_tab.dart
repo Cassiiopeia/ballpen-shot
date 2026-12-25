@@ -21,8 +21,8 @@ import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// E2E 탭: 입력 영상 열기, 보관함 비우기, 예시 샷 채우기, 분석 결과 강제, 재생 위치 지정, 애니메이션 끄기, 화면 이름 복사
 /// 영상은 simctl·adb push 로 앱 문서 폴더/e2e_inputs 에 넣음 (파일 선택 창 없음)
@@ -75,7 +75,7 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
       title: '보관함을 비울까요?',
       message: '저장된 샷과 영상 사본이 모두 삭제돼요.',
       confirmLabel: '비우기',
-      cancelLabel: BsLabels.cancel,
+      cancelLabel: AppLocalizations.of(context).commonCancel,
       isDestructive: true,
     );
     if (!isConfirmed) return;
@@ -103,7 +103,7 @@ class _DevE2eTabState extends ConsumerState<DevE2eTab> {
       title: '앱을 비정상 종료할까요?',
       message: '몇 초 뒤 앱이 크래시로 꺼져요. 다시 켜면 보고서 시트가 떠요.',
       confirmLabel: '종료하기',
-      cancelLabel: BsLabels.cancel,
+      cancelLabel: AppLocalizations.of(context).commonCancel,
       isDestructive: true,
     );
     if (!isConfirmed) return;

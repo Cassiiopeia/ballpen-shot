@@ -53,10 +53,7 @@ class SettingsExportSection extends ConsumerWidget {
               context,
               icon: BsRowIcons.resolution,
               title: texts.exportResolution,
-              choiceLabels: <ExportResolution, String>{
-                ...EditorExportOptionsPanel.resolutionLabels,
-                ExportResolution.original: texts.exportResolutionOriginal,
-              },
+              choiceLabels: EditorExportOptionsPanel.toResolutionLabels(texts),
               selectedValue: options.resolution,
               onSelected: (ExportResolution resolution) => notifier.change(
                 (VideoExportOptions current) =>

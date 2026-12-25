@@ -1,28 +1,12 @@
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 
-/// 스코어 표시 문구 원본 (입력 시트·기록 탭·영상 위 표시 공용)
+/// 영상 위 스코어 표시 문구 (스코어 판·모양 미리보기)
 abstract final class ShotScorecardTexts {
-  static const String title = '스코어 표시';
   static const String playerName = '이름';
-  static const String courseName = '골프장';
   static const String hole = '홀';
   static const String par = '파';
   static const String shotNumber = '샷';
   static const String strokes = '스코어';
-
-  /// 모양 > 선택지 이름
-  static String toStyleLabel(ScorecardStyle style) => switch (style) {
-    ScorecardStyle.band => '띠',
-    ScorecardStyle.card => '카드',
-    ScorecardStyle.board => '점수판',
-  };
-
-  /// 자리 > 선택지 이름
-  static String toPlacementLabel(ScorecardPlacement placement) =>
-      switch (placement) {
-        ScorecardPlacement.top => '위',
-        ScorecardPlacement.bottom => '아래',
-      };
 
   /// 타수의 파 대비 (E, +1, -1), 타수나 파가 없으면 null
   static String? toRelativeLabel(ShotScorecard scorecard) {

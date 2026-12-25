@@ -29,7 +29,7 @@ class SettingsTrajectorySection extends ConsumerWidget {
         .firstOrNull;
     return preset == null
         ? texts.lineCustomStyle
-        : texts.linePresetName(preset.id, preset.name);
+        : texts.linePresetName(preset.id);
   }
 
   @override

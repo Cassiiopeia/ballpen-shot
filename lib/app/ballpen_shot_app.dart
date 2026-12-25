@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/app/system_motion_scope.dart';
-import 'package:ballpen_shot/core/app_brand.dart';
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_host.dart';
 import 'package:ballpen_shot/features/home/presentation/pages/home_page.dart';
@@ -25,7 +24,8 @@ class _BallpenShotAppState extends State<BallpenShotApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: AppBrand.displayName,
+      onGenerateTitle: (BuildContext context) =>
+          AppLocalizations.of(context).appName,
       debugShowCheckedModeBanner: false,
       theme: buildBsTheme(),
       // 기기 언어를 따름 (ko·ja 가 아니면 en), 앱 안 언어 고르기 없음

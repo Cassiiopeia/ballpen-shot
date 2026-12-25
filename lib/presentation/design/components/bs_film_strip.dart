@@ -10,6 +10,7 @@ import 'bs_film_reel.dart';
 import 'bs_film_strip_painter.dart';
 import 'bs_film_zoom.dart';
 import 'package:ballpen_shot/core/format/percent_label_formatter.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 필름 줄 (#313): 영상 썸네일을 가로로 이어 붙이고 가운데 재생 위치 선은 고정, 필름을 밀어 위치 이동
 /// 탭: 누른 자리 시각으로 이동 (눈금 근처면 그 눈금으로 이동하고 알림), 위 가운데 시각 알약
@@ -36,7 +37,7 @@ class BsFilmStrip extends StatefulWidget {
     this.onRangeDragged,
     this.onRangeDragEnd,
     this.isFittedToWidth = false,
-    this.semanticLabel = '재생 위치',
+    this.semanticLabel,
   });
 
   // 현재 위치 (0..1)
@@ -64,7 +65,8 @@ class BsFilmStrip extends StatefulWidget {
   // 손잡이를 끄는 중: 끄는 쪽이 시작인지, 그 자리 (0..1)
   final void Function(bool isStart, double progress)? onRangeDragged;
   final void Function(bool isStart)? onRangeDragEnd;
-  final String semanticLabel;
+  // null: 재생 위치
+  final String? semanticLabel;
   // true: 필름 전체를 줄 폭에 맞춤 (바뀌면 미끄러지며 전환)
   final bool isFittedToWidth;
 
@@ -209,7 +211,9 @@ class _BsFilmStripState extends State<BsFilmStrip>
     return Semantics(
       container: true,
       slider: true,
-      label: widget.semanticLabel,
+      label:
+          widget.semanticLabel ??
+          AppLocalizations.of(context).editorPlaybackPosition,
       value: _toPercentLabel(clampedProgress),
       increasedValue: _toPercentLabel(clampedProgress + _semanticStep),
       decreasedValue: _toPercentLabel(clampedProgress - _semanticStep),

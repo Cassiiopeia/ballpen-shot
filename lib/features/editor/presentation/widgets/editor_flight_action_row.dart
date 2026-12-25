@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_flight_
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 타구 선택 줄 (영상 위 칩): 타구 이동(이전 · "타구 1/6" · 다음) > 아이콘 3개, 내용 폭만큼만 차지
 /// 아이콘: 자동 결과로 복원(자동 감지 타구일 때만), 이 타구로 이동, 삭제 (복원·삭제 모두 되돌리기 알림)
@@ -20,24 +21,20 @@ class EditorFlightActionRow extends ConsumerWidget {
 
   final EditorPlayback playback;
 
-  static const String restoreAutoLabel = '자동 결과로 복원';
-  static const String moveToFlightLabel = '이 타구로 이동';
-  static const String removeLabel = '타구 삭제';
-  static const String restorePredictionLabel = '착지 예측';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final EditorState editorState = ref.watch(editorProvider);
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     final BallFlight? flight = editorState.selectedFlight;
     if (flight == null) return const SizedBox.shrink();
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Flexible(child: EditorFlightNavigator(playback: playback)),
         if (EditorPredictionActions.canRestore(editorNotifier, flight))
           BsPillButton(
-            label: restorePredictionLabel,
+            label: texts.editorPredictLanding,
             isCompact: true,
             isDense: true,
             onPressed: () =>
@@ -47,7 +44,7 @@ class EditorFlightActionRow extends ConsumerWidget {
           if (editorNotifier.autoBaseline.of(flight) != null)
             BsIconButton(
               icon: Icons.auto_fix_high_rounded,
-              semanticLabel: restoreAutoLabel,
+              semanticLabel: texts.editorRestoreAuto,
               hasBackground: false,
               // 자동 감지 때 모습에서 바뀐 곳이 있을 때만 누를 수 있음
               onPressed: editorNotifier.autoBaseline.isEdited(flight)
@@ -59,7 +56,7 @@ class EditorFlightActionRow extends ConsumerWidget {
             ),
           BsIconButton(
             icon: Icons.gps_fixed_rounded,
-            semanticLabel: moveToFlightLabel,
+            semanticLabel: texts.editorGoToShot,
             hasBackground: false,
             onPressed: () {
               final Duration? markerTime = flight.markerTime;
@@ -69,7 +66,7 @@ class EditorFlightActionRow extends ConsumerWidget {
         ],
         BsIconButton(
           icon: Icons.delete_outline_rounded,
-          semanticLabel: removeLabel,
+          semanticLabel: texts.editorDeleteShot,
           hasBackground: false,
           isDestructive: true,
           onPressed: () => removeSelectedFlightWithNotice(

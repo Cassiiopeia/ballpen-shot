@@ -11,7 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기(저장된 샷)·영상 저장(주)
 /// 보관함 저장은 닫기에서 처리, 즐겨찾기는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
@@ -34,9 +34,6 @@ class EditorTopBar extends ConsumerWidget {
   // 테스트 빌드 전용 버튼 (정식 빌드는 null)
   final Widget? testBuildAction;
 
-  static const String _undoLabel = BsLabels.undo;
-  static const String redoLabel = '다시 실행';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool canUndo = ref.watch(
@@ -52,7 +49,7 @@ class EditorTopBar extends ConsumerWidget {
       children: <Widget>[
         BsIconButton(
           icon: Icons.close_rounded,
-          semanticLabel: BsLabels.close,
+          semanticLabel: AppLocalizations.of(context).commonClose,
           onPressed: onClosePressed,
         ),
         ?testBuildAction,
@@ -74,19 +71,20 @@ class EditorTopBar extends ConsumerWidget {
     bool canRedo,
     String? shotId,
   ) {
+    final AppLocalizations texts = AppLocalizations.of(ref.context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         BsIconButton(
           icon: Icons.undo_rounded,
-          semanticLabel: _undoLabel,
+          semanticLabel: texts.commonUndo,
           onPressed: canUndo ? ref.read(editorProvider.notifier).undo : null,
         ),
         // 자리는 항상 확보 (되돌리기 버튼이 밀려 연속 탭이 다시 실행을 누르지 않게), 되돌린 것이 없으면 비활성
         const SizedBox(width: BsSpacing.xs),
         BsIconButton(
           icon: Icons.redo_rounded,
-          semanticLabel: redoLabel,
+          semanticLabel: texts.editorRedo,
           onPressed: canRedo ? ref.read(editorProvider.notifier).redo : null,
         ),
         // 즐겨찾기: 저장된 샷에서만
@@ -112,7 +110,7 @@ class EditorTopBar extends ConsumerWidget {
     );
     return BsIconButton(
       icon: isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-      semanticLabel: BsLabels.favorites,
+      semanticLabel: AppLocalizations.of(ref.context).commonFavorites,
       onPressed: () =>
           ref.read(shotLibraryProvider.notifier).toggleFavorite(shotId),
     );

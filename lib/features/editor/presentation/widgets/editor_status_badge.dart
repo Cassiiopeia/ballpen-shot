@@ -12,6 +12,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 위 상태 알림: 후보 장면이 있으면 '후보 2개' (재생 중·점 편집 중에는 없음), 상태가 바뀌면 페이드
 class EditorStatusBadge extends ConsumerWidget {
@@ -36,7 +37,9 @@ class EditorStatusBadge extends ConsumerWidget {
       builder: (BuildContext context, bool isPlaying, _) {
         final String? label = isPlaying || isEditingPoint || possibleCount == 0
             ? null
-            : '후보 $possibleCount개';
+            : AppLocalizations.of(
+                context,
+              ).analysisStatusPossibleCount(possibleCount);
         return IgnorePointer(
           child: AnimatedSwitcher(
             duration: BsMotion.resolve(context, BsMotion.slow),

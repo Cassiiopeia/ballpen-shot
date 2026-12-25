@@ -18,6 +18,8 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_option_labels.dart';
 
 /// 프리셋 탭: 큰 미리보기 카드(누르면 스타일 전체 적용) > 세부 조절(두께·꼬리·선 끝) + 기본값 지정
 /// 값을 바꾸면 영상 위 궤적에 바로 반영
@@ -27,23 +29,20 @@ class PresetOptionPanel extends ConsumerWidget {
   // 저장할 수 없는 환경(웹)이면 기본값 버튼 숨김
   final bool canSaveDefaultStyle;
 
-  static const String _thicknessLabel = '두께';
-  static const String _tailLabel = '꼬리';
-  static const String _lineEndLabel = '선 끝';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return EditorOptionPanelScroll(
       children: <Widget>[
         _buildPresetCards(context, ref),
         EditorOptionPair(
-          first: _buildThicknessField(),
-          second: _buildTailField(),
+          first: _buildThicknessField(texts),
+          second: _buildTailField(texts),
         ),
         // 선 끝은 이름을 인라인으로 두어 한 줄, 기본값 버튼은 같은 줄 오른쪽
         Row(
           children: <Widget>[
-            Expanded(child: _buildLineEndField()),
+            Expanded(child: _buildLineEndField(texts)),
             if (canSaveDefaultStyle) ...<Widget>[
               const SizedBox(width: BsSpacing.md),
               const Flexible(
@@ -91,10 +90,10 @@ class PresetOptionPanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildThicknessField() {
+  Widget _buildThicknessField(AppLocalizations texts) {
     return EditorStyleOptionField<double>(
-      label: _thicknessLabel,
-      options: TrajectorySegmentPicker.thicknessOptions(),
+      label: texts.lineStyleThicknessTitle,
+      options: TrajectorySegmentPicker.thicknessOptions(texts),
       valueOf: (TrajectoryStyle style) =>
           TrajectoryStyleOptions.toNearestThicknessStep(style.thickness),
       withValue: (TrajectoryStyle style, double thickness) =>
@@ -102,24 +101,24 @@ class PresetOptionPanel extends ConsumerWidget {
     );
   }
 
-  Widget _buildTailField() {
+  Widget _buildTailField(AppLocalizations texts) {
     return EditorStyleOptionField<TrajectoryTail>(
-      label: _tailLabel,
-      options: TrajectorySegmentPicker.tailOptions(),
+      label: texts.lineStyleTailTitle,
+      options: TrajectorySegmentPicker.tailOptions(texts),
       valueOf: (TrajectoryStyle style) => style.tail,
       withValue: (TrajectoryStyle style, TrajectoryTail tail) =>
           style.copyWith(tail: tail),
     );
   }
 
-  Widget _buildLineEndField() {
+  Widget _buildLineEndField(AppLocalizations texts) {
     return EditorStyleOptionField<TrajectoryLineEnd>(
-      label: _lineEndLabel,
+      label: texts.editorLineEnd,
       isLabelInline: true,
       options: <BsSegmentOption<TrajectoryLineEnd>>[
         for (final TrajectoryLineEnd lineEnd in TrajectoryLineEnd.values)
           BsSegmentOption<TrajectoryLineEnd>(
-            label: TrajectoryStyleOptions.toLineEndLabel(lineEnd),
+            label: TrajectoryOptionLabels.toLineEndLabel(texts, lineEnd),
             value: lineEnd,
           ),
       ],

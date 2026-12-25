@@ -3,17 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/pen_color_palette.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 궤적 프리셋: 고유 id, 표시 이름, 스타일
+/// 궤적 프리셋: 고유 id(화면 이름은 번역 원본 linePresetName), 스타일
 @immutable
 class TrajectoryPreset {
-  const TrajectoryPreset({
-    required this.id,
-    required this.name,
-    required this.style,
-  });
+  const TrajectoryPreset({required this.id, required this.style});
 
   final String id;
-  final String name;
   final TrajectoryStyle style;
 
   /// 프리셋 모양 + 지금의 착지 후 페이드·착지 효과 (둘 다 사용자가 따로 고르는 값)
@@ -35,12 +30,10 @@ class TrajectoryPreset {
 const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   TrajectoryPreset(
     id: 'tour',
-    name: '투어',
     style: TrajectoryStyle(color: PenColorPalette.tourOrangeRed, thickness: 9),
   ),
   TrajectoryPreset(
     id: 'broadcast_duo',
-    name: '중계 2색',
     style: TrajectoryStyle(
       color: PenColorPalette.broadcastDuoBlue,
       peakColor: PenColorPalette.broadcastDuoRed,
@@ -49,17 +42,14 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'clean',
-    name: '클린',
     style: TrajectoryStyle(color: PenColorPalette.cleanWhite, thickness: 4),
   ),
   TrajectoryPreset(
     id: 'ballpen',
-    name: '볼펜',
     style: TrajectoryStyle(color: PenColorPalette.ballpenBlue, thickness: 3),
   ),
   TrajectoryPreset(
     id: 'highlighter',
-    name: '형광펜',
     style: TrajectoryStyle(
       color: PenColorPalette.highlighterYellow,
       thickness: 6,
@@ -68,7 +58,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'neon',
-    name: '네온',
     style: TrajectoryStyle(
       color: PenColorPalette.neonMint,
       gradientEndColor: PenColorPalette.neonSky,
@@ -79,7 +68,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'chalk',
-    name: '분필',
     style: TrajectoryStyle(
       color: PenColorPalette.chalkWhite,
       thickness: 6,
@@ -88,7 +76,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'comet',
-    name: '혜성',
     style: TrajectoryStyle(
       color: PenColorPalette.cometYellow,
       thickness: 6,
@@ -101,7 +88,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'broadcast',
-    name: '중계',
     style: TrajectoryStyle(
       color: PenColorPalette.broadcastRed,
       thickness: 8,
@@ -110,7 +96,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'sunset',
-    name: '노을',
     style: TrajectoryStyle(
       color: PenColorPalette.sunsetOrange,
       gradientEndColor: PenColorPalette.sunsetPink,
@@ -121,7 +106,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'thin_line',
-    name: '얇은 선',
     style: TrajectoryStyle(
       color: PenColorPalette.thinLineWhite,
       thickness: 2,
@@ -130,7 +114,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'tracer',
-    name: '트레이서',
     style: TrajectoryStyle(
       color: PenColorPalette.tracerRed,
       thickness: 5,
@@ -141,7 +124,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'meteor',
-    name: '유성',
     style: TrajectoryStyle(
       color: PenColorPalette.meteorViolet,
       gradientEndColor: PenColorPalette.meteorCyan,
@@ -156,7 +138,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'laser',
-    name: '레이저',
     style: TrajectoryStyle(
       color: PenColorPalette.laserMagenta,
       thickness: 4,
@@ -166,7 +147,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'pro_broadcast',
-    name: '프로 중계',
     style: TrajectoryStyle(
       color: PenColorPalette.proBroadcastRed,
       thickness: 7,
@@ -177,7 +157,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'spark',
-    name: '불꽃',
     style: TrajectoryStyle(
       color: PenColorPalette.sparkOrange,
       gradientEndColor: PenColorPalette.sparkGold,
@@ -189,7 +168,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'aurora',
-    name: '오로라',
     style: TrajectoryStyle(
       color: PenColorPalette.auroraMint,
       gradientEndColor: PenColorPalette.auroraViolet,
@@ -201,7 +179,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'dot',
-    name: '도트',
     style: TrajectoryStyle(
       color: PenColorPalette.dotWhite,
       thickness: 6,
@@ -213,7 +190,6 @@ const List<TrajectoryPreset> trajectoryPresets = <TrajectoryPreset>[
   ),
   TrajectoryPreset(
     id: 'gold_line',
-    name: '골드 라인',
     style: TrajectoryStyle(
       color: PenColorPalette.goldLine,
       thickness: 5,
