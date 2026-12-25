@@ -1,4 +1,4 @@
-// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675)
+// 화면 정렬 핫루프: 프레임 변환·이동량 비교 (#509), 축소·반 축소·소수점 보정 (#675), 모델 입력 채우기 (#734)
 // 식·연산 순서는 frame_warper.dart·plane_shift_estimator.dart·subpixel_shift_refiner.dart 와 같음
 // -ffp-contract=off 로 결과 비트 동일 (hook/build.dart), 메모리 할당 없음 (버퍼는 전부 Dart 소유)
 #include <math.h>
@@ -158,4 +158,26 @@ void bs_refine(const uint8_t *from, const uint8_t *to, const uint8_t *fromMask, 
   }
   shift[0] = x;
   shift[1] = y;
+}
+
+// 모델 입력 한 장 (#734, model_input_builder.dart stackCrop 과 같은 값): 상자 안 RGB / 255 를 채널 평면 3개로, 영상 밖은 쓰지 않음
+void bs_stack_plane(const uint8_t *rgb, int32_t sourceWidth, int32_t sourceHeight, int32_t left, int32_t top,
+                    int32_t width, int32_t height, float *stacked) {
+  float scaled[256];
+  for (int32_t value = 0; value < 256; value++) scaled[value] = (float)(value / 255.0);
+  const int32_t firstRow = top < 0 ? -top : 0;
+  const int32_t endRow = sourceHeight - top < height ? sourceHeight - top : height;
+  const int32_t firstColumn = left < 0 ? -left : 0;
+  const int32_t endColumn = sourceWidth - left < width ? sourceWidth - left : width;
+  const int64_t planeSize = (int64_t)width * height;
+  for (int32_t row = firstRow; row < endRow; row++) {
+    const uint8_t *from = rgb + ((int64_t)(top + row) * sourceWidth + left + firstColumn) * 3;
+    float *red = stacked + (int64_t)row * width;
+    float *green = red + planeSize, *blue = green + planeSize;
+    for (int32_t column = firstColumn; column < endColumn; column++, from += 3) {
+      red[column] = scaled[from[0]];
+      green[column] = scaled[from[1]];
+      blue[column] = scaled[from[2]];
+    }
+  }
 }
