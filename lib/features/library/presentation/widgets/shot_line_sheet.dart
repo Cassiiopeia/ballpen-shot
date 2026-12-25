@@ -16,6 +16,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 고른 샷의 선 바꾸기 시트: 위 샷 그림(바로 바뀜) > 모양·색·두께·꼬리 > "샷 N개 바꾸기"
 /// 적용하면 true 를 돌려주며 닫힘
@@ -27,8 +28,6 @@ class ShotLineSheet extends ConsumerStatefulWidget {
     this.initialChange = const ShotLineChange(),
   });
 
-  static const String title = '선 바꾸기';
-
   // 시트 높이: 화면 대비 (위 그림과 아래 고르기가 함께 보이는 크기)
   static const double _heightFraction = 0.9;
 
@@ -37,8 +36,6 @@ class ShotLineSheet extends ConsumerStatefulWidget {
 
   /// 설정 "기존 샷에도 적용"에서 온 선 (시트를 열면 이미 골라져 있음)
   final ShotLineChange initialChange;
-
-  static String formatApplyLabel(int shotCount) => '샷 $shotCount개 바꾸기';
 
   static Future<bool?> show(
     BuildContext context, {
@@ -109,12 +106,13 @@ class _ShotLineSheetState extends ConsumerState<ShotLineSheet> {
         (FeatureAccess access) => access.hasAllLineStyles,
       ),
     );
+    final AppLocalizations texts = AppLocalizations.of(context);
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * ShotLineSheet._heightFraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const BsSheetTitle(ShotLineSheet.title),
+          BsSheetTitle(texts.libraryLineSheetTitle),
           ShotLinePreview(
             shots: _previewShots,
             lockedStyle: ref.watch(lockedStylePreviewProvider),
@@ -132,7 +130,7 @@ class _ShotLineSheetState extends ConsumerState<ShotLineSheet> {
           ),
           const SizedBox(height: BsSpacing.md),
           BsPillButton(
-            label: ShotLineSheet.formatApplyLabel(widget.shots.length),
+            label: texts.libraryLineApply(widget.shots.length),
             isPrimary: true,
             isExpanded: true,
             onPressed: _change.isEmpty || _isApplying ? null : _onApplyPressed,

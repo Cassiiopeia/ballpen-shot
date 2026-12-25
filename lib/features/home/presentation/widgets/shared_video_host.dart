@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/shared_video_status_layer.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 공유 받기 연결 (#332): 영상함 감시 > 복사 진행 표시 > 지금 화면에 맞게 열기·보관함에 담기
 /// 홈 화면 바로 아래에 두어 홈이 맨 앞인지 판정
@@ -39,7 +40,6 @@ class SharedVideoHost extends ConsumerStatefulWidget {
 
 class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
   static const String _logTag = 'shared video';
-  static const String _addedToLibraryMessage = '받은 영상은 보관함에 담았어요';
   // 안내 한 줄이 보이는 시간
   static const Duration _messageDuration = Duration(seconds: 4);
 
@@ -96,8 +96,10 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
       'received : videos=${batch.videoPaths.length}'
       ' rejected=${batch.rejectedCount} failed=${batch.failedCount}',
     );
-    final String? problemMessage = batch.problemMessage;
-    if (problemMessage != null) _showMessage(problemMessage);
+    final SharedVideoProblem? problem = batch.problem;
+    if (problem != null) {
+      _showMessage(_toProblemMessage(AppLocalizations.of(context), problem));
+    }
     if (batch.videoPaths.isEmpty) return;
     await _waitUntilReady();
     if (!mounted) return;
@@ -117,7 +119,7 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
         batch.videoPaths,
       );
       if (!mounted || videoPaths.isEmpty) return;
-      _showMessage(_addedToLibraryMessage);
+      _showMessage(AppLocalizations.of(context).homeSharedAdded);
       await ref
           .read(backgroundAnalysisCoordinatorProvider)
           .importVideos(
@@ -134,6 +136,16 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
     }
     unawaited(widget.onOpenRequested(batch.videoPaths));
   }
+
+  /// 가져오지 못한 사유 > 안내 한 줄
+  static String _toProblemMessage(
+    AppLocalizations texts,
+    SharedVideoProblem problem,
+  ) => switch (problem) {
+    SharedVideoProblem.rejected => texts.homeSharedRejected,
+    SharedVideoProblem.failed => texts.homeSharedFailed,
+    SharedVideoProblem.partlyMissed => texts.homeSharedPartlyMissed,
+  };
 
   /// 켠 직후: 보관함을 읽은 뒤 (읽기 전에는 샷을 만들 수 없음)
   Future<void> _waitUntilReady() async {

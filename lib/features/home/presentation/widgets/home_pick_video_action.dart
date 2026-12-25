@@ -14,7 +14,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
@@ -40,35 +39,42 @@ class HomePickVideoAction extends ConsumerWidget {
   // 격자 위에 떠 있는 자리: 오류 글이 묻히지 않게 단색 패널에 담음
   final bool isFloating;
 
-  static const String _openingMessage = '영상 여는 중';
-  static const String _openFailedMessage = '영상을 열지 못했어요. 다른 영상을 골라 주세요';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final VideoImportState importState = ref.watch(videoImportProvider);
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _buildOpenFailedMessage(importState),
+        _buildOpenFailedMessage(texts, importState),
         _RemainingAnalysisLine(isFloating: isFloating),
-        _buildPickVideoButton(isImportRunning: importState.isRunning),
+        _buildPickVideoButton(texts, isImportRunning: importState.isRunning),
       ],
     );
   }
 
   /// 가져오기 안내 (공간 부족은 고장이 아니라 일반 글 색, 줄 바꿈은 문장 단위로 고정)
-  Widget? _buildImportNotice(VideoImportState importState) {
+  Widget? _buildImportNotice(
+    AppLocalizations texts,
+    VideoImportState importState,
+  ) {
     final (String title, String? body)? lines = switch (importState.phase) {
       VideoImportPhase.stoppedForLowSpace => (
-        VideoImportLabels.lowSpaceTitle,
-        VideoImportLabels.formatLowSpaceBody(importState.importedCount),
+        VideoImportLabels.toLowSpaceTitle(texts),
+        VideoImportLabels.formatLowSpaceBody(texts, importState.importedCount),
       ),
       VideoImportPhase.stoppedForSaveFailure => (
-        VideoImportLabels.saveFailureTitle,
-        VideoImportLabels.formatSaveFailureBody(importState.importedCount),
+        VideoImportLabels.toSaveFailureTitle(texts),
+        VideoImportLabels.formatSaveFailureBody(
+          texts,
+          importState.importedCount,
+        ),
       ),
       VideoImportPhase.interrupted => (
-        VideoImportLabels.formatInterrupted(importState.notImportedCount),
+        VideoImportLabels.formatInterrupted(
+          texts,
+          importState.notImportedCount,
+        ),
         null,
       ),
       _ => null,
@@ -92,16 +98,19 @@ class HomePickVideoAction extends ConsumerWidget {
   }
 
   /// 한 줄 안내: 열기 실패 > 건너뛴 영상 수 (둘 다 아니면 안 보임)
-  Widget _buildOpenFailedMessage(VideoImportState importState) {
-    final Widget? importNotice = _buildImportNotice(importState);
+  Widget _buildOpenFailedMessage(
+    AppLocalizations texts,
+    VideoImportState importState,
+  ) {
+    final Widget? importNotice = _buildImportNotice(texts, importState);
     final bool hasMessage =
         importNotice != null || hasOpenFailed || skippedVideoCount > 0;
     final Widget message =
         importNotice ??
         Text(
           hasOpenFailed
-              ? _openFailedMessage
-              : '영상 $skippedVideoCount개를 가져오지 못했어요. 다시 골라 주세요',
+              ? texts.homeOpenFailed
+              : texts.homeSkippedVideos(skippedVideoCount),
           textAlign: TextAlign.center,
           style: BsTypography.label.copyWith(color: BsColors.danger),
         );
@@ -126,19 +135,27 @@ class HomePickVideoAction extends ConsumerWidget {
   }
 
   /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
-  Widget _buildPickVideoButton({required bool isImportRunning}) {
+  Widget _buildPickVideoButton(
+    AppLocalizations texts, {
+    required bool isImportRunning,
+  }) {
     return SizedBox(
       height: BsSizes.floatingBarHeight,
       child: AnimatedSwitcher(
         duration: BsMotion.fast,
         child: isOpeningVideo
-            ? const Row(
-                key: ValueKey<String>('openingVideo'),
+            ? Row(
+                key: const ValueKey<String>('openingVideo'),
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  TrajectoryLoading(isCompact: true),
-                  SizedBox(width: BsSpacing.sm),
-                  Text(_openingMessage, style: BsTypography.label),
+                  const TrajectoryLoading(isCompact: true),
+                  const SizedBox(width: BsSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      texts.homeOpeningVideo,
+                      style: BsTypography.label,
+                    ),
+                  ),
                 ],
               )
             // 흐린 버튼 뒤로 격자가 비치지 않게 바탕을 깐 뒤 흐림
@@ -157,7 +174,7 @@ class HomePickVideoAction extends ConsumerWidget {
                         : 1,
                     duration: BsMotion.fast,
                     child: BsPillButton(
-                      label: BsLabels.pickVideo,
+                      label: texts.commonPickVideo,
                       icon: Icons.video_library_rounded,
                       isPrimary: true,
                       isExpanded: true,

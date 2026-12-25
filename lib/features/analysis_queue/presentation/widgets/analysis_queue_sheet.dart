@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/format/analysis_pause_labels.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -19,6 +18,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 목록 시트 한 줄의 내용과 동작: 샷을 아는 쪽(홈)이 채움
 class AnalysisJobRowSource {
@@ -59,14 +59,11 @@ Future<void> showAnalysisQueueSheet(
 class AnalysisQueueSheet extends ConsumerWidget {
   const AnalysisQueueSheet({super.key, required this.rowSource});
 
-  static const String title = '분석';
-  static const String dismissAllLabel = '모두 지우기';
-  static const String _sceneSemanticLabel = '공이 날아가며 분석 진행을 보여 주는 장면';
-
   final AnalysisJobRowSource rowSource;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     final AnalysisQueueSummary summary = ref.watch(
       analysisQueueProvider.select(AnalysisQueueSummary.fromJobs),
     );
@@ -88,7 +85,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
       children: <Widget>[
         // 진행 중·실패 없음: 장면, 실패를 남기고 끝남: 시무룩한 공 (낮은 화면에서는 그림이 줄어듦)
         if (summary.hasActiveJob || summary.failedCount == 0)
-          _buildProgressScene(summary, isPaused)
+          _buildProgressScene(texts, summary, isPaused)
         else
           const Flexible(
             child: BsIllustration(
@@ -96,16 +93,16 @@ class AnalysisQueueSheet extends ConsumerWidget {
               size: BsSizes.sheetIllustration,
             ),
           ),
-        _buildHeader(ref, summary),
+        _buildHeader(ref, texts, summary),
         if (isPaused)
-          _buildNoteLines(const <String>[
-            AutoTrackStatusLabels.pausedForMemoryLine,
-            AnalysisPauseLabels.resumeLine,
+          _buildNoteLines(<String>[
+            AutoTrackStatusLabels.toPausedForMemoryLine(texts),
+            texts.analysisStatusResumeLine,
           ])
         else if (summary.hasActiveJob)
           _buildNoteLine(rowSource.readBackgroundLine())
         else if (summary.failedCount == 0 && !_hasFoundBall(summary))
-          _buildNoteLine(AnalysisStatusLabels.nothingFoundLine),
+          _buildNoteLine(AnalysisStatusLabels.toNothingFoundLine(texts)),
         const SizedBox(height: BsSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(
@@ -170,30 +167,37 @@ class AnalysisQueueSheet extends ConsumerWidget {
   );
 
   /// 분석 결과와 진행 상태를 홈이 제공한 코스 위에 표시
-  Widget _buildProgressScene(AnalysisQueueSummary summary, bool isPaused) =>
-      AnalysisProgressScene(
-        buildCourse: rowSource.buildCourse,
-        progressFraction: summary.overallFraction,
-        isDone: !summary.hasActiveJob,
-        hasFoundBall: _hasFoundBall(summary),
-        semanticLabel: _sceneSemanticLabel,
-        isPaused: isPaused,
-      );
+  Widget _buildProgressScene(
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+    bool isPaused,
+  ) => AnalysisProgressScene(
+    buildCourse: rowSource.buildCourse,
+    progressFraction: summary.overallFraction,
+    isDone: !summary.hasActiveJob,
+    hasFoundBall: _hasFoundBall(summary),
+    semanticLabel: texts.queueSceneDescription,
+    isPaused: isPaused,
+  );
 
   /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
-  Widget _buildHeader(WidgetRef ref, AnalysisQueueSummary summary) {
+  Widget _buildHeader(
+    WidgetRef ref,
+    AppLocalizations texts,
+    AnalysisQueueSummary summary,
+  ) {
     return BsSheetTitle(
-      title,
+      texts.queueTitle,
       trailing: summary.hasActiveJob
           ? Text(
-              AnalysisStatusLabels.formatEndedCount(summary),
+              AnalysisStatusLabels.formatEndedCount(texts, summary),
               style: BsTypography.label.copyWith(
                 color: BsColors.textSecondary,
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
               ),
             )
           : BsPillButton(
-              label: dismissAllLabel,
+              label: texts.queueDismissAll,
               isCompact: true,
               onPressed: ref
                   .read(analysisQueueProvider.notifier)

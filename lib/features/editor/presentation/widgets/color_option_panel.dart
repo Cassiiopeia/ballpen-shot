@@ -12,6 +12,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 색상 탭: 색 견본 10개(5개씩 2줄) 옆에 그라데이션 켬·끔, 폭이 모자라면 그라데이션을 견본 아래 줄로
 /// 견본 누름 폭: 48 로 한 줄에 안 들어가면 44 (360 폭에서 옵션 시트가 높아져 영상이 줄지 않게)
@@ -82,10 +83,13 @@ class ColorOptionPanel extends ConsumerWidget {
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     const List<Color> palette = BsColors.trajectoryPalette;
+    final List<String> colorNames = BsColors.toTrajectoryPaletteNames(
+      AppLocalizations.of(ref.context),
+    );
     Widget buildSwatch(int colorIndex) {
       return BsColorSwatch(
         color: palette[colorIndex],
-        semanticLabel: BsColors.trajectoryPaletteNames[colorIndex],
+        semanticLabel: colorNames[colorIndex],
         isSelected: palette[colorIndex] == selectedColor,
         minimumWidth: swatchWidth,
         onPressed: () => editorNotifier.updateStyle(

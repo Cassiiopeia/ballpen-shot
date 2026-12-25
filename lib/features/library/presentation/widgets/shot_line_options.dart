@@ -10,6 +10,8 @@ import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_option_panel.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
 
 /// 선 바꾸기 아래쪽: 모양·색·두께·꼬리 (샷마다 값이 다르면 선택 표시를 비움)
 class ShotLineOptions extends StatelessWidget {
@@ -40,11 +42,15 @@ class ShotLineOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
+    final TrajectoryStylePanelTexts panelTexts = TrajectoryStylePanelTexts.of(
+      texts,
+    );
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
         TrajectoryOptionPanel(
-          title: TrajectoryOptionPanel.presetTitle,
+          title: panelTexts.presetTitle,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: TrajectoryPresetPicker(
@@ -57,6 +63,7 @@ class ShotLineOptions extends StatelessWidget {
                     ?.id,
               ),
               hasAllLineStyles: hasAllLineStyles,
+              toName: panelTexts.toPresetName,
               onPicked: (TrajectoryPreset preset) =>
                   onPicked(ShotLineChange.preset(preset)),
               onLockedPicked: (TrajectoryPreset preset) =>
@@ -66,7 +73,7 @@ class ShotLineOptions extends StatelessWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         TrajectoryOptionPanel(
-          title: TrajectoryOptionPanel.colorTitle,
+          title: panelTexts.colorTitle,
           child: TrajectoryColorPicker(
             selectedColor: _findCommonValue<Color>(
               (TrajectoryStyle style) => style.color,
@@ -76,6 +83,10 @@ class ShotLineOptions extends StatelessWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         TrajectoryLinePanel(
+          thicknessTitle: panelTexts.thicknessTitle,
+          tailTitle: panelTexts.tailTitle,
+          thicknessLabels: panelTexts.thicknessLabels,
+          tailLabels: panelTexts.tailLabels,
           selectedThickness: _findCommonValue<double>(
             (TrajectoryStyle style) =>
                 TrajectoryStyleOptions.toNearestThicknessStep(style.thickness),

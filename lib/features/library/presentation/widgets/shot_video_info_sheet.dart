@@ -17,6 +17,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 영상 정보 시트: 제목 > 영상 줄 판 > (분석 기록이 있으면) 분석 판
 /// 영상 정보가 없는 이전 저장분은 열 때 한 번 읽어 저장 (읽는 동안 회전 표시, 실패 시 한 줄)
@@ -52,7 +53,9 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
       ),
     );
     if (shot == null) return const SizedBox.shrink();
+    final AppLocalizations texts = AppLocalizations.of(context);
     final List<ShotInfoRow> analysisRows = ShotVideoInfoTexts.buildAnalysisRows(
+      texts,
       shot.analysis,
       toMethodLabel: ref.watch(shotAnalysisMethodLabelerProvider),
     );
@@ -61,11 +64,11 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const BsSheetTitle(ShotVideoInfoTexts.title),
+          BsSheetTitle(texts.libraryInfoTitle),
           const SizedBox(height: BsSpacing.md),
-          _buildGroup(_buildVideoSection(shot)),
+          _buildGroup(_buildVideoSection(texts, shot)),
           if (analysisRows.isNotEmpty) ...<Widget>[
-            const BsSectionLabel(ShotVideoInfoTexts.analysisTitle),
+            BsSectionLabel(texts.libraryInfoAnalysis),
             _buildGroup(Column(children: _buildRows(analysisRows))),
           ],
         ],
@@ -86,12 +89,12 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
   }
 
   /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 그림과 한 줄
-  Widget _buildVideoSection(Shot shot) {
+  Widget _buildVideoSection(AppLocalizations texts, Shot shot) {
     final ShotVideoInfo? savedVideoInfo = shot.videoInfo;
     if (savedVideoInfo != null) {
       return Column(
         children: _buildRows(
-          ShotVideoInfoTexts.buildVideoRows(shot, savedVideoInfo),
+          ShotVideoInfoTexts.buildVideoRows(texts, shot, savedVideoInfo),
         ),
       );
     }
@@ -102,7 +105,7 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
         if (filledVideoInfo != null) {
           return Column(
             children: _buildRows(
-              ShotVideoInfoTexts.buildVideoRows(shot, filledVideoInfo),
+              ShotVideoInfoTexts.buildVideoRows(texts, shot, filledVideoInfo),
             ),
           );
         }
@@ -119,7 +122,7 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
               size: BsSizes.sheetIllustration,
             ),
             Text(
-              ShotVideoInfoTexts.readFailedMessage,
+              texts.libraryInfoReadFailed,
               textAlign: TextAlign.center,
               style: BsTypography.body.copyWith(color: BsColors.textSecondary),
             ),
@@ -128,6 +131,12 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
       },
     );
   }
+
+  /// 낱말 안에서는 줄을 바꾸지 않음 (한글은 글자 사이에서도 끊김): 글자 사이에 U+2060
+  String _keepWordsTogether(String value) => value
+      .split(' ')
+      .map((String word) => word.characters.join('\u2060'))
+      .join(' ');
 
   /// 한 줄: 왼쪽 이름(흐린 색) · 오른쪽 값
   List<Widget> _buildRows(List<ShotInfoRow> rows) {
@@ -147,7 +156,8 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
               const SizedBox(width: BsSpacing.lg),
               Expanded(
                 child: Text(
-                  row.value,
+                  _keepWordsTogether(row.value),
+                  semanticsLabel: row.value,
                   textAlign: TextAlign.end,
                   style: BsTypography.body,
                 ),

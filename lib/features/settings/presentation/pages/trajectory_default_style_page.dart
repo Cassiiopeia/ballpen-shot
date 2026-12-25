@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/features/intro/presentation/intro_line_texts.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/application/shot_line_request_provider.dart';
@@ -79,7 +78,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
               padding: const EdgeInsets.all(BsSpacing.screenEdge),
               children: <Widget>[
                 TrajectoryStylePanels(
-                  texts: IntroLineTexts.of(texts),
+                  texts: TrajectoryStylePanelTexts.of(texts),
                   shown: shown,
                   saved: saved,
                   hasAllLineStyles: hasAllLineStyles,

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
-import 'package:ballpen_shot/features/intro/presentation/intro_line_texts.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
@@ -44,7 +43,7 @@ class IntroLinePicker extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.md),
         TrajectoryStylePanels(
-          texts: IntroLineTexts.of(texts),
+          texts: TrajectoryStylePanelTexts.of(texts),
           shown: preview ?? shown,
           saved: saved,
           hasAllLineStyles: ref.watch(

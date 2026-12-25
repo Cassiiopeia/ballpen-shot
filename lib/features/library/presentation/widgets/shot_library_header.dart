@@ -6,7 +6,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_labels.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 보관함 머리 줄: 제목 + "선택" (선택 모드에서는 고른 개수 + "모두 선택" + "완료"), 아래 거르기 칩
 class ShotLibraryHeader extends StatelessWidget {
@@ -35,19 +35,9 @@ class ShotLibraryHeader extends StatelessWidget {
   // 선택 모드가 아닐 때 "선택" 앞에 놓는 위젯 (설정 버튼 등)
   final Widget trailing;
 
-  static const String title = '보관함';
-  static const String _selectLabel = '선택';
-  // 선택 모드 끝내기 (고른 샷은 그대로 두고 나감)
-  static const String finishSelectionLabel = '완료';
-  static const String _allFilterLabel = '전체';
-  static const String selectAllLabel = '모두 선택';
-  static const String clearAllLabel = '모두 해제';
-
-  static String formatSelectedCount(int selectedShotCount) =>
-      '$selectedShotCount개 선택';
-
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.only(
         left: BsSpacing.screenEdge,
@@ -64,13 +54,15 @@ class ShotLibraryHeader extends StatelessWidget {
             child: isSelecting
                 ? _buildTitleRow(
                     key: const ValueKey<bool>(true),
-                    title: formatSelectedCount(selectedShotCount),
-                    actionLabel: finishSelectionLabel,
+                    title: texts.librarySelectedCount(selectedShotCount),
+                    actionLabel: texts.libraryFinishSelection,
                     onActionPressed: onFinishSelectionPressed,
                     leadingAction: Padding(
                       padding: const EdgeInsets.only(right: BsSpacing.sm),
                       child: BsPillButton(
-                        label: isAllSelected ? clearAllLabel : selectAllLabel,
+                        label: isAllSelected
+                            ? texts.libraryClearAll
+                            : texts.librarySelectAll,
                         isCompact: true,
                         isDense: true,
                         onPressed: onSelectAllPressed,
@@ -79,23 +71,25 @@ class ShotLibraryHeader extends StatelessWidget {
                   )
                 : _buildTitleRow(
                     key: const ValueKey<bool>(false),
-                    title: ShotLibraryHeader.title,
-                    actionLabel: _selectLabel,
+                    title: texts.libraryTitle,
+                    actionLabel: texts.librarySelect,
                     onActionPressed: onSelectPressed,
                     leadingAction: trailing,
                   ),
           ),
           const SizedBox(height: BsSpacing.sm),
-          Row(
+          // 긴 언어·큰 글자에서 칩이 넘치면 다음 줄로
+          Wrap(
+            spacing: BsSpacing.sm,
+            runSpacing: BsSpacing.sm,
             children: <Widget>[
               BsFilterChip(
-                label: _allFilterLabel,
+                label: texts.libraryFilterAll,
                 isSelected: filter == ShotFilter.all,
                 onPressed: () => onFilterSelected(ShotFilter.all),
               ),
-              const SizedBox(width: BsSpacing.sm),
               BsFilterChip(
-                label: BsLabels.favorites,
+                label: texts.commonFavorites,
                 icon: Icons.star_rounded,
                 isSelected: filter == ShotFilter.favorites,
                 onPressed: () => onFilterSelected(ShotFilter.favorites),

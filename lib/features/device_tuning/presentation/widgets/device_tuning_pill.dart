@@ -13,6 +13,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 실제로 끝낸 단계 비율, 아직 끝낸 단계가 없으면 null (도는 호)
 double? toTuningProgress(DeviceOptimizationState state) =>
@@ -33,11 +34,8 @@ class DeviceTuningPill extends ConsumerStatefulWidget {
   // 보일 때만 차지하는 바깥 여백
   final EdgeInsets padding;
 
-  static const String runningLine = '이 휴대폰에 맞게 최적화하고 있어요';
-  // 큰 글자에서는 글자 하나가 남지 않게 미리 두 줄로
-  static const String runningLineForLargeText = '이 휴대폰에 맞게\n최적화하고 있어요';
+  // 큰 글자에서는 글자 하나가 남지 않게 미리 두 줄인 문구를 씀
   static const double largeTextScaleThreshold = 1.2;
-  static const String doneLine = '준비됐어요';
   // 이 시간 안에 끝나면 진행 중 모습을 띄우지 않음
   static const Duration runningShowDelay = Duration(milliseconds: 600);
   static const Duration doneHold = Duration(seconds: 2);
@@ -177,11 +175,12 @@ class _DeviceTuningPillState extends ConsumerState<DeviceTuningPill> {
     final bool isLargeText =
         MediaQuery.textScalerOf(context).scale(1) >
         DeviceTuningPill.largeTextScaleThreshold;
+    final AppLocalizations texts = AppLocalizations.of(context);
     final String line = isDone
-        ? DeviceTuningPill.doneLine
+        ? texts.homeTuningDone
         : isLargeText
-        ? DeviceTuningPill.runningLineForLargeText
-        : DeviceTuningPill.runningLine;
+        ? texts.homeTuningRunningLargeText
+        : texts.homeTuningRunning;
     return _SequencedLine(line: line, duration: duration);
   }
 }

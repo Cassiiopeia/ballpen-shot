@@ -7,6 +7,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 시작 화면: 앱 소개 그림·이름·한 줄 소개 + 하단 분석 줄·주 버튼 (샷이 없을 때, 웹)
 class HomeStartView extends StatelessWidget {
@@ -23,15 +24,15 @@ class HomeStartView extends StatelessWidget {
   // 오른쪽 위 모서리 (설정 진입 버튼 등)
   final Widget topTrailing;
 
-  static const String _introduction = '스윙 영상 위에 공 궤적을 그려요';
   static const double _maximumContentWidth = 420;
 
   @override
   Widget build(BuildContext context) {
+    final AppLocalizations texts = AppLocalizations.of(context);
     return SafeArea(
       child: Stack(
         children: <Widget>[
-          _buildContent(),
+          _buildContent(texts),
           Positioned(
             top: BsSpacing.sm,
             right: BsSpacing.screenEdge,
@@ -42,7 +43,7 @@ class HomeStartView extends StatelessWidget {
     );
   }
 
-  Widget _buildContent() {
+  Widget _buildContent(AppLocalizations texts) {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _maximumContentWidth),
@@ -50,7 +51,7 @@ class HomeStartView extends StatelessWidget {
           padding: const EdgeInsets.all(BsSpacing.screenEdge),
           child: Column(
             children: <Widget>[
-              Expanded(child: Center(child: _buildIntroduction())),
+              Expanded(child: Center(child: _buildIntroduction(texts))),
               const SizedBox(height: BsSpacing.lg),
               analysisBar,
               HomeLibraryRetry(child: pickVideoAction),
@@ -62,7 +63,7 @@ class HomeStartView extends StatelessWidget {
   }
 
   /// 소개 묶음: 그림 + 큰 이름 + 한 줄 소개 (버튼 위 영역 가운데, 낮은 화면에서는 그림이 줄어듦)
-  Widget _buildIntroduction() {
+  Widget _buildIntroduction(AppLocalizations texts) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -82,7 +83,7 @@ class HomeStartView extends StatelessWidget {
         ),
         const SizedBox(height: BsSpacing.sm),
         Text(
-          _introduction,
+          texts.homeIntroduction,
           textAlign: TextAlign.center,
           style: BsTypography.body.copyWith(color: BsColors.textSecondary),
         ),
