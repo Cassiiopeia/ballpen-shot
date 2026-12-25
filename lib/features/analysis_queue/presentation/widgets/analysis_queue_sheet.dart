@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/analysis_resume_hint.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/auto_track_status_labels.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
@@ -161,7 +162,7 @@ class AnalysisQueueSheet extends ConsumerWidget {
     final List<String> lines = isPaused
         ? <String>[
             AutoTrackStatusLabels.toPausedForMemoryLine(texts),
-            texts.analysisStatusResumeLine,
+            AnalysisResumeHint.toLine(texts),
           ]
         : summary.hasActiveJob
         ? <String>[rowSource.readBackgroundLine()]
