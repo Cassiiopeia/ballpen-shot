@@ -44,10 +44,13 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
         spacing: BsSpacing.sm,
         children: <Widget>[
           for (final EffectOptionGroup group in EffectOptionGroup.values)
-            BsFilterChip(
-              label: _toGroupLabel(texts, group),
+            BsScrollRevealTarget(
               isSelected: group == _selectedGroup,
-              onPressed: () => setState(() => _selectedGroup = group),
+              child: BsFilterChip(
+                label: _toGroupLabel(texts, group),
+                isSelected: group == _selectedGroup,
+                onPressed: () => setState(() => _selectedGroup = group),
+              ),
             ),
         ],
       ),

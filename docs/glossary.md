@@ -41,6 +41,10 @@
 | 비거리 / 타깃까지 `거리` | Distance / To target | 飛距離 / ターゲットまで | Carry |
 | 타석 | Ball spot | ボール位置 | Tee mark, 打席, 打点位置 |
 | 기록 (편집 탭) | Info | 記録 | Stats |
+| 미터 / 야드 (선택지) | m / yd | m / yd | 선택지에 Meters, Yards, メートル, ヤード |
+| 보통 (선 두께) | Mid | 普通 | Medium |
+| 뾰족하게 (선 끝) | Taper | 先細 | Tapered |
+| 가장 정확하게 (분석 방식 선택지) | Accurate | 正確 | Most accurate, 最も正確に |
 | 볼핀샷 (앱 이름) | BallPinShot | BallPinShot | Ballpen Shot, ボールペンショット, en·ja 의 한글 이름 |
 
 ## 동작
