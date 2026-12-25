@@ -30,7 +30,7 @@ class VideoImportState {
   // 멈춘 뒤 보관함에 들어오지 못한 영상 수
   final int notImportedCount;
 
-  /// 분석 줄 자리를 쓰는 단계 (끝낸 수·취소 안내 포함)
+  /// 분석 카드 자리를 쓰는 단계 (끝낸 수·취소 안내 포함)
   bool get isShownInBar =>
       phase == VideoImportPhase.preparing ||
       phase == VideoImportPhase.importing ||
@@ -53,7 +53,7 @@ class VideoImportState {
     _ => null,
   };
 
-  /// 진행 막대를 그릴지: 취소 안내는 글자만 (끝나지 않은 일을 가득 찬 막대로 보이지 않음)
+  /// 진행 고리를 그릴지: 취소 안내는 그림과 글자만 (끝나지 않은 일을 진행 중·완료로 보이지 않음)
   bool get hasProgressBar => phase != VideoImportPhase.cancelled;
 
   VideoImportState copyWith({

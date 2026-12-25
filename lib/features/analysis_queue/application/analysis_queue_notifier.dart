@@ -83,12 +83,14 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     bool isLowMemoryRetry = false,
   }) {
     if (!isAnalysisSupported) return;
+    // 번호 먼저 (이전 작업을 뺀 뒤 정하면 다시 시도가 새 묶음이 됨)
+    final int batchNumber = _resolveBatchNumber();
     removeShotJobs(<String>{shotId});
     final AnalysisJob job = AnalysisJob(
       id: _nextJobId++,
       videoPath: videoPath,
       shotId: shotId,
-      batchNumber: _resolveBatchNumber(),
+      batchNumber: batchNumber,
       isLowMemoryRetry: isLowMemoryRetry,
     );
     final int firstWaitingPosition = state.indexWhere(
@@ -199,7 +201,7 @@ class AnalysisQueueNotifier extends Notifier<List<AnalysisJob>> {
     ];
   }
 
-  /// 지금 묶음이 끝나 분석 줄이 내려갔으면 새 묶음 시작, 아니면(진행 중·실패 남음) 지금 묶음에 이어 붙임
+  /// 지금 묶음이 끝나 분석 카드가 내려갔으면 새 묶음 시작, 아니면(진행 중·실패 남음) 지금 묶음에 이어 붙임
   int _resolveBatchNumber() {
     if (!AnalysisQueueSummary.fromJobs(state).isVisible) _batchNumber++;
     return _batchNumber;

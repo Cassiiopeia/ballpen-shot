@@ -26,7 +26,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'ads': <String>{},
   // pro (평생 이용권 결제·안내): core 만 알고, editor(잠긴 선·이어 저장)·home(시작 때 보유 확인)·settings(PRO 줄)가 씀
   'pro': <String>{'trajectory'},
-  // analysis_limit (무료 하루 분석 수·다시 찾기 확인): 보관함 샷·분석 줄·임시 사본·PRO 안내를 알고, editor·home 이 분석 전에 씀
+  // analysis_limit (무료 하루 분석 수·다시 찾기 확인): 보관함 샷·분석 카드·임시 사본·PRO 안내를 알고, editor·home 이 분석 전에 씀
   'analysis_limit': <String>{
     'analysis_queue',
     'library',
@@ -36,7 +36,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'auto_track': <String>{'trajectory'},
   'library': <String>{'pro', 'shot_overlay', 'trajectory'},
   'shot_overlay': <String>{'trajectory'},
-  // video_import (고른 영상 하나씩 가져오기 상태·취소·공간 확인): core 만 알고, 분석 줄(analysis_queue)·홈(home)이 씀
+  // video_import (고른 영상 하나씩 가져오기 상태·취소·공간 확인): core 만 알고, 분석 카드(analysis_queue)·홈(home)이 씀
   'video_import': <String>{},
   // analysis_queue: 분석 목록 시트가 소개 장면(intro)을 진행 장면으로 다시 씀
   'analysis_queue': <String>{'auto_track', 'intro', 'video_import'},

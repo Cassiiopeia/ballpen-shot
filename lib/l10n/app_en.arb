@@ -530,5 +530,11 @@
   "videoHoleNumber": "Hole {number}",
   "videoParValue": "Par {number}",
   "videoShotNumber": "Shot {number}",
-  "videoStrokes": "{count, plural, =1{1 stroke} other{{count} strokes}}"
+  "videoStrokes": "{count, plural, =1{1 stroke} other{{count} strokes}}",
+  "analysisCardImportNote": "Analyzing what’s already imported",
+  "analysisCardOpenResultNote": "Tap to see results",
+  "analysisCardBallFound": "Found the ball",
+  "analysisCardBallNotFound": "Couldn’t find the ball",
+  "analysisCardFoundCount": "Found {found} of {total}",
+  "analysisCardFailedNote": "Couldn’t analyze {count}"
 }

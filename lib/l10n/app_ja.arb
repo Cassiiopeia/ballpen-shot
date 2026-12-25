@@ -530,5 +530,11 @@
   "videoHoleNumber": "{number}番ホール",
   "videoParValue": "パー{number}",
   "videoShotNumber": "{number}打目",
-  "videoStrokes": "{count}打"
+  "videoStrokes": "{count}打",
+  "analysisCardImportNote": "取り込んだ動画から解析します",
+  "analysisCardOpenResultNote": "タップして結果を見る",
+  "analysisCardBallFound": "ボールが見つかりました",
+  "analysisCardBallNotFound": "ボールが見つかりませんでした",
+  "analysisCardFoundCount": "{total}本中{found}本で検出",
+  "analysisCardFailedNote": "{count}本は解析できませんでした"
 }

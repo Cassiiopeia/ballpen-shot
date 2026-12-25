@@ -1067,5 +1067,28 @@
         "type": "int"
       }
     }
+  },
+  "analysisCardImportNote": "가져온 영상부터 분석해요",
+  "analysisCardOpenResultNote": "눌러서 결과 보기",
+  "analysisCardBallFound": "공을 찾았어요",
+  "analysisCardBallNotFound": "공을 못 찾았어요",
+  "analysisCardFoundCount": "{total}개 중 {found}개 찾음",
+  "@analysisCardFoundCount": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "found": {
+        "type": "int"
+      }
+    }
+  },
+  "analysisCardFailedNote": "{count}개는 분석하지 못했어요",
+  "@analysisCardFailedNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
