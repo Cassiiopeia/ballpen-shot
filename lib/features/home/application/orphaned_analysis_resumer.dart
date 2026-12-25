@@ -60,7 +60,7 @@ class OrphanedAnalysisResumer {
       if (!_ref.mounted || _hasRequestInFlight()) return;
       if (!_isPreviousExitApplied) {
         _isPreviousExitApplied = true;
-        await _revertAttemptsForUnrelatedExit(previousExit);
+        await _revertAttemptsForUnrelatedExit(marker, previousExit);
         if (await _recordInterruptedShot(marker, previousExit)) {
           await _waitBeforeResumingInterruptedAnalysis();
         }
@@ -80,22 +80,24 @@ class OrphanedAnalysisResumer {
     }
   }
 
-  /// 샷 처리와 무관한 종료면 대상 샷의 시도 -1 (그 시작으로 올린 횟수)
+  /// 샷 처리와 무관한 종료면 그때 분석 중이던 샷의 시도 -1 (그 시작으로 올린 횟수)
+  /// 대기 중이던 샷은 그대로: 멈출 때 이미 되돌렸고, 앞서 꺼진 횟수는 남김 (#556)
   Future<void> _revertAttemptsForUnrelatedExit(
+    AnalyzingShotMarker marker,
     PreviousProcessExit previousExit,
   ) async {
     if (!previousExit.isUnrelatedToShotProcessing) return;
-    final List<Shot> startedShots = <Shot>[
-      for (final Shot shot in _findOrphanedShots())
-        if ((shot.analysis?.attemptCount ?? 0) > 0) shot,
-    ];
-    for (final Shot shot in startedShots) {
-      await _recorder.recordAttemptReverted(shot.id);
-    }
-    if (startedShots.isEmpty) return;
+    final String? analyzingShotId = await marker.readPreviousAnalyzingShotId();
+    if (analyzingShotId == null || !_ref.mounted) return;
+    final bool isStartedShot = _findOrphanedShots().any(
+      (Shot shot) =>
+          shot.id == analyzingShotId && (shot.analysis?.attemptCount ?? 0) > 0,
+    );
+    if (!isStartedShot) return;
+    await _recorder.recordAttemptReverted(analyzingShotId);
     AppLogger.info(
       _logTag,
-      'attempts not counted : shots=${startedShots.length}'
+      'attempt not counted : shot=$analyzingShotId'
       ' previousExit=${previousExit.reason.name}',
     );
   }
