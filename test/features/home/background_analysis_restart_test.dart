@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
+import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
+import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit.dart';
 import 'package:ballpen_shot/core/process_exit/previous_process_exit_reader.dart';
@@ -333,6 +336,72 @@ void main() {
       expect(reports, hasLength(1));
       expect(reports.single.$2, 3);
       expect(reports.single.$3, FailureReason.incompleteOperation.name);
+    },
+    '결과 없이 끝났는데 돌려주기 전에 꺼진 샷은 다음 실행에서 한 번만 돌려줌 (#933)': () async {
+      harness.reset();
+      final DateTime today = DailyAnalysisCount.toDay(harness.now);
+      Shot createCountedShot(String id, ShotAnalysis? analysis) =>
+          createTestShot(
+            id: id,
+            createdAt: today,
+            analysis: analysis,
+          ).copyWith(dailyCountedDay: () => today);
+      final MemoryShotRepository repository = MemoryShotRepository(
+        readNow: () => harness.now,
+        initialIndex: ShotLibraryIndex(
+          shots: <Shot>[
+            createCountedShot(
+              'failed',
+              const ShotAnalysis(status: ShotAnalysisStatus.failed),
+            ),
+            createCountedShot(
+              'nothing_found',
+              const ShotAnalysis(status: ShotAnalysisStatus.finished),
+            ),
+            createCountedShot(
+              'found',
+              const ShotAnalysis(
+                status: ShotAnalysisStatus.finished,
+                possibleShotCount: 1,
+              ),
+            ),
+            createCountedShot('cancelled', null),
+          ],
+        ),
+      );
+      final AppPreferenceStore preferences = MemoryAppPreferenceStore();
+      await preferences.writeString(
+        DailyAnalysisCountNotifier.preferenceKey,
+        DailyAnalysisCount(day: today, count: 4).toJsonText(),
+      );
+      // 두 번 켜도 한 번만 돌려줌
+      for (int launch = 1; launch <= 2; launch++) {
+        final ProviderContainer container = await harness.createContainer(
+          repository: repository,
+          extraOverrides: <Override>[
+            appPreferenceStoreProvider.overrideWithValue(preferences),
+            currentTimeProvider.overrideWithValue(() => harness.now),
+          ],
+        );
+        await container.read(dailyAnalysisCountProvider.notifier).restored;
+        await settleBackgroundWork();
+        expect(
+          container.read(dailyAnalysisCountProvider).count,
+          2,
+          reason: '$launch',
+        );
+        for (final (String id, bool isUncounted, DateTime? countedDay)
+            in <(String, bool, DateTime?)>[
+              ('failed', true, null),
+              ('nothing_found', true, null),
+              ('found', false, null),
+              ('cancelled', false, today),
+            ]) {
+          final Shot shot = harness.readShot(container, id);
+          expect(shot.isDailyAnalysisUncounted, isUncounted, reason: id);
+          expect(shot.dailyCountedDay, countedDay, reason: id);
+        }
+      }
     },
   });
 }
