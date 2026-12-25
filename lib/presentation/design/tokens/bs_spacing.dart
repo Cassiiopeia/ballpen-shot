@@ -101,6 +101,10 @@ abstract final class BsSizes {
   static const double analysisCardRing = 52;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 카드, 편집기 단계 막대)
   static const double progressBarThickness = 3;
+  // 보관함 격자 칸 사이 틈
+  static const double libraryTileGap = 1;
+  // 칸 딱지의 확인 필요 점 지름
+  static const double tileBadgeDot = 6;
   // 분석 목록 시트 한 줄의 샷 그림 한 변
   static const double analysisRowThumbnail = 44;
   // 거르기·고르기 칩 최소 높이

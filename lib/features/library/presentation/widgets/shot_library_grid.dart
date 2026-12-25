@@ -35,8 +35,8 @@ class ShotLibraryGrid extends StatelessWidget {
   static const SliverGridDelegate tileGridDelegate =
       SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: _columnCount,
-        mainAxisSpacing: BsSpacing.xxs,
-        crossAxisSpacing: BsSpacing.xxs,
+        mainAxisSpacing: BsSizes.libraryTileGap,
+        crossAxisSpacing: BsSizes.libraryTileGap,
         childAspectRatio: _tileAspectRatio,
       );
   // 아래 떠 있는 주 버튼(또는 작업 줄)이 덮는 높이
