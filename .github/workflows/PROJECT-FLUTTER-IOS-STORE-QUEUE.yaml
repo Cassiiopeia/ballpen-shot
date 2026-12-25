@@ -33,7 +33,7 @@ concurrency:
 
 env:
   # FLUTTER_ROOT is the official Flutter SDK path variable and would clash — hence APP_ROOT
-  APP_ROOT: "."  # @wizard auto:flutter-root
+  APP_ROOT: "."
 
 jobs:
   submit-queued-build:
