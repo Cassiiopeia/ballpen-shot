@@ -18,8 +18,6 @@ object AnalysisNotifications {
     // 진행 채널: 소리·진동 없음, 완료 채널: 기본 중요도
     private const val PROGRESS_CHANNEL_ID = "analysis_progress"
     private const val COMPLETION_CHANNEL_ID = "analysis_completion"
-    private const val PROGRESS_CHANNEL_NAME = "분석 진행"
-    private const val COMPLETION_CHANNEL_NAME = "분석 완료"
     private const val MAX_PERCENT = 100
 
     /** 알림 채널 2개 만들기 (Android 8 이상, 이미 있으면 그대로) */
@@ -29,14 +27,14 @@ object AnalysisNotifications {
         notificationManager.createNotificationChannel(
             NotificationChannel(
                 PROGRESS_CHANNEL_ID,
-                PROGRESS_CHANNEL_NAME,
+                context.getString(R.string.analysis_progress_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )
         notificationManager.createNotificationChannel(
             NotificationChannel(
                 COMPLETION_CHANNEL_ID,
-                COMPLETION_CHANNEL_NAME,
+                context.getString(R.string.analysis_completion_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ),
         )

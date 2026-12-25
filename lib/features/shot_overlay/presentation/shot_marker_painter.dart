@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/l10n/device_localizations.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_texts.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_marker_settings.dart';
@@ -63,6 +64,7 @@ class ShotMarkerPainter extends CustomPainter {
       markers.targetLabel,
       distance: flight.targetDistance,
       displayUnit: distanceUnit,
+      targetText: lookupDeviceLocalizations().videoTargetLabel,
     );
     return SceneMarkerShapePainter.targetHeightOf(
           markers.targetShape,
@@ -142,6 +144,7 @@ class ShotMarkerPainter extends CustomPainter {
       markers.targetLabel,
       distance: flight.targetDistance,
       displayUnit: distanceUnit,
+      targetText: lookupDeviceLocalizations().videoTargetLabel,
     );
     if (labelText == null) return;
     _labelPainter.draw(

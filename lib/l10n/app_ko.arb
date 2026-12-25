@@ -628,7 +628,7 @@
       }
     }
   },
-  "libraryGroupSelectAll": "전체 선택",
+  "libraryGroupSelectAll": "모두 선택",
   "libraryGroupDeselect": "선택 해제",
   "libraryLoading": "보관함 읽는 중",
   "libraryNoFavorites": "즐겨찾기한 샷이 없어요",
@@ -759,5 +759,18 @@
       }
     }
   },
-  "longVideoAnalyze": "분석하기"
+  "longVideoAnalyze": "분석하기",
+  "videoTargetLabel": "타깃",
+  "@videoTargetLabel": {
+    "description": "저장 영상에 찍히는 타깃 표식 라벨"
+  },
+  "videoFlightTime": "{seconds}초",
+  "@videoFlightTime": {
+    "description": "저장 영상에 찍히는 비행 시간 (소수 한 자리 초)",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  }
 }

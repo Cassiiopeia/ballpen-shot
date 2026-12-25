@@ -3,7 +3,7 @@ import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 
 /// 표식·수치 문구 원본 (기록 탭·설정·영상 위 라벨 공용): 모양·라벨·단위 이름, 거리·비행 시간 라벨
 abstract final class ShotMarkerTexts {
-  // 영상 위 타깃 글자 라벨
+  // 기록 탭 선택지의 타깃 라벨 이름 (영상 위 글자는 번역 원본)
   static const String targetLabel = '타깃';
 
   /// 모양 > 기록 탭 선택지 이름
@@ -57,18 +57,20 @@ abstract final class ShotMarkerTexts {
       '${(distance.distanceIn(displayUnit).round() * progress).round()}'
       '${toUnitSymbol(displayUnit)}';
 
-  /// 비행 시간 > 소수 한 자리 초 (5.6초)
-  static String toFlightTimeLabel(Duration flightTime) =>
-      '${(flightTime.inMicroseconds / Duration.microsecondsPerSecond).toStringAsFixed(1)}초';
+  /// 비행 시간 > 소수 한 자리 초 숫자 (5.6)
+  static String toFlightSecondsText(Duration flightTime) =>
+      (flightTime.inMicroseconds / Duration.microsecondsPerSecond)
+          .toStringAsFixed(1);
 
   /// 영상 위 타깃 라벨 글자 (라벨 없음·거리 미입력이면 null)
   static String? toTargetLabelText(
     TargetMarkerLabel label, {
     required FlightDistance? distance,
     required DistanceUnit displayUnit,
+    required String targetText,
   }) => switch (label) {
     TargetMarkerLabel.none => null,
-    TargetMarkerLabel.target => targetLabel,
+    TargetMarkerLabel.target => targetText,
     TargetMarkerLabel.distance =>
       distance == null ? null : toDistanceLabel(distance, displayUnit),
   };
