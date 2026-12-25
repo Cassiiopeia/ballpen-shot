@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
+import 'package:ballpen_shot/features/home/presentation/new_video_gate.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -113,10 +113,12 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
     );
     AppLogger.info(_logTag, 'delivery : ${delivery.name}');
     if (delivery == SharedVideoDelivery.addToLibrary) {
-      final List<String> videoPaths = await confirmNewVideos(
+      // 하던 화면 위에서 물음 (남은 분석 수, 합친 길이)
+      final List<String> videoPaths = await confirmNewVideoBatch(
         context,
         ref,
         batch.videoPaths,
+        readVideoDuration: widget.videoPicker.readVideoDuration,
       );
       if (!mounted || videoPaths.isEmpty) return;
       _showMessage(AppLocalizations.of(context).homeSharedAdded);

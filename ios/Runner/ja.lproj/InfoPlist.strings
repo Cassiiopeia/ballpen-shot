@@ -1,4 +1,5 @@
 /* 권한 요청 문구 (키 목록은 Info.plist 와 같아야 함) */
+"CFBundleDisplayName" = "BallPinShot";
 "NSUserTrackingUsageDescription" = "あなたに合った広告を表示するために使います。許可しなくても、すべての機能を使えます。";
 "NSPhotoLibraryUsageDescription" = "動画に入れるロゴ画像を選ぶために使います。";
 "NSPhotoLibraryAddUsageDescription" = "軌道を重ねた動画を写真ライブラリに保存するために使います。";

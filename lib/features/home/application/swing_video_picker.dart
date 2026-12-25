@@ -175,6 +175,16 @@ class SwingVideoPicker {
     return aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : null;
   }
 
+  /// 영상 길이 읽기: 잠깐 열어 길이만 확인 (열 수 없으면 null)
+  Future<Duration?> readVideoDuration(String videoFilePath) async {
+    final SwingVideoPickResult pickResult = await openVideoFile(videoFilePath);
+    final VideoPlayerController? controller = pickResult.controller;
+    if (controller == null) return null;
+    final Duration duration = controller.value.duration;
+    await controller.dispose();
+    return duration;
+  }
+
   /// 영상 파일 경로로 열기: 저장된 샷의 사본, 분석이 끝난 대기열 영상 (파일이 없거나 열 수 없으면 failed)
   Future<SwingVideoPickResult> openVideoFile(String videoFilePath) async {
     VideoPlayerController? controller;

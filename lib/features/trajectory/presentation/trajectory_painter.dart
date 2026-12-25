@@ -77,6 +77,7 @@ class TrajectoryPainter extends CustomPainter {
     this.sampleCameraDistances,
   }) : _previewProgress = null,
        thumbnailFrameTime = null,
+       visibleWidthPixels = null,
        _isStill = false,
        _referenceWidthPixels = _videoReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
@@ -95,18 +96,24 @@ class TrajectoryPainter extends CustomPainter {
            : (() => _previewCurve.endTime * progress.value),
        readIsPlaying = null,
        thumbnailFrameTime = null,
+       visibleWidthPixels = null,
        _isStill = false,
        sampleCameraDistances = null,
-       isFullPathVisible =
-           progress == null &&
-           style.tail == TrajectoryTail.full &&
-           style.streakLevel == TrajectoryEffectLevel.off &&
-           style.headEffect == TrajectoryHeadEffect.none,
+       isFullPathVisible = progress == null && _isPreviewFullPath(style),
        _referenceWidthPixels = isVideoScale
            ? _videoReferenceWidthPixels
            : _previewReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style),
        super(repaint: progress);
+
+  /// 코스 미리보기가 멈춰 있는 위치 (진행률): 전체 선 모양이면 끝까지, 꼬리가 보이는 모양이면 머리 위치
+  static double previewRestProgressOf(TrajectoryStyle style) =>
+      _isPreviewFullPath(style) ? 1 : _previewTailHeadProgress;
+
+  static bool _isPreviewFullPath(TrajectoryStyle style) =>
+      style.tail == TrajectoryTail.full &&
+      style.streakLevel == TrajectoryEffectLevel.off &&
+      style.headEffect == TrajectoryHeadEffect.none;
 
   /// 정지 사진 위의 선 전체를 한 번 그림 (카메라 움직임은 사진의 영상 시각 기준, 없으면 첫 장면)
   TrajectoryPainter.thumbnail({
@@ -128,14 +135,17 @@ class TrajectoryPainter extends CustomPainter {
        );
 
   /// 보관함 칸의 타구 선
+  /// visibleWidthPixels: 화면에 보이는 칸 폭, 굵기·착지 표시 크기가 영상 비율과 무관해짐 (#660)
   TrajectoryPainter.flightThumbnail({
     required BallFlight flight,
     required TrajectoryStyle style,
+    required double visibleWidthPixels,
     Duration? thumbnailFrameTime,
   }) : this._still(
          line: TrajectoryFrameResolver.stillLineOf(flight, thumbnailFrameTime),
          style: style,
          thumbnailFrameTime: thumbnailFrameTime,
+         visibleWidthPixels: visibleWidthPixels,
        );
 
   TrajectoryPainter._still({
@@ -143,6 +153,7 @@ class TrajectoryPainter extends CustomPainter {
     required this.style,
     this.thumbnailFrameTime,
     this.sampleCameraDistances,
+    this.visibleWidthPixels,
   }) : _previewProgress = null,
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
@@ -178,6 +189,8 @@ class TrajectoryPainter extends CustomPainter {
       ]);
 
   final Animation<double>? _previewProgress;
+  // 캔버스가 화면보다 넓게 그려질 때 보이는 폭 (null: 캔버스 폭)
+  final double? visibleWidthPixels;
   final TrajectoryLine line;
   final TrajectoryStyle style;
 
@@ -226,7 +239,9 @@ class TrajectoryPainter extends CustomPainter {
     );
     if (frame == null) return;
     final strokeWidthPixels =
-        style.thickness * size.width / _referenceWidthPixels;
+        style.thickness *
+        (visibleWidthPixels ?? size.width) /
+        _referenceWidthPixels;
     // 화면 밖 구간은 잘라 냄 (선 굵기·지면 페이드 그림이 영역 밖으로 번지지 않게)
     canvas
       ..save()
@@ -364,6 +379,7 @@ class TrajectoryPainter extends CustomPainter {
       !identical(oldDelegate._previewProgress, _previewProgress) ||
       !identical(oldDelegate.line.curve, line.curve) ||
       oldDelegate.style != style ||
+      oldDelegate.visibleWidthPixels != visibleWidthPixels ||
       oldDelegate.line.cameraMotion != line.cameraMotion ||
       oldDelegate.line.visibleUntil != line.visibleUntil ||
       oldDelegate.line.isLandingEnd != line.isLandingEnd ||
