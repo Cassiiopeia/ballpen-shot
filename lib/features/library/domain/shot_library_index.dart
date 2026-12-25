@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -11,6 +13,7 @@ class ShotLibraryIndex {
     this.shots = const <Shot>[],
     this.unreadableShotValues = const <Object?>[],
     this.defaultStyle,
+    this.isRecovered = false,
   });
 
   static const ShotLibraryIndex empty = ShotLibraryIndex();
@@ -28,6 +31,9 @@ class ShotLibraryIndex {
 
   /// 읽지 못한 샷의 원본 JSON: 다시 쓸 때 그대로 남김 (빠지면 그 샷 파일이 고아로 정리됨)
   final List<Object?> unreadableShotValues;
+
+  /// 색인이 깨져 이번 실행에 다시 만든 목록 (저장하지 않음, 화면 알림용)
+  final bool isRecovered;
 
   /// 새 영상에 쓰는 스타일 (지정한 적 없으면 null)
   final TrajectoryStyle? defaultStyle;
@@ -67,16 +73,36 @@ class ShotLibraryIndex {
     shots: shots ?? this.shots,
     unreadableShotValues: unreadableShotValues,
     defaultStyle: defaultStyle ?? this.defaultStyle,
+    isRecovered: isRecovered,
   );
+
+  static Shot? _readShotOrNull(Object? shotValue) {
+    try {
+      return Shot.fromJson(shotValue);
+    } catch (_) {
+      return null;
+    }
+  }
 
   Map<String, Object?> toJson() => <String, Object?>{
     schemaVersionKey: currentSchemaVersion,
     _defaultStyleKey: defaultStyle?.toJson(),
     _shotsKey: <Object?>[
       for (final Shot shot in shots) shot.toJson(),
-      ...unreadableShotValues,
+      for (final Object? shotValue in unreadableShotValues)
+        _toEncodable(shotValue),
     ],
   };
+
+  /// 다시 쓸 수 없는 원본(넘치는 수)은 글로 남김: 저장이 막히지 않고 id 가 남아 파일 보존
+  static Object? _toEncodable(Object? shotValue) {
+    try {
+      jsonEncode(shotValue);
+      return shotValue;
+    } on JsonUnsupportedObjectError {
+      return <String, Object?>{'unreadable': shotValue.toString()};
+    }
+  }
 
   /// JSON > 색인 (읽을 수 없는 샷은 원본 보관, 최상위가 객체가 아니거나 shots 가 목록이 아니면 FormatException)
   factory ShotLibraryIndex.fromJson(Object? json) {
@@ -98,7 +124,8 @@ class ShotLibraryIndex {
     final List<Object?> unreadableShotValues = <Object?>[];
     for (final Object? shotValue
         in (shotValues as List<Object?>?) ?? <Object?>[]) {
-      final Shot? shot = Shot.fromJson(shotValue);
+      // 샷 하나의 오류는 그 샷만 뺌
+      final Shot? shot = _readShotOrNull(shotValue);
       if (shot == null) {
         unreadableShotValues.add(shotValue);
       } else {

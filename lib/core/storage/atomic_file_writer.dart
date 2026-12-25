@@ -8,11 +8,17 @@ abstract final class AtomicFileWriter {
   static File temporaryFileFor(File target) =>
       File('${target.path}$temporaryFileSuffix');
 
-  static Future<void> replaceString(File target, String contents) async {
+  /// beforeReplace: 임시 파일을 다 쓴 뒤, 바꾸기 직전 (던지면 기존 파일 유지)
+  static Future<void> replaceString(
+    File target,
+    String contents, {
+    Future<void> Function(File temporaryFile)? beforeReplace,
+  }) async {
     final File temporaryFile = temporaryFileFor(target);
     // 폴더가 아직 없으면 임시 파일 쓰기가 PathNotFoundException 으로 실패 (#490)
     await target.parent.create(recursive: true);
     await temporaryFile.writeAsString(contents, flush: true);
+    await beforeReplace?.call(temporaryFile);
     await temporaryFile.rename(target.path);
   }
 }

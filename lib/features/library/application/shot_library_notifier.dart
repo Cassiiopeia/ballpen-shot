@@ -56,7 +56,16 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
   @override
   Future<ShotLibraryState> build() async {
     final ShotRepository repository = ref.watch(shotRepositoryProvider);
-    return _toState(repository, await repository.loadIndex());
+    final ShotLibraryIndex index = await repository.loadIndex();
+    if (index.isRecovered) {
+      // 읽는 중에는 다른 상태를 바꿀 수 없어 한 박자 뒤
+      Future<void>.microtask(() {
+        if (ref.mounted) {
+          ref.read(libraryNoticeProvider.notifier).showIndexRecovered();
+        }
+      });
+    }
+    return _toState(repository, index);
   }
 
   /// 완료: shotId가 있으면 그 샷 갱신, 없으면 새 샷 > 저장한 샷 id (실패 시 예외 전달)
