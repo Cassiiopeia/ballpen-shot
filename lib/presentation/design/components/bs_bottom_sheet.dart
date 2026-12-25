@@ -85,6 +85,7 @@ class BsSheetFrame extends StatelessWidget {
       decoration: const BoxDecoration(
         color: BsColors.sheet,
         borderRadius: corners,
+        border: Border(top: BorderSide(color: BsColors.lineStrong)),
       ),
       child: SafeArea(
         top: false,
