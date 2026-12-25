@@ -90,7 +90,7 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
                         duration: BsMotion.slow,
                         switchInCurve: BsMotion.curve,
                         switchOutCurve: BsMotion.curve,
-                        child: _buildTrajectories(),
+                        child: _buildTrajectories(constraints.maxWidth),
                       ),
                     ),
                   ],
@@ -104,7 +104,7 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
   }
 
   /// 타구마다 궤적 전체를 그림 (곡선은 타구가 한 번 계산해 보관)
-  Widget _buildTrajectories() {
+  Widget _buildTrajectories(double tileWidth) {
     final List<BallFlight> flights = widget.shot.content.flights;
     final Duration? thumbnailFrameTime = widget.shot.thumbnailFrameTime;
     return SizedBox.expand(
@@ -116,6 +116,7 @@ class _ShotTilePreviewState extends State<ShotTilePreview>
               flight: flight,
               thumbnailFrameTime: thumbnailFrameTime,
               style: widget.shot.content.style,
+              visibleWidthPixels: tileWidth,
             ),
         ],
       ),
