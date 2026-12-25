@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:ballpen_shot/core/device/screen_awake_holder.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_pause_provider.dart';
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -270,12 +270,13 @@ class AnalysisContinuationSession {
   void _syncScreenAwake() {
     final bool shouldKeepScreenAwake =
         _isAppInForeground && _progress.hasActiveJob && !_queue.isPaused;
-    // 화면 켜기 실패는 분석에 영향 없음 (기록만)
     unawaited(
-      WakelockPlus.toggle(enable: shouldKeepScreenAwake).catchError(
-        (Object error) =>
-            AppLogger.warning(_logTag, 'screen awake failed', error: error),
-      ),
+      _ref
+          .read(screenAwakeHolderProvider)
+          .setNeeded(
+            ScreenAwakeReason.analysis,
+            isNeeded: shouldKeepScreenAwake,
+          ),
     );
   }
 }
