@@ -1,42 +1,89 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
+import 'package:ballpen_shot/features/library/application/shot_index_recovery.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 
-/// 색인 파일 입출력: 읽기(깨진 파일 격리), 임시 파일 > rename 교체 쓰기
+/// 색인 파일 입출력: 읽기(깨지면 다시 만들기), 임시 파일 > 확인 > 직전 정상본 남기기 > rename 교체
 class ShotIndexFile {
   ShotIndexFile(String indexFilePath)
     : _indexFile = File(indexFilePath),
+      _backupFile = File('$indexFilePath$backupFileSuffix'),
       _corruptFile = File('$indexFilePath$corruptFileSuffix');
 
-  // 읽지 못한 색인 보관: index.json.corrupt
+  // 직전 정상본: index.json.bak
+  static const String backupFileSuffix = '.bak';
+  // 읽지 못한 색인 보관: index.json.corrupt (두 번째부터 뒤에 시각)
   static const String corruptFileSuffix = '.corrupt';
 
   final File _indexFile;
+  final File _backupFile;
   final File _corruptFile;
 
-  /// 색인 읽기: 파일 없음 > 빈 색인, 깨진 파일 > 격리 후 빈 색인
+  /// 색인 읽기: 처음 쓰는 폴더면 빈 색인, 깨졌거나 사라졌으면 보관 후 다시 만든 색인
+  /// 파일을 못 여는 오류(FileSystemException)는 그대로 던짐: 빈 목록으로 덮어쓰지 않게
   Future<ShotLibraryIndex> read() async {
     // 쓰다 만 임시 파일 정리 (교체 전 중단된 흔적)
     final File temporaryFile = AtomicFileWriter.temporaryFileFor(_indexFile);
     if (await temporaryFile.exists()) await temporaryFile.delete();
-    if (!await _indexFile.exists()) return ShotLibraryIndex.empty;
-    try {
-      return ShotLibraryIndex.fromJson(
-        jsonDecode(await readUtf8Text(_indexFile)),
-      );
-    } on FormatException catch (error) {
-      AppLogger.error(
-        'shot library index',
-        'unreadable, quarantined',
-        error: error,
-      );
-      await _indexFile.rename(_corruptFile.path);
-      return ShotLibraryIndex.empty;
+    final bool hasIndexFile = await _indexFile.exists();
+    if (hasIndexFile) {
+      try {
+        return _parse(await readUtf8Text(_indexFile));
+      } on FormatException catch (error) {
+        AppLogger.error('shot library index', 'unreadable', error: error);
+        await _keepCorruptCopy();
+      }
     }
+    final ShotLibraryIndex recovered = await ShotIndexRecovery.recover(
+      damagedFile: hasIndexFile ? _indexFile : _corruptFile,
+      backupFile: _backupFile,
+      shotsDirectory: _indexFile.parent,
+    );
+    // 살린 것이 있을 때만 씀 (빈 목록을 깨진 색인 위에 저장하지 않음)
+    if (recovered.shots.isNotEmpty) {
+      try {
+        await write(recovered);
+      } on FileSystemException catch (error) {
+        AppLogger.warning(
+          'shot library index',
+          'recovered index write failed',
+          error: error.message,
+        );
+      }
+    }
+    return recovered;
+  }
+
+  /// 글 > 색인 (shots 목록이 없는 객체도 깨진 것: 앱은 늘 shots 를 씀)
+  static ShotLibraryIndex _parse(String text) {
+    final Object? json = jsonDecode(text);
+    if (json is! Map || json['shots'] is! List) {
+      throw const FormatException('shot index has no shot list');
+    }
+    return ShotLibraryIndex.fromJson(json);
+  }
+
+  /// 깨진 색인을 옆에 복사 (원래 자리는 새 색인을 쓸 때까지 그대로: 중간에 꺼지면 다시 시도)
+  Future<void> _keepCorruptCopy() async {
+    File destination = _corruptFile;
+    if (await destination.exists()) {
+      if (listEquals(
+        await destination.readAsBytes(),
+        await _indexFile.readAsBytes(),
+      )) {
+        return;
+      }
+      destination = File(
+        '${_corruptFile.path}.${DateTime.now().millisecondsSinceEpoch}',
+      );
+    }
+    await _indexFile.copy(destination.path);
   }
 
   /// 색인 파일이 아직 없을 때만 쓰기
@@ -54,11 +101,38 @@ class ShotIndexFile {
     }
   }
 
-  /// 색인 교체: 임시 파일에 전부 쓴 뒤 rename (중간 실패 시 기존 색인 유지)
+  /// 색인 교체: 임시 파일에 쓰기 > 다시 읽어 확인 > 지금 색인을 직전 정상본으로 > rename (중간 실패 시 기존 색인 유지)
   Future<void> write(ShotLibraryIndex index) async {
+    final String contents = jsonEncode(index.toJson());
     await AtomicFileWriter.replaceString(
       _indexFile,
-      jsonEncode(index.toJson()),
+      contents,
+      beforeReplace: (File temporaryFile) async {
+        if (await temporaryFile.readAsString() != contents) {
+          throw FileSystemException('written index differs', _indexFile.path);
+        }
+        await _keepBackup();
+      },
     );
+  }
+
+  /// 지금 색인이 읽히면 직전 정상본으로 복사 (실패해도 저장은 계속, 깨진 색인은 복사하지 않음)
+  Future<void> _keepBackup() async {
+    if (!await _indexFile.exists()) return;
+    try {
+      _parse(await readUtf8Text(_indexFile));
+      await AtomicFileWriter.replaceString(
+        _backupFile,
+        await readUtf8Text(_indexFile),
+      );
+    } on FormatException {
+      return;
+    } on FileSystemException catch (error) {
+      AppLogger.warning(
+        'shot library index',
+        'backup failed',
+        error: error.message,
+      );
+    }
   }
 }
