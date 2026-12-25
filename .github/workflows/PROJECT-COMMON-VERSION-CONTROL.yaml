@@ -185,6 +185,8 @@ jobs:
       - name: Check and commit changes
         id: commit
         if: steps.release_guard.outputs.is_release_merge != 'true'
+        env:
+          BRANCH_REF: ${{ github.ref_name }}
         run: |
           echo "📝 Configuring Git and checking changes..."
           git config --local user.email "action@github.com"
@@ -224,7 +226,7 @@ jobs:
                   echo "⚠️ Push failed, syncing remote changes..."
 
                   # Fetch the latest from remote and rebase
-                  if git pull --rebase origin ${{ github.ref_name }}; then
+                  if git pull --rebase origin "${BRANCH_REF}"; then
                     echo "✅ Rebase succeeded, retrying push..."
                   else
                     echo "❌ Rebase failed, resolve the conflict"
