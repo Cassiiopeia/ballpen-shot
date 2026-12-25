@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T06:10:34Z",
-    "currentVersion": "0.83.1",
+    "lastUpdated": "2026-12-25T06:35:12Z",
+    "currentVersion": "0.84.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 122
+    "totalReleases": 123
   },
   "releases": [
+    {
+      "version": "0.84.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-25",
+      "pr_number": 902,
+      "raw_summary": "## Summary by CodeRabbit\n\n## 릴리스 노트\n* 공이 떨어진 뒤 튀어 구른 자리를 찍으면 튐까지 그려 줘요 (PRO)\n* 분석이 실패하거나 타구를 못 찾으면 하루 무료 횟수가 줄지 않아요\n* 저장한 샷을 다시 저장할 때 새 영상이 추가된다는 걸 알려 줘요\n* 영어·일본어 개인정보처리방침을 추가했어요",
+      "parsed_changes": {
+        "공이_떨어진_뒤_튀어_구른_자리를_찍으면_튐까지_그려_줘요__pro": {
+          "title": "공이 떨어진 뒤 튀어 구른 자리를 찍으면 튐까지 그려 줘요 (PRO)",
+          "items": []
+        },
+        "분석이_실패하거나_타구를_못_찾으면_하루_무료_횟수가_줄지_않아요": {
+          "title": "분석이 실패하거나 타구를 못 찾으면 하루 무료 횟수가 줄지 않아요",
+          "items": []
+        },
+        "저장한_샷을_다시_저장할_때_새_영상이_추가된다는_걸_알려_줘요": {
+          "title": "저장한 샷을 다시 저장할 때 새 영상이 추가된다는 걸 알려 줘요",
+          "items": []
+        },
+        "영어_일본어_개인정보처리방침을_추가했어요": {
+          "title": "영어·일본어 개인정보처리방침을 추가했어요",
+          "items": []
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Mark where the ball ended up and the bounce after landing is drawn too (PRO)\n- A failed analysis, or one that finds no shot, no longer uses up a free daily analysis\n- Re-saving a shot now tells you a new video will be added\n- Added the privacy policy in English and Japanese",
+        "ja-JP": "- ボールが止まった位置を指定すると、着地後の跳ねも描けます（PRO）\n- 解析に失敗したりショットが見つからない場合は、1日の無料回数が減りません\n- 保存したショットを再保存すると、新しい動画が追加されることをお知らせします\n- 英語と日本語のプライバシーポリシーを追加しました"
+      }
+    },
     {
       "version": "0.83.1",
       "project_type": "flutter",
