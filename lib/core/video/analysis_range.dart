@@ -25,6 +25,8 @@ class AnalysisRange {
     final Object? startValue = json[_startKey];
     final Object? endValue = json[_endKey];
     if (startValue is! num || endValue is! num) return null;
+    // 넘치는 수(1e999)는 Infinity 로 읽혀 round 가 던짐
+    if (!startValue.isFinite || !endValue.isFinite) return null;
     if (startValue < 0 || endValue <= startValue) return null;
     return AnalysisRange(
       start: Duration(microseconds: startValue.round()),
