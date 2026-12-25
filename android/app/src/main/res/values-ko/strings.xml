@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 앱 아이콘 이름 -->
+    <string name="app_name">볼핀샷</string>
     <!-- 분석 알림 채널 이름 (시스템 설정의 알림 항목에 보임) -->
     <string name="analysis_progress_channel_name">분석 진행</string>
     <string name="analysis_completion_channel_name">분석 완료</string>
