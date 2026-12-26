@@ -140,13 +140,13 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
           fit: StackFit.expand,
           children: <Widget>[
             _buildBlurredFill(),
+            // 가로 영상은 화면보다 낮고, 꽉 채운 세로 영상은 화면보다 넓음
             OverflowBox(
+              minWidth: video.width,
               maxWidth: video.width,
+              minHeight: video.height,
               maxHeight: video.height,
-              child: SizedBox.fromSize(
-                size: video,
-                child: _buildVideo(context),
-              ),
+              child: _buildVideo(context),
             ),
           ],
         );

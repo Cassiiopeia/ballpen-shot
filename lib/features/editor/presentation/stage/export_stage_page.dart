@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_sce
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_single_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 /// 저장 화면 열기: 저장 시트 위에 전체 화면으로. 끌기·바깥 탭·쓸어 넘기기로 나갈 수 없음
 /// sheetRoute: 닫을 때 함께 치울 저장 시트
@@ -69,6 +70,7 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
   int _scenePosition = 0;
   // 화면의 진행률은 뒤로 가지 않음 (여러 개 저장의 건 사이)
   double _shownProgress = 0;
+  bool _wasBusy = false;
   bool _isLongExport = false;
   bool _isClosing = false;
   Timer? _longTimer;
@@ -111,8 +113,9 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
       onPopInvokedWithResult: (bool didPop, _) {
         if (!didPop) unawaited(_onBackPressed());
       },
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(decoration: TextDecoration.none),
+      // Material 바탕이 없는 화면이라 글자 기본값을 직접 정함
+      child: DefaultTextStyle(
+        style: BsTypography.body.copyWith(decoration: TextDecoration.none),
         child: ColoredBox(color: BsColors.background, child: body),
       ),
     );
@@ -133,7 +136,11 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
     final double progress = isBatch
         ? batch.toOverallProgress(export.progress)
         : export.progress;
-    _shownProgress = isBusy ? math.max(_shownProgress, progress) : 0;
+    // 실패·취소 화면은 멈춘 자리 그대로, 다시 시작하면 처음부터
+    if (isBusy) {
+      _shownProgress = math.max(_wasBusy ? _shownProgress : 0, progress);
+    }
+    _wasBusy = isBusy;
     final ExportStagePanel panel = isBatch
         ? buildExportBatchPanel(
             context,
