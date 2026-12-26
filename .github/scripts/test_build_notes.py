@@ -20,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from i18n import messages  # noqa: E402
+from release_notes import remove_links  # noqa: E402
 from store_notes import note_groups  # noqa: E402
 
 DEFAULT_SECTIONS = ["build", "issue", "linked_issues", "changes"]
@@ -98,7 +99,7 @@ def _git(repo_root: str, *arguments: str) -> str:
 
 def to_change_line(subject: str) -> str:
     """Commit subject > tester line (convention prefix and URLs removed)"""
-    text = _URL.sub("", subject).strip()
+    text = remove_links(subject)
     for pattern in (_PROJECTOPS_SUBJECT, _CONVENTIONAL_SUBJECT):
         match = pattern.match(text)
         if match:
@@ -167,7 +168,7 @@ def collect_release_changes(repo_root: str, version: str) -> list[str]:
     if not release:
         return []
     items = [entry for _, entries in note_groups(release.get("parsed_changes")) for entry in entries]
-    return [to_change_line(entry) for entry in items]
+    return [line for line in map(to_change_line, items) if line]
 
 
 def pick_base_ref(repo_root: str, commit: str, branch: str, default_branch: str, development_branch: str,
