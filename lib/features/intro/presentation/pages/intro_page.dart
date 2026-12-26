@@ -90,12 +90,16 @@ class _IntroPageState extends ConsumerState<IntroPage>
       widget.onFinished();
       return;
     }
+    _goToPage(pageIndex + 1);
+  }
+
+  void _goToPage(int pageIndex) {
     // 동작 줄이기: animateToPage는 0초를 받지 않아 바로 옮김
     if (BsMotion.isReduced(context)) {
-      _pageController.jumpToPage(pageIndex + 1);
+      _pageController.jumpToPage(pageIndex);
     } else {
       _pageController.animateToPage(
-        pageIndex + 1,
+        pageIndex,
         duration: BsMotion.slow,
         curve: BsMotion.curve,
       );
@@ -118,6 +122,21 @@ class _IntroPageState extends ConsumerState<IntroPage>
 
   @override
   Widget build(BuildContext context) {
+    // 뒤로 가기: 둘째 쪽부터는 이전 쪽, 첫 쪽에서만 화면 닫기 (#954)
+    return AnimatedBuilder(
+      animation: _pageController,
+      builder: (BuildContext context, Widget? child) => PopScope<Object?>(
+        canPop: _currentPageIndex == 0,
+        onPopInvokedWithResult: (bool didPop, Object? result) {
+          if (!didPop) _goToPage(_currentPageIndex - 1);
+        },
+        child: child!,
+      ),
+      child: _buildPages(),
+    );
+  }
+
+  Widget _buildPages() {
     // Material: 다시 보기처럼 Scaffold 없이 띄워도 앱 글꼴을 상속 (#752)
     return Material(
       color: BsColors.background,
