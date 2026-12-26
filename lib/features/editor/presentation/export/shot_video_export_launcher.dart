@@ -58,7 +58,7 @@ Future<void> showShotVideoExportSheet(
         },
       );
   try {
-    // 저장 길이·카드 장면 시각 계산에 쓰는 지금 요청
+    // 저장 길이 계산과 저장 화면의 장면에 쓰는 지금 요청
     VideoExportRequest readRequest() => buildShotExportClip(
       ref,
       sourceVideoPath: sourceVideoPath,
@@ -74,11 +74,9 @@ Future<void> showShotVideoExportSheet(
       sourceVideoBytes: toKeptSourceBytes(sourceVideo, initialContent),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
-      lineColor: initialContent.style.color,
       readSavedDuration: () =>
           ref.read(videoExportServiceProvider).toSavedDuration(readRequest()),
-      readCardFrameTime: () =>
-          ref.read(videoExportServiceProvider).toCardFrameTime(readRequest()),
+      readSceneRequest: readRequest,
       onSavePressed: () => _startExport(
         ref,
         // 저장은 바로 시작하고 광고는 그 위에서 진행
@@ -258,7 +256,6 @@ Future<bool> showShotJoinExportSheet(
     ref,
     title: AppLocalizations.of(context).editorJoinShots(shots.length),
     isProRequired: true,
-    lineColor: shots.first.content.style.color,
     sourceVideoBytes: <int>[
       for (final (int index, Shot shot) in shots.indexed)
         toKeptSourceBytes(sources[index], shot.content),
@@ -268,11 +265,7 @@ Future<bool> showShotJoinExportSheet(
       for (final (VideoExportRequest request, _) in buildClips())
         ref.read(videoExportServiceProvider).toSavedDuration(request),
     ].fold(Duration.zero, (Duration total, Duration clip) => total + clip),
-    readCardFrameTime: () => ref
-        .read(videoExportServiceProvider)
-        .toJoinedCardFrameTime(<VideoExportRequest>[
-          for (final (VideoExportRequest request, _) in buildClips()) request,
-        ]),
+    readSceneRequest: () => buildClips().first.$1,
     onSavePressed: () => unawaited(
       ref.read(videoExportProvider.notifier).startJoined(buildClips()),
     ),

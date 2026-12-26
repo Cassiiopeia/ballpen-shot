@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/video/export_directory_name.dart';
 import 'package:ballpen_shot/features/editor/application/export_file_namer.dart';
@@ -32,12 +31,6 @@ class VideoExportService {
   static const double rasterizeProgressShare = 0.2;
   // 이어 붙이기 전 타구별 중간 영상 (밖으로 나가지 않아 이름을 쓰지 않음)
   static const String _joinPartFileName = 'join_part.mp4';
-  // 카드 장면: 착지 뒤 (지우기 전 유지 시간 안), 영상 끝에서 띄움, 선 없을 때의 위치
-  static const Duration _cardFrameDelayAfterLanding = Duration(
-    milliseconds: 300,
-  );
-  static const Duration _cardFrameEndMargin = Duration(milliseconds: 100);
-  static const double _cardFrameRatioWithoutLine = 0.75;
 
   // 저장·공유 파일 이름을 만드는 한 곳
   final ExportFileNamer _fileNamer = ExportFileNamer();
@@ -81,46 +74,6 @@ class VideoExportService {
         ? played + buildPlan(request).lastFrameHoldDuration
         : played;
   }
-
-  /// 완료 카드의 장면 시각 (저장 영상 기준): 마지막 착지 직후라 선이 다 그려진 화면, 선이 없으면 저장 길이의 75%
-  Duration toCardFrameTime(VideoExportRequest request) {
-    final Duration savedDuration = toSavedDuration(request);
-    final Duration trimStart = request.trim?.start ?? Duration.zero;
-    final Duration trimEnd = request.trim?.end ?? request.videoDuration;
-    // 자른 구간 안에서 착지하는 타구 (구간 끝에서 잘리는 타구만 있으면 그려진 데까지)
-    final Iterable<Duration> landingTimes = <Duration>[
-      for (final BallFlight flight in request.flights)
-        if (flight.points.isNotEmpty &&
-            flight.points.first.time < trimEnd &&
-            flight.points.last.time > trimStart)
-          flight.points.last.time,
-    ];
-    if (!request.options.isTrajectoryIncluded || landingTimes.isEmpty) {
-      return savedDuration * _cardFrameRatioWithoutLine;
-    }
-    final Duration lastLanding = landingTimes.reduce(
-      (Duration latest, Duration time) => time > latest ? time : latest,
-    );
-    final Duration shownTime =
-        (lastLanding + _cardFrameDelayAfterLanding - trimStart) *
-        (1 / request.options.playbackSpeed.factor);
-    final Duration lastFrameTime = savedDuration - _cardFrameEndMargin;
-    final Duration frameTime = shownTime < lastFrameTime
-        ? shownTime
-        : lastFrameTime;
-    return frameTime.isNegative ? Duration.zero : frameTime;
-  }
-
-  /// 이어 붙인 영상의 장면 시각: 앞 타구들의 길이 + 마지막 타구의 장면 시각
-  Duration toJoinedCardFrameTime(List<VideoExportRequest> requests) =>
-      requests
-          .take(requests.length - 1)
-          .fold(
-            Duration.zero,
-            (Duration total, VideoExportRequest request) =>
-                total + toSavedDuration(request),
-          ) +
-      toCardFrameTime(requests.last);
 
   /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 또는 그릴 선·스코어 표시
   bool hasSomethingToSave(VideoExportRequest request) =>

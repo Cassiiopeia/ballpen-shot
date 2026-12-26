@@ -10,6 +10,15 @@ abstract final class BsTypography {
   static bool isLargeText(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(1) >= _largeTextScale;
 
+  // 저장 화면의 큰 진행률
+  static const TextStyle exportPercent = TextStyle(
+    fontSize: 56,
+    fontWeight: FontWeight.w700,
+    height: 1.1,
+    color: BsColors.textPrimary,
+    fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+  );
+
   // 홈 앱 이름
   static const TextStyle display = TextStyle(
     fontSize: 34,

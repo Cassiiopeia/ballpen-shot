@@ -10,8 +10,12 @@ class ShotThumbnailFrame {
   static const Duration defaultTime = Duration(milliseconds: 100);
 
   /// 사진을 뽑을 시각 (null: 기본 장면)
-  static Duration? desiredTimeOf(ShotContent content) {
-    for (final BallFlight flight in content.flights) {
+  static Duration? desiredTimeOf(ShotContent content) =>
+      desiredTimeOfFlights(content.flights);
+
+  /// 타구만 아는 곳(저장 화면)의 같은 결정
+  static Duration? desiredTimeOfFlights(List<BallFlight> flights) {
+    for (final BallFlight flight in flights) {
       final motion = flight.cameraMotion;
       if (motion == null || flight.curve.isEmpty) continue;
       if (flight.isLandingSameInThumbnail) continue;

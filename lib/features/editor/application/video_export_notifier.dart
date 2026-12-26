@@ -15,7 +15,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_request.da
 import 'package:ballpen_shot/features/editor/application/video_export_service.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/data/platform_exported_video_delivery.dart';
-import 'package:ballpen_shot/features/editor/data/pro_video_editor_exported_frame_reader.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_scene_frame_reader.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_export_engine.dart';
 import 'package:ballpen_shot/features/editor/data/pro_video_editor_source_video_reader.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
@@ -32,8 +32,8 @@ final exportSourceVideoReaderProvider = Provider<ExportSourceVideoReader>(
   (Ref ref) => const ProVideoEditorSourceVideoReader(),
 );
 
-final exportedVideoFrameReaderProvider = Provider<ExportedVideoFrameReader>(
-  (Ref ref) => const ProVideoEditorExportedFrameReader(),
+final videoSceneFrameReaderProvider = Provider<VideoSceneFrameReader>(
+  (Ref ref) => const ProVideoEditorSceneFrameReader(),
 );
 
 final videoExportServiceProvider = Provider<VideoExportService>(

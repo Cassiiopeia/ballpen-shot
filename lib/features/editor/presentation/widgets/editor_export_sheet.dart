@@ -8,28 +8,21 @@ import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
-import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_batch_panel.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
+import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_page.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_collapsed_options.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_parts.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
-import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/export_result_scene.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/detached_save_notice.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
-import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_sheet_drag_lock.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 영상 저장 시트 표시: 옵션 고르기 > 진행 > 결과를 한 시트에서 이어서 보여 줌, 닫힐 때 내보낸 영상 정리
-/// 아래로 끌기·바깥 탭으로 닫힘. 만드는 중에는 닫히지 않고 취소 확인 후에만 멈춤
+/// 영상 저장 시트 표시: 옵션 고르기 > 저장을 누르면 전체 저장 화면, 닫힐 때 내보낸 영상 정리
 Future<void> showEditorExportSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -37,8 +30,7 @@ Future<void> showEditorExportSheet(
   required int sourceShortSidePixels,
   required VoidCallback onSavePressed,
   required Duration Function()? readSavedDuration,
-  required Duration Function() readCardFrameTime,
-  required Color lineColor,
+  required VideoExportRequest Function() readSceneRequest,
   ValueNotifier<bool>? mirrorChoice,
   String? title,
   bool isProRequired = false,
@@ -51,22 +43,12 @@ Future<void> showEditorExportSheet(
   );
   await showBsBottomSheet<void>(
     context: context,
-    // 만드는 중에는 끌어 닫기 잠금
-    wrapFrame: (Widget frame) => Consumer(
-      child: frame,
-      builder: (BuildContext context, WidgetRef ref, Widget? child) =>
-          BsSheetDragLock(
-            isLocked: ref.watch(exportDismissLockProvider),
-            child: child!,
-          ),
-    ),
     builder: (BuildContext sheetContext) => EditorExportSheet(
       sourceVideoBytes: sourceVideoBytes,
       sourceShortSidePixels: sourceShortSidePixels,
       onSavePressed: onSavePressed,
       readSavedDuration: readSavedDuration,
-      readCardFrameTime: readCardFrameTime,
-      lineColor: lineColor,
+      readSceneRequest: readSceneRequest,
       mirrorChoice: mirrorChoice,
       title: title,
       isProRequired: isProRequired,
@@ -92,7 +74,7 @@ Future<void> showEditorExportSheet(
   await notifier.reset();
 }
 
-/// 영상 저장 시트 내용: 옵션(예상 크기 + 갤러리에 저장·공유하기) / 만드는 중(장면·진행률·취소) / 완료(남은 전달 동작) / 실패·취소(다시 시도)
+/// 영상 저장 시트 내용: 옵션(예상 크기 + 갤러리에 저장·공유하기). 누른 뒤는 저장 화면(ExportStagePage)
 class EditorExportSheet extends ConsumerWidget {
   const EditorExportSheet({
     super.key,
@@ -100,8 +82,7 @@ class EditorExportSheet extends ConsumerWidget {
     required this.sourceShortSidePixels,
     required this.onSavePressed,
     required this.readSavedDuration,
-    required this.readCardFrameTime,
-    required this.lineColor,
+    required this.readSceneRequest,
     this.mirrorChoice,
     this.title,
     this.isProRequired = false,
@@ -124,92 +105,24 @@ class EditorExportSheet extends ConsumerWidget {
   final VoidCallback onSavePressed;
   // 지금 옵션으로 저장하면 나올 영상 길이 (null: 여러 개 저장)
   final Duration Function()? readSavedDuration;
-  // 완료 카드에 보일 저장 영상의 시각
-  final Duration Function() readCardFrameTime;
-  // 저장 장면의 선 색 (사용자가 고른 선)
-  final Color lineColor;
+  // 저장 화면의 장면에 쓰는 지금 요청
+  final VideoExportRequest Function() readSceneRequest;
   // 보관함에서는 저장된 방향을 그대로 사용
   final ValueNotifier<bool>? mirrorChoice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final VideoExportState state = ref.watch(videoExportProvider);
-    // 갤러리 저장 권한 거절·제한 > 권한 시트 (편집 화면·보관함 어디서 저장해도 이 시트를 거침)
-    ref.listen<VideoExportDeliveryNotice>(
-      videoExportProvider.select(
-        (VideoExportState exportState) => exportState.deliveryNotice,
-      ),
-      (_, VideoExportDeliveryNotice notice) {
-        if (notice == VideoExportDeliveryNotice.galleryAccessDenied) {
-          PhotoSaveDeniedSheet.show(context, ref);
-        }
-      },
-    );
-    final bool isLocked = ref.watch(exportDismissLockProvider);
-    if (ref.watch(videoExportBatchProvider).isActive) {
-      return PopScope(
-        canPop: !isLocked,
-        child: EditorExportBatchPanel(
-          lineColor: lineColor,
-          readCardFrameTime: readCardFrameTime,
-        ),
-      );
-    }
-    // 옵션 상태는 다른 시트와 같은 머리 아래 간격, 장면·큰 말 상태는 넓게
-    final double headerBottomGap = state.status == VideoExportStatus.idle
-        ? BsSpacing.md
-        : BsSpacing.lg;
-    return PopScope(
-      // 만드는 중에는 뒤로 가기로 닫히지 않음 (취소 버튼으로만 멈춤)
-      canPop: !isLocked,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          ..._buildHeader(context, ref, state),
-          SizedBox(height: headerBottomGap),
-          if (state.status == VideoExportStatus.idle)
-            ..._buildBody(context, ref, state)
-          else
-            _buildSteadyBody(context, ref, state),
-        ],
-      ),
-    );
-  }
-
-  /// 옵션: 제목 + 저장 길이·예상 크기 / 그 밖: 장면 + 가운데 제목(갤러리에 담았으면 저장 완료 제목)
-  List<Widget> _buildHeader(
-    BuildContext context,
-    WidgetRef ref,
-    VideoExportState state,
-  ) {
-    final AppLocalizations texts = AppLocalizations.of(context);
-    final VideoExportStatus status = state.status;
-    if (status == VideoExportStatus.idle) {
-      return <Widget>[
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
         BsSheetTitle(
-          title ?? texts.commonSaveVideo,
-          summary: _describeSavedEstimate(texts, ref),
+          title ?? AppLocalizations.of(context).commonSaveVideo,
+          summary: _describeSavedEstimate(AppLocalizations.of(context), ref),
         ),
-      ];
-    }
-    return <Widget>[
-      // 만드는 중 > 완료가 이어지도록 같은 자리의 장면 하나 (낮은 화면에서는 줄어듦)
-      Flexible(
-        child: ExportResultScene(
-          state: state,
-          lineColor: lineColor,
-          readCardFrameTime: readCardFrameTime,
-        ),
-      ),
-      const SizedBox(height: BsSpacing.md),
-      BsHeadline(
-        state.isSavingAfterExport
-            ? texts.editorExportRunning
-            : state.isSavedToGallery
-            ? texts.editorSavedToGallery
-            : _titleOf(texts, status),
-      ),
-    ];
+        const SizedBox(height: BsSpacing.md),
+        ..._buildOptions(context, ref),
+      ],
+    );
   }
 
   /// 머리 요약: 저장 길이·예상 크기 (여러 개 저장은 없음)
@@ -219,84 +132,6 @@ class EditorExportSheet extends ConsumerWidget {
     return '${texts.editorSavedLength} '
         '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
         '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
-  }
-
-  static String _titleOf(AppLocalizations texts, VideoExportStatus status) =>
-      switch (status) {
-        VideoExportStatus.completed => texts.editorExportCompleted,
-        VideoExportStatus.failed => texts.editorExportFailed,
-        VideoExportStatus.cancelled => texts.editorExportCancelled,
-        VideoExportStatus.idle => texts.commonSaveVideo,
-        VideoExportStatus.running => texts.editorExportRunning,
-      };
-
-  List<Widget> _buildBody(
-    BuildContext context,
-    WidgetRef ref,
-    VideoExportState state,
-  ) {
-    final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
-    final AppLocalizations texts = AppLocalizations.of(context);
-    if (state.isBusy) return _buildRunningBody(context, ref, state);
-    return switch (state.status) {
-      VideoExportStatus.idle => _buildOptions(context, ref),
-      VideoExportStatus.running => _buildRunningBody(context, ref, state),
-      VideoExportStatus.completed => <Widget>[
-        EditorExportDeliveryActions(state: state),
-      ],
-      VideoExportStatus.failed => <Widget>[
-        if (EditorExportTexts.failureMessageOf(texts, state.failureReason)
-            case final String message)
-          ExportMessageText(message),
-        const SizedBox(height: BsSpacing.xl),
-        if (notifier.didRunOutOfStorage)
-          const RecentlyDeletedShortcut(
-            padding: EdgeInsets.only(bottom: BsSpacing.sm),
-          ),
-        ..._buildRetryButtons(context, notifier),
-      ],
-      VideoExportStatus.cancelled => _buildRetryButtons(context, notifier),
-    };
-  }
-
-  Widget _buildSteadyBody(
-    BuildContext context,
-    WidgetRef ref,
-    VideoExportState state,
-  ) => ExportSteadyBody(
-    heightReference: _buildRunningBody(context, ref, const VideoExportState()),
-    children: _buildBody(context, ref, state),
-  );
-
-  /// 진행률 + 단계 + 취소 (담는 중에는 멈출 수 없어 자리만 남기고, 오래 걸리면 닫기)
-  List<Widget> _buildRunningBody(
-    BuildContext context,
-    WidgetRef ref,
-    VideoExportState state,
-  ) {
-    final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
-    final AppLocalizations texts = AppLocalizations.of(context);
-    return <Widget>[
-      ExportProgressText(state.progress),
-      const SizedBox(height: BsSpacing.sm),
-      ExportMessageText(_stageLabelOf(texts, state.stage, ref)),
-      const SizedBox(height: BsSpacing.xl),
-      Visibility(
-        visible: !state.isSavingAfterExport || state.isSavingSlow,
-        maintainSize: true,
-        maintainAnimation: true,
-        maintainState: true,
-        child: state.isSavingAfterExport
-            ? _buildButton(
-                label: texts.commonClose,
-                onPressed: () => Navigator.of(context).pop(),
-              )
-            : _buildButton(
-                label: texts.commonCancel,
-                onPressed: () => _confirmCancel(context, notifier),
-              ),
-      ),
-    ];
   }
 
   /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)
@@ -341,42 +176,9 @@ class EditorExportSheet extends ConsumerWidget {
           (VideoExportOptions current) =>
               current.copyWith(afterAction: afterAction),
         );
+    // 광고·권한 창이 저장 화면 위에 뜨도록 화면을 먼저 올림
+    pushExportStage(context, readSceneRequest: readSceneRequest);
     onSavePressed();
-  }
-
-  String _stageLabelOf(
-    AppLocalizations texts,
-    VideoExportStage stage,
-    WidgetRef ref,
-  ) {
-    if (stage == VideoExportStage.joining) return texts.editorStageJoin;
-    final bool isTrajectoryIncluded = ref
-        .read(videoExportOptionsProvider)
-        .isTrajectoryIncluded;
-    if (!isTrajectoryIncluded) return texts.editorStageEncodeOnly;
-    return stage == VideoExportStage.preparingOverlay
-        ? texts.editorStageOverlay
-        : texts.editorStageEncode;
-  }
-
-  /// 다시 시도(강조) + 닫기
-  List<Widget> _buildRetryButtons(
-    BuildContext context,
-    VideoExportNotifier notifier,
-  ) {
-    final AppLocalizations texts = AppLocalizations.of(context);
-    return <Widget>[
-      _buildButton(
-        label: texts.commonRetry,
-        isPrimary: true,
-        onPressed: notifier.retry,
-      ),
-      const SizedBox(height: BsSpacing.sm),
-      _buildButton(
-        label: texts.commonClose,
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-    ];
   }
 
   Widget _buildButton({
@@ -390,21 +192,5 @@ class EditorExportSheet extends ConsumerWidget {
       isPrimary: isPrimary,
       onPressed: onPressed,
     );
-  }
-
-  /// 취소 확인: 확인하면 내보내기 중단 (바깥 탭·계속 만들기는 그대로 진행)
-  Future<void> _confirmCancel(
-    BuildContext context,
-    VideoExportNotifier notifier,
-  ) async {
-    final AppLocalizations texts = AppLocalizations.of(context);
-    final bool isCancelConfirmed = await showBsConfirmDialog(
-      context: context,
-      title: texts.editorCancelExportQuestion,
-      confirmLabel: texts.editorStopSaving,
-      cancelLabel: texts.editorKeepSaving,
-      isDestructive: true,
-    );
-    if (isCancelConfirmed) await notifier.cancel();
   }
 }

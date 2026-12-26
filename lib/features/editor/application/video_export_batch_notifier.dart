@@ -87,16 +87,6 @@ final videoExportBatchProvider =
       VideoExportBatchNotifier.new,
     );
 
-/// 저장 시트를 끌거나 뒤로 가서 닫을 수 없는지 (묶음은 끝날 때까지, 담기가 오래 걸리면 열림)
-final exportDismissLockProvider = Provider<bool>((Ref ref) {
-  final VideoExportState export = ref.watch(videoExportProvider);
-  final VideoExportBatchState batch = ref.watch(videoExportBatchProvider);
-  return batch.isActive
-      ? batch.isRunning &&
-            !(export.isSavingSlow && batch.isSafeToCloseWhileSaving)
-      : export.isDismissLocked;
-});
-
 /// 여러 타구를 하나씩 갤러리에 저장: 내보내기 1건을 차례로 실행, 한 건 실패는 건너뜀
 /// 저장 공간 부족·사진 권한 없음처럼 뒤도 모두 실패할 때만 멈춤, 도는 동안 화면 켜 둠
 class VideoExportBatchNotifier extends Notifier<VideoExportBatchState> {

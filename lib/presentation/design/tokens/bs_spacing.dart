@@ -164,8 +164,10 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
-  // 저장 중·완료 장면 최대 높이
-  static const double saveSceneMaxHeight = 300;
+  // 저장 화면의 가는 진행 선 두께
+  static const double exportTrackHeight = 2;
+  // 가로 영상이 바탕과 만나는 위아래 경계를 녹이는 높이
+  static const double exportEdgeFadeHeight = 40;
   // PRO 표식 높이(작게: 잠긴 자리 이름 옆, 크게: 제목 옆), 획 굵기
   static const double proMarkSmallHeight = 14;
   static const double proMarkHeight = 24;
