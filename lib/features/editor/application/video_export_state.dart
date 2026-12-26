@@ -53,10 +53,6 @@ class VideoExportState {
   /// 사용자가 보기에 아직 끝나지 않음: 만드는 중 또는 담는 중
   bool get isBusy => isRunning || isSavingAfterExport;
 
-  /// 시트를 끌거나 뒤로 가서 닫을 수 없음
-  bool get isDismissLocked =>
-      isRunning || (isSavingAfterExport && !isSavingSlow);
-
   VideoExportState withSlowSaving() => VideoExportState(
     status: status,
     progress: progress,

@@ -46,10 +46,14 @@ final class PlayingMoment extends TrajectoryMoment {
   const PlayingMoment({
     required this.drawTime,
     required this.isFullPathVisible,
+    this.sceneTime,
   });
 
   final Duration drawTime;
   final bool isFullPathVisible;
+
+  // 좌표를 맞출 장면의 시각: 정지 장면 위에 선을 그려 갈 때 (null: drawTime 의 장면)
+  final Duration? sceneTime;
 }
 
 /// 정지 사진 위의 선 전체 (보관함 칸): 그리기 시각 0초, 좌표는 사진의 영상 시각
@@ -149,11 +153,12 @@ abstract final class TrajectoryFrameResolver {
       Duration sampleTime,
       bool isFullPathVisible,
     ) = switch (moment) {
-      PlayingMoment(:final drawTime, :final isFullPathVisible) => (
-        drawTime,
-        drawTime,
-        isFullPathVisible,
-      ),
+      PlayingMoment(
+        :final drawTime,
+        :final isFullPathVisible,
+        :final sceneTime,
+      ) =>
+        (drawTime, sceneTime ?? drawTime, isFullPathVisible),
       StillMoment(:final photoTime) => (
         Duration.zero,
         photoTime ?? Duration.zero,

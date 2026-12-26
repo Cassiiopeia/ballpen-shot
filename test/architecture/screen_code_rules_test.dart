@@ -10,7 +10,6 @@ import 'feature_code_rules.dart';
 const Set<String> _colorLiteralOwnerPaths = <String>{
   'lib/presentation/design/tokens/bs_colors.dart',
   'lib/presentation/design/tokens/bs_glow.dart',
-  'lib/presentation/design/tokens/bs_scene_colors.dart',
 };
 final RegExp _colorLiteral = RegExp(r'(?<![A-Za-z_])Color\(0x');
 

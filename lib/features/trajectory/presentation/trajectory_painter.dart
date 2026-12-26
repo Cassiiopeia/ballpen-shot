@@ -55,6 +55,7 @@ class TrajectoryPainter extends CustomPainter {
     required Listenable repaint,
     bool Function()? readIsPlaying,
     bool isLandingHidden = false,
+    Duration? sceneTime,
   }) : this._playing(
          line: TrajectoryFrameResolver.lineOf(
            flight,
@@ -65,6 +66,7 @@ class TrajectoryPainter extends CustomPainter {
          isFullPathVisible: isFullPathVisible,
          repaint: repaint,
          readIsPlaying: readIsPlaying,
+         sceneTime: sceneTime,
        );
 
   TrajectoryPainter._playing({
@@ -75,6 +77,7 @@ class TrajectoryPainter extends CustomPainter {
     required Listenable repaint,
     this.readIsPlaying,
     this.sampleCameraDistances,
+    this.sceneTime,
   }) : _previewProgress = null,
        thumbnailFrameTime = null,
        visibleWidthPixels = null,
@@ -97,6 +100,7 @@ class TrajectoryPainter extends CustomPainter {
        readIsPlaying = null,
        thumbnailFrameTime = null,
        visibleWidthPixels = null,
+       sceneTime = null,
        _isStill = false,
        sampleCameraDistances = null,
        isFullPathVisible = progress == null && _isPreviewFullPath(style),
@@ -158,6 +162,7 @@ class TrajectoryPainter extends CustomPainter {
        readPosition = _readThumbnailPosition,
        readIsPlaying = null,
        isFullPathVisible = true,
+       sceneTime = null,
        _isStill = true,
        _referenceWidthPixels = _previewReferenceWidthPixels,
        _strokeRenderer = TrajectoryStrokeRenderer(style);
@@ -197,6 +202,9 @@ class TrajectoryPainter extends CustomPainter {
   // 매 프레임 현재 영상 시각
   final Duration Function() readPosition;
 
+  // 정지 장면 위에 그릴 때 그 장면의 시각 (null: 현재 영상 시각의 장면)
+  final Duration? sceneTime;
+
   // 보관함 칸 사진의 영상 시각 (null: 첫 장면)
   final Duration? thumbnailFrameTime;
   final bool isFullPathVisible;
@@ -234,6 +242,7 @@ class TrajectoryPainter extends CustomPainter {
           : PlayingMoment(
               drawTime: readPosition(),
               isFullPathVisible: isFullPathVisible,
+              sceneTime: sceneTime,
             ),
       _sampleCache,
     );
@@ -412,6 +421,7 @@ class TrajectoryPainter extends CustomPainter {
       oldDelegate.line.visibleUntil != line.visibleUntil ||
       oldDelegate.line.isLandingEnd != line.isLandingEnd ||
       oldDelegate.thumbnailFrameTime != thumbnailFrameTime ||
+      oldDelegate.sceneTime != sceneTime ||
       !identical(oldDelegate.sampleCameraDistances, sampleCameraDistances) ||
       oldDelegate.isFullPathVisible != isFullPathVisible;
 }

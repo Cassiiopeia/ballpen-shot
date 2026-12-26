@@ -1,7 +1,5 @@
 import 'package:flutter/painting.dart';
 
-import 'package:ballpen_shot/presentation/design/tokens/bs_scene_colors.dart';
-
 /// 은은한 빛 번짐·그림자 토큰: 영상 위 선택 고리, 손잡이·현재 위치 점, 저장 완료 카드 (판·버튼에는 쓰지 않음)
 abstract final class BsGlow {
   static const Color _white12 = Color(0x1fffffff);
@@ -21,11 +19,6 @@ abstract final class BsGlow {
   // 슬라이더 손잡이·현재 위치 점: 0 0 10 흰 55%
   static const List<BoxShadow> handle = <BoxShadow>[
     BoxShadow(color: _white55, blurRadius: 10),
-  ];
-
-  // 저장 완료 영상 카드 그림자: 0 0 24 검정
-  static const List<BoxShadow> savedCard = <BoxShadow>[
-    BoxShadow(color: BsSceneColors.shadow, blurRadius: 24),
   ];
 
   // 선택 눈금·점 맥동: 약하게 <-> 강하게 (캔버스에 직접 그릴 때 번짐 반경과 세기)

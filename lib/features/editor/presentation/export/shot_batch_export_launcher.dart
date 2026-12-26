@@ -83,15 +83,12 @@ Future<bool> showShotBatchExportSheet(
       savedVideoNote: shots.any((Shot shot) => shot.gallerySavedAt != null)
           ? texts.libraryResaveNote
           : null,
-      lineColor: shots.first.content.style.color,
       sourceVideoBytes: 0,
       sourceShortSidePixels: sources.videos.first.shortSidePixels,
       readSavedDuration: null,
-      readCardFrameTime: () {
+      readSceneRequest: () {
         final VideoExportBatchState batch = ref.read(videoExportBatchProvider);
-        return ref
-            .read(videoExportServiceProvider)
-            .toCardFrameTime(batch.items[batch.queue[batch.position]].request);
+        return batch.items[batch.queue[batch.position]].request;
       },
       onSavePressed: startBatch,
     );

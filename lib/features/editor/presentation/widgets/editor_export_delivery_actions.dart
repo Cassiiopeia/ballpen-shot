@@ -19,9 +19,14 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 /// 영상을 만든 뒤: 실패 안내 > 아직 안 한 전달 동작 > 닫기
 /// 갤러리에 담았으면 저장 버튼 없이 공유하기가 주 버튼
 class EditorExportDeliveryActions extends ConsumerWidget {
-  const EditorExportDeliveryActions({super.key, required this.state});
+  const EditorExportDeliveryActions({
+    super.key,
+    required this.state,
+    required this.onClose,
+  });
 
   final VideoExportState state;
+  final VoidCallback onClose;
 
   // 광고를 본 직후로 치는 시간
   static const Duration _justSawAdWindow = Duration(minutes: 3);
@@ -83,7 +88,7 @@ class EditorExportDeliveryActions extends ConsumerWidget {
         BsPillButton(
           label: texts.commonClose,
           isExpanded: true,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: onClose,
         ),
       ],
     );
