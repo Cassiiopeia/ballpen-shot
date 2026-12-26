@@ -67,7 +67,8 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
   static const Duration _longExportNoticeDelay = Duration(seconds: 15);
 
   VideoExportRequest? _sceneRequest;
-  int _scenePosition = 0;
+  // 장면을 읽은 여러 개 저장의 건 번호 (items 기준, 다시 저장은 같은 순번이 다른 건일 수 있음)
+  int? _sceneItemIndex;
   // 화면의 진행률은 뒤로 가지 않음 (여러 개 저장의 건 사이)
   double _shownProgress = 0;
   bool _wasBusy = false;
@@ -181,14 +182,14 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
     );
   }
 
-  /// 처음 한 번, 여러 개 저장은 순번이 바뀔 때 장면 요청을 다시 읽음
+  /// 처음 한 번, 여러 개 저장은 지금 건이 바뀔 때 장면 요청을 다시 읽음
   void _readSceneRequest(VideoExportBatchState batch) {
-    final bool isBatchItemChanged =
-        batch.isRunning && batch.position != _scenePosition;
-    if (_sceneRequest != null && !isBatchItemChanged) return;
     // 여러 개 저장은 목록이 생긴 뒤에만 읽을 수 있음
     if (batch.isActive && batch.queue.isEmpty) return;
-    _scenePosition = batch.position;
+    final int? itemIndex = batch.isActive ? batch.queue[batch.position] : null;
+    final bool isItemChanged = batch.isRunning && itemIndex != _sceneItemIndex;
+    if (_sceneRequest != null && !isItemChanged) return;
+    _sceneItemIndex = itemIndex;
     _sceneRequest = widget.readSceneRequest();
   }
 
@@ -217,6 +218,7 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
     if (export.isRunning) return confirmCancelExport(context, ref);
     // 담는 중: 오래 걸릴 때만 나감
     if (export.isSavingAfterExport && !export.isSavingSlow) return;
-    if (export.status != VideoExportStatus.idle || batch.isActive) _close();
+    // 시작은 누르는 즉시 running 이라, 여기의 idle 은 시작이 실패한 것
+    _close();
   }
 }
