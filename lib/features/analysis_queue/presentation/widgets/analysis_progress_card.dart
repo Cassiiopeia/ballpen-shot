@@ -35,8 +35,6 @@ class AnalysisProgressCard extends ConsumerWidget {
     required this.onRetryPressed,
   });
 
-  // 제목·한 줄의 최대 줄 수 (360dp 큰 글자에서 잘리지 않게)
-  static const int _maximumTextLines = 2;
 
   // 작업 그림 (샷 그림, 없으면 영상 아이콘)
   final Widget Function(AnalysisJob job) buildThumbnail;
@@ -232,8 +230,6 @@ class AnalysisProgressCard extends ConsumerWidget {
               Text(
                 // 큰 글자에서 두 줄이 될 때 단어 중간에 끊지 않음
                 KoreanLineBreak.keepWordsWhole(title),
-                maxLines: _maximumTextLines,
-                overflow: TextOverflow.ellipsis,
                 style: BsTypography.label.copyWith(
                   fontWeight: FontWeight.w600,
                   fontFeatures: const <FontFeature>[
@@ -244,8 +240,6 @@ class AnalysisProgressCard extends ConsumerWidget {
               const SizedBox(height: BsSpacing.xxs),
               Text(
                 KoreanLineBreak.keepWordsWhole(line),
-                maxLines: _maximumTextLines,
-                overflow: TextOverflow.ellipsis,
                 style: BsTypography.caption.copyWith(
                   color: BsColors.textSecondary,
                   fontFeatures: const <FontFeature>[

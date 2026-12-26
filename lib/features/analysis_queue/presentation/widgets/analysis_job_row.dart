@@ -52,7 +52,7 @@ class AnalysisJobRow extends StatelessWidget {
     // 샷이 있으면 분석 중·대기·실패도 편집 가능 (편집 화면이 분석을 이어 보여 줌)
     final bool canOpen =
         job.status == AnalysisJobStatus.finished || job.shotId != null;
-    // 최소 높이만 고정: 큰 글자에서 줄바꿈한 실패 이유가 잘리지 않게 늘어남
+    // 최소 높이만 고정: 큰 글자에서 줄바꿈한 상태 줄이 잘리지 않게 늘어남
     final Widget content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: BsSizes.queueRowHeight),
       child: Row(
@@ -120,9 +120,7 @@ class AnalysisJobRow extends StatelessWidget {
           // 큰 글자에서 낱말 중간에 끊지 않음
           KoreanLineBreak.keepWordsWhole(statusLine),
           semanticsLabel: statusLine,
-          // 실패 이유·진행률은 큰 글자에서도 잘리지 않게 줄바꿈
-          maxLines: job.status == AnalysisJobStatus.failed ? 3 : 2,
-          overflow: TextOverflow.ellipsis,
+          // 줄 수 제한 없음: 남은 시간·실패 이유는 큰 글자에서도 끝까지 보임 (#955)
           style: BsTypography.caption.copyWith(
             color: job.status == AnalysisJobStatus.failed
                 ? BsColors.danger
