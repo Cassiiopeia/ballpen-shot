@@ -662,10 +662,10 @@ class RenderVideo(private val context: Context) {
     private fun estimateOutputDurationUs(config: RenderConfig): Long {
         if (config.composition != null) return 0L
         return config.videoClips.sumOf { clip ->
-            val endUs = clip.endUs ?: MediaInfoExtractor.getVideoDuration(clip.inputPath)
-            if (endUs <= 0) return 0L
+            val sourceDurationUs = clip.sourceDurationUs(MediaInfoExtractor::getVideoDuration)
+            if (sourceDurationUs <= 0) return 0L
             VideoTimelineDurationCalculator.renderedClipDurationUs(
-                sourceDurationUs = endUs - (clip.startUs ?: 0L),
+                sourceDurationUs = sourceDurationUs,
                 clipPlaybackSpeed = clip.playbackSpeed,
                 globalPlaybackSpeed = config.playbackSpeed
             )
