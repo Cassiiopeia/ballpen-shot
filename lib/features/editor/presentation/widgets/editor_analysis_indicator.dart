@@ -189,7 +189,7 @@ class _EditorAnalysisIndicatorState
       semanticValue: _isExpanded ? texts.editorExpanded : texts.editorCollapsed,
       onPressed: _onPillPressed,
       child: ConstrainedBox(
-        // 두 줄 문구는 높이를 늘림
+        // 여러 줄 문구는 높이를 늘림
         constraints: const BoxConstraints(minHeight: BsSizes.touchTarget),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -206,8 +206,6 @@ class _EditorAnalysisIndicatorState
                 child: Text(
                   KoreanLineBreak.keepWordsWhole(label),
                   semanticsLabel: label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: BsTypography.label.copyWith(
                     fontFeatures: const <FontFeature>[
                       FontFeature.tabularFigures(),

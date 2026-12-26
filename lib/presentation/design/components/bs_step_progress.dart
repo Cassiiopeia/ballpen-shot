@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../core/format/korean_line_break.dart';
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
@@ -45,9 +46,9 @@ class BsStepProgress extends StatelessWidget {
           BsLinearProgress(progress: stepIndex < currentStepIndex ? 1 : 0),
         const SizedBox(height: BsSpacing.xs),
         Text(
-          stepLabel,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          // 좁은 칸·큰 글자에서는 낱말 단위로 줄바꿈 (#955)
+          KoreanLineBreak.keepWordsWhole(stepLabel),
+          semanticsLabel: stepLabel,
           style: BsTypography.caption.copyWith(
             color: stepIndex <= currentStepIndex
                 ? BsColors.textPrimary
