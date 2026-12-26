@@ -16,16 +16,19 @@ import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 점 1개 안내: 선택한 타구의 점이 1개가 되면 점 위에 "다음 장면에서 빈 곳을 길게 눌러요" 3초
 /// 확대·반전 밖(뷰포트 좌표)에 그려 글자가 뒤집히지 않음, 재생 중·선 숨기기 중·점이 1개가 아니면 숨김
+/// 큰 글자에서는 영상 폭에 가두지 않고 아래 겹침 자리(isDocked)에 화면 폭으로 그림
 class EditorSinglePointHint extends ConsumerStatefulWidget {
   const EditorSinglePointHint({
     super.key,
     required this.canvasZoom,
     required this.position,
     required this.isPlaying,
+    this.isDocked = false,
   });
 
   // 안내를 보여 주는 시간
@@ -34,6 +37,8 @@ class EditorSinglePointHint extends ConsumerStatefulWidget {
   final ValueListenable<CanvasZoom> canvasZoom;
   final ValueListenable<Duration> position;
   final ValueListenable<bool> isPlaying;
+  // 영상 아래 겹침 자리의 것인지 (점 위의 것과 둘 중 하나만 그림)
+  final bool isDocked;
 
   @override
   ConsumerState<EditorSinglePointHint> createState() =>
@@ -98,6 +103,9 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
         flight != null &&
         flight.points.length == 1 &&
         !ref.watch(impactPickProvider.select((state) => state.isPlacingPoints));
+    if (widget.isDocked != BsTypography.isLargeText(context)) {
+      return const SizedBox.shrink();
+    }
     return IgnorePointer(
       child: ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[
@@ -108,6 +116,7 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
         builder: (BuildContext context, Widget? child) {
           final bool isVisible =
               hasSinglePoint && _isHintShown && !widget.isPlaying.value;
+          if (widget.isDocked) return _buildDockedHint(isVisible);
           return AnimatedOpacity(
             opacity: isVisible ? 1 : 0,
             duration: BsMotion.resolve(context, BsMotion.normal),
@@ -120,6 +129,28 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
       ),
     );
   }
+
+  // 보일 때만 자리를 차지 (다른 겹침을 밀어 올리지 않음)
+  Widget _buildDockedHint(bool isVisible) => AnimatedSwitcher(
+    duration: BsMotion.resolve(context, BsMotion.normal),
+    child: isVisible
+        ? Padding(
+            padding: const EdgeInsets.only(
+              left: BsSpacing.screenEdge,
+              right: BsSpacing.screenEdge,
+              bottom: BsSpacing.xs,
+            ),
+            child: _buildToast(),
+          )
+        : const SizedBox.shrink(),
+  );
+
+  Widget _buildToast() => BsNoticeToast(
+    message: KoreanLineBreak.keepWordsWhole(
+      AppLocalizations.of(context).editorSinglePointHint,
+    ),
+    style: BsSurfaceStyle.videoOverlay,
+  );
 
   /// 점 화면 위치 위에 알약 (위 공간이 모자라면 아래, 좌우는 화면 안으로)
   Widget _buildPositionedHint(BallFlight flight, bool isMirrored) {
@@ -138,12 +169,7 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
             pointPosition: pointPosition,
             pointGapPixels: _pointGapPixels,
           ),
-          child: BsNoticeToast(
-            message: KoreanLineBreak.keepWordsWhole(
-              AppLocalizations.of(context).editorSinglePointHint,
-            ),
-            style: BsSurfaceStyle.videoOverlay,
-          ),
+          child: _buildToast(),
         );
       },
     );

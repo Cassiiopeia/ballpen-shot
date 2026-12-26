@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
+import 'package:ballpen_shot/features/library/domain/trashed_shot.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_failure.dart';
@@ -47,7 +48,7 @@ final shotLibraryProvider =
       retry: (int retryCount, Object error) => null,
     );
 
-/// 보관함 상태 변경: 샷 저장·갱신, 즐겨찾기, 삭제, 기본 스타일
+/// 보관함 상태 변경: 샷 저장·갱신, 즐겨찾기, 삭제·되살리기·완전 삭제, 기본 스타일
 class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
   static const ShotLibraryService _libraryService = ShotLibraryService();
 
@@ -242,6 +243,26 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     }
   }
 
+  /// 최근 삭제 > 보관함으로
+  Future<void> restoreShots(Set<String> shotIds) async {
+    await _applyChange('restore', () => _repository.restoreShots(shotIds));
+    _notifyIfSaveFailed('restore', '');
+  }
+
+  /// 최근 삭제에서 완전히 지움 (되돌릴 수 없음)
+  Future<void> purgeShots(Set<String> shotIds) async {
+    if (shotIds.isEmpty) return;
+    await _applyChange('purge', () => _repository.purgeShots(shotIds));
+    _notifyIfSaveFailed('purge', '');
+  }
+
+  /// 최근 삭제 비우기
+  Future<void> emptyTrash() => purgeShots(<String>{
+    for (final TrashedShot trashed
+        in state.value?.trashedShots ?? const <TrashedShot>[])
+      trashed.shot.id,
+  });
+
   Future<void> saveDefaultStyle(TrajectoryStyle style) async {
     if (state.value?.defaultStyle == style) return;
     await _applyChange(
@@ -297,6 +318,7 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
   ShotLibraryState _toState(ShotRepository repository, ShotLibraryIndex index) {
     return ShotLibraryState(
       shots: _libraryService.sortNewestFirst(index.shots),
+      trashedShots: index.trashedShots.reversed.toList(),
       defaultStyle: index.defaultStyle,
       storageRootPath: repository.storageRootPath,
     );

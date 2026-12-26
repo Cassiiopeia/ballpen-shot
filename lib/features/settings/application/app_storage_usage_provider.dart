@@ -9,18 +9,25 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
+import 'package:ballpen_shot/features/library/domain/trashed_shot.dart';
 import 'package:ballpen_shot/features/settings/application/app_storage_scanner.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 
-/// 저장 공간: 보관함 영상(사본 + 미리보기 + HDR 보존 원본), 임시 파일
+/// 저장 공간: 보관함 영상(사본 + 미리보기 + HDR 보존 원본), 최근 삭제, 임시 파일
 @immutable
 class AppStorageUsage {
-  const AppStorageUsage({this.libraryBytes = 0, this.temporaryBytes = 0});
+  const AppStorageUsage({
+    this.libraryBytes = 0,
+    this.trashBytes = 0,
+    this.temporaryBytes = 0,
+  });
 
   final int libraryBytes;
+  // 최근 삭제에 남아 있는 영상
+  final int trashBytes;
   final int temporaryBytes;
 
-  int get totalBytes => libraryBytes + temporaryBytes;
+  int get totalBytes => libraryBytes + trashBytes + temporaryBytes;
 }
 
 final appStorageScannerProvider = Provider<AppStorageScanner>(
@@ -33,17 +40,26 @@ final appStorageUsageProvider = FutureProvider.autoDispose<AppStorageUsage>((
 ) async {
   final ShotLibraryState? library = ref.watch(shotLibraryProvider).value;
   final AppStorageScanner scanner = ref.watch(appStorageScannerProvider);
-  final List<String> libraryFilePaths = <String>[
-    for (final Shot shot in library?.shots ?? const <Shot>[]) ...<String>[
+  List<String> toFilePaths(Iterable<Shot> shots) => <String>[
+    for (final Shot shot in shots) ...<String>[
       ?library?.resolveFilePath(shot.videoRelativePath),
       // 예전 HDR 샷의 보존 원본 (없으면 0)
       ?library?.resolveFilePath(shot.hdrOriginalRelativePath),
       ?library?.resolveFilePath(shot.thumbnailRelativePath),
     ],
   ];
+  final List<String> libraryFilePaths = toFilePaths(
+    library?.shots ?? const <Shot>[],
+  );
+  final List<String> trashFilePaths = toFilePaths(<Shot>[
+    for (final TrashedShot trashed
+        in library?.trashedShots ?? const <TrashedShot>[])
+      trashed.shot,
+  ]);
   try {
     return AppStorageUsage(
       libraryBytes: await scanner.measureFiles(libraryFilePaths),
+      trashBytes: await scanner.measureFiles(trashFilePaths),
       temporaryBytes: await scanner.measureTemporaryFiles(),
     );
   } catch (error) {

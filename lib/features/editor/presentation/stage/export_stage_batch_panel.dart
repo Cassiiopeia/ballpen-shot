@@ -2,9 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_single_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_words.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -61,6 +63,10 @@ ExportStagePanel buildExportBatchPanel(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (remaining > 0) ...<Widget>[
+          if (ref.read(videoExportProvider.notifier).didRunOutOfStorage)
+            const RecentlyDeletedShortcut(
+              padding: EdgeInsets.only(bottom: BsSpacing.sm),
+            ),
           BsPillButton(
             label: batch.hasUnattempted
                 ? texts.editorBatchSaveRemaining(remaining)

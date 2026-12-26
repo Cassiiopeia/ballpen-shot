@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_state.dart
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_words.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -63,6 +64,11 @@ ExportStagePanel buildExportSinglePanel(
     buttons: Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        // 저장 공간 부족: 지운 샷을 비워 공간을 만드는 길
+        if (ref.read(videoExportProvider.notifier).didRunOutOfStorage)
+          const RecentlyDeletedShortcut(
+            padding: EdgeInsets.only(bottom: BsSpacing.sm),
+          ),
         BsPillButton(
           label: texts.commonRetry,
           isExpanded: true,

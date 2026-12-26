@@ -24,6 +24,8 @@ abstract final class BsColors {
   static const Color attentionDot = Color(0xffffb020);
   // 저장 공간 막대의 임시 파일 (지울 수 있는 것에만 색)
   static const Color usageTemporary = Color(0xff4fd8ff);
+  // 저장 공간 막대의 최근 삭제
+  static const Color usageTrash = Color(0xffffb454);
   // 한 단계 진한 1px 선: 시트 윗변
   static const Color lineStrong = Color(0xff44444c);
   // 시트 손잡이: 흰색 24%

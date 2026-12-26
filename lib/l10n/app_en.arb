@@ -579,5 +579,18 @@
   "editorBatchRetry": "Retry {count, plural, =1{1 video} other{{count} videos}}",
   "libraryResaveAction": "Save again",
   "editorBatchExcluded": "Skipped {count, plural, =1{1 video} other{{count} videos}} with no line to save",
-  "editorBatchNotSaved": "{count, plural, =1{1 video was} other{{count} videos were}} not saved"
+  "editorBatchNotSaved": "{count, plural, =1{1 video was} other{{count} videos were}} not saved",
+  "recentlyDeletedTitle": "Recently deleted",
+  "recentlyDeletedEmpty": "No deleted shots",
+  "recentlyDeletedNote": "Deleted shots are removed for good after 30 days",
+  "recentlyDeletedDaysLeft": "{days, plural, =1{1 day left} other{{days} days left}}",
+  "recentlyDeletedSoon": "Removing soon",
+  "recentlyDeletedRestore": "Restore",
+  "recentlyDeletedRemove": "Delete now",
+  "recentlyDeletedEmptyAll": "Delete all",
+  "recentlyDeletedRemoveQuestion": "Delete this shot for good?",
+  "recentlyDeletedEmptyQuestion": "{count, plural, =1{Delete 1 shot for good?} other{Delete all {count} shots for good?}}",
+  "recentlyDeletedIrreversible": "This can’t be undone",
+  "recentlyDeletedShortcut": "Empty recently deleted",
+  "libraryDeletedRetentionHint": "You can restore it for 30 days"
 }
