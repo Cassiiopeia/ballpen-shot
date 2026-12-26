@@ -9,8 +9,10 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
@@ -51,11 +53,13 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
     ref.read(editorGuideProvider.notifier).completeStep(EditorGuideStep.play);
   }
 
-  bool _canShow() {
-    final EditorState editorState = ref.read(editorProvider);
-    return editorState.hasAnyPoint &&
-        !EditorFlightLoopPreview.isLoopTabOpen(editorState);
-  }
+  bool _canShow() => _canShowFor(ref.read(editorProvider));
+
+  // 점 1개 타구를 만드는 중에는 점 위 안내만 보임 (두 판이 함께 뜨지 않게)
+  static bool _canShowFor(EditorState state) =>
+      state.hasAnyPoint &&
+      state.selectedFlight?.points.length != 1 &&
+      !EditorFlightLoopPreview.isLoopTabOpen(state);
 
   @override
   Widget build(BuildContext context) {
@@ -71,12 +75,7 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
       },
     );
     final EditorGuideStep? step = ref.watch(editorGuideProvider);
-    final bool canShow = ref.watch(
-      editorProvider.select(
-        (EditorState state) =>
-            state.hasAnyPoint && !EditorFlightLoopPreview.isLoopTabOpen(state),
-      ),
-    );
+    final bool canShow = ref.watch(editorProvider.select(_canShowFor));
     return BsAnimatedSize(
       alignment: Alignment.bottomCenter,
       child: step == null || !canShow
@@ -85,42 +84,58 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
     );
   }
 
+  /// 영상과 구분되는 검정 반투명 판 (#961), 큰 글자에서는 건너뛰기를 아래 줄로
   Widget _buildRow(EditorGuideStep step) {
-    final AppLocalizations texts = AppLocalizations.of(context);
+    final bool isSkipBelow = BsTypography.isLargeText(context);
+    final Widget skipButton = BsPillButton(
+      label: AppLocalizations.of(context).introSkip,
+      isTextOnly: true,
+      isCompact: true,
+      onPressed: ref.read(editorGuideProvider.notifier).finish,
+    );
+    final Widget guideRow = Row(
+      children: <Widget>[
+        BsIllustration(
+          kind: step == EditorGuideStep.save
+              ? BsIllustrationKind.taskSucceeded
+              : BsIllustrationKind.analysisSearching,
+          size: BsSizes.guideIllustration,
+        ),
+        const SizedBox(width: BsSpacing.sm),
+        Expanded(child: _buildMessage(step)),
+        if (!isSkipBelow) skipButton,
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: BsSpacing.screenEdge,
         vertical: BsSpacing.xs,
       ),
-      child: Row(
-        children: <Widget>[
-          BsIllustration(
-            kind: step == EditorGuideStep.save
-                ? BsIllustrationKind.taskSucceeded
-                : BsIllustrationKind.analysisSearching,
-            size: BsSizes.guideIllustration,
-          ),
-          const SizedBox(width: BsSpacing.sm),
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                // 좁은 폭에서 "보세 / 요"처럼 단어 중간에서 끊지 않음
-                KoreanLineBreak.keepWordsWhole(
-                  EditorGuideCard.toMessage(texts, step),
-                ),
-                style: BsTypography.label,
-              ),
-            ),
-          ),
-          BsPillButton(
-            label: texts.introSkip,
-            isTextOnly: true,
-            isCompact: true,
-            onPressed: ref.read(editorGuideProvider.notifier).finish,
-          ),
-        ],
+      child: BsPanel(
+        style: BsSurfaceStyle.videoOverlay,
+        padding: const EdgeInsets.symmetric(
+          horizontal: BsSpacing.md,
+          vertical: BsSpacing.xs,
+        ),
+        child: isSkipBelow
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[guideRow, skipButton],
+              )
+            : guideRow,
       ),
     );
   }
+
+  Widget _buildMessage(EditorGuideStep step) => Semantics(
+    liveRegion: true,
+    child: Text(
+      // 좁은 폭에서 "보세 / 요"처럼 단어 중간에서 끊지 않음
+      KoreanLineBreak.keepWordsWhole(
+        EditorGuideCard.toMessage(AppLocalizations.of(context), step),
+      ),
+      style: BsTypography.label,
+    ),
+  );
 }

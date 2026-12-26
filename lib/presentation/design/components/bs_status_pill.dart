@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/format/korean_line_break.dart';
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
@@ -10,13 +11,12 @@ import 'bs_pressable.dart';
 import 'bs_progress_spinner.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 상태 알약: 영상 위 검정 반투명 알약 한 줄. 진행 원·아이콘 > 라벨 > 값 > 닫기
+/// 상태 알약: 영상 위 검정 반투명 알약 한 줄. 진행 원·아이콘 > 라벨 > 닫기
 /// onPressed가 있으면 라벨 영역이 버튼, onClosePressed가 있으면 닫기 버튼 표시
 class BsStatusPill extends StatelessWidget {
   const BsStatusPill({
     super.key,
     required this.label,
-    this.valueLabel,
     this.progress,
     this.icon,
     this.onPressed,
@@ -25,7 +25,6 @@ class BsStatusPill extends StatelessWidget {
   });
 
   final String label;
-  final String? valueLabel;
   // 0..1, 있으면 앞에 진행 원 표시
   final double? progress;
   final IconData? icon;
@@ -42,22 +41,30 @@ class BsStatusPill extends StatelessWidget {
     return BsPanel(
       style: BsSurfaceStyle.videoOverlay,
       radius: BsRadius.pill,
-      child: SizedBox(
-        height: BsSizes.touchTarget,
+      // 최소 높이만 고정: 큰 글자에서 줄바꿈하면 늘어남
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: BsSizes.touchTarget),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (onPressed == null)
-              content
-            else
-              BsPressable(
-                semanticLabel: label,
-                onPressed: onPressed,
-                child: SizedBox(
-                  height: BsSizes.touchTarget,
-                  child: Center(widthFactor: 1, child: content),
-                ),
-              ),
+            Flexible(
+              child: onPressed == null
+                  ? content
+                  : BsPressable(
+                      semanticLabel: label,
+                      onPressed: onPressed,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: BsSizes.touchTarget,
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          child: content,
+                        ),
+                      ),
+                    ),
+            ),
             if (onClosePressed != null)
               _buildCloseButton(context, onClosePressed),
           ],
@@ -66,11 +73,10 @@ class BsStatusPill extends StatelessWidget {
     );
   }
 
-  /// 진행 원·아이콘 > 라벨 > 값 (닫기 버튼이 있으면 오른쪽 여백을 줄임)
+  /// 진행 원·아이콘 > 라벨 (닫기 버튼이 있으면 오른쪽 여백을 줄임)
   Widget _buildContent() {
     final double? progress = this.progress;
     final IconData? icon = this.icon;
-    final String? valueLabel = this.valueLabel;
     return Padding(
       padding: EdgeInsets.only(
         left: BsSpacing.lg,
@@ -87,18 +93,13 @@ class BsStatusPill extends StatelessWidget {
             Icon(icon, size: BsSizes.iconSmall, color: BsColors.accent),
             const SizedBox(width: BsSpacing.sm),
           ],
-          Text(label, maxLines: 1, style: BsTypography.label),
-          if (valueLabel != null) ...<Widget>[
-            const SizedBox(width: BsSpacing.sm),
-            Text(
-              valueLabel,
-              maxLines: 1,
-              style: BsTypography.label.copyWith(
-                color: BsColors.textSecondary,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
+          Flexible(
+            child: Text(
+              KoreanLineBreak.keepWordsWhole(label),
+              semanticsLabel: label,
+              style: BsTypography.label,
             ),
-          ],
+          ),
         ],
       ),
     );

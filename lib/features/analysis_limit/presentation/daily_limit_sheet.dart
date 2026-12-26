@@ -63,7 +63,6 @@ class DailyLimitSheet extends ConsumerWidget {
         BsPillButton(
           label: texts.limitOffer(texts.appName),
           isExpanded: true,
-          shouldShrinkLabel: true,
           isPrimary: true,
           onPressed: () => Navigator.of(context).pop(true),
         ),

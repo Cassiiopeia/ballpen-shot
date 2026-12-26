@@ -75,10 +75,15 @@ class BsFilterChip extends StatelessWidget {
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
               const SizedBox(width: BsSpacing.xs),
             ],
-            Text(
-              label,
-              maxLines: 1,
-              style: BsTypography.label.copyWith(color: foreground),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: BsTypography.label.copyWith(color: foreground),
+                ),
+              ),
             ),
             if (isLocked) ...<Widget>[
               const SizedBox(width: BsSpacing.xs),

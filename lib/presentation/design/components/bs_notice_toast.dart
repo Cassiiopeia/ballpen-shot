@@ -18,7 +18,7 @@ class BsNoticeToast extends StatelessWidget {
     this.onUndoPressed,
     this.actionLabel,
     this.style = BsSurfaceStyle.floatingBar,
-    this.maxLines = 2,
+    this.isMultilineExpected = false,
     this.secondaryActionLabel,
     this.onSecondaryPressed,
   });
@@ -29,8 +29,8 @@ class BsNoticeToast extends StatelessWidget {
   // 동작 버튼 문구 (되돌리기 외 동작을 권할 때, null: 되돌리기)
   final String? actionLabel;
   final BsSurfaceStyle style;
-  // 좁은 자리(세로 영상 위)에서 말줄임 대신 줄바꿈할 최대 줄 수
-  final int maxLines;
+  // 보통 글자에서도 세 줄 이상이 될 수 있는 알림 (판 모서리를 씀)
+  final bool isMultilineExpected;
   // 두 번째 동작 (있으면 문구 아래에 버튼 두 개를 놓아 좁은 화면·큰 글자에서도 눌림)
   final String? secondaryActionLabel;
   final VoidCallback? onSecondaryPressed;
@@ -44,14 +44,15 @@ class BsNoticeToast extends StatelessWidget {
     final Widget messageText = Text(
       KoreanLineBreak.keepWordsWhole(message),
       semanticsLabel: message,
-      maxLines: maxLines,
-      overflow: TextOverflow.ellipsis,
+      // 줄 수 제한 없음: 알림은 끝까지 읽혀야 함 (#960)
       style: BsTypography.label,
     );
     return BsPanel(
       style: style,
-      // 세 줄 이상 허용하는 알림만 판 모서리
-      radius: maxLines > 2 ? BsRadius.card : BsRadius.pill,
+      // 여러 줄이 되는 알림은 판 모서리
+      radius: isMultilineExpected || BsTypography.isLargeText(context)
+          ? BsRadius.card
+          : BsRadius.pill,
       padding: EdgeInsets.only(
         left: BsSpacing.lg,
         right: onUndoPressed != null ? BsSpacing.sm : BsSpacing.lg,

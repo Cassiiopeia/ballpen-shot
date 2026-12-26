@@ -245,7 +245,7 @@
   "analysisStatusPointCount": "{count, plural, =1{1 point} other{{count} points}}",
   "analysisStatusNotFound": "Not found",
   "analysisStatusFailedCount": "{count} failed",
-  "analysisStatusApplyAuto": "Apply auto line",
+  "analysisStatusApplyAuto": "{count, plural, =1{Apply 1 auto line} other{Apply {count} auto lines}}",
   "analysisStatusImpactNotFound": "Couldn’t find the impact",
   "queueTitle": "Analysis",
   "queueDismissAll": "Clear all",

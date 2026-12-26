@@ -66,11 +66,14 @@ class _RecordScorecardOptionRowState
                 height: BsSizes.touchTarget,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    texts.analysisRangeWholeVideo,
-                    maxLines: 1,
-                    style: BsTypography.label.copyWith(
-                      color: BsColors.textPrimary,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      texts.analysisRangeWholeVideo,
+                      maxLines: 1,
+                      style: BsTypography.label.copyWith(
+                        color: BsColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),

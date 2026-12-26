@@ -1,9 +1,15 @@
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 
 import 'bs_colors.dart';
 
 /// 글자 토큰: 위계는 굵기와 크기로 (회색 농도로 만들지 않음)
 abstract final class BsTypography {
+  // 이 글자 배율부터 큰 글자 배치 (옆에 두면 글이 잘려 아래로 쌓음)
+  static const double _largeTextScale = 1.3;
+
+  static bool isLargeText(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) >= _largeTextScale;
+
   // 홈 앱 이름
   static const TextStyle display = TextStyle(
     fontSize: 34,

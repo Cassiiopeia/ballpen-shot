@@ -25,7 +25,6 @@ class BsPillButton extends StatelessWidget {
     this.isTextOnly = false,
     this.hasBackground = true,
     this.isOnVideo = false,
-    this.shouldShrinkLabel = false,
     this.isLabelAnimated = false,
   });
 
@@ -46,8 +45,6 @@ class BsPillButton extends StatelessWidget {
   final bool hasBackground;
   // 영상·사진 위: 검정 반투명 바탕 + 흰 글자 (밝은 하늘에서도 읽힘, #750)
   final bool isOnVideo;
-  // 폭이 모자라면 줄임표 대신 글자를 줄임 (누름 영역 크기는 그대로)
-  final bool shouldShrinkLabel;
   // 누를 때마다 글자가 바뀌는 버튼: 새 글자가 올라오며 바뀜
   final bool isLabelAnimated;
 
@@ -109,18 +106,15 @@ class BsPillButton extends StatelessWidget {
     );
   }
 
-  /// 폭이 모자라면 글자를 줄임표로 줄이거나(기본) 작게 줄임
-  Widget _buildLabel(Color foreground) {
-    final Widget text = Text(
+  /// 폭이 모자라면 줄임표 없이 글자를 줄임 (누름 영역 크기는 그대로, #960)
+  Widget _buildLabel(Color foreground) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
       label,
       maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: BsTypography.label.copyWith(color: foreground),
-    );
-    return shouldShrinkLabel
-        ? FittedBox(fit: BoxFit.scaleDown, child: text)
-        : text;
-  }
+    ),
+  );
 
   double _horizontalPadding() {
     if (!isCompact) return BsSpacing.xl;

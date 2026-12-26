@@ -27,12 +27,9 @@ class AnalysisJobRow extends StatelessWidget {
     this.isPaused = false,
   });
 
-  // 이 글자 배율부터 글 버튼을 아래 줄로 (옆에 두면 이름·사유가 잘림)
-  static const double _stackedTextScale = 1.3;
-
   /// 분석 카드·목록 줄의 글 버튼을 글 아래 줄에 둘지
   static bool isActionBelow(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(1) >= _stackedTextScale;
+      BsTypography.isLargeText(context);
 
   final AnalysisJob job;
   final String title;
@@ -110,9 +107,9 @@ class AnalysisJobRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          // 샷 번호까지 보이게 줄바꿈 (#960)
+          KoreanLineBreak.keepWordsWhole(title),
+          semanticsLabel: title,
           style: BsTypography.label.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: BsSpacing.xxs),

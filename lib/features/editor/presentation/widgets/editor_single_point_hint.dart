@@ -142,8 +142,6 @@ class _EditorSinglePointHintState extends ConsumerState<EditorSinglePointHint> {
             message: KoreanLineBreak.keepWordsWhole(
               AppLocalizations.of(context).editorSinglePointHint,
             ),
-            // 좁은 세로 영상 위에서도 잘리지 않게 두 줄까지 (단어 중간에서 끊지 않음)
-            maxLines: 2,
             style: BsSurfaceStyle.videoOverlay,
           ),
         );

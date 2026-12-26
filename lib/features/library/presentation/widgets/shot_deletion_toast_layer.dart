@@ -137,7 +137,7 @@ class _ShotDeletionToastLayerState
       key: ValueKey<String>('line-${change.id}'),
       message: ShotDeletionToastLayer.formatLineChangeMessage(texts, change),
       actionLabel: texts.commonUndo,
-      maxLines: _lineNoticeMaxLines,
+      isMultilineExpected: true,
       onUndoPressed: change.canUndo
           ? ref.read(shotLineChangeProvider.notifier).undo
           : null,
@@ -164,9 +164,6 @@ class _ShotDeletionToastLayerState
             ? BsSizes.floatingCountPillHeight + BsSpacing.floatingStackGap
             : 0);
   }
-
-  // 선 바꾸기 알림 최대 줄 수 (두 줄 문구 + 큰 글자 여유)
-  static const int _lineNoticeMaxLines = 4;
 
   /// 삭제 알림(되돌릴 수 있는 동안) 먼저, 그다음 선 바꾸기, 없으면 보관함 알림, 바뀌면 페이드
   Widget _buildToast() {

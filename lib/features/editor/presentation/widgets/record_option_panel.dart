@@ -265,7 +265,6 @@ class _RecordOptionPanelState extends ConsumerState<RecordOptionPanel> {
       label: texts.editorPosition,
       child: BsPillButton(
         label: texts.editorSnapToLanding,
-        shouldShrinkLabel: true,
         isCompact: true,
         isDense: true,
         isExpanded: true,

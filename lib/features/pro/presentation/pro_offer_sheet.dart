@@ -222,7 +222,6 @@ class ProOfferSheet extends ConsumerWidget {
             isExpanded: true,
             isPrimary: true,
             // 큰 글자에서 가격이 잘리지 않게 줄여서 맞춤
-            shouldShrinkLabel: true,
             // 대기 중에는 다시 결제할 수 없음 (중복 결제 방지)
             onPressed:
                 purchase.isPending || purchase.isBusy || purchase.isPriceLoading

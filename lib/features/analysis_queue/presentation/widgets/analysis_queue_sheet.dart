@@ -110,12 +110,15 @@ class AnalysisQueueSheet extends ConsumerWidget {
           ),
         ),
         _buildHeader(ref, texts, summary),
-        SizedBox(
-          height:
-              textScaler.scale(BsTypography.label.fontSize!) *
-                  (BsTypography.label.height ?? 1.4) *
-                  _noteLineCount +
-              BsSpacing.sm,
+        // 안내가 더 길면 늘어남
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                textScaler.scale(BsTypography.label.fontSize!) *
+                    (BsTypography.label.height ?? 1.4) *
+                    _noteLineCount +
+                BsSpacing.sm,
+          ),
           child: _buildNotes(texts, summary, isPaused),
         ),
         ConstrainedBox(
@@ -170,17 +173,14 @@ class AnalysisQueueSheet extends ConsumerWidget {
         ? <String>[AnalysisStatusLabels.toNothingFoundLine(texts)]
         : const <String>[];
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         for (final String line in lines)
-          Flexible(
-            child: Text(
-              // 좁은 폭·큰 글자에서 단어 중간에 끊지 않음
-              KoreanLineBreak.keepWordsWhole(line),
-              maxLines: _noteLineCount,
-              overflow: TextOverflow.ellipsis,
-              style: BsTypography.label.copyWith(color: BsColors.textSecondary),
-            ),
+          Text(
+            // 좁은 폭·큰 글자에서 단어 중간에 끊지 않음
+            KoreanLineBreak.keepWordsWhole(line),
+            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
           ),
       ],
     );
