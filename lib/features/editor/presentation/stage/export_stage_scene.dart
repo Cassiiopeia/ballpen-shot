@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_backdrop.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_layout.dart';
@@ -17,27 +15,30 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 저장 장면: 저장하는 영상의 한 장 위에 실제 궤적이 진행률만큼 그려짐
-/// 장면 한 장 읽기 > 영상 자리 맞추기(자르지 않음, 남는 곳은 장면 색 바탕) > 어둠 > 선
-class ExportStageScene extends ConsumerStatefulWidget {
+/// 받은 장면 한 장 > 영상 자리 맞추기(자르지 않음, 남는 곳은 장면 색 바탕) > 어둠 > 선
+class ExportStageScene extends StatefulWidget {
   const ExportStageScene({
     super.key,
     required this.request,
+    required this.frameBytes,
     required this.progress,
     required this.isCompleted,
     required this.isFailed,
   });
 
   final VideoExportRequest request;
+  // 장면 한 장 (null: 못 읽음, 검은 바탕에 선만)
+  final Uint8List? frameBytes;
   // 0..1 실제 내보내기 진행률
   final double progress;
   final bool isCompleted;
   final bool isFailed;
 
   @override
-  ConsumerState<ExportStageScene> createState() => _ExportStageSceneState();
+  State<ExportStageScene> createState() => _ExportStageSceneState();
 }
 
-class _ExportStageSceneState extends ConsumerState<ExportStageScene>
+class _ExportStageSceneState extends State<ExportStageScene>
     with SingleTickerProviderStateMixin {
   // 어둠의 짙기: 만드는 중, 완료, 실패
   static const double _runningShade = 0.34;
@@ -48,13 +49,6 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
   static const double _letterboxedAlignmentY = -0.22;
 
   late final AnimationController _drawn = AnimationController(vsync: this);
-  Uint8List? _frameBytes;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_readFrame());
-  }
 
   @override
   void didChangeDependencies() {
@@ -65,12 +59,6 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
   @override
   void didUpdateWidget(ExportStageScene oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final bool isNewVideo =
-        oldWidget.request.sourceVideoPath != widget.request.sourceVideoPath;
-    if (isNewVideo) {
-      _drawn.value = 0;
-      unawaited(_readFrame());
-    }
     _followProgress();
   }
 
@@ -91,35 +79,7 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
     );
   }
 
-  /// 영상마다 한 장 (못 읽으면 검은 바탕에 선만)
-  Future<void> _readFrame() async {
-    final String videoPath = widget.request.sourceVideoPath;
-    final Uint8List? bytes = await ref
-        .read(videoSceneFrameReaderProvider)
-        .readFrame(videoPath, _sceneTime);
-    if (!mounted || videoPath != widget.request.sourceVideoPath) return;
-    setState(() => _frameBytes = bytes);
-  }
-
-  List<BallFlight> get _flights => widget.request.options.isTrajectoryIncluded
-      ? <BallFlight>[
-          for (final BallFlight flight in widget.request.flights)
-            if (flight.points.isNotEmpty) flight,
-        ]
-      : const <BallFlight>[];
-
-  /// 장면 시각: 카메라가 따라간 타구는 끝 장면, 아니면 임팩트(선의 시작)
-  Duration get _sceneTime {
-    final List<BallFlight> flights = _flights;
-    final Duration? followed = ShotThumbnailFrame.desiredTimeOfFlights(flights);
-    final Duration impact = flights.isEmpty
-        ? widget.request.trim?.start ?? ShotThumbnailFrame.defaultTime
-        : flights.first.points.first.time;
-    final Duration time = followed ?? impact;
-    return time > ShotThumbnailFrame.defaultTime
-        ? time
-        : ShotThumbnailFrame.defaultTime;
-  }
+  List<BallFlight> get _flights => _drawableFlightsOf(widget.request);
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +108,7 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
           fit: StackFit.expand,
           children: <Widget>[
             ExportStageBackdrop(
-              frameBytes: _frameBytes,
+              frameBytes: widget.frameBytes,
               videoTopFraction: videoTop / screen.height,
               videoBottomFraction: (videoTop + video.height) / screen.height,
             ),
@@ -186,7 +146,7 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
 
   /// 영상 자리: 장면 > 어둠 > 선 (좌우 반전 저장이면 장면과 선을 함께 뒤집음)
   Widget _buildVideo(BuildContext context, {bool isEdgeFaded = false}) {
-    final Uint8List? bytes = _frameBytes;
+    final Uint8List? bytes = widget.frameBytes;
     final Duration duration = BsMotion.resolve(context, BsMotion.exportReveal);
     final double shade = widget.isFailed
         ? _failedShade
@@ -256,7 +216,7 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
     if (flights.isEmpty) return const SizedBox.shrink();
     final Duration start = flights.first.points.first.time;
     final Duration end = flights.last.points.last.time;
-    final Duration sceneTime = _sceneTime;
+    final Duration sceneTime = toExportSceneTime(widget.request);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -275,4 +235,26 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
       ],
     );
   }
+}
+
+/// 화면에 그릴 타구 (선을 빼고 저장하면 없음)
+List<BallFlight> _drawableFlightsOf(VideoExportRequest request) =>
+    request.options.isTrajectoryIncluded
+    ? <BallFlight>[
+        for (final BallFlight flight in request.flights)
+          if (flight.points.isNotEmpty) flight,
+      ]
+    : const <BallFlight>[];
+
+/// 장면 시각: 카메라가 따라간 타구는 끝 장면, 아니면 임팩트(선의 시작)
+Duration toExportSceneTime(VideoExportRequest request) {
+  final List<BallFlight> flights = _drawableFlightsOf(request);
+  final Duration? followed = ShotThumbnailFrame.desiredTimeOfFlights(flights);
+  final Duration impact = flights.isEmpty
+      ? request.trim?.start ?? ShotThumbnailFrame.defaultTime
+      : flights.first.points.first.time;
+  final Duration time = followed ?? impact;
+  return time > ShotThumbnailFrame.defaultTime
+      ? time
+      : ShotThumbnailFrame.defaultTime;
 }

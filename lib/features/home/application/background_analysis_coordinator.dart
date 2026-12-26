@@ -347,7 +347,7 @@ class BackgroundAnalysisCoordinator {
         .replaceAll(ShotAnalysisJobReader.toProgressByShotId(jobs));
   }
 
-  /// 보관함 변화: 대기열에 없는 끝나지 않은 분석 재예약 > 삭제된 샷의 작업 정리
+  /// 보관함 변화: 대기열에 없는 끝나지 않은 분석 재예약 > 삭제된 샷의 작업 정리 > 직접 선을 그린 샷의 '못 찾음' 결과 정리
   void _onLibraryChanged(ShotLibraryState? library) {
     if (library == null) return;
     if (_requestsInFlightCount == 0) unawaited(_orphanedResumer.resume());
@@ -358,6 +358,15 @@ class BackgroundAnalysisCoordinator {
           shotId,
     };
     if (deletedShotIds.isNotEmpty) _queue.removeShotJobs(deletedShotIds);
+    // 못 찾았던 샷에 직접 선을 그리면 '찾지 못했어요' 카드도 치움
+    final Set<String> handDrawnShotIds = <String>{
+      for (final AnalysisJob job in _ref.read(analysisQueueProvider))
+        if (!job.isActive && job.outcome == AnalysisJobOutcome.notFound)
+          if (job.shotId case final String shotId
+              when library.findShot(shotId)?.content.hasDrawnLine ?? false)
+            shotId,
+    };
+    if (handDrawnShotIds.isNotEmpty) _queue.removeShotJobs(handDrawnShotIds);
   }
 
   /// 삭제 대기 변화: 새로 숨긴 샷의 작업 빼기(분석 기록은 남기고 끊긴 시도는 세지 않음) > 되돌려 다시 보이는 샷 중 분석이 끝나지 않은 샷 다시 대기열에

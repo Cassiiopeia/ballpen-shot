@@ -57,6 +57,7 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
     final List<ShotInfoRow> analysisRows = ShotVideoInfoTexts.buildAnalysisRows(
       texts,
       shot.analysis,
+      hasDrawnLine: shot.content.hasDrawnLine,
       toMethodLabel: ref.watch(shotAnalysisMethodLabelerProvider),
     );
     return SingleChildScrollView(

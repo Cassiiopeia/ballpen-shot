@@ -119,8 +119,9 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
       return _TileAnalysisState.pendingFlights;
     }
     if (analysis.confirmedShotCount > 0) return _TileAnalysisState.none;
-    return analysis.possibleShotCount > 0
-        ? _TileAnalysisState.possibles
+    if (analysis.possibleShotCount > 0) return _TileAnalysisState.possibles;
+    return shot.content.hasDrawnLine
+        ? _TileAnalysisState.none
         : _TileAnalysisState.notFound;
   }
 
