@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/file_size_label_formatter.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/settings/application/app_storage_usage_provider.dart';
+import 'package:ballpen_shot/features/library/presentation/pages/recently_deleted_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_cleanup_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_card_group.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
@@ -14,11 +19,12 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 설정 맨 위 판: 저장 공간 합계 + 막대(보관함 영상, 임시 파일) > 임시 파일 정리 줄
+/// 설정 맨 위 판: 저장 공간 합계 + 막대(보관함 영상, 최근 삭제, 임시 파일) > 최근 삭제 줄 > 임시 파일 정리 줄
 class SettingsStoragePanel extends ConsumerWidget {
   const SettingsStoragePanel({super.key});
 
   static const Color _libraryColor = BsColors.textMeta;
+  static const Color _trashColor = BsColors.usageTrash;
   static const Color _temporaryColor = BsColors.usageTemporary;
 
   @override
@@ -30,14 +36,29 @@ class SettingsStoragePanel extends ConsumerWidget {
     final AppStorageUsage? usage = measured.value;
     final bool canClear = ref.watch(canClearTemporaryFilesProvider);
     final bool hasTemporaryFiles = (usage?.temporaryBytes ?? 0) > 0;
-    // 잰 결과가 0이면 보여 줄 것이 없어 판 전체를 숨김 (재는 중·못 잰 때는 그대로)
-    if (usage != null && usage.totalBytes == 0) return const SizedBox.shrink();
+    final int trashCount = ref.watch(
+      shotLibraryProvider.select(
+        (AsyncValue<ShotLibraryState> library) =>
+            library.value?.trashedShots.length ?? 0,
+      ),
+    );
+    // 잰 결과가 0이고 지운 샷도 없으면 판 전체를 숨김 (재는 중·못 잰 때는 그대로)
+    if (usage != null && usage.totalBytes == 0 && trashCount == 0) {
+      return const SizedBox.shrink();
+    }
     return BsCardGroup(
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.all(BsSpacing.cardInset),
           child: _buildStatus(texts, usage, hasFailed: measured.hasError),
         ),
+        if (trashCount > 0)
+          BsListRow(
+            icon: BsRowIcons.recentlyDeleted,
+            title: texts.recentlyDeletedTitle,
+            valueText: texts.libraryShotCount(trashCount),
+            onPressed: () => unawaited(openRecentlyDeletedPage(context)),
+          ),
         // 임시 파일이 없으면 정리 줄을 숨김
         if (hasTemporaryFiles || usage == null)
           BsListRow(
@@ -92,6 +113,7 @@ class SettingsStoragePanel extends ConsumerWidget {
           BsUsageBar(
             segments: <BsUsageSegment>[
               (amount: usage?.libraryBytes ?? 0, color: _libraryColor),
+              (amount: usage?.trashBytes ?? 0, color: _trashColor),
               (amount: usage?.temporaryBytes ?? 0, color: _temporaryColor),
             ],
           ),
@@ -105,6 +127,12 @@ class SettingsStoragePanel extends ConsumerWidget {
                 label: texts.storageLibraryVideos,
                 bytes: usage?.libraryBytes,
               ),
+              if ((usage?.trashBytes ?? 0) > 0)
+                _Legend(
+                  color: _trashColor,
+                  label: texts.recentlyDeletedTitle,
+                  bytes: usage?.trashBytes,
+                ),
               _Legend(
                 color: _temporaryColor,
                 label: texts.storageTemporaryFiles,

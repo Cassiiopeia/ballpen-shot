@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 /// 최신 샷 > 바꾼 샷 (now는 저장소 시계)
 typedef ShotChange = Shot Function(Shot latestShot, DateTime now);
 
-/// 샷 저장소 계약: 색인 읽기, 샷 만들기·갱신·묶음 갱신·즐겨찾기·삭제, 기본 스타일 저장, 샷별 분석 판단값 저장·읽기
+/// 샷 저장소 계약: 색인 읽기, 샷 만들기·갱신·묶음 갱신·즐겨찾기·삭제·되살리기·완전 삭제, 기본 스타일 저장, 샷별 분석 판단값 저장·읽기
 /// 바꾸는 작업은 모두 바뀐 뒤의 색인을 돌려줌
 abstract class ShotRepository {
   /// 상대 경로의 기준 폴더 (loadIndex 이후 유효, 파일이 없는 저장소는 null)
@@ -38,8 +38,14 @@ abstract class ShotRepository {
   /// 예전에 가져온 HDR 영상 샷을 SDR 사본으로 교체 (원본은 .hdr_original 로 보존, 미리보기 다시 만듦, 이미 SDR 이거나 실패면 그대로)
   Future<ShotLibraryIndex> convertStoredVideoToSdrIfHdr(String shotId);
 
-  /// 색인에서 제거 > 영상 사본·미리보기·분석 판단값 파일 삭제
+  /// 최근 삭제로 옮김 (파일은 그대로, 30일 뒤 자동 정리)
   Future<ShotLibraryIndex> deleteShots(Set<String> shotIds);
+
+  /// 최근 삭제 > 보관함으로 되살림
+  Future<ShotLibraryIndex> restoreShots(Set<String> shotIds);
+
+  /// 최근 삭제에서 완전히 지움: 색인에서 제거 > 영상 사본·미리보기·분석 판단값 파일 삭제 (되돌릴 수 없음)
+  Future<ShotLibraryIndex> purgeShots(Set<String> shotIds);
 
   Future<ShotLibraryIndex> saveDefaultStyle(TrajectoryStyle style);
 

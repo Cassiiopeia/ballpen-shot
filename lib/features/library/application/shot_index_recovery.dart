@@ -6,6 +6,7 @@ import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
+import 'package:ballpen_shot/features/library/domain/trashed_shot.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 
 /// 색인을 읽지 못할 때 목록 다시 만들기: 깨진 글의 온전한 샷 > 직전 정상본 > 샷 폴더의 영상
@@ -39,6 +40,17 @@ abstract final class ShotIndexRecovery {
     unreadableShotValues.addAll(backup?.unreadableShotValues ?? <Object?>[]);
     final Map<String, String> videoNameById = await _listVideos(shotsDirectory);
     shotById.removeWhere((String id, _) => !videoNameById.containsKey(id));
+    // 직전 정상본의 최근 삭제 (살린 샷·영상 없는 항목은 뺌): 영상만 남은 샷으로 되살리지 않게
+    final List<TrashedShot> trashedShots = <TrashedShot>[
+      for (final TrashedShot trashed
+          in backup?.trashedShots ?? const <TrashedShot>[])
+        if (!shotById.containsKey(trashed.shot.id) &&
+            videoNameById.containsKey(trashed.shot.id))
+          trashed,
+    ];
+    for (final TrashedShot trashed in trashedShots) {
+      videoNameById.remove(trashed.shot.id);
+    }
     // 3) 기록이 없는 영상은 선 없는 샷으로
     for (final MapEntry<String, String> video in videoNameById.entries) {
       shotById.putIfAbsent(video.key, () => _toBareShot(video.value, backup));
@@ -58,6 +70,9 @@ abstract final class ShotIndexRecovery {
     return ShotLibraryIndex(
       shots: shots,
       unreadableShotValues: unreadableShotValues,
+      trashedShots: trashedShots,
+      unreadableTrashedValues:
+          backup?.unreadableTrashedValues ?? const <Object?>[],
       defaultStyle: backup?.defaultStyle,
       isRecovered: shots.isNotEmpty,
     );

@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_judgement_file.dart';
+import 'package:ballpen_shot/features/library/application/shot_file_remover.dart';
 import 'package:ballpen_shot/features/library/application/shot_hdr_swap_recovery.dart';
 import 'package:ballpen_shot/features/library/application/shot_index_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_orphan_files.dart';
@@ -17,6 +20,7 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_thumbnail_frame.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
+import 'package:ballpen_shot/features/library/domain/trashed_shot.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 
@@ -121,7 +125,7 @@ class FileShotRepository implements ShotRepository {
       try {
         return await _replaceIndex(_index.withShotAdded(shotWithFrame));
       } catch (_) {
-        await _deleteShotFiles(shotWithFrame);
+        await _fileRemover.deleteShotFiles(shotWithFrame);
         rethrow;
       }
     });
@@ -203,21 +207,64 @@ class FileShotRepository implements ShotRepository {
   }
 
   @override
-  Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) {
-    return _runInOrder(() async {
-      final List<Shot> deletedShots = <Shot>[
-        for (final Shot shot in _index.shots)
-          if (shotIds.contains(shot.id)) shot,
-      ];
-      // 색인 먼저 교체 (파일 삭제가 실패해도 보관함에는 남지 않음)
-      final ShotLibraryIndex nextIndex = await _replaceIndex(
-        _index.withoutShots(shotIds),
-      );
-      for (final Shot shot in deletedShots) {
-        await _deleteShotFiles(shot);
+  Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) => _runInOrder(
+    () => _replaceIndex(_index.withShotsTrashed(shotIds, _readNow())),
+  );
+
+  @override
+  Future<ShotLibraryIndex> restoreShots(Set<String> shotIds) =>
+      _runInOrder(() => _replaceIndex(_index.withShotsRestored(shotIds)));
+
+  @override
+  Future<ShotLibraryIndex> purgeShots(Set<String> shotIds) =>
+      _runInOrder(() => _purge(shotIds));
+
+  /// 완전히 지우기: 색인에서 먼저 제거 > 다른 항목이 쓰지 않는 파일 삭제 (최근 삭제에 있는 샷만)
+  Future<ShotLibraryIndex> _purge(Set<String> shotIds) async {
+    final List<Shot> purgedShots = <Shot>[
+      for (final TrashedShot trashed in _index.trashedShots)
+        if (shotIds.contains(trashed.shot.id)) trashed.shot,
+    ];
+    if (purgedShots.isEmpty) return _index;
+    final ShotLibraryIndex nextIndex = await _replaceIndex(
+      _index.withoutTrashed(shotIds),
+    );
+    final Set<String> usedVideoPaths = <String>{
+      for (final Shot shot in nextIndex.shots) shot.videoRelativePath,
+      for (final TrashedShot trashed in nextIndex.trashedShots)
+        trashed.shot.videoRelativePath,
+    };
+    for (final Shot shot in purgedShots) {
+      if (usedVideoPaths.contains(shot.videoRelativePath)) continue;
+      await _fileRemover.deleteShotFiles(shot);
+    }
+    return nextIndex;
+  }
+
+  /// 만료 정리: 만료 표시 맞추기 > 앞선 날에 만료를 본 샷 완전히 지우기 (기록 실패면 다음 실행에 다시)
+  Future<void> _sweepExpiredShots() async {
+    if (_index.trashedShots.isEmpty) return;
+    final DateTime now = _readNow();
+    final Set<String> purgeableIds = <String>{
+      for (final TrashedShot trashed in _index.trashedShots)
+        if (trashed.canPurge(now)) trashed.shot.id,
+    };
+    final List<TrashedShot> marked = <TrashedShot>[
+      for (final TrashedShot trashed in _index.trashedShots)
+        trashed.markExpiry(now),
+    ];
+    try {
+      if (!listEquals(marked, _index.trashedShots)) {
+        await _replaceIndex(_index.withTrashedReplaced(marked));
       }
-      return nextIndex;
-    });
+      await _purge(purgeableIds);
+    } on FileSystemException catch (error) {
+      AppLogger.warning(
+        'shot library trash',
+        'expiry sweep failed',
+        error: error.message,
+      );
+    }
   }
 
   @override
@@ -252,7 +299,7 @@ class FileShotRepository implements ShotRepository {
     return operationResult;
   }
 
-  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 색인에 없는 샷 파일 정리 > 끊긴 영상 교체 복구 > 빈·다른 장면 미리보기 보충
+  /// 첫 작업 전 1회: 저장 폴더 준비 > 색인 읽기 > 색인에 없는 샷 파일 정리 > 끊긴 영상 교체 복구 > 만료된 최근 삭제 정리 > 빈·다른 장면 미리보기 보충
   Future<void> _ensureLoaded() async {
     if (_indexFile != null) return;
     final Directory documentsDirectory = await _resolveDocumentsDirectory();
@@ -260,17 +307,21 @@ class FileShotRepository implements ShotRepository {
       '${documentsDirectory.path}/$shotsDirectoryName',
     );
     await shotsDirectory.create(recursive: true);
-    await _deletePartialVideoFiles(shotsDirectory);
+    await ShotFileRemover.deletePartialFiles(shotsDirectory, partialFileSuffix);
     final ShotIndexFile indexFile = ShotIndexFile(
       '${shotsDirectory.path}/$indexFileName',
     );
     _index = await indexFile.read();
     await ShotOrphanFiles.delete(shotsDirectory, indexFile);
     _storageRootPath = documentsDirectory.path;
-    await ShotHdrSwapRecovery.restore(
-      _index.shots.map((Shot shot) => _toAbsolutePath(shot.videoRelativePath)),
-    );
+    await ShotHdrSwapRecovery.restore(<String>[
+      for (final Shot shot in _index.shots)
+        _toAbsolutePath(shot.videoRelativePath),
+      for (final TrashedShot trashed in _index.trashedShots)
+        _toAbsolutePath(trashed.shot.videoRelativePath),
+    ]);
     _indexFile = indexFile;
+    await _sweepExpiredShots();
     final ShotLibraryIndex filledIndex = await _thumbnailWriter.refreshStale(
       _index,
       toThumbnailRelativePath: _thumbnailRelativePath,
@@ -331,7 +382,11 @@ class FileShotRepository implements ShotRepository {
       final File file = File(path);
       if (await file.exists()) await file.delete();
     } on FileSystemException catch (error) {
-      AppLogger.warning('shot library delete', 'leftover delete failed', error: error);
+      AppLogger.warning(
+        'shot library delete',
+        'leftover delete failed',
+        error: error,
+      );
     }
   }
 
@@ -362,50 +417,20 @@ class FileShotRepository implements ShotRepository {
     }
   }
 
-  /// 영상 사본·미리보기·분석 판단값 삭제 (이미 없거나 지울 수 없어도 계속)
-  Future<void> _deleteShotFiles(Shot shot) async {
-    final List<String> relativePaths = <String>[
-      shot.videoRelativePath,
-      '${shot.videoRelativePath}$hdrOriginalSuffix',
-      ?shot.thumbnailRelativePath,
-      _analysisJudgementRelativePath(shot.id),
-    ];
-    for (final String relativePath in relativePaths) {
-      try {
-        final File file = File(_toAbsolutePath(relativePath));
-        if (await file.exists()) await file.delete();
-      } on FileSystemException catch (error) {
-        AppLogger.warning(
-          'shot library delete',
-          'file delete failed',
-          error: error.message,
-        );
-      }
-    }
-  }
-
   // 분석 판단값: shots/{id}.analysis.json
-  String _analysisJudgementRelativePath(String shotId) =>
-      '$shotsDirectoryName/${ShotAnalysisJudgementFile.fileNameFor(shotId)}';
+  File _analysisJudgementFileOf(String shotId) => File(
+    _toAbsolutePath(
+      '$shotsDirectoryName/${ShotAnalysisJudgementFile.fileNameFor(shotId)}',
+    ),
+  );
 
-  File _analysisJudgementFileOf(String shotId) =>
-      File(_toAbsolutePath(_analysisJudgementRelativePath(shotId)));
+  ShotFileRemover get _fileRemover => ShotFileRemover(
+    toAbsolutePath: _toAbsolutePath,
+    analysisJudgementFileOf: _analysisJudgementFileOf,
+  );
 
   String _toAbsolutePath(String relativePath) =>
       '$_storageRootPath/$relativePath';
-
-  /// 지난 실행이 복사 중에 꺼져 남은 반쪽 영상(.part) 삭제 (실패 무시)
-  Future<void> _deletePartialVideoFiles(Directory shotsDirectory) async {
-    try {
-      await for (final FileSystemEntity entity in shotsDirectory.list()) {
-        if (entity is File && entity.path.endsWith(partialFileSuffix)) {
-          await entity.delete();
-        }
-      }
-    } on FileSystemException catch (error) {
-      AppLogger.warning('shot library delete', 'partial video sweep failed', error: error);
-    }
-  }
 
   /// HDR 영상은 SDR 사본으로, 그 외는 그대로 복사 (변환 실패도 원본 복사)
   Future<void> _storeVideoAtomically(

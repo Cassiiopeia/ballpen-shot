@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 abstract final class BsRowIcons {
   // PRO, 저장 공간
   static const IconData cleanup = Icons.cleaning_services_outlined;
+  static const IconData recentlyDeleted = Icons.delete_outline_rounded;
   // 궤적 선
   static const IconData lineStyle = Icons.brush_outlined;
   static const IconData fadeOut = Icons.opacity_rounded;

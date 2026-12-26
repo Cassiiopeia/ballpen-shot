@@ -182,7 +182,11 @@ class _ShotDeletionToastLayerState
       child: switch ((deletion, lineChange, libraryNotice)) {
         (final UndoableShotDeletion deletion, _, _) => BsNoticeToast(
           key: ValueKey<String>('deletion-${deletion.id}'),
-          message: texts.libraryDeleted(deletion.shotIds.length),
+          message: deletion.hasRetentionHint
+              ? '${texts.libraryDeleted(deletion.shotIds.length)}\n'
+                    '${texts.libraryDeletedRetentionHint}'
+              : texts.libraryDeleted(deletion.shotIds.length),
+          isMultilineExpected: deletion.hasRetentionHint,
           actionLabel: texts.commonUndo,
           onUndoPressed: ref.read(shotDeletionProvider.notifier).undoDeletion,
         ),

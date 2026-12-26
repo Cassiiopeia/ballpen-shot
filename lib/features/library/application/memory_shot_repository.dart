@@ -86,11 +86,19 @@ class MemoryShotRepository implements ShotRepository {
       _index;
 
   @override
-  Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) async {
+  Future<ShotLibraryIndex> deleteShots(Set<String> shotIds) async =>
+      _index = _index.withShotsTrashed(shotIds, _readNow());
+
+  @override
+  Future<ShotLibraryIndex> restoreShots(Set<String> shotIds) async =>
+      _index = _index.withShotsRestored(shotIds);
+
+  @override
+  Future<ShotLibraryIndex> purgeShots(Set<String> shotIds) async {
     _judgementJsonByShotId.removeWhere(
       (String shotId, _) => shotIds.contains(shotId),
     );
-    return _index = _index.withoutShots(shotIds);
+    return _index = _index.withoutTrashed(shotIds);
   }
 
   @override

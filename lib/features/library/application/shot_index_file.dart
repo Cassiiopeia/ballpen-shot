@@ -50,7 +50,7 @@ class ShotIndexFile {
       shotsDirectory: _indexFile.parent,
     );
     // 살린 것이 있을 때만 씀 (빈 목록을 깨진 색인 위에 저장하지 않음)
-    if (recovered.shots.isNotEmpty) {
+    if (recovered.shots.isNotEmpty || recovered.trashedShots.isNotEmpty) {
       try {
         await write(recovered);
       } on FileSystemException catch (error) {
