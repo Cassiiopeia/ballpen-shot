@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -219,7 +220,7 @@ class FileShotRepository implements ShotRepository {
   Future<ShotLibraryIndex> purgeShots(Set<String> shotIds) =>
       _runInOrder(() => _purge(shotIds));
 
-  /// 완전히 지우기: 색인에서 먼저 제거 > 다른 항목이 쓰지 않는 파일 삭제 (최근 삭제에 있는 샷만)
+  /// 완전히 지우기: 색인에서 먼저 제거 > 색인 원문에 흔적이 없는 샷의 파일만 삭제 (최근 삭제에 있는 샷만)
   Future<ShotLibraryIndex> _purge(Set<String> shotIds) async {
     final List<Shot> purgedShots = <Shot>[
       for (final TrashedShot trashed in _index.trashedShots)
@@ -229,13 +230,13 @@ class FileShotRepository implements ShotRepository {
     final ShotLibraryIndex nextIndex = await _replaceIndex(
       _index.withoutTrashed(shotIds),
     );
-    final Set<String> usedVideoPaths = <String>{
-      for (final Shot shot in nextIndex.shots) shot.videoRelativePath,
-      for (final TrashedShot trashed in nextIndex.trashedShots)
-        trashed.shot.videoRelativePath,
-    };
+    // 남은 색인 원문 (읽지 못한 항목 포함): id 나 영상 경로가 남아 있으면 파일 보존
+    final String indexText = jsonEncode(nextIndex.toJson());
     for (final Shot shot in purgedShots) {
-      if (usedVideoPaths.contains(shot.videoRelativePath)) continue;
+      if (indexText.contains(shot.id) ||
+          indexText.contains(shot.videoRelativePath)) {
+        continue;
+      }
       await _fileRemover.deleteShotFiles(shot);
     }
     return nextIndex;

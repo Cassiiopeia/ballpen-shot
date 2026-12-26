@@ -438,6 +438,58 @@ void main() {
         expect((await createRepository().loadIndex()).trashedShots, isEmpty);
         expect(await resolveFile(shot.videoRelativePath).exists(), isFalse);
       },
+      '완전 삭제: 읽지 못한 항목에 id 가 남은 샷의 파일은 남김 (#968)': () async {
+        await resetFixture();
+        final Shot shot = (await createRepository().createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        final File indexFile = resolveFile(
+          '${FileShotRepository.shotsDirectoryName}/${FileShotRepository.indexFileName}',
+        );
+        final Map<String, Object?> indexJson =
+            jsonDecode(await indexFile.readAsString()) as Map<String, Object?>;
+        (indexJson['shots']! as List<Object?>).add(<String, Object?>{
+          'broken': shot.videoRelativePath,
+        });
+        await indexFile.writeAsString(jsonEncode(indexJson));
+
+        final FileShotRepository repository = createRepository();
+        await repository.deleteShots(<String>{shot.id});
+        await repository.purgeShots(<String>{shot.id});
+
+        expect((await repository.loadIndex()).trashedShots, isEmpty);
+        expect(await resolveFile(shot.videoRelativePath).exists(), isTrue);
+      },
+      '지운 시각이 만든 시각보다 앞서면 지금부터 30일 (#969)': () async {
+        await resetFixture();
+        now = DateTime(2027, 3, 1);
+        final FileShotRepository repository = createRepository();
+        final Shot shot = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        now = DateTime(2026, 12, 2);
+        await repository.deleteShots(<String>{shot.id});
+
+        // 시계가 뒤처진 채 > 바로잡힘 > 30일 안: 영상 유지, 지운 시각은 바로잡은 때
+        for (final DateTime openedAt in <DateTime>[
+          DateTime(2027, 1, 5),
+          DateTime(2027, 1, 7),
+          DateTime(2027, 3, 2),
+          DateTime(2027, 3, 3),
+        ]) {
+          now = openedAt;
+          await createRepository().loadIndex();
+          expect(await resolveFile(shot.videoRelativePath).exists(), isTrue);
+        }
+        expect(
+          (await createRepository().loadIndex()).trashedShots.single.deletedAt,
+          DateTime(2027, 3, 2),
+        );
+      },
       '미리보기 추출이 실패해도 샷은 저장되고 미리보기만 없음': () async {
         await resetFixture();
         for (final _ExtractBehavior behavior in <_ExtractBehavior>[

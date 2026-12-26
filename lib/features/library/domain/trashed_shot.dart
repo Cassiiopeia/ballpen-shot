@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/library/domain/shot.dart';
 
 /// 최근 삭제한 샷 1건: 샷 전체, 지운 시각, 만료를 처음 본 시각
 /// 30일 지남 > 처음 본 실행은 표시만 > 다른 날 실행에서도 만료면 지움 (시계가 잠깐 앞선 경우 보호)
+/// 지운 시각이 만든 시각보다 앞서면 시계가 틀린 것: 지금부터 다시 30일
 @immutable
 class TrashedShot {
   const TrashedShot({
@@ -27,6 +28,8 @@ class TrashedShot {
 
   bool isExpired(DateTime now) => now.difference(deletedAt) >= retention;
 
+  bool get isDeletedBeforeCreated => deletedAt.isBefore(shot.createdAt);
+
   /// 남은 일수 (올림, 만료면 0)
   int countRemainingDays(DateTime now) {
     final Duration remaining = retention - now.difference(deletedAt);
@@ -34,16 +37,20 @@ class TrashedShot {
     return (remaining.inSeconds / Duration.secondsPerDay).ceil();
   }
 
-  /// 이번 실행에 완전히 지워도 되는지: 지금도 만료 + 앞선 날에 만료를 봤음
+  /// 이번 실행에 완전히 지워도 되는지: 지운 시각이 정상 + 지금도 만료 + 앞선 날에 만료를 봤음
   bool canPurge(DateTime now) {
     final DateTime? seenAt = expiredSeenAt;
-    return seenAt != null &&
+    return !isDeletedBeforeCreated &&
+        seenAt != null &&
         isExpired(now) &&
         _toCalendarDay(now).isAfter(_toCalendarDay(seenAt));
   }
 
-  /// 만료 표시 맞추기: 만료를 처음 봤으면 적고, 만료가 아니게 됐으면 지움 (그 외는 자신)
+  /// 실행 때 맞추기: 틀린 지운 시각은 지금으로 > 만료를 처음 봤으면 적고, 만료가 아니게 됐으면 지움 (그 외는 자신)
   TrashedShot markExpiry(DateTime now) {
+    if (isDeletedBeforeCreated) {
+      return TrashedShot(shot: shot, deletedAt: now);
+    }
     final bool isExpiredNow = isExpired(now);
     if (isExpiredNow == (expiredSeenAt != null)) return this;
     return TrashedShot(
