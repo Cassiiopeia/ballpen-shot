@@ -268,11 +268,7 @@ class VideoSequenceBuilder(
 
         var totalDurationUs = 0L
         trimmedClips.forEach { clip ->
-            val clipDurationUs = when {
-                clip.endUs != null && clip.startUs != null -> clip.endUs - clip.startUs
-                clip.endUs != null -> clip.endUs
-                else -> MediaInfoExtractor.getVideoDuration(clip.inputPath)
-            }.coerceAtLeast(0L)
+            val clipDurationUs = clipSourceDurationUs(clip)
             totalDurationUs += VideoTimelineDurationCalculator.renderedClipDurationUs(
                 sourceDurationUs = clipDurationUs,
                 clipPlaybackSpeed = clip.playbackSpeed,
@@ -473,13 +469,8 @@ class VideoSequenceBuilder(
     /**
      * Source duration of a clip after trimming (microseconds).
      */
-    private fun clipSourceDurationUs(clip: VideoClip): Long {
-        return when {
-            clip.endUs != null && clip.startUs != null -> clip.endUs - clip.startUs
-            clip.endUs != null -> clip.endUs
-            else -> MediaInfoExtractor.getVideoDuration(clip.inputPath)
-        }.coerceAtLeast(0L)
-    }
+    private fun clipSourceDurationUs(clip: VideoClip): Long =
+        clip.sourceDurationUs(MediaInfoExtractor::getVideoDuration)
 
     /**
      * Output duration of a clip after per-clip playback speed (microseconds).

@@ -63,6 +63,13 @@ data class VideoClip(
     /** ballpen-shot (#533): 첫 프레임을 구간 길이만큼 반복 (멈춘 화면) */
     val holdsFirstFrame: Boolean = false
 ) {
+    /**
+     * ballpen-shot (#956): 자른 뒤 남는 원본 길이 (배속 전), 구간 길이 계산의 단일 원본
+     * 시작만 자른 구간(endUs 없음)도 시작만큼 뺌
+     */
+    fun sourceDurationUs(readMediaDurationUs: (String) -> Long): Long =
+        ((endUs ?: readMediaDurationUs(inputPath)) - (startUs ?: 0L)).coerceAtLeast(0L)
+
     companion object {
         /** Parses a clip from a platform-channel map. */
         fun fromMap(clipMap: Map<String, Any?>): VideoClip {
