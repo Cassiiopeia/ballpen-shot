@@ -16,6 +16,7 @@ import 'package:ballpen_shot/features/editor/application/editor_impact_pick_acti
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
+import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
@@ -69,7 +70,19 @@ class AnalysisOptionPanel extends ConsumerWidget {
     final bool canAnalyze = ref.watch(
       autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
     );
-    final LastAnalysisOutcome? outcome = ref.watch(lastAnalysisOutcomeProvider);
+    final LastAnalysisOutcome? lastOutcome = ref.watch(
+      lastAnalysisOutcomeProvider,
+    );
+    // 직접 그린 선이 있으면 '못 찾았어요'를 숨김 (선을 모두 지우면 다시 보임)
+    final bool hasDrawnLine = ref.watch(
+      editorProvider.select(
+        (EditorState state) => state.currentContent.hasDrawnLine,
+      ),
+    );
+    final LastAnalysisOutcome? outcome =
+        hasDrawnLine && lastOutcome?.kind == LastAnalysisOutcomeKind.notFound
+        ? null
+        : lastOutcome;
     // 분석 중에는 아래 진행 줄(EditorAnalysisIndicator)이 대신함
     final bool isAnalyzing = ref.watch(
       autoTrackProvider.select(

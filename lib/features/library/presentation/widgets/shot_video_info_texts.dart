@@ -56,6 +56,7 @@ abstract final class ShotVideoInfoTexts {
   static List<ShotInfoRow> buildAnalysisRows(
     AppLocalizations texts,
     ShotAnalysis? analysis, {
+    required bool hasDrawnLine,
     required ShotAnalysisMethodLabeler toMethodLabel,
   }) {
     if (analysis == null) return const <ShotInfoRow>[];
@@ -67,7 +68,12 @@ abstract final class ShotVideoInfoTexts {
     return <ShotInfoRow>[
       if (methodLabelValue != null)
         (label: texts.libraryInfoMethod, value: methodLabelValue),
-      (label: texts.libraryInfoOutcome, value: _formatOutcome(texts, analysis)),
+      // 직접 그린 선이 있으면 '못 찾음' 줄은 뺌
+      if (!(hasDrawnLine && _hasFoundNothing(analysis)))
+        (
+          label: texts.libraryInfoOutcome,
+          value: _formatOutcome(texts, analysis),
+        ),
       if (elapsedMilliseconds != null)
         (
           label: texts.libraryInfoElapsed,
@@ -89,6 +95,12 @@ abstract final class ShotVideoInfoTexts {
     }
     return '${videoInfo.widthPixels} × ${videoInfo.heightPixels}';
   }
+
+  /// 분석은 끝났고 타구도 후보도 없음
+  static bool _hasFoundNothing(ShotAnalysis analysis) =>
+      analysis.status == ShotAnalysisStatus.finished &&
+      analysis.confirmedShotCount == 0 &&
+      analysis.possibleShotCount == 0;
 
   /// "타구 2개 · 후보 1개" / "후보 3개" / "못 찾음" / "실패" / "분석 대기"
   static String _formatOutcome(AppLocalizations texts, ShotAnalysis analysis) {

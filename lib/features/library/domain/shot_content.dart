@@ -48,6 +48,10 @@ class ShotContent {
   /// 구간을 고른 타구에서 자동으로 정함 (손잡이를 끌면 false, trim이 없으면 만들 구간이 없어 전체)
   final bool isTrimAuto;
 
+  /// 선이 그려진 타구가 있음 (점 2개부터 선): 직접 찍은 선이 있으면 '못 찾음'을 보이지 않음
+  bool get hasDrawnLine =>
+      flights.any((BallFlight flight) => flight.points.length >= 2);
+
   /// 첫 타구의 점 (타구가 없으면 빈 목록)
   List<TrajectoryPoint> get points =>
       flights.isEmpty ? const <TrajectoryPoint>[] : flights.first.points;
