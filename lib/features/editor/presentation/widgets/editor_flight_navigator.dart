@@ -55,7 +55,6 @@ class EditorFlightNavigator extends ConsumerWidget {
             isDense: true,
             // 영상 위 알약 안에서 알약이 겹쳐 보이지 않게
             hasBackground: false,
-            shouldShrinkLabel: true,
             onPressed: () => _pickFromList(context, ref, editorState),
           ),
         ),

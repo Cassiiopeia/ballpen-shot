@@ -23,7 +23,6 @@ class EditorSpeedButton extends ConsumerWidget {
         isCompact: true,
         isDense: true,
         isExpanded: true,
-        shouldShrinkLabel: true,
         isLabelAnimated: true,
         onPressed: ref.read(editorProvider.notifier).cyclePlaybackSpeed,
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/format/korean_line_break.dart';
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
@@ -42,22 +43,30 @@ class BsStatusPill extends StatelessWidget {
     return BsPanel(
       style: BsSurfaceStyle.videoOverlay,
       radius: BsRadius.pill,
-      child: SizedBox(
-        height: BsSizes.touchTarget,
+      // 최소 높이만 고정: 큰 글자에서 줄바꿈하면 늘어남
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: BsSizes.touchTarget),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (onPressed == null)
-              content
-            else
-              BsPressable(
-                semanticLabel: label,
-                onPressed: onPressed,
-                child: SizedBox(
-                  height: BsSizes.touchTarget,
-                  child: Center(widthFactor: 1, child: content),
-                ),
-              ),
+            Flexible(
+              child: onPressed == null
+                  ? content
+                  : BsPressable(
+                      semanticLabel: label,
+                      onPressed: onPressed,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: BsSizes.touchTarget,
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          heightFactor: 1,
+                          child: content,
+                        ),
+                      ),
+                    ),
+            ),
             if (onClosePressed != null)
               _buildCloseButton(context, onClosePressed),
           ],
@@ -87,15 +96,24 @@ class BsStatusPill extends StatelessWidget {
             Icon(icon, size: BsSizes.iconSmall, color: BsColors.accent),
             const SizedBox(width: BsSpacing.sm),
           ],
-          Text(label, maxLines: 1, style: BsTypography.label),
+          Flexible(
+            child: Text(
+              KoreanLineBreak.keepWordsWhole(label),
+              semanticsLabel: label,
+              style: BsTypography.label,
+            ),
+          ),
           if (valueLabel != null) ...<Widget>[
             const SizedBox(width: BsSpacing.sm),
-            Text(
-              valueLabel,
-              maxLines: 1,
-              style: BsTypography.label.copyWith(
-                color: BsColors.textSecondary,
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            Flexible(
+              child: Text(
+                valueLabel,
+                style: BsTypography.label.copyWith(
+                  color: BsColors.textSecondary,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
               ),
             ),
           ],

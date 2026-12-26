@@ -112,7 +112,6 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
                   Expanded(
                     child: BsPillButton(
                       label: texts.commonCancel,
-                      shouldShrinkLabel: true,
                       isExpanded: true,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -121,7 +120,6 @@ class _DistanceInputSheetState extends State<DistanceInputSheet> {
                   Expanded(
                     child: BsPillButton(
                       label: texts.commonConfirm,
-                      shouldShrinkLabel: true,
                       isPrimary: true,
                       isExpanded: true,
                       onPressed: parsedInput == null

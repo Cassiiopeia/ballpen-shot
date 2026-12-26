@@ -39,7 +39,7 @@ Future<void> showDetachedSaveNotice(
         child: Center(
           child: Semantics(
             liveRegion: true,
-            child: BsNoticeToast(message: message, maxLines: 3),
+            child: BsNoticeToast(message: message, isMultilineExpected: true),
           ),
         ),
       ),

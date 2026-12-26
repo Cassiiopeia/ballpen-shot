@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
@@ -62,7 +63,12 @@ class EditorStatusBadge extends ConsumerWidget {
         horizontal: BsSpacing.lg,
         vertical: BsSpacing.sm,
       ),
-      child: Text(label, maxLines: 1, style: BsTypography.label),
+      child: Text(
+        KoreanLineBreak.keepWordsWhole(label),
+        semanticsLabel: label,
+        textAlign: TextAlign.center,
+        style: BsTypography.label,
+      ),
     );
   }
 }

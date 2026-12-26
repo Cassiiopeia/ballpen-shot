@@ -35,7 +35,6 @@ class AnalysisProgressCard extends ConsumerWidget {
     required this.onRetryPressed,
   });
 
-
   // 작업 그림 (샷 그림, 없으면 영상 아이콘)
   final Widget Function(AnalysisJob job) buildThumbnail;
   // 목록 시트 열기 (닫힐 때 끝남)

@@ -45,7 +45,7 @@ class EditorNoticeToast extends ConsumerWidget {
         AppLocalizations.of(ref.context),
         notice.message,
       ),
-      maxLines: 3,
+      isMultilineExpected: true,
       style: BsSurfaceStyle.videoOverlay,
       onUndoPressed: notice.isUndoable
           ? ref.read(editorNoticeProvider.notifier).undoRemoval
