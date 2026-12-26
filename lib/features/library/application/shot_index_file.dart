@@ -11,10 +11,13 @@ import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 
 /// 색인 파일 입출력: 읽기(깨지면 다시 만들기), 임시 파일 > 확인 > 직전 정상본 남기기 > rename 교체
 class ShotIndexFile {
-  ShotIndexFile(String indexFilePath)
-    : _indexFile = File(indexFilePath),
-      _backupFile = File('$indexFilePath$backupFileSuffix'),
-      _corruptFile = File('$indexFilePath$corruptFileSuffix');
+  ShotIndexFile(
+    String indexFilePath, {
+    DateTime Function() readNow = DateTime.now,
+  }) : _readNow = readNow,
+       _indexFile = File(indexFilePath),
+       _backupFile = File('$indexFilePath$backupFileSuffix'),
+       _corruptFile = File('$indexFilePath$corruptFileSuffix');
 
   // 직전 정상본: index.json.bak
   static const String backupFileSuffix = '.bak';
@@ -24,6 +27,8 @@ class ShotIndexFile {
   final File _indexFile;
   final File _backupFile;
   final File _corruptFile;
+  // 복구한 최근 삭제의 지운 시각
+  final DateTime Function() _readNow;
   // 지금 색인을 이번 실행에 정상으로 읽었거나 직접 씀 (정상본으로 남길 때 다시 풀지 않음)
   bool _isIndexVerified = false;
 
@@ -48,6 +53,7 @@ class ShotIndexFile {
       damagedFile: hasIndexFile ? _indexFile : _corruptFile,
       backupFile: _backupFile,
       shotsDirectory: _indexFile.parent,
+      now: _readNow(),
     );
     // 살린 것이 있을 때만 씀 (빈 목록을 깨진 색인 위에 저장하지 않음)
     if (recovered.shots.isNotEmpty || recovered.trashedShots.isNotEmpty) {

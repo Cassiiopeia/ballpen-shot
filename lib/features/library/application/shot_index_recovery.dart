@@ -26,6 +26,7 @@ abstract final class ShotIndexRecovery {
     required File damagedFile,
     required File backupFile,
     required Directory shotsDirectory,
+    required DateTime now,
   }) async {
     final Map<String, Shot> shotById = <String, Shot>{};
     final List<Object?> unreadableShotValues = <Object?>[];
@@ -41,12 +42,13 @@ abstract final class ShotIndexRecovery {
     final Map<String, String> videoNameById = await _listVideos(shotsDirectory);
     shotById.removeWhere((String id, _) => !videoNameById.containsKey(id));
     // 직전 정상본의 최근 삭제 (살린 샷·영상 없는 항목은 뺌): 영상만 남은 샷으로 되살리지 않게
+    // 지운 시각은 지금부터 새로 셈: 그새 되살린 샷이 옛 만료 표시로 지워지지 않게
     final List<TrashedShot> trashedShots = <TrashedShot>[
       for (final TrashedShot trashed
           in backup?.trashedShots ?? const <TrashedShot>[])
         if (!shotById.containsKey(trashed.shot.id) &&
             videoNameById.containsKey(trashed.shot.id))
-          trashed,
+          TrashedShot(shot: trashed.shot, deletedAt: now),
     ];
     for (final TrashedShot trashed in trashedShots) {
       videoNameById.remove(trashed.shot.id);

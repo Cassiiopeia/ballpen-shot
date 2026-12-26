@@ -310,6 +310,7 @@ class FileShotRepository implements ShotRepository {
     await ShotFileRemover.deletePartialFiles(shotsDirectory, partialFileSuffix);
     final ShotIndexFile indexFile = ShotIndexFile(
       '${shotsDirectory.path}/$indexFileName',
+      readNow: _readNow,
     );
     _index = await indexFile.read();
     await ShotOrphanFiles.delete(shotsDirectory, indexFile);

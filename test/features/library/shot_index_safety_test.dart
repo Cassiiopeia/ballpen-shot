@@ -176,6 +176,29 @@ void main() {
         );
         expect((await createRepository().loadIndex()).shots, hasLength(4));
       },
+      '되살린 뒤 색인을 잃어도 직전 정상본의 만료 표시로 지우지 않음 (#953)': () async {
+        await resetFixture();
+        final FileShotRepository repository = createRepository();
+        final Shot shot = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        await repository.deleteShots(<String>{shot.id});
+        now = DateTime(2027, 1, 5);
+        final FileShotRepository expired = createRepository();
+        await expired.restoreShots(<String>{shot.id});
+        await readIndexFile().delete();
+
+        for (final DateTime openedAt in <DateTime>[
+          DateTime(2027, 1, 6),
+          DateTime(2027, 1, 7),
+        ]) {
+          now = openedAt;
+          await createRepository().loadIndex();
+        }
+        expect(await resolveFile(shot.videoRelativePath).exists(), isTrue);
+      },
       '분석 판단값 파일(#69): 색인 밖에 저장, 재시작 뒤 읽기, 깨진 파일은 없음, 완전 삭제 때 함께 삭제': () async {
         await resetFixture();
         final FileShotRepository repository = createRepository();
