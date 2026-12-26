@@ -54,10 +54,11 @@ metadata:
   integration_date: "2026-12-25"
   template:
     source: "projectops"
-    version: "4.208.1"
+    version: "4.210.1"
+    full_version: "4.208.1"
     mode: "full"   # 통합 범위(full/version/workflows) — 업데이트 모드 재실행 기준
     integrated_date: "2026-12-25"
-    last_update_date: "2026-12-25"
+    last_update_date: "2026-12-26"
     options:
       # 코드 PR 에 code-consult 기록이 없으면 merge-pr 가 병합하지 않음
       merge_gate:

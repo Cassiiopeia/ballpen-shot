@@ -33,6 +33,8 @@ import sys
 import traceback
 import urllib.request
 
+from store_notes import note_groups, strip_release_frame
+
 # Keep emoji output from crashing a cp949 console
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
@@ -60,6 +62,22 @@ def _normalize_text(text: str) -> str:
     return html.unescape(text).strip()
 
 
+# Fenced block or one-line code span: angle brackets inside are text, not HTML
+_CODE_SPAN_RE = re.compile(r'```.*?```|(?<!`)(`{1,2})(?!`)[^\n]+?(?<!`)\1(?!`)', re.DOTALL)
+_HTML_TAG_RE = re.compile(r'<[^>]+>')
+
+
+def _strip_html_tags(text: str) -> str:
+    """Remove HTML tags outside code; code spans and fenced blocks stay as written."""
+    pieces, end = [], 0
+    for code in _CODE_SPAN_RE.finditer(text):
+        pieces.append(_HTML_TAG_RE.sub('', text[end:code.start()]))
+        pieces.append(code.group(0))
+        end = code.end()
+    pieces.append(_HTML_TAG_RE.sub('', text[end:]))
+    return ''.join(pieces)
+
+
 def _clean_summary_noise(text: str) -> str:
     """
     Remove noise from the Summary text.
@@ -82,7 +100,7 @@ def _clean_summary_noise(text: str) -> str:
     text = re.sub(r'^\s*Tip:.*$', '', text, flags=re.MULTILINE | re.IGNORECASE)
 
     # 3. Remove leftover HTML tags
-    text = re.sub(r'<[^>]+>', '', text)
+    text = _strip_html_tags(text)
 
     # 4. Collapse blank lines (3 or more -> 2)
     text = re.sub(r'\n{3,}', '\n\n', text)
@@ -144,153 +162,59 @@ def _make_safe_key(title: str, idx: int) -> str:
 
 # ----------------------- Markdown parser (unified) -----------------------
 
+_BULLET_RE = re.compile(r'^(\s*)(?:[*+-]|\d+\.)\s+(.*)$')
+_BOLD_TITLE_RE = re.compile(r'^\*\*((?:(?!\*\*).)+)\*\*\s*:?$')
+
+def _note_lines(md_content: str) -> list[str]:
+    """Lines that are release notes: the marker block (whole text without one), no comments, tags or frame."""
+    return [line for line in _clean_summary_noise(strip_release_frame(md_content)).split('\n') if line.strip()]
+
+
 def _parse_summary_markdown(md_content: str) -> dict:
     """
-    Parse a CodeRabbit Summary in Markdown.
-
-    3-step fallback:
-    1. Strict parse (current CodeRabbit format)
-    2. Lenient parse (format variations)
-    3. Heuristic parse (last resort)
-
-    Expected format:
-    ## Summary by CodeRabbit
-
-    * **버그 수정**
-      * OCR 입력 처리 개선
-      * 빈 콘텐츠 응답 오류 감지 강화
-
-    * **Chores**
-      * 버전 0.1.39로 업그레이드
+    Release notes -> {key: {title, items}}; every note line becomes a title or an item.
+    Title: heading, bold line or bullet with indented bullets. Items before any title: empty title
     """
-    # Step 1: strict parse
-    detected = _parse_markdown_precise(md_content)
-    if detected:
-        print("  → Strict parser succeeded")
-        return detected
+    lines = _note_lines(md_content)
+    groups: list[tuple[str, list[str]]] = []
+    for index, line in enumerate(lines):
+        bullet = _BULLET_RE.match(line)
+        is_indented = line[:1].isspace()
+        text = (bullet.group(2) if bullet else line).strip()
+        bold = _BOLD_TITLE_RE.match(text)
+        following = _BULLET_RE.match(lines[index + 1]) if index + 1 < len(lines) else None
+        if not is_indented and (bold or text.startswith('#')):
+            groups.append((bold.group(1).strip() if bold else text.lstrip('# '), []))
+        elif bullet and not is_indented and following and following.group(1):
+            groups.append((text, []))
+        elif not bullet and is_indented and groups and groups[-1][1]:
+            groups[-1][1][-1] += ' ' + text
+        else:
+            if not groups:
+                groups.append(('', []))
+            groups[-1][1].append(text)
 
-    # Step 2: lenient parse
-    detected = _parse_markdown_lenient(md_content)
-    if detected:
-        print("  → Lenient parser succeeded")
-        return detected
-
-    # Step 3: heuristic parse
-    detected = _parse_markdown_heuristic(md_content)
-    if detected:
-        print("  → Heuristic parser succeeded")
+    detected: dict[str, dict] = {}
+    for title, items in groups:
+        key = _make_safe_key(title, len(detected))
+        if key in detected and detected[key]['title'] != title:
+            key = f"{key}_{len(detected)}"
+        detected.setdefault(key, {'title': title, 'items': []})['items'].extend(items)
     return detected
 
 
-def _parse_markdown_precise(md_content: str) -> dict:
-    """
-    Strict parser: tuned for the current CodeRabbit format.
-
-    Format: * **Category**\n  * item
-    """
-    detected: dict[str, dict] = {}
-
-    # Pattern: * **Category** (bold, 2-space indent)
-    pattern = r'\*\s*\*\*(.+?)\*\*\s*\n((?:\s{2}\*\s+.+(?:\n|$))*)'
-    matches = re.findall(pattern, md_content, re.MULTILINE)
-
-    for idx, (category_title, items_text) in enumerate(matches):
-        category_title = category_title.strip()
-
-        # Item extraction: "  * item text"
-        items = re.findall(r'\s{2}\*\s+(.+)', items_text)
-        items = [item.strip() for item in items if item.strip()]
-
-        if not category_title and not items:
-            continue
-
-        safe_key = _make_safe_key(category_title, idx)
-        detected[safe_key] = {
-            'title': category_title,
-            'items': items,
-        }
-
-    return detected
-
-
-def _parse_markdown_lenient(md_content: str) -> dict:
-    """
-    Lenient parser: handles format variations.
-
-    Supports:
-    - 1-8 spaces of indent (tabs included)
-    - optional bold (**title** or title)
-    - various list markers (*, -, +)
-    """
-    content = md_content.replace('\t', '    ')
-    detected: dict[str, dict] = {}
-
-    # Pattern: category + nested items
-    pattern = r'(?:^|\n)([\*\-\+])\s*(\*\*)?([^\*\n]+?)(\*\*)?\s*\n((?:(?:^|\n)\s{1,8}[\*\-\+]\s+.+)*)'
-    matches = re.findall(pattern, content, re.MULTILINE)
-
-    for idx, (marker, bold_start, category_title, bold_end, items_text) in enumerate(matches):
-        category_title = category_title.strip()
-
-        # Item extraction
-        items = re.findall(r'(?:^|\n)\s{1,8}[\*\-\+]\s+(.+)', items_text, re.MULTILINE)
-        items = [item.strip() for item in items if item.strip()]
-
-        if not category_title and not items:
-            continue
-
-        # A very long title is not a category
-        if len(category_title) > 100:
-            continue
-
-        safe_key = _make_safe_key(category_title, idx)
-        detected[safe_key] = {
-            'title': category_title,
-            'items': items,
-        }
-
-    return detected
-
-
-def _parse_markdown_heuristic(md_content: str) -> dict:
-    """
-    Heuristic parser: infer category/item line by line.
-
-    Rules:
-    1. Bold text (**...**) -> category
-    2. Indented line -> item
-    """
-    lines = md_content.split('\n')
-    detected: dict[str, dict] = {}
-    current_key = None
-
-    for line in lines:
-        stripped = line.strip()
-
-        if not stripped or stripped.startswith('<!--') or stripped.startswith('##'):
-            continue
-
-        # Bold text -> category
-        bold_match = re.search(r'\*\*([^\*]+)\*\*', stripped)
-        if bold_match:
-            title = bold_match.group(1).strip()
-            title = re.sub(r'^[\*\-\+\d\.]+\s*', '', title).strip()
-
-            if title and len(title) < 100:
-                current_key = _make_safe_key(title, len(detected))
-                detected[current_key] = {'title': title, 'items': []}
-            continue
-
-        # Indented line -> item
-        if line.startswith((' ', '\t')) and stripped:
-            item = re.sub(r'^[\*\-\+\d\.]+\s*', '', stripped).strip()
-            item = re.sub(r'<[^>]+>', '', item).strip()
-
-            if current_key and item and len(item) > 3:
-                detected[current_key]['items'].append(item)
-
-    # Drop empty categories
-    return {k: v for k, v in detected.items() if v.get('items')}
+def _missing_note_lines(md_content: str, categories: dict) -> list[str]:
+    """Note lines that reached neither a title nor an item."""
+    kept = '\n'.join(text for group in categories.values() for text in [group['title'], *group['items']])
+    missing = []
+    for line in _note_lines(md_content):
+        bullet = _BULLET_RE.match(line)
+        text = (bullet.group(2) if bullet else line).strip()
+        bold = _BOLD_TITLE_RE.match(text)
+        text = bold.group(1).strip() if bold else text.lstrip('# ')
+        if text not in kept:
+            missing.append(text)
+    return missing
 
 
 # ------------------------ Subcommand implementations ------------------------
@@ -354,6 +278,10 @@ def cmd_update_from_summary() -> int:
             print(f"✅ Parsed: {len(categories)} categories")
         else:
             print("⚠️ Parsing failed, saving raw_summary only")
+        missing = _missing_note_lines(content, categories) if categories else []
+        if missing:
+            # Shown on the workflow run page, so a lost line is noticed on release day
+            print(f"::warning title=Release notes::{len(missing)} line(s) missing from the CHANGELOG, first: {missing[0][:120]}")
 
         # Build raw_summary (noise removed)
         raw_summary = _clean_summary_noise(content)
@@ -463,25 +391,17 @@ def cmd_generate_md() -> int:
 
                 if parsed:
                     # Structured data output
-                    for _, items in parsed.items():
-                        if not items:
-                            continue
-                        if isinstance(items, dict) and 'items' in items:
-                            actual_items = items.get('items') or []
-                            title = items.get('title') or ''
-                        else:
-                            actual_items = items
-                            title = _normalize_text(_)
-
-                        f.write(f"**{title}**\n")
-                        for item in actual_items:
+                    for title, items in note_groups(parsed):
+                        if title:
+                            f.write(f"**{_normalize_text(title)}**\n")
+                        for item in items:
                             f.write(f"- {item}\n")
                         f.write("\n")
                 else:
                     # Parse failed: print raw_summary
                     raw_summary = release.get('raw_summary', '').strip()
                     if raw_summary:
-                        raw_summary = _clean_summary_noise(raw_summary)
+                        raw_summary = _clean_summary_noise(strip_release_frame(raw_summary))
                         if raw_summary:
                             f.write(raw_summary + "\n\n")
                         else:
@@ -505,8 +425,6 @@ def cmd_generate_md() -> int:
 
 # ----------------------- Release PR notes (second source of store notes) ---------
 
-# The release notes block of a release PR: from the contract marker to the closing comment
-_SUMMARY_END = "<!-- end of auto-generated comment"
 
 
 def cmd_release_pr_body(output_path: str) -> int:
@@ -545,8 +463,7 @@ def read_release_summary(summary_file: str | None) -> str:
     start = body.find(CODERABBIT_MARKER)
     if start < 0:
         return ""
-    section = body[start + len(CODERABBIT_MARKER):].split(_SUMMARY_END, 1)[0]
-    return section.strip()
+    return strip_release_frame(body[start:])
 
 
 def _commit_titles_since_last_tag() -> list[str]:
@@ -596,16 +513,13 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
                 header = f"버전 {matched.get('version')} 업데이트\n\n"
                 parsed_changes = matched.get('parsed_changes') or {}
                 if parsed_changes:
-                    category_blocks: list[str] = []
-                    for _, value in parsed_changes.items():
-                        title = (value.get('title') or '').strip()
-                        items = [it for it in (value.get('items') or []) if it]
-                        if title and items:
-                            block = "**" + title + "**\n" + "\n".join("- " + it for it in items)
-                            category_blocks.append(block)
-                    body = "\n\n".join(category_blocks) if category_blocks else (matched.get('raw_summary') or '').strip()
+                    body = "\n\n".join(
+                        "\n".join(([f"**{title}**"] if title else []) + ["- " + item for item in items])
+                        for title, items in note_groups(parsed_changes))
                 else:
-                    body = (matched.get('raw_summary') or '').strip()
+                    body = ""
+                # Nothing structured: the stored summary, without the release PR frame
+                body = body or strip_release_frame(matched.get('raw_summary') or '')
                 notes_text = (header + (body or "")).strip()
     except Exception as e:
         # Swallowing it hides the fallback reason; log only the reason to stderr and try the next path
@@ -624,7 +538,7 @@ def cmd_export_release_notes(version: str, output_path: str | None, is_for_store
                 section = md[start: start + next_m.start()] if next_m else md[start:]
                 body = section.strip()
                 # Section separators (---) are not needed in store release notes
-                body = re.sub(r'\n*-{3,}\s*$', '', body).strip()
+                body = strip_release_frame(re.sub(r'\n*-{3,}\s*$', '', body))
                 notes_text = (f"버전 {version} 업데이트\n\n" + body).strip()
         except Exception as e:
             print(f"[warn] Could not build notes from CHANGELOG.md, falling back: {e}", file=sys.stderr)
@@ -702,7 +616,7 @@ def classify_bump_level(lines: list[str]) -> str:
 
     for raw_line in lines:
         line = raw_line.strip()
-        if not line or '[skip ci]' in line or line.startswith('Merge '):
+        if not line or '[skip ci]' in line or '[flow-back]' in line or line.startswith('Merge '):
             continue
 
         # Try tier-1 first: our convention with the title in front wins.
