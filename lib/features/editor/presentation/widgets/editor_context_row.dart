@@ -22,6 +22,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 타구 줄 (영상 위 가운데에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
@@ -97,6 +98,7 @@ class EditorContextRow extends ConsumerWidget {
         playback: playback,
       ),
       EditorSituation.editingPoint => _buildEditingPointRow(
+        ref.context,
         AppLocalizations.of(ref.context),
         editorNotifier,
         ref.read(editorNoticeProvider.notifier),
@@ -150,7 +152,9 @@ class EditorContextRow extends ConsumerWidget {
   }
 
   /// 이전 점, 다음 점 > 점 번호(남는 폭) > 닫기(X), 점 삭제(위험 동작)
+  /// 큰 글자에서는 줄을 바꿔 모든 버튼이 보임
   Widget _buildEditingPointRow(
+    BuildContext context,
     AppLocalizations texts,
     EditorNotifier editorNotifier,
     EditorNoticeNotifier noticeNotifier,
@@ -158,7 +162,11 @@ class EditorContextRow extends ConsumerWidget {
   ) {
     final int? selectedPointIndex = editorState.selectedPointIndex;
     if (selectedPointIndex == null) return const SizedBox.shrink();
-    return _buildLine(<Widget>[
+    final Widget position = EditorPointPosition(
+      flight: editorState.selectedFlight!,
+      pointIndex: selectedPointIndex,
+    );
+    final List<Widget> buttons = <Widget>[
       _buildButton(
         texts.editorPreviousPoint,
         () => _selectPointByStep(editorNotifier, editorState, _previousStep),
@@ -167,12 +175,7 @@ class EditorContextRow extends ConsumerWidget {
         texts.editorNextPoint,
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
       ),
-      Expanded(
-        child: EditorPointPosition(
-          flight: editorState.selectedFlight!,
-          pointIndex: selectedPointIndex,
-        ),
-      ),
+      Expanded(child: position),
       BsIconButton(
         icon: Icons.close_rounded,
         semanticLabel: texts.editorFinishPointEdit,
@@ -189,7 +192,21 @@ class EditorContextRow extends ConsumerWidget {
         ),
         isDestructive: true,
       ),
-    ]);
+    ];
+    if (!BsTypography.isLargeText(context)) return _buildLine(buttons);
+    return Padding(
+      padding: const EdgeInsets.all(BsSpacing.sm),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: BsSpacing.xs,
+        runSpacing: BsSpacing.xs,
+        children: <Widget>[
+          for (final Widget button in buttons)
+            button is Expanded ? button.child : button,
+        ],
+      ),
+    );
   }
 
   /// 안내 문구 > 취소, 궤적 만들기(주 버튼)
