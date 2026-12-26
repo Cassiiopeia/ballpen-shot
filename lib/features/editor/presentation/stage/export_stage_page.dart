@@ -132,8 +132,9 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
     final bool isBusy = isBatch
         ? batch.isRunning
         : export.isBusy || export.status == VideoExportStatus.idle;
-    _trackRunning(isBusy);
+    // 장면 먼저 (건이 바뀌면 오래 걸림 타이머를 비운 뒤 다시 시작)
     _readSceneRequest(batch);
+    _trackRunning(isBusy);
     final double progress = isBatch
         ? batch.toOverallProgress(export.progress)
         : export.progress;
@@ -189,20 +190,23 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
     final int? itemIndex = batch.isActive ? batch.queue[batch.position] : null;
     final bool isItemChanged = batch.isRunning && itemIndex != _sceneItemIndex;
     if (_sceneRequest != null && !isItemChanged) return;
+    // 오래 걸림 안내는 건마다 따로 (앞 건의 시간·권한 창 대기가 넘어오지 않게)
+    if (isItemChanged) _resetLongTimer();
     _sceneItemIndex = itemIndex;
     _sceneRequest = widget.readSceneRequest();
   }
 
   void _trackRunning(bool isBusy) {
-    if (!isBusy) {
-      _longTimer?.cancel();
-      _longTimer = null;
-      _isLongExport = false;
-      return;
-    }
+    if (!isBusy) return _resetLongTimer();
     _longTimer ??= Timer(_longExportNoticeDelay, () {
       if (mounted) setState(() => _isLongExport = true);
     });
+  }
+
+  void _resetLongTimer() {
+    _longTimer?.cancel();
+    _longTimer = null;
+    _isLongExport = false;
   }
 
   /// 뒤로 가기: 저장은 멈추지 않고 확인부터
