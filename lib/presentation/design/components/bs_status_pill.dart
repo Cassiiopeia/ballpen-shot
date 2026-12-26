@@ -11,13 +11,12 @@ import 'bs_pressable.dart';
 import 'bs_progress_spinner.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 상태 알약: 영상 위 검정 반투명 알약 한 줄. 진행 원·아이콘 > 라벨 > 값 > 닫기
+/// 상태 알약: 영상 위 검정 반투명 알약 한 줄. 진행 원·아이콘 > 라벨 > 닫기
 /// onPressed가 있으면 라벨 영역이 버튼, onClosePressed가 있으면 닫기 버튼 표시
 class BsStatusPill extends StatelessWidget {
   const BsStatusPill({
     super.key,
     required this.label,
-    this.valueLabel,
     this.progress,
     this.icon,
     this.onPressed,
@@ -26,7 +25,6 @@ class BsStatusPill extends StatelessWidget {
   });
 
   final String label;
-  final String? valueLabel;
   // 0..1, 있으면 앞에 진행 원 표시
   final double? progress;
   final IconData? icon;
@@ -75,11 +73,10 @@ class BsStatusPill extends StatelessWidget {
     );
   }
 
-  /// 진행 원·아이콘 > 라벨 > 값 (닫기 버튼이 있으면 오른쪽 여백을 줄임)
+  /// 진행 원·아이콘 > 라벨 (닫기 버튼이 있으면 오른쪽 여백을 줄임)
   Widget _buildContent() {
     final double? progress = this.progress;
     final IconData? icon = this.icon;
-    final String? valueLabel = this.valueLabel;
     return Padding(
       padding: EdgeInsets.only(
         left: BsSpacing.lg,
@@ -103,20 +100,6 @@ class BsStatusPill extends StatelessWidget {
               style: BsTypography.label,
             ),
           ),
-          if (valueLabel != null) ...<Widget>[
-            const SizedBox(width: BsSpacing.sm),
-            Flexible(
-              child: Text(
-                valueLabel,
-                style: BsTypography.label.copyWith(
-                  color: BsColors.textSecondary,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );

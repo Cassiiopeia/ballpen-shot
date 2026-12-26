@@ -24,6 +24,7 @@ class BsSegmentOption<T> {
 /// 옵션 선택 한 줄: 고를 수 있는 값을 모두 보여 주고 누르면 바로 선택
 /// 바탕은 판 색 + 1px 선, 선택 칸은 흰 채움 + 검은 글자, 칸 높이가 누름 영역이고 보이는 바탕과 고른 바탕은 안쪽으로 들임
 /// 글자 크기는 한 줄이 같음: 균등 폭 > 하한(12)에 걸리면 글자 길이에 비례한 폭
+/// 큰 글자에서는 글자를 줄이지 않고 선택 줄을 나눔 (묶음마다 글자 크기가 같음)
 class BsSegmentedControl<T> extends StatelessWidget {
   const BsSegmentedControl({
     super.key,
@@ -41,6 +42,9 @@ class BsSegmentedControl<T> extends StatelessWidget {
 
   // 글자를 이 비율 아래로 줄여야 하면 좁은 자리로 봄
   static const double _crampedLabelScale = 0.85;
+
+  // 이 비율 이상이면 줄이지 않은 것으로 봄 (글자 폭 반올림 오차)
+  static const double _unshrunkLabelScale = 0.999;
 
   /// 주어진 폭에 선택지를 넣으면 글자가 눈에 띄게 작아지는지 (한 줄 전체 폭을 쓸지 판단)
   static bool isCramped(
@@ -63,10 +67,51 @@ class BsSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!BsTypography.isLargeText(context)) return _buildTrack(options);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (final List<BsSegmentOption<T>> rowOptions in _splitIntoRows(
+            context,
+            constraints.maxWidth - _trackPadding * 2,
+          ))
+            _buildTrack(rowOptions),
+        ],
+      ),
+    );
+  }
+
+  /// 글자를 줄이지 않고 들어가는 가장 적은 줄 수로 나눔 (한 칸씩도 넘치면 그 칸만 줄임)
+  List<List<BsSegmentOption<T>>> _splitIntoRows(
+    BuildContext context,
+    double rowWidth,
+  ) {
+    List<List<BsSegmentOption<T>>> rows = <List<BsSegmentOption<T>>>[options];
+    for (int rowCount = 1; rowCount <= options.length; rowCount++) {
+      final int cellsPerRow = (options.length / rowCount).ceil();
+      rows = <List<BsSegmentOption<T>>>[
+        for (int start = 0; start < options.length; start += cellsPerRow)
+          options.sublist(start, math.min(start + cellsPerRow, options.length)),
+      ];
+      final bool isFitting = rows.every(
+        (List<BsSegmentOption<T>> rowOptions) =>
+            _resolveLayout(context, rowWidth, rowOptions).labelScale >=
+            _unshrunkLabelScale,
+      );
+      if (isFitting) break;
+    }
+    return rows;
+  }
+
+  double get _trackPadding => isCompact ? BsSpacing.xxs : BsSpacing.xs;
+
+  /// 선택 줄 하나: 바탕 판 > 고른 칸 바탕 > 칸
+  Widget _buildTrack(List<BsSegmentOption<T>> rowOptions) {
     final double trackInset = isCompact
         ? (BsSizes.touchTarget - BsSizes.chipHeight) / 2
         : BsSizes.segmentedTrackInset;
-    final int selectedIndex = options.indexWhere(
+    final int selectedIndex = rowOptions.indexWhere(
       (BsSegmentOption<T> option) => option.value == selectedValue,
     );
     return Stack(
@@ -83,20 +128,19 @@ class BsSegmentedControl<T> extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? BsSpacing.xxs : BsSpacing.xs,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: _trackPadding),
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
               final BsSegmentLayout layout = _resolveLayout(
                 context,
                 constraints.maxWidth,
+                rowOptions,
               );
               return Stack(
                 children: <Widget>[
                   if (selectedIndex >= 0)
                     _buildIndicator(context, layout, selectedIndex, trackInset),
-                  _buildRow(layout),
+                  _buildRow(layout, rowOptions),
                 ],
               );
             },
@@ -112,7 +156,11 @@ class BsSegmentedControl<T> extends StatelessWidget {
       isCompact ? BsTypography.meta : BsTypography.label;
 
   /// 글자 폭 재기 > 칸 폭과 글자 비율 결정
-  BsSegmentLayout _resolveLayout(BuildContext context, double rowWidth) {
+  BsSegmentLayout _resolveLayout(
+    BuildContext context,
+    double rowWidth,
+    List<BsSegmentOption<T>> rowOptions,
+  ) {
     final double scaledFontSize = MediaQuery.textScalerOf(
       context,
     ).scale(_labelStyle.fontSize!);
@@ -120,13 +168,13 @@ class BsSegmentedControl<T> extends StatelessWidget {
       rowWidth: rowWidth,
       cellPadding: _cellPadding,
       contentWidths: <double>[
-        for (final BsSegmentOption<T> option in options)
+        for (final BsSegmentOption<T> option in rowOptions)
           option.icon != null
               ? BsSizes.iconSmall
               : BsLabelFit.measureWidth(context, option.label, _labelStyle),
       ],
       isIconCells: <bool>[
-        for (final BsSegmentOption<T> option in options) option.icon != null,
+        for (final BsSegmentOption<T> option in rowOptions) option.icon != null,
       ],
       // 화면에 그려지는 글자가 가장 작은 글자 토큰 아래로 내려가지 않는 비율
       minimumLabelScale: math.min(
@@ -159,10 +207,13 @@ class BsSegmentedControl<T> extends StatelessWidget {
     );
   }
 
-  Widget _buildRow(BsSegmentLayout layout) {
+  Widget _buildRow(
+    BsSegmentLayout layout,
+    List<BsSegmentOption<T>> rowOptions,
+  ) {
     return Row(
       children: <Widget>[
-        for (final (int index, BsSegmentOption<T> option) in options.indexed)
+        for (final (int index, BsSegmentOption<T> option) in rowOptions.indexed)
           Expanded(
             // 폭 비율을 정수로 (균등 배치면 모두 같은 값)
             flex: (layout.cellWidths[index] * 1000).round(),

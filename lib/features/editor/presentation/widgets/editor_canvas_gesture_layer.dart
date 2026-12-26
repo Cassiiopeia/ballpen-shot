@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/editor/application/canvas_empty_space_acti
 import 'package:ballpen_shot/features/editor/application/canvas_gesture_mode.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
+import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
@@ -101,6 +102,8 @@ class _EditorCanvasGestureLayerState
   bool _tryShowHint(EditorNoticeKind kind, {bool isAtTop = false}) {
     // 삭제 직후의 되돌리기와 적용 제안을 밀어내지 않음
     if (ref.read(editorNoticeProvider) != null) return false;
+    // 처음 안내가 떠 있는 동안은 힌트를 미룸 (본 것으로 치지 않아 뒤에 다시 뜸)
+    if (ref.read(editorGuideProvider) != null) return false;
     ref
         .read(editorNoticeProvider.notifier)
         .showInfo(EditorNoticeMessage(kind), isAtTop: isAtTop);

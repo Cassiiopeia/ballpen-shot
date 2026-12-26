@@ -34,9 +34,8 @@ class AutoTrackStatusPill extends StatelessWidget {
     if (state.status == AutoTrackStatus.awaitingApply) {
       return BsStatusPill(
         key: const ValueKey<String>('apply'),
-        label: texts.analysisStatusApplyAuto,
+        label: texts.analysisStatusApplyAuto(state.confirmedShots.length),
         closeSemanticLabel: texts.commonClose,
-        valueLabel: '${state.confirmedShots.length}',
         icon: Icons.auto_awesome_rounded,
         onPressed: onApplyPressed,
         onClosePressed: onDismissPressed,

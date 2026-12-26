@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_option_labels.dart';
 
@@ -39,22 +40,37 @@ class PresetOptionPanel extends ConsumerWidget {
           first: _buildThicknessField(texts),
           second: _buildTailField(texts),
         ),
-        // 선 끝은 이름을 인라인으로 두어 한 줄, 기본값 버튼은 같은 줄 오른쪽
-        Row(
-          children: <Widget>[
-            Expanded(child: _buildLineEndField(texts)),
-            if (canSaveDefaultStyle) ...<Widget>[
-              const SizedBox(width: BsSpacing.md),
-              const Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: EditorDefaultStyleButton(),
-                ),
-              ),
-            ],
+        _buildLineEndRow(context, texts),
+      ],
+    );
+  }
+
+  /// 선 끝은 이름을 인라인으로 두어 한 줄, 기본값 버튼은 같은 줄 오른쪽 (큰 글자에서는 아래 줄)
+  Widget _buildLineEndRow(BuildContext context, AppLocalizations texts) {
+    const Widget defaultButton = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: EditorDefaultStyleButton(),
+    );
+    if (BsTypography.isLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          _buildLineEndField(texts),
+          if (canSaveDefaultStyle) ...<Widget>[
+            const SizedBox(height: BsSpacing.sm),
+            defaultButton,
           ],
-        ),
+        ],
+      );
+    }
+    return Row(
+      children: <Widget>[
+        Expanded(child: _buildLineEndField(texts)),
+        if (canSaveDefaultStyle) ...<Widget>[
+          const SizedBox(width: BsSpacing.md),
+          const Flexible(child: defaultButton),
+        ],
       ],
     );
   }

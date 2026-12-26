@@ -484,7 +484,14 @@
       }
     }
   },
-  "analysisStatusApplyAuto": "자동 궤적 적용",
+  "analysisStatusApplyAuto": "자동 궤적 {count}개 적용",
+  "@analysisStatusApplyAuto": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "analysisStatusImpactNotFound": "치는 순간을 찾지 못했어요",
   "queueTitle": "분석",
   "queueDismissAll": "모두 지우기",

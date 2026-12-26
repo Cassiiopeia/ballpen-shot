@@ -53,11 +53,13 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
     ref.read(editorGuideProvider.notifier).completeStep(EditorGuideStep.play);
   }
 
-  bool _canShow() {
-    final EditorState editorState = ref.read(editorProvider);
-    return editorState.hasAnyPoint &&
-        !EditorFlightLoopPreview.isLoopTabOpen(editorState);
-  }
+  bool _canShow() => _canShowFor(ref.read(editorProvider));
+
+  // 점 1개 타구를 만드는 중에는 점 위 안내만 보임 (두 판이 함께 뜨지 않게)
+  static bool _canShowFor(EditorState state) =>
+      state.hasAnyPoint &&
+      state.selectedFlight?.points.length != 1 &&
+      !EditorFlightLoopPreview.isLoopTabOpen(state);
 
   @override
   Widget build(BuildContext context) {
@@ -73,12 +75,7 @@ class _EditorGuideCardState extends ConsumerState<EditorGuideCard> {
       },
     );
     final EditorGuideStep? step = ref.watch(editorGuideProvider);
-    final bool canShow = ref.watch(
-      editorProvider.select(
-        (EditorState state) =>
-            state.hasAnyPoint && !EditorFlightLoopPreview.isLoopTabOpen(state),
-      ),
-    );
+    final bool canShow = ref.watch(editorProvider.select(_canShowFor));
     return BsAnimatedSize(
       alignment: Alignment.bottomCenter,
       child: step == null || !canShow

@@ -114,6 +114,8 @@ class EditorOptionPair extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 큰 글자: 절반 폭에서는 선택지 글자가 작아지거나 끊겨 위아래로
+    if (BsTypography.isLargeText(context)) return _buildStacked();
     if (firstChoiceLabels.isEmpty) return _buildSideBySide();
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) =>
@@ -122,21 +124,22 @@ class EditorOptionPair extends StatelessWidget {
             firstChoiceLabels,
             (constraints.maxWidth - BsSpacing.md) / 2,
           )
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                first,
-                if (stackedSecond ?? second
-                    case final Widget below) ...<Widget>[
-                  const SizedBox(height: BsSpacing.sm),
-                  below,
-                ],
-              ],
-            )
+          ? _buildStacked()
           : _buildSideBySide(),
     );
   }
+
+  Widget _buildStacked() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: <Widget>[
+      first,
+      for (final Widget below in <Widget?>[
+        stackedSecond ?? second,
+        third,
+      ].nonNulls) ...<Widget>[const SizedBox(height: BsSpacing.sm), below],
+    ],
+  );
 
   Widget _buildSideBySide() {
     final Widget? second = this.second;

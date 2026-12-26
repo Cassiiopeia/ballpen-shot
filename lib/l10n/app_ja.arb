@@ -245,7 +245,7 @@
   "analysisStatusPointCount": "ポイント{count}個",
   "analysisStatusNotFound": "未検出",
   "analysisStatusFailedCount": "失敗{count}件",
-  "analysisStatusApplyAuto": "自動の軌道を適用",
+  "analysisStatusApplyAuto": "自動の軌道{count}本を適用",
   "analysisStatusImpactNotFound": "インパクトが見つかりませんでした",
   "queueTitle": "解析",
   "queueDismissAll": "すべて消去",
