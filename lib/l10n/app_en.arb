@@ -590,5 +590,5 @@
   "recentlyDeletedEmptyQuestion": "{count, plural, =1{Delete 1 shot for good?} other{Delete all {count} shots for good?}}",
   "recentlyDeletedIrreversible": "This can’t be undone",
   "recentlyDeletedShortcut": "Empty recently deleted",
-  "libraryDeletedRetentionHint": "Restore it from Recently deleted for 30 days"
+  "libraryDeletedRetentionHint": "You can restore it for 30 days"
 }
