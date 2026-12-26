@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sheet.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_state.dart';
 import 'package:ballpen_shot/features/video_import/presentation/video_import_labels.dart';
@@ -50,6 +51,11 @@ class HomePickVideoAction extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         _buildOpenFailedMessage(texts, importState),
+        // 공간 부족이면 지운 샷을 비우러 가는 길
+        if (importState.phase == VideoImportPhase.stoppedForLowSpace)
+          const RecentlyDeletedShortcut(
+            padding: EdgeInsets.only(bottom: BsSpacing.floatingStackGap),
+          ),
         _RemainingAnalysisLine(isFloating: isFloating),
         _buildPickVideoButton(texts, isImportRunning: importState.isRunning),
       ],

@@ -577,5 +577,18 @@
   "editorBatchRetry": "{count}件を再試行",
   "libraryResaveAction": "もう一度保存",
   "editorBatchExcluded": "保存する線がない{count}件は除きました",
-  "editorBatchNotSaved": "{count}件は保存していません"
+  "editorBatchNotSaved": "{count}件は保存していません",
+  "recentlyDeletedTitle": "最近削除した項目",
+  "recentlyDeletedEmpty": "削除したショットはありません",
+  "recentlyDeletedNote": "削除したショットは30日後に完全に削除されます",
+  "recentlyDeletedDaysLeft": "残り{days}日",
+  "recentlyDeletedSoon": "まもなく削除されます",
+  "recentlyDeletedRestore": "元に戻す",
+  "recentlyDeletedRemove": "今すぐ削除",
+  "recentlyDeletedEmptyAll": "すべて削除",
+  "recentlyDeletedRemoveQuestion": "このショットを完全に削除しますか？",
+  "recentlyDeletedEmptyQuestion": "ショット{count}本をすべて削除しますか？",
+  "recentlyDeletedIrreversible": "削除すると元に戻せません",
+  "recentlyDeletedShortcut": "最近削除した項目を空にする",
+  "libraryDeletedRetentionHint": "30日間は元に戻せます"
 }

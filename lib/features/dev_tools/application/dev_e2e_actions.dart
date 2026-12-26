@@ -76,13 +76,14 @@ class DevE2eActions {
     return (controller: controller, session: session);
   }
 
-  /// 보관함 비우기: 모든 샷 삭제 > 끝난 분석 현황 지우기 > 지운 샷 수
+  /// 보관함 비우기: 모든 샷 삭제 > 최근 삭제 비우기 > 끝난 분석 현황 지우기 > 지운 샷 수
   Future<int> clearLibrary() async {
     final List<Shot> shots =
         _ref.read(shotLibraryProvider).value?.shots ?? const <Shot>[];
-    await _ref.read(shotLibraryProvider.notifier).deleteShots(<String>{
-      for (final Shot shot in shots) shot.id,
-    });
+    final ShotLibraryNotifier library = _ref.read(shotLibraryProvider.notifier);
+    await library.deleteShots(<String>{for (final Shot shot in shots) shot.id});
+    // 시험용 비우기는 최근 삭제까지 지움
+    await library.emptyTrash();
     _ref.read(analysisQueueProvider.notifier).dismissAllFinished();
     AppLogger.info(_logTag, 'library cleared : count=${shots.length}');
     return shots.length;

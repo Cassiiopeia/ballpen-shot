@@ -351,7 +351,7 @@ void main() {
           isFalse,
         );
       },
-      '여러 개 삭제: 색인에서 빠지고 영상 사본·미리보기 파일도 삭제': () async {
+      '여러 개 삭제: 최근 삭제로 옮기고 파일은 남김 > 되살리기 > 완전 삭제 때만 파일 삭제': () async {
         await resetFixture();
         final FileShotRepository repository = createRepository();
         final List<Shot> shots = <Shot>[];
@@ -372,6 +372,27 @@ void main() {
         });
 
         expect(index.shots.single.id, shots[1].id);
+        // 다시 켜도 파일과 최근 삭제 목록이 남고, 되살리면 만든 순서 자리
+        final FileShotRepository reopened = createRepository();
+        expect((await reopened.loadIndex()).trashedShots, hasLength(2));
+        for (final Shot deletedShot in <Shot>[shots[0], shots[2]]) {
+          expect(
+            await resolveFile(deletedShot.videoRelativePath).exists(),
+            isTrue,
+          );
+        }
+        final ShotLibraryIndex restored = await reopened.restoreShots(<String>{
+          shots[0].id,
+        });
+        expect(restored.shots.map((Shot shot) => shot.id), <String>[
+          shots[0].id,
+          shots[1].id,
+        ]);
+        // 보관함에 있는 샷은 완전 삭제 대상이 아님
+        await reopened.purgeShots(<String>{shots[0].id, shots[2].id});
+        expect(await resolveFile(shots[0].videoRelativePath).exists(), isTrue);
+        await reopened.deleteShots(<String>{shots[0].id});
+        await reopened.purgeShots(<String>{shots[0].id});
         for (final Shot deletedShot in <Shot>[shots[0], shots[2]]) {
           expect(
             await resolveFile(deletedShot.videoRelativePath).exists(),
@@ -387,6 +408,35 @@ void main() {
           (await createRepository().loadIndex()).shots.single.id,
           shots[1].id,
         );
+      },
+      '최근 삭제 30일: 만료를 처음 본 날은 남기고 다음 날 실행에서 삭제': () async {
+        await resetFixture();
+        now = DateTime(2026, 12, 2, 10);
+        final FileShotRepository repository = createRepository();
+        final Shot shot = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        await repository.deleteShots(<String>{shot.id});
+
+        // 30일 전 > 만료 첫 확인(같은 날 두 번) > 시계가 돌아오면 표시 지움
+        for (final (DateTime openedAt, bool isMarked) in <(DateTime, bool)>[
+          (DateTime(2027, 1, 1, 9), false),
+          (DateTime(2027, 1, 1, 11), true),
+          (DateTime(2027, 1, 1, 23), true),
+          (DateTime(2026, 12, 3), false),
+          (DateTime(2027, 1, 5), true),
+        ]) {
+          now = openedAt;
+          final ShotLibraryIndex index = await createRepository().loadIndex();
+          expect(index.trashedShots.single.expiredSeenAt != null, isMarked);
+          expect(await resolveFile(shot.videoRelativePath).exists(), isTrue);
+        }
+
+        now = DateTime(2027, 1, 6);
+        expect((await createRepository().loadIndex()).trashedShots, isEmpty);
+        expect(await resolveFile(shot.videoRelativePath).exists(), isFalse);
       },
       '미리보기 추출이 실패해도 샷은 저장되고 미리보기만 없음': () async {
         await resetFixture();

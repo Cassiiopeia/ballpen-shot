@@ -1139,5 +1139,20 @@
   "editorBatchExcluded": "저장할 선이 없는 {count}개는 뺐어요",
   "@editorBatchExcluded": {"placeholders": {"count": {"type": "int"}}},
   "editorBatchNotSaved": "{count}개는 저장하지 않았어요",
-  "@editorBatchNotSaved": {"placeholders": {"count": {"type": "int"}}}
+  "@editorBatchNotSaved": {"placeholders": {"count": {"type": "int"}}},
+  "recentlyDeletedTitle": "최근 삭제",
+  "recentlyDeletedEmpty": "지운 샷이 없어요",
+  "recentlyDeletedNote": "지운 샷은 30일 뒤에 완전히 지워요",
+  "recentlyDeletedDaysLeft": "{days}일 남음",
+  "@recentlyDeletedDaysLeft": {"placeholders": {"days": {"type": "int"}}},
+  "recentlyDeletedSoon": "곧 지워져요",
+  "recentlyDeletedRestore": "되살리기",
+  "recentlyDeletedRemove": "바로 지우기",
+  "recentlyDeletedEmptyAll": "모두 비우기",
+  "recentlyDeletedRemoveQuestion": "이 샷을 완전히 지울까요?",
+  "recentlyDeletedEmptyQuestion": "샷 {count}개를 모두 지울까요?",
+  "@recentlyDeletedEmptyQuestion": {"placeholders": {"count": {"type": "int"}}},
+  "recentlyDeletedIrreversible": "지우면 되살릴 수 없어요",
+  "recentlyDeletedShortcut": "최근 삭제 비우기",
+  "libraryDeletedRetentionHint": "30일 동안 되살릴 수 있어요"
 }

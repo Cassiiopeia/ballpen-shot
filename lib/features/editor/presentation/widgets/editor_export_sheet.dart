@@ -18,6 +18,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_state.dart
 import 'package:ballpen_shot/features/editor/presentation/widgets/export_result_scene.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/detached_save_notice.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
@@ -248,6 +249,10 @@ class EditorExportSheet extends ConsumerWidget {
             case final String message)
           ExportMessageText(message),
         const SizedBox(height: BsSpacing.xl),
+        if (notifier.didRunOutOfStorage)
+          const RecentlyDeletedShortcut(
+            padding: EdgeInsets.only(bottom: BsSpacing.sm),
+          ),
         ..._buildRetryButtons(context, notifier),
       ],
       VideoExportStatus.cancelled => _buildRetryButtons(context, notifier),

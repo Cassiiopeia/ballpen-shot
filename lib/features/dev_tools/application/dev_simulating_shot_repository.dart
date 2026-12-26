@@ -107,6 +107,18 @@ class DevSimulatingShotRepository implements ShotRepository {
   }
 
   @override
+  Future<ShotLibraryIndex> restoreShots(Set<String> shotIds) {
+    _throwIfSaveFailureSimulated();
+    return _inner.restoreShots(shotIds);
+  }
+
+  @override
+  Future<ShotLibraryIndex> purgeShots(Set<String> shotIds) {
+    _throwIfSaveFailureSimulated();
+    return _inner.purgeShots(shotIds);
+  }
+
+  @override
   Future<ShotLibraryIndex> saveDefaultStyle(TrajectoryStyle style) {
     _throwIfSaveFailureSimulated();
     return _inner.saveDefaultStyle(style);

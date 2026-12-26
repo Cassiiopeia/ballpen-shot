@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_parts.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/export_result_scene.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -121,6 +122,10 @@ class EditorExportBatchPanel extends ConsumerWidget {
         const SizedBox(height: BsSpacing.sm),
       ],
       if (remaining > 0) ...<Widget>[
+        if (ref.read(videoExportProvider.notifier).didRunOutOfStorage)
+          const RecentlyDeletedShortcut(
+            padding: EdgeInsets.only(bottom: BsSpacing.sm),
+          ),
         _buildButton(
           label: batch.hasUnattempted
               ? texts.editorBatchSaveRemaining(remaining)
