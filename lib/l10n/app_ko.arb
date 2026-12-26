@@ -1126,7 +1126,7 @@
   "@editorBatchRunning": {"placeholders": {"total": {"type": "int"}, "current": {"type": "int"}}},
   "editorExportLongNote": "긴 영상이라 시간이 조금 걸려요",
   "editorContinueInBackground": "백그라운드에서 계속",
-  "editorStageGallery": "갤러리에 넣는 중",
+  "editorStageGallery": "갤러리에 넣고 있어요",
   "editorBatchSaved": "{count}개를 저장했어요",
   "@editorBatchSaved": {"placeholders": {"count": {"type": "int"}}},
   "editorBatchPartlySaved": "{total}개 중 {saved}개를 저장했어요",

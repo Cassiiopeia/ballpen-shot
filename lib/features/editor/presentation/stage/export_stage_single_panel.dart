@@ -27,15 +27,16 @@ ExportStagePanel buildExportSinglePanel(
   if (export.isBusy || export.status == VideoExportStatus.idle) {
     return (
       phaseKey: VideoExportStatus.running,
-      words: ExportStageWords(
-        title: texts.editorExportRunning,
-        message: export.isSavingAfterExport
-            ? texts.editorStageGallery
-            : isLongExport
-            ? texts.editorExportLongNote
-            : _stageLabelOf(texts, export.stage, ref),
-        progress: progress,
-      ),
+      // 갤러리 단계: 다 만든 뒤라 숫자 없이 지금 하는 일만
+      words: export.isSavingAfterExport
+          ? ExportStageWords(title: texts.editorStageGallery)
+          : ExportStageWords(
+              title: texts.editorExportRunning,
+              message: isLongExport
+                  ? texts.editorExportLongNote
+                  : _stageLabelOf(texts, export.stage, ref),
+              progress: progress,
+            ),
       buttons: _buildRunningButton(context, ref, export, onClose),
     );
   }

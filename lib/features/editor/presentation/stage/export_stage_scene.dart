@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
+import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_backdrop.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_layout.dart';
 import 'package:ballpen_shot/features/library/domain/shot_thumbnail_frame.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -16,7 +17,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 저장 장면: 저장하는 영상의 한 장 위에 실제 궤적이 진행률만큼 그려짐
-/// 장면 한 장 읽기 > 영상 자리 맞추기(자르지 않음, 남는 곳은 흐린 같은 장면) > 어둠 > 선
+/// 장면 한 장 읽기 > 영상 자리 맞추기(자르지 않음, 남는 곳은 장면 색 바탕) > 어둠 > 선
 class ExportStageScene extends ConsumerStatefulWidget {
   const ExportStageScene({
     super.key,
@@ -43,6 +44,8 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
   static const double _completedShade = 0.08;
   static const double _failedShade = 0.68;
   static const double _failedLineOpacity = 0.45;
+  // 위아래가 남는 영상의 세로 자리 (-1 위 끝, 0 가운데)
+  static const double _letterboxedAlignmentY = -0.22;
 
   late final AnimationController _drawn = AnimationController(vsync: this);
   Uint8List? _frameBytes;
@@ -136,17 +139,27 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
       builder: (BuildContext context, BoxConstraints constraints) {
         final Size screen = constraints.biggest;
         final Size video = _toVideoSize(screen, aspectRatio);
+        final bool isLetterboxed = video.height < screen.height;
+        // 위아래가 남는 영상은 눈높이(가운데보다 위)에
+        final double alignmentY = isLetterboxed ? _letterboxedAlignmentY : 0;
+        final double videoTop =
+            (screen.height - video.height) / 2 * (1 + alignmentY);
         return Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            _buildBlurredFill(),
+            ExportStageBackdrop(
+              frameBytes: _frameBytes,
+              videoTopFraction: videoTop / screen.height,
+              videoBottomFraction: (videoTop + video.height) / screen.height,
+            ),
             // 가로 영상은 화면보다 낮고, 꽉 채운 세로 영상은 화면보다 넓음
             OverflowBox(
+              alignment: Alignment(0, alignmentY),
               minWidth: video.width,
               maxWidth: video.width,
               minHeight: video.height,
               maxHeight: video.height,
-              child: _buildVideo(context),
+              child: _buildVideo(context, isEdgeFaded: isLetterboxed),
             ),
           ],
         );
@@ -171,30 +184,8 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
     return isLineKept ? covered : contained;
   }
 
-  /// 남는 곳: 같은 장면을 아주 작게 풀어 늘려 흐리게 (프레임마다 흐림 필터를 돌리지 않음)
-  Widget _buildBlurredFill() {
-    final Uint8List? bytes = _frameBytes;
-    if (bytes == null) return const ColoredBox(color: BsColors.background);
-    return ColoredBox(
-      color: BsColors.background,
-      child: Opacity(
-        opacity: 1 - _runningShade,
-        child: Image(
-          image: ResizeImage(
-            MemoryImage(bytes),
-            width: BsSizes.exportBlurSourceWidthPixels,
-          ),
-          fit: BoxFit.cover,
-          filterQuality: FilterQuality.medium,
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-        ),
-      ),
-    );
-  }
-
   /// 영상 자리: 장면 > 어둠 > 선 (좌우 반전 저장이면 장면과 선을 함께 뒤집음)
-  Widget _buildVideo(BuildContext context) {
+  Widget _buildVideo(BuildContext context, {bool isEdgeFaded = false}) {
     final Uint8List? bytes = _frameBytes;
     final Duration duration = BsMotion.resolve(context, BsMotion.exportReveal);
     final double shade = widget.isFailed
@@ -202,10 +193,9 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
         : widget.isCompleted
         ? _completedShade
         : _runningShade;
-    return Stack(
+    final Widget picture = Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        const ColoredBox(color: BsColors.background),
         if (bytes != null)
           Transform.flip(
             flipX: widget.request.isMirrored,
@@ -220,6 +210,14 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
           duration: duration,
           color: BsColors.background.withValues(alpha: shade),
         ),
+      ],
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        if (isEdgeFaded)
+          _fadeVerticalEdges(picture)
+        else ...<Widget>[const ColoredBox(color: BsColors.background), picture],
         Transform.flip(
           flipX: widget.request.isMirrored,
           child: AnimatedOpacity(
@@ -231,6 +229,26 @@ class _ExportStageSceneState extends ConsumerState<ExportStageScene>
       ],
     );
   }
+
+  /// 바탕과 만나는 위아래를 부드럽게 녹임 (선은 흐려지지 않게 장면에만)
+  Widget _fadeVerticalEdges(Widget picture) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (Rect bounds) {
+      final double fade = BsSizes.exportEdgeFadeHeight / bounds.height;
+      return LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          BsColors.background.withValues(alpha: 0),
+          BsColors.background,
+          BsColors.background,
+          BsColors.background.withValues(alpha: 0),
+        ],
+        stops: <double>[0, fade, 1 - fade, 1],
+      ).createShader(bounds);
+    },
+    child: picture,
+  );
 
   /// 타구 선: 저장 영상과 같은 painter, 첫 출발 > 마지막 착지 구간을 진행률이 지나감
   Widget _buildLines() {
