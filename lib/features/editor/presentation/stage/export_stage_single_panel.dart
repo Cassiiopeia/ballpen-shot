@@ -29,7 +29,9 @@ ExportStagePanel buildExportSinglePanel(
       phaseKey: VideoExportStatus.running,
       words: ExportStageWords(
         title: texts.editorExportRunning,
-        message: isLongExport
+        message: export.isSavingAfterExport
+            ? texts.editorStageGallery
+            : isLongExport
             ? texts.editorExportLongNote
             : _stageLabelOf(texts, export.stage, ref),
         progress: progress,
