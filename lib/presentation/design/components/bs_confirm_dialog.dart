@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/format/phrase_line_break.dart';
 import '../tokens/bs_colors.dart';
 import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
@@ -248,7 +249,8 @@ class _DialogPanel extends StatelessWidget {
                       if (message != null) ...<Widget>[
                         const SizedBox(height: BsSpacing.sm),
                         Text(
-                          message!,
+                          PhraseLineBreak.apply(message!),
+                          semanticsLabel: message,
                           textAlign: TextAlign.center,
                           style: BsTypography.body.copyWith(
                             color: BsColors.textSecondary,

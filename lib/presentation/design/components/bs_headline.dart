@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/core/format/phrase_line_break.dart';
 import '../tokens/bs_typography.dart';
 
 /// 시트·대화상자 가운데 큰 제목
@@ -16,7 +16,7 @@ class BsHeadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Widget headline = Text(
-      KoreanLineBreak.keepWordsWhole(title),
+      PhraseLineBreak.apply(title),
       semanticsLabel: title,
       textAlign: TextAlign.center,
       style: BsTypography.headline,
