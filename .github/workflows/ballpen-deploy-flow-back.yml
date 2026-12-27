@@ -1,6 +1,6 @@
 # deploy 에서 생긴 커밋(버전 올림, README 버전 줄)을 main 으로 되돌리기
 # GITHUB_TOKEN 으로 push: 다른 워크플로를 깨우지 않음 (스토어·배포 워크플로는 deploy push 에만 반응)
-# PR 을 만들지 않음: main 대상 PR 은 릴리스 워크플로(자동 병합)를 깨움
+# PR 을 만들지 않음: 사람 확인 없이 바로 되돌림
 name: ballpen deploy flow back
 
 on:
@@ -32,6 +32,7 @@ jobs:
         run: |
           git config user.email "action@github.com"
           git config user.name "GitHub Action"
+          # 병합 커밋 문구에 skip ci 표시 금지: main 맨 위가 다음 릴리스 PR(main > deploy)의 head 라 릴리스 워크플로가 건너뜀
           # push 가 밀리면 main 을 다시 받아 처음부터 (3회)
           for attempt in 1 2 3; do
             git fetch origin main deploy
@@ -40,7 +41,7 @@ jobs:
               echo "main already has every deploy commit"
               exit 0
             fi
-            if ! git merge --no-ff origin/deploy -m "chore: merge deploy version commits back into main [skip ci]"; then
+            if ! git merge --no-ff origin/deploy -m "chore: merge deploy version commits back into main"; then
               echo "::error::deploy does not merge into main cleanly. Merge it by hand."
               exit 1
             fi
