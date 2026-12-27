@@ -7,19 +7,21 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 가로 스크롤 줄: 더 넘길 내용이 남은 쪽 끝을 흐리게 해 이어짐을 알린다 (#601)
+/// 스크롤 줄(기본 가로, 세로 가능): 더 넘길 내용이 남은 쪽 끝을 흐리게 해 이어짐을 알린다 (#601)
 class BsEdgeFadeScroll extends StatefulWidget {
   const BsEdgeFadeScroll({
     required this.child,
     this.clipBehavior = Clip.hardEdge,
     this.initialOffset = 0,
+    this.scrollDirection = Axis.horizontal,
     super.key,
   });
 
   final Widget child;
   final Clip clipBehavior;
-  // 처음 열 때의 가로 위치 (고른 항목을 화면 안에)
+  // 처음 위치 (고른 항목을 화면 안에). 늦게 도착한 값은 손대기 전에만 따라감
   final double initialOffset;
+  final Axis scrollDirection;
 
   @override
   State<BsEdgeFadeScroll> createState() => _BsEdgeFadeScrollState();
@@ -31,6 +33,7 @@ class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
   );
   bool _isStartFaded = false;
   bool _isEndFaded = false;
+  bool _isTouched = false;
 
   @override
   void initState() {
@@ -38,6 +41,21 @@ class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
     _scrollController.addListener(_syncEdges);
     // 첫 배치가 끝나야 넘칠지 알 수 있다
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncEdges());
+  }
+
+  @override
+  void didUpdateWidget(BsEdgeFadeScroll oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isTouched && widget.initialOffset != oldWidget.initialOffset) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jumpToInitial());
+    }
+  }
+
+  void _jumpToInitial() {
+    if (!mounted || _isTouched || !_scrollController.hasClients) return;
+    _scrollController.jumpTo(
+      widget.initialOffset.clamp(0, _scrollController.position.maxScrollExtent),
+    );
   }
 
   @override
@@ -67,15 +85,18 @@ class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
         _syncEdges();
         return false;
       },
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        // 빌드마다 새 함수 > 흐림 상태가 바뀌면 다시 그림 (같은 메서드 참조는 다시 그리지 않음)
-        shaderCallback: (Rect bounds) => _buildFadeShader(bounds),
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          clipBehavior: widget.clipBehavior,
-          child: widget.child,
+      child: Listener(
+        onPointerDown: (_) => _isTouched = true,
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          // 빌드마다 새 함수 > 흐림 상태가 바뀌면 다시 그림 (같은 메서드 참조는 다시 그리지 않음)
+          shaderCallback: (Rect bounds) => _buildFadeShader(bounds),
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            scrollDirection: widget.scrollDirection,
+            clipBehavior: widget.clipBehavior,
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -86,10 +107,14 @@ class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
     final Color opaque = BsColors.background;
     final Color clear = BsColors.background.withValues(alpha: 0);
     // 줄이 좁아도 양쪽 흐림이 가운데를 넘지 않게 절반에서 멈춘다
-    final double fadeStop = bounds.width <= 0
+    final bool isHorizontal = widget.scrollDirection == Axis.horizontal;
+    final double extent = isHorizontal ? bounds.width : bounds.height;
+    final double fadeStop = extent <= 0
         ? 0.5
-        : math.min(BsSpacing.xl / bounds.width, 0.5);
+        : math.min(BsSpacing.xl / extent, 0.5);
     return LinearGradient(
+      begin: isHorizontal ? Alignment.centerLeft : Alignment.topCenter,
+      end: isHorizontal ? Alignment.centerRight : Alignment.bottomCenter,
       colors: <Color>[
         _isStartFaded ? clear : opaque,
         opaque,

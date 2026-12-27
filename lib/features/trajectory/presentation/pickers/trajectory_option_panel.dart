@@ -47,12 +47,15 @@ class TrajectoryOptionPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           _buildHeader(),
-          const SizedBox(height: BsSpacing.md),
+          const SizedBox(height: BsSpacing.sm),
           child,
         ],
       ),
     );
-    const EdgeInsets inset = EdgeInsets.all(BsSpacing.cardInset);
+    const EdgeInsets inset = EdgeInsets.symmetric(
+      horizontal: BsSpacing.cardInset,
+      vertical: BsSpacing.md,
+    );
     return isEmbedded
         ? Padding(padding: inset, child: body)
         : BsPanel(padding: inset, child: body);

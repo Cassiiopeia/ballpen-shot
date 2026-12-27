@@ -9,6 +9,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -30,36 +31,39 @@ class IntroLinePicker extends ConsumerWidget {
     final LockedStylePreviewNotifier previewNotifier = ref.read(
       lockedStylePreviewProvider.notifier,
     );
-    return ListView(
-      // 장면과 제목 사이
-      padding: const EdgeInsets.only(top: BsSpacing.lg),
-      children: <Widget>[
-        Semantics(
-          header: true,
-          child: Text(
-            KoreanLineBreak.keepWordsWhole(title),
-            semanticsLabel: title,
-            style: BsTypography.headline,
-          ),
-        ),
-        const SizedBox(height: BsSpacing.md),
-        TrajectoryStylePanels(
-          texts: TrajectoryStylePanelTexts.of(texts),
-          shown: preview ?? shown,
-          saved: saved,
-          hasAllLineStyles: ref.watch(
-            featureAccessProvider.select(
-              (FeatureAccess access) => access.hasAllLineStyles,
+    // 넘치는 화면(낮은 폰·큰 글자)은 끝이 흐려져 더 있음이 보임
+    return BsEdgeFadeScroll(
+      scrollDirection: Axis.vertical,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              KoreanLineBreak.keepWordsWhole(title),
+              semanticsLabel: title,
+              style: BsTypography.headline,
             ),
           ),
-          isDetailCollapsible: true,
-          onSave: (TrajectoryStyle changed) {
-            previewNotifier.clear();
-            ref.read(shotLibraryProvider.notifier).saveDefaultStyle(changed);
-          },
-          onLocked: previewNotifier.show,
-        ),
-      ],
+          const SizedBox(height: BsSpacing.sm),
+          TrajectoryStylePanels(
+            texts: TrajectoryStylePanelTexts.of(texts),
+            shown: preview ?? shown,
+            saved: saved,
+            hasAllLineStyles: ref.watch(
+              featureAccessProvider.select(
+                (FeatureAccess access) => access.hasAllLineStyles,
+              ),
+            ),
+            isDetailCollapsible: true,
+            onSave: (TrajectoryStyle changed) {
+              previewNotifier.clear();
+              ref.read(shotLibraryProvider.notifier).saveDefaultStyle(changed);
+            },
+            onLocked: previewNotifier.show,
+          ),
+        ],
+      ),
     );
   }
 }
