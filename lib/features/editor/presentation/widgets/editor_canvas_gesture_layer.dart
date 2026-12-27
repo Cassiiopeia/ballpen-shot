@@ -407,26 +407,20 @@ class _EditorCanvasGestureLayerState
         isDragStart: isDragStart,
       );
 
-  /// 점 추가 중 선에 바짝 누른 채 끎: 점을 넣고 바로 그 점을 끔
-  void _addPointToDrag() {
-    if (_pressedPointIndex != null ||
-        !_canEditPoints ||
-        _addingFlight == null) {
-      return;
-    }
-    final Offset? shownLinePosition = _addPointFromButton(
-      _pressedPosition,
-      isDragStart: true,
-    );
-    if (shownLinePosition == null) return;
-    _pressedPointIndex = ref.read(editorProvider).selectedPointIndex;
-    _grabOffset = shownLinePosition - _pressedPosition;
-  }
+  /// 점 추가 중 선에 바짝 누른 채 끎: 점만 넣음 (끌기는 손을 뗀 뒤, 이어서 끌면 선이 무너짐 #1037)
+  bool _didAddPointOnDragStart() =>
+      _pressedPointIndex == null &&
+      _canEditPoints &&
+      _addingFlight != null &&
+      _addPointFromButton(_pressedPosition, isDragStart: true) != null;
 
   /// 끌기 시작 (손가락 수가 바뀌면 끝 > 시작이 다시 옴)
   void _onScaleStart(ScaleStartDetails details) {
-    if (details.pointerCount == 1 && !_hasUsedMultiplePointers) {
-      _addPointToDrag();
+    if (details.pointerCount == 1 &&
+        !_hasUsedMultiplePointers &&
+        _didAddPointOnDragStart()) {
+      _gestureMode = CanvasGestureMode.none;
+      return;
     }
     final int? pressedPointIndex = _pressedPointIndex;
     _gestureMode = CanvasGestureMode.resolve(
