@@ -22,7 +22,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart'
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 타구 줄 (영상 위 가운데에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
@@ -152,7 +151,7 @@ class EditorContextRow extends ConsumerWidget {
   }
 
   /// 이전 점, 다음 점 > 점 번호(남는 폭) > 닫기(X), 점 삭제(위험 동작)
-  /// 큰 글자에서는 줄을 바꿔 모든 버튼이 보임
+  /// 큰 글자이거나 폭이 모자라면 줄을 바꿔 모든 버튼이 보임
   Widget _buildEditingPointRow(
     BuildContext context,
     AppLocalizations texts,
@@ -170,10 +169,12 @@ class EditorContextRow extends ConsumerWidget {
       _buildButton(
         texts.editorPreviousPoint,
         () => _selectPointByStep(editorNotifier, editorState, _previousStep),
+        isDense: true,
       ),
       _buildButton(
         texts.editorNextPoint,
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
+        isDense: true,
       ),
       Expanded(child: position),
       BsIconButton(
@@ -191,22 +192,10 @@ class EditorContextRow extends ConsumerWidget {
           pointIndex: selectedPointIndex,
         ),
         isDestructive: true,
+        isDense: true,
       ),
     ];
-    if (!BsTypography.isLargeText(context)) return _buildLine(buttons);
-    return Padding(
-      padding: const EdgeInsets.all(BsSpacing.sm),
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: BsSpacing.xs,
-        runSpacing: BsSpacing.xs,
-        children: <Widget>[
-          for (final Widget button in buttons)
-            button is Expanded ? button.child : button,
-        ],
-      ),
-    );
+    return _buildLine(buttons);
   }
 
   /// 안내 문구 > 취소, 궤적 만들기(주 버튼)
@@ -261,10 +250,12 @@ class EditorContextRow extends ConsumerWidget {
     bool isPrimary = false,
     bool isDestructive = false,
     bool isTextOnly = false,
+    bool isDense = false,
   }) {
     return BsPillButton(
       label: label,
       isCompact: true,
+      isDense: isDense,
       isPrimary: isPrimary,
       isDestructive: isDestructive,
       isTextOnly: isTextOnly,
