@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/free_line_style.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
@@ -24,7 +24,7 @@ class IntroLinePicker extends ConsumerWidget {
     final TrajectoryStyle shown = ref.watch(newVideoStyleProvider);
     final TrajectoryStyle saved =
         ref.watch(shotLibraryProvider).value?.defaultStyle ??
-        trajectoryPresets.first.style;
+        unsavedDefaultLineStyle;
     final TrajectoryStyle? preview = ref.watch(lockedStylePreviewProvider);
     final AppLocalizations texts = AppLocalizations.of(context);
     final String title = texts.introPickTitle;
@@ -56,6 +56,11 @@ class IntroLinePicker extends ConsumerWidget {
               ),
             ),
             isDetailCollapsible: true,
+            canToggleFadeOut: ref.watch(
+              featureAccessProvider.select(
+                (FeatureAccess access) => access.canToggleFadeOut,
+              ),
+            ),
             onSave: (TrajectoryStyle changed) {
               previewNotifier.clear();
               ref.read(shotLibraryProvider.notifier).saveDefaultStyle(changed);

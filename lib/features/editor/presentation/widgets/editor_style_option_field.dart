@@ -23,6 +23,7 @@ class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
     required this.valueOf,
     required this.withValue,
     this.isLabelInline = false,
+    this.isFadeToggle = false,
   });
 
   /// 켬·끔 선택지 (켬 문구는 바꿀 수 있음)
@@ -47,6 +48,8 @@ class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
 
   final String label;
   final bool isLabelInline;
+  // 자동 페이드 칸 (잠금은 canToggleFadeOut 을 따름)
+  final bool isFadeToggle;
   final List<BsSegmentOption<T>> options;
   // 스타일 > 이 옵션의 현재 값
   final T Function(TrajectoryStyle style) valueOf;
@@ -58,11 +61,18 @@ class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
     final T selectedValue = ref.watch(
       editorProvider.select((EditorState state) => valueOf(state.style)),
     );
-    final bool isLocked = !ref.watch(
+    final bool hasAllLineStyles = ref.watch(
       featureAccessProvider.select(
         (FeatureAccess access) => access.hasAllLineStyles,
       ),
     );
+    final bool canToggleFadeOut = ref.watch(
+      featureAccessProvider.select(
+        (FeatureAccess access) => access.canToggleFadeOut,
+      ),
+    );
+    final bool isLocked =
+        !hasAllLineStyles && !(isFadeToggle && canToggleFadeOut);
     void apply(T nextValue) => ref
         .read(editorProvider.notifier)
         .updateStyle((TrajectoryStyle style) => withValue(style, nextValue));
