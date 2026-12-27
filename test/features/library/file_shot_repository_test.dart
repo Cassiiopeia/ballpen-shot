@@ -490,31 +490,47 @@ void main() {
           DateTime(2027, 3, 2),
         );
       },
-      '만든 시각이 미래인 샷은 새로 시작한 지운 시각부터 30일 (#977)': () async {
-        await resetFixture();
-        now = DateTime(2028, 1, 1);
-        final FileShotRepository repository = createRepository();
-        final Shot shot = (await repository.createShot(
-          sourceVideoPath: sourceVideo.path,
-          videoAspectRatio: 0.5625,
-          content: createTestShotContent(),
-        )).shots.single;
-        now = DateTime(2026, 12, 2);
-        await repository.deleteShots(<String>{shot.id});
-
-        // 30일 전에는 유지, 30일 뒤 만료를 본 다음 날 삭제
-        for (final DateTime openedAt in <DateTime>[
-          DateTime(2026, 12, 3),
-          DateTime(2027, 1, 1),
-          DateTime(2027, 1, 2),
+      '만든 시각이 미래인 샷은 만료를 3번 본 뒤 삭제, 그전에 시계를 고쳐도 30일은 남김 (#977)': () async {
+        // 앱을 열 때마다의 시계: 늘 맞는 경우, 늦은 시계에서 지우고 곧 고쳐진 경우
+        for (final List<DateTime> openedDays in <List<DateTime>>[
+          <DateTime>[
+            DateTime(2026, 12, 3),
+            DateTime(2027, 1, 2),
+            DateTime(2027, 2, 2),
+            DateTime(2027, 3, 5),
+          ],
+          <DateTime>[
+            DateTime(2026, 8, 24),
+            DateTime(2026, 12, 4),
+            DateTime(2026, 12, 5),
+            DateTime(2027, 1, 4),
+            DateTime(2027, 2, 4),
+          ],
         ]) {
-          now = openedAt;
+          await resetFixture();
+          now = DateTime(2028, 1, 1);
+          final FileShotRepository repository = createRepository();
+          final Shot shot = (await repository.createShot(
+            sourceVideoPath: sourceVideo.path,
+            videoAspectRatio: 0.5625,
+            content: createTestShotContent(),
+          )).shots.single;
+          now = openedDays.first;
+          await repository.deleteShots(<String>{shot.id});
+          for (final DateTime openedAt in openedDays) {
+            now = openedAt;
+            await createRepository().loadIndex();
+            expect(
+              await resolveFile(shot.videoRelativePath).exists(),
+              isTrue,
+              reason: '$openedAt',
+            );
+          }
+          // 마지막 만료를 본 다음 날
+          now = openedDays.last.add(const Duration(days: 1));
           await createRepository().loadIndex();
-          expect(await resolveFile(shot.videoRelativePath).exists(), isTrue);
+          expect(await resolveFile(shot.videoRelativePath).exists(), isFalse);
         }
-        now = DateTime(2027, 1, 3);
-        await createRepository().loadIndex();
-        expect(await resolveFile(shot.videoRelativePath).exists(), isFalse);
       },
       '미리보기 추출이 실패해도 샷은 저장되고 미리보기만 없음': () async {
         await resetFixture();
