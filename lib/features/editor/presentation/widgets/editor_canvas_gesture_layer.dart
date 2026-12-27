@@ -405,6 +405,7 @@ class _EditorCanvasGestureLayerState
         displayTime: _displayTime,
         playback: widget.playback,
         isDragStart: isDragStart,
+        videoAspectRatio: widget.videoAspectRatio,
       );
 
   /// 점 추가 중 선에 바짝 누른 채 끎: 점을 넣고 바로 그 점을 끔

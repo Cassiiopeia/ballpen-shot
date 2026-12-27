@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_shaped_line_codec.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 타구 하나의 궤적: 시간순 점 목록과 임팩트 시각. 한 영상에 여러 개 있을 수 있음
@@ -267,7 +268,7 @@ class BallFlight {
     targetDistance: targetDistance,
     carryDistance: carryDistance,
     bounceRestOffset: bounceRestOffset,
-    shapedLine: line,
+    shapedLine: TrajectoryShapedLineCodec.quantize(line),
   );
 
   /// 착지 뒤 튐 교체 (null = 지움)
@@ -386,9 +387,7 @@ class BallFlight {
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
     if (shapedLine.isNotEmpty)
-      _shapedLineKey: <Object?>[
-        for (final TrajectoryPoint point in shapedLine) point.toJson(),
-      ],
+      _shapedLineKey: TrajectoryShapedLineCodec.toJson(shapedLine),
   };
 
   /// JSON > 타구 (객체가 아니면 null, 읽을 수 없는 점은 건너뜀)
@@ -423,11 +422,7 @@ class BallFlight {
       bounceRestOffset: TrajectoryPoint.offsetFromJson(
         json[_bounceRestOffsetKey],
       ),
-      shapedLine: <TrajectoryPoint>[
-        if (json[_shapedLineKey] case final List<Object?> lineValues)
-          for (final Object? lineValue in lineValues)
-            ?TrajectoryPoint.fromJson(lineValue),
-      ],
+      shapedLine: TrajectoryShapedLineCodec.fromJson(json[_shapedLineKey]),
     );
   }
 

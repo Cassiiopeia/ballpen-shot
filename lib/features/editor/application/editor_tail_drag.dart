@@ -63,8 +63,13 @@ class EditorTailDrag {
     final BallFlight? baseFlight = _baseFlight ?? selectedFlight;
     if (baseFlight == null) return null;
     if ((_pointIndex ?? pointIndex) != baseFlight.landingIndex) return null;
-    // 손댄 선은 다시 맞추지 않고 그 선의 착지 쪽만 휨
-    if (baseFlight.shapedLine.isNotEmpty) {
+    // 손댄 선의 끝이 예측 구간이면 다시 맞추지 않고 착지 쪽만 휨 (공중에서 끝난 선은 꼬리를 새로 붙임)
+    final bool isEndPredicted =
+        baseFlight.extrapolatedTail?.isExtrapolated(
+          baseFlight.points.last.time,
+        ) ??
+        false;
+    if (baseFlight.shapedLine.isNotEmpty && isEndPredicted) {
       return baseFlight.bentToLanding(
         storedPosition,
         videoAspectRatio: videoAspectRatio,

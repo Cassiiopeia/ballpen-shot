@@ -47,6 +47,7 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
     Offset framePosition,
     Duration displayTime, {
     required bool isOnShownLine,
+    double? videoAspectRatio,
   }) {
     final BallFlight? flight = state.selectedFlight;
     if (flight == null) return;
@@ -60,6 +61,7 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
         flight,
         point,
         isOnShownLine: isOnShownLine,
+        videoAspectRatio: videoAspectRatio,
       ),
     );
     if (!isOnShownLine) return;

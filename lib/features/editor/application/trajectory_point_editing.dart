@@ -51,6 +51,7 @@ abstract final class TrajectoryPointEditing {
     BallFlight flight,
     TrajectoryPoint point, {
     required bool isOnShownLine,
+    double? videoAspectRatio,
   }) {
     final Offset? onLine = flight.impactTime == null
         ? null
@@ -66,7 +67,11 @@ abstract final class TrajectoryPointEditing {
         .keepingLineOf(flight);
     return isOnShownLine
         ? added
-        : added.bentAt(point.time, point.position - onLine);
+        : added.bentAt(
+            point.time,
+            point.position - onLine,
+            videoAspectRatio: videoAspectRatio,
+          );
   }
 
   /// 착지를 옮긴 선 포함 점 삭제 (같은 시각 점을 뺌)

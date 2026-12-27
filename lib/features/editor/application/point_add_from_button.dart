@@ -18,6 +18,7 @@ Offset? addPointFromButton({
   required Duration displayTime,
   required EditorPlayback playback,
   bool isDragStart = false,
+  double? videoAspectRatio,
 }) {
   final PointAddPlacement placement = PointAddPlacement.resolve(
     flight: flight,
@@ -37,6 +38,7 @@ Offset? addPointFromButton({
       viewTransform.toNormalizedPosition(shownLinePosition ?? viewportPosition),
       displayTime,
       isOnShownLine: shownLinePosition != null,
+      videoAspectRatio: videoAspectRatio,
     );
   } else {
     notifier.addOrReplacePoint(
