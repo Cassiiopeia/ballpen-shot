@@ -4,11 +4,15 @@
 name: ballpen deploy flow back
 
 on:
-  # 버전·README 커밋을 만드는 두 워크플로가 끝난 뒤
+  # 사람이 deploy 에 push 한 경우: 버전·README 커밋을 만드는 두 워크플로가 끝난 뒤 바로
+  # 릴리스 경로에서는 걸리지 않음: 두 워크플로를 GITHUB_TOKEN 이 workflow_dispatch 로 깨워, 끝나도 workflow_run 이 없음 (#974)
   workflow_run:
     workflows: ["PROJECT-VERSION-CONTROL", "README VERSION UPDATE"]
     types: [completed]
     branches: [deploy]
+  # 릴리스 경로는 예약 실행이 되돌림: 3시간마다 23분 (UTC, 몰리는 정각 피함), 되돌릴 것이 없으면 바로 끝남
+  schedule:
+    - cron: "23 */3 * * *"
   workflow_dispatch:
 
 permissions:
