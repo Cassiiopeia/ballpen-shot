@@ -1,14 +1,60 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T11:27:04Z",
-    "currentVersion": "0.87.0",
+    "lastUpdated": "2026-12-27T11:45:49Z",
+    "currentVersion": "0.88.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 128
+    "totalReleases": 129
   },
   "releases": [
+    {
+      "version": "0.88.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 1020,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * 분석이 끝나면 치는 앞뒤만 남기고 자동으로 잘라요. 설정에서 끌 수 있어요\n  * 다시 분석한 결과로 지금 선을 바꿀 수 있어요\n  * 선 모양 19가지를 두 줄로 한눈에 보고 골라요\n  * 공이 떨어지면 선이 자연스럽게 사라져요. 처음부터 켜져 있고 끌 수 있어요\n  * 저장할 때 내 영상 위에 공이 날아가는 선이 화면 가득 그려져요\n  * 긴 영상은 분석 전에 알려 주고, 원하는 구간만 골라 분석할 수 있어요\n  * 지운 샷은 30일 동안 '최근 삭제'에서 되살릴 수 있어요\n  * 처음 켤 때 내 선을 고르고, 만든 샷들의 선을 한 번에 바꿀 수 있어요\n  * 영어와 일본어로도 쓸 수 있어요\n\n* **버그 수정**\n  * 착지점을 옮겨도 공이 자연스러운 곡선으로 떨어져요\n  * 같은 타구가 두 번 생기지 않아요\n  * 여러 영상을 고르다 취소해도 바로 다시 고를 수 있어요\n\n* **개선**\n  * 분석 중에 다른 앱에 다녀와도 이어서 분석해요\n  * 분석에 실패하거나 타구를 못 찾으면 하루 무료 횟수가 줄지 않아요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "분석이 끝나면 치는 앞뒤만 남기고 자동으로 잘라요. 설정에서 끌 수 있어요",
+            "다시 분석한 결과로 지금 선을 바꿀 수 있어요",
+            "선 모양 19가지를 두 줄로 한눈에 보고 골라요",
+            "공이 떨어지면 선이 자연스럽게 사라져요. 처음부터 켜져 있고 끌 수 있어요",
+            "저장할 때 내 영상 위에 공이 날아가는 선이 화면 가득 그려져요",
+            "긴 영상은 분석 전에 알려 주고, 원하는 구간만 골라 분석할 수 있어요",
+            "지운 샷은 30일 동안 '최근 삭제'에서 되살릴 수 있어요",
+            "처음 켤 때 내 선을 고르고, 만든 샷들의 선을 한 번에 바꿀 수 있어요",
+            "영어와 일본어로도 쓸 수 있어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "착지점을 옮겨도 공이 자연스러운 곡선으로 떨어져요",
+            "같은 타구가 두 번 생기지 않아요",
+            "여러 영상을 고르다 취소해도 바로 다시 고를 수 있어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "분석 중에 다른 앱에 다녀와도 이어서 분석해요",
+            "분석에 실패하거나 타구를 못 찾으면 하루 무료 횟수가 줄지 않아요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- After analysis, the video is trimmed around your shot automatically. You can turn this off in Settings\n- Reanalyze a video and replace the current line with the new result\n- See all 19 line styles at a glance in two rows and pick one\n- The line fades away after the ball lands. It is on by default and can be turned off\n- While saving, your ball's flight line is drawn full screen over your video\n- For long videos we tell you first, and you can analyze just the part you pick\n- Deleted shots can be restored from Recently deleted for 30 days\n- Pick your line on first launch, and change the line on all your shots at once\n- Now available in English and Japanese\n- The ball now falls in a natural curve even after you move the landing point\n- The same shot no longer appears twice\n- If you cancel while picking several videos, you can pick again right away\n- Analysis continues after you switch to another app\n- A failed analysis or a missed shot no longer uses your free daily count",
+        "ja-JP": "- 解析が終わると、ショットの前後だけを自動でカットします。設定でオフにできます\n- 解析し直した結果で、今の線を置き換えられます\n- 19種類の線を2列でひと目で見て選べます\n- ボールが落ちると線が自然に消えます。はじめからオンで、オフにもできます\n- 保存中、動画の上にボールの飛ぶ線が画面いっぱいに描かれます\n- 長い動画は解析前にお知らせし、選んだ区間だけを解析できます\n- 削除したショットは30日間「最近削除した項目」から元に戻せます\n- 初回起動で線を選び、作ったショットの線をまとめて変更できます\n- 英語と日本語に対応しました\n- 着地点を動かしても、ボールが自然な曲線を描いて落ちます\n- 同じショットが2つできることがなくなりました\n- 複数の動画の選択中にキャンセルしても、すぐに選び直せます\n- 他のアプリに切り替えても解析が続きます\n- 解析の失敗やショット未検出では無料回数が減りません"
+      }
+    },
     {
       "version": "0.87.0",
       "project_type": "flutter",
