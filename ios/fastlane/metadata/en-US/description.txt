@@ -18,11 +18,11 @@ BallPinShot draws your ball's flight as a line over your golf swing videos. All 
 
 ■ Save and share
 · Save the video with the tracer to your photos or share it right away.
-· Choose resolution, how the tracer is shown, and 0.5x slow motion.
+· Choose the resolution. PRO adds line display options and 0.5x slow motion.
 
 ■ Free and PRO
-· Free: analyze up to 3 new videos a day, find a shot again once per video, one line style in any color, with ads.
-· PRO (one-time purchase): unlimited videos, all line styles with thickness and tail, no ads.
+· Free: analyze up to 3 new videos a day, find a shot again once per video, one line style (Tour) in any color, saving at normal speed with the default line display and scorecard style, with ads.
+· PRO (one-time purchase): unlimited videos and re-finds, all line styles with width, tail and line end, landing and apex effects, slow-motion saving, line display options, scorecard styles, joining shots into one video, no ads.
 
 ■ Library
 · Browse your shots by date and mark favorites.

@@ -54,6 +54,29 @@ void main() {
         // 이틀까지는 시간대 이동으로 보고 그대로
         expect(future.rolledTo(DateTime(2026, 12, 26)), same(future));
       },
+      'iOS 스토어 설명의 무료 하루 분석 수·다시 찾기 수가 등록부와 같음 (#788)': () {
+        const Map<String, (String, String)> phrases = <String, (String, String)>{
+          'ko': (
+            '하루 ${FeatureAccess.freeDailyAnalysisCount}개',
+            '영상마다 ${FeatureAccess.freeRefindCount}회',
+          ),
+          'en-US': (
+            'up to ${FeatureAccess.freeDailyAnalysisCount} new videos a day',
+            'find a shot again once',
+          ),
+          'ja': (
+            '1日${FeatureAccess.freeDailyAnalysisCount}本',
+            '動画ごとに${FeatureAccess.freeRefindCount}回',
+          ),
+        };
+        for (final MapEntry<String, (String, String)> entry in phrases.entries) {
+          final String description = File(
+            'ios/fastlane/metadata/${entry.key}/description.txt',
+          ).readAsStringSync();
+          expect(description, contains(entry.value.$1), reason: entry.key);
+          expect(description, contains(entry.value.$2), reason: entry.key);
+        }
+      },
       '등급 판단: 무료는 3개·다시 찾기 1회·투어, 구매자와 상품 없음은 제한 없음': () {
         const FeatureAccess free = FeatureAccess(AppTier.free);
         const FeatureAccess pro = FeatureAccess(AppTier.pro);
