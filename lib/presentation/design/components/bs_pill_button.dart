@@ -15,6 +15,7 @@ class BsPillButton extends StatelessWidget {
   const BsPillButton({
     super.key,
     required this.label,
+    this.semanticLabel,
     this.icon,
     required this.onPressed,
     this.isPrimary = false,
@@ -29,6 +30,8 @@ class BsPillButton extends StatelessWidget {
   });
 
   final String label;
+  // 화면 읽기 이름 (짧게 줄인 글자만으로 뜻이 모자랄 때, null: label)
+  final String? semanticLabel;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool isPrimary;
@@ -63,7 +66,7 @@ class BsPillButton extends StatelessWidget {
     final IconData? icon = this.icon;
     final Color foreground = _foregroundColor();
     return BsPressable(
-      semanticLabel: label,
+      semanticLabel: semanticLabel ?? label,
       onPressed: onPressed,
       haptic: isPrimary ? BsHaptics.light : null,
       child: Container(

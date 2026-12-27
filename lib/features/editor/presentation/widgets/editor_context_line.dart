@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_label_fit.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
@@ -33,6 +34,7 @@ class EditorContextHint extends StatelessWidget {
 
 /// 타구 줄 안내·버튼 배치: 좌우 여백(영상 위 줄 바깥 여백 sm과 합쳐 화면 가장자리 여백), 자식 순서대로 등장 지연
 /// 안내가 버튼 옆 두 줄에 못 들어가면 안내 위 > 버튼 아래, Spacer·Expanded·Flexible은 지연 없이 그대로 배치
+/// 버튼이 한 줄에 다 안 들어가거나 큰 글자(안내 없는 줄)면 줄을 바꿔 모두 보임
 class EditorContextLine extends StatelessWidget {
   const EditorContextLine({super.key, required this.children});
 
@@ -49,16 +51,8 @@ class EditorContextLine extends StatelessWidget {
     required Iterable<Widget> others,
   }) {
     // 안내 옆 간격 sm + 옆자리 사이 간격 xs
-    double occupiedWidth = BsSpacing.sm - BsSpacing.xs;
-    for (final Widget other in others) {
-      if (other is Spacer) continue;
-      // 버튼이 아닌 자식은 작은 표시 아이콘
-      occupiedWidth +=
-          (other is BsPillButton
-              ? other.measureWidth(context)
-              : BsSizes.iconSmall) +
-          BsSpacing.xs;
-    }
+    final double occupiedWidth =
+        BsSpacing.sm - BsSpacing.xs + _toOccupiedWidth(context, others);
     return BsLabelFit.canFitLines(
       context,
       KoreanLineBreak.keepWordsWhole(message),
@@ -68,6 +62,27 @@ class EditorContextLine extends StatelessWidget {
     );
   }
 
+  /// 자식들이 한 줄에서 차지하는 폭 (자식마다 사이 간격 xs 포함)
+  static double _toOccupiedWidth(
+    BuildContext context,
+    Iterable<Widget> widgets,
+  ) {
+    double occupiedWidth = 0;
+    for (final Widget widget in widgets) {
+      if (widget is Spacer) continue;
+      occupiedWidth +=
+          switch (widget) {
+            BsPillButton() => widget.measureWidth(context),
+            BsIconButton() => BsSizes.iconButton,
+            // 남는 폭을 쓰는 자리(점 번호)는 최소 폭, 그 밖은 작은 표시 아이콘
+            Expanded() => BsSizes.touchTarget,
+            _ => BsSizes.iconSmall,
+          } +
+          BsSpacing.xs;
+    }
+    return occupiedWidth;
+  }
+
   @override
   Widget build(BuildContext context) {
     final EditorContextHint? hint = children
@@ -75,20 +90,45 @@ class EditorContextLine extends StatelessWidget {
         .firstOrNull;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: BsSpacing.sm),
-      // 안내 없는 줄은 내용 폭 칩에도 쓰여 폭을 재지 않음
-      child: hint == null
-          ? _buildRow()
-          : LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) =>
-                  canFitBeside(
-                    context,
-                    message: hint.message,
-                    maximumWidth: constraints.maxWidth,
-                    others: children.where((Widget child) => child != hint),
-                  )
-                  ? _buildRow()
-                  : _buildStacked(hint),
-            ),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          if (hint == null) {
+            return _canFitButtons(context, constraints.maxWidth)
+                ? _buildRow()
+                : _buildWrapped();
+          }
+          return canFitBeside(
+                context,
+                message: hint.message,
+                maximumWidth: constraints.maxWidth,
+                others: children.where((Widget child) => child != hint),
+              )
+              ? _buildRow()
+              : _buildStacked(hint);
+        },
+      ),
+    );
+  }
+
+  /// 안내 없는 줄: 큰 글자가 아니고 마지막 자식 뒤 간격을 뺀 폭이 들어가는지
+  bool _canFitButtons(BuildContext context, double maximumWidth) =>
+      !BsTypography.isLargeText(context) &&
+      _toOccupiedWidth(context, children) - BsSpacing.xs <= maximumWidth;
+
+  /// 오른쪽 정렬로 여러 줄 (남는 폭 자리는 내용 크기로)
+  Widget _buildWrapped() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: BsSpacing.sm),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: BsSpacing.xs,
+        runSpacing: BsSpacing.xs,
+        children: <Widget>[
+          for (final Widget child in children)
+            if (child is! Spacer) child is Expanded ? child.child : child,
+        ],
+      ),
     );
   }
 
@@ -135,8 +175,9 @@ class EditorContextLine extends StatelessWidget {
             ],
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        Wrap(
+          alignment: WrapAlignment.end,
+          runSpacing: BsSpacing.xs,
           children: <Widget>[
             for (final (int childIndex, Widget child) in children.indexed)
               if (child is BsPillButton) _buildAnimated(childIndex, child),
