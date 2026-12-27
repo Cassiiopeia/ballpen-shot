@@ -23,7 +23,7 @@ class TrajectoryColorPicker extends StatelessWidget {
     );
     return Wrap(
       spacing: BsSpacing.md,
-      runSpacing: BsSpacing.md,
+      runSpacing: BsSpacing.xxs,
       children: <Widget>[
         for (final (int index, Color color)
             in BsColors.trajectoryPalette.indexed)

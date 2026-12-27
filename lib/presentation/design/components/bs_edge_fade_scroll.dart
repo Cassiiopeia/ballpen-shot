@@ -12,18 +12,23 @@ class BsEdgeFadeScroll extends StatefulWidget {
   const BsEdgeFadeScroll({
     required this.child,
     this.clipBehavior = Clip.hardEdge,
+    this.initialOffset = 0,
     super.key,
   });
 
   final Widget child;
   final Clip clipBehavior;
+  // 처음 열 때의 가로 위치 (고른 항목을 화면 안에)
+  final double initialOffset;
 
   @override
   State<BsEdgeFadeScroll> createState() => _BsEdgeFadeScrollState();
 }
 
 class _BsEdgeFadeScrollState extends State<BsEdgeFadeScroll> {
-  final ScrollController _scrollController = ScrollController();
+  late final ScrollController _scrollController = ScrollController(
+    initialScrollOffset: widget.initialOffset,
+  );
   bool _isStartFaded = false;
   bool _isEndFaded = false;
 

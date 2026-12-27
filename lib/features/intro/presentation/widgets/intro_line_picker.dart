@@ -31,7 +31,8 @@ class IntroLinePicker extends ConsumerWidget {
       lockedStylePreviewProvider.notifier,
     );
     return ListView(
-      padding: EdgeInsets.zero,
+      // 장면과 제목 사이
+      padding: const EdgeInsets.only(top: BsSpacing.lg),
       children: <Widget>[
         Semantics(
           header: true,

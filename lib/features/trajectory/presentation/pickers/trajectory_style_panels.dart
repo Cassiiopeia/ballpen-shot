@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
@@ -7,6 +8,8 @@ import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_option_panel.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_color_picker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_current_color.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_animated_size.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
@@ -85,19 +88,19 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
   @override
   Widget build(BuildContext context) {
     const Widget gap = SizedBox(height: BsSpacing.md);
-    final bool isDetailShown = !widget.isDetailCollapsible || _isDetailOpen;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _buildPresetPanel(),
         gap,
         _buildColorPanel(),
-        if (widget.isDetailCollapsible) ...<Widget>[gap, _buildMoreRow()],
-        if (isDetailShown) ...<Widget>[
-          gap,
+        gap,
+        if (widget.isDetailCollapsible)
+          _buildCollapsibleDetail()
+        else ...<Widget>[
           _buildLinePanel(),
           gap,
-          _buildFadePanel(),
+          BsPanel(child: _buildFadeRow()),
         ],
       ],
     );
@@ -110,16 +113,15 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
         ?.id;
     return TrajectoryOptionPanel(
       title: widget.texts.presetTitle,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: TrajectoryPresetPicker(
-          selectedPresetId: selectedPresetId,
-          hasAllLineStyles: widget.hasAllLineStyles,
-          onPicked: (TrajectoryPreset preset) =>
-              widget.onSave(preset.styleKeepingUserChoices(widget.saved)),
-          onLockedPicked: (TrajectoryPreset preset) =>
-              widget.onLocked(preset.styleKeepingUserChoices(widget.saved)),
-        ),
+      count: trajectoryPresets.length,
+      child: TrajectoryPresetPicker(
+        rowCount: 2,
+        selectedPresetId: selectedPresetId,
+        hasAllLineStyles: widget.hasAllLineStyles,
+        onPicked: (TrajectoryPreset preset) =>
+            widget.onSave(preset.styleKeepingUserChoices(widget.saved)),
+        onLockedPicked: (TrajectoryPreset preset) =>
+            widget.onLocked(preset.styleKeepingUserChoices(widget.saved)),
       ),
     );
   }
@@ -127,6 +129,7 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
   Widget _buildColorPanel() {
     return TrajectoryOptionPanel(
       title: widget.texts.colorTitle,
+      trailing: TrajectoryCurrentColor(style: widget.shown),
       child: TrajectoryColorPicker(
         selectedColor: widget.shown.color,
         onPicked: (Color color) => widget.onSave(
@@ -140,19 +143,45 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
     );
   }
 
-  Widget _buildMoreRow() {
+  /// 첫 실행: 여는 줄과 내용을 한 판에, 화살표는 펼침 상태 (#1005)
+  Widget _buildCollapsibleDetail() {
     return BsPanel(
-      child: BsListRow(
-        title: widget.texts.moreTitle,
-        trailing: _isLocked ? const BsLockMark() : null,
-        onPressed: () => setState(() => _isDetailOpen = !_isDetailOpen),
+      child: BsAnimatedSize(
+        alignment: Alignment.topCenter,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            BsListRow(
+              title: widget.texts.moreTitle,
+              isToggledOn: _isDetailOpen,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (_isLocked) const BsLockMark(),
+                  Icon(
+                    _isDetailOpen
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: BsColors.textMeta,
+                  ),
+                ],
+              ),
+              onPressed: () => setState(() => _isDetailOpen = !_isDetailOpen),
+            ),
+            if (_isDetailOpen) ...<Widget>[
+              _buildLinePanel(isEmbedded: true),
+              _buildFadeRow(),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildLinePanel() {
+  Widget _buildLinePanel({bool isEmbedded = false}) {
     final TrajectoryStyle shown = widget.shown;
     return TrajectoryLinePanel(
+      isEmbedded: isEmbedded,
       thicknessTitle: widget.texts.thicknessTitle,
       tailTitle: widget.texts.tailTitle,
       selectedThickness: shown.thickness,
@@ -169,24 +198,22 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
     );
   }
 
-  Widget _buildFadePanel() {
+  Widget _buildFadeRow() {
     final TrajectoryStyle shown = widget.shown;
-    return BsPanel(
-      child: BsListRow(
-        icon: BsRowIcons.fadeOut,
-        title: widget.texts.fadeTitle,
-        description: widget.texts.fadeDescription,
-        trailing: _isLocked
-            ? const BsLockMark()
-            : BsSwitch(isOn: shown.isFadeOutEnabled),
-        isToggledOn: shown.isFadeOutEnabled,
-        onPressed: () {
-          final TrajectoryStyle changed = shown.copyWith(
-            isFadeOutEnabled: !shown.isFadeOutEnabled,
-          );
-          _isLocked ? widget.onLocked(changed) : widget.onSave(changed);
-        },
-      ),
+    return BsListRow(
+      icon: BsRowIcons.fadeOut,
+      title: widget.texts.fadeTitle,
+      description: widget.texts.fadeDescription,
+      trailing: _isLocked
+          ? const BsLockMark()
+          : BsSwitch(isOn: shown.isFadeOutEnabled),
+      isToggledOn: shown.isFadeOutEnabled,
+      onPressed: () {
+        final TrajectoryStyle changed = shown.copyWith(
+          isFadeOutEnabled: !shown.isFadeOutEnabled,
+        );
+        _isLocked ? widget.onLocked(changed) : widget.onSave(changed);
+      },
     );
   }
 }

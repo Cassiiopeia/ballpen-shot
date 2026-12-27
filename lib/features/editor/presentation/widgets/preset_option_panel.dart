@@ -15,7 +15,6 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
@@ -75,7 +74,7 @@ class PresetOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 프리셋 카드 가로 줄 (선택 고리의 glow가 잘리지 않게 클립 없음)
+  /// 프리셋 카드 가로 한 줄
   Widget _buildPresetCards(BuildContext context, WidgetRef ref) {
     final String? selectedPresetId = ref.watch(
       editorProvider.select((EditorState state) => state.selectedPresetId),
@@ -86,21 +85,18 @@ class PresetOptionPanel extends ConsumerWidget {
       ),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
-    return BsEdgeFadeScroll(
-      clipBehavior: Clip.none,
-      child: TrajectoryPresetPicker(
-        selectedPresetId: selectedPresetId,
-        hasAllLineStyles: hasAllLineStyles,
-        onPicked: editorNotifier.applyPreset,
-        onLockedPicked: (TrajectoryPreset preset) => unawaited(
-          showLockedStylePreview(
-            context,
-            ref,
-            preview: preset.styleKeepingUserChoices(
-              ref.read(editorProvider).style,
-            ),
-            onUnlocked: () => editorNotifier.applyPreset(preset),
+    return TrajectoryPresetPicker(
+      selectedPresetId: selectedPresetId,
+      hasAllLineStyles: hasAllLineStyles,
+      onPicked: editorNotifier.applyPreset,
+      onLockedPicked: (TrajectoryPreset preset) => unawaited(
+        showLockedStylePreview(
+          context,
+          ref,
+          preview: preset.styleKeepingUserChoices(
+            ref.read(editorProvider).style,
           ),
+          onUnlocked: () => editorNotifier.applyPreset(preset),
         ),
       ),
     );
