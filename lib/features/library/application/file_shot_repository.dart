@@ -227,16 +227,22 @@ class FileShotRepository implements ShotRepository {
         if (shotIds.contains(trashed.shot.id)) trashed.shot,
     ];
     if (purgedShots.isEmpty) return _index;
-    final ShotLibraryIndex nextIndex = await _replaceIndex(
-      _index.withoutTrashed(shotIds),
-    );
-    // 남은 색인 원문 (읽지 못한 항목 포함): id 나 영상 경로가 남아 있으면 파일 보존
+    final ShotLibraryIndex nextIndex = _index.withoutTrashed(shotIds);
+    // 남을 색인 원문 (읽지 못한 항목 포함): id 나 영상 경로가 남아 있으면 파일 보존
     final String indexText = jsonEncode(nextIndex.toJson());
-    for (final Shot shot in purgedShots) {
-      if (indexText.contains(shot.id) ||
-          indexText.contains(shot.videoRelativePath)) {
-        continue;
-      }
+    final List<Shot> removableShots = <Shot>[
+      for (final Shot shot in purgedShots)
+        if (!indexText.contains(shot.id) &&
+            !indexText.contains(shot.videoRelativePath))
+          shot,
+    ];
+    // 저장 공간이 없어도 비워지게: 영상은 색인을 바꾼 뒤에만 삭제
+    await _indexFile!.writeFreeingSpace(
+      nextIndex,
+      freeMore: () => _fileRemover.deleteSpareFiles(removableShots),
+    );
+    _index = nextIndex;
+    for (final Shot shot in removableShots) {
       await _fileRemover.deleteShotFiles(shot);
     }
     return nextIndex;

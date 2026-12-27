@@ -253,7 +253,9 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
   Future<void> purgeShots(Set<String> shotIds) async {
     if (shotIds.isEmpty) return;
     await _applyChange('purge', () => _repository.purgeShots(shotIds));
-    _notifyIfSaveFailed('purge', '');
+    if (ref.mounted && state.value?.lastFailure?.changeName == 'purge') {
+      ref.read(libraryNoticeProvider.notifier).showDeleteFailed('');
+    }
   }
 
   /// 최근 삭제 비우기

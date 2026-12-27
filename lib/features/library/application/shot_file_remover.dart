@@ -15,16 +15,37 @@ class ShotFileRemover {
   final File Function(String shotId) _analysisJudgementFileOf;
 
   /// 영상 사본·HDR 보존 원본·미리보기·분석 판단값 삭제
-  Future<void> deleteShotFiles(Shot shot) async {
+  Future<void> deleteShotFiles(Shot shot) => _deleteAll(<File>[
+    File(_toAbsolutePath(shot.videoRelativePath)),
+    ..._spareFilesOf(shot),
+  ]);
+
+  /// 없어도 샷이 되살아나는 파일만 삭제: HDR 보존 원본·미리보기·분석 판단값
+  /// 영상이 없는 샷(HDR 교체가 끊김)의 보존 원본은 남은 유일한 영상이라 남김
+  Future<void> deleteSpareFiles(List<Shot> shots) async {
+    for (final Shot shot in shots) {
+      final bool hasVideo = await File(
+        _toAbsolutePath(shot.videoRelativePath),
+      ).exists();
+      await _deleteAll(<File>[
+        for (final File file in _spareFilesOf(shot))
+          if (hasVideo || !file.path.endsWith(Shot.hdrOriginalSuffix)) file,
+      ]);
+    }
+  }
+
+  List<File> _spareFilesOf(Shot shot) {
     final String? thumbnailPath = shot.thumbnailRelativePath;
-    final List<File> files = <File>[
-      File(_toAbsolutePath(shot.videoRelativePath)),
+    return <File>[
       File(
         _toAbsolutePath('${shot.videoRelativePath}${Shot.hdrOriginalSuffix}'),
       ),
       if (thumbnailPath != null) File(_toAbsolutePath(thumbnailPath)),
       _analysisJudgementFileOf(shot.id),
     ];
+  }
+
+  Future<void> _deleteAll(List<File> files) async {
     for (final File file in files) {
       try {
         if (await file.exists()) await file.delete();
