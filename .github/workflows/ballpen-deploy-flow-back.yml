@@ -1,0 +1,53 @@
+# deploy 에서 생긴 커밋(버전 올림, README 버전 줄)을 main 으로 되돌리기
+# GITHUB_TOKEN 으로 push: 다른 워크플로를 깨우지 않음 (스토어·배포 워크플로는 deploy push 에만 반응)
+# PR 을 만들지 않음: main 대상 PR 은 릴리스 워크플로(자동 병합)를 깨움
+name: ballpen deploy flow back
+
+on:
+  # 버전·README 커밋을 만드는 두 워크플로가 끝난 뒤
+  workflow_run:
+    workflows: ["PROJECT-VERSION-CONTROL", "README VERSION UPDATE"]
+    types: [completed]
+    branches: [deploy]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-flow-back
+  cancel-in-progress: false
+
+jobs:
+  flow-back:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge deploy into main
+        run: |
+          git config user.email "action@github.com"
+          git config user.name "GitHub Action"
+          # push 가 밀리면 main 을 다시 받아 처음부터 (3회)
+          for attempt in 1 2 3; do
+            git fetch origin main deploy
+            git checkout -q -B main origin/main
+            if git merge-base --is-ancestor origin/deploy HEAD; then
+              echo "main already has every deploy commit"
+              exit 0
+            fi
+            if ! git merge --no-ff origin/deploy -m "chore: merge deploy version commits back into main [skip ci]"; then
+              echo "::error::deploy does not merge into main cleanly. Merge it by hand."
+              exit 1
+            fi
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "push attempt $attempt failed"
+          done
+          echo "::error::could not push to main"
+          exit 1
