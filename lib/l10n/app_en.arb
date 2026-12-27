@@ -3,6 +3,7 @@
   "introTitle": "See your ball flight",
   "introLine": "Just pick a swing video",
   "introNext": "Next",
+  "commonItemPosition": "{index} of {total}",
   "introSkip": "Skip",
   "commonPickVideo": "Choose a video",
   "introConfirm": "Done",

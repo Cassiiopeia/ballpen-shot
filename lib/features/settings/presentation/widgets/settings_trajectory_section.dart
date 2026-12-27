@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_match.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/settings/presentation/pages/trajectory_default_style_page.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/trajectory_style_preview_canvas.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_list_row.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
@@ -23,13 +24,18 @@ class SettingsTrajectorySection extends ConsumerWidget {
   const SettingsTrajectorySection({super.key});
 
   /// 스타일 > 같은 프리셋 이름 (바꾼 값이 있으면 직접 설정)
-  static String toStyleName(AppLocalizations texts, TrajectoryStyle style) {
-    final TrajectoryPreset? preset = trajectoryPresets
-        .where((TrajectoryPreset preset) => preset.isSameLook(style))
-        .firstOrNull;
-    return preset == null
+  static String toStyleName(
+    AppLocalizations texts,
+    TrajectoryStyle style, {
+    required bool hasAllLineStyles,
+  }) {
+    final String? presetId = findShownPresetId(
+      style,
+      hasAllLineStyles: hasAllLineStyles,
+    );
+    return presetId == null
         ? texts.lineCustomStyle
-        : texts.linePresetName(preset.id);
+        : texts.linePresetName(presetId);
   }
 
   @override
@@ -39,6 +45,11 @@ class SettingsTrajectorySection extends ConsumerWidget {
     final String styleName = toStyleName(
       texts,
       ref.watch(newVideoStyleProvider),
+      hasAllLineStyles: ref.watch(
+        featureAccessProvider.select(
+          (FeatureAccess access) => access.hasAllLineStyles,
+        ),
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

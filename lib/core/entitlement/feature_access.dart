@@ -169,6 +169,9 @@ class FeatureAccess {
   /// 선 모양 19종과 두께·꼬리·효과 (false면 투어 고정, 색은 자유)
   bool get hasAllLineStyles => !isLimited;
 
+  /// 자동 페이드 켜고 끄기: 무료도 가능 (false로 바꾸면 선 모양과 같이 잠김, #1009)
+  bool get canToggleFadeOut => true;
+
   /// 타구 이어 저장
   bool get canJoinShots => isPro;
 

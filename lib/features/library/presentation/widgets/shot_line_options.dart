@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_match.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_line_change.dart';
@@ -51,23 +52,18 @@ class ShotLineOptions extends StatelessWidget {
       children: <Widget>[
         TrajectoryOptionPanel(
           title: panelTexts.presetTitle,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: TrajectoryPresetPicker(
-              selectedPresetId: _findCommonValue<String>(
-                (TrajectoryStyle style) => trajectoryPresets
-                    .where(
-                      (TrajectoryPreset preset) => preset.isSameLook(style),
-                    )
-                    .firstOrNull
-                    ?.id,
-              ),
-              hasAllLineStyles: hasAllLineStyles,
-              onPicked: (TrajectoryPreset preset) =>
-                  onPicked(ShotLineChange.preset(preset)),
-              onLockedPicked: (TrajectoryPreset preset) =>
-                  onLockedPicked(ShotLineChange.preset(preset)),
+          count: trajectoryPresets.length,
+          child: TrajectoryPresetPicker(
+            rowCount: 2,
+            selectedPresetId: _findCommonValue<String>(
+              (TrajectoryStyle style) =>
+                  findShownPresetId(style, hasAllLineStyles: hasAllLineStyles),
             ),
+            hasAllLineStyles: hasAllLineStyles,
+            onPicked: (TrajectoryPreset preset) =>
+                onPicked(ShotLineChange.preset(preset)),
+            onLockedPicked: (TrajectoryPreset preset) =>
+                onLockedPicked(ShotLineChange.preset(preset)),
           ),
         ),
         const SizedBox(height: BsSpacing.md),

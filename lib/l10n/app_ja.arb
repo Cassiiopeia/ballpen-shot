@@ -3,6 +3,7 @@
   "introTitle": "ボールの軌道を描きます",
   "introLine": "スイング動画を選ぶだけ",
   "introNext": "次へ",
+  "commonItemPosition": "{total}件中{index}件目",
   "introSkip": "スキップ",
   "commonPickVideo": "動画を選ぶ",
   "introConfirm": "OK",

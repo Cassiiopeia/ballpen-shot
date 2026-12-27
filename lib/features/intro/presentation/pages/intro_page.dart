@@ -173,8 +173,9 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
     final List<double> heights = <double>[
       toHeight(BsSizes.introSceneTextBlockHeight),
+      // 아래 판이 다 보이게 위 여백은 작게 (건너뛰기는 하늘에 겹침)
       safeArea.top +
-          BsSizes.touchTarget +
+          BsSpacing.sm +
           constraints.maxWidth / TrajectoryCourse.aspectRatio,
       toHeight(BsSizes.introQuestionsBlockHeight),
     ];

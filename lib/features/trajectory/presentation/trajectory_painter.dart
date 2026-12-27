@@ -171,6 +171,9 @@ class TrajectoryPainter extends CustomPainter {
   static const double _videoReferenceWidthPixels = 390;
   static const double _previewReferenceWidthPixels = 130;
 
+  /// 미리보기 선의 비행 시간 (진행값 1 = 착지, 1보다 크면 착지 뒤 시간)
+  static Duration get previewFlightDuration => _previewCurve.endTime;
+
   // 미리보기에서 꼬리 스타일의 머리 위치 (진행률)
   static const double _previewTailHeadProgress = 0.8;
 

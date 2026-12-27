@@ -1,14 +1,15 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/free_line_style.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -23,42 +24,51 @@ class IntroLinePicker extends ConsumerWidget {
     final TrajectoryStyle shown = ref.watch(newVideoStyleProvider);
     final TrajectoryStyle saved =
         ref.watch(shotLibraryProvider).value?.defaultStyle ??
-        trajectoryPresets.first.style;
+        unsavedDefaultLineStyle;
     final TrajectoryStyle? preview = ref.watch(lockedStylePreviewProvider);
     final AppLocalizations texts = AppLocalizations.of(context);
     final String title = texts.introPickTitle;
     final LockedStylePreviewNotifier previewNotifier = ref.read(
       lockedStylePreviewProvider.notifier,
     );
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: <Widget>[
-        Semantics(
-          header: true,
-          child: Text(
-            KoreanLineBreak.keepWordsWhole(title),
-            semanticsLabel: title,
-            style: BsTypography.headline,
-          ),
-        ),
-        const SizedBox(height: BsSpacing.md),
-        TrajectoryStylePanels(
-          texts: TrajectoryStylePanelTexts.of(texts),
-          shown: preview ?? shown,
-          saved: saved,
-          hasAllLineStyles: ref.watch(
-            featureAccessProvider.select(
-              (FeatureAccess access) => access.hasAllLineStyles,
+    // 넘치는 화면(낮은 폰·큰 글자)은 끝이 흐려져 더 있음이 보임
+    return BsEdgeFadeScroll(
+      scrollDirection: Axis.vertical,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Semantics(
+            header: true,
+            child: Text(
+              KoreanLineBreak.keepWordsWhole(title),
+              semanticsLabel: title,
+              style: BsTypography.headline,
             ),
           ),
-          isDetailCollapsible: true,
-          onSave: (TrajectoryStyle changed) {
-            previewNotifier.clear();
-            ref.read(shotLibraryProvider.notifier).saveDefaultStyle(changed);
-          },
-          onLocked: previewNotifier.show,
-        ),
-      ],
+          const SizedBox(height: BsSpacing.sm),
+          TrajectoryStylePanels(
+            texts: TrajectoryStylePanelTexts.of(texts),
+            shown: preview ?? shown,
+            saved: saved,
+            hasAllLineStyles: ref.watch(
+              featureAccessProvider.select(
+                (FeatureAccess access) => access.hasAllLineStyles,
+              ),
+            ),
+            isDetailCollapsible: true,
+            canToggleFadeOut: ref.watch(
+              featureAccessProvider.select(
+                (FeatureAccess access) => access.canToggleFadeOut,
+              ),
+            ),
+            onSave: (TrajectoryStyle changed) {
+              previewNotifier.clear();
+              ref.read(shotLibraryProvider.notifier).saveDefaultStyle(changed);
+            },
+            onLocked: previewNotifier.show,
+          ),
+        ],
+      ),
     );
   }
 }

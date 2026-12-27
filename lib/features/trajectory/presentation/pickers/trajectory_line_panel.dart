@@ -20,7 +20,11 @@ class TrajectoryLinePanel extends StatelessWidget {
     required this.onLockedTailPicked,
     required this.thicknessTitle,
     required this.tailTitle,
+    this.isEmbedded = false,
   });
+
+  // 다른 판 안에 넣을 때 (판 없이 내용만)
+  final bool isEmbedded;
 
   // 구역 제목
   final String thicknessTitle;
@@ -40,6 +44,7 @@ class TrajectoryLinePanel extends StatelessWidget {
     final AppLocalizations texts = AppLocalizations.of(context);
     return TrajectoryOptionPanel(
       title: thicknessTitle,
+      isEmbedded: isEmbedded,
       isLocked: isLocked,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
