@@ -490,6 +490,32 @@ void main() {
           DateTime(2027, 3, 2),
         );
       },
+      '만든 시각이 미래인 샷은 새로 시작한 지운 시각부터 30일 (#977)': () async {
+        await resetFixture();
+        now = DateTime(2028, 1, 1);
+        final FileShotRepository repository = createRepository();
+        final Shot shot = (await repository.createShot(
+          sourceVideoPath: sourceVideo.path,
+          videoAspectRatio: 0.5625,
+          content: createTestShotContent(),
+        )).shots.single;
+        now = DateTime(2026, 12, 2);
+        await repository.deleteShots(<String>{shot.id});
+
+        // 30일 전에는 유지, 30일 뒤 만료를 본 다음 날 삭제
+        for (final DateTime openedAt in <DateTime>[
+          DateTime(2026, 12, 3),
+          DateTime(2027, 1, 1),
+          DateTime(2027, 1, 2),
+        ]) {
+          now = openedAt;
+          await createRepository().loadIndex();
+          expect(await resolveFile(shot.videoRelativePath).exists(), isTrue);
+        }
+        now = DateTime(2027, 1, 3);
+        await createRepository().loadIndex();
+        expect(await resolveFile(shot.videoRelativePath).exists(), isFalse);
+      },
       '미리보기 추출이 실패해도 샷은 저장되고 미리보기만 없음': () async {
         await resetFixture();
         for (final _ExtractBehavior behavior in <_ExtractBehavior>[
