@@ -114,40 +114,100 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     );
   }
 
-  /// 확인된 타구를 적용하지 않고 닫음: 저장된 적용 대기 타구도 버림
-  void _onDismissPressed() {
-    _autoTrackNotifier.dismiss();
-    final String? shotId = _session.shotId;
-    if (shotId == null || _session.analysisLink == null) return;
-    ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
-  }
-
-  /// 지금 선과 다른 확인된 타구 (선까지 같은 것은 묻지 않음)
-  List<BallFlight> _toOfferedFlights(
+  /// 지금 물을 타구: 새 타구 먼저, 없으면 같은 타구의 다른 선 (선까지 같은 것은 묻지 않음)
+  ({List<AutoTrackCandidate> asked, bool isReplacement}) _toQuestion(
     List<AutoTrackCandidate> shots,
     List<BallFlight> currentFlights,
-  ) => <BallFlight>[
-    for (final BallFlight flight in AutoTrackFlightMapper.toFlights(shots))
-      if (!currentFlights.any(flight.isSameLineAs)) flight,
-  ];
+  ) {
+    final List<AutoTrackCandidate> newShots = <AutoTrackCandidate>[];
+    final List<AutoTrackCandidate> replacements = <AutoTrackCandidate>[];
+    for (final AutoTrackCandidate shot in shots) {
+      final BallFlight flight = AutoTrackFlightMapper.toFlight(shot);
+      if (!currentFlights.any(flight.isSameImpactAs)) {
+        newShots.add(shot);
+      } else if (!currentFlights.any(flight.isSameLineAs)) {
+        replacements.add(shot);
+      }
+    }
+    return newShots.isNotEmpty
+        ? (asked: newShots, isReplacement: false)
+        : (asked: replacements, isReplacement: replacements.isNotEmpty);
+  }
 
-  /// 확인된 타구 적용: 같은 타구는 교체, 나머지는 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시
-  void _applyConfirmedShots() {
-    final List<BallFlight> flights = _toOfferedFlights(
-      ref.read(autoTrackProvider).confirmedShots,
-      ref.read(editorProvider).flights,
+  /// 물은 타구를 뺀 뒤 다시 물을 타구가 남는지
+  List<AutoTrackCandidate> _findUnasked(
+    List<AutoTrackCandidate> asked,
+    List<BallFlight> currentFlights,
+  ) => _toQuestion(<AutoTrackCandidate>[
+    for (final AutoTrackCandidate shot
+        in ref.read(autoTrackProvider).confirmedShots)
+      if (!asked.contains(shot)) shot,
+  ], currentFlights).asked;
+
+  /// 닫기: 물은 타구만 버림 > 남은 것이 있으면 이어서 물음
+  void _onDismissPressed() {
+    final List<BallFlight> currentFlights = ref.read(editorProvider).flights;
+    final List<AutoTrackCandidate> shots = ref
+        .read(autoTrackProvider)
+        .confirmedShots;
+    final List<AutoTrackCandidate> asked = _toQuestion(
+      shots,
+      currentFlights,
+    ).asked;
+    final List<AutoTrackCandidate> unasked = _findUnasked(
+      asked,
+      currentFlights,
     );
-    if (flights.isEmpty) return;
+    if (unasked.isEmpty) {
+      _autoTrackNotifier.dismiss();
+    } else {
+      _autoTrackNotifier.keepConfirmed(unasked);
+    }
+    // 물을 것이 없어 닫는 경우는 확인된 타구 전부 버림
+    _discardPending(asked.isEmpty ? shots : asked);
+  }
+
+  /// 답한 타구를 저장된 적용 대기에서 제거
+  void _discardPending(List<AutoTrackCandidate> answeredShots) {
+    final String? shotId = _session.shotId;
+    if (shotId == null || _session.analysisLink == null) return;
+    ref
+        .read(shotAnalysisRecorderProvider)
+        .discardPendingFlights(
+          shotId,
+          AutoTrackFlightMapper.toFlights(answeredShots),
+        );
+  }
+
+  /// 물은 타구 적용: 새 타구는 추가, 같은 타구는 교체(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 남은 질문 또는 적용 표시
+  void _applyConfirmedShots() {
+    final List<BallFlight> currentFlights = ref.read(editorProvider).flights;
+    final (:asked, :isReplacement) = _toQuestion(
+      ref.read(autoTrackProvider).confirmedShots,
+      currentFlights,
+    );
+    if (asked.isEmpty) return;
+    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(asked);
     ref
         .read(editorProvider.notifier)
         .addFlights(
           flights,
           shouldSelectAdded: false,
-          shouldReplaceSameImpact: true,
+          shouldReplaceSameImpact: isReplacement,
         );
     _selectLoneStartFlight();
     widget.playback.showCompleteLine(flights.first);
-    _autoTrackNotifier.markApplied();
+    final List<AutoTrackCandidate> unasked = _findUnasked(
+      asked,
+      ref.read(editorProvider).flights,
+    );
+    if (unasked.isEmpty) {
+      _autoTrackNotifier.keepConfirmed(asked);
+      _autoTrackNotifier.markApplied();
+    } else {
+      _autoTrackNotifier.keepConfirmed(unasked);
+    }
+    _discardPending(asked);
   }
 
   /// 초안을 올려 둔 분석의 최종 결과: 초안 교체 (보고 있는 시각은 그대로) > 적용 표시
@@ -282,7 +342,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
         final List<AutoTrackCandidate> shots = ref
             .read(autoTrackProvider)
             .confirmedShots;
-        if (_toOfferedFlights(shots, editorState.flights).isEmpty) {
+        if (_toQuestion(shots, editorState.flights).asked.isEmpty) {
           _onDismissPressed();
         }
       },
@@ -305,18 +365,16 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     final List<BallFlight> currentFlights = ref.watch(
       editorProvider.select((EditorState state) => state.flights),
     );
-    final List<BallFlight> offeredFlights =
-        autoTrackState.status == AutoTrackStatus.awaitingApply
-        ? _toOfferedFlights(autoTrackState.confirmedShots, currentFlights)
-        : const <BallFlight>[];
+    final (
+      :asked,
+      :isReplacement,
+    ) = autoTrackState.status == AutoTrackStatus.awaitingApply
+        ? _toQuestion(autoTrackState.confirmedShots, currentFlights)
+        : (asked: const <AutoTrackCandidate>[], isReplacement: false);
     return AutoTrackStatusPill(
       state: autoTrackState,
-      offeredCount: offeredFlights.length,
-      isReplacement:
-          offeredFlights.isNotEmpty &&
-          offeredFlights.every(
-            (BallFlight offered) => currentFlights.any(offered.isSameImpactAs),
-          ),
+      offeredCount: asked.length,
+      isReplacement: isReplacement,
       onApplyPressed: _applyConfirmedShots,
       onDismissPressed: _onDismissPressed,
     );

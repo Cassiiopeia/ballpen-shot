@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight_match.dart';
 
 /// 샷 자동 분석 상태: pending 대기·분석 중, finished 끝남, failed 실패
 enum ShotAnalysisStatus { pending, finished, failed }
@@ -124,22 +125,29 @@ class ShotAnalysis {
     hasUsedLowMemoryRetry: true,
   );
 
-  ShotAnalysis withoutPendingFlights() => ShotAnalysis(
-    status: status,
-    attemptCount: attemptCount,
-    interruptedAttemptCount: interruptedAttemptCount,
-    confirmedShotCount: confirmedShotCount,
-    possibleShotCount: possibleShotCount,
-    completedAt: completedAt,
-    methodKey: methodKey,
-    elapsedMilliseconds: elapsedMilliseconds,
-    failureReasonName: failureReasonName,
-    shouldReplaceFlights: shouldReplaceFlights,
-    isUserRequested: isUserRequested,
-    analysisRange: analysisRange,
-  );
+  /// 답한 타구(적용·닫기)만 적용 대기에서 뺌, 같은 타격 시각 기준
+  ShotAnalysis withoutPendingFlights(List<BallFlight> answeredFlights) =>
+      ShotAnalysis(
+        pendingFlights: <BallFlight>[
+          for (final BallFlight flight in pendingFlights)
+            if (!answeredFlights.any(flight.isSameImpactAs)) flight,
+        ],
+        status: status,
+        attemptCount: attemptCount,
+        interruptedAttemptCount: interruptedAttemptCount,
+        confirmedShotCount: confirmedShotCount,
+        possibleShotCount: possibleShotCount,
+        completedAt: completedAt,
+        methodKey: methodKey,
+        elapsedMilliseconds: elapsedMilliseconds,
+        failureReasonName: failureReasonName,
+        shouldReplaceFlights: shouldReplaceFlights,
+        isUserRequested: isUserRequested,
+        analysisRange: analysisRange,
+      );
 
-  /// 사용자 편집 저장 뒤: 적용 대기 타구 비움 + 궤적 교체 요청 취소 (방금 고친 선을 덮어쓰지 않게)
+  /// 사용자 편집 저장 뒤: 궤적 교체 요청 취소 (방금 고친 선을 덮어쓰지 않게)
+  /// 직접 요청한 분석의 적용 대기는 답할 때까지 유지, 그 밖은 비움
   ShotAnalysis withUserEditSaved() => ShotAnalysis(
     status: status,
     attemptCount: attemptCount,
@@ -150,6 +158,7 @@ class ShotAnalysis {
     methodKey: methodKey,
     elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
+    pendingFlights: isUserRequested ? pendingFlights : const <BallFlight>[],
     isUserRequested: isUserRequested,
     analysisRange: analysisRange,
   );
