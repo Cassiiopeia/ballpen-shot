@@ -35,6 +35,7 @@ class EditorTrajectoryLayer extends ConsumerStatefulWidget {
     required this.isPlaying,
     required this.videoDuration,
     required this.isPointDragging,
+    required this.readIsShowingCompleteLine,
   });
 
   // 점 끄는 중: 착지 자리 원을 숨겨 손가락 밑을 비움
@@ -42,6 +43,9 @@ class EditorTrajectoryLayer extends ConsumerStatefulWidget {
   final ValueListenable<Duration> position;
   final ValueListenable<bool> isPlaying;
   final Duration videoDuration;
+
+  // 완성 선 장면으로 가는 탐색인지 (그리기 연출을 끄지 않음)
+  final bool Function() readIsShowingCompleteLine;
 
   @override
   ConsumerState<EditorTrajectoryLayer> createState() =>
@@ -58,11 +62,16 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
   @override
   void initState() {
     super.initState();
-    widget.position.addListener(_stopStylePreview);
+    widget.position.addListener(_onPositionChanged);
     widget.isPlaying.addListener(_stopStylePreview);
   }
 
   void _stopStylePreview() => _stylePreview.stop();
+
+  /// 사용자가 다른 시각으로 옮기면 연출 중단, 결과 적용 직후의 완성 선 탐색은 제외
+  void _onPositionChanged() {
+    if (!widget.readIsShowingCompleteLine()) _stopStylePreview();
+  }
 
   /// 멈춘 편집 중(움직임 미리보기 제외): 선택한 타구는 스타일 선을 끝까지 그려 프리셋·색상 변경이 바로 보임 (#389)
   bool get _isEditPreviewShown =>
@@ -103,9 +112,9 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         identical(oldWidget.isPlaying, widget.isPlaying)) {
       return;
     }
-    oldWidget.position.removeListener(_stopStylePreview);
+    oldWidget.position.removeListener(_onPositionChanged);
     oldWidget.isPlaying.removeListener(_stopStylePreview);
-    widget.position.addListener(_stopStylePreview);
+    widget.position.addListener(_onPositionChanged);
     widget.isPlaying.addListener(_stopStylePreview);
     _drawClock.dispose();
     _drawClock = _createDrawClock();
@@ -113,7 +122,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
 
   @override
   void dispose() {
-    widget.position.removeListener(_stopStylePreview);
+    widget.position.removeListener(_onPositionChanged);
     widget.isPlaying.removeListener(_stopStylePreview);
     _stylePreview.dispose();
     _drawClock.dispose();
