@@ -81,7 +81,7 @@ class EditorSession {
       analysisVideoPath: savedVideoPath,
       content: shot.content,
       analysisLink: analysisLink,
-      pendingFlights: shot.analysis?.pendingFlights ?? const <BallFlight>[],
+      pendingFlights: shot.unappliedPendingFlights,
       hasNoAnalysisResult: _hasNoAnalysisResult(shot),
       lastAnalysisOutcome: LastAnalysisOutcome.fromShot(shot),
     );

@@ -115,7 +115,7 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
     if (analysis.status == ShotAnalysisStatus.failed) {
       return _TileAnalysisState.failed;
     }
-    if (analysis.pendingFlights.isNotEmpty) {
+    if (shot.unappliedPendingFlights.isNotEmpty) {
       return _TileAnalysisState.pendingFlights;
     }
     if (analysis.confirmedShotCount > 0) return _TileAnalysisState.none;
