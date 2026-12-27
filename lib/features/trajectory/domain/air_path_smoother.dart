@@ -69,26 +69,6 @@ abstract final class AirPathSmoother {
     return _isFaithfulToPoints(positions, smoothed) ? smoothed : positions;
   }
 
-  /// 점(시간순) > 같은 개수의 점: heldIndexes 점은 그 자리, 나머지만 한 방향이 되는 만큼 최소로 옮김 (#645)
-  /// 손으로 끈 점은 이상치로 낮추거나 버리지 않음
-  static List<Offset> smoothHolding(
-    List<Offset> positions,
-    Set<int> heldIndexes,
-    List<Offset> Function(List<Offset> candidate) toCurveSamples,
-  ) {
-    if (positions.length < 4 ||
-        countCurvatureSignChanges(toCurveSamples(positions)) == 0) {
-      return positions;
-    }
-    return _smoothUntilOneDirection(
-      positions,
-      _toSpans(positions),
-      List<double>.filled(positions.length, 1),
-      toCurveSamples,
-      heldIndexes: heldIndexes,
-    );
-  }
-
   /// 평활 결과가 관측을 충분히 따르는지 (끝점은 허용 오차 안, 한 점도 크게 벗어나지 않음, 이상치는 안쪽 점의 절반 이하)
   static bool _isFaithfulToPoints(
     List<Offset> positions,
@@ -144,13 +124,12 @@ abstract final class AirPathSmoother {
     List<Offset> positions,
     List<double> spans,
     List<double> weights,
-    List<Offset> Function(List<Offset> candidate) toCurveSamples, {
-    Set<int> heldIndexes = const <int>{},
-  }) {
+    List<Offset> Function(List<Offset> candidate) toCurveSamples,
+  ) {
     List<Offset> smoothed = positions;
     double smoothness = _firstSmoothness;
     for (int rung = 0; rung < _smoothnessRungCount; rung++) {
-      smoothed = _solve(positions, spans, weights, smoothness, heldIndexes);
+      smoothed = _solve(positions, spans, weights, smoothness);
       if (countCurvatureSignChanges(toCurveSamples(smoothed)) == 0) {
         return smoothed;
       }
@@ -165,7 +144,6 @@ abstract final class AirPathSmoother {
     List<double> spans,
     List<double> weights,
     double smoothness,
-    Set<int> heldIndexes,
   ) {
     final int count = positions.length;
     final double meanSpan = spans.reduce((a, b) => a + b) / spans.length;
@@ -193,13 +171,6 @@ abstract final class AirPathSmoother {
               smoothness * coefficients[first] * coefficients[second];
         }
       }
-    }
-    // 고정 점: 그 행을 Q = P 로 바꿔 평활 세기와 무관하게 제자리
-    for (final int row in heldIndexes) {
-      matrix[row].fillRange(0, count, 0);
-      matrix[row][row] = 1;
-      matrix[row][count] = positions[row].dx;
-      matrix[row][count + 1] = positions[row].dy;
     }
     _eliminate(matrix, count);
     return <Offset>[

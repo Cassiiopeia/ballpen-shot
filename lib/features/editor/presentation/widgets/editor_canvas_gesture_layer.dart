@@ -421,6 +421,7 @@ class _EditorCanvasGestureLayerState
     if (shownLinePosition == null) return;
     _pressedPointIndex = ref.read(editorProvider).selectedPointIndex;
     _grabOffset = shownLinePosition - _pressedPosition;
+    _editorNotifier.joinNextDragToAddedPoint();
   }
 
   /// 끌기 시작 (손가락 수가 바뀌면 끝 > 시작이 다시 옴)

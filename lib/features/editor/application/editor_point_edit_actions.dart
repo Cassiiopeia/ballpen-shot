@@ -8,7 +8,6 @@ import 'package:ballpen_shot/features/editor/application/editor_undo_actions.dar
 import 'package:ballpen_shot/features/editor/application/trajectory_point_editing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_point_on_line.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_prediction_removal.dart';
 
 /// 선택한 타구의 점 편집: 추가·교체, 끌기, 삭제, 선택 (예측 꼬리는 새 점·삭제에 맞춰 걷어 냄)
@@ -57,10 +56,14 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
       position: state.toStoredPosition(framePosition, displayTime),
     );
     _replaceSelectedFlight(
-      flight.withPointOnLine(point, isOnShownLine: isOnShownLine),
+      TrajectoryPointEditing.withAddedPoint(
+        flight,
+        point,
+        isOnShownLine: isOnShownLine,
+      ),
     );
     if (!isOnShownLine) return;
-    selectPoint(state.points.indexOf(point));
+    selectPoint(state.points.indexWhere((kept) => kept.time == time));
   }
 
   /// 선택한 타구의 점 목록 전체 교체: 되돌리기 기록 1회, 시간순 정렬, 화면 안으로 제한
@@ -86,10 +89,13 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
     state = state.copyWith(flights: flightsWithSelected(strippedFlight));
   }
 
+  /// 방금 넣은 점을 바로 끎: 다음 끌기는 되돌리기를 새로 남기지 않음 (넣기와 끌기는 1번)
+  void joinNextDragToAddedPoint() => tailDrag.isJoinedToAddedPoint = true;
+
   /// 드래그 시작: 되돌리기 기록 1회 + 선택 (착지·꼬리 모양 점이면 끌기 전 타구 기억)
   void beginPointDrag(int index) {
     if (!_isValidPointIndex(index)) return;
-    recordUndoSnapshot();
+    if (!tailDrag.isJoinedToAddedPoint) recordUndoSnapshot();
     tailDrag.begin(state.selectedFlight, index);
     state = state.copyWith(
       selectedPointIndex: () => index,
@@ -143,9 +149,10 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
       _replaceSelectedFlight(TrajectoryPredictionRemoval.remove(flight));
       return;
     }
-    // 착지를 옮긴 선은 처음 선에서 지움 (착지 점 삭제는 옮긴 선 그대로)
+    // 착지를 옮긴 선은 처음 선에서 지움 (착지 점 삭제는 옮긴 선 그대로, 손댄 선은 남은 점에서 다시 계산)
     if (flight != null &&
         flight.isLandingMoved &&
+        flight.shapedLine.isEmpty &&
         index != flight.landingIndex) {
       _replaceSelectedFlight(
         TrajectoryPointEditing.withoutPoint(flight, index),

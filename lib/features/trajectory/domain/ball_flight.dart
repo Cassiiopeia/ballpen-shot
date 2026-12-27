@@ -2,15 +2,14 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart';
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_bounce.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_stretch.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_reaching_weight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
 
 /// 타구 하나의 궤적: 시간순 점 목록과 임팩트 시각. 한 영상에 여러 개 있을 수 있음
@@ -31,7 +30,9 @@ class BallFlight {
     this.targetDistance,
     this.carryDistance,
     this.bounceRestOffset,
-  }) : virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
+    List<TrajectoryPoint> shapedLine = const <TrajectoryPoint>[],
+  }) : shapedLine = List<TrajectoryPoint>.unmodifiable(shapedLine),
+       virtualSpans = List<TrajectoryVirtualSpan>.unmodifiable(virtualSpans),
        points = List<TrajectoryPoint>.unmodifiable(
          List<TrajectoryPoint>.of(points)..sort(
            (TrajectoryPoint first, TrajectoryPoint second) =>
@@ -53,6 +54,7 @@ class BallFlight {
   static const String _targetDistanceKey = 'targetDistance';
   static const String _carryDistanceKey = 'carryDistance';
   static const String _bounceRestOffsetKey = 'bounceRestOffset';
+  static const String _shapedLineKey = 'shapedLine';
 
   /// 시간순 정렬 유지
   final List<TrajectoryPoint> points;
@@ -92,6 +94,10 @@ class BallFlight {
 
   /// 착지 뒤 튐의 멈춘 자리: 착지에서의 차이, 저장 좌표 (null = 튐 없음, #241)
   final Offset? bounceRestOffset;
+
+  /// 사용자가 손댄 선의 시간 표본 (있으면 이 선을 그대로 그림, 빈 목록 = 점으로 계산, #1039)
+  /// 점을 바꾸는 withPoints·withPrediction은 버림
+  final List<TrajectoryPoint> shapedLine;
 
   /// 착지 뒤 튐 선 표본, 저장 좌표 (끝이 착지가 아니거나 튐이 없으면 빈 목록)
   List<Offset> get bounceSamples {
@@ -148,8 +154,8 @@ class BallFlight {
         ];
 
   /// points로 만든 곡선 (처음 쓸 때 한 번 계산)
-  /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍었거나 점을 끈 타구는 점을 따라감
-  late final TrajectoryCurve curve = _buildCurve();
+  /// 자동 감지 궤적(임팩트 시각 있음)만 곡선에서 크게 벗어난 점 제외, 직접 찍은 타구는 점을 따라감, 손댄 선(shapedLine)은 그대로 그림
+  late final TrajectoryCurve curve = buildFlightCurve(this);
 
   /// 착지를 옮기기 전 타구 (처음 선을 저장하지 않았으면 null)
   late final BallFlight? originalFlight = _buildOriginalFlight();
@@ -167,67 +173,6 @@ class BallFlight {
       tail: original.tail,
     );
   }
-
-  // 처음 선을 늘여 그리는 타구의 선 (그런 타구가 아니면 null)
-  List<TrajectoryPoint>? _toStretchedPath() {
-    final double? aspectRatio = extrapolatedTail?.original?.stretchAspectRatio;
-    if (aspectRatio == null) return null;
-    return TrajectoryLandingStretch.toDrawnPath(
-      originalFlight!,
-      points.last.position,
-      aspectRatio: aspectRatio,
-    );
-  }
-
-  // 늘인 선 > 저장한 관측 선 + 꼬리 점 > 점으로 계산
-  TrajectoryCurve _buildCurve() {
-    final TrajectoryExtrapolatedTail? tail = extrapolatedTail;
-    final List<TrajectoryPoint>? stretched = _toStretchedPath();
-    if (stretched != null) return TrajectoryCurve.throughTimedPath(stretched);
-    if (tail != null && tail.seenLine.length >= 2) {
-      return TrajectoryCurve.throughSeenLine(
-        seenLine: tail.seenLine,
-        seenRatio: tail.seenRatio,
-        tailStart: tail.start,
-        seenPoints: <TrajectoryPoint>[
-          for (final TrajectoryPoint point in points)
-            if (!tail.isExtrapolated(point.time)) point,
-        ],
-        tailPoints: <TrajectoryPoint>[
-          for (final TrajectoryPoint point in points)
-            if (tail.isExtrapolated(point.time)) point,
-        ],
-      );
-    }
-    final TrajectoryCurve fitted = TrajectoryCurve.fromPoints(
-      points,
-      isOutlierRejectionEnabled: impactTime != null,
-      isPathFollowing: isPathFollowing,
-      // 손으로 고친 꼬리는 2차 맞춤이 모양을 바꾸지 않게 점을 그대로 지남 (#371)
-      isSmoothFollowing: isObservedTrack || isHandShaped || _hasHandShapedTail,
-    );
-    // 옮긴 착지: 2차 곡선을 착지까지 당김, 그래도 모양이 틀어지면 착지까지 닿는 곡선 쪽으로 섞음
-    final TrajectoryCurve base = isLandingMoved
-        ? fitted.pulledTo(points.last.position)
-        : fitted;
-    final double weight = _toReachingWeight(fitted);
-    return weight > 0
-        ? base.blendedWith(TrajectoryCurve.reachingEnd(points), weight)
-        : base;
-  }
-
-  // 착지까지 닿는 곡선 쪽 비율 (0: 2차 곡선, 1: 닿는 곡선). 2차 곡선은 좌우 반전 불가
-  double _toReachingWeight(TrajectoryCurve curve) {
-    if ((impactTime != null && !isLandingMoved) || points.length < 3) return 0;
-    return TrajectoryReachingWeight.of(
-      curve,
-      points,
-      isThreePointDrag: isLandingMoved && points.length == 3,
-    );
-  }
-
-  bool get _hasHandShapedTail =>
-      isLandingMoved && extrapolatedTail!.isExtrapolated(points.last.time);
 
   /// 끝을 착지로 볼 수 있는지 (착지 자리·착지 효과·체공 시간 대상)
   /// 꼬리 있음: 착지까지 계산된 꼬리만. 꼬리 없음: 직접 찍은 타구(임팩트 시각 없음)·땅볼만 (#668)
@@ -303,6 +248,28 @@ class BallFlight {
     bounceRestOffset: bounceRestOffset,
   );
 
+  /// 손댄 선과 그 위의 점으로 교체 (tail null = 지금 꼬리)
+  BallFlight withShapedLine({
+    required List<TrajectoryPoint> points,
+    required List<TrajectoryPoint> line,
+    TrajectoryExtrapolatedTail? tail,
+  }) => BallFlight(
+    points: points,
+    impactTime: impactTime,
+    isPathFollowing: isPathFollowing,
+    isObservedTrack: isObservedTrack,
+    isHandShaped: true,
+    cameraMotion: cameraMotion,
+    virtualSpans: virtualSpans,
+    visibleUntil: visibleUntil,
+    extrapolatedTail: tail ?? extrapolatedTail,
+    targetPosition: targetPosition,
+    targetDistance: targetDistance,
+    carryDistance: carryDistance,
+    bounceRestOffset: bounceRestOffset,
+    shapedLine: line,
+  );
+
   /// 착지 뒤 튐 교체 (null = 지움)
   BallFlight withBounce(Offset? restOffset) => BallFlight(
     points: points,
@@ -318,6 +285,7 @@ class BallFlight {
     targetDistance: targetDistance,
     carryDistance: carryDistance,
     bounceRestOffset: restOffset,
+    shapedLine: shapedLine,
   );
 
   /// 사용자 기록(타깃 자리·거리, 비거리) 교체 (함수가 null이면 그대로, 함수가 null을 돌려주면 지움)
@@ -343,6 +311,7 @@ class BallFlight {
         : this.targetDistance,
     carryDistance: carryDistance != null ? carryDistance() : this.carryDistance,
     bounceRestOffset: bounceRestOffset,
+    shapedLine: shapedLine,
   );
 
   // 보관함 칸 그림: 첫 장면과 끝 프레임의 착지 자리가 이 거리(정규화)를 넘게 다르면 착지 링을 생략
@@ -416,6 +385,10 @@ class BallFlight {
     pointsKey: <Object?>[
       for (final TrajectoryPoint point in points) point.toJson(),
     ],
+    if (shapedLine.isNotEmpty)
+      _shapedLineKey: <Object?>[
+        for (final TrajectoryPoint point in shapedLine) point.toJson(),
+      ],
   };
 
   /// JSON > 타구 (객체가 아니면 null, 읽을 수 없는 점은 건너뜀)
@@ -450,6 +423,11 @@ class BallFlight {
       bounceRestOffset: TrajectoryPoint.offsetFromJson(
         json[_bounceRestOffsetKey],
       ),
+      shapedLine: <TrajectoryPoint>[
+        if (json[_shapedLineKey] case final List<Object?> lineValues)
+          for (final Object? lineValue in lineValues)
+            ?TrajectoryPoint.fromJson(lineValue),
+      ],
     );
   }
 
@@ -469,6 +447,7 @@ class BallFlight {
           other.carryDistance == carryDistance &&
           other.bounceRestOffset == bounceRestOffset &&
           listEquals(other.virtualSpans, virtualSpans) &&
+          listEquals(other.shapedLine, shapedLine) &&
           listEquals(other.points, points);
 
   @override
@@ -486,5 +465,6 @@ class BallFlight {
     bounceRestOffset,
     Object.hashAll(virtualSpans),
     Object.hashAll(points),
+    Object.hashAll(shapedLine),
   );
 }
