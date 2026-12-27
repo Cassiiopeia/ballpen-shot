@@ -12,6 +12,7 @@ mixin EditorDraftShotActions on Notifier<EditorState> {
   void addFlights(
     List<BallFlight> addedFlights, {
     bool shouldSelectAdded = true,
+    bool shouldReplaceSameImpact = false,
   });
 
   void selectFlight(int? flightIndex);

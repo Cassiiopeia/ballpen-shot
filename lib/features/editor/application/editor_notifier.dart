@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auto_track/application/auto_track_notifier.dart';
 import '../../library/domain/shot_content.dart';
 import '../../trajectory/domain/ball_flight.dart';
+import '../../trajectory/domain/ball_flight_match.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
@@ -91,9 +92,16 @@ class EditorNotifier extends Notifier<EditorState>
         (BallFlight flight) =>
             autoBaseline.of(flight) != null && !autoBaseline.isEdited(flight),
       ) &&
-      state.currentContent
-          .copyWith(flights: state.savedContent.flights)
-          .hasSameEditAs(state.savedContent);
+      _isSameExceptAutoTrim(
+        state.currentContent.copyWith(flights: state.savedContent.flights),
+        state.savedContent,
+      );
+
+  /// 자동 구간은 타구에서 따라 나온 값이라 손댄 것으로 치지 않음
+  bool _isSameExceptAutoTrim(ShotContent current, ShotContent saved) =>
+      current.isTrimAuto
+      ? current.withoutTrim().hasSameEditAs(saved.withoutTrim())
+      : current.hasSameEditAs(saved);
 
   /// 자동 예측으로 착지까지 이은 타구로 교체 (#326, 되돌리기 기록·변경 표시 없음)
   /// 저장 기준·자동 결과 기준에 같은 타구가 있으면 함께 바꿈, 범위를 벗어난 선택 점은 해제
@@ -106,11 +114,14 @@ class EditorNotifier extends Notifier<EditorState>
         (selectedPointIndex ?? 0) >= before.observedPoints.length;
     state = state.copyWith(
       flights: ShotContent.replaceFlight(state.flights, before, after),
-      savedContent: state.savedContent.copyWith(
-        flights: ShotContent.replaceFlight(
-          state.savedContent.flights,
-          before,
-          after,
+      // 저장 기준의 자동 구간도 이은 타구에 맞춤 (손대지 않은 샷이 바뀐 것으로 보이지 않게)
+      savedContent: resolveSavedTrim(
+        state.savedContent.copyWith(
+          flights: ShotContent.replaceFlight(
+            state.savedContent.flights,
+            before,
+            after,
+          ),
         ),
       ),
       selectedPointIndex: () => isSelectionInTail ? null : selectedPointIndex,
@@ -118,18 +129,23 @@ class EditorNotifier extends Notifier<EditorState>
   }
 
   /// 타구 여러 개를 한 번에 추가 (자동 감지 결과 적용): 되돌리기 기록 1회
+  /// shouldReplaceSameImpact면 타격 시각이 같은 기존 타구를 새 타구로 교체
   /// 점이 없는 기존 타구는 버리고, 전체를 임팩트 시각순으로 정렬 (shouldSelectAdded면 추가한 첫 타구를 선택)
   @override
   void addFlights(
     List<BallFlight> addedFlights, {
     bool shouldSelectAdded = true,
+    bool shouldReplaceSameImpact = false,
   }) {
     if (addedFlights.isEmpty) return;
     recordUndoSnapshot();
     autoBaseline.remember(addedFlights);
     final nextFlights = EditorDraftShotSync.sortByMarkerTime([
       for (final flight in state.flights)
-        if (flight.points.isNotEmpty) flight,
+        if (flight.points.isNotEmpty &&
+            !(shouldReplaceSameImpact &&
+                addedFlights.any(flight.isSameImpactAs)))
+          flight,
       ...addedFlights,
     ]);
     state = state.copyWith(

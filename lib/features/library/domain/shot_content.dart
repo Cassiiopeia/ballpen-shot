@@ -107,6 +107,15 @@ class ShotContent {
     isTrimChosenByUser: isTrimChosenByUser,
   );
 
+  /// 구간을 뺀 내용 (비교용)
+  ShotContent withoutTrim() => ShotContent(
+    flights: flights,
+    style: style,
+    selectedPresetId: selectedPresetId,
+    isMirrored: isMirrored,
+    overlay: overlay,
+  );
+
   /// 분석 결과에 자동 구간을 적용한 내용 (가위 자동 자르기와 같은 규칙)
   /// 그대로: 이미 구간·자동이 있음, 사용자가 정함, 타격 시각을 모르는 타구가 있음, 만들 구간이 없음
   ShotContent withAutoTrim(Duration videoDuration) {

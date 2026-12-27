@@ -12,11 +12,17 @@ class AutoTrackStatusPill extends StatelessWidget {
     required this.state,
     required this.onApplyPressed,
     required this.onDismissPressed,
+    this.offeredCount = 0,
+    this.isReplacement = false,
   });
 
   final AutoTrackState state;
   final VoidCallback onApplyPressed;
   final VoidCallback onDismissPressed;
+
+  /// 적용을 물을 타구 수, 모두 지금 선을 바꾸는 것인지
+  final int offeredCount;
+  final bool isReplacement;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +40,9 @@ class AutoTrackStatusPill extends StatelessWidget {
     if (state.status == AutoTrackStatus.awaitingApply) {
       return BsStatusPill(
         key: const ValueKey<String>('apply'),
-        label: texts.analysisStatusApplyAuto(state.confirmedShots.length),
+        label: isReplacement
+            ? texts.analysisStatusReplaceAuto
+            : texts.analysisStatusApplyAuto(offeredCount),
         closeSemanticLabel: texts.commonClose,
         icon: Icons.auto_awesome_rounded,
         onPressed: onApplyPressed,

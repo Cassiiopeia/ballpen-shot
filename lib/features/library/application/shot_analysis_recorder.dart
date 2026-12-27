@@ -135,15 +135,19 @@ class ShotAnalysisRecorder {
     (Shot latestShot, _) => latestShot.withAnalysisCleared(),
   );
 
-  /// 적용 대기 타구를 쓰지 않기로 함 (없으면 기록하지 않음)
-  Future<void> discardPendingFlights(String shotId) async {
+  /// 답한 적용 대기 타구(적용·닫기) 제거 (적용 대기가 없으면 기록하지 않음)
+  Future<void> discardPendingFlights(
+    String shotId,
+    List<BallFlight> answeredFlights,
+  ) async {
     final ShotAnalysis? analysis = _findShot(shotId)?.analysis;
     if (analysis == null || analysis.pendingFlights.isEmpty) return;
     await _changeShot(
       'pending flights discarded',
       shotId,
       (Shot latestShot, _) => latestShot.copyWith(
-        analysis: () => latestShot.analysis?.withoutPendingFlights(),
+        analysis: () =>
+            latestShot.analysis?.withoutPendingFlights(answeredFlights),
       ),
     );
   }

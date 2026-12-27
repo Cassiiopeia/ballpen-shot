@@ -29,6 +29,10 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
     );
   }
 
+  /// 저장 기준의 자동 구간을 그 타구에 맞춤 (타구가 없는 기준은 그대로)
+  ShotContent resolveSavedTrim(ShotContent saved) =>
+      saved.flights.isEmpty ? saved : saved.withResolvedTrim(_videoDuration);
+
   /// 편집 화면 안에서 분석 결과를 처음 적용한 뒤 자동 구간 적용 (설정이 켜졌을 때, 되돌리기 기록·변경 표시 없음)
   Future<void> applyAutoTrimToAnalysisResult() async {
     final bool isEnabled = await ref.read(autoTrimSettingProvider.future);
