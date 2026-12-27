@@ -71,8 +71,18 @@ abstract class EditorPlayback {
         ? visibleUntil - frameStep
         : lineEnd;
     if (stillTime > videoDuration) stillTime = videoDuration;
+    // 자른 구간 밖이면 탐색이 닿는 시각으로 (장면 판정과 같은 값)
+    stillTime = clampToPlayable(stillTime);
     _completeLineView = (stillTime: stillTime, replayStart: replayStart);
     await seekTo(stillTime);
+  }
+
+  /// 지금 시각이 완성 선 장면인지 (플레이어 보고 시각 차이는 한 프레임까지 허용)
+  bool get isShowingCompleteLine {
+    final ({Duration stillTime, Duration replayStart})? view =
+        _completeLineView;
+    return view != null &&
+        (position.value - view.stillTime).abs() <= frameStep;
   }
 
   /// 완성 선 장면에 그대로 있으면 다시 시작할 시각 (한 번만, 다른 곳으로 옮겼으면 null)

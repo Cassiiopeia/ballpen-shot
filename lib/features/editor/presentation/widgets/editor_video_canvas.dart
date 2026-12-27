@@ -246,6 +246,8 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             isPlaying: widget.playback.isPlaying,
             videoDuration: widget.playback.videoDuration,
             isPointDragging: widget.isPointDragging,
+            readIsShowingCompleteLine: () =>
+                widget.playback.isShowingCompleteLine,
           ),
           _buildPausedOnlyLayer(
             EditorPointHandleLayer(
