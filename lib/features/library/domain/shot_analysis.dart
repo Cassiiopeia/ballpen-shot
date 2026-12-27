@@ -21,6 +21,7 @@ class ShotAnalysis {
     this.failureReasonName,
     this.pendingFlights = const <BallFlight>[],
     this.shouldReplaceFlights = false,
+    this.isUserRequested = false,
     this.hasUsedLowMemoryRetry = false,
     this.analysisRange,
   });
@@ -48,6 +49,7 @@ class ShotAnalysis {
   static const String _failureReasonKey = 'failureReason';
   static const String _pendingFlightsKey = 'pendingFlights';
   static const String _shouldReplaceFlightsKey = 'shouldReplaceFlights';
+  static const String _isUserRequestedKey = 'isUserRequested';
   static const String _hasUsedLowMemoryRetryKey = 'hasUsedLowMemoryRetry';
   static const String _analysisRangeKey = 'analysisRange';
 
@@ -79,6 +81,9 @@ class ShotAnalysis {
   /// 끝나면 확인된 타구로 저장된 궤적을 교체 (보관함 다시 분석, pending일 때만 의미, 이전 저장분은 false)
   final bool shouldReplaceFlights;
 
+  /// 사용자가 다시 분석을 요청한 결과인지: 같은 타구라도 선이 다르면 교체를 물음 (이전 저장분은 false)
+  final bool isUserRequested;
+
   /// 거듭 꺼진 뒤 사용자가 이어 하기를 눌러 낮은 메모리 설정으로 도는지 (#281, #526, pending 동안만 의미, 이전 저장분은 false)
   final bool hasUsedLowMemoryRetry;
 
@@ -99,6 +104,7 @@ class ShotAnalysis {
     interruptedAttemptCount: interruptedAttemptCount,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
+    isUserRequested: isUserRequested,
     hasUsedLowMemoryRetry: hasUsedLowMemoryRetry,
     analysisRange: analysisRange,
   );
@@ -129,6 +135,7 @@ class ShotAnalysis {
     elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
     shouldReplaceFlights: shouldReplaceFlights,
+    isUserRequested: isUserRequested,
     analysisRange: analysisRange,
   );
 
@@ -143,6 +150,7 @@ class ShotAnalysis {
     methodKey: methodKey,
     elapsedMilliseconds: elapsedMilliseconds,
     failureReasonName: failureReasonName,
+    isUserRequested: isUserRequested,
     analysisRange: analysisRange,
   );
 
@@ -164,6 +172,7 @@ class ShotAnalysis {
     failureReasonName: failureReasonName,
     pendingFlights: pendingFlights,
     shouldReplaceFlights: shouldReplaceFlights,
+    isUserRequested: isUserRequested,
     hasUsedLowMemoryRetry: hasUsedLowMemoryRetry ?? this.hasUsedLowMemoryRetry,
     analysisRange: analysisRange,
   );
@@ -184,6 +193,7 @@ class ShotAnalysis {
       for (final BallFlight flight in pendingFlights) flight.toJson(),
     ],
     if (shouldReplaceFlights) _shouldReplaceFlightsKey: true,
+    if (isUserRequested) _isUserRequestedKey: true,
     if (hasUsedLowMemoryRetry) _hasUsedLowMemoryRetryKey: true,
     if (analysisRange != null) _analysisRangeKey: analysisRange!.toJson(),
   };
@@ -225,6 +235,7 @@ class ShotAnalysis {
               flight,
       ],
       shouldReplaceFlights: json[_shouldReplaceFlightsKey] == true,
+      isUserRequested: json[_isUserRequestedKey] == true,
       hasUsedLowMemoryRetry: json[_hasUsedLowMemoryRetryKey] == true,
       analysisRange: AnalysisRange.fromJson(json[_analysisRangeKey]),
     );

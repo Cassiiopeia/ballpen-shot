@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
-
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -18,9 +16,12 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight_match.dart';
 
 /// 자동 감지 결과를 편집기에 연결: 결과 알약 표시, 확인된 타구를 타구별 궤적으로 추가 (분석 중·대기·실패 표시는 EditorAnalysisIndicator)
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
+/// 지금 선과 같은 타구의 다른 선은 교체를 물음, 선까지 같으면 묻지 않음
 /// 분석 중 초안 타구는 바로 올리고 첫 초안 시각으로 이동, 최종 결과가 손대지 않은 초안을 교체 (#314)
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 영상 위 타구 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
@@ -121,16 +122,29 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
   }
 
-  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시
+  /// 지금 선과 다른 확인된 타구 (선까지 같은 것은 묻지 않음)
+  List<BallFlight> _toOfferedFlights(
+    List<AutoTrackCandidate> shots,
+    List<BallFlight> currentFlights,
+  ) => <BallFlight>[
+    for (final BallFlight flight in AutoTrackFlightMapper.toFlights(shots))
+      if (!currentFlights.any(flight.isSameLineAs)) flight,
+  ];
+
+  /// 확인된 타구 적용: 같은 타구는 교체, 나머지는 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시
   void _applyConfirmedShots() {
-    final List<AutoTrackCandidate> shots = ref
-        .read(autoTrackProvider)
-        .confirmedShots;
-    if (shots.isEmpty) return;
-    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
+    final List<BallFlight> flights = _toOfferedFlights(
+      ref.read(autoTrackProvider).confirmedShots,
+      ref.read(editorProvider).flights,
+    );
+    if (flights.isEmpty) return;
     ref
         .read(editorProvider.notifier)
-        .addFlights(flights, shouldSelectAdded: false);
+        .addFlights(
+          flights,
+          shouldSelectAdded: false,
+          shouldReplaceSameImpact: true,
+        );
     _selectLoneStartFlight();
     widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
@@ -259,8 +273,18 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           _applyOverDrafts();
           return;
         }
-        if (ref.read(editorProvider).hasAnyPoint) return;
-        _applyConfirmedShots();
+        final EditorState editorState = ref.read(editorProvider);
+        if (!editorState.hasAnyPoint) {
+          _applyConfirmedShots();
+          return;
+        }
+        // 지금 선과 전부 같으면 묻지 않고 닫음
+        final List<AutoTrackCandidate> shots = ref
+            .read(autoTrackProvider)
+            .confirmedShots;
+        if (_toOfferedFlights(shots, editorState.flights).isEmpty) {
+          _onDismissPressed();
+        }
       },
     );
     ref.listen<AutoTrackState>(autoTrackProvider, (
@@ -277,8 +301,22 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
       _syncDraftShots(previous, next);
       _onAnalysisOutcomeChanged(previous, next);
     });
+    final AutoTrackState autoTrackState = ref.watch(autoTrackProvider);
+    final List<BallFlight> currentFlights = ref.watch(
+      editorProvider.select((EditorState state) => state.flights),
+    );
+    final List<BallFlight> offeredFlights =
+        autoTrackState.status == AutoTrackStatus.awaitingApply
+        ? _toOfferedFlights(autoTrackState.confirmedShots, currentFlights)
+        : const <BallFlight>[];
     return AutoTrackStatusPill(
-      state: ref.watch(autoTrackProvider),
+      state: autoTrackState,
+      offeredCount: offeredFlights.length,
+      isReplacement:
+          offeredFlights.isNotEmpty &&
+          offeredFlights.every(
+            (BallFlight offered) => currentFlights.any(offered.isSameImpactAs),
+          ),
       onApplyPressed: _applyConfirmedShots,
       onDismissPressed: _onDismissPressed,
     );

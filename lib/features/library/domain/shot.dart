@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight_match.dart';
 import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
@@ -114,9 +115,6 @@ class Shot {
     updatedAt: now,
   );
 
-  // 같은 타구로 볼 타격 시각 차이 (ImpactConfidenceScorer.sameMomentSeconds 와 같은 값)
-  static const Duration _sameImpactTolerance = Duration(milliseconds: 100);
-
   /// 다시 찾아 결과를 얻음: 요청해 둔 것이 있으면 1회 셈
   Shot withRefindResult() => isRefindPending
       ? copyWith(refindCount: refindCount + 1, isRefindPending: false)
@@ -130,7 +128,7 @@ class Shot {
           clearedAnalysisRange: () => analysis!.analysisRange,
         );
 
-  /// 다시 분석 요청: pending, 시도 0회 (구간과 적용 대기 타구는 유지), shouldReplaceFlights면 끝날 때 궤적 교체
+  /// 다시 분석 요청: pending, 시도 0회 (구간과 적용 대기 타구는 유지), shouldReplaceFlights면 끝날 때 궤적 교체, 직접 요청한 분석으로 표시
   Shot withAnalysisRequested({bool shouldReplaceFlights = false}) => copyWith(
     analysis: () => ShotAnalysis(
       analysisRange: analysis != null
@@ -139,6 +137,7 @@ class Shot {
       status: ShotAnalysisStatus.pending,
       pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],
       shouldReplaceFlights: shouldReplaceFlights,
+      isUserRequested: true,
     ),
     // 구간은 새 분석 기록이 가짐
     clearedAnalysisRange: () => null,
@@ -191,8 +190,12 @@ class Shot {
         methodKey: methodKey,
         elapsedMilliseconds: elapsedMilliseconds,
         pendingFlights: hasSavedFlights && !shouldApplyFlights
-            ? _toUnapplied(confirmedFlights)
+            ? _toUnapplied(
+                confirmedFlights,
+                isUserRequested: analysis?.isUserRequested ?? false,
+              )
             : const <BallFlight>[],
+        isUserRequested: analysis?.isUserRequested ?? false,
       ),
       updatedAt: shouldApplyFlights ? now : null,
     );
@@ -201,24 +204,22 @@ class Shot {
   }
 
   /// 아직 적용하지 않은 적용 대기 타구 (이전 판이 남긴 중복도 거름)
-  List<BallFlight> get unappliedPendingFlights =>
-      _toUnapplied(analysis?.pendingFlights ?? const <BallFlight>[]);
+  List<BallFlight> get unappliedPendingFlights => _toUnapplied(
+    analysis?.pendingFlights ?? const <BallFlight>[],
+    isUserRequested: analysis?.isUserRequested ?? false,
+  );
 
-  /// 저장된 궤적에 타격 시각이 같은 타구가 있으면 이미 적용한 것
-  List<BallFlight> _toUnapplied(List<BallFlight> flights) => <BallFlight>[
+  /// 이미 적용한 타구 제외: 타격 시각이 같은 것, 직접 요청한 분석이면 선까지 같은 것만
+  List<BallFlight> _toUnapplied(
+    List<BallFlight> flights, {
+    required bool isUserRequested,
+  }) => <BallFlight>[
     for (final BallFlight flight in flights)
       if (!content.flights.any(
-        (BallFlight saved) =>
-            _isSameImpact(saved.impactTime, flight.impactTime),
+        isUserRequested ? flight.isSameLineAs : flight.isSameImpactAs,
       ))
         flight,
   ];
-
-  /// 두 타격 시각이 같은 타구인지 (시각이 없으면 항상 다름)
-  static bool _isSameImpact(Duration? saved, Duration? found) =>
-      saved != null &&
-      found != null &&
-      (saved - found).abs() <= _sameImpactTolerance;
 
   /// 분석 실패: 사유와 시각 기록 (궤적, 적용 대기 타구, 시도·꺼진 횟수는 그대로)
   Shot withAnalysisFailed({
@@ -233,6 +234,7 @@ class Shot {
       completedAt: now,
       failureReasonName: failureReasonName,
       pendingFlights: analysis?.pendingFlights ?? const <BallFlight>[],
+      isUserRequested: analysis?.isUserRequested ?? false,
     ),
   );
 
