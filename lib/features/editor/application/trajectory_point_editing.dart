@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point_reshape.dart';
 
@@ -23,7 +24,49 @@ abstract final class TrajectoryPointEditing {
 
   /// 끈 점을 target으로. 자동 감지 타구: 이웃 점이 따라가고 선은 S자 없이 점을 지남 (#645)
   /// 직접 찍은 타구: 그 점만, 땅볼: 점을 그대로 지나는 선이라 펴지 않음
+  /// 착지를 옮긴 선: 처음 선의 같은 시각 점을 같은 만큼 끌고 착지를 다시 옮김 (착지 점 끌기는 EditorTailDrag)
   static BallFlight withDraggedPoint(
+    BallFlight flight,
+    int index,
+    Offset target, {
+    double? videoAspectRatio,
+  }) {
+    final TrajectoryPoint dragged = flight.points[index];
+    final Offset delta = target - dragged.position;
+    return TrajectoryLandingBend.editBeforeLandingMove(flight, (
+      BallFlight base,
+    ) {
+      final int baseIndex = base.points.indexWhere(
+        (TrajectoryPoint point) => _isSameTime(point.time, dragged.time),
+      );
+      return baseIndex < 0
+          ? base
+          : _withMovedPoint(
+              base,
+              baseIndex,
+              base.points[baseIndex].position + delta,
+            );
+    }, videoAspectRatio: videoAspectRatio);
+  }
+
+  /// 착지를 옮긴 선 포함 점 삭제 (같은 시각 점을 뺌)
+  static BallFlight withoutPoint(
+    BallFlight flight,
+    int index, {
+    double? videoAspectRatio,
+  }) {
+    final Duration time = flight.points[index].time;
+    return TrajectoryLandingBend.editBeforeLandingMove(
+      flight,
+      (BallFlight base) => base.withPoints(<TrajectoryPoint>[
+        for (final TrajectoryPoint point in base.points)
+          if (!_isSameTime(point.time, time)) point,
+      ]),
+      videoAspectRatio: videoAspectRatio,
+    );
+  }
+
+  static BallFlight _withMovedPoint(
     BallFlight flight,
     int index,
     Offset target,
