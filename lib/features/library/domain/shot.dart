@@ -114,6 +114,9 @@ class Shot {
     updatedAt: now,
   );
 
+  // 같은 타구로 볼 타격 시각 차이 (ImpactConfidenceScorer.sameMomentSeconds 와 같은 값)
+  static const Duration _sameImpactTolerance = Duration(milliseconds: 100);
+
   /// 다시 찾아 결과를 얻음: 요청해 둔 것이 있으면 1회 셈
   Shot withRefindResult() => isRefindPending
       ? copyWith(refindCount: refindCount + 1, isRefindPending: false)
@@ -158,7 +161,7 @@ class Shot {
   Shot withAnalysisPausedResumed() =>
       copyWith(analysis: () => analysis?.withPausedResumed());
 
-  /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
+  /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 아직 적용하지 않은 타구를 적용 대기로 보관
   /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록
   /// 다시 찾기 요청이 있고 타구(후보 포함)를 얻었으면 1회 셈
   Shot withAnalysisFinished({
@@ -188,7 +191,7 @@ class Shot {
         methodKey: methodKey,
         elapsedMilliseconds: elapsedMilliseconds,
         pendingFlights: hasSavedFlights && !shouldApplyFlights
-            ? confirmedFlights
+            ? _toUnapplied(confirmedFlights)
             : const <BallFlight>[],
       ),
       updatedAt: shouldApplyFlights ? now : null,
@@ -196,6 +199,26 @@ class Shot {
     final bool hasResult = confirmedFlights.isNotEmpty || possibleShotCount > 0;
     return hasResult ? finished.withRefindResult() : finished;
   }
+
+  /// 아직 적용하지 않은 적용 대기 타구 (이전 판이 남긴 중복도 거름)
+  List<BallFlight> get unappliedPendingFlights =>
+      _toUnapplied(analysis?.pendingFlights ?? const <BallFlight>[]);
+
+  /// 저장된 궤적에 타격 시각이 같은 타구가 있으면 이미 적용한 것
+  List<BallFlight> _toUnapplied(List<BallFlight> flights) => <BallFlight>[
+    for (final BallFlight flight in flights)
+      if (!content.flights.any(
+        (BallFlight saved) =>
+            _isSameImpact(saved.impactTime, flight.impactTime),
+      ))
+        flight,
+  ];
+
+  /// 두 타격 시각이 같은 타구인지 (시각이 없으면 항상 다름)
+  static bool _isSameImpact(Duration? saved, Duration? found) =>
+      saved != null &&
+      found != null &&
+      (saved - found).abs() <= _sameImpactTolerance;
 
   /// 분석 실패: 사유와 시각 기록 (궤적, 적용 대기 타구, 시도·꺼진 횟수는 그대로)
   Shot withAnalysisFailed({

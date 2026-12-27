@@ -86,7 +86,7 @@ class ShotAnalysisJobRecorder {
   /// 저장한 선이 있어 결과가 적용 대기로 남은 샷 > 보관함 알림 (칸 강조)
   void _noticePendingResult(String shotId) {
     final Shot? shot = _ref.read(shotLibraryProvider).value?.findShot(shotId);
-    if (shot?.analysis?.pendingFlights.isEmpty ?? true) return;
+    if (shot?.unappliedPendingFlights.isEmpty ?? true) return;
     _ref
         .read(libraryNoticeProvider.notifier)
         .showAnalysisFinishedWithPending(shotId);
