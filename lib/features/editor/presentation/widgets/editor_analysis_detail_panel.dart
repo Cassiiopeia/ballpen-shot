@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/core/format/analysis_resume_hint.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_progress.dart';
@@ -194,8 +195,6 @@ class _AnalysisTimeLine extends StatefulWidget {
 class _AnalysisTimeLineState extends State<_AnalysisTimeLine> {
   // 경과 시간 갱신 간격
   static const Duration _tickInterval = Duration(seconds: 1);
-  // 가장 오래 걸린 기록의 이 배를 넘으면 "평소보다 오래"
-  static const double _slowerThanUsualRatio = 1.2;
   // 자리 계산용 가장 긴 남은 시간 (두 줄이 될 화면은 처음부터 두 줄 자리)
   static const Duration _widestRemaining = Duration(minutes: 59, seconds: 59);
 
@@ -240,7 +239,10 @@ class _AnalysisTimeLineState extends State<_AnalysisTimeLine> {
     _hasShownSlow |=
         longest != null &&
         elapsed != null &&
-        elapsed > longest * _slowerThanUsualRatio;
+        AnalysisDurationEstimator.isSlowerThanUsual(
+          elapsed: elapsed,
+          longest: longest,
+        );
     final String? note = _hasShownHot
         ? texts.analysisStatusHotDevice
         : _hasShownSlow

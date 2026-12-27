@@ -16,10 +16,12 @@ final analysisSpeedRecordProvider =
     );
 
 /// 이 기기 분석 속도 기록: 방식(resultKey)별 영상 1초당 분석 초, 최근 몇 건 > preferences.json
-/// 기록 지점 2개: 분석 대기열 작업 끝, 편집 화면 안 분석 끝 (실패·취소는 기록 안 함)
+/// 기록 지점 2개: 분석 대기열 작업 끝, 편집 화면 안 분석 끝 (실패·취소, 타구를 못 찾은 분석은 기록 안 함)
 class AnalysisSpeedRecordNotifier extends Notifier<Map<String, List<double>>> {
   // preferences.json: 방식별 기록 JSON ({"model-wholeVideo-twentySeconds": [35.1, 33.8]})
-  static const String speedRecordPreferenceKey = 'analysisSpeedRecords';
+  // 옛 이름 'analysisSpeedRecords' 는 일찍 끝난 분석이 섞여 읽지 않음
+  static const String speedRecordPreferenceKey =
+      'completedAnalysisSpeedRecords';
 
   // 로그 접두사
   static const String _logTag = 'analysis speed record';
@@ -72,18 +74,24 @@ class AnalysisSpeedRecordNotifier extends Notifier<Map<String, List<double>>> {
     }
   }
 
-  /// 끝난 분석 1건 기록: 실제 경로 키(실행기 없으면 규칙) > 비율 추가 > 저장 (영상 길이·총 시간 모르면 건너뜀)
-  Future<void> recordFinishedAnalysis(
-    AutoTrackService service,
-    AutoTrackResult autoTrackResult,
-  ) async {
-    final double? ratio = AnalysisDurationEstimator.toSecondsPerVideoSecond(
+  /// 끝난 분석 > 영상 1초당 분석 초 (타구를 못 찾아 일찍 끝났거나 영상 길이·총 시간 모르면 null)
+  static double? toRecordableRatio(AutoTrackResult autoTrackResult) {
+    if (autoTrackResult.confirmedShots.isEmpty) return null;
+    return AnalysisDurationEstimator.toSecondsPerVideoSecond(
       // 멈춰 기다린 시간은 속도가 아니므로 뺌
       analysisMilliseconds:
           (autoTrackResult.stageMilliseconds['total'] ?? 0) -
           (autoTrackResult.stageMilliseconds['paused'] ?? 0),
       videoDurationSeconds: autoTrackResult.videoDurationSeconds,
     );
+  }
+
+  /// 끝난 분석 1건 기록: 실제 경로 키(실행기 없으면 규칙) > 비율 추가 > 저장 (기록할 수 없는 분석은 건너뜀)
+  Future<void> recordFinishedAnalysis(
+    AutoTrackService service,
+    AutoTrackResult autoTrackResult,
+  ) async {
+    final double? ratio = toRecordableRatio(autoTrackResult);
     if (ratio == null) return;
     final String methodKey = service.effectiveMethodSettings.resultKey;
     state = <String, List<double>>{
