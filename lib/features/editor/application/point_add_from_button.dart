@@ -8,8 +8,8 @@ import 'package:ballpen_shot/features/editor/application/point_add_placement.dar
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
 /// 점 추가 중의 탭·끌기: 선에 바짝 > 선 위에 놓고 고름, 선 근처 > 누른 자리와 가까운 시각, 멀리 > 지금 장면
-/// isDragStart: 선에 바짝 누른 채 끄는 시작 (그 밖에는 아무것도 안 함, 끄는 동안 장면 고정)
-/// 반환: 바로 끌 점이 놓인 화면 자리 (선에 바짝이 아니면 null)
+/// isDragStart: 선에 바짝 누른 채 끄는 시작 (그 밖에는 아무것도 안 함, 장면 고정)
+/// 반환: 점이 놓인 선 위 화면 자리 (선에 바짝이 아니면 null)
 Offset? addPointFromButton({
   required EditorNotifier notifier,
   required BallFlight flight,
