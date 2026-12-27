@@ -114,16 +114,33 @@ abstract final class TrajectoryLandingStretch {
       landing.dx - end.position.dx,
       math.max(landing.dy - end.position.dy, highestShift),
     );
+    // 가로 이동 비율: 정점에서 시작하면 낙차의 제곱근 (정점에서 수평으로 떠나 둥글게 낙하)
+    // 낙차에 비례시키면 곧게 뜬 타구는 가로가 높이를 따라가 정점 > 착지가 직선
+    double sidewaysWeightOf(TrajectoryPoint point) {
+      final double weight = weightOf(point);
+      return isApexPivot ? _toSidewaysWeight(weight) : weight;
+    }
+
     final List<Offset> positions = <Offset>[
-      for (int index = pivot; index < line.length; index++)
+      line[pivot].position,
+      for (int index = pivot + 1; index < line.length; index++)
         line[index].position +
-            shift * (index == pivot ? 0 : weightOf(line[index])),
+            Offset(
+              shift.dx * sidewaysWeightOf(line[index]),
+              shift.dy * weightOf(line[index]),
+            ),
     ];
     positions.last = end.position + shift;
     return <TrajectoryPoint>[
       ...line.sublist(0, pivot),
       ..._retime(line.sublist(pivot), positions, aspectRatio),
     ];
+  }
+
+  /// 낙차 비율(0 정점, 1 착지) > 가로 이동 비율: 제곱근 (낙하 시간에 비례, 가로 속도 일정)
+  static double _toSidewaysWeight(double descentRatio) {
+    if (descentRatio <= 0 || descentRatio >= 1) return descentRatio;
+    return math.sqrt(descentRatio);
   }
 
   /// 내려오는 선에 올림을 더해도 다시 올라가지 않는 가장 큰 올림 (음수, 화면 y)
