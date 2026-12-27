@@ -62,38 +62,56 @@ class EditorAnalysisDetailPanel extends StatelessWidget {
           isPaused: isPaused,
         ),
         const SizedBox(height: BsSpacing.md),
-        Text(
-          isPaused
-              ? KoreanLineBreak.keepWordsWhole(
-                  AutoTrackStatusLabels.toPausedForMemoryLine(texts),
-                )
-              : AutoTrackStatusLabels.toActivityLine(texts, progress.stage),
-          style: BsTypography.label,
-        ),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: isPaused
-                  ? Text(
-                      KoreanLineBreak.keepWordsWhole(
-                        AnalysisResumeHint.toLine(texts),
-                      ),
-                      style: BsTypography.label.copyWith(
-                        color: BsColors.textSecondary,
-                      ),
-                    )
-                  : _AnalysisTimeLine(
-                      progress: progress,
-                      isDeviceHot: isDeviceHot,
-                      longestRecorded: longestRecorded,
-                    ),
-            ),
-            _buildCancelButton(texts),
-          ],
-        ),
+        ...isPaused
+            ? _buildPausedLines(texts)
+            : _buildProgressLines(texts, progress),
       ],
     );
   }
+
+  /// 멈춤: 안내 > 이어 하기 안내 + 분석 취소
+  List<Widget> _buildPausedLines(AppLocalizations texts) => <Widget>[
+    Text(
+      KoreanLineBreak.keepWordsWhole(
+        AutoTrackStatusLabels.toPausedForMemoryLine(texts),
+      ),
+      style: BsTypography.label,
+    ),
+    Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            KoreanLineBreak.keepWordsWhole(AnalysisResumeHint.toLine(texts)),
+            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
+          ),
+        ),
+        _buildCancelButton(texts),
+      ],
+    ),
+  ];
+
+  /// 분석 중: 지금 하는 일 + 분석 취소 > 시간 줄 (안내가 붙어도 한 줄이게 전체 폭)
+  List<Widget> _buildProgressLines(
+    AppLocalizations texts,
+    AnalysisProgress progress,
+  ) => <Widget>[
+    Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            AutoTrackStatusLabels.toActivityLine(texts, progress.stage),
+            style: BsTypography.label,
+          ),
+        ),
+        _buildCancelButton(texts),
+      ],
+    ),
+    _AnalysisTimeLine(
+      progress: progress,
+      isDeviceHot: isDeviceHot,
+      longestRecorded: longestRecorded,
+    ),
+  ];
 
   Widget _buildWaiting(AppLocalizations texts) {
     return Row(

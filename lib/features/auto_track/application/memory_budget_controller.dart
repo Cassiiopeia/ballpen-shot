@@ -134,7 +134,9 @@ class MemoryBudgetController {
     _activeAnalysisCount++;
     if (_activeAnalysisCount > 1) return;
     _isStoppedForMemory = false;
+    isDeviceHot.value = false;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
+    if (_activeAnalysisCount > 0) _noteThermalState(budget?.thermalState);
     final int? budgetMegabytes = budget?.budgetMegabytes;
     final MemoryBudgetTier selectedTier = MemoryBudgetTierTable.selectTier(
       budgetMegabytes,
@@ -186,17 +188,23 @@ class MemoryBudgetController {
     _refreshTimer?.cancel();
     _refreshTimer = null;
     _raiseEligibleSince = null;
+    // 다음 분석이 지난 분석의 발열 값을 읽지 않게
+    isDeviceHot.value = false;
     _leaveMemoryPause('analysisEnded', null);
+  }
+
+  /// 발열 상태 > 안내용 값 (읽지 못하면 그대로)
+  void _noteThermalState(int? thermalState) {
+    if (thermalState == null) return;
+    isDeviceHot.value = thermalState >= hotThermalState;
   }
 
   /// 분석 중 예산 재확인: 더 낮은 등급이 맞으면 바로 내림, 올리는 건 한 단계씩 조건이 이어질 때만, 바닥이면 멈춤·이어 가기
   Future<void> refreshDuringAnalysis() async {
     if (_activeAnalysisCount == 0) return;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
-    final int? thermalState = budget?.thermalState;
-    if (thermalState != null) {
-      isDeviceHot.value = thermalState >= hotThermalState;
-    }
+    // 끝난 뒤 늦게 온 값은 버림
+    if (_activeAnalysisCount > 0) _noteThermalState(budget?.thermalState);
     final int? budgetMegabytes = budget?.budgetMegabytes;
     if (budgetMegabytes == null || _activeAnalysisCount == 0) return;
     _footprintMegabytes = budget?.footprintMegabytes;
