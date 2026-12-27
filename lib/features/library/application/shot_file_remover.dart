@@ -20,9 +20,19 @@ class ShotFileRemover {
     ..._spareFilesOf(shot),
   ]);
 
-  /// 영상 없이도 샷이 되살아나는 파일만 삭제: HDR 보존 원본·미리보기·분석 판단값
-  Future<void> deleteSpareFiles(List<Shot> shots) =>
-      _deleteAll(<File>[for (final Shot shot in shots) ..._spareFilesOf(shot)]);
+  /// 없어도 샷이 되살아나는 파일만 삭제: HDR 보존 원본·미리보기·분석 판단값
+  /// 영상이 없는 샷(HDR 교체가 끊김)의 보존 원본은 남은 유일한 영상이라 남김
+  Future<void> deleteSpareFiles(List<Shot> shots) async {
+    for (final Shot shot in shots) {
+      final bool hasVideo = await File(
+        _toAbsolutePath(shot.videoRelativePath),
+      ).exists();
+      await _deleteAll(<File>[
+        for (final File file in _spareFilesOf(shot))
+          if (hasVideo || !file.path.endsWith(Shot.hdrOriginalSuffix)) file,
+      ]);
+    }
+  }
 
   List<File> _spareFilesOf(Shot shot) {
     final String? thumbnailPath = shot.thumbnailRelativePath;
