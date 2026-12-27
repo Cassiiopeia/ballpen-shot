@@ -12,6 +12,8 @@ abstract final class TrajectoryShapedLineCodec {
   static const String _verticalKey = 'y';
   static const int _version = 1;
   static const double _coordinateScale = 10000;
+  // 영상 시각으로 볼 수 있는 한계 (넘으면 깨진 값)
+  static const int _maximumTimeMicroseconds = Duration.microsecondsPerHour;
 
   /// 저장 자릿수로 반올림 (메모리의 선 = 다시 읽은 선, 재저장해도 그대로)
   static List<TrajectoryPoint> quantize(List<TrajectoryPoint> line) =>
@@ -40,8 +42,11 @@ abstract final class TrajectoryShapedLineCodec {
         ]),
       };
 
-  /// 저장 값 > 선 (모르는 버전·깨진 값이면 빈 목록 = 점으로 계산)
-  static List<TrajectoryPoint> fromJson(Object? json) {
+  /// 저장 값 > 선 (모르는 버전·깨진 값·점과 어긋난 선이면 빈 목록 = 점으로 계산)
+  static List<TrajectoryPoint> fromJson(
+    Object? json, {
+    required List<TrajectoryPoint> points,
+  }) {
     if (json is! Map || json[_versionKey] != _version) {
       return const <TrajectoryPoint>[];
     }
@@ -49,6 +54,10 @@ abstract final class TrajectoryShapedLineCodec {
     final List<int>? horizontals = _fromDifferences(json[_horizontalKey]);
     final List<int>? verticals = _fromDifferences(json[_verticalKey]);
     if (times == null ||
+        points.isEmpty ||
+        !_isValidTimeline(times) ||
+        times.first != points.first.time.inMicroseconds ||
+        times.last != points.last.time.inMicroseconds ||
         horizontals?.length != times.length ||
         verticals?.length != times.length) {
       return const <TrajectoryPoint>[];
@@ -63,12 +72,27 @@ abstract final class TrajectoryShapedLineCodec {
           ),
         ),
     ];
+    final Offset end = points.last.position;
+    if (_toUnit(line.last.position.dx) != _toUnit(end.dx) ||
+        _toUnit(line.last.position.dy) != _toUnit(end.dy)) {
+      return const <TrajectoryPoint>[];
+    }
     const double limit = TrajectoryPoint.maximumNormalizedExtent;
     final bool isBroken = line.any(
       (TrajectoryPoint point) =>
           math.max(point.position.dx.abs(), point.position.dy.abs()) > limit,
     );
     return isBroken ? const <TrajectoryPoint>[] : line;
+  }
+
+  // 표본 2개 이상, 0 이상에서 늘어나기만 하는 시각
+  static bool _isValidTimeline(List<int> times) {
+    if (times.length < 2 || times.first < 0) return false;
+    if (times.last > _maximumTimeMicroseconds) return false;
+    for (int index = 1; index < times.length; index++) {
+      if (times[index] <= times[index - 1]) return false;
+    }
+    return true;
   }
 
   static int _toUnit(double coordinate) =>
@@ -95,8 +119,8 @@ abstract final class TrajectoryShapedLineCodec {
     int previousStep = 0;
     for (int index = 0; index < json.length; index++) {
       final Object? difference = json[index];
-      if (difference is! num || !difference.isFinite) return null;
-      final int step = difference.round() + (index < 2 ? 0 : previousStep);
+      if (difference is! int) return null;
+      final int step = difference + (index < 2 ? 0 : previousStep);
       previous += step;
       previousStep = index == 0 ? 0 : step;
       values.add(previous);

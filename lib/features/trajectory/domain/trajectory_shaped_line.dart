@@ -15,8 +15,11 @@ extension BallFlightShapedLine on BallFlight {
   static const double _fallbackAspectRatio = 9 / 16;
 
   /// 지금 그려진 선을 저장한 타구 (점만 늘리는 편집에서 선이 바뀌지 않게)
-  BallFlight keepingLineOf(BallFlight shown) =>
-      withShapedLine(points: points, line: shown._sampleShownLine(points));
+  BallFlight keepingLineOf(BallFlight shown) => _displaced(
+    shown._sampleShownLine(points),
+    Offset.zero,
+    weightAt: (_) => 0,
+  );
 
   /// time의 선 자리를 delta만큼 옮긴 타구: 선 길이를 따라 출발·착지에서 0, time에서 1인 봉우리
   BallFlight bentAt(Duration time, Offset delta, {double? videoAspectRatio}) {

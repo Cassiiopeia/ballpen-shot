@@ -396,12 +396,13 @@ class BallFlight {
     final Object? pointValues = json[pointsKey];
     final Object? impactTimeValue = json[_impactTimeKey];
     final Object? visibleUntilValue = json[_visibleUntilKey];
+    final List<TrajectoryPoint> points = <TrajectoryPoint>[
+      if (pointValues is List)
+        for (final Object? pointValue in pointValues)
+          ?TrajectoryPoint.fromJson(pointValue),
+    ];
     return BallFlight(
-      points: <TrajectoryPoint>[
-        if (pointValues is List)
-          for (final Object? pointValue in pointValues)
-            ?TrajectoryPoint.fromJson(pointValue),
-      ],
+      points: points,
       impactTime: impactTimeValue is num && impactTimeValue.isFinite
           ? Duration(microseconds: impactTimeValue.round())
           : null,
@@ -422,7 +423,10 @@ class BallFlight {
       bounceRestOffset: TrajectoryPoint.offsetFromJson(
         json[_bounceRestOffsetKey],
       ),
-      shapedLine: TrajectoryShapedLineCodec.fromJson(json[_shapedLineKey]),
+      shapedLine: TrajectoryShapedLineCodec.fromJson(
+        json[_shapedLineKey],
+        points: points,
+      ),
     );
   }
 
