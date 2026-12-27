@@ -299,6 +299,7 @@
   "libraryDateTimePattern": "EEE, MMM d, y, h:mm a",
   "libraryShotTitle": "{time} shot",
   "libraryShotSemantic": "{date}, shot {number}",
+  "libraryNoticeJoinNeedsTwo": "Pick 2 or more shots",
   "libraryNoticeRecovered": "Library restored. Please check your shots",
   "libraryNoticeEditSaved": "Saved",
   "libraryNoticeShotSaved": "Saved to library",
