@@ -19,6 +19,7 @@ class ShotContent {
     this.overlay = ShotOverlay.none,
     this.trim,
     this.isTrimAuto = false,
+    this.isTrimChosenByUser = false,
   }) : flights = List<BallFlight>.unmodifiable(
          flights ??
              <BallFlight>[if (points.isNotEmpty) BallFlight(points: points)],
@@ -32,6 +33,7 @@ class ShotContent {
   static const String _overlayKey = 'overlay';
   static const String _trimKey = 'trim';
   static const String _isTrimAutoKey = 'isTrimAuto';
+  static const String _isTrimChosenByUserKey = 'isTrimChosenByUser';
 
   /// 임팩트 시각 순서 유지
   final List<BallFlight> flights;
@@ -47,6 +49,9 @@ class ShotContent {
 
   /// 구간을 고른 타구에서 자동으로 정함 (손잡이를 끌면 false, trim이 없으면 만들 구간이 없어 전체)
   final bool isTrimAuto;
+
+  /// 사용자가 구간을 직접 정함(직접 자름, 전체로 되돌림): 분석 뒤 자동 자르기를 하지 않음
+  final bool isTrimChosenByUser;
 
   /// 선이 그려진 타구가 있음 (점 2개부터 선): 직접 찍은 선이 있으면 '못 찾음'을 보이지 않음
   bool get hasDrawnLine =>
@@ -99,7 +104,33 @@ class ShotContent {
     overlay: overlay,
     trim: trim,
     isTrimAuto: isTrimAuto,
+    isTrimChosenByUser: isTrimChosenByUser,
   );
+
+  /// 분석 결과에 자동 구간을 적용한 내용 (가위 자동 자르기와 같은 규칙)
+  /// 그대로: 이미 구간·자동이 있음, 사용자가 정함, 타격 시각을 모르는 타구가 있음, 만들 구간이 없음
+  ShotContent withAutoTrim(Duration videoDuration) {
+    if (trim != null ||
+        isTrimAuto ||
+        isTrimChosenByUser ||
+        flights.any((BallFlight flight) => flight.impactTime == null)) {
+      return this;
+    }
+    final ShotTrimRange? suggestion = ShotTrimRange.suggestedForAll(
+      flights,
+      videoDuration: videoDuration,
+    );
+    if (suggestion == null) return this;
+    return ShotContent(
+      flights: flights,
+      style: style,
+      selectedPresetId: selectedPresetId,
+      isMirrored: isMirrored,
+      overlay: overlay,
+      trim: suggestion,
+      isTrimAuto: true,
+    );
+  }
 
   /// 자동 구간을 지금 타구에 맞춘 내용 (직접 정한 구간·자동 전체·길이를 모르면 그대로)
   /// 만들 구간이 없으면 자동인 채 전체, 타구가 없으면 자동 끔
@@ -122,6 +153,7 @@ class ShotContent {
       overlay: overlay,
       trim: resolved,
       isTrimAuto: ShotTrimRange.flightSpansOf(flights).isNotEmpty,
+      isTrimChosenByUser: isTrimChosenByUser,
     );
   }
 
@@ -143,6 +175,7 @@ class ShotContent {
     if (!overlay.isNone) _overlayKey: overlay.toJson(),
     if (trim case final ShotTrimRange trim) _trimKey: trim.toJson(),
     if (isTrimAuto) _isTrimAutoKey: true,
+    if (isTrimChosenByUser) _isTrimChosenByUserKey: true,
   };
 
   /// JSON > 편집 내용 (읽을 수 없는 점은 건너뜀, 빠진 값은 기본값, 점은 시간순 정렬)
@@ -177,6 +210,7 @@ class ShotContent {
       overlay: ShotOverlay.fromJson(json[_overlayKey]),
       trim: ShotTrimRange.fromJson(json[_trimKey]),
       isTrimAuto: json[_isTrimAutoKey] == true,
+      isTrimChosenByUser: json[_isTrimChosenByUserKey] == true,
     );
   }
 }

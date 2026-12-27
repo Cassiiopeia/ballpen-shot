@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
-import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_drag_select_region.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_analysis_status_overlay.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
@@ -89,10 +88,10 @@ class ShotGridTile extends StatelessWidget {
               ),
               ShotAnalysisStatusOverlay(
                 shot: shot,
-                durationLabel: switch (shot.videoInfo) {
-                  final ShotVideoInfo videoInfo => _buildDurationLabel(
-                    videoInfo,
-                  ),
+                // 자른 샷은 저장되는 길이
+                durationLabel: switch (shot.content.trim?.duration ??
+                    shot.videoInfo?.duration) {
+                  final Duration duration => _buildDurationLabel(duration),
                   null => null,
                 },
               ),
@@ -123,10 +122,10 @@ class ShotGridTile extends StatelessWidget {
   }
 
   /// 영상 길이 글자 (자리는 분석 표시 줄이 정함)
-  Widget _buildDurationLabel(ShotVideoInfo videoInfo) {
+  Widget _buildDurationLabel(Duration duration) {
     return IgnorePointer(
       child: Text(
-        ShotVideoInfoTexts.formatTileDuration(videoInfo),
+        ShotVideoInfoTexts.formatTileDuration(duration),
         style: BsTypography.caption.copyWith(
           fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
           shadows: const <Shadow>[

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
+import 'package:ballpen_shot/features/library/application/auto_trim_setting.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
@@ -25,6 +26,21 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
       savedContent: state.savedContent.withResolvedTrim(videoDuration),
       trim: () => opened.trim,
       isTrimAuto: opened.isTrimAuto,
+    );
+  }
+
+  /// 편집 화면 안에서 분석 결과를 처음 적용한 뒤 자동 구간 적용 (설정이 켜졌을 때, 되돌리기 기록·변경 표시 없음)
+  Future<void> applyAutoTrimToAnalysisResult() async {
+    final bool isEnabled = await ref.read(autoTrimSettingProvider.future);
+    if (!isEnabled || !ref.mounted || _videoDuration <= Duration.zero) return;
+    final ShotContent trimmed = state.currentContent.withAutoTrim(
+      _videoDuration,
+    );
+    if (trimmed.trim == null || state.trim != null) return;
+    state = state.copyWith(
+      savedContent: state.savedContent.withAutoTrim(_videoDuration),
+      trim: () => trimmed.trim,
+      isTrimAuto: true,
     );
   }
 

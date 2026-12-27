@@ -401,6 +401,46 @@ void main() {
       ], isAuto: false).withResolvedTrim(videoDuration);
       expect(manual.trim, staleRange);
     },
+    '분석 뒤 자동 자르기(#1017): 첫 타구 ~ 마지막 타구, 직접 정한 샷은 그대로, 왕복·타구 추가에도 전체 타구': () {
+      const Duration videoDuration = Duration(seconds: 30);
+      BallFlight flight(int impactSeconds) => BallFlight(
+        impactTime: Duration(seconds: impactSeconds),
+        points: <TrajectoryPoint>[
+          TrajectoryPoint(
+            time: Duration(seconds: impactSeconds),
+            position: const Offset(0.2, 0.8),
+          ),
+          TrajectoryPoint(
+            time: Duration(seconds: impactSeconds + 3),
+            position: const Offset(0.8, 0.9),
+          ),
+        ],
+      );
+      final ShotContent applied = ShotContent(
+        flights: <BallFlight>[flight(5), flight(12)],
+        style: TrajectoryStyle.fallback,
+      ).withAutoTrim(videoDuration);
+      expect(applied.isTrimAuto, isTrue);
+      expect(applied.trim!.start, const Duration(seconds: 3));
+      expect(applied.trim!.end, const Duration(seconds: 17));
+
+      final ShotContent reopened = ShotContent.fromJson(
+        _roundTripJson(applied.toJson())! as Map<Object?, Object?>,
+      );
+      expect(reopened.trim, applied.trim);
+      final ShotContent added = reopened
+          .copyWith(flights: <BallFlight>[flight(5), flight(12), flight(20)])
+          .withResolvedTrim(videoDuration);
+      expect(added.trim!.end, const Duration(seconds: 25));
+
+      // 사용자가 전체로 되돌린 내용은 다시 자르지 않음
+      final ShotContent full = ShotContent(
+        flights: <BallFlight>[flight(5)],
+        style: TrajectoryStyle.fallback,
+        isTrimChosenByUser: true,
+      );
+      expect(full.withAutoTrim(videoDuration).trim, isNull);
+    },
     '스코어 표시 왕복(#322), 키 없는 이전 저장본은 없음, 모르는 모양·범위 밖 값은 기본': () {
       final ShotContent scoredContent = ShotContent(
         style: TrajectoryStyle.fallback,

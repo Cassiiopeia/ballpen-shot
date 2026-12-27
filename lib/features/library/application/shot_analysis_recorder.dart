@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/library/application/auto_trim_setting.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -58,24 +59,28 @@ class ShotAnalysisRecorder {
     (Shot latestShot, _) => latestShot.withAnalysisPausedResumed(),
   );
 
-  /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음 (방식 결과 키·걸린 시간은 정보 보기용)
+  /// 확인된 타구는 저장된 궤적이 없거나 교체 요청일 때 궤적이 되고, 아니면 적용 대기로 남음 (방식 결과 키·걸린 시간은 정보 보기용), 자동 자르기 설정이 켜져 있으면 처음 타구에 자동 구간
   Future<void> recordFinished(
     String shotId, {
     required List<BallFlight> confirmedFlights,
     required int possibleShotCount,
     String? methodKey,
     int? elapsedMilliseconds,
-  }) => _changeShot(
-    'analysis finished',
-    shotId,
-    (Shot latestShot, DateTime now) => latestShot.withAnalysisFinished(
-      confirmedFlights: confirmedFlights,
-      possibleShotCount: possibleShotCount,
-      now: now,
-      methodKey: methodKey,
-      elapsedMilliseconds: elapsedMilliseconds,
-    ),
-  );
+  }) async {
+    final bool shouldAutoTrim = await _ref.read(autoTrimSettingProvider.future);
+    await _changeShot(
+      'analysis finished',
+      shotId,
+      (Shot latestShot, DateTime now) => latestShot.withAnalysisFinished(
+        confirmedFlights: confirmedFlights,
+        possibleShotCount: possibleShotCount,
+        now: now,
+        methodKey: methodKey,
+        elapsedMilliseconds: elapsedMilliseconds,
+        shouldAutoTrim: shouldAutoTrim,
+      ),
+    );
+  }
 
   Future<void> recordFailed(String shotId, FailureReason reason) => _changeShot(
     'analysis failed',

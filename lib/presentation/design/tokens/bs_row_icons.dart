@@ -9,6 +9,7 @@ abstract final class BsRowIcons {
   static const IconData lineStyle = Icons.brush_outlined;
   static const IconData fadeOut = Icons.opacity_rounded;
   // 분석
+  static const IconData autoTrim = Icons.content_cut_rounded;
   static const IconData deviceTuning = Icons.speed_rounded;
   static const IconData customAnalysis = Icons.tune_rounded;
   // 표시

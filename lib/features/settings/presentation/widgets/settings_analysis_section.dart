@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/auto_track/application/device_optimization_notifier.dart';
 import 'package:ballpen_shot/features/device_tuning/presentation/widgets/device_tuning_row.dart';
+import 'package:ballpen_shot/features/library/application/auto_trim_setting.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
@@ -44,6 +45,8 @@ class SettingsAnalysisSection extends ConsumerWidget {
     final AnalysisMethodSelectionNotifier notifier = ref.read(
       analysisMethodSelectionProvider.notifier,
     );
+    final bool isAutoTrimEnabled =
+        ref.watch(autoTrimSettingProvider).value ?? true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -72,6 +75,16 @@ class SettingsAnalysisSection extends ConsumerWidget {
                   _buildDescription(texts, ref, selection),
                 ],
               ),
+            ),
+            BsListRow(
+              icon: BsRowIcons.autoTrim,
+              title: texts.settingsAutoTrim,
+              trailing: BsSwitch(isOn: isAutoTrimEnabled),
+              isToggledOn: isAutoTrimEnabled,
+              haptic: BsHaptics.light,
+              onPressed: () => ref
+                  .read(autoTrimSettingProvider.notifier)
+                  .setEnabled(isEnabled: !isAutoTrimEnabled),
             ),
             // 비교할 가속 장치가 없는 휴대폰은 최적화한 적이 없으므로 줄을 숨김
             if (ref.watch(hasDeviceOptimizationCandidateProvider))

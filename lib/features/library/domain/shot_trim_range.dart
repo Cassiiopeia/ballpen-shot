@@ -6,7 +6,11 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 /// 경계 보정은 모두 여기서: 영상 안으로 제한, 최소 길이 보장, 전체와 같으면 null
 @immutable
 class ShotTrimRange {
-  const ShotTrimRange._({required this.start, required this.end});
+  const ShotTrimRange._({
+    required this.start,
+    required this.end,
+    this.coversAllFlights = false,
+  });
 
   /// 남길 최소 길이 (손잡이가 겹치지 않게)
   static const Duration minimumDuration = Duration(seconds: 1);
@@ -17,9 +21,13 @@ class ShotTrimRange {
   // JSON 키 (마이크로초 정수)
   static const String _startKey = 'trimStartMicroseconds';
   static const String _endKey = 'trimEndMicroseconds';
+  static const String _coversAllFlightsKey = 'coversAllFlights';
 
   final Duration start;
   final Duration end;
+
+  /// 모든 타구를 담는 자동 구간 (타구가 바뀌면 다시 전체 타구로 계산, 선택한 타구로 좁히지 않음)
+  final bool coversAllFlights;
 
   Duration get duration => end - start;
 
@@ -94,26 +102,57 @@ class ShotTrimRange {
         ? flightSpansOf(flights)
         : selectedSpans;
     if (spans.isEmpty) return null;
-    final ShotTrimRange? suggestion = clamped(
-      start: spans.first.$1 - suggestionMargin,
-      end: spans.first.$2 + suggestionMargin,
+    return _around(spans.first, videoDuration);
+  }
+
+  /// 모든 타구 > 제안 구간: 첫 임팩트 suggestionMargin 전 ~ 마지막 착지 suggestionMargin 후 (사이는 남김)
+  /// 분석 뒤 자동 적용과 타구를 고르지 않은 가위가 씀
+  static ShotTrimRange? suggestedForAll(
+    List<BallFlight> flights, {
+    required Duration videoDuration,
+  }) {
+    final List<(Duration, Duration)> spans = flightSpansOf(flights);
+    if (spans.isEmpty) return null;
+    final ShotTrimRange? suggestion = _around((
+      spans.map(((Duration, Duration) span) => span.$1).reduce(_min),
+      spans.map(((Duration, Duration) span) => span.$2).reduce(_max),
+    ), videoDuration);
+    return suggestion == null
+        ? null
+        : ShotTrimRange._(
+            start: suggestion.start,
+            end: suggestion.end,
+            coversAllFlights: true,
+          );
+  }
+
+  /// 타구 구간 앞뒤에 여유 (줄어드는 길이가 최소 길이 미만이면 null)
+  static ShotTrimRange? _around(
+    (Duration, Duration) span,
+    Duration videoDuration,
+  ) {
+    final ShotTrimRange? range = clamped(
+      start: span.$1 - suggestionMargin,
+      end: span.$2 + suggestionMargin,
       videoDuration: videoDuration,
     );
-    if (suggestion == null ||
-        videoDuration - suggestion.duration < minimumDuration) {
+    if (range == null || videoDuration - range.duration < minimumDuration) {
       return null;
     }
-    return suggestion;
+    return range;
   }
 
   /// 지금 타구에 맞는 자동 구간 (null: 자르지 않음)
-  /// 고른 타구 > current의 타구 > 둘 다 없으면 전체 (다른 타구로 추측하지 않음)
+  /// 전체 타구 구간이면 전체 타구에서, 아니면 고른 타구 > current의 타구 > 둘 다 없으면 전체 (다른 타구로 추측하지 않음)
   static ShotTrimRange? resolvedAutoFor(
     ShotTrimRange? current,
     List<BallFlight> flights, {
     required Duration videoDuration,
     int? selectedFlightIndex,
   }) {
+    if (current != null && current.coversAllFlights) {
+      return suggestedForAll(flights, videoDuration: videoDuration);
+    }
     final bool hasSelectedSpan =
         selectedFlightIndex != null &&
         selectedFlightIndex < flights.length &&
@@ -167,6 +206,7 @@ class ShotTrimRange {
   Map<String, Object?> toJson() => <String, Object?>{
     _startKey: start.inMicroseconds,
     _endKey: end.inMicroseconds,
+    if (coversAllFlights) _coversAllFlightsKey: true,
   };
 
   /// JSON > 구간 (값이 없거나 읽을 수 없거나 최소 길이 미만이면 null = 전체)
@@ -180,15 +220,22 @@ class ShotTrimRange {
     final Duration start = Duration(microseconds: startValue.round());
     final Duration end = Duration(microseconds: endValue.round());
     if (start < Duration.zero || end - start < minimumDuration) return null;
-    return ShotTrimRange._(start: start, end: end);
+    return ShotTrimRange._(
+      start: start,
+      end: end,
+      coversAllFlights: json[_coversAllFlightsKey] == true,
+    );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is ShotTrimRange && other.start == start && other.end == end;
+      other is ShotTrimRange &&
+      other.start == start &&
+      other.end == end &&
+      other.coversAllFlights == coversAllFlights;
 
   @override
-  int get hashCode => Object.hash(start, end);
+  int get hashCode => Object.hash(start, end, coversAllFlights);
 
   static Duration _min(Duration first, Duration second) =>
       first <= second ? first : second;

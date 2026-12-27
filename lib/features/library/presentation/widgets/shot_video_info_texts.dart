@@ -14,8 +14,8 @@ typedef ShotInfoRow = ({String label, String value});
 /// 영상 정보 보기 문구: 칸 길이 표시, 영상 줄(길이·해상도·프레임률·크기·시각), 분석 줄(방식·결과·걸린 시간)
 abstract final class ShotVideoInfoTexts {
   /// 칸 모서리 길이 > "0:24"
-  static String formatTileDuration(ShotVideoInfo videoInfo) =>
-      PlaybackTimeFormatter.formatWholeSeconds(videoInfo.duration);
+  static String formatTileDuration(Duration duration) =>
+      PlaybackTimeFormatter.formatWholeSeconds(duration);
 
   /// 영상 줄: 찍은 시각은 메타데이터에 있을 때만
   static List<ShotInfoRow> buildVideoRows(
@@ -25,7 +25,10 @@ abstract final class ShotVideoInfoTexts {
   ) {
     final DateTime? recordedAt = videoInfo.recordedAt;
     return <ShotInfoRow>[
-      (label: texts.libraryInfoDuration, value: formatTileDuration(videoInfo)),
+      (
+        label: texts.libraryInfoDuration,
+        value: formatTileDuration(videoInfo.duration),
+      ),
       (
         label: texts.libraryInfoResolution,
         value: _formatResolution(texts, videoInfo),
