@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
 
@@ -7,12 +8,14 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_surface_style.dart';
 import '../tokens/bs_typography.dart';
+import 'bs_close_when_obsolete.dart';
 import 'bs_fade_scale_route.dart';
 import 'bs_headline.dart';
 import 'bs_panel.dart';
 import 'bs_pill_button.dart';
 
 /// 확인 대화상자 표시: 확인 true, 취소·바깥 탭 false
+/// isObsolete 가 true 가 되면 스스로 닫히고 false (배경 일이 끝나 물음이 뜻을 잃은 경우)
 Future<bool> showBsConfirmDialog({
   required BuildContext context,
   required String title,
@@ -20,6 +23,7 @@ Future<bool> showBsConfirmDialog({
   required String cancelLabel,
   String? message,
   bool isDestructive = false,
+  ValueListenable<bool>? isObsolete,
 }) async =>
     await showBsChoiceDialog(
       context: context,
@@ -28,10 +32,11 @@ Future<bool> showBsConfirmDialog({
       cancelLabel: cancelLabel,
       message: message,
       isDestructive: isDestructive,
+      isObsolete: isObsolete,
     ) ??
     false;
 
-/// 두 가지 고르기 대화상자 표시: 확인 true, 취소 버튼 false, 바깥 탭 null
+/// 두 가지 고르기 대화상자 표시: 확인 true, 취소 버튼·스스로 닫힘(isObsolete) false, 바깥 탭 null
 Future<bool?> showBsChoiceDialog({
   required BuildContext context,
   required String title,
@@ -39,6 +44,7 @@ Future<bool?> showBsChoiceDialog({
   required String cancelLabel,
   String? message,
   bool isDestructive = false,
+  ValueListenable<bool>? isObsolete,
 }) async {
   final bool? isConfirmed = await showGeneralDialog<bool>(
     context: context,
@@ -46,12 +52,15 @@ Future<bool?> showBsChoiceDialog({
     barrierLabel: cancelLabel,
     barrierColor: BsColors.scrim,
     transitionDuration: BsMotion.resolve(context, BsMotion.normal),
-    pageBuilder: (BuildContext dialogContext, _, _) => BsConfirmDialog(
-      title: title,
-      confirmLabel: confirmLabel,
-      cancelLabel: cancelLabel,
-      message: message,
-      isDestructive: isDestructive,
+    pageBuilder: (BuildContext dialogContext, _, _) => BsCloseWhenObsolete(
+      isObsolete: isObsolete,
+      child: BsConfirmDialog(
+        title: title,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        message: message,
+        isDestructive: isDestructive,
+      ),
     ),
     transitionBuilder: BsFadeScaleRoute.buildFadeScaleTransition,
   );
@@ -109,14 +118,14 @@ class _ConfirmDialogButtons extends StatelessWidget {
     final Widget cancelButton = BsPillButton(
       label: cancelLabel,
       isExpanded: true,
-      onPressed: () => Navigator.of(context).pop(false),
+      onPressed: () => _popOnce(context, false),
     );
     final Widget confirmButton = BsPillButton(
       label: confirmLabel,
       isExpanded: true,
       isPrimary: true,
       isDestructive: isDestructive,
-      onPressed: () => Navigator.of(context).pop(true),
+      onPressed: () => _popOnce(context, true),
     );
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -145,6 +154,12 @@ class _ConfirmDialogButtons extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// 대화상자가 아직 맨 위일 때만 닫음 (닫히는 중에 누르면 아래 화면이 닫히지 않게)
+  void _popOnce(BuildContext context, bool isConfirmed) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.of(context).pop(isConfirmed);
   }
 
   /// 현재 글자 배율에서 한 줄로 들어가는지

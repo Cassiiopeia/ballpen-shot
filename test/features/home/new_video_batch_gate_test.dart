@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
@@ -85,5 +86,39 @@ void main() {
     await tester.tap(find.text(texts.longVideoAnalyze));
     await tester.pumpAndSettle();
     expect(accepted, videoPaths);
+  });
+
+  testWidgets('obsolete confirm closes itself and leaves the page (#992)', (
+    WidgetTester tester,
+  ) async {
+    final ValueNotifier<bool> isObsolete = ValueNotifier<bool>(false);
+    bool? isConfirmed;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBsTheme(),
+        home: Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () async => isConfirmed = await showBsConfirmDialog(
+              context: context,
+              title: 'stop?',
+              confirmLabel: 'stop',
+              cancelLabel: 'keep',
+              isObsolete: isObsolete,
+            ),
+            child: const Text('ask'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('ask'));
+    await tester.pumpAndSettle();
+    isObsolete.value = true;
+    await tester.pump();
+    // 닫히는 중에 확인을 눌러도 아래 화면은 그대로
+    await tester.tap(find.text('stop'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(isConfirmed, isFalse);
+    expect(find.text('stop?'), findsNothing);
+    expect(find.text('ask'), findsOneWidget);
   });
 }
