@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/home/presentation/new_video_gate.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
@@ -91,6 +92,25 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
     );
   }
 
+  /// 남은 분석 수·합친 길이 확인 > 가져오기 시작 (기다리지 않음, 진행·취소는 분석 카드) > 시작했는지
+  Future<bool> _startBatchImport(List<String> pickedVideoPaths) async {
+    if (!mounted) return false;
+    final List<String> videoPaths = await confirmNewVideoBatch(
+      context,
+      ref,
+      pickedVideoPaths,
+      readVideoDuration: videoPicker.readVideoDuration,
+    );
+    if (videoPaths.isEmpty) return false;
+    unawaited(
+      analysisCoordinator.importVideos(
+        videoPaths,
+        readVideoAspectRatio: videoPicker.readVideoAspectRatio,
+      ),
+    );
+    return true;
+  }
+
   /// 예약된 삭제 실행 > 영상 열기 > 여러 개면 남은 분석 수·합친 길이 확인 뒤 가져오기 시작(기다리지 않음, 진행은 분석 카드), 한 개면 편집 화면(닫은 뒤 임시 사본 삭제), 실패 시 오류 한 줄
   Future<void> openEditor({
     required Future<SwingVideoPickResult> Function() openVideo,
@@ -106,43 +126,47 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
       hasRangeSaveFailed = false;
       skippedVideoCount = 0;
     });
-    final SwingVideoPickResult pickResult = await openVideo();
-    final controller = pickResult.controller;
+    final VideoImportNotifier importNotifier = ref.read(
+      videoImportProvider.notifier,
+    );
+    SwingVideoPickResult pickResult = const SwingVideoPickResult.failed();
     EditorSession? session;
-    if (pickResult.status == SwingVideoPickStatus.multiple) {
-      final List<String> videoPaths = mounted
-          ? await confirmNewVideoBatch(
-              context,
-              ref,
-              pickResult.videoPaths,
-              readVideoDuration: videoPicker.readVideoDuration,
-            )
-          : const <String>[];
-      // 하나씩 넣는 동안 홈을 막지 않음 (진행·취소는 분석 카드 자리)
-      if (videoPaths.isNotEmpty) {
-        unawaited(
-          analysisCoordinator.importVideos(
-            videoPaths,
-            readVideoAspectRatio: videoPicker.readVideoAspectRatio,
-          ),
-        );
+    // true 면 가져오기 상태를 이어받은 쪽이 있음 (여러 개 가져오기 시작)
+    bool isImportStarted = false;
+    bool hasOpenError = false;
+    int skippedCount = 0;
+    try {
+      pickResult = await openVideo();
+      // 취소로 남은 복사를 멈춘 경우는 건너뛴 영상 안내를 따로 하지 않음 (분석 카드가 개수를 알림)
+      skippedCount = importNotifier.isCancelRequested
+          ? 0
+          : pickResult.skippedCount;
+      if (pickResult.status == SwingVideoPickStatus.multiple) {
+        isImportStarted = await _startBatchImport(pickResult.videoPaths);
+      } else {
+        // 편집 대상을 만드는 동안 가져오는 중 카드를 남기지 않음
+        importNotifier.resetToIdle();
+        if (pickResult.controller != null) {
+          session = await createSession(pickResult);
+        }
       }
-    } else {
-      ref.read(videoImportProvider.notifier).resetToIdle();
-      if (controller != null) session = await createSession(pickResult);
+    } catch (error) {
+      AppLogger.error('video import', 'open failed', error: error);
+      hasOpenError = true;
+    } finally {
+      // 취소·거절·실패 등 어느 길로 끝나도 대기 상태 (#997)
+      if (!isImportStarted) importNotifier.resetToIdle();
     }
+    final controller = pickResult.controller;
     if (!mounted) {
       await controller?.dispose();
       return;
     }
     setState(() {
       isOpeningVideo = false;
-      hasOpenFailed = pickResult.status == SwingVideoPickStatus.failed;
-      // 취소로 남은 복사를 멈춘 경우는 건너뛴 영상 안내를 따로 하지 않음 (분석 카드가 개수를 알림)
-      skippedVideoCount =
-          ref.read(videoImportProvider.notifier).isCancelRequested
-          ? 0
-          : pickResult.skippedCount;
+      hasOpenFailed =
+          hasOpenError || pickResult.status == SwingVideoPickStatus.failed;
+      skippedVideoCount = skippedCount;
     });
     if (controller == null) return;
     if (session == null) {
