@@ -161,6 +161,7 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
             style.copyWith(isFadeOutEnabled: isEnabled),
         // 켬 = 착지 후 잠시 뒤 사라짐
         enabledLabel: texts.editorFadeAfterLanding,
+        isFadeToggle: true,
       ),
       stackedSecond: _buildToggleField(
         texts,
@@ -170,6 +171,7 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
             style.copyWith(isFadeOutEnabled: isEnabled),
         // 켬 = 착지 후 잠시 뒤 사라짐
         enabledLabel: texts.editorFadeAfterLanding,
+        isFadeToggle: true,
         isLabelInline: true,
       ),
     ),
@@ -246,10 +248,12 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
     TrajectoryStyle Function(TrajectoryStyle style, bool isEnabled) withValue, {
     String? enabledLabel,
     bool isLabelInline = false,
+    bool isFadeToggle = false,
   }) {
     return EditorStyleOptionField<bool>(
       label: label,
       isLabelInline: isLabelInline,
+      isFadeToggle: isFadeToggle,
       options: EditorStyleOptionField.toggleOptions(
         texts,
         enabledLabel: enabledLabel,

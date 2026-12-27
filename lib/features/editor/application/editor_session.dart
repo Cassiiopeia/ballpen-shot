@@ -6,6 +6,7 @@ import '../../library/domain/shot.dart';
 import '../../library/domain/shot_analysis.dart';
 import '../../library/domain/shot_content.dart';
 import '../../trajectory/domain/ball_flight.dart';
+import '../../trajectory/domain/free_line_style.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'editor_analysis_link.dart';
@@ -41,7 +42,7 @@ class EditorSession {
     bool isMirrored = false,
     AutoTrackResult? analysisResult,
   }) {
-    final TrajectoryStyle style = defaultStyle ?? trajectoryPresets.first.style;
+    final TrajectoryStyle style = defaultStyle ?? unsavedDefaultLineStyle;
     return EditorSession._(
       shotId: null,
       sourceVideoPath: sourceVideoPath,

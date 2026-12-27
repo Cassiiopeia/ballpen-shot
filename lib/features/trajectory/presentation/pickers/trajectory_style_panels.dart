@@ -65,12 +65,15 @@ class TrajectoryStylePanels extends StatefulWidget {
     required this.onSave,
     required this.onLocked,
     this.isDetailCollapsible = false,
+    required this.canToggleFadeOut,
   });
 
   final TrajectoryStylePanelTexts texts;
   final TrajectoryStyle shown;
   final TrajectoryStyle saved;
   final bool hasAllLineStyles;
+  // 무료여도 자동 페이드는 바꿀 수 있는가
+  final bool canToggleFadeOut;
   final ValueChanged<TrajectoryStyle> onSave;
   final ValueChanged<TrajectoryStyle> onLocked;
   // 두께·꼬리·페이드를 한 줄 뒤에 접어 둠
@@ -84,6 +87,7 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
   bool _isDetailOpen = false;
 
   bool get _isLocked => !widget.hasAllLineStyles;
+  bool get _isFadeLocked => _isLocked && !widget.canToggleFadeOut;
 
   @override
   Widget build(BuildContext context) {
@@ -204,15 +208,18 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
       icon: BsRowIcons.fadeOut,
       title: widget.texts.fadeTitle,
       description: widget.texts.fadeDescription,
-      trailing: _isLocked
+      trailing: _isFadeLocked
           ? const BsLockMark()
           : BsSwitch(isOn: shown.isFadeOutEnabled),
       isToggledOn: shown.isFadeOutEnabled,
       onPressed: () {
-        final TrajectoryStyle changed = shown.copyWith(
-          isFadeOutEnabled: !shown.isFadeOutEnabled,
-        );
-        _isLocked ? widget.onLocked(changed) : widget.onSave(changed);
+        final bool isEnabled = !shown.isFadeOutEnabled;
+        if (_isFadeLocked) {
+          widget.onLocked(shown.copyWith(isFadeOutEnabled: isEnabled));
+        } else {
+          // 저장값에 이 값만 바꿔 저장 (무료의 보이는 값으로 덮으면 고른 모양을 잃음)
+          widget.onSave(widget.saved.copyWith(isFadeOutEnabled: isEnabled));
+        }
       },
     );
   }

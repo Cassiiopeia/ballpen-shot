@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:ballpen_shot/features/intro/presentation/widgets/course_line_timeline.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -27,25 +28,16 @@ class IntroShotScene extends StatefulWidget {
 
 class _IntroShotSceneState extends State<IntroShotScene>
     with SingleTickerProviderStateMixin {
-  // 임팩트 뒤 선이 착지까지 날아가는 시간 (초), 한 번 치는 전체 시간은 골퍼 복귀까지
-  static const double _flightSeconds = 1.5;
-  static const double _totalSeconds = 2.4;
   // 장면이 코스보다 높을 때 선이 올라가는 높이 배수의 상한
   static const double _maximumLineHeightFactor = 1.7;
 
   late final AnimationController _swing = AnimationController(
     vsync: this,
-    duration: Duration(
-      milliseconds: (_totalSeconds * Duration.millisecondsPerSecond).round(),
-    ),
+    duration: CourseLineTimeline.durationFor(false),
   );
-  late final Animation<double> _flight = CurvedAnimation(
-    parent: _swing,
-    curve: const Interval(
-      BsCourseSwingGolfer.impactSeconds / _totalSeconds,
-      (BsCourseSwingGolfer.impactSeconds + _flightSeconds) / _totalSeconds,
-      curve: Curves.easeOut,
-    ),
+  // 시간 > 선 진행값 (자동 페이드면 착지 뒤 사라졌다가 다시 그려짐)
+  late final Animation<double> _flight = _swing.drive(
+    CourseLineTimeline(() => widget.style.isFadeOutEnabled),
   );
   bool _hasStarted = false;
 
@@ -71,7 +63,9 @@ class _IntroShotSceneState extends State<IntroShotScene>
 
   /// 처음부터 치기: 설치 직후 첫 화면은 그리기 준비로 멈출 수 있어(#697) 화면에 나온 뒤 시작
   Future<void> _replay() async {
-    _swing.value = 0;
+    _swing
+      ..duration = CourseLineTimeline.durationFor(widget.style.isFadeOutEnabled)
+      ..value = 0;
     await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
     if (mounted && !BsMotion.isReduced(context)) _swing.forward(from: 0);
   }
@@ -114,7 +108,10 @@ class _IntroShotSceneState extends State<IntroShotScene>
                         progress: _flight,
                         lineHeightFactor: lineHeightFactor,
                         background: BsCourseSwingGolfer(
-                          swingSeconds: _swing.value * _totalSeconds,
+                          swingSeconds:
+                              _swing.value *
+                              _swing.duration!.inMilliseconds /
+                              Duration.millisecondsPerSecond,
                         ),
                       ),
                 ),

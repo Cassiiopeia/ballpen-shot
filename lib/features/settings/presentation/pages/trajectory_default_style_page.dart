@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/free_line_style.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
@@ -42,7 +43,7 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
     // 저장하는 값 (무료에서 색만 바꿔도 저장해 둔 모양은 남음)
     final TrajectoryStyle saved =
         ref.watch(shotLibraryProvider).value?.defaultStyle ??
-        trajectoryPresets.first.style;
+        unsavedDefaultLineStyle;
     final bool hasShots = ref.watch(
       shotLibraryProvider.select(
         (AsyncValue<ShotLibraryState> library) =>
@@ -82,6 +83,11 @@ class TrajectoryDefaultStylePage extends ConsumerWidget {
                   shown: shown,
                   saved: saved,
                   hasAllLineStyles: hasAllLineStyles,
+                  canToggleFadeOut: ref.watch(
+                    featureAccessProvider.select(
+                      (FeatureAccess access) => access.canToggleFadeOut,
+                    ),
+                  ),
                   onSave: save,
                   onLocked: previewLocked,
                 ),
