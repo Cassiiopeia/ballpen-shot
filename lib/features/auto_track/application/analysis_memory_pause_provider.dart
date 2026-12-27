@@ -12,3 +12,12 @@ final isAnalysisPausedForMemoryProvider = Provider<bool>((Ref ref) {
   ref.onDispose(() => source.removeListener(onChanged));
   return source.value;
 });
+
+/// 분석 중 휴대폰이 뜨거운지: 화면 안내 문구용
+final isAnalysisDeviceHotProvider = Provider<bool>((Ref ref) {
+  final ValueNotifier<bool> source = MemoryBudgetController.shared.isDeviceHot;
+  void onChanged() => ref.invalidateSelf();
+  source.addListener(onChanged);
+  ref.onDispose(() => source.removeListener(onChanged));
+  return source.value;
+});

@@ -225,6 +225,9 @@ class AutoTrackService {
       chunkTimeout: chunkTimeout,
     );
     run.stageMilliseconds['total'] = totalWatch.elapsedMilliseconds;
+    if (run.pausedMilliseconds > 0) {
+      run.stageMilliseconds['paused'] = run.pausedMilliseconds;
+    }
     run.report(AutoTrackStage.buildingTrajectory, 1);
     AutoTrackResultLogger.log(autoTrackResult);
     return autoTrackResult;

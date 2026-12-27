@@ -748,14 +748,8 @@
   "longVideoTrim": "구간 고르기",
   "longVideoAnalyzeAll": "전체 분석하기",
   "analysisRangeStart": "이 구간 분석하기",
-  "analysisRangeEstimate": "이 구간은 약 {minutes}분 걸려요",
-  "@analysisRangeEstimate": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
+  "analysisRangeEstimate": "이 구간은 약 {duration} 걸려요",
+  "@analysisRangeEstimate": {"placeholders": {"duration": {"type": "String"}}},
   "analysisRangeTooShort": "{seconds}초 이상 골라 주세요",
   "@analysisRangeTooShort": {
     "placeholders": {
@@ -765,25 +759,14 @@
     }
   },
   "longVideoUnmeasured": "분석에 오래 걸릴 수 있어요",
-  "longVideoMinutes": "이 휴대폰에서 약 {minutes}분 걸려요",
-  "@longVideoMinutes": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "longVideoHours": "이 휴대폰에서 약 {hours}시간 {minutes}분 걸려요",
-  "@longVideoHours": {
-    "placeholders": {
-      "hours": {
-        "type": "int"
-      },
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
+  "longVideoEstimate": "이 휴대폰에서 약 {duration} 걸려요",
+  "@longVideoEstimate": {"placeholders": {"duration": {"type": "String"}}},
+  "durationMinuteRange": "{low}~{high}분",
+  "@durationMinuteRange": {"placeholders": {"low": {"type": "int"}, "high": {"type": "int"}}},
+  "durationRange": "{low}~{high}",
+  "@durationRange": {"placeholders": {"low": {"type": "String"}, "high": {"type": "String"}}},
+  "analysisStatusSlowerThanUsual": "평소보다 오래 걸려요",
+  "analysisStatusHotDevice": "휴대폰이 뜨거워 느릴 수 있어요",
   "longVideoAnalyze": "분석하기",
   "videoTargetLabel": "타깃",
   "@videoTargetLabel": {

@@ -78,7 +78,10 @@ class AnalysisSpeedRecordNotifier extends Notifier<Map<String, List<double>>> {
     AutoTrackResult autoTrackResult,
   ) async {
     final double? ratio = AnalysisDurationEstimator.toSecondsPerVideoSecond(
-      analysisMilliseconds: autoTrackResult.stageMilliseconds['total'] ?? 0,
+      // 멈춰 기다린 시간은 속도가 아니므로 뺌
+      analysisMilliseconds:
+          (autoTrackResult.stageMilliseconds['total'] ?? 0) -
+          (autoTrackResult.stageMilliseconds['paused'] ?? 0),
       videoDurationSeconds: autoTrackResult.videoDurationSeconds,
     );
     if (ratio == null) return;
