@@ -127,6 +127,7 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
           draggedFlight,
           index,
           storedPosition,
+          videoAspectRatio: videoAspectRatio,
         ),
       ),
     );
@@ -140,6 +141,15 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
     if (flight != null &&
         TrajectoryPredictionRemoval.isPredictionPoint(flight, index)) {
       _replaceSelectedFlight(TrajectoryPredictionRemoval.remove(flight));
+      return;
+    }
+    // 착지를 옮긴 선은 처음 선에서 지움 (착지 점 삭제는 옮긴 선 그대로)
+    if (flight != null &&
+        flight.isLandingMoved &&
+        index != flight.landingIndex) {
+      _replaceSelectedFlight(
+        TrajectoryPointEditing.withoutPoint(flight, index),
+      );
       return;
     }
     _replaceSelectedFlightPoints(

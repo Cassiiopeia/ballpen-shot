@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+
 import 'followed_path.dart';
 import 'trajectory_point.dart';
 
@@ -21,8 +23,14 @@ abstract final class TrajectoryPointReshape {
             ? target
             : points[other].position + delta * _weight(points, other, index),
     ];
-    final List<Offset> positions = isOneBend
-        ? FollowedPath.toOneBend(followed, <int>{0, index, points.length - 1})
+    final Set<int> fixed = <int>{0, index, points.length - 1};
+    final List<Offset> before = <Offset>[
+      for (final TrajectoryPoint point in points) point.position,
+    ];
+    // 끌기 전부터 S자인 선은 펴지 않음 (1px 끌기에 선 전체가 바뀜)
+    final List<Offset> positions =
+        isOneBend && listEquals(FollowedPath.toOneBend(before, fixed), before)
+        ? FollowedPath.toOneBend(followed, fixed)
         : followed;
     return <TrajectoryPoint>[
       for (int other = 0; other < points.length; other++)

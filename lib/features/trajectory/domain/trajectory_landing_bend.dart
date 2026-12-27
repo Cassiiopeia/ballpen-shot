@@ -46,7 +46,7 @@ abstract final class TrajectoryLandingBend {
   }) {
     if (flight.landingIndex == null) return flight;
     // 늘 처음 선에서 다시 계산해 여러 번 옮겨도 쌓이지 않음
-    final BallFlight base = flight.originalFlight ?? _toTailless(flight);
+    final BallFlight base = _toBeforeLandingMove(flight);
     final TrajectoryPoint end = base.points.last;
     if ((storedLanding - end.position).distance < _snapDistance) return base;
     final TrajectoryExtrapolatedTail? tail = base.extrapolatedTail;
@@ -87,6 +87,27 @@ abstract final class TrajectoryLandingBend {
       isEndMovable: redrawn == null,
     );
   }
+
+  /// 착지를 옮긴 선의 점 편집: 처음 선에 편집 > 같은 착지로 다시 옮김 (옮기지 않은 선은 그대로 편집)
+  /// 옮긴 선의 점에서 바로 계산하면 1px 끌기에도 선 모양이 바뀜 (#1030)
+  static BallFlight editBeforeLandingMove(
+    BallFlight flight,
+    BallFlight Function(BallFlight base) edit, {
+    double? videoAspectRatio,
+  }) {
+    if (!flight.isLandingMoved) return edit(flight);
+    return moveLanding(
+      edit(_toBeforeLandingMove(flight)),
+      flight.points.last.position,
+      videoAspectRatio:
+          flight.extrapolatedTail?.original?.stretchAspectRatio ??
+          videoAspectRatio,
+    );
+  }
+
+  /// 착지를 옮기기 전 타구: 저장한 처음 선 > 덧붙인 꼬리를 뗀 타구
+  static BallFlight _toBeforeLandingMove(BallFlight flight) =>
+      flight.originalFlight ?? _toTailless(flight);
 
   /// 처음 꼬리 없이 덧붙인 꼬리를 뗀 타구 (그런 타구가 아니면 그대로, #648)
   /// 덧붙인 꼬리를 다시 늘이면 고리가 정점 훨씬 아래에서 멈춤
