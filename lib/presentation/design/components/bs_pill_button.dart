@@ -27,6 +27,7 @@ class BsPillButton extends StatelessWidget {
     this.hasBackground = true,
     this.isOnVideo = false,
     this.isLabelAnimated = false,
+    this.isIconOnly = false,
   });
 
   final String label;
@@ -50,6 +51,8 @@ class BsPillButton extends StatelessWidget {
   final bool isOnVideo;
   // 누를 때마다 글자가 바뀌는 버튼: 새 글자가 올라오며 바뀜
   final bool isLabelAnimated;
+  // 좁은 줄: 글자를 빼고 아이콘만 둔 원형 (화면 읽기 이름은 label, icon 필수)
+  final bool isIconOnly;
 
   /// 줄이지 않았을 때의 버튼 폭 (옆 안내가 들어갈 자리 계산용)
   double measureWidth(BuildContext context) {
@@ -91,18 +94,20 @@ class BsPillButton extends StatelessWidget {
           children: <Widget>[
             if (icon != null) ...<Widget>[
               Icon(icon, size: BsSizes.iconSmall, color: foreground),
-              SizedBox(width: isCompact ? BsSpacing.xs : BsSpacing.sm),
+              if (!isIconOnly)
+                SizedBox(width: isCompact ? BsSpacing.xs : BsSpacing.sm),
             ],
-            Flexible(
-              child: isLabelAnimated
-                  ? BsSwapTransition(
-                      child: KeyedSubtree(
-                        key: ValueKey<String>(label),
-                        child: _buildLabel(foreground),
-                      ),
-                    )
-                  : _buildLabel(foreground),
-            ),
+            if (!isIconOnly)
+              Flexible(
+                child: isLabelAnimated
+                    ? BsSwapTransition(
+                        child: KeyedSubtree(
+                          key: ValueKey<String>(label),
+                          child: _buildLabel(foreground),
+                        ),
+                      )
+                    : _buildLabel(foreground),
+              ),
           ],
         ),
       ),
@@ -120,6 +125,7 @@ class BsPillButton extends StatelessWidget {
   );
 
   double _horizontalPadding() {
+    if (isIconOnly) return (BsSizes.rowButtonHeight - BsSizes.iconSmall) / 2;
     if (!isCompact) return BsSpacing.xl;
     return isDense ? BsSpacing.md : BsSpacing.lg;
   }
