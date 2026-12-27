@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_match.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -111,10 +112,10 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
   }
 
   Widget _buildPresetPanel() {
-    final String? selectedPresetId = trajectoryPresets
-        .where((TrajectoryPreset preset) => preset.isSameLook(widget.shown))
-        .firstOrNull
-        ?.id;
+    final String? selectedPresetId = findShownPresetId(
+      widget.shown,
+      hasAllLineStyles: widget.hasAllLineStyles,
+    );
     return TrajectoryOptionPanel(
       title: widget.texts.presetTitle,
       count: trajectoryPresets.length,

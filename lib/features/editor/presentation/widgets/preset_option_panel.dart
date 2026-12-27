@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_match.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
@@ -76,12 +77,18 @@ class PresetOptionPanel extends ConsumerWidget {
 
   /// 프리셋 카드 가로 한 줄
   Widget _buildPresetCards(BuildContext context, WidgetRef ref) {
-    final String? selectedPresetId = ref.watch(
-      editorProvider.select((EditorState state) => state.selectedPresetId),
-    );
     final bool hasAllLineStyles = ref.watch(
       featureAccessProvider.select(
         (FeatureAccess access) => access.hasAllLineStyles,
+      ),
+    );
+    final String? selectedPresetId = ref.watch(
+      editorProvider.select(
+        (EditorState state) => findShownPresetId(
+          state.style,
+          hasAllLineStyles: hasAllLineStyles,
+          pickedPresetId: state.selectedPresetId,
+        ),
       ),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
