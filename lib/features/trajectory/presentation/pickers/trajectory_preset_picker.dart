@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ballpen_shot/features/trajectory/domain/free_line_style.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_preset_thumbnail.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_peek_strip.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_preview_card.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -17,30 +18,42 @@ class TrajectoryPresetPicker extends StatelessWidget {
     required this.onPicked,
     this.hasAllLineStyles = true,
     this.onLockedPicked,
+    this.rowCount = 1,
   });
 
   final String? selectedPresetId;
   final bool hasAllLineStyles;
   final ValueChanged<TrajectoryPreset> onPicked;
   final ValueChanged<TrajectoryPreset>? onLockedPicked;
+  // 편집 화면 1줄(영상 자리 유지), 설정·첫 실행·선 바꾸기 2줄
+  final int rowCount;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        for (final TrajectoryPreset preset in trajectoryPresets)
-          Padding(
-            padding: const EdgeInsets.only(right: BsSpacing.sm),
-            child: _buildCard(AppLocalizations.of(context), preset),
-          ),
-      ],
+    final AppLocalizations texts = AppLocalizations.of(context);
+    final int selectedIndex = trajectoryPresets.indexWhere(
+      (TrajectoryPreset preset) => preset.id == selectedPresetId,
+    );
+    return BsPeekStrip(
+      itemCount: trajectoryPresets.length,
+      itemHeight: BsSizes.presetCardHeight,
+      rowCount: rowCount,
+      selectedIndex: selectedIndex < 0 ? null : selectedIndex,
+      itemBuilder: (BuildContext context, int index, double width) =>
+          _buildCard(texts, index, width),
     );
   }
 
-  Widget _buildCard(AppLocalizations texts, TrajectoryPreset preset) {
+  Widget _buildCard(AppLocalizations texts, int index, double width) {
+    final TrajectoryPreset preset = trajectoryPresets[index];
     final bool isLocked = !hasAllLineStyles && isLockedPreset(preset);
     return BsPreviewCard(
       label: texts.linePresetName(preset.id),
+      width: width,
+      positionLabel: texts.commonItemPosition(
+        index + 1,
+        trajectoryPresets.length,
+      ),
       cardColor: BsColors.background,
       preview: TrajectoryPresetThumbnail(style: preset.style),
       isSelected: preset.id == selectedPresetId,

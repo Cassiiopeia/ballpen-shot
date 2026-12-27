@@ -19,9 +19,15 @@ class BsPreviewCard extends StatelessWidget {
     required this.onPressed,
     this.cardColor = BsColors.raised,
     this.isLocked = false,
+    this.width = BsSizes.presetCardWidth,
+    this.positionLabel,
   });
 
   final String label;
+  // 줄에 맞춘 칸 폭
+  final double width;
+  // 화면 읽기용 자리 (19개 중 3번째)
+  final String? positionLabel;
   final Widget preview;
   final bool isSelected;
   final VoidCallback onPressed;
@@ -36,15 +42,17 @@ class BsPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BsPressable(
-      semanticLabel: isLocked
-          ? '$label, ${AppLocalizations.of(context).commonLocked}'
-          : label,
+      semanticLabel: <String>[
+        label,
+        ?positionLabel,
+        if (isLocked) AppLocalizations.of(context).commonLocked,
+      ].join(', '),
       isSelected: isSelected,
       onPressed: onPressed,
       child: AnimatedContainer(
         duration: BsMotion.resolve(context, BsMotion.normal),
         curve: BsMotion.curve,
-        width: BsSizes.presetCardWidth,
+        width: width,
         height: BsSizes.presetCardHeight,
         decoration: BoxDecoration(
           color: cardColor,

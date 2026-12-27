@@ -3,6 +3,13 @@
   "introTitle": "공이 날아간 선을 그려요",
   "introLine": "스윙 영상만 고르면 돼요",
   "introNext": "다음",
+  "commonItemPosition": "{total}개 중 {index}번째",
+  "@commonItemPosition": {
+    "placeholders": {
+      "index": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
   "introSkip": "건너뛰기",
   "introConfirm": "확인",
   "introSceneDescription": "골퍼가 친 공이 날아가며 선이 그려지는 그림",

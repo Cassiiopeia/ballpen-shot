@@ -75,6 +75,9 @@ abstract final class BsSizes {
   // 프리셋 큰 미리보기 카드
   static const double presetCardWidth = 96;
   static const double presetCardHeight = 48;
+  // 지금 선 색 막대
+  static const double currentColorWidth = 36;
+  static const double currentColorHeight = 8;
   // 아래에서 올라오며 등장하는 거리
   static const double riseInDistance = 8;
   // 터치 대상 최소 한 변
