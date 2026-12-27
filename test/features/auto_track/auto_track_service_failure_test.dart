@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/domain/device_memory_budget.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_device_trace.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
@@ -176,6 +178,23 @@ void main() {
         // 긴 영상: 60초가 넘어도 1.2배 안이면 말하지 않음
         expect(isSlow(570, 500), isFalse);
         expect(isSlow(601, 500), isTrue);
+      },
+      '기기 상태 읽기가 실패·무응답이어도 분석 결과 그대로 (#1001)': () async {
+        final SyntheticSwingSource source = SyntheticSwingSource(scene);
+        Future<AutoTrackResult> analyzeWith(
+          Future<DeviceMemoryBudget?> Function() read,
+        ) => const AutoTrackService().analyze(
+          frameSource: source,
+          audioSource: source,
+          run: AutoTrackRun()..deviceTrace = AnalysisDeviceTrace(read),
+        );
+        for (final Future<DeviceMemoryBudget?> Function() read
+            in <Future<DeviceMemoryBudget?> Function()>[
+              () async => throw StateError('read failed'),
+              () => Completer<DeviceMemoryBudget?>().future,
+            ]) {
+          expect((await analyzeWith(read)).confirmedShots, hasLength(1));
+        }
       },
       '취소하면 다음 읽기에서 중단': () async {
         final SyntheticSwingSource source = SyntheticSwingSource(scene);

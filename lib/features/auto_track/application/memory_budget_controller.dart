@@ -112,6 +112,9 @@ class MemoryBudgetController {
 
   MemoryBudgetTier get currentTier => _currentTier;
 
+  /// 지금 기기 상태 한 번 읽기 (분석 기록용, 등급 판단에는 안 씀)
+  Future<DeviceMemoryBudget?> readDeviceStatus() => _reader.readMemoryBudget();
+
   MemoryBudgetTierSettings get currentSettings =>
       MemoryBudgetTierTable.settingsOf(_currentTier);
 

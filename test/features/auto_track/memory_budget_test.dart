@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_device_trace.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
@@ -280,6 +281,20 @@ void main() {
       expect(memoryBudget['memoryWarningCount'], 1);
       expect(memoryBudget['tierChanges'], hasLength(2));
       controller.endAnalysis();
+    },
+    '분석 기기 기록: 단계마다 읽어 발열 변화·온도·CPU 시간을 한 줄로 (#1001)': () async {
+      final List<Map<Object?, Object?>> replies = <Map<Object?, Object?>>[
+        <Object?, Object?>{'platform': 'android', 'thermalState': 0, 'batteryTemperatureC': 30.1, 'cpuTimeMs': 1000},
+        <Object?, Object?>{'platform': 'android', 'thermalState': 2, 'batteryTemperatureC': 35.4, 'cpuTimeMs': 5000},
+      ];
+      final AnalysisDeviceTrace trace = AnalysisDeviceTrace(
+        () async => DeviceMemoryBudget.fromPlatformReply(replies.removeAt(0)),
+      );
+      await trace.finishStage('model', await trace.sample());
+      expect(
+        trace.describe(),
+        'thermal=0>2 batteryC=30.1>35.4 cpuMs=4000 stageCpuMs=model:4000',
+      );
     },
     '발열 안내 값: 분석이 끝나면 내리고 다음 분석은 자기가 읽은 값만 (#517)': () async {
       final _FakeMemoryBudgetReader reader = _FakeMemoryBudgetReader(1000)

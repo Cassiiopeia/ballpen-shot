@@ -6,7 +6,7 @@ export 'analysis_candidate_judgement.dart';
 /// 분석 끝 상태: success 끝남, failed 실패, cancelled 취소
 enum AnalysisJudgementOutcome { success, failed, cancelled }
 
-/// 분석 한 건의 판단값: 영상 이름, 끝 상태·오류, 영상·소리·탐색 줄, 후보별 판단값, 단계별 시간, 타구 수
+/// 분석 한 건의 판단값: 영상 이름, 끝 상태·오류, 영상·소리·탐색 줄, 후보별 판단값, 단계별 시간, 타구 수, 기기 상태
 /// 샷 폴더 <샷id>.analysis.json 원본 (색인 index.json 과 별개, 형식이 바뀌면 formatVersion 올림)
 class AnalysisJudgement {
   const AnalysisJudgement({
@@ -19,6 +19,7 @@ class AnalysisJudgement {
     this.stageMilliseconds = const <String, int>{},
     this.confirmedShotCount,
     this.possibleShotCount,
+    this.deviceSummary,
   });
 
   // 저장 형식 판 (1: 첫 판)
@@ -42,6 +43,8 @@ class AnalysisJudgement {
   // 확정·후보 타구 수 (성공만, 그 외 null)
   final int? confirmedShotCount;
   final int? possibleShotCount;
+  // 분석하는 동안의 발열·배터리 온도·CPU 시간 한 줄 (옛 기록·읽지 못하면 null)
+  final String? deviceSummary;
 
   /// 소리 줄 (기록 없으면 null)
   String? get soundLine {
@@ -72,6 +75,7 @@ class AnalysisJudgement {
   static const String _stageMillisecondsKey = 'stageMilliseconds';
   static const String _confirmedCountKey = 'confirmedCount';
   static const String _possibleCountKey = 'possibleCount';
+  static const String _deviceSummaryKey = 'deviceSummary';
 
   Map<String, Object?> toJson() => <String, Object?>{
     _formatVersionKey: currentFormatVersion,
@@ -87,6 +91,7 @@ class AnalysisJudgement {
     _stageMillisecondsKey: stageMilliseconds,
     _confirmedCountKey: confirmedShotCount,
     _possibleCountKey: possibleShotCount,
+    _deviceSummaryKey: deviceSummary,
   };
 
   /// JSON > 판단값 (끝 상태·기록 시각을 읽을 수 없으면 null, 그 외 빠진 값은 기본값, 깨진 후보는 버림)
@@ -117,6 +122,7 @@ class AnalysisJudgement {
       ),
       confirmedShotCount: JudgementJsonValues.readInt(json[_confirmedCountKey]),
       possibleShotCount: JudgementJsonValues.readInt(json[_possibleCountKey]),
+      deviceSummary: JudgementJsonValues.readString(json[_deviceSummaryKey]),
     );
   }
 

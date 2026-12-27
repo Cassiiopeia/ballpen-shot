@@ -65,6 +65,12 @@ class AnalysisDiagnosticsRecorder {
 
   void recordZeroShot(String zeroShotLine) => _addMetaLine(zeroShotLine);
 
+  // 끝낼 때 결과 줄에 덧붙일 기기 상태
+  String? _deviceSummary;
+
+  void recordDeviceStatus(String? deviceSummary) =>
+      _deviceSummary = deviceSummary;
+
   void recordCoarse({
     required int frameCount,
     required int restBallCount,
@@ -140,6 +146,7 @@ class AnalysisDiagnosticsRecorder {
       stageMilliseconds: Map<String, int>.unmodifiable(stageMilliseconds),
       confirmedShotCount: analysisResult?.confirmedShots.length,
       possibleShotCount: analysisResult?.possibleShots.length,
+      deviceSummary: _deviceSummary,
     );
     final List<String> summaryLines = AnalysisJudgementFormatter.toSummaryLines(
       judgement,

@@ -12,6 +12,8 @@ class DeviceMemoryBudget {
     this.largeMemoryClassMegabytes,
     this.footprintMegabytes,
     this.thermalState,
+    this.batteryTemperatureCelsius,
+    this.cpuTimeMilliseconds,
   });
 
   /// 네이티브 응답 > 읽기 1회 (모르는 플랫폼·빈 응답은 null)
@@ -28,6 +30,11 @@ class DeviceMemoryBudget {
       largeMemoryClassMegabytes: _toInt(reply['largeMemoryClassMb']),
       footprintMegabytes: _toInt(reply['footprintMb']),
       thermalState: _toInt(reply['thermalState']),
+      batteryTemperatureCelsius: switch (reply['batteryTemperatureC']) {
+        final num celsius => celsius.toDouble(),
+        _ => null,
+      },
+      cpuTimeMilliseconds: _toInt(reply['cpuTimeMs']),
     );
   }
 
@@ -49,6 +56,9 @@ class DeviceMemoryBudget {
   final int? footprintMegabytes;
   // 발열 단계 (iOS 0..3, Android 0..6, 클수록 뜨거움)
   final int? thermalState;
+  // 배터리 온도 (Android 만), 앱이 지금까지 쓴 CPU 시간: 기록용
+  final double? batteryTemperatureCelsius;
+  final int? cpuTimeMilliseconds;
 
   /// 분석에 쓸 수 있는 예산 MB (모르면 null)
   /// iOS: 남은 한도 (0 이면 물리 RAM x 0.5), Android: 시스템 정리 문턱까지 남은 양 (lowMemory 면 0)

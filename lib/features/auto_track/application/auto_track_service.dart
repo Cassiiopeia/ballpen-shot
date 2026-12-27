@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/features/auto_track/application/analysis_device_trace.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_diagnostics_recorder.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -62,6 +63,7 @@ class AutoTrackService {
     if (budget != null) {
       await budget.beginAnalysis(isLowMemoryRetry: run.isLowMemoryRetry);
       run.useMemoryBudget(() => budget.currentSettings);
+      run.deviceTrace = AnalysisDeviceTrace(budget.readDeviceStatus);
       run.useMemoryPauseGate(
         isPaused: () => budget.isPausedForMemory.value,
         waitUntilResumed: budget.waitWhilePausedForMemory,
@@ -139,15 +141,30 @@ class AutoTrackService {
         AppLogger.info(autoTrackAnalyzeLogTag, zeroShotLine);
         diagnostics.recordZeroShot(zeroShotLine);
       }
+      await _recordDeviceStatus(run, diagnostics);
       diagnostics.finishSuccess(autoTrackResult);
       return autoTrackResult;
     } on AutoTrackCancelledException {
+      // 취소는 새로 읽지 않고 지금까지 값만
+      diagnostics.recordDeviceStatus(run.deviceTrace?.describe());
       diagnostics.finishCancelled();
       rethrow;
     } catch (error) {
+      await _recordDeviceStatus(run, diagnostics);
       diagnostics.finishFailed(error);
       rethrow;
     }
+  }
+
+  /// 끝 시점 기기 상태 읽기 > 분석 기록에 남김 (성공·실패·취소 공통)
+  static Future<void> _recordDeviceStatus(
+    AutoTrackRun run,
+    AnalysisDiagnosticsRecorder diagnostics,
+  ) async {
+    final AnalysisDeviceTrace? deviceTrace = run.deviceTrace;
+    if (deviceTrace == null) return;
+    await deviceTrace.sample();
+    diagnostics.recordDeviceStatus(deviceTrace.describe());
   }
 
   /// 전체 분석: 영상 정보 > 소리(고른 타격 순간이면 그 시각) > 학습 모델(쓰였으면 추론 장치 기록) 또는 발밑 영역 판정, 타구가 없으면 저해상도 전체 탐색 > 궤적 조립
