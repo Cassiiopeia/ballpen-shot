@@ -405,6 +405,7 @@ class _EditorCanvasGestureLayerState
         displayTime: _displayTime,
         playback: widget.playback,
         isDragStart: isDragStart,
+        videoAspectRatio: widget.videoAspectRatio,
       );
 
   /// 점 추가 중 선에 바짝 누른 채 끎: 점을 넣고 바로 그 점을 끔
@@ -421,6 +422,7 @@ class _EditorCanvasGestureLayerState
     if (shownLinePosition == null) return;
     _pressedPointIndex = ref.read(editorProvider).selectedPointIndex;
     _grabOffset = shownLinePosition - _pressedPosition;
+    _editorNotifier.joinNextDragToAddedPoint();
   }
 
   /// 끌기 시작 (손가락 수가 바뀌면 끝 > 시작이 다시 옴)

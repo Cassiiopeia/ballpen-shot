@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:ballpen_shot/features/editor/application/landing_tail_solver.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_landing_bend.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_shaped_line.dart';
 
 /// 착지 점 끌기 (#249, #312, #625): 착지 점 > 꼬리 다시 그림·붙임 (예측 구간 손잡이는 착지만)
 /// 끌기 시작 때 타구를 기억해 끌기 중 매번 그 모습에서 다시 계산 (착지·중간 점 공통)
@@ -10,6 +11,8 @@ class EditorTailDrag {
   BallFlight? _baseFlight;
   int? _pointIndex;
   BallFlight? _dragStartFlight;
+  // 방금 넣은 점을 이어 끄는 중 (끌기가 끝나면 풀림)
+  bool isJoinedToAddedPoint = false;
 
   /// 끌기 시작 때 타구 (끄는 중 아니면 null): 중간 점도 매 이동을 여기서 다시 계산해 누적 없음
   BallFlight? get dragStartFlight => _dragStartFlight;
@@ -44,6 +47,7 @@ class EditorTailDrag {
   void end() {
     if (_pointIndex != null) _lastMove = null;
     _dragStartFlight = null;
+    isJoinedToAddedPoint = false;
     _baseFlight = null;
     _pointIndex = null;
   }
@@ -59,6 +63,18 @@ class EditorTailDrag {
     final BallFlight? baseFlight = _baseFlight ?? selectedFlight;
     if (baseFlight == null) return null;
     if ((_pointIndex ?? pointIndex) != baseFlight.landingIndex) return null;
+    // 손댄 선의 끝이 예측 구간이면 다시 맞추지 않고 착지 쪽만 휨 (공중에서 끝난 선은 꼬리를 새로 붙임)
+    final bool isEndPredicted =
+        baseFlight.extrapolatedTail?.isExtrapolated(
+          baseFlight.points.last.time,
+        ) ??
+        false;
+    if (baseFlight.shapedLine.isNotEmpty && isEndPredicted) {
+      return baseFlight.bentToLanding(
+        storedPosition,
+        videoAspectRatio: videoAspectRatio,
+      );
+    }
     if (videoAspectRatio == null) {
       return TrajectoryLandingBend.moveLanding(baseFlight, storedPosition);
     }

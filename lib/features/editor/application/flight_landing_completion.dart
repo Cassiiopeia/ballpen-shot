@@ -26,6 +26,8 @@ abstract final class FlightLandingCompletion {
   /// 자동 완성 대상인지 (빠른 검사, 맞춤 전)
   static bool isEligible(BallFlight flight) =>
       !flight.isPathFollowing &&
+      // 손댄 선은 자동 예측이 덮지 않음
+      flight.shapedLine.isEmpty &&
       !flight.isLandingMoved &&
       !flight.isPredictionRemoved &&
       !(flight.extrapolatedTail?.isLandingReached ?? false) &&
