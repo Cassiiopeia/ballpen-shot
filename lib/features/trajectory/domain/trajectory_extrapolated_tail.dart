@@ -103,6 +103,17 @@ class TrajectoryExtrapolatedTail {
     isAppendedAfterRemoval: isAppendedAfterRemoval,
   );
 
+  /// 관측 끝을 뒤로 옮긴 꼬리 (관측 선과 처음 선은 점에서 다시 계산)
+  TrajectoryExtrapolatedTail startingAt(Duration observedEnd) =>
+      TrajectoryExtrapolatedTail(
+        start: observedEnd,
+        isLandingReached: isLandingReached,
+        isLandingMoved: isLandingMoved,
+        isPredictionRemoved: isPredictionRemoved,
+        isAppended: isAppended,
+        isAppendedAfterRemoval: isAppendedAfterRemoval,
+      );
+
   /// 덧붙인 꼬리 표시
   TrajectoryExtrapolatedTail asAppended({required bool isAfterRemoval}) =>
       TrajectoryExtrapolatedTail(

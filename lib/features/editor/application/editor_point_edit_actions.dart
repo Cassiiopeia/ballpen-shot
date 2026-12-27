@@ -8,6 +8,7 @@ import 'package:ballpen_shot/features/editor/application/editor_undo_actions.dar
 import 'package:ballpen_shot/features/editor/application/trajectory_point_editing.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point_on_line.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_prediction_removal.dart';
 
 /// 선택한 타구의 점 편집: 추가·교체, 끌기, 삭제, 선택 (예측 꼬리는 새 점·삭제에 맞춰 걷어 냄)
@@ -22,7 +23,7 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
     double? videoAspectRatio,
   );
 
-  /// 현재 시각 화면 좌표에 점 추가(저장 좌표로 변환), 같은 시각 점이 있으면 위치 교체 (타구가 없으면 새 타구)
+  /// time 시각에 화면 좌표의 점 추가(저장 좌표로 변환), 같은 시각 점이 있으면 위치 교체 (타구가 없으면 새 타구)
   void addOrReplacePoint(Duration time, Offset framePosition) {
     recordUndoSnapshot();
     _removeAutoTailBefore(time);
@@ -38,6 +39,22 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
       nextPoints,
       selectedPointIndex: nextPoints.indexOf(newPoint),
     );
+  }
+
+  /// 선택한 타구의 선 위에 점 추가: 누른 장면(displayTime) 좌표를 time 시각의 점으로
+  void addPointOnLine(
+    Duration time,
+    Offset framePosition,
+    Duration displayTime,
+  ) {
+    final BallFlight? flight = state.selectedFlight;
+    if (flight == null) return;
+    recordUndoSnapshot();
+    final TrajectoryPoint point = TrajectoryPoint(
+      time: time,
+      position: state.toStoredPosition(framePosition, displayTime),
+    );
+    _replaceSelectedFlight(flight.withPointOnLine(point));
   }
 
   /// 선택한 타구의 점 목록 전체 교체: 되돌리기 기록 1회, 시간순 정렬, 화면 안으로 제한

@@ -17,6 +17,7 @@ import 'package:ballpen_shot/features/editor/application/editor_target_editing.d
 import 'package:ballpen_shot/features/editor/application/frame_swipe_scrubber.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/point_add_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/point_add_from_button.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -295,11 +296,17 @@ class _EditorCanvasGestureLayerState
       widget.playback.seekTo(_points[tappedPointIndex].time);
       return;
     }
-    // 점 추가 중: 선 위를 포함해 점이 아닌 곳은 모두 점 추가
+    // 점 추가 중: 점 손잡이가 아닌 곳은 모두 점 추가 (선을 보고 누르면 그 자리의 시각)
     if (ref.read(pointAddProvider) &&
         ref.read(editorProvider).selectedFlight != null) {
-      _addPointAt(details.localPosition);
-      _editorNotifier.selectPoint(null);
+      addPointFromButton(
+        notifier: _editorNotifier,
+        flight: ref.read(editorProvider).selectedFlight!,
+        viewTransform: _viewTransform,
+        viewportPosition: details.localPosition,
+        displayTime: _displayTime,
+        playback: widget.playback,
+      );
       HapticFeedback.selectionClick();
       return;
     }
