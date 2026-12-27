@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_progress.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -20,9 +21,9 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_surface_style.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 5칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 선 바꾸기 · 영상 저장 · 정보 + 떨어진 삭제 1칸
+/// 선택 모드 아래 작업 줄: 떠 있는 반투명 패널 5칸(아이콘 위·이름 아래) 다시 분석 · 즐겨찾기 · 선 바꾸기 · 영상 저장 · 이어 저장(제공하지 않으면 정보) + 떨어진 삭제 1칸
 /// 글자 크기는 모든 칸이 같음: 한 줄 > 낱말 두 줄 > 그래도 작으면 아이콘만
-/// 0개면 모두 비활성, 영상 저장·정보는 1개일 때만, 다시 분석은 대기·분석 중이 아닌 샷이 있을 때만, 삭제는 위험 색
+/// 0개면 모두 비활성, 이어 저장은 2개부터(모자라면 흐리게, 누르면 알림), 다시 분석은 대기·분석 중이 아닌 샷이 있을 때만, 삭제는 위험 색
 /// 다시 분석은 직접 고친 선이 섞였으면 한 번 확인, 즐겨찾기는 모두 즐겨찾기면 해제·아니면 모두 추가
 class ShotSelectionActionBar extends ConsumerWidget {
   const ShotSelectionActionBar({
@@ -52,7 +53,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
   // 고른 샷 한 개 영상 저장 (null이면 비활성)
   final VoidCallback? onSaveVideoPressed;
   final VoidCallback onDeletePressed;
-  // 2개 이상 골랐을 때 이어 저장을 보여 주는가
+  // 이어 저장 칸을 둘지 (false: 그 자리에 정보)
   final bool isJoinOffered;
   final VoidCallback? onJoinPressed;
 
@@ -75,9 +76,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
       texts.libraryBarFavorite,
       texts.libraryBarLine,
       texts.libraryBarSave,
-      isJoinOffered && selectedShots.length > 1
-          ? texts.libraryBarJoin
-          : texts.libraryBarInfo,
+      isJoinOffered ? texts.libraryBarJoin : texts.libraryBarInfo,
       texts.libraryBarDelete,
     ];
     // 주 동작 5칸 패널 + 간격 + 삭제 1칸 패널 (삭제를 떨어뜨리고 위험 색으로 구분)
@@ -185,7 +184,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
               icon: Icons.gesture_rounded,
               onPressed: hasSelection ? onChangeLinePressed : null,
             ),
-            ..._buildSingleShotActions(context, texts, labelFit),
+            ..._buildSingleShotActions(context, ref, texts, labelFit),
           ]),
         ),
         const SizedBox(width: BsSpacing.sm),
@@ -205,14 +204,15 @@ class ShotSelectionActionBar extends ConsumerWidget {
     );
   }
 
-  /// 영상 저장(여러 개면 하나씩), 정보 (여러 개면 그 자리에 이어 저장)
+  /// 영상 저장(여러 개면 하나씩), 이어 저장 (제공하지 않는 곳은 정보)
   List<Widget> _buildSingleShotActions(
     BuildContext context,
+    WidgetRef ref,
     AppLocalizations texts,
     ({double size, int lines})? labelFit,
   ) {
     final bool isSingleSelection = selectedShots.length == 1;
-    final bool isJoin = isJoinOffered && selectedShots.length > 1;
+    final bool canJoin = selectedShots.length > 1;
     return <Widget>[
       _buildAction(
         labelFit: labelFit,
@@ -221,12 +221,16 @@ class ShotSelectionActionBar extends ConsumerWidget {
         icon: Icons.download_rounded,
         onPressed: selectedShots.isEmpty ? null : onSaveVideoPressed,
       ),
-      if (isJoin)
+      if (isJoinOffered)
         _buildAction(
           labelFit: labelFit,
           label: texts.libraryBarJoin,
           icon: Icons.video_library_outlined,
-          onPressed: onJoinPressed,
+          // 모자랄 때도 눌리게 두고 이유를 알림 (무반응이면 고장으로 보임)
+          foreground: canJoin ? BsColors.textPrimary : BsColors.textDisabled,
+          onPressed: canJoin
+              ? onJoinPressed
+              : ref.read(libraryNoticeProvider.notifier).showJoinNeedsMoreShots,
         )
       else
         _buildAction(

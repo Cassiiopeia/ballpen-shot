@@ -8,7 +8,7 @@ final libraryNoticeProvider =
       LibraryNoticeNotifier.new,
     );
 
-/// 보관함 알림 종류 8개: 목록 복구, 분석 중 편집 저장, 저장 완료, 적용 대기 남은 분석 끝, 꺼졌던 분석 이어 하기, 삭제 실패, 저장 실패, 거듭 꺼져 멈춤
+/// 보관함 알림 종류 9개: 목록 복구, 분석 중 편집 저장, 저장 완료, 적용 대기 남은 분석 끝, 꺼졌던 분석 이어 하기, 삭제 실패, 저장 실패, 거듭 꺼져 멈춤, 이어 저장에 샷 모자람
 enum LibraryNoticeKind {
   editSavedWhileAnalyzing,
   shotSaved,
@@ -18,6 +18,7 @@ enum LibraryNoticeKind {
   changeFailed,
   analysisPaused,
   indexRecovered,
+  joinNeedsMoreShots,
 }
 
 /// 보관함 한 줄 알림: 종류, 강조할 샷 칸 (새 알림마다 id 증가)
@@ -37,7 +38,7 @@ class LibraryNotice {
   final bool hasSaveVideoAction;
 }
 
-/// 보관함 알림 8개: 목록 복구, 저장 완료(영상 저장 동작), 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기, 거듭 꺼져 멈춤, 삭제 실패, 저장 실패 (잠시 보인 뒤 사라짐)
+/// 보관함 알림 9개: 목록 복구, 저장 완료(영상 저장 동작), 분석 중 편집 저장, 저장한 선이 있는 샷의 분석 끝, 꺼졌던 분석 이어 하기, 거듭 꺼져 멈춤, 삭제 실패, 저장 실패, 이어 저장에 샷이 모자람 (잠시 보인 뒤 사라짐)
 class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
   // 알림·칸 강조가 보이는 시간 (동작 버튼이 있으면 누를 시간까지)
   static const Duration noticeDuration = Duration(seconds: 4);
@@ -54,6 +55,10 @@ class LibraryNoticeNotifier extends Notifier<LibraryNotice?> {
 
   /// 깨진 색인에서 목록을 다시 만듦 (강조할 칸 없음)
   void showIndexRecovered() => _show(LibraryNoticeKind.indexRecovered, '');
+
+  /// 1개 이하로 고른 채 이어 저장을 누름 (강조할 칸 없음)
+  void showJoinNeedsMoreShots() =>
+      _show(LibraryNoticeKind.joinNeedsMoreShots, '');
 
   /// 편집 화면 완료 시 분석이 아직 도는 샷
   void showEditSavedWhileAnalyzing(String shotId) =>
