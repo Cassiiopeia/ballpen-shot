@@ -30,6 +30,9 @@ abstract final class AnalysisDurationEstimator {
   // 방식마다 남기는 최근 기록 수 (오래된 기기 상태는 밀어냄)
   static const int maximumRecordCountPerMethod = 5;
 
+  // "평소"를 말할 수 있는 최소 기록 수
+  static const int minimumRecordCountForUsual = 2;
+
   /// 예상 시간 (영상 길이를 모르거나 근거 비율이 없으면 null)
   static AnalysisDurationEstimate? estimate({
     required AnalysisMethodSettings methodSettings,
@@ -73,12 +76,13 @@ abstract final class AnalysisDurationEstimator {
     );
   }
 
-  /// 이 기기 기록 중 가장 오래 걸린 비율로 본 시간 (기록·영상 길이가 없으면 null)
+  /// 이 기기 기록 중 가장 오래 걸린 비율로 본 시간 (기록이 minimumRecordCountForUsual 건 미만이거나 영상 길이가 없으면 null)
   static Duration? longestRecorded({
     required double videoDurationSeconds,
     required List<double> recordedSecondsPerVideoSecond,
   }) {
-    if (videoDurationSeconds <= 0 || recordedSecondsPerVideoSecond.isEmpty) {
+    if (videoDurationSeconds <= 0 ||
+        recordedSecondsPerVideoSecond.length < minimumRecordCountForUsual) {
       return null;
     }
     final double seconds =

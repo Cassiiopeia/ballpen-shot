@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
@@ -123,15 +124,45 @@ void main() {
         );
       },
       '분석 예상: 기록이 1.3배 넘게 다를 때만 범위 (#517)': () {
-        ({double lowSeconds, double highSeconds})? rangeOf(List<double> records) =>
-            AnalysisDurationEstimator.estimate(
-              methodSettings: AnalysisMethodSettings.fast,
-              videoDurationSeconds: 10,
-              recordedSecondsPerVideoSecond: records,
-            )!.range;
+        ({double lowSeconds, double highSeconds})? rangeOf(
+          List<double> records,
+        ) => AnalysisDurationEstimator.estimate(
+          methodSettings: AnalysisMethodSettings.fast,
+          videoDurationSeconds: 10,
+          recordedSecondsPerVideoSecond: records,
+        )!.range;
         expect(rangeOf(<double>[30]), isNull);
         expect(rangeOf(<double>[30, 38]), isNull);
         expect(rangeOf(<double>[30, 60]), (lowSeconds: 300, highSeconds: 600));
+      },
+      '속도 기록: 타구를 못 찾아 일찍 끝난 분석은 빼기 (#517)': () async {
+        final SyntheticSwingSource source = SyntheticSwingSource(scene);
+        final AutoTrackResult found = await const AutoTrackService().analyze(
+          frameSource: source,
+          audioSource: source,
+          run: AutoTrackRun(),
+        );
+        double? ratioOf(List<AutoTrackCandidate> confirmedShots) =>
+            AnalysisSpeedRecordNotifier.toRecordableRatio(
+              AutoTrackResult(
+                confirmedShots: confirmedShots,
+                possibleShots: const <AutoTrackCandidate>[],
+                framesPerSecond: found.framesPerSecond,
+                stageMilliseconds: const <String, int>{'total': 20000},
+                videoDurationSeconds: 10,
+              ),
+            );
+        expect(ratioOf(found.confirmedShots), 2);
+        expect(ratioOf(const <AutoTrackCandidate>[]), isNull);
+      },
+      '평소보다 비교: 기록 2건부터 (#517)': () {
+        Duration? longestOf(List<double> records) =>
+            AnalysisDurationEstimator.longestRecorded(
+              videoDurationSeconds: 10,
+              recordedSecondsPerVideoSecond: records,
+            );
+        expect(longestOf(<double>[30]), isNull);
+        expect(longestOf(<double>[30, 38]), const Duration(seconds: 380));
       },
       '취소하면 다음 읽기에서 중단': () async {
         final SyntheticSwingSource source = SyntheticSwingSource(scene);
