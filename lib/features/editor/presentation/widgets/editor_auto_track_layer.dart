@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
-
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
@@ -18,9 +16,12 @@ import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight_match.dart';
 
 /// 자동 감지 결과를 편집기에 연결: 결과 알약 표시, 확인된 타구를 타구별 궤적으로 추가 (분석 중·대기·실패 표시는 EditorAnalysisIndicator)
 /// 확인된 타구는 찍은 점이 없을 때만 바로 모두 적용하고, 있으면 적용 알약으로 물어봄
+/// 지금 선과 같은 타구의 다른 선은 교체를 물음, 선까지 같으면 묻지 않음
 /// 분석 중 초안 타구는 바로 올리고 첫 초안 시각으로 이동, 최종 결과가 손대지 않은 초안을 교체 (#314)
 /// 후보는 스크러버에서 눌러 장면을 본 뒤 영상 위 타구 줄에서 궤적을 만듦
 /// 편집 대상에 화면 밖 분석 연결이 있으면 그 대기·진행·결과·실패를 따라가고, 저장된 적용 대기 타구를 물어봄
@@ -113,27 +114,100 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     );
   }
 
-  /// 확인된 타구를 적용하지 않고 닫음: 저장된 적용 대기 타구도 버림
-  void _onDismissPressed() {
-    _autoTrackNotifier.dismiss();
-    final String? shotId = _session.shotId;
-    if (shotId == null || _session.analysisLink == null) return;
-    ref.read(shotAnalysisRecorderProvider).discardPendingFlights(shotId);
+  /// 지금 물을 타구: 새 타구 먼저, 없으면 같은 타구의 다른 선 (선까지 같은 것은 묻지 않음)
+  ({List<AutoTrackCandidate> asked, bool isReplacement}) _toQuestion(
+    List<AutoTrackCandidate> shots,
+    List<BallFlight> currentFlights,
+  ) {
+    final List<AutoTrackCandidate> newShots = <AutoTrackCandidate>[];
+    final List<AutoTrackCandidate> replacements = <AutoTrackCandidate>[];
+    for (final AutoTrackCandidate shot in shots) {
+      final BallFlight flight = AutoTrackFlightMapper.toFlight(shot);
+      if (!currentFlights.any(flight.isSameImpactAs)) {
+        newShots.add(shot);
+      } else if (!currentFlights.any(flight.isSameLineAs)) {
+        replacements.add(shot);
+      }
+    }
+    return newShots.isNotEmpty
+        ? (asked: newShots, isReplacement: false)
+        : (asked: replacements, isReplacement: replacements.isNotEmpty);
   }
 
-  /// 확인된 타구 모두 적용: 타구 추가(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 적용 표시
-  void _applyConfirmedShots() {
+  /// 물은 타구를 뺀 뒤 다시 물을 타구가 남는지
+  List<AutoTrackCandidate> _findUnasked(
+    List<AutoTrackCandidate> asked,
+    List<BallFlight> currentFlights,
+  ) => _toQuestion(<AutoTrackCandidate>[
+    for (final AutoTrackCandidate shot
+        in ref.read(autoTrackProvider).confirmedShots)
+      if (!asked.contains(shot)) shot,
+  ], currentFlights).asked;
+
+  /// 닫기: 물은 타구만 버림 > 남은 것이 있으면 이어서 물음
+  void _onDismissPressed() {
+    final List<BallFlight> currentFlights = ref.read(editorProvider).flights;
     final List<AutoTrackCandidate> shots = ref
         .read(autoTrackProvider)
         .confirmedShots;
-    if (shots.isEmpty) return;
-    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
+    final List<AutoTrackCandidate> asked = _toQuestion(
+      shots,
+      currentFlights,
+    ).asked;
+    final List<AutoTrackCandidate> unasked = _findUnasked(
+      asked,
+      currentFlights,
+    );
+    if (unasked.isEmpty) {
+      _autoTrackNotifier.dismiss();
+    } else {
+      _autoTrackNotifier.keepConfirmed(unasked);
+    }
+    // 물을 것이 없어 닫는 경우는 확인된 타구 전부 버림
+    _discardPending(asked.isEmpty ? shots : asked);
+  }
+
+  /// 답한 타구를 저장된 적용 대기에서 제거
+  void _discardPending(List<AutoTrackCandidate> answeredShots) {
+    final String? shotId = _session.shotId;
+    if (shotId == null || _session.analysisLink == null) return;
+    ref
+        .read(shotAnalysisRecorderProvider)
+        .discardPendingFlights(
+          shotId,
+          AutoTrackFlightMapper.toFlights(answeredShots),
+        );
+  }
+
+  /// 물은 타구 적용: 새 타구는 추가, 같은 타구는 교체(되돌리기 1회, 선택은 하지 않음) > 첫 타구의 완성 선 장면 > 남은 질문 또는 적용 표시
+  void _applyConfirmedShots() {
+    final List<BallFlight> currentFlights = ref.read(editorProvider).flights;
+    final (:asked, :isReplacement) = _toQuestion(
+      ref.read(autoTrackProvider).confirmedShots,
+      currentFlights,
+    );
+    if (asked.isEmpty) return;
+    final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(asked);
     ref
         .read(editorProvider.notifier)
-        .addFlights(flights, shouldSelectAdded: false);
+        .addFlights(
+          flights,
+          shouldSelectAdded: false,
+          shouldReplaceSameImpact: isReplacement,
+        );
     _selectLoneStartFlight();
     widget.playback.showCompleteLine(flights.first);
-    _autoTrackNotifier.markApplied();
+    final List<AutoTrackCandidate> unasked = _findUnasked(
+      asked,
+      ref.read(editorProvider).flights,
+    );
+    if (unasked.isEmpty) {
+      _autoTrackNotifier.keepConfirmed(asked);
+      _autoTrackNotifier.markApplied();
+    } else {
+      _autoTrackNotifier.keepConfirmed(unasked);
+    }
+    _discardPending(asked);
   }
 
   /// 초안을 올려 둔 분석의 최종 결과: 초안 교체 (보고 있는 시각은 그대로) > 적용 표시
@@ -259,8 +333,18 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           _applyOverDrafts();
           return;
         }
-        if (ref.read(editorProvider).hasAnyPoint) return;
-        _applyConfirmedShots();
+        final EditorState editorState = ref.read(editorProvider);
+        if (!editorState.hasAnyPoint) {
+          _applyConfirmedShots();
+          return;
+        }
+        // 지금 선과 전부 같으면 묻지 않고 닫음
+        final List<AutoTrackCandidate> shots = ref
+            .read(autoTrackProvider)
+            .confirmedShots;
+        if (_toQuestion(shots, editorState.flights).asked.isEmpty) {
+          _onDismissPressed();
+        }
       },
     );
     ref.listen<AutoTrackState>(autoTrackProvider, (
@@ -277,8 +361,20 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
       _syncDraftShots(previous, next);
       _onAnalysisOutcomeChanged(previous, next);
     });
+    final AutoTrackState autoTrackState = ref.watch(autoTrackProvider);
+    final List<BallFlight> currentFlights = ref.watch(
+      editorProvider.select((EditorState state) => state.flights),
+    );
+    final (
+      :asked,
+      :isReplacement,
+    ) = autoTrackState.status == AutoTrackStatus.awaitingApply
+        ? _toQuestion(autoTrackState.confirmedShots, currentFlights)
+        : (asked: const <AutoTrackCandidate>[], isReplacement: false);
     return AutoTrackStatusPill(
-      state: ref.watch(autoTrackProvider),
+      state: autoTrackState,
+      offeredCount: asked.length,
+      isReplacement: isReplacement,
       onApplyPressed: _applyConfirmedShots,
       onDismissPressed: _onDismissPressed,
     );

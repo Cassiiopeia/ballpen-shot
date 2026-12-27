@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auto_track/application/auto_track_notifier.dart';
 import '../../library/domain/shot_content.dart';
 import '../../trajectory/domain/ball_flight.dart';
+import '../../trajectory/domain/ball_flight_match.dart';
 import '../../trajectory/domain/trajectory_preset.dart';
 import '../../trajectory/domain/trajectory_style.dart';
 import 'auto_flight_baseline.dart';
@@ -118,18 +119,23 @@ class EditorNotifier extends Notifier<EditorState>
   }
 
   /// 타구 여러 개를 한 번에 추가 (자동 감지 결과 적용): 되돌리기 기록 1회
+  /// shouldReplaceSameImpact면 타격 시각이 같은 기존 타구를 새 타구로 교체
   /// 점이 없는 기존 타구는 버리고, 전체를 임팩트 시각순으로 정렬 (shouldSelectAdded면 추가한 첫 타구를 선택)
   @override
   void addFlights(
     List<BallFlight> addedFlights, {
     bool shouldSelectAdded = true,
+    bool shouldReplaceSameImpact = false,
   }) {
     if (addedFlights.isEmpty) return;
     recordUndoSnapshot();
     autoBaseline.remember(addedFlights);
     final nextFlights = EditorDraftShotSync.sortByMarkerTime([
       for (final flight in state.flights)
-        if (flight.points.isNotEmpty) flight,
+        if (flight.points.isNotEmpty &&
+            !(shouldReplaceSameImpact &&
+                addedFlights.any(flight.isSameImpactAs)))
+          flight,
       ...addedFlights,
     ]);
     state = state.copyWith(

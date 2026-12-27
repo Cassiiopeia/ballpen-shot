@@ -491,6 +491,7 @@
       }
     }
   },
+  "analysisStatusReplaceAuto": "이 선으로 바꾸기",
   "analysisStatusApplyAuto": "자동 궤적 {count}개 적용",
   "@analysisStatusApplyAuto": {
     "placeholders": {

@@ -278,6 +278,11 @@ class AutoTrackNotifier extends Notifier<AutoTrackState> {
     );
   }
 
+  /// 일부만 답한 뒤: 아직 묻지 않은 확인된 타구만 남김 (적용 대기 유지)
+  void keepConfirmed(List<AutoTrackCandidate> remainingShots) {
+    state = state.copyWith(confirmedShots: remainingShots);
+  }
+
   /// 확인된 타구를 적용하지 않고 닫음
   void dismiss() {
     state = state.copyWith(
