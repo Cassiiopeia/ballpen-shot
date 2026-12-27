@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/trashed_shot.dart';
@@ -10,6 +11,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.da
 import 'package:ballpen_shot/presentation/design/components/bs_empty_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_top_bar.dart';
@@ -39,6 +41,13 @@ class RecentlyDeletedPage extends ConsumerWidget {
     final ShotLibraryState? library = ref.watch(shotLibraryProvider).value;
     final List<TrashedShot> trashedShots =
         library?.trashedShots ?? const <TrashedShot>[];
+    // 지우기 실패 알림: 뒤 화면의 알림 층은 가려져 이 화면에서도 보임
+    final bool isDeleteFailed = ref.watch(
+      libraryNoticeProvider.select(
+        (LibraryNotice? notice) =>
+            notice?.kind == LibraryNoticeKind.deleteFailed,
+      ),
+    );
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -46,6 +55,10 @@ class RecentlyDeletedPage extends ConsumerWidget {
           children: <Widget>[
             BsTopBar(title: texts.recentlyDeletedTitle),
             Expanded(child: _buildBody(context, ref, library, trashedShots)),
+            if (isDeleteFailed)
+              Center(
+                child: BsNoticeToast(message: texts.libraryNoticeDeleteFailed),
+              ),
             if (trashedShots.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.all(BsSpacing.screenEdge),

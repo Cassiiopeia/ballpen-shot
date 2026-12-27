@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/storage/atomic_file_writer.dart';
 import 'package:ballpen_shot/core/storage/utf8_file_reader.dart';
@@ -111,20 +112,55 @@ class ShotIndexFile {
     }
   }
 
+  /// 지우는 색인 교체: 공간 부족이면 직전 정상본과 [freeMore] 를 비우고 한 번 더 (지금 색인은 rename 전까지 그대로)
+  /// 지금 색인을 정상으로 읽지 못한 실행: 직전 정상본이 복구 원본이라 남김
+  Future<void> writeFreeingSpace(
+    ShotLibraryIndex index, {
+    required Future<void> Function() freeMore,
+  }) async {
+    try {
+      await write(index);
+    } on FileSystemException catch (error) {
+      if (!FailureReasonClassifier.isStorageFull(error)) rethrow;
+      AppLogger.warning('shot library index', 'storage full : free and retry');
+      if (_isIndexVerified) await _deleteIfPresent(_backupFile);
+      await freeMore();
+      await write(index);
+    }
+  }
+
   /// 색인 교체: 임시 파일에 쓰기 > 다시 읽어 확인 > 지금 색인을 직전 정상본으로 > rename (중간 실패 시 기존 색인 유지)
   Future<void> write(ShotLibraryIndex index) async {
     final String contents = jsonEncode(index.toJson());
-    await AtomicFileWriter.replaceString(
-      _indexFile,
-      contents,
-      beforeReplace: (File temporaryFile) async {
-        if (await temporaryFile.readAsString() != contents) {
-          throw FileSystemException('written index differs', _indexFile.path);
-        }
-        await _keepBackup();
-      },
-    );
+    try {
+      await AtomicFileWriter.replaceString(
+        _indexFile,
+        contents,
+        beforeReplace: (File temporaryFile) async {
+          if (await temporaryFile.readAsString() != contents) {
+            throw FileSystemException('written index differs', _indexFile.path);
+          }
+          await _keepBackup();
+        },
+      );
+    } on FileSystemException {
+      // 쓰다 만 임시 파일이 남은 공간을 차지하지 않게
+      await _deleteIfPresent(AtomicFileWriter.temporaryFileFor(_indexFile));
+      rethrow;
+    }
     _isIndexVerified = true;
+  }
+
+  Future<void> _deleteIfPresent(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } on FileSystemException catch (error) {
+      AppLogger.warning(
+        'shot library index',
+        'delete failed',
+        error: error.message,
+      );
+    }
   }
 
   /// 지금 색인이 정상이면 직전 정상본으로 복사 (실패해도 저장은 계속, 깨진 색인은 복사하지 않음)
@@ -143,6 +179,7 @@ class ShotIndexFile {
         'backup failed',
         error: error.message,
       );
+      await _deleteIfPresent(AtomicFileWriter.temporaryFileFor(_backupFile));
     }
   }
 }

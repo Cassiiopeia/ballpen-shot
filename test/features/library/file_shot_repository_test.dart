@@ -77,6 +77,35 @@ class _FakeVideoInfoReader implements ShotVideoInfoReader {
       videoInfo ?? (throw StateError('no metadata'));
 }
 
+/// 가득 찬 저장 공간 흉내: 직전 정상본이 있는 동안 색인 임시 파일을 못 씀
+class _FullDiskFile implements File {
+  _FullDiskFile(this.path);
+
+  @override
+  final String path;
+
+  @override
+  Directory get parent => Directory(path).parent;
+
+  @override
+  Future<bool> exists() async => false;
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) async => throw FileSystemException(
+    'write failed',
+    path,
+    const OSError('No space left on device', 28),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late Directory documentsDirectory;
   late File sourceVideo;
@@ -571,6 +600,48 @@ void main() {
             reason: entity.path,
           );
         }
+      },
+      '저장 공간이 없어도 비우기, 그래도 못 쓰면 영상 유지 (#970)': () async {
+        await resetFixture();
+        final FileShotRepository repository = createRepository();
+        for (int count = 0; count < 2; count++) {
+          await repository.createShot(
+            sourceVideoPath: sourceVideo.path,
+            videoAspectRatio: 0.5625,
+            content: createTestShotContent(),
+          );
+        }
+        final List<Shot> shots = (await repository.loadIndex()).shots;
+        final File backupFile = File(
+          '${documentsDirectory.path}/shots/index.json.bak',
+        );
+        Future<void> purgeOnFullDisk(Shot shot, bool Function() isFull) async {
+          await repository.deleteShots(<String>{shot.id});
+          await IOOverrides.runZoned(
+            () => repository.purgeShots(<String>{shot.id}),
+            createFile: (String path) =>
+                path.endsWith('index.json.tmp') && isFull()
+                ? _FullDiskFile(path)
+                : Zone.root.run(() => File(path)),
+          );
+        }
+
+        // 직전 정상본을 비우면 써지는 경우
+        await purgeOnFullDisk(
+          shots[0],
+          () => Zone.root.run(backupFile.existsSync),
+        );
+        expect(await resolveFile(shots[0].videoRelativePath).exists(), isFalse);
+        // 비워도 못 쓰는 경우: 영상과 최근 삭제 항목 그대로
+        await expectLater(
+          purgeOnFullDisk(shots[1], () => true),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(await resolveFile(shots[1].videoRelativePath).exists(), isTrue);
+        expect(
+          (await createRepository().loadIndex()).trashedShots.single.shot.id,
+          shots[1].id,
+        );
       },
       '확장자가 없거나 이상하면 mp4로 저장': () async {
         await resetFixture();
