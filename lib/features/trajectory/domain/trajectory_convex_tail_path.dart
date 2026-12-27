@@ -24,9 +24,11 @@ class TrajectoryConvexTailPath {
   static const double _minimumOvershoot = 1.3;
   // 하강 끝 조절점의 낙차 비율 (착지로 거의 수직으로 내려옴)
   static const double _landingControlDropShare = 0.55;
-  // 이미 내려오는 중: 착지가 앞/뒤일 때 조절점이 나가는 비율
+  // 이미 내려오는 중: 착지가 앞일 때 조절점이 나가는 비율
   static const double _forwardControlShare = 0.7;
-  static const double _backwardControlShare = 1;
+  // 착지 반대쪽으로 가던 속도: 그 속도로 더 가는 시간(초), 반대 모양으로 다 바뀌는 속도(화면 비율/초)
+  static const double _backwardCarrySeconds = 1;
+  static const double _fullBackwardSpeed = 0.15;
   // 낙하 속도가 낙차의 이 비율(/초) 이하면 정점 부근으로 봄
   static const double _flatFallShare = 0.15;
   // 이미 내려오는 중: 조절점이 접선을 따라 내려가는 낙차 비율 상한
@@ -128,28 +130,52 @@ class TrajectoryConvexTailPath {
     required Offset velocity,
     required Offset landing,
   }) {
+    final double drop = landing.dy - start.dy;
+    // 낙하가 거의 시작 전(정점 부근): 접선 방향이 잡음이라 수평 접선의 내려오는 곡선
+    if (velocity.dy <= _flatFallShare * drop) {
+      return TrajectoryConvexTailPath._fromApex(start: start, speed: velocity.dx, landing: landing);
+    }
     final double direction = velocity.dx != 0
         ? velocity.dx.sign
         : (landing.dx >= start.dx ? 1 : -1);
-    final double drop = landing.dy - start.dy;
     final double forward = direction * (landing.dx - start.dx);
-    // 낙하가 거의 시작 전(정점 부근): 접선 방향이 잡음이라 수평 접선의 내려오는 곡선
-    if (velocity.dy <= _flatFallShare * drop) {
-      final double reach = forward >= 0
-          ? _forwardControlShare * forward
-          : -_backwardControlShare * forward;
-      return _fromQuadratic(
-        start,
-        Offset(start.dx + direction * reach, start.dy),
-        landing,
-      );
-    }
     double seconds = _fallingControlDropShare * drop / velocity.dy;
     // 착지가 앞이면 조절점이 착지 가로 위치를 넘지 않음
     if (forward > 0 && velocity.dx.abs() > 0) {
       seconds = math.min(seconds, forward / velocity.dx.abs());
     }
     return _fromQuadratic(start, start + velocity * seconds, landing);
+  }
+
+  /// 정점 부근에서 착지까지: 착지 쪽 둥근 곡선, 반대로 가던 속도(speed)만큼만 더 나갔다 돌아옴
+  /// 반대 폭은 착지 거리가 아니라 속도에 비례, 속도 0 앞뒤가 이어짐
+  factory TrajectoryConvexTailPath._fromApex({
+    required Offset start,
+    required double speed,
+    required Offset landing,
+  }) {
+    final double toward = landing.dx >= start.dx ? 1 : -1;
+    final double side = (landing.dx - start.dx).abs();
+    final Offset control = Offset(
+      start.dx + toward * _forwardControlShare * side,
+      start.dy,
+    );
+    // 첫 조절점의 착지 쪽 거리 (음수 = 착지 반대쪽)
+    final double backwardSpeed = math.max(0, -speed * toward);
+    final double leaving = lerpDouble(
+      2 / 3 * _forwardControlShare * side,
+      -math.min(side, backwardSpeed * _backwardCarrySeconds),
+      math.min(1, backwardSpeed / _fullBackwardSpeed),
+    )!;
+    return TrajectoryConvexTailPath._(
+      ascent: _Cubic(start, start, start, start),
+      descent: _Cubic(
+        start,
+        Offset(start.dx + toward * leaving, start.dy),
+        Offset.lerp(landing, control, 2 / 3)!,
+        landing,
+      ),
+    );
   }
 
   /// 2차 베지어를 같은 모양의 3차로 (내려오는 중 꼬리는 상승 구간 없음)
