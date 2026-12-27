@@ -161,7 +161,7 @@ class Shot {
   Shot withAnalysisPausedResumed() =>
       copyWith(analysis: () => analysis?.withPausedResumed());
 
-  /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 적용 대기로 보관
+  /// 분석 끝: 저장된 궤적이 없거나 교체 요청이면 확인된 타구를 궤적으로, 아니면 아직 적용하지 않은 타구를 적용 대기로 보관
   /// 확인된 타구가 없으면 저장된 궤적은 그대로 (교체 요청이어도 지우지 않음), 분석 방식·걸린 시간 기록
   /// 다시 찾기 요청이 있고 타구(후보 포함)를 얻었으면 1회 셈
   Shot withAnalysisFinished({
@@ -204,7 +204,7 @@ class Shot {
   List<BallFlight> get unappliedPendingFlights =>
       _toUnapplied(analysis?.pendingFlights ?? const <BallFlight>[]);
 
-  /// 저장된 궤적에 타격 시각이 같은 타구가 있으면 이미 적용한 것 (#1007)
+  /// 저장된 궤적에 타격 시각이 같은 타구가 있으면 이미 적용한 것
   List<BallFlight> _toUnapplied(List<BallFlight> flights) => <BallFlight>[
     for (final BallFlight flight in flights)
       if (!content.flights.any(
