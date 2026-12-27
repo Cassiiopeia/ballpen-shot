@@ -6,8 +6,8 @@ import 'package:ballpen_shot/features/editor/application/video_export_notifier.d
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_single_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_words.dart';
+import 'package:ballpen_shot/features/editor/presentation/stage/export_stop_confirm.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -105,19 +105,20 @@ String _titleOf(AppLocalizations texts, VideoExportBatchState batch) {
       : texts.editorExportFailed;
 }
 
-/// 멈춤 확인: 저장한 것은 남고 남은 것만 멈춤
+/// 멈춤 확인: 저장한 것은 남고 남은 것만 멈춤 (저장이 끝나면 창은 스스로 닫힘)
 Future<void> confirmStopBatchExport(BuildContext context, WidgetRef ref) async {
   final AppLocalizations texts = AppLocalizations.of(context);
   final VideoExportBatchNotifier notifier = ref.read(
     videoExportBatchProvider.notifier,
   );
-  final bool isStopConfirmed = await showBsConfirmDialog(
-    context: context,
+  final bool isStopConfirmed = await confirmStopSaving(
+    context,
+    ref,
+    isSaving: videoExportBatchProvider.select(
+      (VideoExportBatchState batch) => batch.isRunning,
+    ),
     title: texts.editorBatchStopQuestion,
     message: texts.editorBatchStopNote,
-    confirmLabel: texts.editorStopSaving,
-    cancelLabel: texts.editorKeepSaving,
-    isDestructive: true,
   );
   if (isStopConfirmed) await notifier.stop();
 }

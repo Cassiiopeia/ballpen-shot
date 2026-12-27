@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_wor
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_delivery_actions.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
+import 'package:ballpen_shot/features/editor/presentation/stage/export_stop_confirm.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -126,16 +126,17 @@ String _stageLabelOf(
       : texts.editorStageEncode;
 }
 
-/// 취소 확인: 확인하면 내보내기 중단 (확인하는 동안에도 저장은 진행)
+/// 취소 확인: 확인하면 내보내기 중단 (확인하는 동안에도 저장은 진행, 끝나면 창은 스스로 닫힘)
 Future<void> confirmCancelExport(BuildContext context, WidgetRef ref) async {
   final AppLocalizations texts = AppLocalizations.of(context);
   final VideoExportNotifier notifier = ref.read(videoExportProvider.notifier);
-  final bool isCancelConfirmed = await showBsConfirmDialog(
-    context: context,
+  final bool isCancelConfirmed = await confirmStopSaving(
+    context,
+    ref,
+    isSaving: videoExportProvider.select(
+      (VideoExportState export) => export.isRunning,
+    ),
     title: texts.editorCancelExportQuestion,
-    confirmLabel: texts.editorStopSaving,
-    cancelLabel: texts.editorKeepSaving,
-    isDestructive: true,
   );
   if (isCancelConfirmed) await notifier.cancel();
 }
