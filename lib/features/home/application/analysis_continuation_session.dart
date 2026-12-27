@@ -223,19 +223,21 @@ class AnalysisContinuationSession {
   }
 
   /// 네이티브 사건: 취소 버튼은 진행 중 분석 모두 취소, 이어 가기 끝남은 앱이 뒤에 있으면 멈춤
-  /// 허락된 시간이 끝난 멈춤(iOS 16~25)은 알림으로 알림 (시스템 진행 화면이 없음)
+  /// 허락된 시간이 끝난 멈춤(iOS 16~25)과 서비스가 끝난 멈춤(Android)은 알림으로 알림 (iOS 26 이상은 시스템 진행 화면이 알림)
   void _onPlatformEvent(AnalysisContinuationNativeEvent event) {
     switch (event.type) {
       case AnalysisContinuationEvent.cancelRequested:
         _ref.read(backgroundAnalysisCoordinatorProvider).cancelAllAnalyses();
       case AnalysisContinuationEvent.continuationEnded:
-        final bool isTimeLimited = _mode == AnalysisContinuationMode.limited;
+        final bool needsPausedNotice =
+            _mode == AnalysisContinuationMode.limited ||
+            defaultTargetPlatform == TargetPlatform.android;
         _mode = AnalysisContinuationMode.unavailable;
         _notifyModeChanged(_mode, event.reason ?? _systemEndedReason);
         if (_isAppInForeground || !_progress.hasActiveJob) return;
         final AnalysisContinuationProgress pausedProgress = _progress;
         _pauseQueue();
-        if (!isTimeLimited) return;
+        if (!needsPausedNotice) return;
         final AppLocalizations texts = lookupDeviceLocalizations();
         unawaited(
           _notifyIfPermitted(
