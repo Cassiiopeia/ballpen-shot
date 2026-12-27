@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/editor/application/editor_removal_actions.
 import 'package:ballpen_shot/features/editor/application/editor_situation.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/point_add_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_plate.dart';
@@ -26,7 +27,7 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 타구 줄 (영상 위 가운데에 겹침, 모든 탭 공통): 지금 할 수 있는 일만 보여 주고 주 버튼은 하나 (점 편집 중에는 없음, 삭제는 위험 모양) (#407)
 /// 검정 반투명 알약 안에 놓임: 타구 선택 상황은 내용 폭만큼(칩), 안내·점 편집·고르기 상황은 가득
-/// 상황 5가지: 궤적 없음(점 찍기, 분석할 수 있으면 치는 순간 지정), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 번호·점 삭제), 후보 선택(궤적 만들기)
+/// 상황 6가지: 궤적 없음(점 찍기, 분석할 수 있으면 치는 순간 지정), 선택 안 함(타구 이동), 타구 선택(타구 이동 + 동작 아이콘), 점 편집 중(이전 점·다음 점·점 번호·점 삭제), 점 추가 중(안내·완료), 후보 선택(궤적 만들기)
 /// 치는 순간 지정·고른 순간 분석 중·점 이어 찍기는 EditorImpactPickRow (#313)
 /// 상황이 바뀌면 버튼이 아래에서 올라오며 순서대로 등장
 class EditorContextRow extends ConsumerWidget {
@@ -53,6 +54,7 @@ class EditorContextRow extends ConsumerWidget {
       editorState: editorState,
       autoTrackState: autoTrackState,
       impactPickState: ref.watch(impactPickProvider),
+      isAddingPoint: ref.watch(pointAddProvider),
     );
     // 분석 중인데 선이 아직 없으면 할 일이 없어 줄을 비움 (진행은 아래 판)
     if (situation == EditorSituation.noTrajectory &&
@@ -103,6 +105,10 @@ class EditorContextRow extends ConsumerWidget {
         ref.read(editorNoticeProvider.notifier),
         editorState,
       ),
+      EditorSituation.addingPoint => _buildAddingPointRow(
+        AppLocalizations.of(ref.context),
+        ref.read(pointAddProvider.notifier),
+      ),
       EditorSituation.candidateSelected => _buildCandidateRow(
         AppLocalizations.of(ref.context),
         editorNotifier,
@@ -147,6 +153,24 @@ class EditorContextRow extends ConsumerWidget {
             ),
         ]);
       },
+    );
+  }
+
+  /// 안내 > 완료(주 버튼)
+  Widget _buildAddingPointRow(
+    AppLocalizations texts,
+    PointAddNotifier pointAddNotifier,
+  ) {
+    return EditorContextLine(
+      children: <Widget>[
+        EditorContextHint(texts.editorAppendPointHint),
+        BsPillButton(
+          label: texts.commonDone,
+          isCompact: true,
+          isPrimary: true,
+          onPressed: pointAddNotifier.finish,
+        ),
+      ],
     );
   }
 

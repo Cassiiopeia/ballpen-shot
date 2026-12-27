@@ -849,6 +849,8 @@
   "editorShotNotFound": "타구를 찾지 못했어요",
   "editorAnalyzeHere": "여기서 분석",
   "editorPlacingHint": "공을 눌러 점을 찍어 주세요",
+  "editorAppendPoint": "점 추가",
+  "editorAppendPointHint": "점을 넣을 곳을 눌러요",
   "editorFinishPlacing": "점 찍기 끝",
   "editorDeleteThisPoint": "이 점 삭제",
   "editorSinglePointHint": "다음 장면에서 빈 곳을 길게 눌러요",

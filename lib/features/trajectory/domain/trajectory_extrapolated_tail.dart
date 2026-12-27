@@ -103,6 +103,22 @@ class TrajectoryExtrapolatedTail {
     isAppendedAfterRemoval: isAppendedAfterRemoval,
   );
 
+  /// 관측 끝을 뒤로 옮긴 꼬리 (isSavedLineKept: 저장한 관측 선과 처음 선을 그대로 씀)
+  TrajectoryExtrapolatedTail startingAt(
+    Duration observedEnd, {
+    bool isSavedLineKept = false,
+  }) => TrajectoryExtrapolatedTail(
+    start: observedEnd,
+    isLandingReached: isLandingReached,
+    isLandingMoved: isLandingMoved,
+    isPredictionRemoved: isPredictionRemoved,
+    isAppended: isAppended,
+    isAppendedAfterRemoval: isAppendedAfterRemoval,
+    seenLine: isSavedLineKept ? seenLine : const <Offset>[],
+    seenRatio: isSavedLineKept ? seenRatio : 1,
+    original: isSavedLineKept ? original : null,
+  );
+
   /// 덧붙인 꼬리 표시
   TrajectoryExtrapolatedTail asAppended({required bool isAfterRemoval}) =>
       TrajectoryExtrapolatedTail(

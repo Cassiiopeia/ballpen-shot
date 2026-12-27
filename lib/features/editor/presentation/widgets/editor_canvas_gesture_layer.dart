@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_empty_space_action.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_gesture_mode.dart';
+import 'package:ballpen_shot/features/editor/application/canvas_handle_points.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
@@ -16,6 +17,8 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/application/frame_swipe_scrubber.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/point_add_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/point_add_from_button.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -74,6 +77,8 @@ class _EditorCanvasGestureLayerState
   int _activePointerCount = 0;
   // 첫 손가락이 닿은 순간의 손잡이 (없으면 null)
   int? _pressedPointIndex;
+  // 첫 손가락이 닿은 자리 (점 추가 중 선에서 시작한 끌기 판정)
+  Offset _pressedPosition = Offset.zero;
   int? _draggingPointIndex;
   // 끌기 시작 상태(되돌리기 기록)를 남겼는지: 처음 옮길 때 한 번
   bool _hasRecordedPointDrag = false;
@@ -122,23 +127,12 @@ class _EditorCanvasGestureLayerState
       EditorTargetEditing.isActive(ref.read(editorProvider));
 
   // 선택한 타구의 손잡이 자리 (지금 프레임의 화면 좌표, 착지·타깃은 뷰포트 안으로 당긴 자리)
-  List<TrajectoryPoint> get _points {
-    final EditorState editorState = ref.read(editorProvider);
-    if (EditorTargetEditing.isActive(editorState)) {
-      return _viewTransform.toHandlePoints(
-        EditorTargetEditing.handlePointsAt(editorState, _displayTime),
-        landingIndex: 0,
-        edgeMarginPixels: _handleHitRadius,
-      );
-    }
-    final BallFlight? flight = editorState.selectedFlight;
-    if (flight == null) return const <TrajectoryPoint>[];
-    return _viewTransform.toHandlePoints(
-      flight.pointsInFrameAt(_displayTime),
-      landingIndex: flight.landingIndex,
-      edgeMarginPixels: _handleHitRadius,
-    );
-  }
+  List<TrajectoryPoint> get _points => canvasHandlePoints(
+    editorState: ref.read(editorProvider),
+    viewTransform: _viewTransform,
+    displayTime: _displayTime,
+    edgeMarginPixels: _handleHitRadius,
+  );
 
   CanvasViewTransform get _viewTransform => CanvasViewTransform(
     viewportSize: _viewportSize,
@@ -174,7 +168,10 @@ class _EditorCanvasGestureLayerState
   /// 손가락 닿음: 첫 손가락만 손잡이 판정, 두 번째부터는 점 이동 후보 해제 + 프레임 넘기기 막음
   void _onPointerDown(PointerDownEvent event) {
     _activePointerCount++;
-    if (_activePointerCount == 1) _hasUsedMultiplePointers = false;
+    if (_activePointerCount == 1) {
+      _hasUsedMultiplePointers = false;
+      _pressedPosition = event.localPosition;
+    }
     if (_activePointerCount > 1) {
       _hasUsedMultiplePointers = true;
       // 길게 눌러 끄는 중에는 두 번째 손가락이 끌기를 끝내지 않아 여기서 끝냄
@@ -277,7 +274,7 @@ class _EditorCanvasGestureLayerState
     );
   }
 
-  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
+  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 점 추가 중: 그 밖의 모든 곳에 점 추가 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
   void _onTapUp(TapUpDetails details) {
     if (!_canEditPoints) {
       widget.onEmptySpaceTapped?.call(
@@ -292,6 +289,11 @@ class _EditorCanvasGestureLayerState
     if (tappedPointIndex != null) {
       _editorNotifier.selectPoint(tappedPointIndex);
       widget.playback.seekTo(_points[tappedPointIndex].time);
+      return;
+    }
+    // 점 추가 중: 점 손잡이가 아닌 곳은 모두 점 추가 (선을 보고 누르면 그 자리의 시각)
+    if (_addingFlight != null) {
+      _addPointFromButton(details.localPosition);
       return;
     }
     final int? tappedFlightIndex = _findFlightIndexAt(details.localPosition);
@@ -383,23 +385,49 @@ class _EditorCanvasGestureLayerState
     }
   }
 
-  /// 현재 시각에 터치 위치로 점 추가 (점 이어 찍기 중이면 선택 없이 다음 장면으로, #313)
-  void _addPointAt(Offset viewportPosition) {
-    final Duration pointTime = _displayTime;
-    _editorNotifier.addOrReplacePoint(
-      pointTime,
-      _viewTransform.toNormalizedPosition(viewportPosition),
-    );
-    if (!ref.read(impactPickProvider).isPlacingPoints) return;
-    _editorNotifier.selectPoint(null);
-    final Duration nextTime = pointTime + ImpactPickNotifier.placingStep;
-    if (nextTime <= widget.playback.videoDuration) {
-      widget.playback.seekTo(nextTime);
+  void _addPointAt(Offset viewportPosition) => addPointAtCurrentFrame(
+    notifier: _editorNotifier,
+    normalizedPosition: _viewTransform.toNormalizedPosition(viewportPosition),
+    isPlacingPoints: ref.read(impactPickProvider).isPlacingPoints,
+    playback: widget.playback,
+  );
+
+  BallFlight? get _addingFlight => ref.read(pointAddProvider)
+      ? ref.read(editorProvider).selectedFlight
+      : null;
+
+  Offset? _addPointFromButton(Offset position, {bool isDragStart = false}) =>
+      addPointFromButton(
+        notifier: _editorNotifier,
+        flight: _addingFlight!,
+        viewTransform: _viewTransform,
+        viewportPosition: position,
+        displayTime: _displayTime,
+        playback: widget.playback,
+        isDragStart: isDragStart,
+      );
+
+  /// 점 추가 중 선에 바짝 누른 채 끎: 점을 넣고 바로 그 점을 끔
+  void _addPointToDrag() {
+    if (_pressedPointIndex != null ||
+        !_canEditPoints ||
+        _addingFlight == null) {
+      return;
     }
+    final Offset? shownLinePosition = _addPointFromButton(
+      _pressedPosition,
+      isDragStart: true,
+    );
+    if (shownLinePosition == null) return;
+    _pressedPointIndex = ref.read(editorProvider).selectedPointIndex;
+    _grabOffset = shownLinePosition - _pressedPosition;
   }
 
   /// 끌기 시작 (손가락 수가 바뀌면 끝 > 시작이 다시 옴)
   void _onScaleStart(ScaleStartDetails details) {
+    if (details.pointerCount == 1 && !_hasUsedMultiplePointers) {
+      _addPointToDrag();
+    }
     final int? pressedPointIndex = _pressedPointIndex;
     _gestureMode = CanvasGestureMode.resolve(
       pointerCount: details.pointerCount,
