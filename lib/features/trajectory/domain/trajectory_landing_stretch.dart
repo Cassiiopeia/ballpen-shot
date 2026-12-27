@@ -114,7 +114,7 @@ abstract final class TrajectoryLandingStretch {
       landing.dx - end.position.dx,
       math.max(landing.dy - end.position.dy, highestShift),
     );
-    // 가로 이동 비율: 정점에서 시작하면 낙차의 제곱근 (정점에서 수평으로 떠나 둥글게 낙하, #1006)
+    // 가로 이동 비율: 정점에서 시작하면 낙차의 제곱근 (정점에서 수평으로 떠나 둥글게 낙하)
     // 낙차에 비례시키면 곧게 뜬 타구는 가로가 높이를 따라가 정점 > 착지가 직선
     double sidewaysWeightOf(TrajectoryPoint point) {
       final double weight = weightOf(point);
