@@ -1006,7 +1006,7 @@
   "editorMirror": "좌우 반전",
   "editorWithLine": "궤적 입힌 영상",
   "editorOriginalVideo": "원본 영상",
-  "editorChangeOptions": "옵션 바꾸기",
+  "editorExportOptions": "옵션",
   "editorSavedLength": "저장 길이",
   "editorStageOverlay": "선을 그리는 중",
   "editorStageEncode": "영상에 담는 중",

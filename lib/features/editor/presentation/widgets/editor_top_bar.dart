@@ -26,6 +26,9 @@ class EditorTopBar extends ConsumerWidget {
     this.testBuildAction,
   });
 
+  // 줄여도 누름 영역이 44 는 남는 배율 (이보다 더 줄여야 하면 영상 저장의 글자를 뺌)
+  static const double _minimumScale = 44 / BsSizes.touchTarget;
+
   final VoidCallback onClosePressed;
   // false: 보관함 저장 불가 (웹)
   final bool isShotSaveSupported;
@@ -54,24 +57,48 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: onClosePressed,
         ),
         ?testBuildAction,
-        // 버튼이 모두 나온 좁은 화면(테스트 빌드 포함)에서는 넘치지 않게 조금 줄임
+        // 조금 넘치면 줄이고, 많이 좁으면 영상 저장의 글자를 뺌
         Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: _buildActions(ref, canUndo, canRedo, shotId),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) =>
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: _buildActions(
+                    ref,
+                    canUndo,
+                    canRedo,
+                    shotId,
+                    isExportIconOnly:
+                        _measureActionsWidth(context, shotId) * _minimumScale >
+                        constraints.maxWidth,
+                  ),
+                ),
           ),
         ),
       ],
     );
   }
 
+  /// 영상 저장에 글자를 둔 버튼 줄의 폭 (아이콘 버튼은 누름 폭 기준)
+  double _measureActionsWidth(BuildContext context, String? shotId) {
+    final int iconButtonCount = isShotSaveSupported && shotId != null ? 4 : 2;
+    final double iconButtonsWidth =
+        iconButtonCount * BsSizes.touchTarget +
+        (iconButtonCount - 1) * BsSpacing.xs;
+    if (onExportPressed == null) return iconButtonsWidth;
+    return iconButtonsWidth +
+        BsSpacing.xs +
+        EditorExportButton.measureLabeledWidth(context);
+  }
+
   Widget _buildActions(
     WidgetRef ref,
     bool canUndo,
     bool canRedo,
-    String? shotId,
-  ) {
+    String? shotId, {
+    required bool isExportIconOnly,
+  }) {
     final AppLocalizations texts = AppLocalizations.of(ref.context);
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -102,7 +129,11 @@ class EditorTopBar extends ConsumerWidget {
         if (onExportPressed
             case final VoidCallback onExportPressed) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
-          _buildExportButton(ref.context, onExportPressed),
+          _buildExportButton(
+            ref.context,
+            onExportPressed,
+            isIconOnly: isExportIconOnly,
+          ),
         ],
       ],
     );
@@ -126,8 +157,9 @@ class EditorTopBar extends ConsumerWidget {
   /// 영상 저장(주 버튼): 샷 저장 중에는 같은 자리에서 진행 표시
   Widget _buildExportButton(
     BuildContext context,
-    VoidCallback onExportPressed,
-  ) {
+    VoidCallback onExportPressed, {
+    required bool isIconOnly,
+  }) {
     return AnimatedSwitcher(
       duration: BsMotion.resolve(context, BsMotion.fast),
       child: isSavingShot
@@ -136,7 +168,10 @@ class EditorTopBar extends ConsumerWidget {
               dimension: BsSizes.iconButton,
               child: Center(child: TrajectoryLoading(isCompact: true)),
             )
-          : EditorExportButton(onPressed: onExportPressed),
+          : EditorExportButton(
+              onPressed: onExportPressed,
+              isIconOnly: isIconOnly,
+            ),
     );
   }
 }

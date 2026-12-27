@@ -102,9 +102,16 @@ class ShotSelectionActionBar extends ConsumerWidget {
     );
   }
 
-  /// 한 칸의 글자 폭: 간격을 뺀 6칸 등분 - 옆 칸과의 여백
-  double _toLabelSlotWidth(double barWidth) =>
-      (barWidth - BsSpacing.sm) / (_mainActionCount + 1) - BsSpacing.sm;
+  /// 한 칸의 글자 폭: 간격을 뺀 6칸 등분 - 주 동작 판 안쪽 여백 - 옆 칸과의 여백
+  double _toLabelSlotWidth(double barWidth) {
+    final double mainPanelWidth =
+        (barWidth - BsSpacing.sm) * _mainActionCount / (_mainActionCount + 1);
+    return (mainPanelWidth - 2 * _mainPanelInset) / _mainActionCount -
+        BsSpacing.sm;
+  }
+
+  // 주 동작 판의 좌우 안쪽 여백: 끝 칸 글자가 둥근 모서리에 닿지 않게
+  static const double _mainPanelInset = BsSpacing.sm;
 
   /// 모든 칸이 함께 쓰는 글자 크기와 줄 수, null 이면 아이콘만
   ({double size, int lines})? _resolveLabelFit(
@@ -151,7 +158,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
       children: <Widget>[
         Expanded(
           flex: _mainActionCount,
-          child: _buildBarPanel(<Widget>[
+          child: _buildBarPanel(inset: _mainPanelInset, <Widget>[
             _buildAction(
               labelFit: labelFit,
               label: texts.libraryBarReanalyze,
@@ -245,12 +252,12 @@ class ShotSelectionActionBar extends ConsumerWidget {
   }
 
   /// 떠 있는 반투명 면 (1px 선, 큰 둥근 모서리)
-  Widget _buildBarPanel(List<Widget> actions) {
+  Widget _buildBarPanel(List<Widget> actions, {double inset = BsSpacing.xxs}) {
     return BsPanel(
       style: BsSurfaceStyle.floatingBar,
       radius: BsRadius.pill,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xxs),
+        padding: EdgeInsets.symmetric(horizontal: inset),
         child: Row(children: actions),
       ),
     );
