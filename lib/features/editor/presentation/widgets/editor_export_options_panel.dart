@@ -31,6 +31,27 @@ class EditorExportOptionsPanel extends ConsumerWidget {
     ExportResolution.p720: '720p',
   };
 
+  /// 선택지 이름 (접은 요약 줄과 같이 씀)
+  static Map<bool, String> toTrajectoryLabels(AppLocalizations texts) =>
+      <bool, String>{
+        true: texts.editorWithLine,
+        false: texts.editorOriginalVideo,
+      };
+
+  static Map<ExportTrajectoryDisplay, String> toDisplayLabels(
+    AppLocalizations texts,
+  ) => <ExportTrajectoryDisplay, String>{
+    ExportTrajectoryDisplay.drawAlongPlayback: texts.exportDrawAlong,
+    ExportTrajectoryDisplay.showFullPath: texts.exportFullPath,
+  };
+
+  static Map<ExportPlaybackSpeed, String> toSpeedLabels(
+    AppLocalizations texts,
+  ) => <ExportPlaybackSpeed, String>{
+    ExportPlaybackSpeed.normal: texts.exportSpeedNormal,
+    ExportPlaybackSpeed.half: texts.exportSpeedHalf,
+  };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final VideoExportOptions options = ref.watch(
@@ -64,10 +85,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
         _OptionGroup(
           title: texts.exportTrajectory,
           chips: _buildChoiceChips<bool>(
-            labels: <bool, String>{
-              true: texts.editorWithLine,
-              false: texts.editorOriginalVideo,
-            },
+            labels: toTrajectoryLabels(texts),
             selected: options.isTrajectoryIncluded,
             onSelected: (bool isIncluded) => notifier.change(
               (VideoExportOptions current) =>
@@ -79,11 +97,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           _OptionGroup(
             title: texts.editorTrajectoryDisplay,
             chips: _buildChoiceChips<ExportTrajectoryDisplay>(
-              labels: <ExportTrajectoryDisplay, String>{
-                ExportTrajectoryDisplay.drawAlongPlayback:
-                    texts.exportDrawAlong,
-                ExportTrajectoryDisplay.showFullPath: texts.exportFullPath,
-              },
+              labels: toDisplayLabels(texts),
               selected: options.trajectoryDisplay,
               isLocked: (ExportTrajectoryDisplay choice) =>
                   !hasAllChoices &&
@@ -99,10 +113,7 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           title: texts.exportSpeed,
           isLast: mirrorChoice == null,
           chips: _buildChoiceChips<ExportPlaybackSpeed>(
-            labels: <ExportPlaybackSpeed, String>{
-              ExportPlaybackSpeed.normal: texts.exportSpeedNormal,
-              ExportPlaybackSpeed.half: texts.exportSpeedHalf,
-            },
+            labels: toSpeedLabels(texts),
             selected: options.playbackSpeed,
             isLocked: (ExportPlaybackSpeed choice) =>
                 !hasAllChoices && choice != ExportPlaybackSpeed.normal,

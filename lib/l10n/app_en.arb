@@ -533,7 +533,7 @@
   "editorMirror": "Mirror",
   "editorWithLine": "With line",
   "editorOriginalVideo": "Original video",
-  "editorChangeOptions": "Change options",
+  "editorExportOptions": "Options",
   "editorSavedLength": "Length",
   "editorStageOverlay": "Drawing your line",
   "editorStageEncode": "Adding it to your video",

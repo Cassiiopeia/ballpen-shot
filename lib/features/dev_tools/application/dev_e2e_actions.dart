@@ -43,6 +43,8 @@ class DevE2eActions {
   // 예시 샷의 자동 분석 기록에 쓰는 값
   static const int _exampleFlightCount = 2;
   static const int _exampleFlightFirstImpactSeconds = 2;
+  // 적용 대기 예시 타구의 타격 시각: 저장 궤적과 달라야 적용 대기로 보임
+  static const int _examplePendingImpactSeconds = 5;
 
   final Ref _ref;
 
@@ -133,11 +135,13 @@ class DevE2eActions {
         );
   }
 
-  List<BallFlight> _buildExampleFlights() {
+  List<BallFlight> _buildExampleFlights({
+    int firstImpactSeconds = _exampleFlightFirstImpactSeconds,
+  }) {
     return AutoTrackFlightMapper.toFlights(
       DevSimulatingAutoTrackService.buildForcedResult(
         flightCount: _exampleFlightCount,
-        firstImpactSeconds: _exampleFlightFirstImpactSeconds,
+        firstImpactSeconds: firstImpactSeconds,
       ).confirmedShots,
     );
   }
@@ -185,7 +189,9 @@ class DevE2eActions {
           attemptCount: 1,
           confirmedShotCount: exampleFlights.length,
           completedAt: now,
-          pendingFlights: exampleFlights,
+          pendingFlights: _buildExampleFlights(
+            firstImpactSeconds: _examplePendingImpactSeconds,
+          ),
         ),
       ),
     };

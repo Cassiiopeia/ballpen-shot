@@ -533,7 +533,7 @@
   "editorMirror": "左右反転",
   "editorWithLine": "軌道付き動画",
   "editorOriginalVideo": "元の動画",
-  "editorChangeOptions": "オプションを変更",
+  "editorExportOptions": "オプション",
   "editorSavedLength": "長さ",
   "editorStageOverlay": "ラインを描いています",
   "editorStageEncode": "動画に書き込んでいます",
