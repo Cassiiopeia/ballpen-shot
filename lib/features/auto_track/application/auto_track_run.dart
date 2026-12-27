@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_device_trace.dart';
 import 'package:ballpen_shot/features/auto_track/application/zero_shot_trace.dart';
 import 'package:flutter/foundation.dart';
 
@@ -86,6 +87,8 @@ class AutoTrackRun {
   // 시간 초과 기록에 남기는 진행 중 단계 이름
   String _currentStageName = 'start';
   final Map<String, int> stageMilliseconds = <String, int>{};
+  // 기기 상태 기록 (분석 시작 시 서비스가 연결, null 이면 기록 안 함)
+  AnalysisDeviceTrace? deviceTrace;
   final Completer<void> _cancelSignal = Completer<void>();
   // 기다리는 중인 읽기의 취소 처리 (읽기가 끝나면 바로 빠짐: 취소 신호에 리스너를 쌓으면 읽은 프레임이 분석 끝까지 남음, #223)
   final Set<void Function()> _pendingCancelHandlers = <void Function()>{};
@@ -352,6 +355,7 @@ class AutoTrackRun {
     Future<T> Function() runStage,
   ) async {
     throwIfCancelled();
+    final int? cpuAtStart = await deviceTrace?.sample();
     final Stopwatch stageWatch = Stopwatch()..start();
     _currentStageName = stageName;
     AnalysisTrace.stageStarted(stageName);
@@ -361,6 +365,7 @@ class AutoTrackRun {
       stageMilliseconds[stageName] =
           (stageMilliseconds[stageName] ?? 0) + stageWatch.elapsedMilliseconds;
       AnalysisTrace.stageFinished(stageName, stageWatch.elapsedMilliseconds);
+      await deviceTrace?.finishStage(stageName, cpuAtStart);
     }
   }
 }

@@ -48,7 +48,18 @@ final class MemoryBudgetChannel {
       "thermalState": ProcessInfo.processInfo.thermalState.rawValue,
     ]
     budget["footprintMb"] = readFootprintMegabytes()
+    // 느려진 분석의 원인 기록용, iOS 는 배터리 온도를 읽을 수 없음
+    budget["cpuTimeMs"] = readCpuTimeMilliseconds()
     return budget
+  }
+
+  // 앱 프로세스가 지금까지 쓴 CPU 시간 (사용자 + 시스템)
+  private static func readCpuTimeMilliseconds() -> Int? {
+    var usage = rusage()
+    guard getrusage(RUSAGE_SELF, &usage) == 0 else { return nil }
+    let seconds = usage.ru_utime.tv_sec + usage.ru_stime.tv_sec
+    let microseconds = Int(usage.ru_utime.tv_usec) + Int(usage.ru_stime.tv_usec)
+    return seconds * 1000 + microseconds / 1000
   }
 
   private static func readFootprintMegabytes() -> Int? {

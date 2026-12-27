@@ -19,8 +19,14 @@ abstract final class AnalysisJudgementFormatter {
     describeResult(judgement),
   ];
 
-  /// 결과 줄: success 는 타구 수, failed 는 오류, cancelled 는 그대로
-  static String describeResult(
+  /// 결과 줄: success 는 타구 수, failed 는 오류, cancelled 는 그대로 > 뒤에 기기 상태
+  static String describeResult(AnalysisJudgement judgement) {
+    final String outcomeText = _describeOutcome(judgement);
+    final String? deviceSummary = judgement.deviceSummary;
+    return deviceSummary == null ? outcomeText : '$outcomeText $deviceSummary';
+  }
+
+  static String _describeOutcome(
     AnalysisJudgement judgement,
   ) => switch (judgement.outcome) {
     AnalysisJudgementOutcome.success =>

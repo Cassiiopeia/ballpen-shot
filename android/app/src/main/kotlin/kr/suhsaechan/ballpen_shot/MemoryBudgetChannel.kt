@@ -3,11 +3,15 @@ package kr.suhsaechan.ballpen_shot
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.system.Os
 import android.system.OsConstants
 import io.flutter.plugin.common.BinaryMessenger
@@ -71,6 +75,9 @@ class MemoryBudgetChannel(private val context: Context) {
         budget["largeMemoryClassMb"] = activityManager.largeMemoryClass
         readResidentMegabytes()?.let { budget["footprintMb"] = it }
         readThermalState()?.let { budget["thermalState"] = it }
+        // 느려진 분석의 원인 기록용
+        budget["cpuTimeMs"] = Process.getElapsedCpuTime()
+        readBatteryTemperatureCelsius()?.let { budget["batteryTemperatureC"] = it }
         return budget
     }
 
@@ -79,6 +86,13 @@ class MemoryBudgetChannel(private val context: Context) {
         val residentPages = java.io.File("/proc/self/statm").readText().split(" ")[1].toLong()
         residentPages * Os.sysconf(OsConstants._SC_PAGESIZE) / BYTES_PER_MEGABYTE
     }.getOrNull()
+
+    // 배터리 온도 (남아 있는 방송 값을 읽기만, 단위 0.1도)
+    private fun readBatteryTemperatureCelsius(): Double? {
+        val batteryStatus = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val tenthsOfDegree = batteryStatus?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+        return if (tenthsOfDegree > 0) tenthsOfDegree / 10.0 else null
+    }
 
     // 발열 단계 0 보통 ~ 6 종료 직전 (Android 10 이상)
     private fun readThermalState(): Int? {
