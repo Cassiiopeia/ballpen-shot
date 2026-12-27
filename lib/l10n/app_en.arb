@@ -353,14 +353,7 @@
   "longVideoTrim": "Choose a part",
   "longVideoAnalyzeAll": "Analyze all",
   "analysisRangeStart": "Analyze this part",
-  "analysisRangeEstimate": "This part takes about {minutes} min",
-  "@analysisRangeEstimate": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
+  "analysisRangeEstimate": "This part takes about {duration}",
   "analysisRangeTooShort": "Pick at least {seconds} seconds",
   "@analysisRangeTooShort": {
     "placeholders": {
@@ -370,8 +363,11 @@
     }
   },
   "longVideoUnmeasured": "Analysis may take a long time",
-  "longVideoMinutes": "Takes about {minutes} min on this phone",
-  "longVideoHours": "Takes about {hours} hr {minutes} min on this phone",
+  "longVideoEstimate": "About {duration} on this phone",
+  "durationMinuteRange": "{low}–{high} min",
+  "durationRange": "{low} – {high}",
+  "analysisStatusSlowerThanUsual": "Slower than usual",
+  "analysisStatusHotDevice": "Phone is hot",
   "longVideoAnalyze": "Analyze",
   "videoTargetLabel": "Target",
   "videoFlightTime": "{seconds}s",

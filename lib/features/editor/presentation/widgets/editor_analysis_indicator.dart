@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
+import 'package:ballpen_shot/features/editor/application/active_editor_playback.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_memory_pause_provider.dart';
@@ -96,6 +100,24 @@ class _EditorAnalysisIndicatorState
     );
   }
 
+  /// 지금 영상에 대한 이 기기 기록 중 가장 오래 걸린 시간 (기록이 없으면 null)
+  Duration? _longestRecorded() {
+    final Duration? videoDuration = ref
+        .read(activeEditorPlaybackProvider)
+        .current
+        ?.videoDuration;
+    if (videoDuration == null) return null;
+    final String methodKey = ref
+        .watch(analysisMethodSettingsProvider)
+        .resultKey;
+    return AnalysisDurationEstimator.longestRecorded(
+      videoDurationSeconds:
+          videoDuration.inMilliseconds / Duration.millisecondsPerSecond,
+      recordedSecondsPerVideoSecond:
+          ref.watch(analysisSpeedRecordProvider)[methodKey] ?? const <double>[],
+    );
+  }
+
   Widget _buildIndicator(AutoTrackState state) {
     // 분석 중인데 메모리를 기다리는 동안만 (대기·실패는 제외)
     final bool isPaused =
@@ -131,6 +153,8 @@ class _EditorAnalysisIndicatorState
                   child: EditorAnalysisDetailPanel(
                     state: state,
                     isPaused: isPaused,
+                    isDeviceHot: ref.watch(isAnalysisDeviceHotProvider),
+                    longestRecorded: _longestRecorded(),
                     onCancelPressed: _onCancelPressed,
                     onReanalyzePressed: _onReanalyzePressed,
                     onDismissFailurePressed: ref

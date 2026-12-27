@@ -94,6 +94,10 @@ class MemoryBudgetController {
   bool _hasInterruptedPreviousRun = false;
   // 바닥 멈춤 (#471): 멈춘 동안 true, 읽기는 waitWhilePausedForMemory 에서 기다림
   final ValueNotifier<bool> isPausedForMemory = ValueNotifier<bool>(false);
+  // 분석 중 마지막으로 읽은 발열 상태가 느려질 수 있는 단계인지 (안내 문구용, 판단에는 안 씀)
+  final ValueNotifier<bool> isDeviceHot = ValueNotifier<bool>(false);
+  // 발열 단계 하한: Android MODERATE 2, iOS serious 2
+  static const int hotThermalState = 2;
   Completer<void>? _resumeSignal;
   DateTime? _pausedAt;
   DateTime? _pauseSampledAt;
@@ -130,7 +134,9 @@ class MemoryBudgetController {
     _activeAnalysisCount++;
     if (_activeAnalysisCount > 1) return;
     _isStoppedForMemory = false;
+    isDeviceHot.value = false;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
+    if (_activeAnalysisCount > 0) _noteThermalState(budget?.thermalState);
     final int? budgetMegabytes = budget?.budgetMegabytes;
     final MemoryBudgetTier selectedTier = MemoryBudgetTierTable.selectTier(
       budgetMegabytes,
@@ -182,13 +188,23 @@ class MemoryBudgetController {
     _refreshTimer?.cancel();
     _refreshTimer = null;
     _raiseEligibleSince = null;
+    // 다음 분석이 지난 분석의 발열 값을 읽지 않게
+    isDeviceHot.value = false;
     _leaveMemoryPause('analysisEnded', null);
+  }
+
+  /// 발열 상태 > 안내용 값 (읽지 못하면 그대로)
+  void _noteThermalState(int? thermalState) {
+    if (thermalState == null) return;
+    isDeviceHot.value = thermalState >= hotThermalState;
   }
 
   /// 분석 중 예산 재확인: 더 낮은 등급이 맞으면 바로 내림, 올리는 건 한 단계씩 조건이 이어질 때만, 바닥이면 멈춤·이어 가기
   Future<void> refreshDuringAnalysis() async {
     if (_activeAnalysisCount == 0) return;
     final DeviceMemoryBudget? budget = await _reader.readMemoryBudget();
+    // 끝난 뒤 늦게 온 값은 버림
+    if (_activeAnalysisCount > 0) _noteThermalState(budget?.thermalState);
     final int? budgetMegabytes = budget?.budgetMegabytes;
     if (budgetMegabytes == null || _activeAnalysisCount == 0) return;
     _footprintMegabytes = budget?.footprintMegabytes;

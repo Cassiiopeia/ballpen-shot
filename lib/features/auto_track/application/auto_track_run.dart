@@ -128,6 +128,11 @@ class AutoTrackRun {
     _waitForMemory = waitUntilResumed;
   }
 
+  // 멈춤·세움으로 기다린 시간 (겹친 읽기는 한 번만): 분석 속도 기록에서 뺌
+  final Stopwatch _pausedWatch = Stopwatch();
+  int _pausedReadCount = 0;
+  int get pausedMilliseconds => _pausedWatch.elapsedMilliseconds;
+
   /// 앱 밖에서 이어 갈 수 없을 때 분석을 세우는 문 (#556)
   final AnalysisHoldGate holdGate = AnalysisHoldGate();
 
@@ -299,20 +304,31 @@ class AutoTrackRun {
       _releaseAfterRead(pending, timeout),
       _cancelSignal.future,
     ]);
-    await Future.any<void>(<Future<void>>[
-      holdGate.waitUntilReleased(),
-      _cancelSignal.future,
-    ]);
+    await _waitUntilNotPaused();
+    return guard(pending, timeout);
+  }
+
+  /// 세움·메모리 멈춤이 풀리길 기다림 (취소되면 바로 빠짐), 기다린 시간은 따로 셈
+  Future<void> _waitUntilNotPaused() async {
+    final bool isDelayed = _shouldDelayReads;
+    if (isDelayed && _pausedReadCount++ == 0) _pausedWatch.start();
     try {
       await Future.any<void>(<Future<void>>[
-        _waitForMemory(),
+        holdGate.waitUntilReleased(),
         _cancelSignal.future,
       ]);
-    } on AutoTrackOutOfMemoryException {
-      _isStoppedForMemory = true;
-      rethrow;
+      try {
+        await Future.any<void>(<Future<void>>[
+          _waitForMemory(),
+          _cancelSignal.future,
+        ]);
+      } on AutoTrackOutOfMemoryException {
+        _isStoppedForMemory = true;
+        rethrow;
+      }
+    } finally {
+      if (isDelayed && --_pausedReadCount == 0) _pausedWatch.stop();
     }
-    return guard(pending, timeout);
   }
 
   /// 읽기가 끝나길 기다린 뒤 아직 멈춤이면 자원 비우기 (실패해도 멈춤 흐름은 그대로)

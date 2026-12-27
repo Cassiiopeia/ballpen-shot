@@ -4,8 +4,12 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 
-/// 분석 예상 시간: 초, 이 기기 기록으로 계산했는지 (false 면 #166 추정 비율)
-typedef AnalysisDurationEstimate = ({double seconds, bool isMeasuredOnDevice});
+/// 분석 예상 시간: 초, 이 기기 기록으로 계산했는지 (false 면 #166 추정 비율), 기록이 크게 다를 때의 범위 (아니면 null)
+typedef AnalysisDurationEstimate = ({
+  double seconds,
+  bool isMeasuredOnDevice,
+  ({double lowSeconds, double highSeconds})? range,
+});
 
 /// 분석 예상 시간 계산: 영상 길이 x 영상 1초당 분석 초
 /// 비율 출처 2개: 이 기기에서 같은 방식으로 끝난 분석 기록 평균 > 없으면 #166 추정 비율 (규칙은 추정 비율 없음 > null)
@@ -19,6 +23,9 @@ abstract final class AnalysisDurationEstimator {
       832 / _referenceVideoSeconds;
   // Galaxy S10e 실측 중 가장 작은 비율 (1080p 15.4초 영상 약 170초, #675): 긴 영상 확인 판단에만 씀
   static const double _androidWarningSecondsPerVideoSecond = 170 / 15.4;
+
+  // 기록의 가장 큰 값이 가장 작은 값의 이 배를 넘으면 범위로 말함
+  static const double rangeSpreadRatio = 1.3;
 
   // 방식마다 남기는 최근 기록 수 (오래된 기기 상태는 밀어냄)
   static const int maximumRecordCountPerMethod = 5;
@@ -39,6 +46,7 @@ abstract final class AnalysisDurationEstimator {
       return (
         seconds: averageRatio * videoDurationSeconds,
         isMeasuredOnDevice: true,
+        range: _rangeOf(recordedSecondsPerVideoSecond, videoDurationSeconds),
       );
     }
     final double? fallbackRatio = _fallbackSecondsPerVideoSecond(
@@ -48,7 +56,34 @@ abstract final class AnalysisDurationEstimator {
     return (
       seconds: fallbackRatio * videoDurationSeconds,
       isMeasuredOnDevice: false,
+      range: null,
     );
+  }
+
+  static ({double lowSeconds, double highSeconds})? _rangeOf(
+    List<double> ratios,
+    double videoDurationSeconds,
+  ) {
+    final double low = ratios.reduce(math.min);
+    final double high = ratios.reduce(math.max);
+    if (high <= low * rangeSpreadRatio) return null;
+    return (
+      lowSeconds: low * videoDurationSeconds,
+      highSeconds: high * videoDurationSeconds,
+    );
+  }
+
+  /// 이 기기 기록 중 가장 오래 걸린 비율로 본 시간 (기록·영상 길이가 없으면 null)
+  static Duration? longestRecorded({
+    required double videoDurationSeconds,
+    required List<double> recordedSecondsPerVideoSecond,
+  }) {
+    if (videoDurationSeconds <= 0 || recordedSecondsPerVideoSecond.isEmpty) {
+      return null;
+    }
+    final double seconds =
+        recordedSecondsPerVideoSecond.reduce(math.max) * videoDurationSeconds;
+    return Duration(seconds: seconds.round());
   }
 
   /// 긴 영상 확인용 초: 예상 시간 > 기록 없는 Android 는 실측 하한으로 어림 (숫자로 보이지 않음)

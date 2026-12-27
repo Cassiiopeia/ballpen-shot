@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/presentation/analysis_method_labels.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
@@ -67,9 +68,10 @@ String? describeRangeEstimate(
 ) {
   final AnalysisDurationEstimate? estimate = _estimate(ref, rangeDuration).$1;
   if (estimate == null || !estimate.isMeasuredOnDevice) return null;
-  // 1분 미만도 1분으로
-  final int minutes = (estimate.seconds / Duration.secondsPerMinute).ceil();
-  return AppLocalizations.of(context).analysisRangeEstimate(minutes);
+  final AppLocalizations texts = AppLocalizations.of(context);
+  return texts.analysisRangeEstimate(
+    AnalysisMethodLabels.formatEstimateLength(texts, estimate),
+  );
 }
 
 /// 확인 창 (시간은 이 휴대폰 기록이 있을 때만 말함)
@@ -80,19 +82,14 @@ Future<LongAnalysisChoice> _showConfirm(
   required bool canTrim,
 }) async {
   final AppLocalizations texts = AppLocalizations.of(context);
-  final bool isMeasured = estimate?.isMeasuredOnDevice ?? false;
-  final int totalMinutes =
-      ((estimate?.seconds ?? 0) / Duration.secondsPerMinute).round();
-  final int hours = totalMinutes ~/ Duration.minutesPerHour;
-  final int minutes = totalMinutes % Duration.minutesPerHour;
   final String title = videoCount > 1
       ? texts.longVideosTitle(videoCount)
       : texts.longVideoTitle;
-  final String message = !isMeasured
+  final String message = estimate == null || !estimate.isMeasuredOnDevice
       ? texts.longVideoUnmeasured
-      : hours > 0
-      ? texts.longVideoHours(hours, minutes)
-      : texts.longVideoMinutes(minutes);
+      : texts.longVideoEstimate(
+          AnalysisMethodLabels.formatEstimateLength(texts, estimate),
+        );
   if (!canTrim) {
     return await showBsConfirmDialog(
           context: context,

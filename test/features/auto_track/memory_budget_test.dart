@@ -19,6 +19,7 @@ class _FakeMemoryBudgetReader implements MemoryBudgetReader {
   _FakeMemoryBudgetReader(this.budgetMegabytes);
 
   int? budgetMegabytes;
+  int? thermalState;
   void Function(String source)? _onMemoryWarning;
 
   @override
@@ -28,6 +29,7 @@ class _FakeMemoryBudgetReader implements MemoryBudgetReader {
     return DeviceMemoryBudget(
       platformName: DeviceMemoryBudget.iosPlatformName,
       availableMegabytes: budget,
+      thermalState: thermalState,
     );
   }
 
@@ -277,6 +279,19 @@ void main() {
       expect(memoryBudget['budgetMb'], 9000);
       expect(memoryBudget['memoryWarningCount'], 1);
       expect(memoryBudget['tierChanges'], hasLength(2));
+      controller.endAnalysis();
+    },
+    '발열 안내 값: 분석이 끝나면 내리고 다음 분석은 자기가 읽은 값만 (#517)': () async {
+      final _FakeMemoryBudgetReader reader = _FakeMemoryBudgetReader(1000)
+        ..thermalState = 3;
+      final MemoryBudgetController controller = _controllerWith(reader);
+      await controller.beginAnalysis();
+      expect(controller.isDeviceHot.value, isTrue);
+      controller.endAnalysis();
+      expect(controller.isDeviceHot.value, isFalse);
+      reader.thermalState = null;
+      await controller.beginAnalysis();
+      expect(controller.isDeviceHot.value, isFalse);
       controller.endAnalysis();
     },
     '서비스 연결: 분석 중 run 이 지금 등급 값을 읽고, 끝나면 분석 밖 경고는 기록에 안 셈': () async {

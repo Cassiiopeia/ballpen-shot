@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_accuracy_mode.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
@@ -87,16 +89,35 @@ abstract final class AnalysisMethodLabels {
     ),
   );
 
-  /// 예상 시간 > "약 3분" (1분 미만은 "1분 이내", 근거 없으면 "측정 전")
+  /// 예상 시간 > "약 3분", "약 5~10분" (1분 미만은 "1분 이내", 근거 없으면 "측정 전")
   static String formatEstimate(
     AppLocalizations texts,
     AnalysisDurationEstimate? estimate,
   ) {
     if (estimate == null) return texts.analysisUnmeasured;
-    final int minutes = (estimate.seconds / Duration.secondsPerMinute).round();
-    if (minutes < 1) return texts.analysisEstimateUnderMinute;
-    return texts.analysisEstimateAbout(
-      DurationLabelFormatter.format(texts, Duration(minutes: minutes)),
-    );
+    if (estimate.range == null &&
+        (estimate.seconds / Duration.secondsPerMinute).round() < 1) {
+      return texts.analysisEstimateUnderMinute;
+    }
+    return texts.analysisEstimateAbout(formatEstimateLength(texts, estimate));
+  }
+
+  /// 예상 시간의 길이 부분 > "3분", "5~10분" (분 단위, 1분 미만은 1분): 문장에 넣는 단일 원본
+  static String formatEstimateLength(
+    AppLocalizations texts,
+    AnalysisDurationEstimate estimate,
+  ) {
+    int toMinutes(double seconds) =>
+        math.max(1, (seconds / Duration.secondsPerMinute).round());
+    String format(int minutes) =>
+        DurationLabelFormatter.format(texts, Duration(minutes: minutes));
+    final ({double lowSeconds, double highSeconds})? range = estimate.range;
+    if (range == null) return format(toMinutes(estimate.seconds));
+    final int low = toMinutes(range.lowSeconds);
+    final int high = toMinutes(range.highSeconds);
+    if (low == high) return format(high);
+    return high < Duration.minutesPerHour
+        ? texts.durationMinuteRange(low, high)
+        : texts.durationRange(format(low), format(high));
   }
 }

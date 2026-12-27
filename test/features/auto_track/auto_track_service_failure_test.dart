@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:ballpen_shot/core/logging/diagnostic_summary_log.dart';
+import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_result.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_run.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_service.dart';
+import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -103,6 +105,33 @@ void main() {
           DiagnosticSummaryLog.recentSummaries(maximumCount: 1).single,
           contains('zero shot : sound=- restPeak=- footAreas='),
         );
+      },
+      '세움으로 기다린 시간은 겹친 읽기에도 한 번만 셈 (#517)': () async {
+        final AutoTrackRun run = AutoTrackRun()..holdGate.hold();
+        final Stopwatch wall = Stopwatch()..start();
+        final Future<List<int>> reads = Future.wait(<Future<int>>[
+          run.guard(Future<int>.value(1), const Duration(seconds: 30)),
+          run.guard(Future<int>.value(2), const Duration(seconds: 30)),
+        ]);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        run.holdGate.release();
+        expect(await reads, <int>[1, 2]);
+        expect(run.pausedMilliseconds, greaterThanOrEqualTo(150));
+        expect(
+          run.pausedMilliseconds,
+          lessThanOrEqualTo(wall.elapsedMilliseconds),
+        );
+      },
+      '분석 예상: 기록이 1.3배 넘게 다를 때만 범위 (#517)': () {
+        ({double lowSeconds, double highSeconds})? rangeOf(List<double> records) =>
+            AnalysisDurationEstimator.estimate(
+              methodSettings: AnalysisMethodSettings.fast,
+              videoDurationSeconds: 10,
+              recordedSecondsPerVideoSecond: records,
+            )!.range;
+        expect(rangeOf(<double>[30]), isNull);
+        expect(rangeOf(<double>[30, 38]), isNull);
+        expect(rangeOf(<double>[30, 60]), (lowSeconds: 300, highSeconds: 600));
       },
       '취소하면 다음 읽기에서 중단': () async {
         final SyntheticSwingSource source = SyntheticSwingSource(scene);

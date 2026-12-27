@@ -93,6 +93,13 @@ abstract final class AutoTrackStatusLabels {
     DurationLabelFormatter.format(texts, remaining),
   );
 
+  /// 시간 뒤에 안내를 같은 줄로: "약 4분 10초 남음 · 평소보다 오래 걸려요"
+  static String withTimeNote(String timeLine, String? note) => note == null
+      ? timeLine
+      : timeLine.isEmpty
+      ? note
+      : '$timeLine · $note';
+
   /// 실패 사유 > 한 줄 (사유를 모르면 일반 문구)
   static String toFailureLine(AppLocalizations texts, FailureReason? reason) =>
       switch (reason) {
