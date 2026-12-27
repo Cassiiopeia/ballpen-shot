@@ -7,7 +7,7 @@ import 'trajectory_point.dart';
 
 /// 점 끌기 모양 보정 (#645): 끈 점만 옮기면 바늘 꺾임 > 이웃 점이 시간에 따라 매끄럽게 따라감
 /// 첫 점(발사)과 끝 점(착지)은 제자리 (끈 점이 그 둘이면 그 점은 옮김)
-/// 옮긴 뒤 선이 S자가 되면 발사·끈 점·끝만 고정하고 나머지를 한 방향 곡선으로 폄 (isOneBend)
+/// 옮긴 뒤 선이 S자가 되면 발사·끈 점·끝만 고정하고 나머지를 한 방향 곡선으로 폄 (isOneBend, 끌기 전부터 S자면 그대로)
 abstract final class TrajectoryPointReshape {
   /// points[index]를 target으로 옮긴 점 목록 (끈 점은 target 그대로)
   static List<TrajectoryPoint> move(
