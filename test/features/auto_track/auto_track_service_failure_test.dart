@@ -164,6 +164,19 @@ void main() {
         expect(longestOf(<double>[30]), isNull);
         expect(longestOf(<double>[30, 38]), const Duration(seconds: 380));
       },
+      '평소보다 오래: 1.2배를 넘고 60초 이상 더 지남, 짧은 영상 (#517)': () {
+        bool isSlow(int elapsedSeconds, int longestSeconds) =>
+            AnalysisDurationEstimator.isSlowerThanUsual(
+              elapsed: Duration(seconds: elapsedSeconds),
+              longest: Duration(seconds: longestSeconds),
+            );
+        // 짧은 영상: 배수는 넘어도 60초가 안 되면 말하지 않음
+        expect(isSlow(50, 20), isFalse);
+        expect(isSlow(80, 20), isTrue);
+        // 긴 영상: 60초가 넘어도 1.2배 안이면 말하지 않음
+        expect(isSlow(570, 500), isFalse);
+        expect(isSlow(601, 500), isTrue);
+      },
       '취소하면 다음 읽기에서 중단': () async {
         final SyntheticSwingSource source = SyntheticSwingSource(scene);
         late final AutoTrackRun run;
