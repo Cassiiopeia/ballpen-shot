@@ -7,6 +7,9 @@ abstract final class TrajectoryFadeOut {
   // 마지막 점 이후 완전히 사라질 때까지 최대 = 유지 + 지우기 (내보내기 끝 시각 계산용)
   static const Duration duration = Duration(milliseconds: 1800);
 
+  // 다 지워진 뒤 선 없이 더 보여 주는 시간: 지우기 시각에 끝나면 마지막 프레임에 먼 점이 남음 (#1027)
+  static const Duration clearedLookDuration = Duration(milliseconds: 300);
+
   /// 타구 시작·착지 시각 > 지우기에 걸리는 시간 (비행 시간과 최대 시간 중 짧은 쪽)
   static Duration eraseDuration({
     required Duration startTime,

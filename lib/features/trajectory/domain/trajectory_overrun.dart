@@ -45,7 +45,7 @@ class TrajectoryOverrun {
     required bool isFadeOutEnabled,
   }) {
     Duration remaining = Duration.zero;
-    // 선이 다 지워지는 그리기 시각 (페이드 아웃 꺼짐이면 0)
+    // 선이 다 지워진 화면까지의 그리기 시각 (페이드 아웃 꺼짐이면 0)
     Duration eraseEndTime = Duration.zero;
     for (final BallFlight flight in flights) {
       if (flight.points.isEmpty || flight.curve.startTime >= videoDuration) {
@@ -56,10 +56,12 @@ class TrajectoryOverrun {
           flight.curve.endTime + flight.bounceDuration - videoDuration;
       if (flightRemaining > remaining) remaining = flightRemaining;
       if (!isFadeOutEnabled) continue;
-      final Duration flightEraseEndTime = TrajectoryFadeOut.eraseEndTime(
-        startTime: flight.curve.startTime,
-        endTime: flight.curve.endTime,
-      );
+      final Duration flightEraseEndTime =
+          TrajectoryFadeOut.eraseEndTime(
+            startTime: flight.curve.startTime,
+            endTime: flight.curve.endTime,
+          ) +
+          TrajectoryFadeOut.clearedLookDuration;
       if (flightEraseEndTime > eraseEndTime) eraseEndTime = flightEraseEndTime;
     }
     final Duration landingHold = remaining < maximumHoldDuration
