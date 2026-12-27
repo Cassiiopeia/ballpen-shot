@@ -188,6 +188,9 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
     );
     if (asked.isEmpty) return;
     final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(asked);
+    // 넣기 전에 계산, 선 바꾸기는 지금 구간을 따름 (자동 자르기를 새로 붙이지 않음)
+    final bool isFirstResult =
+        !isReplacement && !ref.read(editorProvider).hasAnyPoint;
     ref
         .read(editorProvider.notifier)
         .addFlights(
@@ -195,6 +198,7 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
           shouldSelectAdded: false,
           shouldReplaceSameImpact: isReplacement,
         );
+    _applyAutoTrim(isFirstResult: isFirstResult);
     _selectLoneStartFlight();
     widget.playback.showCompleteLine(flights.first);
     final List<AutoTrackCandidate> unasked = _findUnasked(
@@ -219,8 +223,18 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
             ref.read(autoTrackProvider).confirmedShots,
           ),
         );
+    // 초안은 직접 찍은 타구가 없을 때만 올라감 > 첫 결과
+    _applyAutoTrim(isFirstResult: true);
     _selectLoneStartFlight();
     _autoTrackNotifier.markApplied();
+  }
+
+  /// 처음 생긴 타구에만 자동 자르기 (직접 찍은 선이 있던 샷의 구간은 그대로)
+  void _applyAutoTrim({required bool isFirstResult}) {
+    if (!isFirstResult) return;
+    unawaited(
+      ref.read(editorProvider.notifier).applyAutoTrimToAnalysisResult(),
+    );
   }
 
   /// 시작점만 찾은 타구 하나뿐이면 선택: 선이 없어도 점 손잡이·착지점 안내가 보이고 길게 눌러 추가 가능 (#654)
@@ -266,7 +280,9 @@ class _EditorAutoTrackLayerState extends ConsumerState<EditorAutoTrackLayer> {
         .confirmedShots;
     if (shots.isEmpty) return;
     final List<BallFlight> flights = AutoTrackFlightMapper.toFlights(shots);
+    final bool isFirstResult = !ref.read(editorProvider).hasAnyPoint;
     ref.read(editorProvider.notifier).addFlights(flights);
+    _applyAutoTrim(isFirstResult: isFirstResult);
     widget.playback.showCompleteLine(flights.first);
     _autoTrackNotifier.markApplied();
     ref.read(impactPickProvider.notifier).finish();

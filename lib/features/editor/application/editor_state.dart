@@ -143,7 +143,16 @@ class EditorState {
     overlay: overlay,
     trim: trim,
     isTrimAuto: isTrimAuto,
+    isTrimChosenByUser: _isTrimChosenByUser,
   );
+
+  /// 직접 정한 구간 여부: 타구가 있는 채로 손잡이·전체로 바꿈 (한 번 정하면 유지)
+  bool get _isTrimChosenByUser =>
+      savedContent.isTrimChosenByUser ||
+      (!isTrimAuto &&
+          (trim != savedContent.trim ||
+              isTrimAuto != savedContent.isTrimAuto) &&
+          ShotTrimRange.flightSpansOf(flights).isNotEmpty);
 
   /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간이 바뀌었는지 (자동 예측 꼬리 차이는 제외)
   bool get hasUnsavedChanges => !currentContent.hasSameUserEditAs(savedContent);

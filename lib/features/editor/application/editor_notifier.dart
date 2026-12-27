@@ -92,9 +92,16 @@ class EditorNotifier extends Notifier<EditorState>
         (BallFlight flight) =>
             autoBaseline.of(flight) != null && !autoBaseline.isEdited(flight),
       ) &&
-      state.currentContent
-          .copyWith(flights: state.savedContent.flights)
-          .hasSameEditAs(state.savedContent);
+      _isSameExceptAutoTrim(
+        state.currentContent.copyWith(flights: state.savedContent.flights),
+        state.savedContent,
+      );
+
+  /// 자동 구간은 타구에서 따라 나온 값이라 손댄 것으로 치지 않음
+  bool _isSameExceptAutoTrim(ShotContent current, ShotContent saved) =>
+      current.isTrimAuto
+      ? current.withoutTrim().hasSameEditAs(saved.withoutTrim())
+      : current.hasSameEditAs(saved);
 
   /// 자동 예측으로 착지까지 이은 타구로 교체 (#326, 되돌리기 기록·변경 표시 없음)
   /// 저장 기준·자동 결과 기준에 같은 타구가 있으면 함께 바꿈, 범위를 벗어난 선택 점은 해제
@@ -107,11 +114,14 @@ class EditorNotifier extends Notifier<EditorState>
         (selectedPointIndex ?? 0) >= before.observedPoints.length;
     state = state.copyWith(
       flights: ShotContent.replaceFlight(state.flights, before, after),
-      savedContent: state.savedContent.copyWith(
-        flights: ShotContent.replaceFlight(
-          state.savedContent.flights,
-          before,
-          after,
+      // 저장 기준의 자동 구간도 이은 타구에 맞춤 (손대지 않은 샷이 바뀐 것으로 보이지 않게)
+      savedContent: resolveSavedTrim(
+        state.savedContent.copyWith(
+          flights: ShotContent.replaceFlight(
+            state.savedContent.flights,
+            before,
+            after,
+          ),
         ),
       ),
       selectedPointIndex: () => isSelectionInTail ? null : selectedPointIndex,

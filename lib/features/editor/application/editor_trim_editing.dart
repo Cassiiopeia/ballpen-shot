@@ -65,7 +65,7 @@ final editorPlayableRangeProvider =
 
 /// 자르기 편집 동작: 자동 켜고 끄기, 손잡이 끌기, 전체로, 잘리는 타구 경고
 abstract final class EditorTrimEditing {
-  /// 가위 한 번: 자동이면 전체로, 아니면 고른 타구의 자동 구간으로
+  /// 가위 한 번: 자동이면 전체로, 아니면 자동 구간으로
   /// 자동 구간을 정할 타구가 없으면 false (자르기 판을 열어야 함)
   static bool toggleAuto(WidgetRef ref, {required Duration videoDuration}) {
     final EditorState state = ref.read(editorProvider);
@@ -79,14 +79,20 @@ abstract final class EditorTrimEditing {
     return true;
   }
 
+  /// 타구를 골랐으면 그 타구만, 아니면 모든 타구
   static ShotTrimRange? _suggestion(
     EditorState state,
     Duration videoDuration,
-  ) => ShotTrimRange.suggestedFor(
-    state.flights,
-    videoDuration: videoDuration,
-    selectedFlightIndex: state.selectedFlightIndex,
-  );
+  ) => state.selectedFlightIndex == null
+      ? ShotTrimRange.suggestedForAll(
+          state.flights,
+          videoDuration: videoDuration,
+        )
+      : ShotTrimRange.suggestedFor(
+          state.flights,
+          videoDuration: videoDuration,
+          selectedFlightIndex: state.selectedFlightIndex,
+        );
 
   /// 손잡이 끌기 중 갱신 (취소는 편집 시작 값으로)
   static void dragEdge(
