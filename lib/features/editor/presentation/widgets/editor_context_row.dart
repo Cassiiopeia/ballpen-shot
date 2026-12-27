@@ -168,11 +168,13 @@ class EditorContextRow extends ConsumerWidget {
     final List<Widget> buttons = <Widget>[
       _buildButton(
         texts.editorPreviousPoint,
+        semanticLabel: texts.editorPreviousPointSemanticLabel,
         () => _selectPointByStep(editorNotifier, editorState, _previousStep),
         isDense: true,
       ),
       _buildButton(
         texts.editorNextPoint,
+        semanticLabel: texts.editorNextPointSemanticLabel,
         () => _selectPointByStep(editorNotifier, editorState, _nextStep),
         isDense: true,
       ),
@@ -185,6 +187,7 @@ class EditorContextRow extends ConsumerWidget {
       ),
       _buildButton(
         texts.editorDeletePoint,
+        semanticLabel: texts.editorDeletePointSemanticLabel,
         () => removePointWithNotice(
           editorNotifier: editorNotifier,
           noticeNotifier: noticeNotifier,
@@ -247,6 +250,7 @@ class EditorContextRow extends ConsumerWidget {
   Widget _buildButton(
     String label,
     VoidCallback onPressed, {
+    String? semanticLabel,
     bool isPrimary = false,
     bool isDestructive = false,
     bool isTextOnly = false,
@@ -254,6 +258,7 @@ class EditorContextRow extends ConsumerWidget {
   }) {
     return BsPillButton(
       label: label,
+      semanticLabel: semanticLabel,
       isCompact: true,
       isDense: isDense,
       isPrimary: isPrimary,
