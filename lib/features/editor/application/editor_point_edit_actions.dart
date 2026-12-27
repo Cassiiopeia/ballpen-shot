@@ -41,12 +41,14 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
     );
   }
 
-  /// 선택한 타구의 선 위에 점 추가: 누른 장면(displayTime) 좌표를 time 시각의 점으로
+  /// 선택한 타구에 점 추가: 누른 장면(displayTime) 좌표를 time 시각의 점으로
+  /// isOnShownLine: 그려진 선 위에 놓은 점이라 선은 그대로 두고, 바로 끌 수 있게 고름
   void addPointOnLine(
     Duration time,
     Offset framePosition,
-    Duration displayTime,
-  ) {
+    Duration displayTime, {
+    required bool isOnShownLine,
+  }) {
     final BallFlight? flight = state.selectedFlight;
     if (flight == null) return;
     recordUndoSnapshot();
@@ -54,7 +56,11 @@ mixin EditorPointEditActions on Notifier<EditorState>, EditorUndoActions {
       time: time,
       position: state.toStoredPosition(framePosition, displayTime),
     );
-    _replaceSelectedFlight(flight.withPointOnLine(point));
+    _replaceSelectedFlight(
+      flight.withPointOnLine(point, isOnShownLine: isOnShownLine),
+    );
+    if (!isOnShownLine) return;
+    selectPoint(state.points.indexOf(point));
   }
 
   /// 선택한 타구의 점 목록 전체 교체: 되돌리기 기록 1회, 시간순 정렬, 화면 안으로 제한
