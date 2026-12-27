@@ -44,6 +44,8 @@ class SwingVideoPicker {
     VoidCallback? onCopyStarted,
   }) async {
     VideoPlayerController? controller;
+    // 한 개를 여는 동안 만든 임시 사본 (열지 못하면 삭제)
+    final List<String> temporaryPaths = <String>[];
     try {
       final List<_PickedVideo> files = await _pickFiles(onCopyStarted);
       if (files.isEmpty) {
@@ -68,9 +70,13 @@ class SwingVideoPicker {
       }
       final _PickedVideo file = loadedFiles.single;
       // 웹은 파일 경로가 없어 blob 주소로 재생
+      if (!kIsWeb) temporaryPaths.add(file.path!);
       final String? playPath = kIsWeb
           ? null
           : await _toSdrCopyIfHdr(file.path!);
+      if (playPath != null && playPath != file.path) {
+        temporaryPaths.add(playPath);
+      }
       controller = kIsWeb
           ? VideoPlayerController.networkUrl(file.webUri!)
           : VideoPlayerController.file(File(playPath!));
@@ -87,6 +93,7 @@ class SwingVideoPicker {
     } catch (error) {
       AppLogger.error(_logTag, 'pick open failed', error: error);
       await controller?.dispose();
+      await _deleteTemporaryVideos(temporaryPaths);
       return const SwingVideoPickResult.failed();
     }
   }
@@ -141,13 +148,27 @@ class SwingVideoPicker {
     final String playPath = await _toSdrCopyIfHdr(videoPaths.single);
     final SwingVideoPickResult openResult = await openVideoFile(playPath);
     final VideoPlayerController? controller = openResult.controller;
-    return controller == null
-        ? openResult
-        : SwingVideoPickResult.opened(
-            controller,
-            sourceVideoPath: playPath,
-            temporaryVideoPaths: <String>{playPath, videoPaths.single}.toList(),
-          );
+    final List<String> temporaryPaths = <String>{
+      playPath,
+      videoPaths.single,
+    }.toList();
+    if (controller == null) {
+      await _deleteTemporaryVideos(temporaryPaths);
+      return openResult;
+    }
+    return SwingVideoPickResult.opened(
+      controller,
+      sourceVideoPath: playPath,
+      temporaryVideoPaths: temporaryPaths,
+    );
+  }
+
+  /// 열지 못한 영상의 임시 사본 삭제 (임시 폴더 밖 원본은 대상 아님)
+  Future<void> _deleteTemporaryVideos(List<String> videoPaths) async {
+    const TemporaryVideoCopies temporaryCopies = TemporaryVideoCopies();
+    for (final String path in videoPaths) {
+      await temporaryCopies.delete(path);
+    }
   }
 
   /// HDR 영상이면 임시 폴더에 SDR 사본을 만들어 그 경로, 아니거나 변환 실패면 받은 경로 그대로
