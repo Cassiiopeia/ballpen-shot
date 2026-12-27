@@ -5,6 +5,7 @@ import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
+import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
@@ -13,7 +14,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기(저장된 샷)·영상 저장(주)
+/// 위 줄 (항상 보임): 왼쪽 닫기, 오른쪽 되돌리기·다시 실행(되돌린 뒤에만 활성)·즐겨찾기·정보(저장된 샷)·영상 저장(주)
 /// 보관함 저장은 닫기에서 처리, 즐겨찾기는 샷 저장 가능할 때만, 영상 저장은 영상 합성 가능할 때만, testBuildAction 은 테스트 빌드 전용 버튼 자리(왼쪽 끝)
 class EditorTopBar extends ConsumerWidget {
   const EditorTopBar({
@@ -87,10 +88,16 @@ class EditorTopBar extends ConsumerWidget {
           semanticLabel: texts.editorRedo,
           onPressed: canRedo ? ref.read(editorProvider.notifier).redo : null,
         ),
-        // 즐겨찾기: 저장된 샷에서만
+        // 즐겨찾기·정보: 저장된 샷에서만
         if (isShotSaveSupported && shotId != null) ...<Widget>[
           const SizedBox(width: BsSpacing.xs),
           _buildFavoriteButton(ref, shotId),
+          const SizedBox(width: BsSpacing.xs),
+          BsIconButton(
+            icon: Icons.info_outline_rounded,
+            semanticLabel: texts.libraryBarInfo,
+            onPressed: () => ShotVideoInfoSheet.show(ref.context, shotId),
+          ),
         ],
         if (onExportPressed
             case final VoidCallback onExportPressed) ...<Widget>[

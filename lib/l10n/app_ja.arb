@@ -299,6 +299,7 @@
   "libraryDateTimePattern": "y年M月d日(E) H:mm",
   "libraryShotTitle": "{time}のショット",
   "libraryShotSemantic": "{date} ショット{number}",
+  "libraryNoticeJoinNeedsTwo": "2件以上選んでください",
   "libraryNoticeRecovered": "ライブラリを復元しました。ショットをご確認ください",
   "libraryNoticeEditSaved": "保存しました",
   "libraryNoticeShotSaved": "ライブラリに保存しました",

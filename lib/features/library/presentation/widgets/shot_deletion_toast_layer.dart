@@ -62,6 +62,7 @@ class ShotDeletionToastLayer extends ConsumerStatefulWidget {
     LibraryNoticeKind.changeFailed => texts.libraryNoticeChangeFailed,
     LibraryNoticeKind.analysisPaused => texts.libraryNoticePaused,
     LibraryNoticeKind.indexRecovered => texts.libraryNoticeRecovered,
+    LibraryNoticeKind.joinNeedsMoreShots => texts.libraryNoticeJoinNeedsTwo,
   };
 
   @override
