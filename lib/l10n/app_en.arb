@@ -419,6 +419,8 @@
   "editorShotNotFound": "Couldn’t find the shot",
   "editorAnalyzeHere": "Analyze here",
   "editorPlacingHint": "Tap the ball to add points",
+  "editorAppendPoint": "Add point",
+  "editorAppendPointHint": "Tap where to add a point",
   "editorFinishPlacing": "Done",
   "editorDeleteThisPoint": "Delete this point",
   "editorSinglePointHint": "Go to a later frame and press and hold an empty spot",

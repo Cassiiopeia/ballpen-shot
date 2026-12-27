@@ -16,6 +16,7 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/application/frame_swipe_scrubber.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/point_add_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -277,7 +278,7 @@ class _EditorCanvasGestureLayerState
     );
   }
 
-  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
+  /// 손잡이 탭: 그 시각으로 이동 + 점 선택 / 점 추가 중: 그 밖의 모든 곳에 점 추가 / 선 탭: 타구 선택 / 빈 곳 탭: 첫 점 또는 화면 우선(시트 닫기·재생과 정지) > 선택 해제
   void _onTapUp(TapUpDetails details) {
     if (!_canEditPoints) {
       widget.onEmptySpaceTapped?.call(
@@ -292,6 +293,14 @@ class _EditorCanvasGestureLayerState
     if (tappedPointIndex != null) {
       _editorNotifier.selectPoint(tappedPointIndex);
       widget.playback.seekTo(_points[tappedPointIndex].time);
+      return;
+    }
+    // 점 추가 중: 선 위를 포함해 점이 아닌 곳은 모두 점 추가
+    if (ref.read(pointAddProvider) &&
+        ref.read(editorProvider).selectedFlight != null) {
+      _addPointAt(details.localPosition);
+      _editorNotifier.selectPoint(null);
+      HapticFeedback.selectionClick();
       return;
     }
     final int? tappedFlightIndex = _findFlightIndexAt(details.localPosition);

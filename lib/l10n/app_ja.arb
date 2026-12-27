@@ -419,6 +419,8 @@
   "editorShotNotFound": "打球が見つかりませんでした",
   "editorAnalyzeHere": "ここから解析",
   "editorPlacingHint": "ボールをタップしてポイントを打ってください",
+  "editorAppendPoint": "ポイントを追加",
+  "editorAppendPointHint": "追加する場所をタップしてください",
   "editorFinishPlacing": "打ち終わる",
   "editorDeleteThisPoint": "このポイントを削除",
   "editorSinglePointHint": "次の場面で空いた所を長押しします",
