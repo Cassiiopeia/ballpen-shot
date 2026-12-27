@@ -356,6 +356,7 @@ class AutoTrackRun {
   ) async {
     throwIfCancelled();
     final int? cpuAtStart = await deviceTrace?.sample();
+    throwIfCancelled();
     final Stopwatch stageWatch = Stopwatch()..start();
     _currentStageName = stageName;
     AnalysisTrace.stageStarted(stageName);
@@ -365,7 +366,8 @@ class AutoTrackRun {
       stageMilliseconds[stageName] =
           (stageMilliseconds[stageName] ?? 0) + stageWatch.elapsedMilliseconds;
       AnalysisTrace.stageFinished(stageName, stageWatch.elapsedMilliseconds);
-      await deviceTrace?.finishStage(stageName, cpuAtStart);
+      // 취소된 분석은 읽기를 기다리지 않음
+      if (!isCancelled) await deviceTrace?.finishStage(stageName, cpuAtStart);
     }
   }
 }

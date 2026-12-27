@@ -145,7 +145,8 @@ class AutoTrackService {
       diagnostics.finishSuccess(autoTrackResult);
       return autoTrackResult;
     } on AutoTrackCancelledException {
-      await _recordDeviceStatus(run, diagnostics);
+      // 취소는 새로 읽지 않고 지금까지 값만
+      diagnostics.recordDeviceStatus(run.deviceTrace?.describe());
       diagnostics.finishCancelled();
       rethrow;
     } catch (error) {

@@ -1,11 +1,17 @@
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/auto_track/domain/device_memory_budget.dart';
 
 /// 분석 한 건의 기기 상태 기록: 단계가 바뀔 때만 읽음 > 한 줄 요약
 /// 값 3개: 발열 단계(바뀐 값만), 배터리 온도(처음>끝, Android), 앱 CPU 시간(전체와 단계별)
+/// 기록용이라 분석에 영향 없음: 읽기 실패·무응답은 삼키고 그 분석에서는 더 읽지 않음
 class AnalysisDeviceTrace {
   AnalysisDeviceTrace(this._readDeviceStatus);
 
+  // 읽기 1회 대기 상한
+  static const Duration readTimeout = Duration(seconds: 1);
+
   final Future<DeviceMemoryBudget?> Function() _readDeviceStatus;
+  bool _isReadingDisabled = false;
   final List<int> _thermalStates = <int>[];
   final Map<String, int> _stageCpuMilliseconds = <String, int>{};
   double? _firstTemperature;
@@ -15,7 +21,7 @@ class AnalysisDeviceTrace {
 
   /// 지금 값 읽기 > 누적, 지금까지의 CPU 시간 반환 (읽지 못하면 null)
   Future<int?> sample() async {
-    final DeviceMemoryBudget? status = await _readDeviceStatus();
+    final DeviceMemoryBudget? status = await _readSafely();
     if (status == null) return null;
     final int? thermalState = status.thermalState;
     if (thermalState != null && _thermalStates.lastOrNull != thermalState) {
@@ -28,6 +34,17 @@ class AnalysisDeviceTrace {
     _firstCpuMilliseconds ??= cpuMilliseconds;
     _lastCpuMilliseconds = cpuMilliseconds ?? _lastCpuMilliseconds;
     return cpuMilliseconds;
+  }
+
+  Future<DeviceMemoryBudget?> _readSafely() async {
+    if (_isReadingDisabled) return null;
+    try {
+      return await _readDeviceStatus().timeout(readTimeout);
+    } catch (error) {
+      _isReadingDisabled = true;
+      AppLogger.warning('device trace', 'read failed', error: error);
+      return null;
+    }
   }
 
   /// 단계 끝: 읽기 > 그 단계에서 쓴 CPU 시간 누적
