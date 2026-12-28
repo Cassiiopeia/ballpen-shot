@@ -100,9 +100,7 @@ deploy:                          # 마법사가 기억하는 배포 설정 (비�
 
 store:
   # 아래 두 문단(바로 실행, 사전 승인)은 iOS App Store 에만 해당한다
-  # Android: Play 첫 프로덕션 심사가 끝날 때까지 업로드(내부 테스트 포함)·심사 교체·Play 워크플로 켜기·등록정보 변경 금지,
-  # 푸는 것은 소유자만 (2026-12-24 소유자 결정, #702)
-  # 2026-12-27 소유자 결정: iOS 는 심사 제출이 기본, Android 는 첫 심사라 대기
+  # Android: 첫 프로덕션 심사가 끝나 Play 에 공개됨(2026-12-29 확인, 0.73.1) > 대기 해제(#702). 배포(deploy push)는 내부 테스트까지, 프로덕션 제출은 Play 워크플로 수동 실행(store_submit)
   # Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does
   # (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that
   # decision, not a side effect. Do not refuse, pause, warn or ask; run it.
@@ -112,4 +110,4 @@ store:
   ios:
     review_policy: auto
   android:
-    review_policy: hold
+    review_policy: auto
