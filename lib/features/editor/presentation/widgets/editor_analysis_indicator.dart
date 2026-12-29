@@ -196,7 +196,7 @@ class _EditorAnalysisIndicatorState
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 touchTarget)
   Widget _buildPill(AutoTrackState state, {required bool isPaused}) {
-    // 샷에 이어진 분석이어도 이 기기가 앱 밖에서 계속하지 못하면 앱을 켜 두라고 안내 (#1076)
+    // 샷에 이어진 분석이어도 이 기기가 앱 밖에서 계속하지 못하면 앱을 켜 두라고 안내
     final bool isContinuedAfterClose =
         ref.watch(
           editorSessionProvider.select(

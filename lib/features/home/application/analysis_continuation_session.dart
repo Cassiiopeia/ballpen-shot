@@ -252,7 +252,7 @@ class AnalysisContinuationSession {
     }
   }
 
-  /// 방식 바뀜 > 진단 받는 쪽 (현장 피드백 빌드만, 이어 가면 사유 없음)
+  /// 방식 바뀜 > 화면 문구 값, 진단 받는 쪽 (진단은 현장 피드백 빌드만, 이어 가면 사유 없음)
   void _notifyModeChanged(
     AnalysisContinuationMode mode,
     String? unavailableReason,
