@@ -7,12 +7,13 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// PRO 안내 첫 화면: 장면 + 이름 + 사는 것 한 줄, 아래 카드의 윗머리가 살짝 보이는 높이
+/// PRO 안내 첫 화면: 장면 + 이름 + 사는 것 두 줄, 아래 카드의 윗머리가 살짝 보이는 높이
 class ProOfferFirstPage extends StatelessWidget {
   const ProOfferFirstPage({
     super.key,
@@ -49,6 +50,15 @@ class ProOfferFirstPage extends StatelessWidget {
           texts.proSettingsOffer(trajectoryPresets.length),
           textAlign: TextAlign.center,
           style: BsTypography.stageBody,
+        ),
+      ),
+      const SizedBox(height: BsSpacing.xxs),
+      BsRiseIn(
+        delay: BsMotion.stageStep * 2,
+        child: BsWordText(
+          texts.proSubtitle,
+          textAlign: TextAlign.center,
+          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
         ),
       ),
       const SizedBox(height: BsSpacing.sm),

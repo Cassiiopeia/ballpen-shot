@@ -158,11 +158,6 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: <Widget>[
-                                    BsWordText(
-                                      AppLocalizations.of(context).proSubtitle,
-                                      textAlign: TextAlign.center,
-                                      style: _subtitleStyle,
-                                    ),
                                     if (isLargeText &&
                                         message != null) ...<Widget>[
                                       const SizedBox(height: BsSpacing.sm),
@@ -203,10 +198,6 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
       ],
     );
   }
-
-  static final TextStyle _subtitleStyle = BsTypography.body.copyWith(
-    color: BsColors.textSecondary,
-  );
 
   /// 구매 상태 안내 (없으면 null)
   String? _toNoticeMessage(AppLocalizations texts, ProNotice notice) =>

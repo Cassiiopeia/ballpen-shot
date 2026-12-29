@@ -236,7 +236,8 @@ class _StageGeometry {
   (Offset, double) _fanTarget(int index) {
     final double side = index.isEven ? 1 : -1;
     final double spread = 0.34 + (index ~/ 2) * 0.069;
-    final double apex = 0.03 + (index * 7 % 11) * 0.033;
+    // 가장 높은 선도 시트 손잡이 아래에서 끝남
+    final double apex = 0.1 + (index * 7 % 11) * 0.028;
     return (
       Offset(
         center.dx + side * box.width * 0.5 * spread,
