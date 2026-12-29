@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../library/domain/shot_clip_edit.dart';
 import '../../library/domain/shot_content.dart';
+import '../../library/domain/shot_frame.dart';
 import '../../library/domain/shot_trim_range.dart';
 import '../../shot_overlay/domain/shot_overlay.dart';
 import '../../trajectory/domain/ball_flight.dart';
@@ -101,6 +102,15 @@ class EditorState {
 
   /// 편집 시작 시점의 내용 (변경 여부 비교 기준)
   final ShotContent savedContent;
+
+  /// 저장에 남는 영상 영역 (보이는 방향 0..1)
+  ShotFrameArea frameFor(double videoAspectRatio) => ShotFrame.of(
+    flights: flights,
+    aspectRatio: clipEdit.aspectRatio,
+    chosenCenter: clipEdit.frameCenter,
+    videoAspectRatio: videoAspectRatio,
+    isMirrored: isMirrored,
+  );
 
   /// 선택한 타구 (없으면 null)
   BallFlight? get selectedFlight {

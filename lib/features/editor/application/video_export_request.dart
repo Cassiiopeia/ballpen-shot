@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
+import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -43,4 +44,13 @@ class VideoExportRequest {
   final ShotTrimRange? trim;
   // 소리 끄기 같은 영상 자체 편집
   final ShotClipEdit clipEdit;
+
+  /// 저장에 남길 영상 영역
+  ShotFrameArea get frame => ShotFrame.of(
+    flights: flights,
+    aspectRatio: clipEdit.aspectRatio,
+    chosenCenter: clipEdit.frameCenter,
+    videoAspectRatio: videoAspectRatio,
+    isMirrored: isMirrored,
+  );
 }

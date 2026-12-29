@@ -158,22 +158,23 @@ void _startExport(
   final VideoExportOptions options = ref.read(
     effectiveVideoExportOptionsProvider,
   );
+  final VideoExportRequest request = VideoExportRequest(
+    sourceVideoPath: sourceVideoPath,
+    videoDuration: sourceVideo.duration,
+    videoAspectRatio: videoAspectRatio,
+    videoFramesPerSecond: sourceVideo.framesPerSecond,
+    flights: content.flights,
+    style: content.style,
+    options: options,
+    isMirrored: isExportMirrored ?? content.isMirrored,
+    overlay: content.overlay,
+    isOverlayMotionEnabled: isOverlayMotionEnabled,
+    // 저장된 자동 구간은 옛 타구의 것일 수 있어 내보내기 직전에 다시 계산
+    trim: content.withResolvedTrim(sourceVideo.duration).trim,
+    clipEdit: content.clipEdit,
+  );
   return (
-    VideoExportRequest(
-      sourceVideoPath: sourceVideoPath,
-      videoDuration: sourceVideo.duration,
-      videoAspectRatio: videoAspectRatio,
-      videoFramesPerSecond: sourceVideo.framesPerSecond,
-      flights: content.flights,
-      style: content.style,
-      options: options,
-      isMirrored: isExportMirrored ?? content.isMirrored,
-      overlay: content.overlay,
-      isOverlayMotionEnabled: isOverlayMotionEnabled,
-      // 저장된 자동 구간은 옛 타구의 것일 수 있어 내보내기 직전에 다시 계산
-      trim: content.withResolvedTrim(sourceVideo.duration).trim,
-      clipEdit: content.clipEdit,
-    ),
+    request,
     TrajectoryOverlayRasterizer(
       flights: content.flights,
       style: content.style,
@@ -183,6 +184,7 @@ void _startExport(
       numbers: content.overlay.numbers,
       scorecard: content.overlay.scorecard,
       isOverlayMotionEnabled: isOverlayMotionEnabled,
+      visibleArea: request.frame.area,
     ),
   );
 }
