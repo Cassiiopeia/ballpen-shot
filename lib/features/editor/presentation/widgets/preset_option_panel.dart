@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_free_names.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_free_note.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_match.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
@@ -75,7 +77,7 @@ class PresetOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 프리셋 카드 가로 한 줄
+  /// 프리셋 카드 가로 한 줄 (무료는 위에 무료 값)
   Widget _buildPresetCards(BuildContext context, WidgetRef ref) {
     final bool hasAllLineStyles = ref.watch(
       featureAccessProvider.select(
@@ -92,7 +94,7 @@ class PresetOptionPanel extends ConsumerWidget {
       ),
     );
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
-    return TrajectoryPresetPicker(
+    final Widget picker = TrajectoryPresetPicker(
       selectedPresetId: selectedPresetId,
       hasAllLineStyles: hasAllLineStyles,
       onPicked: editorNotifier.applyPreset,
@@ -106,6 +108,16 @@ class PresetOptionPanel extends ConsumerWidget {
           onUnlocked: () => editorNotifier.applyPreset(preset),
         ),
       ),
+    );
+    if (hasAllLineStyles) return picker;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        BsFreeNote(TrajectoryFreeNames.preset(AppLocalizations.of(context))),
+        const SizedBox(height: BsSpacing.xs),
+        picker,
+      ],
     );
   }
 

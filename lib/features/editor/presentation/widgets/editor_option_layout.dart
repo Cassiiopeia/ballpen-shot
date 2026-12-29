@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_free_note.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -39,13 +40,14 @@ class EditorOptionField extends StatelessWidget {
     required this.label,
     required this.child,
     this.isLabelInline = false,
-    this.isLocked = false,
+    this.freeName,
   });
 
   final String label;
   final Widget child;
   // 이름 옆 자물쇠
-  final bool isLocked;
+  // 잠긴 칸에서 무료인 값의 이름 (null: 잠기지 않음)
+  final String? freeName;
   // true: 이름을 조작 왼쪽 같은 줄에 둠 (패널 높이를 줄일 때, #414)
   final bool isLabelInline;
 
@@ -73,23 +75,26 @@ class EditorOptionField extends StatelessWidget {
 
   /// isShrinkable: 폭이 정해진 자리에서 긴 이름을 줄여 넣음 (같은 줄 배치는 폭이 없어 그대로)
   Widget _buildLabel({bool isShrinkable = false}) {
-    Widget text = Text(
+    final Widget text = Text(
       label,
       maxLines: 1,
       style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
     );
-    if (isShrinkable) {
-      text = FittedBox(fit: BoxFit.scaleDown, child: text);
-    }
-    if (!isLocked) return text;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        if (isShrinkable) Flexible(child: text) else text,
-        const SizedBox(width: BsSpacing.xs),
-        const BsLockMark(),
-      ],
-    );
+    final String? freeName = this.freeName;
+    final Widget labelRow = freeName == null
+        ? text
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              text,
+              const SizedBox(width: BsSpacing.xs),
+              // 이름과 선택지가 한 줄인 칸은 자리가 좁아 작은 꼬리표만
+              isShrinkable ? BsFreeNote(freeName) : const BsLockMark(),
+            ],
+          );
+    return isShrinkable
+        ? FittedBox(fit: BoxFit.scaleDown, child: labelRow)
+        : labelRow;
   }
 }
 

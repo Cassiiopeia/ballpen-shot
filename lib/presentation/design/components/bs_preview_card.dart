@@ -83,7 +83,7 @@ class BsPreviewCard extends StatelessWidget {
     );
   }
 
-  /// 이름 + 잠금 표식 (칸이 좁으면 함께 줄임)
+  /// 이름 + 고른 잠긴 카드의 표식 (칸이 좁으면 함께 줄임)
   Widget _buildName() {
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -98,7 +98,7 @@ class BsPreviewCard extends StatelessWidget {
               color: isSelected ? BsColors.textPrimary : BsColors.textSecondary,
             ),
           ),
-          if (isLocked) ...<Widget>[
+          if (isLocked && isSelected) ...<Widget>[
             const SizedBox(width: BsSpacing.xs),
             const ExcludeSemantics(child: BsLockMark()),
           ],

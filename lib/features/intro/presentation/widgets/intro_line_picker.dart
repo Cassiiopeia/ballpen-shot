@@ -10,6 +10,7 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_style_panels.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_edge_fade_scroll.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -44,6 +45,24 @@ class IntroLinePicker extends ConsumerWidget {
               semanticsLabel: title,
               textAlign: TextAlign.center,
               style: BsTypography.stageTitle,
+            ),
+          ),
+          // 잠긴 선 미리 보기 안내 (자리는 늘 잡아 두어 카드가 밀리지 않음)
+          Visibility(
+            visible: preview != null,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                KoreanLineBreak.keepWordsWhole(texts.introLockedPreviewNote),
+                semanticsLabel: texts.introLockedPreviewNote,
+                textAlign: TextAlign.center,
+                style: BsTypography.caption.copyWith(
+                  color: BsColors.textSecondary,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: BsSpacing.sm),

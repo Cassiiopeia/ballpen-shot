@@ -13,7 +13,6 @@ import 'package:ballpen_shot/presentation/design/components/bs_color_swatch.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_label_fit.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
@@ -81,16 +80,16 @@ class ColorOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 그라데이션 칸 필요 폭: 이름 + PRO 표식이 줄지 않고 들어가는 폭 (최소 폭 이상)
+  /// 그라데이션 칸 필요 폭: 이름 + 무료 값 한마디가 줄지 않고 들어가는 폭 (최소 폭 이상)
   double _measureGradientFieldWidth(BuildContext context) {
-    final double labelWidth = BsLabelFit.measureWidth(
-      context,
-      AppLocalizations.of(context).editorGradient,
-      BsTypography.caption,
-    );
+    final AppLocalizations texts = AppLocalizations.of(context);
+    double toWidth(String text) =>
+        BsLabelFit.measureWidth(context, text, BsTypography.caption);
     return math.max(
       BsSizes.gradientFieldMinWidth,
-      labelWidth + BsSpacing.xs + BsProMark.toWidth(BsSizes.proMarkSmallHeight),
+      toWidth(texts.editorGradient) +
+          BsSpacing.xs +
+          toWidth(texts.proFreeNote(texts.commonOff)),
     );
   }
 

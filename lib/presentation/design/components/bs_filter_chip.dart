@@ -7,7 +7,6 @@ import '../tokens/bs_motion.dart';
 import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
-import 'bs_lock_mark.dart';
 import 'bs_pressable.dart';
 
 /// 칩: 선택 시 흰 채움 + 검은 글자, 아니면 판 색 + 1px 선 + 흐린 글자
@@ -85,10 +84,6 @@ class BsFilterChip extends StatelessWidget {
                 ),
               ),
             ),
-            if (isLocked) ...<Widget>[
-              const SizedBox(width: BsSpacing.xs),
-              const ExcludeSemantics(child: BsLockMark()),
-            ],
           ],
         ),
       ),
