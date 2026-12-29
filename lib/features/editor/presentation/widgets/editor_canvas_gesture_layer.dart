@@ -9,7 +9,6 @@ import 'package:ballpen_shot/features/editor/application/canvas_gesture_mode.dar
 import 'package:ballpen_shot/features/editor/application/canvas_handle_points.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
-import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
@@ -19,6 +18,7 @@ import 'package:ballpen_shot/features/editor/application/frame_swipe_scrubber.da
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/point_add_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/point_add_from_button.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_helpers.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -77,6 +77,7 @@ class _EditorCanvasGestureLayerState
   int _activePointerCount = 0;
   // 첫 손가락이 닿은 순간의 손잡이 (없으면 null)
   int? _pressedPointIndex;
+  bool _isPressOnLandingKnob = false; // 길게 눌러도 삭제 X 없음
   // 첫 손가락이 닿은 자리 (점 추가 중 선에서 시작한 끌기 판정)
   Offset _pressedPosition = Offset.zero;
   int? _draggingPointIndex;
@@ -101,19 +102,6 @@ class _EditorCanvasGestureLayerState
   // 편집을 반복해도 같은 설명이 영상을 계속 가리지 않도록 화면당 한 번
   bool _hasShownAddHint = false;
   bool _hasShownSpeedHint = false;
-
-  // 한 줄에 들어가는 길이 (두 줄로 꺾여 글자 하나가 남지 않게)
-
-  bool _tryShowHint(EditorNoticeKind kind, {bool isAtTop = false}) {
-    // 삭제 직후의 되돌리기와 적용 제안을 밀어내지 않음
-    if (ref.read(editorNoticeProvider) != null) return false;
-    // 처음 안내가 떠 있는 동안은 힌트를 미룸 (본 것으로 치지 않아 뒤에 다시 뜸)
-    if (ref.read(editorGuideProvider) != null) return false;
-    ref
-        .read(editorNoticeProvider.notifier)
-        .showInfo(EditorNoticeMessage(kind), isAtTop: isAtTop);
-    return true;
-  }
 
   EditorNotifier get _editorNotifier => ref.read(editorProvider.notifier);
   Duration get _displayTime => widget.playback.position.value;
@@ -152,9 +140,17 @@ class _EditorCanvasGestureLayerState
     super.dispose();
   }
 
-  /// 선택한 타구의 손잡이 중 터치 위치의 점 번호
+  /// 선택한 타구의 손잡이 중 터치 위치의 점 번호 (착지 손잡이 우선)
   int? _findPointIndexAt(Offset viewportPosition) {
     if (!_canEditPoints) return null;
+    final int? knobPointIndex = takeLandingKnobAt(
+      ref,
+      _viewTransform,
+      _displayTime,
+      viewportPosition,
+    );
+    _isPressOnLandingKnob = knobPointIndex != null;
+    if (knobPointIndex != null) return knobPointIndex;
     return _viewTransform.findNearestPointIndex(
       points: _points,
       viewportPosition: viewportPosition,
@@ -256,7 +252,8 @@ class _EditorCanvasGestureLayerState
         !isLandingDrag &&
         !_isTargetEditing &&
         !_hasShownSpeedHint) {
-      _hasShownSpeedHint = _tryShowHint(
+      _hasShownSpeedHint = tryShowCanvasHint(
+        ref,
         EditorNoticeKind.speedChangesWithSpacing,
         isAtTop: isReleasedInLowerHalf,
       );
@@ -302,7 +299,10 @@ class _EditorCanvasGestureLayerState
       if (!_hasShownAddHint &&
           !_isTargetEditing &&
           !ref.read(impactPickProvider).isPlacingPoints) {
-        _hasShownAddHint = _tryShowHint(EditorNoticeKind.longPressToAddPoint);
+        _hasShownAddHint = tryShowCanvasHint(
+          ref,
+          EditorNoticeKind.longPressToAddPoint,
+        );
       }
       return;
     }
@@ -335,7 +335,8 @@ class _EditorCanvasGestureLayerState
   /// 손잡이 길게 누르기: 끌기 시작 + 햅틱, 옮기지 않으면 점 위 X / 선 길게 누르기: 타구 선택 + 햅틱 / 빈 곳 길게 누르기: 점 추가
   void _onLongPressStart(LongPressStartDetails details) {
     if (!_canEditPoints) {
-      _tryShowHint(
+      tryShowCanvasHint(
+        ref,
         widget.playback.isPlaying.value
             ? EditorNoticeKind.pauseToEditPoints
             : EditorNoticeKind.showLineToEditPoints,
@@ -347,7 +348,9 @@ class _EditorCanvasGestureLayerState
       _heldPointIndex = pressedPointIndex;
       _startPointDrag(pressedPointIndex, details.localPosition);
       // X는 손을 떼면 보임 (끌면 선택이 갱신되며 사라짐)
-      if (!_isTargetEditing) _editorNotifier.showPointRemoveBadge();
+      if (!_isTargetEditing && !_isPressOnLandingKnob) {
+        _editorNotifier.showPointRemoveBadge();
+      }
       HapticFeedback.selectionClick();
       return;
     }

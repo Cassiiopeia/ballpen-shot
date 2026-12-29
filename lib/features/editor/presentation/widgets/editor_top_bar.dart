@@ -8,7 +8,10 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_sheet.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_button.dart';
+import 'package:ballpen_shot/features/editor/application/landing_guide_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/landing_knob.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
@@ -49,6 +52,10 @@ class EditorTopBar extends ConsumerWidget {
     final String? shotId = ref.watch(
       editorSessionProvider.select((EditorSession session) => session.shotId),
     );
+    // 착지 안내가 보이는 동안: 건너뛰기를 조작부 줄에, 즐겨찾기·정보는 잠시 내림 (자리 확보, 한 번에 하나)
+    final bool isLandingGuideShown =
+        ref.watch(landingGuideProvider) &&
+        ref.watch(landingKnobFlightIndexProvider) != null;
     return Row(
       children: <Widget>[
         BsIconButton(
@@ -57,6 +64,13 @@ class EditorTopBar extends ConsumerWidget {
           onPressed: onClosePressed,
         ),
         ?testBuildAction,
+        if (isLandingGuideShown) ...<Widget>[
+          const SizedBox(width: BsSpacing.xs),
+          BsPillButton(
+            label: AppLocalizations.of(context).introSkip,
+            onPressed: ref.read(landingGuideProvider.notifier).finish,
+          ),
+        ],
         // 조금 넘치면 줄이고, 많이 좁으면 영상 저장의 글자를 뺌
         Expanded(
           child: LayoutBuilder(
@@ -68,9 +82,13 @@ class EditorTopBar extends ConsumerWidget {
                     ref,
                     canUndo,
                     canRedo,
-                    shotId,
+                    isLandingGuideShown ? null : shotId,
                     isExportIconOnly:
-                        _measureActionsWidth(context, shotId) * _minimumScale >
+                        _measureActionsWidth(
+                              context,
+                              isLandingGuideShown ? null : shotId,
+                            ) *
+                            _minimumScale >
                         constraints.maxWidth,
                   ),
                 ),

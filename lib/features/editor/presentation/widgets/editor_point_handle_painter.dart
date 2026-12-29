@@ -23,6 +23,7 @@ class EditorPointHandlePainter extends CustomPainter {
     required this.canvasZoom,
     required this.isMirrored,
     this.landingPointIndex,
+    this.isLandingDrawnByKnob = false,
     this.hasHandle,
   }) : super(
          repaint: Listenable.merge(<Listenable>[
@@ -48,6 +49,9 @@ class EditorPointHandlePainter extends CustomPainter {
 
   // 끌어 옮길 착지 점 번호 (null: 없음)
   final int? landingPointIndex;
+
+  // 착지 손잡이 층이 착지 점을 그리는 중 (여기서는 건너뜀)
+  final bool isLandingDrawnByKnob;
 
   // 손잡이를 그릴 점 (null: 전부)
   final bool Function(int pointIndex)? hasHandle;
@@ -78,7 +82,8 @@ class EditorPointHandlePainter extends CustomPainter {
           ) ||
           !transform.isInViewport(handlePoints[pointIndex].position) ||
           !(hasHandle?.call(pointIndex) ?? true) ||
-          (draggedPointIndex != null && pointIndex != draggedPointIndex)) {
+          (draggedPointIndex != null && pointIndex != draggedPointIndex) ||
+          (isLandingDrawnByKnob && pointIndex == landingPointIndex)) {
         continue;
       }
       final Offset center = PointHandleGeometry.toCanvasPosition(
@@ -154,6 +159,7 @@ class EditorPointHandlePainter extends CustomPainter {
     return !identical(oldDelegate.points, points) ||
         oldDelegate.selectedPointIndex != selectedPointIndex ||
         oldDelegate.landingPointIndex != landingPointIndex ||
+        oldDelegate.isLandingDrawnByKnob != isLandingDrawnByKnob ||
         oldDelegate.isMirrored != isMirrored;
   }
 }

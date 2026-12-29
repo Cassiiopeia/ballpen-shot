@@ -6,6 +6,7 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
+import 'package:ballpen_shot/features/editor/application/landing_knob.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_painter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -156,6 +157,9 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
           isMirrored: isMirrored,
           landingPointIndex: flight?.landingIndex,
           hasHandle: flight?.hasPointHandle,
+          // 손잡이 층은 고른 타구만 그림: 손잡이가 붙은 타구면 착지 점은 손잡이 층 몫
+          isLandingDrawnByKnob:
+              ref.watch(landingKnobFlightIndexProvider) != null,
         ),
       ),
     );

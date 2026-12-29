@@ -5,7 +5,6 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
-import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
@@ -23,6 +22,9 @@ class IntroGateNotifier extends AsyncNotifier<IntroGate> {
   // preferences.json: 첫 실행 소개를 끝냈는지 (true 끝냄·건너뜀, 없음이면 아직)
   static const String hasFinishedPreferenceKey = 'hasFinishedIntro';
   static const String _logTag = 'intro';
+  // preferences.json: 옛 편집 처음 안내 끝냄 (1.0 전 버전 사용자 판정용, 지금은 쓰지 않음)
+  static const String _legacyEditorGuidePreferenceKey =
+      'hasFinishedEditorGuide';
 
   @override
   Future<IntroGate> build() async {
@@ -57,8 +59,7 @@ class IntroGateNotifier extends AsyncNotifier<IntroGate> {
               AnalysisMethodSelectionNotifier.analysisAccuracyModePreferenceKey,
             ) !=
             null ||
-        await store.readBool(EditorGuideNotifier.hasFinishedPreferenceKey) !=
-            null;
+        await store.readBool(_legacyEditorGuidePreferenceKey) != null;
     if (hasSavedPreference) return true;
     final ShotLibraryState library = await ref.read(shotLibraryProvider.future);
     return library.shots.isNotEmpty;

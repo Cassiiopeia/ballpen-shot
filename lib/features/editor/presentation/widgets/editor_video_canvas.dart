@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_a
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_frame_viewfinder.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_tether.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_knob_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_remove_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
@@ -168,6 +169,12 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             builder: (BuildContext context, bool isDragging, Widget? frame) =>
                 Visibility(visible: !isDragging, child: frame!),
             child: EditorFrameViewfinder(canvasZoom: widget.canvasZoom),
+          ),
+          // 착지 손잡이·처음 안내: 확대·반전 밖에서 뷰포트 좌표로 (저장 영상에는 안 들어감)
+          EditorLandingKnobLayer(
+            playback: widget.playback,
+            canvasZoom: widget.canvasZoom,
+            isPointDragging: widget.isPointDragging,
           ),
           EditorLandingTether(
             dragFocalPoint: _dragFocalPoint,
