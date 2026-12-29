@@ -99,12 +99,13 @@ class _EditorFrameViewfinderState extends ConsumerState<EditorFrameViewfinder>
                     ),
                   ),
                 ),
-                if (frame.isLineCut) _buildCutNotice(context, area, size),
                 for (final Rect edge in _toDragEdges(area, isMovedVertically))
                   Positioned.fromRect(
                     rect: edge,
                     child: _buildDragArea(size, zoom),
                   ),
+                // 끌기 영역 뒤에 둠: 끄는 중에 나타나도 끌기 영역의 자리가 바뀌지 않게
+                if (frame.isLineCut) _buildCutNotice(context, area, size),
               ],
             );
           },
