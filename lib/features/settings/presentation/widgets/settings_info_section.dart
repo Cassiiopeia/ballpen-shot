@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/app_config.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
-import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/landing_guide_notifier.dart';
 import 'package:ballpen_shot/features/intro/presentation/pages/intro_page.dart';
 import 'package:ballpen_shot/features/settings/application/diagnostic_report_provider.dart';
 import 'package:ballpen_shot/features/settings/application/external_link_opener.dart';
@@ -88,7 +88,7 @@ class _ReplayEditorGuideRowState extends ConsumerState<_ReplayEditorGuideRow> {
   bool? _isReplayRequested;
 
   Future<void> _onPressed() async {
-    final bool isRequested = await EditorGuideNotifier.tryRequestReplay(
+    final bool isRequested = await LandingGuideNotifier.tryRequestReplay(
       ref.read(appPreferenceStoreProvider),
     );
     if (mounted) setState(() => _isReplayRequested = isRequested);
