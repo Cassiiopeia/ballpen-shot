@@ -8,8 +8,6 @@ internal struct VideoClip: Sendable {
   let volume: Float?
   let playbackSpeed: Float?
   let reverseVideo: Bool
-  // ballpen-shot (#781): 끝에 붙는 멈춘 화면 구간
-  let holdsFirstFrame: Bool
   /// Transition into the next clip (nil = hard cut). Ignored on the last clip.
   let transition: ClipTransitionConfig?
   /// Start position on the layer timeline in microseconds (composition only).
@@ -26,7 +24,6 @@ internal struct VideoClip: Sendable {
     volume: Float? = nil,
     playbackSpeed: Float? = nil,
     reverseVideo: Bool = false,
-    holdsFirstFrame: Bool = false,
     transition: ClipTransitionConfig? = nil,
     timelineStartUs: Int64? = nil,
     transform: SegmentTransformConfig? = nil
@@ -37,7 +34,6 @@ internal struct VideoClip: Sendable {
     self.volume = volume
     self.playbackSpeed = playbackSpeed
     self.reverseVideo = reverseVideo
-    self.holdsFirstFrame = holdsFirstFrame
     self.transition = transition
     self.timelineStartUs = timelineStartUs
     self.transform = transform
@@ -54,7 +50,6 @@ internal struct VideoClip: Sendable {
       volume: (clipMap["volume"] as? NSNumber)?.floatValue,
       playbackSpeed: (clipMap["playbackSpeed"] as? NSNumber)?.floatValue,
       reverseVideo: clipMap["reverseVideo"] as? Bool ?? false,
-      holdsFirstFrame: clipMap["holdsFirstFrame"] as? Bool ?? false,
       transition: ClipTransitionConfig.fromArguments(
         clipMap["transition"] as? [String: Any]
       ),

@@ -63,16 +63,13 @@ class VideoExportService {
         trim: request.trim,
       );
 
-  /// 요청 > 저장될 영상 길이: (남기는 원본 구간 / 배속) + 마지막 화면을 멈춰 두는 시간
+  /// 요청 > 저장될 영상 길이: 남기는 원본 구간 / 배속
   Duration toSavedDuration(VideoExportRequest request) {
     final Duration kept = request.trim?.duration ?? request.videoDuration;
-    final Duration played = Duration(
+    return Duration(
       microseconds: (kept.inMicroseconds / request.options.playbackSpeed.factor)
           .round(),
     );
-    return request.options.isTrajectoryIncluded
-        ? played + buildPlan(request).lastFrameHoldDuration
-        : played;
   }
 
   /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 또는 그릴 선·스코어 표시
@@ -130,8 +127,6 @@ class VideoExportService {
         isMirrored: request.isMirrored,
         targetShortSidePixels: request.options.resolution.shortSidePixels,
         playbackSpeedFactor: request.options.playbackSpeed.factor,
-        lastFrameHoldDuration: plan.lastFrameHoldDuration,
-        sourceDuration: request.videoDuration,
         trimStart: request.trim?.start,
         trimEnd: _toTrimEnd(request),
         onProgress: (double renderProgress) => onProgress(

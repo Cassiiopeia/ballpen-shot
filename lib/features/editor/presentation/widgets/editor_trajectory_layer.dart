@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
-import 'package:ballpen_shot/features/editor/application/trajectory_draw_clock.dart';
 import 'package:ballpen_shot/features/editor/application/trajectory_style_preview.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/distance_unit_notifier.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
@@ -20,7 +19,6 @@ import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_p
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -54,7 +52,6 @@ class EditorTrajectoryLayer extends ConsumerStatefulWidget {
 
 class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     with TickerProviderStateMixin {
-  late TrajectoryDrawClock _drawClock = _createDrawClock();
   late final TrajectoryStylePreview _stylePreview = TrajectoryStylePreview(
     tickerProvider: this,
   );
@@ -99,12 +96,6 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     _stylePreview.start(next, ref.read(editorProvider).style);
   }
 
-  TrajectoryDrawClock _createDrawClock() => TrajectoryDrawClock(
-    position: widget.position,
-    isPlaying: widget.isPlaying,
-    tickerProvider: this,
-  );
-
   @override
   void didUpdateWidget(EditorTrajectoryLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -116,8 +107,6 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     oldWidget.isPlaying.removeListener(_stopStylePreview);
     widget.position.addListener(_onPositionChanged);
     widget.isPlaying.addListener(_stopStylePreview);
-    _drawClock.dispose();
-    _drawClock = _createDrawClock();
   }
 
   @override
@@ -125,7 +114,6 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     widget.position.removeListener(_onPositionChanged);
     widget.isPlaying.removeListener(_stopStylePreview);
     _stylePreview.dispose();
-    _drawClock.dispose();
     super.dispose();
   }
 
@@ -159,14 +147,6 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
       lockedStylePreviewProvider,
     );
     final TrajectoryStyle drawnStyle = lockedPreview ?? style;
-    _drawClock.updateOverrun(
-      TrajectoryOverrun.ofShot(
-        flights: flights,
-        videoDuration: widget.videoDuration,
-        style: style,
-        isFullPathVisible: isFullPathVisible,
-      ),
-    );
     return IgnorePointer(
       child: RepaintBoundary(
         child: Stack(
@@ -223,14 +203,12 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         flight: flight,
         isLandingHidden: isLandingHidden,
         style: style,
-        readPosition: () => _stylePreview.drawTimeOf(flight, _drawClock.value),
+        readPosition: () =>
+            _stylePreview.drawTimeOf(flight, widget.position.value),
         isFullPathVisible: isFullPathVisible,
-        readIsPlaying: () =>
-            widget.isPlaying.value ||
-            _drawClock.isTailRunning ||
-            _stylePreview.isRunning,
+        readIsPlaying: () => widget.isPlaying.value || _stylePreview.isRunning,
         repaint: Listenable.merge(<Listenable>[
-          _drawClock,
+          widget.position,
           widget.isPlaying,
           _stylePreview,
         ]),
@@ -261,10 +239,10 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         flights: flights,
         windows: windows,
         markers: markers,
-        readPosition: () => _drawClock.value,
+        readPosition: () => widget.position.value,
         isMirrored: isMirrored,
         distanceUnit: ref.watch(distanceUnitProvider),
-        repaint: _drawClock,
+        repaint: widget.position,
       ),
     );
   }
@@ -285,7 +263,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
           scorecard,
           isFadeEnabled: !BsMotion.isReduced(context),
         ),
-        readPosition: () => _drawClock.value,
+        readPosition: () => widget.position.value,
         isMirrored: isMirrored,
         avoidedAreas: ShotScorecardAvoidedAreas(
           flights: flights,
@@ -293,7 +271,7 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
           markers: overlay.markers,
           distanceUnit: ref.watch(distanceUnitProvider),
         ),
-        repaint: _drawClock,
+        repaint: widget.position,
       ),
     );
   }
@@ -311,10 +289,10 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
         flights: flights,
         markers: markers,
         windows: ShotMarkerWindow.windowsOf(flights),
-        readPosition: () => _drawClock.value,
+        readPosition: () => widget.position.value,
         isMirrored: isMirrored,
         distanceUnit: ref.watch(distanceUnitProvider),
-        repaint: _drawClock,
+        repaint: widget.position,
       ),
     );
   }

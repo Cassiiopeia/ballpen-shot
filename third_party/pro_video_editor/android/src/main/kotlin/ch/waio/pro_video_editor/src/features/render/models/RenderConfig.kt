@@ -59,9 +59,7 @@ data class VideoClip(
     /** Start position on the layer timeline in microseconds (composition only). */
     val timelineStartUs: Long? = null,
     /** Placement within the composition canvas (composition only). */
-    val transform: SegmentTransformConfig? = null,
-    /** ballpen-shot (#533): 첫 프레임을 구간 길이만큼 반복 (멈춘 화면) */
-    val holdsFirstFrame: Boolean = false
+    val transform: SegmentTransformConfig? = null
 ) {
     /**
      * ballpen-shot (#956): 자른 뒤 남는 원본 길이 (배속 전), 구간 길이 계산의 단일 원본
@@ -86,8 +84,7 @@ data class VideoClip(
                 reverseVideo = clipMap["reverseVideo"] as? Boolean ?: false,
                 transition = transitionRaw?.let { TransitionConfig.fromMap(it) },
                 timelineStartUs = (clipMap["timelineStartUs"] as? Number)?.toLong(),
-                transform = transformRaw?.let { SegmentTransformConfig.fromMap(it) },
-                holdsFirstFrame = clipMap["holdsFirstFrame"] as? Boolean ?: false
+                transform = transformRaw?.let { SegmentTransformConfig.fromMap(it) }
             )
         }
     }
