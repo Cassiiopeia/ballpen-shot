@@ -53,6 +53,7 @@ ExportStagePanel buildExportBatchPanel(
   return (
     phaseKey: VideoExportStatus.completed,
     words: ExportStageWords(
+      isCompletion: true,
       title: _titleOf(texts, batch),
       message: batch.excludedCount > 0 && batch.items.isNotEmpty
           ? texts.editorBatchExcluded(batch.excludedCount)
@@ -82,6 +83,7 @@ ExportStagePanel buildExportBatchPanel(
         BsPillButton(
           label: texts.commonClose,
           isExpanded: true,
+          isTextOnly: true,
           onPressed: onClose,
         ),
       ],

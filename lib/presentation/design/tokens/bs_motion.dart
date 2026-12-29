@@ -30,6 +30,8 @@ abstract final class BsMotion {
   static const Duration fadeIn = Duration(milliseconds: 200);
   static const Duration enter = Duration(milliseconds: 320);
   static const double enterRiseDistance = 8;
+  // 저장 완료 빛이 선 하나를 지나가는 시간
+  static const Duration exportLightPerLine = Duration(milliseconds: 1600);
   // 저장 완료: 어둡던 장면이 밝아지며 글자·버튼이 바뀌는 시간
   static const Duration exportReveal = Duration(milliseconds: 550);
   // 막대·진행 장면이 값을 따라가는 시간 (motion-fill 600ms)
