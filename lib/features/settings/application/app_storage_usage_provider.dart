@@ -72,12 +72,13 @@ final appStorageUsageProvider = FutureProvider.autoDispose<AppStorageUsage>((
   }
 });
 
-/// 지금 임시 파일을 지워도 되는지: 영상 가져오는 중, 분석 중·대기, 샷 없는 분석(영상이 임시 폴더), 영상 만드는 중이면 안 됨
+/// 지금 임시 파일을 지워도 되는지: 영상 가져오는 중, 분석 중·대기, 샷 없는 분석(영상이 임시 폴더), 영상 만드는 중·저장·공유에 넘긴 중이면 안 됨
 final canClearTemporaryFilesProvider = Provider.autoDispose<bool>((Ref ref) {
   final bool isTemporaryVideoInUse = ref
       .watch(analysisQueueProvider)
       .any((AnalysisJob job) => job.isActive || job.shotId == null);
   return !isTemporaryVideoInUse &&
       !ref.watch(videoImportProvider).isRunning &&
-      !ref.watch(videoExportProvider).isRunning;
+      !ref.watch(videoExportProvider).isRunning &&
+      !ref.watch(isExportDeliveryPendingProvider);
 });

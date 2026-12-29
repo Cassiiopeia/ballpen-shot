@@ -50,6 +50,19 @@ final videoExportProvider =
       VideoExportNotifier.new,
     );
 
+/// 저장·공유에 넘긴 영상이 아직 쓰이는 중: 시트를 닫아 상태가 비워져도 유지 (임시 파일 지우기 잠금)
+final isExportDeliveryPendingProvider =
+    NotifierProvider<ExportDeliveryPendingNotifier, bool>(
+      ExportDeliveryPendingNotifier.new,
+    );
+
+class ExportDeliveryPendingNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void change({required bool isPending}) => state = isPending;
+}
+
 /// 영상 내보내기 진행: 시작, 취소, 다시 시도, 보관함 저장·공유, 결과 정리
 class VideoExportNotifier extends Notifier<VideoExportState> {
   // 담기가 이보다 오래 걸리면 닫기를 열어 둠
@@ -184,7 +197,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     final Completer<void> finished = Completer<void>();
     final Completer<VideoExportDeliveryNotice> result =
         Completer<VideoExportDeliveryNotice>();
-    _runningDeliveries[pendingKey] = finished;
+    _beginDelivery(pendingKey, finished);
     _autoSaveResult = result;
     // 광고 시간은 느린 담기에 넣지 않아, 게이트가 끝난 뒤부터 셈
     Timer? slowTimer;
@@ -199,8 +212,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       notice = await _deliverToGallery(outputVideoPath, onSavedToGallery);
     } finally {
       slowTimer?.cancel();
-      _runningDeliveries.remove(pendingKey);
-      finished.complete();
+      _endDelivery(pendingKey, finished);
       if (_autoSaveResult == result) _autoSaveResult = null;
       result.complete(notice);
       if (state.outputVideoPath == outputVideoPath) {
@@ -294,6 +306,21 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     );
   }
 
+  /// 전달 등록: 끝날 때까지 영상 파일을 지우지 않음
+  void _beginDelivery(String deliveryKey, Completer<void> finished) {
+    _runningDeliveries[deliveryKey] = finished;
+    ref.read(isExportDeliveryPendingProvider.notifier).change(isPending: true);
+  }
+
+  /// 전달 해제 (성공·실패 공통)
+  void _endDelivery(String deliveryKey, Completer<void> finished) {
+    _runningDeliveries.remove(deliveryKey);
+    finished.complete();
+    ref
+        .read(isExportDeliveryPendingProvider.notifier)
+        .change(isPending: _runningDeliveries.isNotEmpty);
+  }
+
   /// 영상 하나 전달: 결과 알림 반환 (같은 전달이 진행 중이면 none)
   Future<VideoExportDeliveryNotice> _deliver({
     required String videoPath,
@@ -307,7 +334,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
       return VideoExportDeliveryNotice.none;
     }
     final Completer<void> finished = Completer<void>();
-    _runningDeliveries[deliveryKey] = finished;
+    _beginDelivery(deliveryKey, finished);
     // 같은 알림이 다시 와도 화면이 변화를 알아채도록 먼저 비움
     _noteDelivery(videoPath, VideoExportDeliveryNotice.none);
     VideoExportDeliveryNotice notice = failureNotice;
@@ -325,8 +352,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
         error: error,
       );
     } finally {
-      _runningDeliveries.remove(deliveryKey);
-      finished.complete();
+      _endDelivery(deliveryKey, finished);
     }
     _noteDelivery(videoPath, notice);
     return notice;
