@@ -7,6 +7,8 @@ abstract final class BsColors {
   static const Color background = Color(0xff0d0d0f);
   // 코스 그림의 밤하늘: 장면 위로 하늘을 이어 그릴 때 (ball_course 윗부분 색)
   static const Color courseSky = Color(0xff040c20);
+  // 렌더 영상의 검정 바탕과 이어지는 화면 바탕 (새 버전 안내)
+  static const Color renderStage = Color(0xff000000);
   // 영상 칸 빈 바탕
   static const Color surface = Color(0xff151518);
   // 판 (화면 위 카드)

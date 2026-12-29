@@ -28,6 +28,15 @@ abstract final class BsTypography {
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
+  // 새 버전 안내 제목: 렌더 장면 아래 얇고 큰 말
+  static const TextStyle stageTitle = TextStyle(
+    fontSize: 32,
+    height: 1.25,
+    fontWeight: FontWeight.w300,
+    letterSpacing: -0.5,
+    color: BsColors.textPrimary,
+    decoration: TextDecoration.none,
+  );
   // 탭 화면 제목
   static const TextStyle largeTitle = TextStyle(
     fontSize: 24,

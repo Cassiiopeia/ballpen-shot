@@ -16,19 +16,11 @@ class IntroShotScene extends StatefulWidget {
     super.key,
     required this.style,
     required this.description,
-    this.maximumLineHeightFactor = 1.7,
-    this.lineHeightFill = 1,
   });
 
   final TrajectoryStyle style;
   // 화면을 읽어 주는 기능용 설명
   final String description;
-
-  // 장면이 코스보다 높을 때 선이 올라가는 높이 배수의 상한
-  final double maximumLineHeightFactor;
-
-  // 장면 높이 / 코스 높이에 곱해 선을 더 높이 올리는 배율
-  final double lineHeightFill;
 
   @override
   State<IntroShotScene> createState() => _IntroShotSceneState();
@@ -36,6 +28,9 @@ class IntroShotScene extends StatefulWidget {
 
 class _IntroShotSceneState extends State<IntroShotScene>
     with SingleTickerProviderStateMixin {
+  // 장면이 코스보다 높을 때 선이 올라가는 높이 배수의 상한
+  static const double _maximumLineHeightFactor = 1.7;
+
   late final AnimationController _swing = AnimationController(
     vsync: this,
     duration: CourseLineTimeline.durationFor(false),
@@ -96,8 +91,8 @@ class _IntroShotSceneState extends State<IntroShotScene>
             final double lineHeightFactor = math.max(
               1,
               math.min(
-                widget.maximumLineHeightFactor,
-                widget.lineHeightFill * constraints.maxHeight / courseHeight,
+                _maximumLineHeightFactor,
+                constraints.maxHeight / courseHeight,
               ),
             );
             return Align(

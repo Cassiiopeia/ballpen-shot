@@ -8,6 +8,9 @@ abstract final class NativeChannelNames {
       'kr.suhsaechan.ballpen_shot/analysis_continuation';
   // 기기 상태 읽기 (#184 현장 디버깅, 테스트 빌드에서만 호출): 모델, 남은 메모리, 배터리, 발열
   static const String deviceStatus = 'kr.suhsaechan.ballpen_shot/device_status';
+
+  /// 오디오 세션 끄기 (#1045)
+  static const String audioSession = 'kr.suhsaechan.ballpen_shot/audio_session';
   // 고정 크기 CoreML 히트맵 추론 (#320, iOS 만, 테스트 빌드 가속 기본값)
   static const String heatmapCoreMl =
       'kr.suhsaechan.ballpen_shot/heatmap_core_ml';

@@ -27,8 +27,6 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'app_update': <String>{
     'analysis_queue',
     'editor',
-    'intro',
-    'library',
     'settings',
     'video_import',
   },

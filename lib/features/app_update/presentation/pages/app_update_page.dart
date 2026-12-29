@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/phrase_line_break.dart';
-import 'package:ballpen_shot/features/intro/presentation/widgets/intro_shot_scene.dart';
-import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_linear_progress.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -15,15 +13,13 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 import '../../application/app_update_controller.dart';
 import '../../application/app_update_providers.dart';
+import '../widgets/app_update_scene.dart';
 
-/// 새 버전 안내 화면: 코스에서 한 번 치고 선이 남는 장면 > 제목·한 줄 > 업데이트·나중에
+/// 새 버전 안내 화면: 빛이 골프공을 훑는 장면 > 제목·한 줄 > 업데이트·나중에
 /// 뒤로 가기는 "나중에"와 같음
 class AppUpdatePage extends ConsumerWidget {
   const AppUpdatePage({super.key});
 
-  // 세로 화면의 남는 하늘까지 선을 올림 (상한, 장면 높이 대비 배율)
-  static const double _maximumLineHeightFactor = 3.6;
-  static const double _lineHeightFill = 1.4;
   // 장면이 보이는 최소 높이
   static const double _minimumSceneHeight = 180;
 
@@ -42,14 +38,18 @@ class AppUpdatePage extends ConsumerWidget {
         if (!didPop) unawaited(controller.postpone());
       },
       child: Scaffold(
-        backgroundColor: BsColors.courseSky,
+        backgroundColor: BsColors.renderStage,
         body: SafeArea(
           // 글자를 아주 크게 키우면 장면은 최소 높이를 지키고 글·버튼 칸이 스크롤
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) =>
                 Column(
                   children: <Widget>[
-                    Expanded(child: _buildScene(ref, texts)),
+                    Expanded(
+                      child: AppUpdateScene(
+                        description: texts.appUpdateSceneDescription,
+                      ),
+                    ),
                     ConstrainedBox(
                       constraints: BoxConstraints(
                         maxHeight: constraints.maxHeight - _minimumSceneHeight,
@@ -81,39 +81,6 @@ class AppUpdatePage extends ConsumerWidget {
     );
   }
 
-  /// 코스 장면 > 아래 가장자리는 화면 바탕으로 이어지게 흐림
-  Widget _buildScene(WidgetRef ref, AppLocalizations texts) {
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        IntroShotScene(
-          // 사용자의 선 모양으로, 그린 선이 남게 자동 페이드만 끔
-          style: ref
-              .watch(newVideoStyleProvider)
-              .copyWith(isFadeOutEnabled: false),
-          description: texts.appUpdateSceneDescription,
-          maximumLineHeightFactor: _maximumLineHeightFactor,
-          lineHeightFill: _lineHeightFill,
-        ),
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: BsSpacing.huge,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[BsColors.transparent, BsColors.courseSky],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildMessage(AppLocalizations texts, AppUpdatePhase phase) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -128,7 +95,7 @@ class AppUpdatePage extends ConsumerWidget {
             PhraseLineBreak.apply(texts.appUpdateTitle),
             semanticsLabel: texts.appUpdateTitle,
             textAlign: TextAlign.center,
-            style: BsTypography.display,
+            style: BsTypography.stageTitle,
           ),
           const SizedBox(height: BsSpacing.sm),
           Text(
