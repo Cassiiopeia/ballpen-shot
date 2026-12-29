@@ -1,14 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/features/home/presentation/widgets/home_course_preview.dart';
+import 'package:ballpen_shot/features/home/presentation/widgets/home_ball_scene.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_library_retry.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_stage_layout.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 시작 화면: 앱 소개 그림·이름·한 줄 소개 + 분석 카드·주 버튼 (샷이 없을 때, 웹)
+/// 시작 화면: 공 장면 + 이름·한 줄 소개 + 주 버튼, 위에 남은 분석·설정·분석 카드 (샷이 없을 때, 웹)
 class HomeStartView extends StatelessWidget {
   const HomeStartView({
     super.key,
@@ -27,71 +25,63 @@ class HomeStartView extends StatelessWidget {
   final Widget topTrailing;
 
   static const double _maximumContentWidth = 420;
+  // 분석 카드가 장면 자리에서 차지할 수 있는 최대 비율
+  static const double _maximumCardFraction = 0.6;
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations texts = AppLocalizations.of(context);
-    return SafeArea(
-      child: Stack(
-        children: <Widget>[
-          _buildContent(texts),
-          Positioned(
-            top: BsSpacing.sm,
-            left: BsSpacing.screenEdge,
-            child: topLeading,
-          ),
-          Positioned(
-            top: BsSpacing.sm,
-            right: BsSpacing.screenEdge,
-            child: topTrailing,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildContent(AppLocalizations texts) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maximumContentWidth),
-        child: Padding(
-          padding: const EdgeInsets.all(BsSpacing.screenEdge),
-          child: Column(
-            children: <Widget>[
-              // 설정 버튼 아래 분석 카드
-              Padding(
-                padding: const EdgeInsets.only(top: BsSizes.touchTarget),
-                child: analysisCard,
-              ),
-              Expanded(child: Center(child: _buildIntroduction(texts))),
-              const SizedBox(height: BsSpacing.lg),
-              HomeLibraryRetry(child: pickVideoAction),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 소개 묶음: 그림 + 큰 이름 + 한 줄 소개 (버튼 위 영역 가운데, 낮은 화면에서는 그림이 줄어듦)
-  Widget _buildIntroduction(AppLocalizations texts) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Stack(
       children: <Widget>[
-        const Flexible(child: BsRiseIn(child: HomeCoursePreview())),
-        const SizedBox(height: BsSpacing.xl),
-        // 큰 글자에서도 이름은 한 줄 (넘치면 줄임)
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(texts.appName, maxLines: 1, style: BsTypography.display),
+        BsStageLayout(
+          scene: _buildScene(),
+          title: texts.appName,
+          isSingleLineTitle: true,
+          body: texts.homeIntroduction,
+          actions: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maximumContentWidth),
+            child: HomeLibraryRetry(child: pickVideoAction),
+          ),
         ),
-        const SizedBox(height: BsSpacing.sm),
-        Text(
-          texts.homeIntroduction,
-          textAlign: TextAlign.center,
-          style: BsTypography.body.copyWith(color: BsColors.textSecondary),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              BsSpacing.screenEdge,
+              BsSpacing.sm,
+              BsSpacing.screenEdge,
+              0,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[topLeading, topTrailing],
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  /// 머리 버튼 자리 > 분석 카드(길면 안에서 스크롤) > 남는 높이에 공 장면
+  Widget _buildScene() {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) => Column(
+        children: <Widget>[
+          const SizedBox(height: BsSizes.touchTarget + BsSpacing.sm),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: _maximumContentWidth,
+              maxHeight: constraints.maxHeight * _maximumCardFraction,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: BsSpacing.screenEdge,
+              ),
+              child: analysisCard,
+            ),
+          ),
+          const Expanded(child: HomeBallScene()),
+        ],
+      ),
     );
   }
 }
