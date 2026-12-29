@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_backdrop.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_layout.dart';
+import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_light.dart';
 import 'package:ballpen_shot/features/library/domain/shot_thumbnail_frame.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
@@ -186,6 +187,18 @@ class _ExportStageSceneState extends State<ExportStageScene>
             child: RepaintBoundary(child: _buildLines()),
           ),
         ),
+        // 저장이 끝나면 선을 따라 빛 한 번 (선 없이 저장하면 없음)
+        if (widget.isCompleted && _flights.isNotEmpty)
+          Transform.flip(
+            flipX: widget.request.isMirrored,
+            child: RepaintBoundary(
+              child: ExportStageLight(
+                flights: _flights,
+                style: widget.request.style,
+                sceneTime: toExportSceneTime(widget.request),
+              ),
+            ),
+          ),
       ],
     );
   }

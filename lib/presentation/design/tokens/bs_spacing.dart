@@ -171,6 +171,9 @@ abstract final class BsSizes {
   static const double sheetIllustration = 144;
   // 저장 화면의 가는 진행 선 두께
   static const double exportTrackHeight = 2;
+  // 저장 완료 빛의 굵기와 번짐
+  static const double exportLightWidth = 6;
+  static const double exportLightBlur = 4;
   // 가로 영상이 바탕과 만나는 위아래 경계를 녹이는 높이
   static const double exportEdgeFadeHeight = 40;
   // PRO 표식 높이(작게: 잠긴 자리 이름 옆, 크게: 제목 옆), 획 굵기
