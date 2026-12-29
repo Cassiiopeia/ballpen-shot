@@ -230,6 +230,9 @@ abstract final class BsSizes {
   // 장면이 가질 최소 높이 비율
   static const double introSceneMinimumHeightFraction = 0.3;
   // 선 고르기 쪽 장면 높이: 화면 폭 대비, 화면 높이 대비 상한
+  // 선 고르기 쪽에서 티샷 장면을 올리는 정도 (영상 높이 비율), 판 위 경계가 어두워지는 폭 (화면 높이 비율)
+  static const double introLineSceneLiftFraction = 0.13;
+  static const double introPanelFadeFraction = 0.08;
   static const double introLineSceneHeightPerWidth = 0.77;
   static const double introLineSceneMaximumHeightFraction = 0.42;
 }

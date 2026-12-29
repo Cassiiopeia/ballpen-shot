@@ -145,17 +145,24 @@ class _IntroPageState extends ConsumerState<IntroPage>
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final double sceneHeight = _toSceneHeight(context, constraints);
-            return Column(
+            // 장면은 화면 전체, 글·판은 그 아래쪽에 겹침
+            return Stack(
+              fit: StackFit.expand,
               children: <Widget>[
-                // 장면을 밀어도 넘어감 (선 고르기의 가로 스크롤은 아래 글 영역이라 겹치지 않음)
-                SizedBox(
-                  height: sceneHeight,
-                  child: BsPageSwipeArea(
-                    controller: _pageController,
-                    child: _buildSceneWithSkip(),
-                  ),
+                _buildScene(sceneHeight / constraints.maxHeight),
+                Column(
+                  children: <Widget>[
+                    // 장면을 밀어도 넘어감 (선 고르기의 가로 스크롤은 아래 글 영역이라 겹치지 않음)
+                    SizedBox(
+                      height: sceneHeight,
+                      child: BsPageSwipeArea(
+                        controller: _pageController,
+                        child: _buildSkipLayer(),
+                      ),
+                    ),
+                    Expanded(child: _buildContent()),
+                  ],
                 ),
-                Expanded(child: _buildContent()),
               ],
             );
           },
@@ -198,7 +205,10 @@ class _IntroPageState extends ConsumerState<IntroPage>
   TrajectoryStyle _watchSceneStyle(WidgetRef ref) =>
       ref.watch(lockedStylePreviewProvider) ?? ref.watch(newVideoStyleProvider);
 
-  Widget _buildSceneWithSkip() {
+  /// 화면 전체의 티샷 장면: 선 고르기 쪽부터 위로 올라가고, 판이 놓이는 아래는 어두워짐
+  Widget _buildScene(double sceneShare) {
+    final double panelShare = (_pagePosition / _linePageIndex).clamp(0, 1);
+    final double questionsShare = (_pagePosition - _linePageIndex).clamp(0, 1);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -207,18 +217,46 @@ class _IntroPageState extends ConsumerState<IntroPage>
               IntroShotScene(
                 style: _watchSceneStyle(ref),
                 description: _texts.introSceneDescription,
+                liftFraction: BsSizes.introLineSceneLiftFraction * panelShare,
               ),
+        ),
+        // 고르는 판 뒤는 어둡게 (장면 칸 아래 경계에서 이어짐)
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  BsColors.renderStage.withValues(alpha: 0),
+                  BsColors.renderStage.withValues(
+                    alpha: panelShare * BsColors.introPanelSceneDim,
+                  ),
+                ],
+                stops: <double>[
+                  sceneShare - BsSizes.introPanelFadeFraction,
+                  sceneShare + BsSizes.introPanelFadeFraction,
+                ],
+              ),
+            ),
+          ),
         ),
         // 질문 쪽으로 갈수록 장면을 어둡게
         IgnorePointer(
           child: ColoredBox(
             color: BsColors.renderStage.withValues(
-              alpha:
-                  (_pagePosition - _linePageIndex).clamp(0, 1) *
-                  BsColors.introQuestionsSceneDim,
+              alpha: questionsShare * BsColors.introQuestionsSceneDim,
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildSkipLayer() {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
         // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
         const SafeArea(
           child: Align(

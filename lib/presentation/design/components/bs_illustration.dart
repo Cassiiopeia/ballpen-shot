@@ -20,15 +20,18 @@ enum BsIllustrationKind {
   courseSwingBackground('assets/illustrations/ball_course_background.webp'),
   courseSwingClub('assets/illustrations/ball_course_club.webp'),
   courseSwingGloves('assets/illustrations/ball_course_gloves.webp'),
-  // 첫 실행 장면: 티가 있는 페어웨이, 따로 움직이는 공 (tool/intro_fairway_scene.py 렌더)
-  introFairway('assets/illustrations/intro_fairway.webp'),
-  introBall('assets/illustrations/intro_ball.webp'),
+  // 첫 실행 티샷 영상의 첫 장면과 마지막 장면 (tool/intro_drive_scene.py 렌더)
+  introDriveFirst('assets/illustrations/intro_drive_first.webp'),
+  introDriveLast('assets/illustrations/intro_drive_last.webp'),
   // 새 버전 안내 영상의 첫·마지막 장면 (tool/update_ball_scene.py 렌더)
   updateBallFirst('assets/illustrations/update_ball_first.webp'),
   updateBallLast('assets/illustrations/update_ball_last.webp'),
   // PRO 장면의 공: 옆빛, 원 밖 투명 (tool/pro_ball_still.py 렌더)
   proBall('assets/illustrations/pro_ball.webp');
 
+  // 첫 실행 티샷 영상
+  static const String introDriveVideoPath =
+      'assets/illustrations/intro_drive.mp4';
   // 새 버전 안내 영상: 소리 트랙 없음, 검정 바탕 3:4
   static const String updateBallVideoPath =
       'assets/illustrations/update_ball.mp4';

@@ -40,6 +40,8 @@ abstract final class BsMotion {
   // 막대·진행 장면이 값을 따라가는 시간 (motion-fill 600ms)
   static const Duration fill = Duration(milliseconds: 600);
   // 무대 화면: 제목 > 설명 > 버튼이 차례로 올라오는 사이
+  // 첫 실행 선 고르기: 완성된 선에 빛을 다시 보내는 주기
+  static const Duration linePreviewPeriod = Duration(seconds: 4);
   static const Duration stageStep = Duration(milliseconds: 90);
   // 탐색 장면: 찾은 점 > 선 > 제 색까지 한 번, 다음 영상으로 녹아 바뀜
   static const Duration searchFound = Duration(milliseconds: 1600);

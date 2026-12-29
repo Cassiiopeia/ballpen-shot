@@ -38,6 +38,7 @@ abstract final class BallFlightSimulator {
   static const double radiansPerSecondPerRpm = 2 * math.pi / 60;
 
   /// sideLiftRatio: 옆 휨 힘 / 양력 (진행 방향 수직 수평, + 오른쪽, 0 = 휨 없음)
+  /// groundUpMeters: 착지 지면 높이 (없으면 출발 높이, 높은 티에서 내려치는 장면만 지정)
   /// integrationStepSeconds·flightSecondsLimit: 맞춤 반복처럼 거친 간격·짧은 구간만 필요할 때 조정
   static List<FlightSample> simulate({
     required SpaceVector startPosition,
@@ -46,6 +47,7 @@ abstract final class BallFlightSimulator {
     double sideLiftRatio = 0,
     double integrationStepSeconds = stepSeconds,
     double flightSecondsLimit = maximumFlightSeconds,
+    double? groundUpMeters,
   }) {
     double right = startPosition.right;
     double up = startPosition.up;
@@ -77,7 +79,7 @@ abstract final class BallFlightSimulator {
         elapsedSeconds: elapsedSeconds,
         position: (right: right, up: up, forward: forward),
       ));
-      if (up < startPosition.up && velocityUp < 0) break;
+      if (up < (groundUpMeters ?? startPosition.up) && velocityUp < 0) break;
     }
     return samples;
   }
