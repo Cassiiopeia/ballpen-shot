@@ -25,8 +25,28 @@ abstract final class LandingKnobGeometry {
     );
   }
 
-  /// 착지점 > 손잡이 자리: 아래 > (아래가 좁으면) 화면 가운데 쪽 옆 > 위
-  static Offset toCenter(Offset point, Size viewport) {
+  /// 지금 화면의 손잡이 중심: 착지점 자리 + 피할 선(공 포함)
+  static Offset toKnobCenter(
+    BallFlight flight,
+    CanvasViewTransform viewTransform,
+    Duration displayTime,
+  ) {
+    final List<Offset> samples = flight.cameraMotion == null
+        ? flight.curve.samples
+        : flight.curveSamplesInFrameAt(displayTime);
+    return toCenter(
+      toPointPosition(flight, viewTransform, displayTime),
+      viewTransform.viewportSize,
+      linePositions: samples.map(viewTransform.toViewportPosition).toList(),
+    );
+  }
+
+  /// 착지점 > 손잡이 자리: 아래 > (아래가 좁으면) 선·공에서 먼 옆 > 양옆 다 가까우면 위
+  static Offset toCenter(
+    Offset point,
+    Size viewport, {
+    required List<Offset> linePositions,
+  }) {
     const double edge = BsSizes.landingKnobDiameter / 2 + BsSpacing.sm;
     const double distance = BsSizes.landingKnobDistance;
     double clampX(double x) =>
@@ -35,13 +55,24 @@ abstract final class LandingKnobGeometry {
     if (point.dy + distance <= bottomLimit) {
       return Offset(clampX(point.dx), point.dy + distance);
     }
-    final double sideX = point.dx > viewport.width / 2
-        ? point.dx - distance
-        : point.dx + distance;
-    if (sideX >= edge && sideX <= viewport.width - edge) {
-      return Offset(sideX, math.min(point.dy, bottomLimit));
+    final double sideY = math.min(point.dy, bottomLimit);
+    double clearance(Offset center) => linePositions.fold(
+      double.infinity,
+      (double nearest, Offset position) =>
+          math.min(nearest, (position - center).distance),
+    );
+    Offset? best;
+    for (final double wantedX in <double>[
+      point.dx - distance,
+      point.dx + distance,
+    ]) {
+      // 화면 끝이면 안쪽으로 당김, 당겨도 착지점을 덮지 않을 때만
+      final Offset side = Offset(clampX(wantedX), sideY);
+      if ((side.dx - point.dx).abs() < edge) continue;
+      if (clearance(side) < edge) continue;
+      if (best == null || clearance(side) > clearance(best)) best = side;
     }
-    return Offset(clampX(point.dx), point.dy - distance);
+    return best ?? Offset(clampX(point.dx), point.dy - distance);
   }
 
   /// 누른 자리가 손잡이 안인지
@@ -50,11 +81,8 @@ abstract final class LandingKnobGeometry {
     CanvasViewTransform viewTransform,
     Duration displayTime,
     Offset viewportPosition,
-  ) {
-    final Offset center = toCenter(
-      toPointPosition(flight, viewTransform, displayTime),
-      viewTransform.viewportSize,
-    );
-    return (viewportPosition - center).distance <= BsSizes.landingKnobHitRadius;
-  }
+  ) =>
+      (viewportPosition - toKnobCenter(flight, viewTransform, displayTime))
+          .distance <=
+      BsSizes.landingKnobHitRadius;
 }

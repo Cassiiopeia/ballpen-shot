@@ -200,7 +200,7 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     final bool isDragging = widget.isPointDragging.value;
     if (!isDragging) {
       _knobOffset =
-          LandingKnobGeometry.toCenter(point, transform.viewportSize) - point;
+          LandingKnobGeometry.toKnobCenter(flight, transform, time) - point;
     }
     final Offset knob = point + _knobOffset;
     final bool isGuideShown = isGuideActive && !isDragging;
