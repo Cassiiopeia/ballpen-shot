@@ -1162,5 +1162,14 @@
   "appUpdateDownloading": "받는 중",
   "appUpdateDownloaded": "다 받았어요, 다시 시작하면 적용돼요",
   "appUpdateRestart": "다시 시작",
-  "appUpdateSceneDescription": "빛이 골프공 표면을 훑는 장면"
+  "appUpdateSceneDescription": "빛이 골프공 표면을 훑는 장면",
+  "proCodeRow": "프로모션 코드 입력",
+  "proCodeLink": "프로모션 코드",
+  "proCodeHint": "코드",
+  "proCodePaste": "붙여넣기",
+  "proCodeApply": "적용하기",
+  "proCodeChecking": "확인하고 있어요",
+  "proCodeNotApplied": "적용된 코드가 없어요.",
+  "proCodeUnsupportedSystem": "iOS 16.3부터 쓸 수 있어요.",
+  "proCodeOpenFailed": "코드 화면을 열지 못했어요."
 }

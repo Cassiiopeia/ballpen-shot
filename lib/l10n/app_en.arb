@@ -605,5 +605,14 @@
   "appUpdateDownloading": "Downloading",
   "appUpdateDownloaded": "Downloaded. Restart to apply it",
   "appUpdateRestart": "Restart",
-  "appUpdateSceneDescription": "Light sweeping across a golf ball"
+  "appUpdateSceneDescription": "Light sweeping across a golf ball",
+  "proCodeRow": "Enter promo code",
+  "proCodeLink": "Promo code",
+  "proCodeHint": "Code",
+  "proCodePaste": "Paste",
+  "proCodeApply": "Apply",
+  "proCodeChecking": "Checking",
+  "proCodeNotApplied": "No code was applied.",
+  "proCodeUnsupportedSystem": "Available on iOS 16.3 or later.",
+  "proCodeOpenFailed": "Couldn’t open the code screen."
 }

@@ -1,0 +1,13 @@
+/// 스토어 코드 화면을 연 결과
+enum PromoRedeemStart {
+  opened,
+  // 코드를 쓸 수 없는 OS 판 (iOS 16.3 미만)
+  unsupportedSystem,
+  failed,
+}
+
+/// 코드 확인은 스토어가 함: 앱은 스토어의 코드 화면을 열기만 함
+abstract interface class PromoCodeRedemption {
+  /// code: Android 는 Play 화면에 채워 넣음, iOS 시스템 시트는 채울 수 없어 쓰지 않음
+  Future<PromoRedeemStart> open({String? code});
+}

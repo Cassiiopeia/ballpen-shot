@@ -13,7 +13,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 import '../../application/app_update_controller.dart';
 import '../../application/app_update_providers.dart';
-import '../widgets/app_update_scene.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_lit_ball_scene.dart';
 
 /// 새 버전 안내 화면: 빛이 골프공을 훑는 장면 > 제목·한 줄 > 업데이트·나중에
 /// 뒤로 가기는 "나중에"와 같음
@@ -46,7 +46,7 @@ class AppUpdatePage extends ConsumerWidget {
                 Column(
                   children: <Widget>[
                     Expanded(
-                      child: AppUpdateScene(
+                      child: BsLitBallScene(
                         description: texts.appUpdateSceneDescription,
                       ),
                     ),
