@@ -400,7 +400,7 @@
   "editorTurnSoundOn": "Turn sound on",
   "editorFrameOriginal": "Original",
   "editorFrameMove": "Move frame",
-  "editorFrameLineCut": "Part of the line is cut off · drag the arrows",
+  "editorFrameLineCut": "Part of the line is cut off · drag the frame edge",
   "editorHideLine": "Hide line",
   "editorShowLine": "Show line",
   "editorPlaybackSeconds": "{position} / {duration}s",
