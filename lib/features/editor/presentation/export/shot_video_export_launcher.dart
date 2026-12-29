@@ -172,6 +172,7 @@ void _startExport(
       isOverlayMotionEnabled: isOverlayMotionEnabled,
       // 저장된 자동 구간은 옛 타구의 것일 수 있어 내보내기 직전에 다시 계산
       trim: content.withResolvedTrim(sourceVideo.duration).trim,
+      clipEdit: content.clipEdit,
     ),
     TrajectoryOverlayRasterizer(
       flights: content.flights,

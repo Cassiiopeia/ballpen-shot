@@ -178,6 +178,9 @@ class FeatureAccess {
   /// 저장 배속·궤적 표시 방식 (false면 원래 속도·기본 표시)
   bool get hasAllExportChoices => !isLimited;
 
+  /// 원본 소리 끄기 (간단한 편집의 무료·PRO 구분은 여기 한 곳)
+  bool get canMuteSound => true;
+
   /// 기록 카드 모양 (false면 기본 모양)
   bool get hasAllScorecardStyles => !isLimited;
 

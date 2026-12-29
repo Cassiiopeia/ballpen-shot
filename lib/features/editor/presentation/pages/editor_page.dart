@@ -80,6 +80,12 @@ class _EditorPageState extends ConsumerState<EditorPage>
       tickerProvider: this,
     );
     _activePlayback.attach(_playback);
+    // 저장해 둔 소리 끄기도 열자마자 미리보기에 반영
+    ref.listenManual<bool>(
+      editorProvider.select((EditorState state) => state.clipEdit.isSoundMuted),
+      (_, bool isMuted) => _playback.setSoundMuted(isMuted: isMuted),
+      fireImmediately: true,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _showSavedLine();
       _startAutoTrack();

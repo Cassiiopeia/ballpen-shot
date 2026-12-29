@@ -78,6 +78,7 @@ class EditorNotifier extends Notifier<EditorState>
       overlay: session.content.overlay,
       trim: session.content.trim,
       isTrimAuto: session.content.isTrimAuto,
+      clipEdit: session.content.clipEdit,
       savedContent: session.content,
       // 시트를 연 채 첫 탭(분석, 분석 못 하는 웹은 프리셋)으로 시작해 영상 크기가 처음부터 일정 (#414)
       selectedTab: isAutoTrackSupported ? EditorTab.analysis : EditorTab.preset,

@@ -19,6 +19,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_visibility_button.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_sound_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -148,12 +149,15 @@ class EditorVideoOverlays extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // 선 보이기 버튼: 알림이 뜨면 그 위로 밀림
-            const Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: EdgeInsets.only(right: BsSpacing.xs),
-                child: EditorTrajectoryVisibilityButton(),
+            // 소리(왼쪽)·선 보이기(오른쪽) 버튼: 알림이 뜨면 그 위로 밀림
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  EditorSoundButton(),
+                  EditorTrajectoryVisibilityButton(),
+                ],
               ),
             ),
             Padding(

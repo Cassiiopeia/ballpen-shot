@@ -39,6 +39,7 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required String outputVideoPath,
     required List<OverlayFrameFile> overlayFrames,
     required bool isMirrored,
+    required bool isSoundMuted,
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,
     required Duration? trimStart,
@@ -55,6 +56,7 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
       targetShortSidePixels,
     );
     final VideoRenderData renderData = VideoRenderData(
+      enableAudio: !isSoundMuted,
       videoSegments: _buildVideoSegments(
         sourceVideo: sourceVideo,
         playbackSpeedFactor: playbackSpeedFactor,

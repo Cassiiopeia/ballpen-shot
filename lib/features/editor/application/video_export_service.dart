@@ -72,10 +72,11 @@ class VideoExportService {
     );
   }
 
-  /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 또는 그릴 선·스코어 표시
+  /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 영상 편집, 또는 그릴 선·스코어 표시
   bool hasSomethingToSave(VideoExportRequest request) =>
       !request.options.isTrajectoryIncluded ||
       request.trim != null ||
+      !request.clipEdit.isNone ||
       !buildPlan(request).isEmpty;
 
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException
@@ -107,7 +108,7 @@ class VideoExportService {
     try {
       AppLogger.info(
         'video export start',
-        '${plan.slots.length} overlay frames, trim=${request.trim?.start.inMilliseconds}~${request.trim?.end.inMilliseconds}ms, mirrored=${request.isMirrored}, options=${request.options.resolution.name}/${request.options.playbackSpeed.name}/trajectory=$isTrajectoryIncluded',
+        '${plan.slots.length} overlay frames, trim=${request.trim?.start.inMilliseconds}~${request.trim?.end.inMilliseconds}ms, mirrored=${request.isMirrored}, muted=${request.clipEdit.isSoundMuted}, options=${request.options.resolution.name}/${request.options.playbackSpeed.name}/trajectory=$isTrajectoryIncluded',
       );
       onStageChanged(VideoExportStage.preparingOverlay);
       final List<OverlayFrameFile> overlayFrames = await _rasterizeFrames(
@@ -125,6 +126,7 @@ class VideoExportService {
         outputVideoPath: outputVideoPath,
         overlayFrames: overlayFrames,
         isMirrored: request.isMirrored,
+        isSoundMuted: request.clipEdit.isSoundMuted,
         targetShortSidePixels: request.options.resolution.shortSidePixels,
         playbackSpeedFactor: request.options.playbackSpeed.factor,
         trimStart: request.trim?.start,

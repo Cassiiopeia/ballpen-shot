@@ -39,6 +39,8 @@ abstract interface class VideoExportEngine {
     required String outputVideoPath,
     required List<OverlayFrameFile> overlayFrames,
     required bool isMirrored,
+    // true: 소리 트랙 없이 저장
+    required bool isSoundMuted,
     // null: 원본 해상도 유지
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,

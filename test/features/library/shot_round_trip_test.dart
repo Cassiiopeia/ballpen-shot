@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
@@ -204,105 +205,122 @@ void main() {
         ShotOverlay.none,
       );
     },
-    '자르기 구간 왕복(#415), 키 없는 이전 저장본은 전체, 최소 길이 미만·깨진 값은 전체, 경계 보정과 제안 구간': () {
-      const Duration videoDuration = Duration(seconds: 20);
-      final ShotTrimRange trim = ShotTrimRange.clamped(
-        start: const Duration(seconds: 3),
-        end: const Duration(seconds: 9),
-        videoDuration: videoDuration,
-      )!;
-      final ShotContent trimmedContent = ShotContent(
-        style: TrajectoryStyle.fallback,
-        trim: trim,
-      );
-      final ShotContent restored = ShotContent.fromJson(
-        _roundTripJson(trimmedContent.toJson())! as Map<Object?, Object?>,
-      );
-      expect(restored.trim, trim);
-      expect(restored.hasSameEditAs(trimmedContent), isTrue);
-      expect(
-        ShotContent.fromJson(<String, Object?>{}).trim,
-        isNull,
-        reason: '키 없는 이전 저장본은 전체',
-      );
-      expect(
-        ShotTrimRange.fromJson(<String, Object?>{'trimStartMicroseconds': 0}),
-        isNull,
-      );
-      expect(
-        ShotTrimRange.fromJson(<String, Object?>{
-          'trimStartMicroseconds': 1000000,
-          'trimEndMicroseconds': 1200000,
-        }),
-        isNull,
-        reason: '최소 길이(1초) 미만',
-      );
-      // 전체와 같으면 null, 끝 손잡이는 시작에서 최소 길이 아래로 못 옮김
-      expect(
-        ShotTrimRange.clamped(
-          start: Duration.zero,
-          end: videoDuration,
-          videoDuration: videoDuration,
-        ),
-        isNull,
-      );
-      expect(
-        ShotTrimRange.withDraggedEdge(
-          trim,
-          isStartDragged: false,
-          time: const Duration(seconds: 3),
-          videoDuration: videoDuration,
-        )!.duration,
-        ShotTrimRange.minimumDuration,
-      );
-      // 제안: 임팩트 2초 전 ~ 착지 2초 뒤, 타구가 없으면 없음, 거의 전체면 없음
-      final BallFlight flight = BallFlight(
-        impactTime: const Duration(seconds: 8),
-        points: <TrajectoryPoint>[
-          TrajectoryPoint(
-            time: const Duration(seconds: 8),
-            position: const Offset(0.2, 0.8),
-          ),
-          TrajectoryPoint(
-            time: const Duration(seconds: 11),
-            position: const Offset(0.8, 0.9),
-          ),
-        ],
-      );
-      final ShotTrimRange suggestion = ShotTrimRange.suggestedFor(<BallFlight>[
-        flight,
-      ], videoDuration: videoDuration)!;
-      expect(suggestion.start, const Duration(seconds: 6));
-      expect(suggestion.end, const Duration(seconds: 13));
-      expect(
-        ShotTrimRange.suggestedFor(
-          <BallFlight>[],
-          videoDuration: videoDuration,
-        ),
-        isNull,
-      );
-      expect(
-        ShotTrimRange.suggestedFor(<BallFlight>[
-          BallFlight(
-            impactTime: const Duration(seconds: 2),
+    '자르기 구간 왕복(#415)·소리 끄기 왕복(#1056), 키 없는 이전 저장본은 전체, 최소 길이 미만·깨진 값은 전체, 경계 보정과 제안 구간':
+        () {
+          const Duration videoDuration = Duration(seconds: 20);
+          final ShotTrimRange trim = ShotTrimRange.clamped(
+            start: const Duration(seconds: 3),
+            end: const Duration(seconds: 9),
+            videoDuration: videoDuration,
+          )!;
+          final ShotContent trimmedContent = ShotContent(
+            style: TrajectoryStyle.fallback,
+            trim: trim,
+          );
+          final ShotContent restored = ShotContent.fromJson(
+            _roundTripJson(trimmedContent.toJson())! as Map<Object?, Object?>,
+          );
+          expect(restored.trim, trim);
+          // 소리 끄기: 켠 샷만 키를 남기고, 키 없는 이전 저장본은 소리 있음
+          final ShotContent mutedContent = ShotContent(
+            style: TrajectoryStyle.fallback,
+            clipEdit: const ShotClipEdit(isSoundMuted: true),
+          );
+          expect(
+            ShotContent.fromJson(
+              _roundTripJson(mutedContent.toJson())! as Map<Object?, Object?>,
+            ).clipEdit,
+            mutedContent.clipEdit,
+          );
+          expect(trimmedContent.toJson().containsKey('clipEdit'), isFalse);
+          expect(mutedContent.hasSameEditAs(trimmedContent), isFalse);
+          expect(restored.hasSameEditAs(trimmedContent), isTrue);
+          expect(
+            ShotContent.fromJson(<String, Object?>{}).trim,
+            isNull,
+            reason: '키 없는 이전 저장본은 전체',
+          );
+          expect(
+            ShotTrimRange.fromJson(<String, Object?>{
+              'trimStartMicroseconds': 0,
+            }),
+            isNull,
+          );
+          expect(
+            ShotTrimRange.fromJson(<String, Object?>{
+              'trimStartMicroseconds': 1000000,
+              'trimEndMicroseconds': 1200000,
+            }),
+            isNull,
+            reason: '최소 길이(1초) 미만',
+          );
+          // 전체와 같으면 null, 끝 손잡이는 시작에서 최소 길이 아래로 못 옮김
+          expect(
+            ShotTrimRange.clamped(
+              start: Duration.zero,
+              end: videoDuration,
+              videoDuration: videoDuration,
+            ),
+            isNull,
+          );
+          expect(
+            ShotTrimRange.withDraggedEdge(
+              trim,
+              isStartDragged: false,
+              time: const Duration(seconds: 3),
+              videoDuration: videoDuration,
+            )!.duration,
+            ShotTrimRange.minimumDuration,
+          );
+          // 제안: 임팩트 2초 전 ~ 착지 2초 뒤, 타구가 없으면 없음, 거의 전체면 없음
+          final BallFlight flight = BallFlight(
+            impactTime: const Duration(seconds: 8),
             points: <TrajectoryPoint>[
               TrajectoryPoint(
-                time: const Duration(seconds: 2),
+                time: const Duration(seconds: 8),
                 position: const Offset(0.2, 0.8),
               ),
               TrajectoryPoint(
-                time: const Duration(seconds: 9),
+                time: const Duration(seconds: 11),
                 position: const Offset(0.8, 0.9),
               ),
             ],
-          ),
-        ], videoDuration: const Duration(seconds: 11)),
-        isNull,
-        reason: '줄어드는 길이가 최소 길이 미만이면 제안 없음',
-      );
-      expect(trim.countCutFlights(<BallFlight>[flight]), 1);
-      expect(suggestion.countCutFlights(<BallFlight>[flight]), 0);
-    },
+          );
+          final ShotTrimRange suggestion = ShotTrimRange.suggestedFor(
+            <BallFlight>[flight],
+            videoDuration: videoDuration,
+          )!;
+          expect(suggestion.start, const Duration(seconds: 6));
+          expect(suggestion.end, const Duration(seconds: 13));
+          expect(
+            ShotTrimRange.suggestedFor(
+              <BallFlight>[],
+              videoDuration: videoDuration,
+            ),
+            isNull,
+          );
+          expect(
+            ShotTrimRange.suggestedFor(<BallFlight>[
+              BallFlight(
+                impactTime: const Duration(seconds: 2),
+                points: <TrajectoryPoint>[
+                  TrajectoryPoint(
+                    time: const Duration(seconds: 2),
+                    position: const Offset(0.2, 0.8),
+                  ),
+                  TrajectoryPoint(
+                    time: const Duration(seconds: 9),
+                    position: const Offset(0.8, 0.9),
+                  ),
+                ],
+              ),
+            ], videoDuration: const Duration(seconds: 11)),
+            isNull,
+            reason: '줄어드는 길이가 최소 길이 미만이면 제안 없음',
+          );
+          expect(trim.countCutFlights(<BallFlight>[flight]), 1);
+          expect(suggestion.countCutFlights(<BallFlight>[flight]), 0);
+        },
     '저장된 자동 구간은 지금 타구에서 다시 계산(#819), 직접 정한 구간은 그대로': () {
       const Duration videoDuration = Duration(seconds: 20);
       BallFlight flight(int impactSeconds, int landingSeconds) => BallFlight(

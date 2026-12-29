@@ -396,6 +396,8 @@
   "editorPause": "Pause",
   "editorPreviousFrame": "Previous frame",
   "editorNextFrame": "Next frame",
+  "editorTurnSoundOff": "Turn sound off",
+  "editorTurnSoundOn": "Turn sound on",
   "editorHideLine": "Hide line",
   "editorShowLine": "Show line",
   "editorPlaybackSeconds": "{position} / {duration}s",
