@@ -31,7 +31,7 @@ class BsScissorButton extends StatefulWidget {
 class _BsScissorButtonState extends State<BsScissorButton>
     with SingleTickerProviderStateMixin {
   // 알약이 원 아래로 걸치는 높이
-  static const double _labelOverlap = 9;
+  static const double _labelOverlap = 11;
   // 가위날이 가장 오므라든 세로 배율
   static const double _closedBladeScale = 0.45;
 

@@ -14,6 +14,8 @@ abstract final class BsColors {
   // 탐색 장면: 채움 배경을 누르는 막, 무채색 영상을 누르는 막
   static const Color searchBackdropDim = Color(0xc7000000);
   static const Color searchSceneDim = Color(0xad000000);
+  // 유광 바닥에 비친 그림의 진하기 (불투명도만 씀)
+  static const Color stageReflection = Color(0x47ffffff);
   // 영상 칸 빈 바탕
   static const Color surface = Color(0xff151518);
   // 판 (화면 위 카드)
