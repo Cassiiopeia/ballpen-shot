@@ -1,24 +1,22 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
-import '../tokens/bs_colors.dart';
 import '../tokens/bs_haptics.dart';
-import '../tokens/bs_spacing.dart';
 
-/// 영상 위 끌기 손잡이: 아이콘 하나, 누르는 곳 48, 잡는 순간 햅틱
-class BsDragGrip extends StatelessWidget {
-  const BsDragGrip({
+/// 영상 위 보이지 않는 끌기 영역: 잡는 순간 햅틱, 끄는 동안의 상태는 부르는 쪽이 가짐
+class BsDragArea extends StatelessWidget {
+  const BsDragArea({
     super.key,
-    required this.icon,
     required this.semanticLabel,
     required this.onDragStarted,
     required this.onDragged,
+    required this.onDragEnded,
   });
 
-  final IconData icon;
   final String semanticLabel;
   final VoidCallback onDragStarted;
   // 직전 알림 뒤 움직인 거리 (논리 픽셀)
   final ValueChanged<Offset> onDragged;
+  final VoidCallback onDragEnded;
 
   @override
   Widget build(BuildContext context) {
@@ -31,17 +29,8 @@ class BsDragGrip extends StatelessWidget {
           onDragStarted();
         },
         onPanUpdate: (DragUpdateDetails details) => onDragged(details.delta),
-        child: SizedBox.square(
-          dimension: BsSizes.touchTarget,
-          child: Icon(
-            icon,
-            size: BsSizes.iconSmall,
-            color: BsColors.textPrimary,
-            shadows: const <Shadow>[
-              Shadow(color: BsColors.handleOutline, blurRadius: BsSpacing.xs),
-            ],
-          ),
-        ),
+        onPanEnd: (_) => onDragEnded(),
+        onPanCancel: onDragEnded,
       ),
     );
   }

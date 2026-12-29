@@ -100,8 +100,10 @@ abstract final class BsSizes {
   static const double rowButtonHeight = 36;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
   static const double floatingBarHeight = 48;
-  // 영상 고르기 위 남은 분석 수 알약의 최소 높이 (삭제 알림이 그 위에 뜸)
-  static const double floatingCountPillHeight = 40;
+  // 남은 분석 골프공: 머리 줄 크기, 시트 크기, 사이
+  static const double countBall = 24;
+  static const double countBallLarge = 48;
+  static const double countBallGap = 6;
   // 분석 카드의 그림 + 진행 고리 지름
   static const double analysisCardRing = 52;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 카드, 편집기 단계 막대)
@@ -181,17 +183,21 @@ abstract final class BsSizes {
   static const double sheetIllustration = 144;
   // 저장 화면의 가는 진행 선 두께
   static const double exportTrackHeight = 2;
+  // 저장 완료 빛의 굵기와 번짐
+  static const double exportLightWidth = 6;
+  static const double exportLightBlur = 4;
   // 가로 영상이 바탕과 만나는 위아래 경계를 녹이는 높이
   static const double exportEdgeFadeHeight = 40;
   // PRO 표식 높이(작게: 잠긴 자리 이름 옆, 크게: 제목 옆), 획 굵기
   static const double proMarkSmallHeight = 14;
   static const double proMarkHeight = 24;
   static const double proMarkStrokeWidth = 1.4;
-  // 구매 화면 첫 장면·구매 직후 장면 높이 (화면 높이 대비 상한은 화면이 정함)
-  static const double proHeroHeight = 360;
   // 맨 위까지 채운 시트를 내렸을 때 손잡이·닫기 단추 뒤 그늘 높이
   static const double scrolledTopScrimHeight = 72;
-  static const double proCelebrationHeight = 420;
+  // 구매 직후 장면 높이 (화면 높이 대비 상한은 화면이 정함)
+  static const double proCelebrationHeight = 520;
+  // PRO 첫 화면 아래로 살짝 보이는 다음 카드의 높이
+  static const double proPeekHeight = 104;
   // 설정 PRO 카드 최소 높이
   static const double proCardHeight = 128;
   // 구매 화면 그림 칸: 분석 영상 칸, 선 모양 칸, 효과 미리보기
@@ -204,6 +210,16 @@ abstract final class BsSizes {
   static const double proAppIcon = 32;
   // 분석 장면 높이 (분석 목록 시트 위 영상 장면, 궤적 대기 장면)
   static const double analysisSceneHeight = 160;
+  // 분석 목록 시트 위 무대 장면 높이, 장면 아래가 시트 바탕에 녹는 높이
+  static const double analysisStageHeight = 264;
+  static const double analysisStageFadeHeight = 56;
+  // 탐색 장면: 영상 가장자리가 배경에 녹는 폭, 빛 한 점의 반지름(장면 높이 대비), 점 반지름, 배경용 디코드 폭(작게 받아 키워 흐림 대신)
+  static const double searchEdgeFeather = 28;
+  static const double searchLightRadiusFraction = 0.3;
+  // 빛 반지름 상한 (영상 폭 대비: 좁은 세로 영상에서 좌우로 넘치지 않게)
+  static const double searchLightMaximumWidthFraction = 0.34;
+  static const double searchPointRadius = 3.2;
+  static const int searchBackdropDecodeWidth = 20;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)

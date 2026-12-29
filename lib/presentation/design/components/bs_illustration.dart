@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-/// 앱 그림 종류 > 자산 경로 (원본: 이미지 하네스의 3D 마스코트 WebP. 캐릭터는 투명 배경 512px, 장면은 1024x576)
+/// 앱 그림 종류 > 자산 경로 (원본: 이미지 하네스의 3D 마스코트 WebP 와 tool/ 렌더. 캐릭터는 투명 배경 512px, 장면은 1024x576)
 enum BsIllustrationKind {
   // 시작 화면: 궤적을 타고 날아가는 공
   homeFlight('assets/illustrations/ball_flight.webp'),
@@ -25,7 +25,9 @@ enum BsIllustrationKind {
   introBall('assets/illustrations/intro_ball.webp'),
   // 새 버전 안내 영상의 첫·마지막 장면 (tool/update_ball_scene.py 렌더)
   updateBallFirst('assets/illustrations/update_ball_first.webp'),
-  updateBallLast('assets/illustrations/update_ball_last.webp');
+  updateBallLast('assets/illustrations/update_ball_last.webp'),
+  // PRO 장면의 공: 옆빛, 원 밖 투명 (tool/pro_ball_still.py 렌더)
+  proBall('assets/illustrations/pro_ball.webp');
 
   // 새 버전 안내 영상: 소리 트랙 없음, 검정 바탕 3:4
   static const String updateBallVideoPath =

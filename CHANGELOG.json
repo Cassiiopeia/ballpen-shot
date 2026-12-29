@@ -1,14 +1,44 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T04:05:57Z",
-    "currentVersion": "0.91.0",
+    "lastUpdated": "2026-12-29T08:51:26Z",
+    "currentVersion": "0.92.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 133
+    "totalReleases": 134
   },
   "releases": [
+    {
+      "version": "0.92.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 1101,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * 분석, PRO, 저장 화면이 새 모습으로 바뀌었어요\n  * 예전에 저장한 샷에서도 착지점을 끌어 옮길 수 있다고 알려 드려요\n\n* **버그 수정**\n  * 처음 재생할 때 영상이 앞으로 되돌아가던 문제를 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "분석, PRO, 저장 화면이 새 모습으로 바뀌었어요",
+            "예전에 저장한 샷에서도 착지점을 끌어 옮길 수 있다고 알려 드려요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "처음 재생할 때 영상이 앞으로 되돌아가던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- A new look for analysis, PRO and saving\n- Saved shots from before now show how to drag the landing point too\n- Fixed the video jumping back when first played",
+        "ja-JP": "- 解析、PRO、保存の画面が新しくなりました\n- 以前保存したショットでも、着地点をドラッグして動かせることをお知らせします\n- 初めて再生するときに映像が前に戻る問題を修正しました"
+      }
+    },
     {
       "version": "0.91.0",
       "project_type": "flutter",

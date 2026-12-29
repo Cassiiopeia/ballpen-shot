@@ -17,6 +17,8 @@ Future<T?> showBsBottomSheet<T>({
   bool isScrimVisible = true,
   // true: 내용이 시트 가장자리·맨 위까지 채움 (손잡이는 내용 위에 겹침)
   bool isFullBleed = false,
+  // isFullBleed 시트의 면 색 (null: 앱 바탕)
+  Color? fullBleedColor,
   // 시트 면 전체를 감쌈 (열린 뒤 상태에 따라 끌어 닫기를 막는 시트용)
   Widget Function(Widget frame)? wrapFrame,
 }) {
@@ -39,6 +41,7 @@ Future<T?> showBsBottomSheet<T>({
       final Widget frame = BsSheetFrame(
         hasHandle: isDismissible,
         isFullBleed: isFullBleed,
+        fullBleedColor: fullBleedColor,
         child: builder(sheetContext),
       );
       return wrapFrame == null ? frame : wrapFrame(frame);
@@ -53,11 +56,13 @@ class BsSheetFrame extends StatelessWidget {
     required this.child,
     this.hasHandle = true,
     this.isFullBleed = false,
+    this.fullBleedColor,
   });
 
   final Widget child;
   final bool hasHandle;
   final bool isFullBleed;
+  final Color? fullBleedColor;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +73,7 @@ class BsSheetFrame extends StatelessWidget {
       return ClipRRect(
         borderRadius: corners,
         child: ColoredBox(
-          color: BsColors.background,
+          color: fullBleedColor ?? BsColors.background,
           child: SafeArea(
             top: false,
             child: Stack(

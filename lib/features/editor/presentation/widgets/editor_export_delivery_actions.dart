@@ -88,6 +88,7 @@ class EditorExportDeliveryActions extends ConsumerWidget {
         BsPillButton(
           label: texts.commonClose,
           isExpanded: true,
+          isTextOnly: true,
           onPressed: onClose,
         ),
       ],

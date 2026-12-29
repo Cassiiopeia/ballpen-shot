@@ -21,6 +21,9 @@ abstract final class BsMotion {
   static const Duration holdRepeatInterval = Duration(milliseconds: 100);
   // 착지 안내: 선 잔상이 갔다 돌아오는 주기, 옮긴 뒤 확인 표시 시간, 손잡이가 옅어지기까지
   static const Duration landingGuidePeriod = Duration(milliseconds: 2600);
+  // 남은 분석 골프공: 빛이 꺼지는 시간, 가득 찰 때 훑는 시간
+  static const Duration countBallOff = Duration(milliseconds: 450);
+  static const Duration countRefill = Duration(milliseconds: 900);
   static const Duration landingDoneHold = Duration(milliseconds: 1100);
   static const Duration landingKnobIdle = Duration(seconds: 4);
   // 재생 버튼 숨쉬기 주기, 선택 표시 맥동 주기
@@ -30,15 +33,21 @@ abstract final class BsMotion {
   static const Duration fadeIn = Duration(milliseconds: 200);
   static const Duration enter = Duration(milliseconds: 320);
   static const double enterRiseDistance = 8;
+  // 저장 완료 빛이 선 하나를 지나가는 시간
+  static const Duration exportLightPerLine = Duration(milliseconds: 1600);
   // 저장 완료: 어둡던 장면이 밝아지며 글자·버튼이 바뀌는 시간
   static const Duration exportReveal = Duration(milliseconds: 550);
   // 막대·진행 장면이 값을 따라가는 시간 (motion-fill 600ms)
   static const Duration fill = Duration(milliseconds: 600);
   // 무대 화면: 제목 > 설명 > 버튼이 차례로 올라오는 사이
   static const Duration stageStep = Duration(milliseconds: 90);
+  // 탐색 장면: 찾은 점 > 선 > 제 색까지 한 번, 다음 영상으로 녹아 바뀜
+  static const Duration searchFound = Duration(milliseconds: 1600);
+  static const Duration searchSceneSwap = Duration(milliseconds: 600);
+  // 탐색 빛이 다시 그려지는 간격 (초당 15회: 분석 속도를 빼앗지 않게)
+  static const Duration searchLightStep = Duration(milliseconds: 66);
   // 무대 화면의 빛 한 줄기: 한 바퀴(지나감 + 쉼), 그중 지나가는 비율
   static const Duration lightSweepPeriod = Duration(milliseconds: 3600);
-  static const double lightSweepTravelFraction = 0.5;
   // 순서대로 등장할 때 항목 사이 지연
   static const Duration staggerStep = Duration(milliseconds: 40);
   // 분석이 끝난 칸에 궤적이 그려지며 나타나는 시간

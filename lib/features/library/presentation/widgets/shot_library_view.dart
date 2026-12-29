@@ -40,6 +40,7 @@ class ShotLibraryView extends ConsumerStatefulWidget {
     this.onReanalyzeShotsPressed,
     this.analysisCard = const SizedBox.shrink(),
     this.headerTrailing = const SizedBox.shrink(),
+    this.filterTrailing = const SizedBox.shrink(),
   });
 
   final ValueChanged<Shot> onShotPressed;
@@ -59,6 +60,9 @@ class ShotLibraryView extends ConsumerStatefulWidget {
 
   // 머리 줄 오른쪽 끝, "선택" 앞 (설정 진입 버튼 등)
   final Widget headerTrailing;
+
+  // 필터 줄 오른쪽 끝 (남은 분석 표시)
+  final Widget filterTrailing;
 
   // 선택 모드가 아닐 때 아래에 떠 있는 주 버튼 (영상 고르기)
   final Widget bottomAction;
@@ -306,6 +310,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                   isSelecting: _isSelecting,
                   selectedShotCount: _selectedShots.length,
                   trailing: widget.headerTrailing,
+                  filterTrailing: widget.filterTrailing,
                   onSelectPressed: () => _setSelecting(true),
                   onFinishSelectionPressed: () => _setSelecting(false),
                   onSelectAllPressed: _onSelectAllPressed,

@@ -6,14 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/core/format/phrase_line_break.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
-import 'package:ballpen_shot/features/pro/presentation/pro_burst_scene.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_ball_stage.dart';
+import 'package:ballpen_shot/features/pro/presentation/pro_offer_first_page.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_comparison_table.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_feature_cards.dart';
-import 'package:ballpen_shot/features/pro/presentation/pro_shot_stack.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_icon_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pro_mark.dart';
@@ -26,7 +26,6 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/features/pro/application/promo_code_controller.dart';
 import 'package:ballpen_shot/features/pro/presentation/promo_code_field.dart';
 import 'package:ballpen_shot/features/pro/presentation/promo_code_labels.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_lit_ball_scene.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 평생 이용권 안내 시트 열기 (설정, 저장 완료, 잠긴 선, 하루 한도가 같이 씀). 반환: 닫을 때 PRO 여부
@@ -46,6 +45,7 @@ Future<bool> showProOfferSheet(
   await showBsBottomSheet<void>(
     context: context,
     isFullBleed: true,
+    fullBleedColor: BsColors.renderStage,
     builder: (BuildContext sheetContext) => ProOfferSheet(
       doneLabel: isFromLineChoice || onPickLines != null
           ? AppLocalizations.of(sheetContext).proPickLines
@@ -63,7 +63,8 @@ Future<bool> showProOfferSheet(
   return context.mounted && ref.read(featureAccessProvider).isPro;
 }
 
-/// 쌓이는 선 장면 + 큰 그림 + 비교표 + 고정 구매 줄. 구매가 확인되면 축하 화면으로 바뀜
+/// 첫 화면: 공에서 선이 솟는 장면 + 이름 + 사는 것 한 줄, 아래로 카드·비교표, 고정 구매 줄
+/// 구매가 확인되면 모든 선이 부채로 열리는 화면으로 바뀜
 /// 코드 링크: Android 는 구매 버튼 자리에 입력 칸, iOS 는 Apple 시트
 /// 큰 글자에서는 구매 상태 안내가 스크롤 안으로 들어가고 고정 영역은 버튼만
 class ProOfferSheet extends ConsumerStatefulWidget {
@@ -87,8 +88,9 @@ class ProOfferSheet extends ConsumerStatefulWidget {
 }
 
 class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
-  // 낮은 화면에서 장면이 차지하는 높이 상한 (화면 높이 비율)
-  static const double _sceneHeightFraction = 0.42;
+  // 산 뒤 장면의 높이 상한 (화면 높이 비율): 큰 글자 / 보통
+  static const double _largeTextSceneFraction = 0.4;
+  static const double _ownedSceneFraction = 0.58;
   // 이 글자 배율부터 안내 글을 고정 영역에서 뺌
   static const double _largeTextScale = 1.5;
 
@@ -128,81 +130,74 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
         _toBuyMessage(AppLocalizations.of(context), purchase);
     final bool isLargeText =
         MediaQuery.textScalerOf(context).scale(1) >= _largeTextScale;
-    final double sceneHeight = math.min(
-      BsSizes.proHeroHeight,
-      MediaQuery.sizeOf(context).height * _sceneHeightFraction,
-    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        // 낮은 화면·큰 글자에서는 위쪽만 스크롤, 구매 버튼은 항상 보임
+        // 첫 화면 아래는 스크롤, 구매 버튼은 항상 보임
         Flexible(
-          child: Stack(
-            children: <Widget>[
-              BsScrolledTopScrim(
-                child: BsBottomFade(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        SizedBox(
-                          height: sceneHeight,
-                          child: const ProShotStack(),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(BsSpacing.screenEdge),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) =>
+                Stack(
+                  children: <Widget>[
+                    BsScrolledTopScrim(
+                      child: BsBottomFade(
+                        child: SingleChildScrollView(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: <Widget>[
-                              const _BrandTitle(),
-                              const SizedBox(height: BsSpacing.xs),
-                              BsWordText(
-                                AppLocalizations.of(context).proSubtitle,
-                                style: _subtitleStyle,
+                              ProOfferFirstPage(
+                                availableHeight: constraints.maxHeight,
+                                isLargeText: isLargeText,
                               ),
-                              if (isLargeText && message != null) ...<Widget>[
-                                const SizedBox(height: BsSpacing.sm),
-                                // 버튼을 눌러 생긴 안내만 보이는 자리로 스크롤
-                                _ScrolledNotice(
-                                  message: message,
-                                  shouldReveal:
-                                      purchase.isPending ||
-                                      purchase.notice != ProNotice.none,
+                              Padding(
+                                padding: const EdgeInsets.all(
+                                  BsSpacing.screenEdge,
                                 ),
-                              ],
-                              const SizedBox(height: BsSpacing.lg),
-                              const ProFeatureCards(),
-                              const SizedBox(height: BsSpacing.md),
-                              const ProComparisonTable(),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    if (isLargeText &&
+                                        message != null) ...<Widget>[
+                                      const SizedBox(height: BsSpacing.sm),
+                                      // 버튼을 눌러 생긴 안내만 보이는 자리로 스크롤
+                                      _ScrolledNotice(
+                                        message: message,
+                                        shouldReveal:
+                                            purchase.isPending ||
+                                            purchase.notice != ProNotice.none,
+                                      ),
+                                    ],
+                                    const SizedBox(height: BsSpacing.lg),
+                                    const ProFeatureCards(),
+                                    const SizedBox(height: BsSpacing.md),
+                                    const ProComparisonTable(),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      top: BsSpacing.lg,
+                      right: BsSpacing.md,
+                      child: BsIconButton(
+                        icon: Icons.close_rounded,
+                        semanticLabel: AppLocalizations.of(context).commonClose,
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Positioned(
-                top: BsSpacing.lg,
-                right: BsSpacing.md,
-                child: BsIconButton(
-                  icon: Icons.close_rounded,
-                  semanticLabel: AppLocalizations.of(context).commonClose,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ),
-            ],
           ),
         ),
         _buildBuyBar(context, ref, message: isLargeText ? null : message),
       ],
     );
   }
-
-  static final TextStyle _subtitleStyle = BsTypography.body.copyWith(
-    color: BsColors.textSecondary,
-  );
 
   /// 구매 상태 안내 (없으면 null)
   String? _toNoticeMessage(AppLocalizations texts, ProNotice notice) =>
@@ -310,12 +305,12 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
 
   Widget _buildOwned(BuildContext context) {
     final AppLocalizations texts = AppLocalizations.of(context);
-    // 코드로 연 순간은 빛이 훑는 공 장면
-    final bool isOpenedByCode =
-        ref.watch(promoCodeProvider) == PromoCodeStatus.opened;
     final double sceneHeight = math.min(
       BsSizes.proCelebrationHeight,
-      MediaQuery.sizeOf(context).height * _sceneHeightFraction,
+      MediaQuery.sizeOf(context).height *
+          (MediaQuery.textScalerOf(context).scale(1) >= _largeTextScale
+              ? _largeTextSceneFraction
+              : _ownedSceneFraction),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -329,19 +324,27 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
                 children: <Widget>[
                   SizedBox(
                     height: sceneHeight,
-                    child: isOpenedByCode
-                        ? BsLitBallScene(description: texts.proOwnedTitle)
-                        : const ProBurstScene(),
+                    child: const ProBallStage(isFanned: true),
                   ),
-                  const SizedBox(height: BsSpacing.xl),
+                  const SizedBox(height: BsSpacing.md),
                   const Center(child: BsProMark(height: BsSizes.proMarkHeight)),
                   const SizedBox(height: BsSpacing.md),
-                  BsHeadline(texts.proOwnedTitle),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: BsSpacing.screenEdge,
+                    ),
+                    child: Text(
+                      PhraseLineBreak.apply(texts.proOwnedTitle),
+                      semanticsLabel: texts.proOwnedTitle,
+                      textAlign: TextAlign.center,
+                      style: BsTypography.stageTitle,
+                    ),
+                  ),
                   const SizedBox(height: BsSpacing.xs),
                   BsWordText(
                     texts.proOwnedSubtitle,
                     textAlign: TextAlign.center,
-                    style: _subtitleStyle,
+                    style: BsTypography.stageBody,
                   ),
                   const SizedBox(height: BsSpacing.xl),
                 ],
@@ -421,24 +424,4 @@ class _ScrolledNoticeState extends State<_ScrolledNotice> {
   @override
   Widget build(BuildContext context) =>
       BsWordText(widget.message, style: BsTypography.meta);
-}
-
-/// 앱 이름 + PRO 표식
-class _BrandTitle extends StatelessWidget {
-  const _BrandTitle();
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: BsSpacing.sm,
-      children: <Widget>[
-        Text(
-          AppLocalizations.of(context).appName,
-          style: BsTypography.headline,
-        ),
-        const BsProMark(height: BsSizes.proMarkHeight),
-      ],
-    );
-  }
 }

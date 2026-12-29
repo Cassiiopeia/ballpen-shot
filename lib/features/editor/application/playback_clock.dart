@@ -29,14 +29,13 @@ class PlaybackClock extends ChangeNotifier
   double _anchorSpeed;
   Duration _lastTickElapsed = Duration.zero;
   Duration _lastReportedPosition = Duration.zero;
-  // 재생을 시작한 위치, 영상이 여기서 움직였다고 알리기 전까지 시계를 세워 둠 (null: 움직이는 중)
-  Duration? _stalledAt;
 
   @override
   Duration get value => _position;
 
   /// 탐색 직후 호출: 컨트롤러 보고를 기다리지 않고 화면 시각 먼저 반영
   void jumpTo(Duration position) {
+    _lastReportedPosition = position;
     _setAnchor(position);
     _updatePosition(position);
   }
@@ -55,7 +54,7 @@ class PlaybackClock extends ChangeNotifier
     if (isPlaying && !_ticker.isActive) {
       _lastTickElapsed = Duration.zero;
       _setAnchor(playerValue.position);
-      _stalledAt = playerValue.position;
+      _lastReportedPosition = playerValue.position;
       _ticker.start();
     } else if (!isPlaying && _ticker.isActive) {
       _ticker.stop();
@@ -63,16 +62,6 @@ class PlaybackClock extends ChangeNotifier
 
     if (!isPlaying) {
       _syncToController();
-      return;
-    }
-
-    // 첫 장면이 실제로 움직인 보고부터 보간 시작 (처음 재생은 영상이 늦게 출발)
-    if (_stalledAt != null) {
-      if (playerValue.position == _stalledAt) return;
-      _stalledAt = null;
-      _lastReportedPosition = playerValue.position;
-      _setAnchor(playerValue.position);
-      _updatePosition(playerValue.position);
       return;
     }
 
@@ -91,13 +80,21 @@ class PlaybackClock extends ChangeNotifier
 
   void _onTick(Duration elapsed) {
     _lastTickElapsed = elapsed;
-    if (_stalledAt != null) return;
     final sinceAnchorMicroseconds =
         (elapsed - _anchorElapsed).inMicroseconds *
         _controller.value.playbackSpeed;
-    _updatePosition(
-      _anchorPosition + Duration(microseconds: sinceAnchorMicroseconds.round()),
-    );
+    Duration next =
+        _anchorPosition +
+        Duration(microseconds: sinceAnchorMicroseconds.round());
+    // 영상이 늦게 출발하거나 멈춰도 보고 위치를 허용 오차 넘게 앞서지 않음 (되돌아가는 보정이 생기지 않게)
+    final Duration limit =
+        _lastReportedPosition +
+        const Duration(milliseconds: maximumDriftMilliseconds);
+    if (next > limit) {
+      next = limit;
+      _setAnchor(limit);
+    }
+    _updatePosition(next);
   }
 
   void _syncToController() {

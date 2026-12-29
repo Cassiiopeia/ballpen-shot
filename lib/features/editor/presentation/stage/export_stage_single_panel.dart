@@ -45,6 +45,7 @@ ExportStagePanel buildExportSinglePanel(
     return (
       phaseKey: VideoExportStatus.completed,
       words: ExportStageWords(
+        isCompletion: true,
         title: export.isSavedToGallery
             ? texts.editorSavedToGallery
             : texts.editorExportCompleted,

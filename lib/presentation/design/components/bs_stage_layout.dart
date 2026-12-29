@@ -17,10 +17,13 @@ class BsStageLayout extends StatelessWidget {
     required this.title,
     this.body,
     required this.actions,
+    this.isSingleLineTitle = false,
   });
 
   final Widget scene;
   final String title;
+  // true: 제목을 한 줄로 두고 넘치면 줄임 (이름처럼 꺾이면 안 되는 제목)
+  final bool isSingleLineTitle;
   // 제목 아래 설명 (null: 없음)
   final String? body;
   // 아래 버튼 칸 (주 버튼은 BsPillButton isPrimary + isExpanded, 그 아래 글자만 버튼)
@@ -74,14 +77,7 @@ class BsStageLayout extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          BsRiseIn(
-            child: Text(
-              PhraseLineBreak.apply(title),
-              semanticsLabel: title,
-              textAlign: TextAlign.center,
-              style: BsTypography.stageTitle,
-            ),
-          ),
+          BsRiseIn(child: _buildTitle()),
           if (body != null) ...<Widget>[
             const SizedBox(height: BsSpacing.sm),
             BsRiseIn(
@@ -96,5 +92,18 @@ class BsStageLayout extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildTitle() {
+    final Widget text = Text(
+      isSingleLineTitle ? title : PhraseLineBreak.apply(title),
+      semanticsLabel: title,
+      maxLines: isSingleLineTitle ? 1 : null,
+      textAlign: TextAlign.center,
+      style: BsTypography.stageTitle,
+    );
+    return isSingleLineTitle
+        ? FittedBox(fit: BoxFit.scaleDown, child: text)
+        : text;
   }
 }
