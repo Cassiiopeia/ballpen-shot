@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
@@ -177,6 +178,10 @@ class FeatureAccess {
 
   /// 저장 배속·궤적 표시 방식 (false면 원래 속도·기본 표시)
   bool get hasAllExportChoices => !isLimited;
+
+  /// 간단한 편집(소리·비율·슬로모션) 공개 여부: false면 정식 빌드에서 버튼을 숨김 (#1056)
+  /// 공개할 때 true 로 바꿈. 이미 고른 값은 공개 여부와 무관하게 저장에 반영
+  static const bool isClipEditReleased = AppBuildFlavor.canUseDevTools;
 
   /// 원본 소리 끄기 (간단한 편집의 무료·PRO 구분은 여기 한 곳)
   bool get canMuteSound => true;

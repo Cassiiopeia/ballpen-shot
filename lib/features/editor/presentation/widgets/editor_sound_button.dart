@@ -19,6 +19,10 @@ class EditorSoundButton extends ConsumerWidget {
     final bool isSoundMuted = ref.watch(
       editorProvider.select((EditorState state) => state.clipEdit.isSoundMuted),
     );
+    // 공개 전에는 숨김, 이미 끈 샷은 다시 켤 수 있게 보임
+    if (!FeatureAccess.isClipEditReleased && !isSoundMuted) {
+      return const SizedBox.shrink();
+    }
     final AppLocalizations texts = AppLocalizations.of(context);
     return BsIconButton(
       icon: isSoundMuted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
