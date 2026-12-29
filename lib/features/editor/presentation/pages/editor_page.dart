@@ -153,10 +153,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
   /// 저장하고 닫기: 샷 저장(새 샷 또는 갱신) > 보관함으로 복귀(분석 대기열 분석 중이면 칸 강조 알림), 실패 시 다시 시도 확인
   Future<void> _saveAndClose() async {
     if (_isSavingShot) return;
-    setState(() => _isSavingShot = true);
-    final String? savedShotId = await _saveShot();
+    final String? savedShotId = await _saveShotBlockingInput();
     if (!mounted) return;
-    setState(() => _isSavingShot = false);
     if (savedShotId != null) {
       if (_hasUnrecordedGallerySave) {
         unawaited(
@@ -200,13 +198,23 @@ class _EditorPageState extends ConsumerState<EditorPage>
     notice.showShotSaved(savedShotId, canSaveVideo: canSaveVideo);
   }
 
+  /// 입력을 막고 샷 저장 > 저장한 샷 id (입력은 성공·실패 모두 다시 풂)
+  Future<String?> _saveShotBlockingInput() async {
+    setState(() => _isSavingShot = true);
+    try {
+      return await _saveShot();
+    } finally {
+      if (mounted) setState(() => _isSavingShot = false);
+    }
+  }
+
   /// 샷 저장 > 저장한 샷 id (실패면 null)
   Future<String?> _saveShot() async {
-    final EditorSession session = ref.read(editorSessionProvider);
-    final ShotContent content = ref
-        .read(editorProvider.notifier)
-        .contentToSave(shouldLeaveOutDrafts: session.analysisLink != null);
     try {
+      final EditorSession session = ref.read(editorSessionProvider);
+      final ShotContent content = ref
+          .read(editorProvider.notifier)
+          .contentToSave(shouldLeaveOutDrafts: session.analysisLink != null);
       final String savedShotId = await ref
           .read(shotLibraryProvider.notifier)
           .saveShot(
@@ -317,10 +325,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
     if (session.analysisResult != null) return true;
     if (!ref.read(isShotLibrarySupportedProvider)) return false;
-    setState(() => _isSavingShot = true);
-    final String? savedShotId = await _saveShot();
-    if (mounted) setState(() => _isSavingShot = false);
-    return savedShotId != null;
+    return await _saveShotBlockingInput() != null;
   }
 
   /// 닫기: 저장 안 한 변경이 있으면 확인 후 닫음
@@ -408,15 +413,19 @@ class _EditorPageState extends ConsumerState<EditorPage>
         // 입력 시트의 키보드가 올라와도 영상 크기 유지
         resizeToAvoidBottomInset: false,
         backgroundColor: BsColors.background,
-        body: EditorScreenLayout(
-          playback: _playback,
-          video: VideoPlayer(widget.controller),
-          videoAspectRatio: widget.controller.value.aspectRatio,
-          onClosePressed: _onClosePressed,
-          isShotSaveSupported: isShotLibrarySupported,
-          onExportPressed: canExportVideo ? _onExportPressed : null,
-          isSavingShot: _isSavingShot,
-          testBuildAction: _buildFieldFeedbackButtonOrNull(),
+        // 저장하는 동안의 편집은 저장본에 없이 닫혀 사라지므로 입력을 막음
+        body: AbsorbPointer(
+          absorbing: _isSavingShot,
+          child: EditorScreenLayout(
+            playback: _playback,
+            video: VideoPlayer(widget.controller),
+            videoAspectRatio: widget.controller.value.aspectRatio,
+            onClosePressed: _onClosePressed,
+            isShotSaveSupported: isShotLibrarySupported,
+            onExportPressed: canExportVideo ? _onExportPressed : null,
+            isSavingShot: _isSavingShot,
+            testBuildAction: _buildFieldFeedbackButtonOrNull(),
+          ),
         ),
       ),
     );

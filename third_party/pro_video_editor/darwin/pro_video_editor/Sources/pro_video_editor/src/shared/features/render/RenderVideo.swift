@@ -70,7 +70,6 @@ class RenderVideo {
                 volume: clip.volume,
                 playbackSpeed: clip.playbackSpeed,
                 reverseVideo: clip.reverseVideo,
-                holdsFirstFrame: clip.holdsFirstFrame,
                 transition: clip.transition
               )
             }
@@ -486,7 +485,7 @@ class RenderVideo {
         work[i + 1] = VideoClip(
           inputPath: next!.inputPath, startUs: nextStart + headSrc, endUs: nextEnd,
           volume: next!.volume, playbackSpeed: next!.playbackSpeed,
-          reverseVideo: next!.reverseVideo, holdsFirstFrame: next!.holdsFirstFrame,
+          reverseVideo: next!.reverseVideo,
           transition: next!.transition)
       } else {
         PluginLog.print("⚠️ Transition render failed at boundary \(i); hard cut")
@@ -505,7 +504,7 @@ class RenderVideo {
     return VideoClip(
       inputPath: clip.inputPath, startUs: clip.startUs, endUs: clip.endUs,
       volume: clip.volume, playbackSpeed: clip.playbackSpeed,
-      reverseVideo: clip.reverseVideo, holdsFirstFrame: clip.holdsFirstFrame, transition: nil)
+      reverseVideo: clip.reverseVideo, transition: nil)
   }
 
   /// Loads a clip's total duration in microseconds.

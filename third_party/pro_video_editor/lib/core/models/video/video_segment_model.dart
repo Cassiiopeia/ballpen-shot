@@ -21,7 +21,6 @@ class VideoSegment {
     this.transition,
     this.timelineStart,
     this.transform,
-    this.holdsFirstFrame = false,
   })  : assert(
           startTime == null || endTime == null || startTime < endTime,
           'startTime must be before endTime',
@@ -113,10 +112,6 @@ class VideoSegment {
   /// or fills the entire canvas if neither is set.
   final SegmentTransform? transform;
 
-  /// ballpen-shot (#533): Android 에서 첫 프레임을 구간 길이만큼 반복 (멈춘 화면).
-  /// Apple 합성기는 늘린 구간도 프레임마다 다시 그려 사용하지 않음.
-  final bool holdsFirstFrame;
-
   /// Converts this clip to a map for platform channel communication.
   Future<Map<String, dynamic>> toAsyncMap() async {
     final inputPath = await video.safeFilePath();
@@ -131,7 +126,6 @@ class VideoSegment {
       'transition': transition?.toMap(),
       'timelineStartUs': timelineStart?.inMicroseconds,
       'transform': transform?.toMap(),
-      'holdsFirstFrame': holdsFirstFrame,
     };
   }
 
@@ -157,7 +151,6 @@ class VideoSegment {
       transition: transition ?? this.transition,
       timelineStart: timelineStart ?? this.timelineStart,
       transform: transform ?? this.transform,
-      holdsFirstFrame: holdsFirstFrame,
     );
   }
 

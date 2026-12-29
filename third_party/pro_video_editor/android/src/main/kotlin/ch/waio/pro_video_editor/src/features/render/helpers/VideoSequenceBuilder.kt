@@ -320,9 +320,7 @@ class VideoSequenceBuilder(
 
         // Build EditedMediaItems for each clip
         val editedMediaItems = timelineClips.mapIndexed { index, clip ->
-            // ballpen-shot (#533): 이 구간까지의 출력 길이 (멈춘 화면이 끝나는 시각)
-            val outputEndUs = timelineClips.take(index + 1).sumOf(::clipOutputDurationUs)
-            buildEditedMediaItem(index, clip, normalizedAudioEffects, fadeInfos[index], outputEndUs)
+            buildEditedMediaItem(index, clip, normalizedAudioEffects, fadeInfos[index])
         }
 
         Log.d(RENDER_TAG, "Total EditedMediaItems created: ${editedMediaItems.size}")
@@ -524,17 +522,6 @@ class VideoSequenceBuilder(
         }
     }
 
-    // ballpen-shot (#781): 소리가 영상보다 긴 파일은 끝 40ms 에 프레임이 없어 멈춘 화면이 비거나 저장 실패
-    // 시작이 마지막 프레임 뒤면 길이는 두고 구간만 앞으로 당김
-    private fun includingLastFrame(clip: VideoClip): VideoClip {
-        val startUs = clip.startUs ?: return clip
-        val endUs = clip.endUs ?: return clip
-        val lastFramePtsUs = readLastFramePtsUs(clip.inputPath) ?: return clip
-        val shiftUs = startUs - lastFramePtsUs
-        if (shiftUs <= 0) return clip
-        return clip.copy(startUs = lastFramePtsUs, endUs = endUs - shiftUs)
-    }
-
     /**
      * Builds an EditedMediaItem for a single video clip with all effects.
      */
@@ -542,8 +529,7 @@ class VideoSequenceBuilder(
         index: Int,
         clip: VideoClip,
         normalizedAudioEffects: List<AudioProcessor>,
-        fadeInfo: ClipFadeInfo?,
-        outputEndUs: Long
+        fadeInfo: ClipFadeInfo?
     ): EditedMediaItem {
         Log.d(RENDER_TAG, "Processing clip $index: ${clip.inputPath}")
         val inputFile = File(clip.inputPath)
@@ -557,15 +543,13 @@ class VideoSequenceBuilder(
         // Build MediaItem with optional trimming
         val mediaItemBuilder = MediaItem.Builder().setUri(Uri.fromFile(inputFile))
 
-        // ballpen-shot (#781): 자를 구간은 멈춘 화면이면 마지막 프레임을 포함하게 당긴 값
-        val window = if (clip.holdsFirstFrame) includingLastFrame(clip) else clip
-        if (window.startUs != null || window.endUs != null) {
-            val startUs = window.startUs ?: 0L
-            val endUs = window.endUs ?: C.TIME_END_OF_SOURCE
-            val expectedDurationMs = if (window.endUs != null && window.startUs != null) {
-                (window.endUs - window.startUs) / 1000
-            } else if (window.endUs != null) {
-                window.endUs / 1000
+        if (clip.startUs != null || clip.endUs != null) {
+            val startUs = clip.startUs ?: 0L
+            val endUs = clip.endUs ?: C.TIME_END_OF_SOURCE
+            val expectedDurationMs = if (clip.endUs != null && clip.startUs != null) {
+                (clip.endUs - clip.startUs) / 1000
+            } else if (clip.endUs != null) {
+                clip.endUs / 1000
             } else {
                 -1L
             }
@@ -577,8 +561,8 @@ class VideoSequenceBuilder(
 
             val clippingConfigBuilder = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionUs(startUs)
-            if (window.endUs != null) {
-                clippingConfigBuilder.setEndPositionUs(window.endUs)
+            if (clip.endUs != null) {
+                clippingConfigBuilder.setEndPositionUs(clip.endUs)
             } else {
                 clippingConfigBuilder.setEndPositionMs(C.TIME_END_OF_SOURCE)
             }
@@ -688,19 +672,7 @@ class VideoSequenceBuilder(
         val clipSpeed = clip.playbackSpeed
         val finalAudioEffects: List<AudioProcessor> = if (clipSpeed != null && clipSpeed > 0f && clipSpeed != 1.0f) {
             Log.d(RENDER_TAG, "Clip $index playback speed: ${clipSpeed}x")
-            // ballpen-shot (#533): 멈춘 화면 구간은 프레임 반복 (overlay 보다 앞이라야 장마다 선이 그려짐)
-            if (clip.holdsFirstFrame) {
-                clipVideoEffects.add(
-                    0,
-                    HoldFirstFrameEffect(
-                        holdDurationUs = clipOutputDurationUs(clip),
-                        holdEndUs = outputEndUs,
-                        framePeriodUs = readFramePeriodUs(clip.inputPath),
-                    )
-                )
-            } else {
-                clipVideoEffects += SpeedChangeEffect(clipSpeed)
-            }
+            clipVideoEffects += SpeedChangeEffect(clipSpeed)
             perClipAudioProcessors.apply {
                 add(SonicAudioProcessor().apply { setSpeed(clipSpeed) })
             }

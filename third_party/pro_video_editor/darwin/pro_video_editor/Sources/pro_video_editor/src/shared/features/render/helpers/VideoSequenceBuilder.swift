@@ -194,14 +194,9 @@ internal class VideoSequenceBuilder {
           videoTrackTimeRange = videoTrack.timeRange
         }
       #endif
-      // ballpen-shot (#781): 멈춘 화면 구간은 길이를 두고 영상 트랙 안으로 당김
-      let windowTimeRange =
-        clip.holdsFirstFrame
-        ? includingLastFrame(rawClipTimeRange, videoTrackTimeRange: videoTrackTimeRange)
-        : rawClipTimeRange
       let clampedRange = CMTimeRangeGetIntersection(
-        windowTimeRange, otherRange: videoTrackTimeRange)
-      let clipTimeRange = clampedRange.duration > .zero ? clampedRange : windowTimeRange
+        rawClipTimeRange, otherRange: videoTrackTimeRange)
+      let clipTimeRange = clampedRange.duration > .zero ? clampedRange : rawClipTimeRange
       let clipDuration = clipTimeRange.duration
       let insertStart = totalDuration
       let sourceRanges: [CMTimeRange]
@@ -307,18 +302,6 @@ internal class VideoSequenceBuilder {
             } else {
               PluginLog.print("   ⚠️ AudioReverser returned nil, skipping audio for reversed clip")
             }
-          } else if clip.volume == 0, let speed = clip.playbackSpeed, speed > 0, speed < 1 {
-            // 소리 없는 늘임 구간(멈춘 화면): 원본 소리를 배속하면 1/32 아래에서 사라지므로 무음 파일을 넣음
-            let silenceURL = try Self.writeSilence(seconds: effectiveDuration.seconds)
-            reversedAudioTempURLs.append(silenceURL)
-            let silenceAsset = AVURLAsset(url: silenceURL)
-            if let silenceTrack = try? await MediaInfoExtractor.loadAudioTrack(from: silenceAsset) {
-              try sharedAudioTrack.insertTimeRange(
-                CMTimeRange(start: .zero, duration: effectiveDuration),
-                of: silenceTrack,
-                at: insertStart
-              )
-            }
           } else {
             var audioInsertTime = insertStart
             for sourceRange in sourceRanges {
@@ -416,31 +399,7 @@ internal class VideoSequenceBuilder {
     return CMTimeRange(start: startTime, duration: duration)
   }
 
-  // ballpen-shot (#781): 소리가 영상보다 긴 파일은 끝 40ms 에 프레임이 없어 멈춘 화면이 검거나 짧아짐
-  // 구간 끝이 영상 트랙 끝 뒤면 넘은 만큼 앞으로 당김
-  private func includingLastFrame(_ window: CMTimeRange, videoTrackTimeRange: CMTimeRange)
-    -> CMTimeRange
-  {
-    let overflow = CMTimeSubtract(window.end, videoTrackTimeRange.end)
-    guard overflow > .zero else { return window }
-    return CMTimeRange(start: CMTimeSubtract(window.start, overflow), duration: window.duration)
-  }
-
   /// Returns a frame-sized duration used for reverse rendering slices.
-  /// 지정 길이의 무음 PCM 파일 (합성 뒤 임시 파일과 함께 삭제)
-  private static func writeSilence(seconds: Double) throws -> URL {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent("silence_\(UUID().uuidString).caf")
-    let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-    let file = try AVAudioFile(forWriting: url, settings: format.settings)
-    let frameCount = AVAudioFrameCount((seconds * format.sampleRate).rounded(.up))
-    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount)!
-    buffer.frameLength = frameCount
-    memset(buffer.floatChannelData![0], 0, Int(frameCount) * MemoryLayout<Float>.size)
-    try file.write(from: buffer)
-    return url
-  }
-
   private func frameDuration(for nominalFrameRate: Float) -> CMTime {
     let fps = nominalFrameRate > 0 ? nominalFrameRate : 30.0
     let timescale = max(1, Int32(fps.rounded()))
@@ -529,7 +488,7 @@ internal class CustomVideoCompositionInstruction: NSObject, AVVideoCompositionIn
 {
   let timeRange: CMTimeRange
   let enablePostProcessing: Bool = false
-  // 겹침 층이 시각마다 바뀜: 원본 프레임이 같아도 출력 프레임마다 합성 (멈춘 화면이 잘리지 않음)
+  // 겹침 층이 시각마다 바뀜: 원본 프레임이 같아도 출력 프레임마다 합성
   let containsTweening: Bool = true
   let backgroundColor: CGColor?
   let layerInstructions: [AVVideoCompositionLayerInstruction]

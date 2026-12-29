@@ -188,16 +188,8 @@ class FileShotRepository implements ShotRepository {
         await _deleteQuietly(partialPath);
         return _index;
       }
-      // 원본 보존 후 같은 이름으로 SDR 사본 교체 (원본 이름 변경이 실패하면 사본만 버림)
-      try {
-        await File(videoPath).rename('$videoPath$hdrOriginalSuffix');
-        await File(partialPath).rename(videoPath);
-      } on FileSystemException catch (error) {
-        AppLogger.warning(
-          'shot library video color',
-          'swap failed : keep original',
-          error: error.message,
-        );
+      // 원본 보존 후 같은 이름으로 SDR 사본 교체 (교체 실패면 원본을 되돌리고 사본 버림)
+      if (!await ShotHdrSwapRecovery.swap(videoPath, partialPath)) {
         await _deleteQuietly(partialPath);
         return _index;
       }

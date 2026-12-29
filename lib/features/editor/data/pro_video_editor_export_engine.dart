@@ -10,12 +10,8 @@ import 'package:ballpen_shot/features/editor/data/hlg_sdr_source_converter.dart'
 
 /// pro_video_editor로 영상 합성: 겹침 그림 PNG를 구간마다 ImageLayer로 올려 mp4 저장
 /// Android 의 HLG 원본은 SDR 사본을 먼저 만들어 합성 (편집 화면과 같은 밝기, #531)
-/// 영상 끝을 넘는 궤적은 마지막 프레임 근처를 아주 느리게 늘린 구간을 끝에 붙여 멈춘 화면처럼 보이게 함 (소리 없음, #84)
 /// 좌우 반전은 영상에만 적용되고 겹침 그림에는 적용되지 않아(Android 처리 순서) 그림을 미리 뒤집어 받음
 class ProVideoEditorExportEngine implements VideoExportEngine {
-  // 멈춘 화면으로 늘릴 원본 끝부분 길이 (프레임 하나쯤)
-  static const Duration freezeSourceSpan = Duration(milliseconds: 40);
-
   // HLG 사본 파일 이름 뒤 글 (결과 파일 옆, 합성 뒤 삭제)
   static const String _sdrSourceSuffix = '.source-sdr.mp4';
 
@@ -45,8 +41,6 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required bool isMirrored,
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,
-    required Duration lastFrameHoldDuration,
-    required Duration sourceDuration,
     required Duration? trimStart,
     required Duration? trimEnd,
     required ValueChanged<double> onProgress,
@@ -64,8 +58,6 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
       videoSegments: _buildVideoSegments(
         sourceVideo: sourceVideo,
         playbackSpeedFactor: playbackSpeedFactor,
-        lastFrameHoldDuration: lastFrameHoldDuration,
-        sourceDuration: sourceDuration,
         trimStart: trimStart,
         trimEnd: trimEnd,
       ),
@@ -109,12 +101,10 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     }
   }
 
-  /// 본 구간 + 멈춘 화면 구간 (유지 시간이 있을 때만)
+  /// 원본 구간 1개: 자른 범위와 배속 적용 (영상 끝 뒤에 붙이는 구간 없음, #1050)
   List<VideoSegment> _buildVideoSegments({
     required EditorVideo sourceVideo,
     required double playbackSpeedFactor,
-    required Duration lastFrameHoldDuration,
-    required Duration sourceDuration,
     required Duration? trimStart,
     required Duration? trimEnd,
   }) {
@@ -128,19 +118,6 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
         endTime: trimEnd,
         playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
       ),
-      if (lastFrameHoldDuration > Duration.zero &&
-          sourceDuration > freezeSourceSpan)
-        VideoSegment(
-          video: sourceVideo,
-          startTime: sourceDuration - freezeSourceSpan,
-          endTime: sourceDuration,
-          // 원본 끝부분을 유지 시간만큼 늘림 (Android 는 첫 프레임 반복, 소리 길이는 배속으로)
-          playbackSpeed:
-              freezeSourceSpan.inMicroseconds /
-              lastFrameHoldDuration.inMicroseconds,
-          volume: 0,
-          holdsFirstFrame: true,
-        ),
     ];
   }
 

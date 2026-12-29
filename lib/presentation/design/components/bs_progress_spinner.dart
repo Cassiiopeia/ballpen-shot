@@ -22,19 +22,21 @@ class BsProgressSpinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double? progress = this.progress;
-    return SizedBox.square(
-      dimension:
-          dimension ?? (progress == null ? BsSizes.icon : BsSizes.iconSmall),
-      child: progress == null
-          ? const CircularProgressIndicator(
-              strokeWidth: BsSizes.progressStrokeWidth,
-            )
-          : CircularProgressIndicator(
-              value: progress,
-              strokeWidth: BsSizes.progressStrokeWidth,
-              color: isDanger ? BsColors.danger : BsColors.accent,
-              backgroundColor: BsColors.trackInactive,
-            ),
+    return RepaintBoundary(
+      child: SizedBox.square(
+        dimension:
+            dimension ?? (progress == null ? BsSizes.icon : BsSizes.iconSmall),
+        child: progress == null
+            ? const CircularProgressIndicator(
+                strokeWidth: BsSizes.progressStrokeWidth,
+              )
+            : CircularProgressIndicator(
+                value: progress,
+                strokeWidth: BsSizes.progressStrokeWidth,
+                color: isDanger ? BsColors.danger : BsColors.accent,
+                backgroundColor: BsColors.trackInactive,
+              ),
+      ),
     );
   }
 }
