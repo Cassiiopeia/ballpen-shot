@@ -29,6 +29,8 @@ class PlaybackClock extends ChangeNotifier
   double _anchorSpeed;
   Duration _lastTickElapsed = Duration.zero;
   Duration _lastReportedPosition = Duration.zero;
+  // 재생을 시작한 위치, 영상이 여기서 움직였다고 알리기 전까지 시계를 세워 둠 (null: 움직이는 중)
+  Duration? _stalledAt;
 
   @override
   Duration get value => _position;
@@ -53,6 +55,7 @@ class PlaybackClock extends ChangeNotifier
     if (isPlaying && !_ticker.isActive) {
       _lastTickElapsed = Duration.zero;
       _setAnchor(playerValue.position);
+      _stalledAt = playerValue.position;
       _ticker.start();
     } else if (!isPlaying && _ticker.isActive) {
       _ticker.stop();
@@ -60,6 +63,16 @@ class PlaybackClock extends ChangeNotifier
 
     if (!isPlaying) {
       _syncToController();
+      return;
+    }
+
+    // 첫 장면이 실제로 움직인 보고부터 보간 시작 (처음 재생은 영상이 늦게 출발)
+    if (_stalledAt != null) {
+      if (playerValue.position == _stalledAt) return;
+      _stalledAt = null;
+      _lastReportedPosition = playerValue.position;
+      _setAnchor(playerValue.position);
+      _updatePosition(playerValue.position);
       return;
     }
 
@@ -78,6 +91,7 @@ class PlaybackClock extends ChangeNotifier
 
   void _onTick(Duration elapsed) {
     _lastTickElapsed = elapsed;
+    if (_stalledAt != null) return;
     final sinceAnchorMicroseconds =
         (elapsed - _anchorElapsed).inMicroseconds *
         _controller.value.playbackSpeed;
