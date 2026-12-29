@@ -210,6 +210,8 @@ abstract final class BsSizes {
   // 탐색 장면: 영상 가장자리가 배경에 녹는 폭, 빛 한 점의 반지름(장면 높이 대비), 점 반지름, 배경용 디코드 폭(작게 받아 키워 흐림 대신)
   static const double searchEdgeFeather = 28;
   static const double searchLightRadiusFraction = 0.3;
+  // 빛 반지름 상한 (영상 폭 대비: 좁은 세로 영상에서 좌우로 넘치지 않게)
+  static const double searchLightMaximumWidthFraction = 0.4;
   static const double searchPointRadius = 3.2;
   static const int searchBackdropDecodeWidth = 20;
   static const double emptyIllustration = 180;

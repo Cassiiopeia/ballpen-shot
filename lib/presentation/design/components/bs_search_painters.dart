@@ -19,7 +19,8 @@ Rect _toSource(ui.Image image) =>
     Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
 
 /// 영상 가장자리를 배경에 녹임: 빈칸이 생긴 방향만 (saveLayer 안에서 dstIn)
-void featherEdges(Canvas canvas, Size size, Rect video) {
+/// 마스크는 영상보다 넓게 덮음 (경계 픽셀이 남아 얇은 테두리가 생기지 않게)
+void _featherEdges(Canvas canvas, Size size, Rect video) {
   final bool hasSideBars = video.width < size.width - 1;
   final Offset start = hasSideBars ? video.centerLeft : video.topCenter;
   final Offset end = hasSideBars ? video.centerRight : video.bottomCenter;
@@ -27,8 +28,9 @@ void featherEdges(Canvas canvas, Size size, Rect video) {
   if (length == 0) return;
   final double edge = math.min(0.5, BsSizes.searchEdgeFeather / length);
   canvas.drawRect(
-    video,
+    video.inflate(_maskOverdraw),
     Paint()
+      ..isAntiAlias = false
       ..blendMode = BlendMode.dstIn
       ..shader = ui.Gradient.linear(
         start,
@@ -44,31 +46,49 @@ void featherEdges(Canvas canvas, Size size, Rect video) {
   );
 }
 
-/// 바탕: 작게 받은 같은 장면으로 폭 채움(흐림 필터 없음) > 색 뺀 어두운 영상 > 찾은 만큼 제 색
-class BsSearchBasePainter extends CustomPainter {
-  const BsSearchBasePainter({
+const double _maskOverdraw = 2;
+
+// 밝기 가중 흑백
+const ColorFilter _grayscale = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
+
+/// 한 번만 그려 두는 장면 두 장: 어두운 무채색, 제 색 (바탕은 작게 받은 같은 장면, 흐림 필터 없음)
+/// 움직이는 동안에는 이 그림만 옮겨 그려 분석에 쓸 시간을 빼앗지 않음
+class BsSearchPlates {
+  BsSearchPlates({
     required this.image,
-    required this.backdrop,
-    required this.aspectRatio,
-    required this.colorAmount,
-  });
+    required ui.Image backdrop,
+    required double aspectRatio,
+    required this.size,
+    required this.pixelRatio,
+  }) : dim = _bake(image, backdrop, aspectRatio, size, pixelRatio, false),
+       color = _bake(image, backdrop, aspectRatio, size, pixelRatio, true);
 
   final ui.Image image;
-  final ui.Image backdrop;
-  final double aspectRatio;
-  // 0 어두운 무채색, 1 제 색
-  final double colorAmount;
+  final Size size;
+  final double pixelRatio;
+  final ui.Image dim;
+  final ui.Image color;
 
-  // 밝기 가중 흑백
-  static const ColorFilter _grayscale = ColorFilter.matrix(<double>[
-    0.2126, 0.7152, 0.0722, 0, 0, //
-    0.2126, 0.7152, 0.0722, 0, 0, //
-    0.2126, 0.7152, 0.0722, 0, 0, //
-    0, 0, 0, 1, 0,
-  ]);
+  void dispose() {
+    dim.dispose();
+    color.dispose();
+  }
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  static ui.Image _bake(
+    ui.Image image,
+    ui.Image backdrop,
+    double aspectRatio,
+    Size size,
+    double pixelRatio,
+    bool isColored,
+  ) {
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    final Canvas canvas = Canvas(recorder)..scale(pixelRatio);
     final Rect stage = Offset.zero & size;
     final FittedSizes cover = applyBoxFit(
       BoxFit.cover,
@@ -86,43 +106,64 @@ class BsSearchBasePainter extends CustomPainter {
       ..drawRect(stage, Paint()..color = BsColors.searchBackdropDim);
     final Rect video = toContainedRect(size, aspectRatio);
     canvas
-      ..saveLayer(video, Paint())
+      ..saveLayer(video.inflate(_maskOverdraw), Paint())
       ..drawImageRect(
         image,
         _toSource(image),
         video,
-        Paint()..colorFilter = _grayscale,
-      )
-      ..drawRect(video, Paint()..color = BsColors.searchSceneDim);
-    if (colorAmount > 0) {
-      canvas.drawImageRect(
-        image,
-        _toSource(image),
-        video,
-        Paint()..color = BsColors.accent.withValues(alpha: colorAmount),
+        isColored ? Paint() : (Paint()..colorFilter = _grayscale),
       );
+    if (!isColored) {
+      canvas.drawRect(video, Paint()..color = BsColors.searchSceneDim);
     }
-    featherEdges(canvas, size, video);
+    _featherEdges(canvas, size, video);
     canvas.restore();
+    final ui.Picture picture = recorder.endRecording();
+    final ui.Image plate = picture.toImageSync(
+      (size.width * pixelRatio).ceil(),
+      (size.height * pixelRatio).ceil(),
+    );
+    picture.dispose();
+    return plate;
+  }
+}
+
+/// 바탕: 어두운 장면 위에 찾은 만큼 제 색
+class BsSearchBasePainter extends CustomPainter {
+  const BsSearchBasePainter({required this.plates, required this.colorAmount});
+
+  final BsSearchPlates plates;
+  // 0 어두운 무채색, 1 제 색
+  final double colorAmount;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect stage = Offset.zero & size;
+    canvas.drawImageRect(plates.dim, _toSource(plates.dim), stage, Paint());
+    if (colorAmount <= 0) return;
+    canvas.drawImageRect(
+      plates.color,
+      _toSource(plates.color),
+      stage,
+      Paint()..color = BsColors.accent.withValues(alpha: colorAmount),
+    );
   }
 
   @override
   bool shouldRepaint(BsSearchBasePainter oldDelegate) =>
-      oldDelegate.image != image ||
-      oldDelegate.colorAmount != colorAmount ||
-      oldDelegate.aspectRatio != aspectRatio;
+      oldDelegate.plates != plates || oldDelegate.colorAmount != colorAmount;
 }
 
-/// 빛 한 점: 닿은 곳만 제 색, 가장자리는 흐림 (빛 둘레만 다시 그림)
+/// 빛 한 점: 닿은 곳만 제 색, 가장자리는 흐림 (빛 둘레의 작은 겹 하나만 다시 그림)
 class BsSearchLightPainter extends CustomPainter {
   BsSearchLightPainter({
-    required this.image,
+    required this.plates,
     required this.aspectRatio,
     required this.seconds,
     required this.strength,
   }) : super(repaint: seconds);
 
-  final ui.Image image;
+  final BsSearchPlates plates;
   final double aspectRatio;
   final ValueNotifier<double> seconds;
   // 0 꺼짐, 1 켜짐
@@ -132,7 +173,7 @@ class BsSearchLightPainter extends CustomPainter {
   /// 주로 하늘, 가끔 공 출발점 가까이
   static Offset toPosition(double time) {
     final double x =
-        0.5 + 0.27 * math.sin(time * 0.53) + 0.13 * math.sin(time * 1.31 + 1);
+        0.5 + 0.2 * math.sin(time * 0.53) + 0.1 * math.sin(time * 1.31 + 1);
     final double dip = math.pow(math.max(0, math.sin(time * 0.29)), 6) * 0.42;
     final double y =
         0.3 +
@@ -149,18 +190,34 @@ class BsSearchLightPainter extends CustomPainter {
     final Offset at = toPosition(seconds.value);
     final Offset center =
         video.topLeft + Offset(video.width * at.dx, video.height * at.dy);
-    final double radius = size.height * BsSizes.searchLightRadiusFraction;
+    // 좁은 세로 영상에서는 영상 폭에 맞춰 작게
+    final double radius = math.min(
+      size.height * BsSizes.searchLightRadiusFraction,
+      video.width * BsSizes.searchLightMaximumWidthFraction,
+    );
     final Rect bounds = Rect.fromCircle(
       center: center,
-      radius: radius,
-    ).intersect(video);
+      radius: radius + _maskOverdraw,
+    ).intersect(Offset.zero & size);
     if (bounds.isEmpty) return;
+    final double ratio = plates.pixelRatio;
     canvas
       ..saveLayer(bounds, Paint())
-      ..drawImageRect(image, _toSource(image), video, Paint())
-      ..drawRect(
+      ..drawImageRect(
+        plates.color,
+        Rect.fromLTRB(
+          bounds.left * ratio,
+          bounds.top * ratio,
+          bounds.right * ratio,
+          bounds.bottom * ratio,
+        ),
         bounds,
+        Paint(),
+      )
+      ..drawRect(
+        bounds.inflate(_maskOverdraw),
         Paint()
+          ..isAntiAlias = false
           ..blendMode = BlendMode.dstIn
           ..shader = ui.Gradient.radial(
             center,
@@ -172,14 +229,13 @@ class BsSearchLightPainter extends CustomPainter {
             ],
             const <double>[0, 0.35, 1],
           ),
-      );
-    featherEdges(canvas, size, video);
-    canvas.restore();
+      )
+      ..restore();
   }
 
   @override
   bool shouldRepaint(BsSearchLightPainter oldDelegate) =>
-      oldDelegate.image != image || oldDelegate.strength != strength;
+      oldDelegate.plates != plates || oldDelegate.strength != strength;
 }
 
 /// 찾은 점: 공이 간 순서대로 켜지며 짧게 번졌다 줄어듦

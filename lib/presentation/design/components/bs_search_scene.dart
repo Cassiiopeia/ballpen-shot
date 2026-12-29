@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../tokens/bs_motion.dart';
@@ -47,10 +47,9 @@ class _BsSearchSceneState extends State<BsSearchScene>
   );
   // 빛이 흐른 시간 (초): 반복 주기 없이 늘어남
   final ValueNotifier<double> _seconds = ValueNotifier<double>(0);
-  late final Ticker _lightTicker = createTicker(
-    (Duration elapsed) => _seconds.value =
-        elapsed.inMicroseconds / Duration.microsecondsPerSecond,
-  );
+  // Ticker 대신 타이머: 화면 주사율마다 프레임을 만들지 않고 정한 횟수만 다시 그림
+  Timer? _lightTimer;
+  BsSearchPlates? _plates;
   ImageStream? _imageStream;
   ImageStream? _backdropStream;
   late final ImageStreamListener _imageListener = ImageStreamListener(
@@ -82,7 +81,8 @@ class _BsSearchSceneState extends State<BsSearchScene>
   void dispose() {
     _imageStream?.removeListener(_imageListener);
     _backdropStream?.removeListener(_backdropListener);
-    _lightTicker.dispose();
+    _lightTimer?.cancel();
+    _plates?.dispose();
     _found.dispose();
     _seconds.dispose();
     super.dispose();
@@ -106,9 +106,21 @@ class _BsSearchSceneState extends State<BsSearchScene>
   void _syncMotion() {
     final bool isReduced = BsMotion.isReduced(context);
     final bool shouldMoveLight =
-        widget.isSearching && !widget.isFound && !isReduced;
-    if (shouldMoveLight && !_lightTicker.isActive) _lightTicker.start();
-    if (!shouldMoveLight && _lightTicker.isActive) _lightTicker.stop();
+        widget.isSearching &&
+        !widget.isFound &&
+        !isReduced &&
+        TickerMode.of(context);
+    if (!shouldMoveLight) {
+      _lightTimer?.cancel();
+      _lightTimer = null;
+    } else {
+      _lightTimer ??= Timer.periodic(
+        BsMotion.searchLightStep,
+        (_) => _seconds.value +=
+            BsMotion.searchLightStep.inMicroseconds /
+            Duration.microsecondsPerSecond,
+      );
+    }
     if (!widget.isFound) {
       _found.value = 0;
     } else if (isReduced) {
@@ -116,6 +128,26 @@ class _BsSearchSceneState extends State<BsSearchScene>
     } else if (!_found.isAnimating && _found.value == 0) {
       _found.forward();
     }
+  }
+
+  /// 장면 두 장은 크기·영상이 바뀔 때만 다시 만듦
+  BsSearchPlates _toPlates(ui.Image image, ui.Image backdrop, Size size) {
+    final double pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final BsSearchPlates? plates = _plates;
+    if (plates != null &&
+        plates.image == image &&
+        plates.size == size &&
+        plates.pixelRatio == pixelRatio) {
+      return plates;
+    }
+    plates?.dispose();
+    return _plates = BsSearchPlates(
+      image: image,
+      backdrop: backdrop,
+      aspectRatio: widget.aspectRatio,
+      size: size,
+      pixelRatio: pixelRatio,
+    );
   }
 
   @override
@@ -141,15 +173,17 @@ class _BsSearchSceneState extends State<BsSearchScene>
     double phase(double start, double end) =>
         ((found - start) / (end - start)).clamp(0, 1);
     final Rect video = toContainedRect(size, widget.aspectRatio);
+    final BsSearchPlates plates = _toPlates(image, backdrop, size);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        CustomPaint(
-          painter: BsSearchBasePainter(
-            image: image,
-            backdrop: backdrop,
-            aspectRatio: widget.aspectRatio,
-            colorAmount: BsMotion.curve.transform(phase(0, 0.85)),
+        // 빛이 움직여도 바탕은 다시 그리지 않음
+        RepaintBoundary(
+          child: CustomPaint(
+            painter: BsSearchBasePainter(
+              plates: plates,
+              colorAmount: BsMotion.curve.transform(phase(0, 0.85)),
+            ),
           ),
         ),
         // 다 봤는데 못 찾으면 빛만 조용히 꺼짐
@@ -159,12 +193,14 @@ class _BsSearchSceneState extends State<BsSearchScene>
           ),
           duration: BsMotion.resolve(context, BsMotion.searchSceneSwap),
           builder: (BuildContext context, double strength, Widget? child) =>
-              CustomPaint(
-                painter: BsSearchLightPainter(
-                  image: image,
-                  aspectRatio: widget.aspectRatio,
-                  seconds: _seconds,
-                  strength: strength,
+              RepaintBoundary(
+                child: CustomPaint(
+                  painter: BsSearchLightPainter(
+                    plates: plates,
+                    aspectRatio: widget.aspectRatio,
+                    seconds: _seconds,
+                    strength: strength,
+                  ),
                 ),
               ),
         ),
