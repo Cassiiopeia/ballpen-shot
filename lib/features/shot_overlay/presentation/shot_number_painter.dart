@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -22,6 +24,7 @@ class ShotNumberPainter extends CustomPainter {
     required this.readPosition,
     required this.isMirrored,
     required this.distanceUnit,
+    this.visibleArea = const Rect.fromLTWH(0, 0, 1, 1),
     super.repaint,
   });
 
@@ -42,12 +45,14 @@ class ShotNumberPainter extends CustomPainter {
   final Duration Function() readPosition;
   final bool isMirrored;
   final DistanceUnit distanceUnit;
+  // 저장에 남는 영역 (보이는 방향 0..1), 판은 이 안에 놓임
+  final Rect visibleArea;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final Duration time = readPosition();
-    final double scale = size.width / _referenceWidthPixels;
+    final double scale = size.width * visibleArea.width / _referenceWidthPixels;
     for (final ShotNumberWindow window in windows) {
       final double opacity = window.opacityAt(time);
       if (opacity <= 0 || window.flightIndex >= flights.length) continue;
@@ -111,7 +116,7 @@ class ShotNumberPainter extends CustomPainter {
 
   /// 타구마다 최종 값 판 자리 (올라가기가 끝난 시각 기준, 스코어 판이 피할 영역)
   List<Rect> finalPlatesOn(Size size) {
-    final double scale = size.width / _referenceWidthPixels;
+    final double scale = size.width * visibleArea.width / _referenceWidthPixels;
     return <Rect>[
       for (final ShotNumberWindow window in windows)
         if (window.flightIndex < flights.length)
@@ -195,12 +200,27 @@ class ShotNumberPainter extends CustomPainter {
           distanceUnit: distanceUnit,
         );
     final double inset = _edgeInset * scale;
+    // 저장 좌표 기준 남는 영역 (좌우 반전이면 가로가 뒤집힘)
+    final double areaLeft = isMirrored
+        ? 1 - visibleArea.right
+        : visibleArea.left;
+    final double minimumLeft = areaLeft * size.width + inset;
+    final double minimumTop = visibleArea.top * size.height + inset;
     final double left = (landing.dx * size.width - plateSize.width / 2).clamp(
-      inset,
-      size.width - inset - plateSize.width,
+      minimumLeft,
+      math.max(
+        minimumLeft,
+        (areaLeft + visibleArea.width) * size.width - inset - plateSize.width,
+      ),
     );
     final double top = (landing.dy * size.height - lift - plateSize.height)
-        .clamp(inset, size.height - inset - plateSize.height);
+        .clamp(
+          minimumTop,
+          math.max(
+            minimumTop,
+            visibleArea.bottom * size.height - inset - plateSize.height,
+          ),
+        );
     return Offset(left, top) & plateSize;
   }
 
@@ -232,5 +252,6 @@ class ShotNumberPainter extends CustomPainter {
       !listEquals(oldDelegate.windows, windows) ||
       oldDelegate.markers != markers ||
       oldDelegate.isMirrored != isMirrored ||
+      oldDelegate.visibleArea != visibleArea ||
       oldDelegate.distanceUnit != distanceUnit;
 }

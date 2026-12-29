@@ -19,6 +19,7 @@ class ShotScorecardPainter extends CustomPainter {
     required this.window,
     required this.readPosition,
     required this.isMirrored,
+    this.visibleArea = const Rect.fromLTWH(0, 0, 1, 1),
     this.fixedScale,
     this.avoidedAreas = ShotScorecardAvoidedAreas.none,
     super.repaint,
@@ -40,9 +41,15 @@ class ShotScorecardPainter extends CustomPainter {
   // 매 프레임 현재 영상 시각
   final Duration Function() readPosition;
   final bool isMirrored;
+  // 저장에 남는 영역 (보이는 방향 0..1), 판은 이 안에 놓임
+  final Rect visibleArea;
   // 모양 카드 미리보기 배율 (null: 영상 짧은 변 비율)
   final double? fixedScale;
   final ShotScorecardAvoidedAreas avoidedAreas;
+
+  // 그리는 동안의 영상 전체 크기와 남는 영역 원점 (피할 영역 좌표 변환)
+  Size _fullSize = Size.zero;
+  Offset _areaOrigin = Offset.zero;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -54,6 +61,17 @@ class ShotScorecardPainter extends CustomPainter {
         ..translate(size.width, 0)
         ..scale(-1, 1);
     }
+    // 남는 영역을 하나의 화면으로 보고 그림
+    final Rect area = Rect.fromLTRB(
+      visibleArea.left * size.width,
+      visibleArea.top * size.height,
+      visibleArea.right * size.width,
+      visibleArea.bottom * size.height,
+    );
+    _fullSize = size;
+    _areaOrigin = area.topLeft;
+    canvas.translate(area.left, area.top);
+    size = area.size;
     if (opacity < 1) {
       canvas.saveLayer(
         Offset.zero & size,
@@ -254,7 +272,14 @@ class ShotScorecardPainter extends CustomPainter {
     preferred: scorecard.placement,
     horizontalLefts: horizontalLefts,
     edgeInset: _edgeInset * scale,
-    avoidedAreas: avoidedAreas.areasOn(canvasSize, isMirrored: isMirrored),
+    avoidedAreas: <Rect>[
+      for (final Rect avoided in avoidedAreas.areasOn(
+        _fullSize,
+        isMirrored: isMirrored,
+        visibleArea: visibleArea,
+      ))
+        avoided.shift(-_areaOrigin),
+    ],
   );
 
   void _drawPlate(Canvas canvas, Rect plate, double scale) {
@@ -288,6 +313,7 @@ class ShotScorecardPainter extends CustomPainter {
       oldDelegate.scorecard != scorecard ||
       oldDelegate.window != window ||
       oldDelegate.isMirrored != isMirrored ||
+      oldDelegate.visibleArea != visibleArea ||
       !identical(oldDelegate.avoidedAreas.flights, avoidedAreas.flights) ||
       !listEquals(
         oldDelegate.avoidedAreas.numberWindows,

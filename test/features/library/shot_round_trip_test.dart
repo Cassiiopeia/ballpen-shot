@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
@@ -17,6 +19,9 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_virtual_span.dart';
+import 'package:ballpen_shot/features/editor/data/pro_video_editor_export_engine.dart';
+import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/table_test_runner.dart';
@@ -219,6 +224,53 @@ void main() {
         _roundTripJson(trimmedContent.toJson())! as Map<Object?, Object?>,
       );
       expect(restored.trim, trim);
+      // 소리 끄기: 켠 샷만 키를 남기고, 키 없는 이전 저장본은 소리 있음
+      final ShotContent mutedContent = ShotContent(
+        style: TrajectoryStyle.fallback,
+        clipEdit: const ShotClipEdit(isSoundMuted: true),
+      );
+      expect(
+        ShotContent.fromJson(
+          _roundTripJson(mutedContent.toJson())! as Map<Object?, Object?>,
+        ).clipEdit,
+        mutedContent.clipEdit,
+      );
+      expect(trimmedContent.toJson().containsKey('clipEdit'), isFalse);
+      expect(mutedContent.hasSameEditAs(trimmedContent), isFalse);
+      // 화면 비율: 키 왕복, 세로 영상 1:1 은 공 출발점을 안에 두고 픽셀은 짝수
+      const ShotClipEdit framed = ShotClipEdit(
+        aspectRatio: ShotAspectRatio.square,
+        frameCenter: Offset(0.5, 0.75),
+      );
+      expect(ShotClipEdit.fromJson(_roundTripJson(framed.toJson())), framed);
+      final ShotFrameArea frame = ShotFrame.of(
+        flights: <BallFlight>[
+          BallFlight(
+            points: const <TrajectoryPoint>[
+              TrajectoryPoint(time: Duration.zero, position: Offset(0.3, 0.9)),
+              TrajectoryPoint(
+                time: Duration(seconds: 2),
+                position: Offset(0.7, 0.05),
+              ),
+            ],
+          ),
+        ],
+        aspectRatio: ShotAspectRatio.square,
+        chosenCenter: null,
+        videoAspectRatio: 9 / 16,
+        isMirrored: false,
+      );
+      expect(frame.area.contains(const Offset(0.3, 0.9)), isTrue);
+      expect(frame.isLineCut, isTrue);
+      expect(
+        ProVideoEditorExportEngine.toCropPixels(
+          frame.area,
+          videoSize: const Size(1080, 1920),
+          isMirrored: false,
+          platform: TargetPlatform.iOS,
+        ).size,
+        const Size(1080, 1080),
+      );
       expect(restored.hasSameEditAs(trimmedContent), isTrue);
       expect(
         ShotContent.fromJson(<String, Object?>{}).trim,

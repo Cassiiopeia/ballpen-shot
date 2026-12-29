@@ -35,6 +35,7 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
     ShotNumberSettings numbers = ShotNumberSettings.hidden,
     this.scorecard = ShotScorecard.empty,
     bool isOverlayMotionEnabled = true,
+    this.visibleArea = const ui.Rect.fromLTWH(0, 0, 1, 1),
   }) : _scorecardWindow = ShotScorecardWindow.of(
          scorecard,
          isFadeEnabled: isOverlayMotionEnabled,
@@ -56,6 +57,8 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
   final List<ShotNumberWindow> _numberWindows;
   final ShotScorecard scorecard;
   final OverlayFadeWindow? _scorecardWindow;
+  // 저장에 남는 영상 영역 (화면에 고정되는 판의 배치 기준)
+  final ui.Rect visibleArea;
 
   @override
   Future<void> rasterizeToFile({
@@ -101,12 +104,14 @@ class TrajectoryOverlayRasterizer implements OverlayFrameRasterizer {
       readPosition: () => sampleTime,
       isMirrored: isMirrored,
       distanceUnit: distanceUnit,
+      visibleArea: visibleArea,
     ).paint(canvas, size);
     ShotScorecardPainter(
       scorecard: scorecard,
       window: _scorecardWindow,
       readPosition: () => sampleTime,
       isMirrored: isMirrored,
+      visibleArea: visibleArea,
       avoidedAreas: ShotScorecardAvoidedAreas(
         flights: flights,
         numberWindows: _numberWindows,

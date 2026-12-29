@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -8,6 +10,7 @@ import 'package:ballpen_shot/core/video/export_directory_name.dart';
 import 'package:ballpen_shot/features/editor/application/export_file_namer.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
@@ -47,7 +50,7 @@ class VideoExportService {
         videoDuration: request.videoDuration,
         videoFramesPerSecond: request.videoFramesPerSecond,
         fadeOutDuration: _fadeOutDuration,
-        playbackSpeedFactor: request.options.playbackSpeed.factor,
+        timeline: request.timeline,
         markerWindows: request.overlay.markers.hasVisibleMarker
             ? ShotMarkerWindow.windowsOf(request.flights)
             : const <ShotMarkerWindow>[],
@@ -63,19 +66,15 @@ class VideoExportService {
         trim: request.trim,
       );
 
-  /// 요청 > 저장될 영상 길이: 남기는 원본 구간 / 배속
-  Duration toSavedDuration(VideoExportRequest request) {
-    final Duration kept = request.trim?.duration ?? request.videoDuration;
-    return Duration(
-      microseconds: (kept.inMicroseconds / request.options.playbackSpeed.factor)
-          .round(),
-    );
-  }
+  /// 요청 > 저장될 영상 길이 (자른 구간, 저장 배속, 느린 구간)
+  Duration toSavedDuration(VideoExportRequest request) =>
+      request.timeline.outputDuration;
 
-  /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 또는 그릴 선·스코어 표시
+  /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 영상 편집, 또는 그릴 선·스코어 표시
   bool hasSomethingToSave(VideoExportRequest request) =>
       !request.options.isTrajectoryIncluded ||
       request.trim != null ||
+      !request.clipEdit.isNone ||
       !buildPlan(request).isEmpty;
 
   /// 영상 내보내기: 완료한 영상 경로 반환, 취소되면 VideoExportCancelledException
@@ -107,7 +106,7 @@ class VideoExportService {
     try {
       AppLogger.info(
         'video export start',
-        '${plan.slots.length} overlay frames, trim=${request.trim?.start.inMilliseconds}~${request.trim?.end.inMilliseconds}ms, mirrored=${request.isMirrored}, options=${request.options.resolution.name}/${request.options.playbackSpeed.name}/trajectory=$isTrajectoryIncluded',
+        '${plan.slots.length} overlay frames, trim=${request.trim?.start.inMilliseconds}~${request.trim?.end.inMilliseconds}ms, mirrored=${request.isMirrored}, muted=${request.clipEdit.isSoundMuted}, options=${request.options.resolution.name}/${request.options.playbackSpeed.name}/trajectory=$isTrajectoryIncluded',
       );
       onStageChanged(VideoExportStage.preparingOverlay);
       final List<OverlayFrameFile> overlayFrames = await _rasterizeFrames(
@@ -125,10 +124,11 @@ class VideoExportService {
         outputVideoPath: outputVideoPath,
         overlayFrames: overlayFrames,
         isMirrored: request.isMirrored,
+        isSoundMuted: request.clipEdit.isSoundMuted,
+        frameArea: _toFrameArea(request),
         targetShortSidePixels: request.options.resolution.shortSidePixels,
-        playbackSpeedFactor: request.options.playbackSpeed.factor,
-        trimStart: request.trim?.start,
-        trimEnd: _toTrimEnd(request),
+        videoDuration: request.videoDuration,
+        segments: request.timeline.segments,
         onProgress: (double renderProgress) => onProgress(
           rasterizeShare +
               (1 - rasterizeShare) * renderProgress.clamp(0.0, 1.0),
@@ -202,10 +202,10 @@ class VideoExportService {
     return outputVideoPath;
   }
 
-  /// 구간 끝이 영상 끝이면 null (끝을 자르지 않음)
-  Duration? _toTrimEnd(VideoExportRequest request) {
-    final Duration? trimEnd = request.trim?.end;
-    return trimEnd != null && trimEnd < request.videoDuration ? trimEnd : null;
+  /// 자를 것이 없으면 null
+  Rect? _toFrameArea(VideoExportRequest request) {
+    final Rect area = request.frame.area;
+    return area == ShotFrame.fullArea ? null : area;
   }
 
   /// 내보낸 영상과 그 임시 폴더 삭제 (결과 시트를 닫을 때)

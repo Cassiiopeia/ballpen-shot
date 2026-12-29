@@ -1,4 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
+
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 
 /// 파일로 저장된 겹침 그림 한 장과 보이는 구간
 @immutable
@@ -39,12 +43,16 @@ abstract interface class VideoExportEngine {
     required String outputVideoPath,
     required List<OverlayFrameFile> overlayFrames,
     required bool isMirrored,
+    // true: 소리 트랙 없이 저장
+    required bool isSoundMuted,
+    // 남길 영상 영역 (보이는 방향 0..1, null: 전체)
+    required Rect? frameArea,
     // null: 원본 해상도 유지
     required int? targetShortSidePixels,
-    required double playbackSpeedFactor,
-    // 남길 구간 (null: 처음부터 / 끝까지), 구간 밖은 읽지 않음
-    required Duration? trimStart,
-    required Duration? trimEnd,
+    // 원본 길이 (마지막 구간이 영상 끝인지 판단)
+    required Duration videoDuration,
+    // 남길 원본 구간과 배속 (시간 순), 구간 밖은 읽지 않음
+    required List<SpeedSegment> segments,
     required ValueChanged<double> onProgress,
   });
 

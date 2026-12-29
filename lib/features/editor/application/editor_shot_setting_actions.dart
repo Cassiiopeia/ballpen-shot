@@ -1,13 +1,17 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/library/application/auto_trim_setting.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 
-/// 샷 단위 설정 변경 (되돌리기 지원): 부가 요소, 자르기 구간
+/// 샷 단위 설정 변경 (되돌리기 지원): 부가 요소, 자르기 구간, 소리, 화면 비율, 느린 구간
 mixin EditorShotSettingActions on Notifier<EditorState> {
   void recordUndoPoint();
 
@@ -99,6 +103,43 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
     if (nextOverlay == state.overlay) return;
     if (shouldRecordUndo) recordUndoPoint();
     state = state.copyWith(overlay: nextOverlay);
+  }
+
+  /// 원본 소리 켜기 <-> 끄기 (되돌리기 1회)
+  void toggleSound() {
+    recordUndoPoint();
+    state = state.copyWith(
+      clipEdit: state.clipEdit.copyWith(
+        isSoundMuted: !state.clipEdit.isSoundMuted,
+      ),
+    );
+  }
+
+  /// 치는 순간 느리게 단계 변경 (되돌리기 1회)
+  void setSlowMotion(ShotSlowMotion slowMotion) {
+    if (slowMotion == state.clipEdit.slowMotion) return;
+    recordUndoPoint();
+    state = state.copyWith(
+      clipEdit: state.clipEdit.copyWith(slowMotion: slowMotion),
+    );
+  }
+
+  /// 저장 화면 비율 변경 (되돌리기 1회, 자리는 자동부터)
+  void setAspectRatio(ShotAspectRatio ratio) {
+    if (ratio == state.clipEdit.aspectRatio) return;
+    recordUndoPoint();
+    state = state.copyWith(clipEdit: state.clipEdit.withAspectRatio(ratio));
+  }
+
+  /// 화면 영역 끌어 옮기기 (delta: 보이는 방향 0..1 이동량, 끌기 시작에 recordUndoPoint 1회)
+  void dragFrame(Offset delta, {required double videoAspectRatio}) {
+    final Offset center = state.frameFor(videoAspectRatio).area.center + delta;
+    state = state.copyWith(
+      // 저장 좌표는 좌우 반전 전 기준
+      clipEdit: state.clipEdit.withFrameCenter(
+        state.isMirrored ? Offset(1 - center.dx, center.dy) : center,
+      ),
+    );
   }
 
   /// 자르기 구간 변경 (null: 전체, 되돌리기 1회, 바뀐 게 없으면 기록 안 함)

@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/editor/application/supported_slow_factor.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
+import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -21,6 +25,7 @@ class VideoExportRequest {
     this.overlay = ShotOverlay.none,
     this.isOverlayMotionEnabled = true,
     this.trim,
+    this.clipEdit = ShotClipEdit.none,
   });
 
   final String sourceVideoPath;
@@ -39,4 +44,24 @@ class VideoExportRequest {
   final bool isOverlayMotionEnabled;
   // 남길 구간 (null: 영상 전체), 구간 밖은 읽지도 인코딩하지도 않음
   final ShotTrimRange? trim;
+  // 소리 끄기 같은 영상 자체 편집
+  final ShotClipEdit clipEdit;
+
+  /// 원본 시각 <-> 저장 시각 (자르기, 저장 배속, 느린 구간)
+  OutputTimeline get timeline => OutputTimeline.of(
+    videoDuration: videoDuration,
+    trim: trim,
+    baseSpeed: options.playbackSpeed.factor,
+    slowFactor: clipEdit.supportedSlowFactor,
+    flights: flights,
+  );
+
+  /// 저장에 남길 영상 영역
+  ShotFrameArea get frame => ShotFrame.of(
+    flights: flights,
+    aspectRatio: clipEdit.aspectRatio,
+    chosenCenter: clipEdit.frameCenter,
+    videoAspectRatio: videoAspectRatio,
+    isMirrored: isMirrored,
+  );
 }

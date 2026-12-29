@@ -38,11 +38,14 @@ class BsFilmStrip extends StatefulWidget {
     this.onRangeDragEnd,
     this.isFittedToWidth = false,
     this.semanticLabel,
+    this.cellEdges,
   });
 
   // 현재 위치 (0..1)
   final double progress;
   final ValueChanged<double> onChanged;
+  // 칸 경계 (0..1), null: 같은 폭
+  final List<double>? cellEdges;
   // 필름 칸 수 (필름 길이 = 칸 수 x 칸 폭), 썸네일은 칸 순서대로 (모자라면 빈 칸)
   final int cellCount;
   final List<Uint8List> thumbnails;
@@ -286,6 +289,7 @@ class _BsFilmStripState extends State<BsFilmStrip>
               viewport: viewport,
               height: _grab.filmHeight,
               cellCount: widget.cellCount,
+              cellEdges: widget.cellEdges,
               thumbnails: widget.thumbnails,
               painter: BsFilmStripPainter(
                 bands: widget.bands,

@@ -7,6 +7,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/data/hlg_sdr_source_converter.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 
 /// pro_video_editor로 영상 합성: 겹침 그림 PNG를 구간마다 ImageLayer로 올려 mp4 저장
 /// Android 의 HLG 원본은 SDR 사본을 먼저 만들어 합성 (편집 화면과 같은 밝기, #531)
@@ -39,10 +40,11 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required String outputVideoPath,
     required List<OverlayFrameFile> overlayFrames,
     required bool isMirrored,
+    required bool isSoundMuted,
+    required Rect? frameArea,
     required int? targetShortSidePixels,
-    required double playbackSpeedFactor,
-    required Duration? trimStart,
-    required Duration? trimEnd,
+    required Duration videoDuration,
+    required List<SpeedSegment> segments,
     required ValueChanged<double> onProgress,
   }) async {
     _isCancelRequested = false;
@@ -50,16 +52,18 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     final EditorVideo sourceVideo = EditorVideo.file(
       await _prepareSource(sourceVideoPath, sdrSourcePath),
     );
-    final double resolutionScale = await _readResolutionScale(
+    final (Rect? cropPixels, double resolutionScale) = await _readOutputSize(
       sourceVideo,
-      targetShortSidePixels,
+      frameArea: frameArea,
+      isMirrored: isMirrored,
+      targetShortSidePixels: targetShortSidePixels,
     );
     final VideoRenderData renderData = VideoRenderData(
+      enableAudio: !isSoundMuted,
       videoSegments: _buildVideoSegments(
         sourceVideo: sourceVideo,
-        playbackSpeedFactor: playbackSpeedFactor,
-        trimStart: trimStart,
-        trimEnd: trimEnd,
+        videoDuration: videoDuration,
+        segments: segments,
       ),
       imageLayers: <ImageLayer>[
         for (final OverlayFrameFile frame in overlayFrames)
@@ -69,13 +73,20 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
             endTime: frame.endTime,
           ),
       ],
-      imageBytesWithCropping: shouldFlipBeforeOverlay(
-        isMirrored: isMirrored,
-        platform: defaultTargetPlatform,
-      ),
-      transform: isMirrored || resolutionScale != 1
+      // 자를 때는 겹침 그림(원본 크기)도 영상과 같이 잘림
+      imageBytesWithCropping:
+          cropPixels != null ||
+          shouldFlipBeforeOverlay(
+            isMirrored: isMirrored,
+            platform: defaultTargetPlatform,
+          ),
+      transform: isMirrored || cropPixels != null || resolutionScale != 1
           ? ExportTransform(
               flipX: isMirrored,
+              x: cropPixels?.left.round(),
+              y: cropPixels?.top.round(),
+              width: cropPixels?.width.round(),
+              height: cropPixels?.height.round(),
               scaleX: resolutionScale == 1 ? null : resolutionScale,
               scaleY: resolutionScale == 1 ? null : resolutionScale,
             )
@@ -101,39 +112,74 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     }
   }
 
-  /// 원본 구간 1개: 자른 범위와 배속 적용 (영상 끝 뒤에 붙이는 구간 없음, #1050)
+  /// 원본 구간마다 자른 범위와 배속 적용 (영상 끝 뒤에 붙이는 구간 없음, #1050)
   List<VideoSegment> _buildVideoSegments({
     required EditorVideo sourceVideo,
-    required double playbackSpeedFactor,
-    required Duration? trimStart,
-    required Duration? trimEnd,
+    required Duration videoDuration,
+    required List<SpeedSegment> segments,
   }) {
     return <VideoSegment>[
-      VideoSegment(
-        video: sourceVideo,
-        // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 구간 시작이 0인 출력 시간)
-        startTime: trimStart != null && trimStart > Duration.zero
-            ? trimStart
-            : null,
-        endTime: trimEnd,
-        playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
-      ),
+      for (final SpeedSegment segment in segments)
+        VideoSegment(
+          video: sourceVideo,
+          // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 첫 구간 시작이 0인 출력 시간)
+          startTime: segment.start > Duration.zero ? segment.start : null,
+          endTime: segment.end < videoDuration ? segment.end : null,
+          playbackSpeed: segment.speed == 1 ? null : segment.speed,
+        ),
     ];
   }
 
-  /// 목표 짧은 변 > 축소 배율 (원본이 목표 이하이거나 원본 크기를 읽지 못하면 1)
-  Future<double> _readResolutionScale(
-    EditorVideo sourceVideo,
-    int? targetShortSidePixels,
-  ) async {
-    if (targetShortSidePixels == null) return 1;
-    final VideoMetadata metadata = await ProVideoEditor.instance.getMetadata(
+  /// 영상 크기 > (자를 픽셀 영역, 축소 배율): 배율은 남는 화면의 짧은 변이 목표를 넘을 때만 1 미만
+  Future<(Rect?, double)> _readOutputSize(
+    EditorVideo sourceVideo, {
+    required Rect? frameArea,
+    required bool isMirrored,
+    required int? targetShortSidePixels,
+  }) async {
+    if (frameArea == null && targetShortSidePixels == null) return (null, 1.0);
+    final Size videoSize = (await ProVideoEditor.instance.getMetadata(
       sourceVideo,
-    );
-    final double sourceShortSide = metadata.resolution.shortestSide;
-    return sourceShortSide <= targetShortSidePixels
+    )).resolution;
+    final Rect? cropPixels = frameArea == null
+        ? null
+        : toCropPixels(
+            frameArea,
+            videoSize: videoSize,
+            isMirrored: isMirrored,
+            platform: defaultTargetPlatform,
+          );
+    final double shortSide = (cropPixels?.size ?? videoSize).shortestSide;
+    final double scale =
+        targetShortSidePixels == null || shortSide <= targetShortSidePixels
         ? 1
-        : targetShortSidePixels / sourceShortSide;
+        : targetShortSidePixels / shortSide;
+    return (cropPixels, scale);
+  }
+
+  /// 보이는 방향 0..1 영역 > 짝수 픽셀 사각 (인코더 조건)
+  /// Android 합성기는 좌우 반전일 때 x 를 한 번 더 뒤집어, 미리 뒤집어 넘김
+  @visibleForTesting
+  static Rect toCropPixels(
+    Rect area, {
+    required Size videoSize,
+    required bool isMirrored,
+    required TargetPlatform platform,
+  }) {
+    int toEven(double value) => (value / 2).floor() * 2;
+    final int width = toEven(area.width * videoSize.width);
+    final int height = toEven(area.height * videoSize.height);
+    final int left = toEven(area.left * videoSize.width);
+    final int top = toEven(area.top * videoSize.height);
+    final bool isMirrorUndoneByEngine =
+        isMirrored && platform == TargetPlatform.android;
+    return Rect.fromLTWH(
+      (isMirrorUndoneByEngine ? videoSize.width.round() - left - width : left)
+          .toDouble(),
+      top.toDouble(),
+      width.toDouble(),
+      height.toDouble(),
+    );
   }
 
   @override

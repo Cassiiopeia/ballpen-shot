@@ -69,7 +69,11 @@ class ShotScorecardAvoidedAreas {
   final DistanceUnit distanceUnit;
 
   /// 화면 좌표 사각 목록 (좌우 반전이면 뒤집힌 자리)
-  List<Rect> areasOn(Size size, {required bool isMirrored}) {
+  List<Rect> areasOn(
+    Size size, {
+    required bool isMirrored,
+    Rect visibleArea = const Rect.fromLTWH(0, 0, 1, 1),
+  }) {
     final List<Rect> areas = <Rect>[
       ..._lineAreas(size),
       ...ShotNumberPainter(
@@ -79,6 +83,7 @@ class ShotScorecardAvoidedAreas {
         readPosition: () => Duration.zero,
         isMirrored: isMirrored,
         distanceUnit: distanceUnit,
+        visibleArea: visibleArea,
       ).finalPlatesOn(size),
     ];
     if (!isMirrored) return areas;

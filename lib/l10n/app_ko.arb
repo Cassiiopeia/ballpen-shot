@@ -815,6 +815,11 @@
   "editorPause": "정지",
   "editorPreviousFrame": "이전 프레임",
   "editorNextFrame": "다음 프레임",
+  "editorTurnSoundOff": "소리 끄기",
+  "editorTurnSoundOn": "소리 켜기",
+  "editorFrameOriginal": "원본",
+  "editorFrameMove": "화면 옮기기",
+  "editorFrameLineCut": "선 일부가 잘려요 · 화살표를 끌어 옮기기",
   "editorHideLine": "선 숨기기",
   "editorShowLine": "선 보이기",
   "editorPlaybackSeconds": "{position} / {duration}초",
@@ -1163,6 +1168,22 @@
   "appUpdateDownloaded": "다 받았어요, 다시 시작하면 적용돼요",
   "appUpdateRestart": "다시 시작",
   "appUpdateSceneDescription": "빛이 골프공 표면을 훑는 장면",
+  "editorSlowMotionOff": "치는 순간 느리게",
+  "editorSlowMotionOn": "느리게 {speed}× · 저장 {seconds}초",
+  "@editorSlowMotionOff": {
+    "description": "필름 위 배지: 누르면 치는 순간 앞뒤를 느리게"
+  },
+  "@editorSlowMotionOn": {
+    "description": "배지: 느린 배속과 저장 영상 길이",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
   "proCodeRow": "프로모션 코드 입력",
   "proCodeLink": "프로모션 코드",
   "proCodeHint": "코드",

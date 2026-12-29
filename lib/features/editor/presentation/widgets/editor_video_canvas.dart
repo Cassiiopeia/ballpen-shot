@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_bounce_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_canvas_gesture_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_analysis_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_frame_viewfinder.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_tether.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_remove_badge.dart';
@@ -160,6 +161,13 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
               onEmptySpaceTapped: widget.onEmptySpaceTapped,
               videoAspectRatio: widget.videoAspectRatio,
             ),
+          ),
+          // 저장 화면 비율: 점 편집 층 위, 손잡이만 터치를 가짐
+          ValueListenableBuilder<bool>(
+            valueListenable: widget.isPointDragging,
+            builder: (BuildContext context, bool isDragging, Widget? frame) =>
+                Visibility(visible: !isDragging, child: frame!),
+            child: EditorFrameViewfinder(canvasZoom: widget.canvasZoom),
           ),
           EditorLandingTether(
             dragFocalPoint: _dragFocalPoint,
