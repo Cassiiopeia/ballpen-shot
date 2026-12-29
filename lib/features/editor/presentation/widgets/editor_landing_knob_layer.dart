@@ -63,7 +63,8 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   // 착지점 > 손잡이 거리 (끄는 동안 고정해 손잡이가 옆으로 튀지 않음)
   Offset _knobOffset = Offset.zero;
   bool _hasClosedSheet = false;
-  bool _hasShownCompleteLine = false;
+  // 완성 선 장면을 보여 준 선 끝 시각 (분석 초안이 최종 결과로 바뀌면 달라짐)
+  Duration? _shownLineEnd;
   // 끌기 시작 때의 착지점 저장 좌표 (옮겼는지 판정)
   Offset? _positionBeforeDrag;
 
@@ -112,13 +113,14 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     });
   }
 
-  /// 안내는 선이 다 그려진 장면에서 시작 (한 번만: 그 뒤 사용자가 옮긴 시각은 그대로)
+  /// 안내는 선이 다 그려진 장면에서 시작 (선 끝마다 한 번: 그 뒤 사용자가 옮긴 시각은 그대로)
   void _showCompleteLineOnce(BallFlight flight) {
-    if (_hasShownCompleteLine ||
+    final Duration lineEnd = flight.points.last.time;
+    if (_shownLineEnd == lineEnd ||
         widget.playback.videoDuration <= Duration.zero) {
       return;
     }
-    _hasShownCompleteLine = true;
+    _shownLineEnd = lineEnd;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.playback.isPlaying.value) return;
       if (!widget.playback.isLineComplete(flight)) {
