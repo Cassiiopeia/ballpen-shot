@@ -20,6 +20,13 @@ class _BsBallLightSceneState extends State<BsBallLightScene>
   // 렌더 750x1000, 공이 폭의 88%
   static const double _aspectRatio = 3 / 4;
   static const double _ballBrightness = 0.86;
+  // 공 가리개: 중심은 렌더 안 공 가운데, 반지름은 폭 비율 (0.430 까지 불투명, 0.438 에서 투명)
+  static const RadialGradient _ballMask = RadialGradient(
+    center: Alignment(0, 0.05),
+    radius: 0.438,
+    colors: <Color>[BsColors.maskOpaque, BsColors.transparent],
+    stops: <double>[0.982, 1],
+  );
 
   late final AnimationController _sweep = AnimationController(
     vsync: this,
@@ -50,9 +57,11 @@ class _BsBallLightSceneState extends State<BsBallLightScene>
       child: CustomPaint(
         foregroundPainter: _BallLightPainter(_sweep),
         // 공을 살짝 어둡게 깔아 지나가는 빛이 보이게 (검정 바탕은 그대로)
-        child: const ClipOval(
-          clipper: _BallClipper(),
-          child: Opacity(
+        // 공만 남김: 가장자리 1px 남짓을 옅게 (검정 바탕이 가는 테로 남지 않게)
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: _ballMask.createShader,
+          child: const Opacity(
             opacity: _ballBrightness,
             child: BsIllustration.fill(kind: BsIllustrationKind.updateBallLast),
           ),
@@ -64,25 +73,6 @@ class _BsBallLightSceneState extends State<BsBallLightScene>
 
 // 렌더 안 공의 가운데(폭·높이 비율)
 const Offset _ballCenterRatio = Offset(0.5, 0.525);
-
-/// 그림에서 공만 남김 (가장자리 빛까지 포함하는 반지름, 폭 비율)
-class _BallClipper extends CustomClipper<Rect> {
-  const _BallClipper();
-
-  static const double _radius = 0.446;
-
-  @override
-  Rect getClip(Size size) => Rect.fromCircle(
-    center: Offset(
-      size.width * _ballCenterRatio.dx,
-      size.height * _ballCenterRatio.dy,
-    ),
-    radius: size.width * _radius,
-  );
-
-  @override
-  bool shouldReclip(_BallClipper oldClipper) => false;
-}
 
 /// 공 위를 비스듬히 지나가는 빛 한 줄기 (지나간 뒤 잠시 쉼)
 class _BallLightPainter extends CustomPainter {
