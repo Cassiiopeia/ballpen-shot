@@ -41,6 +41,8 @@ abstract final class BsMotion {
   static const Duration fill = Duration(milliseconds: 600);
   // 무대 화면: 제목 > 설명 > 버튼이 차례로 올라오는 사이
   // 첫 실행 선 고르기: 완성된 선에 빛을 다시 보내는 주기
+  // 첫 실행 글: 클로즈업의 공을 가리지 않게 공이 떠난 뒤 등장 (영상 타격 1.5초)
+  static const Duration introTextDelay = Duration(milliseconds: 1900);
   static const Duration linePreviewPeriod = Duration(seconds: 4);
   static const Duration stageStep = Duration(milliseconds: 90);
   // 탐색 장면: 찾은 점 > 선 > 제 색까지 한 번, 다음 영상으로 녹아 바뀜

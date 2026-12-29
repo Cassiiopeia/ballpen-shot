@@ -40,10 +40,7 @@ class _IntroShotSceneState extends State<IntroShotScene>
   static const String _logTag = 'intro scene';
 
   // 완성된 선 위를 지나가는 빛의 주기
-  late final AnimationController _sheen = AnimationController(
-    vsync: this,
-    duration: BsMotion.linePreviewPeriod,
-  );
+  late final AnimationController _sheen;
   IntroDrivePath? _path;
   // 영상이 끝나 선이 완성된 상태
   bool _isSettled = false;
@@ -51,6 +48,11 @@ class _IntroShotSceneState extends State<IntroShotScene>
   @override
   void initState() {
     super.initState();
+    // 영상 전에 닫혀도 dispose 에서 새로 만들지 않게 미리 생성
+    _sheen = AnimationController(
+      vsync: this,
+      duration: BsMotion.linePreviewPeriod,
+    );
     unawaited(_loadPath());
   }
 

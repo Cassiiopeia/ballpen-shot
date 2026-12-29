@@ -47,13 +47,16 @@ class _IntroPageState extends ConsumerState<IntroPage>
   static const int _linePageIndex = 1;
   static const int _lastPageIndex = 2;
 
-  // 글·버튼이 차례로 들어오는 간격 (전체 0.4초)
+  // 글·버튼이 차례로 들어오는 간격
   static const Duration _entranceGap = BsMotion.staggerStep;
   static const int _entranceItemCount = 3;
 
   late final AnimationController _entrance = AnimationController(
     vsync: this,
-    duration: BsMotion.enter + _entranceGap * (_entranceItemCount - 1),
+    duration:
+        BsMotion.introTextDelay +
+        BsMotion.enter +
+        _entranceGap * (_entranceItemCount - 1),
   );
   final PageController _pageController = PageController();
   bool _hasStartedMotion = false;
@@ -413,13 +416,25 @@ class _IntroPageState extends ConsumerState<IntroPage>
   );
 
   /// 차례로 들어오기: 순번마다 간격만큼 늦게 시작, 투명 > 보임 + 아래에서 위로 8 (design-system motion-enter)
+  /// 주 버튼은 바로, 글은 공이 떠난 뒤
   Widget _buildEntrance({required int index, required Widget child}) {
+    final Duration start = index == _entranceItemCount - 1
+        ? Duration.zero
+        : BsMotion.introTextDelay + _entranceGap * index;
     final double startRatio =
-        (_entranceGap * index).inMicroseconds /
-        _entrance.duration!.inMicroseconds;
+        start.inMicroseconds / _entrance.duration!.inMicroseconds;
     final Animation<double> progress = CurvedAnimation(
       parent: _entrance,
-      curve: Interval(math.min(startRatio, 1), 1, curve: BsMotion.curve),
+      curve: Interval(
+        math.min(startRatio, 1),
+        math.min(
+          startRatio +
+              BsMotion.enter.inMicroseconds /
+                  _entrance.duration!.inMicroseconds,
+          1,
+        ),
+        curve: BsMotion.curve,
+      ),
     );
     return AnimatedBuilder(
       animation: progress,

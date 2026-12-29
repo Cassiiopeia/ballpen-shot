@@ -61,7 +61,7 @@ class _BsDriveSceneState extends State<BsDriveScene>
     Duration.zero,
   );
   // 재생기가 알려 준 시각 사이를 화면 주기로 메움
-  late final Ticker _ticker = createTicker(_onTick);
+  late final Ticker _ticker;
   final Stopwatch _sinceReported = Stopwatch();
   Duration _reported = Duration.zero;
   Duration _stalled = Duration.zero;
@@ -70,6 +70,13 @@ class _BsDriveSceneState extends State<BsDriveScene>
   bool _isReadingPosition = false;
   bool _isFinished = false;
   bool _hasFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 시작 전에 닫혀도 dispose 에서 새로 만들지 않게 미리 생성
+    _ticker = createTicker(_onTick);
+  }
 
   @override
   void didChangeDependencies() {
