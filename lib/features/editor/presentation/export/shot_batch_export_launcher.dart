@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/review/application/review_prompt_coordinator.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/ads/presentation/save_ad_break.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
@@ -34,12 +35,16 @@ Future<bool> showShotBatchExportSheet(
   final bool isMotionEnabled = !BsMotion.isReduced(context);
   final AdCoordinator adCoordinator = ref.read(adCoordinatorProvider.notifier);
   unawaited(adCoordinator.warmUp());
-  // 하나라도 저장되면 저장 한 번으로 셈 (시트를 먼저 닫아도, 광고 판정·복귀 광고 기준)
+  // 하나라도 저장되면 저장 한 번으로 셈 (시트를 먼저 닫아도, 광고 판정·복귀 광고·별점 요청 기준)
+  final ReviewPromptCoordinator reviewPrompt = ref.read(
+    reviewPromptCoordinatorProvider,
+  );
   bool isSaveCounted = false;
   void countSaveOnce() {
     if (isSaveCounted) return;
     isSaveCounted = true;
     unawaited(adCoordinator.noteSaveCompleted());
+    unawaited(reviewPrompt.recordSaveSucceeded());
   }
 
   // 저장을 누른 시점의 옵션으로 만든 묶음

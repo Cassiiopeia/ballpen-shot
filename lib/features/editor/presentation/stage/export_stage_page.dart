@@ -12,6 +12,7 @@ import 'package:ballpen_shot/features/editor/application/video_export_state.dart
 import 'package:ballpen_shot/features/editor/presentation/export/photo_save_denied_sheet.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_batch_panel.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_frame.dart';
+import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_review_trigger.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_scene.dart';
 import 'package:ballpen_shot/features/editor/presentation/stage/export_stage_single_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -190,7 +191,11 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
         (isBatch
             ? batch.savedCount > 0
             : export.status == VideoExportStatus.completed);
-    return ExportStageFrame(
+    // 별점 요청 대상: 갤러리에 담았고 실패한 건이 없는 완료
+    final bool isSaved =
+        isCompleted &&
+        (isBatch ? batch.failedIndexes.isEmpty : export.isSavedToGallery);
+    final ExportStageFrame frame = ExportStageFrame(
       phaseKey: panel.phaseKey,
       words: panel.words,
       buttons: panel.buttons,
@@ -200,6 +205,14 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
         isBusy: isBusy,
         isCompleted: isCompleted,
       ),
+    );
+    final VideoExportRequest? sceneRequest = _scene?.request;
+    return ExportStageReviewTrigger(
+      isSaved: isSaved && sceneRequest != null,
+      settleDuration: sceneRequest == null || BsMotion.isReduced(context)
+          ? Duration.zero
+          : exportStageSettleDurationOf(sceneRequest),
+      child: frame,
     );
   }
 

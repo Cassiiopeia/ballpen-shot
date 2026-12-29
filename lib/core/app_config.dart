@@ -10,6 +10,17 @@ abstract final class AppConfig {
   static const String privacyPolicyUrl =
       'https://cassiiopeia.github.io/ballpen-shot/privacy.html';
 
+  // App Store 앱 번호, Play 패키지 이름 (android/app/build.gradle.kts applicationId)
+  static const String appStorePageUrl =
+      'https://apps.apple.com/app/id6841714689';
+  static const String playStorePageUrl =
+      'https://play.google.com/store/apps/details?id=kr.suhsaechan.ballpen_shot';
+
+  /// 후기를 쓰는 스토어 페이지 (iOS 는 작성 화면, Play 는 앱 페이지)
+  static Uri toStoreReviewUri({required bool isApple}) => Uri.parse(
+    isApple ? '$appStorePageUrl?action=write-review' : playStorePageUrl,
+  );
+
   /// 처리방침 주소 + 앱 언어 (?lang=ko|en|ja, 페이지에 없는 언어는 영어)
   static Uri toPrivacyPolicyUri(String languageCode) => Uri.parse(
     privacyPolicyUrl,

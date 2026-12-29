@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/review/application/review_prompt_coordinator.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -47,6 +48,9 @@ Future<void> showShotVideoExportSheet(
       : null;
   final AdCoordinator adCoordinator = ref.read(adCoordinatorProvider.notifier);
   unawaited(adCoordinator.warmUp());
+  final ReviewPromptCoordinator reviewPrompt = ref.read(
+    reviewPromptCoordinatorProvider,
+  );
   // 시트가 열린 동안 끝까지 만든 저장만 셈 (광고 판정·복귀 광고 기준)
   final ProviderSubscription<VideoExportStatus> completionWatch = ref
       .listenManual(
@@ -87,7 +91,10 @@ Future<void> showShotVideoExportSheet(
         content: readContent(),
         isExportMirrored: mirrorChoice?.value,
         isOverlayMotionEnabled: !BsMotion.isReduced(context),
-        onSavedToGallery: onSavedToGallery,
+        onSavedToGallery: () {
+          onSavedToGallery();
+          unawaited(reviewPrompt.recordSaveSucceeded());
+        },
       ),
     );
   } finally {

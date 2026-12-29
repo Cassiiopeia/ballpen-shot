@@ -29,6 +29,7 @@ abstract final class BsRowIcons {
   static const IconData intro = Icons.slideshow_rounded;
   static const IconData editorGuide = Icons.help_outline_rounded;
   static const IconData feedback = Icons.mail_outline_rounded;
+  static const IconData rateApp = Icons.star_outline_rounded;
   static const IconData privacyPolicy = Icons.shield_outlined;
   static const IconData licenses = Icons.description_outlined;
   static const IconData appVersion = Icons.info_outline_rounded;
