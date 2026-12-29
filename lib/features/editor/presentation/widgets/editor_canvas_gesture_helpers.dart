@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/editor/application/canvas_view_transform.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notice_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/landing_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/landing_knob.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_knob_geometry.dart';
@@ -14,16 +15,18 @@ import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 int? takeLandingKnobAt(
   WidgetRef ref,
   CanvasViewTransform viewTransform,
-  Duration displayTime,
+  EditorPlayback playback,
   Offset viewportPosition,
 ) {
   final int? flightIndex = ref.read(landingKnobFlightIndexProvider);
   if (flightIndex == null) return null;
   final BallFlight flight = ref.read(editorProvider).flights[flightIndex];
+  // 보이지 않는 손잡이는 잡히지 않음
+  if (!playback.isLineComplete(flight)) return null;
   if (!LandingKnobGeometry.isHit(
     flight,
     viewTransform,
-    displayTime,
+    playback.position.value,
     viewportPosition,
   )) {
     return null;

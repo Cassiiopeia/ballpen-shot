@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
 import 'package:ballpen_shot/features/editor/application/landing_knob.dart';
@@ -21,12 +22,12 @@ class EditorPointHandleLayer extends ConsumerStatefulWidget {
     super.key,
     required this.canvasZoom,
     required this.isPointDragging,
-    required this.position,
+    required this.playback,
   });
 
   final ValueListenable<CanvasZoom> canvasZoom;
   final ValueListenable<bool> isPointDragging;
-  final ValueListenable<Duration> position;
+  final EditorPlayback playback;
 
   @override
   ConsumerState<EditorPointHandleLayer> createState() =>
@@ -93,20 +94,23 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
             (state.selectedFlight, state.selectedPointIndex, state.isMirrored),
       ),
     );
-    if (flight?.cameraMotion == null) {
+    if (flight == null) {
       return _buildHandles(
-        flight,
-        flight?.points ?? const <TrajectoryPoint>[],
+        null,
+        const <TrajectoryPoint>[],
         selectedPointIndex,
         isMirrored,
       );
     }
+    // 착지 점을 누가 그리는지는 시각에 따라 다름 (선이 덜 그려지면 착지 손잡이가 숨음)
     return ValueListenableBuilder<Duration>(
-      valueListenable: widget.position,
+      valueListenable: widget.playback.position,
       builder: (BuildContext context, Duration time, Widget? child) =>
           _buildHandles(
             flight,
-            flight!.pointsInFrameAt(time),
+            flight.cameraMotion == null
+                ? flight.points
+                : flight.pointsInFrameAt(time),
             selectedPointIndex,
             isMirrored,
           ),
@@ -117,7 +121,7 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
   Widget _buildTargetHandle() {
     final EditorState editorState = ref.watch(editorProvider);
     return ValueListenableBuilder<Duration>(
-      valueListenable: widget.position,
+      valueListenable: widget.playback.position,
       builder: (BuildContext context, Duration time, Widget? child) {
         final List<TrajectoryPoint> handlePoints =
             EditorTargetEditing.handlePointsAt(editorState, time);
@@ -159,7 +163,9 @@ class _EditorPointHandleLayerState extends ConsumerState<EditorPointHandleLayer>
           hasHandle: flight?.hasPointHandle,
           // 손잡이 층은 고른 타구만 그림: 손잡이가 붙은 타구면 착지 점은 손잡이 층 몫
           isLandingDrawnByKnob:
-              ref.watch(landingKnobFlightIndexProvider) != null,
+              flight != null &&
+              ref.watch(landingKnobFlightIndexProvider) != null &&
+              widget.playback.isLineComplete(flight),
         ),
       ),
     );

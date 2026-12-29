@@ -65,6 +65,13 @@ abstract class EditorPlayback {
       return;
     }
     final (Duration replayStart, Duration lineEnd) = loopRange;
+    final Duration stillTime = _toStillTime(flight, lineEnd);
+    _completeLineView = (stillTime: stillTime, replayStart: replayStart);
+    await seekTo(stillTime);
+  }
+
+  /// 선 끝 시각 > 정지해서 다 보이는 시각
+  Duration _toStillTime(BallFlight flight, Duration lineEnd) {
     // 장면 컷 뒤에는 선이 숨어 컷 직전, 영상보다 긴 비행은 영상 끝
     final Duration? visibleUntil = flight.visibleUntil;
     Duration stillTime = visibleUntil != null && lineEnd >= visibleUntil
@@ -72,17 +79,25 @@ abstract class EditorPlayback {
         : lineEnd;
     if (stillTime > videoDuration) stillTime = videoDuration;
     // 자른 구간 밖이면 탐색이 닿는 시각으로 (장면 판정과 같은 값)
-    stillTime = clampToPlayable(stillTime);
-    _completeLineView = (stillTime: stillTime, replayStart: replayStart);
-    await seekTo(stillTime);
+    return clampToPlayable(stillTime);
+  }
+
+  /// 지금 시각에 타구의 선이 끝까지 그려져 보이는지 (선을 만들 수 없는 타구는 항상)
+  bool isLineComplete(BallFlight flight) {
+    final (Duration, Duration)? loopRange = EditorFlightLoopPreview.toLoopRange(
+      flight,
+    );
+    if (loopRange == null) return true;
+    final Duration? visibleUntil = flight.visibleUntil;
+    if (visibleUntil != null && position.value >= visibleUntil) return false;
+    return position.value >= _toStillTime(flight, loopRange.$2) - frameStep;
   }
 
   /// 지금 시각이 완성 선 장면인지 (플레이어 보고 시각 차이는 한 프레임까지 허용)
   bool get isShowingCompleteLine {
     final ({Duration stillTime, Duration replayStart})? view =
         _completeLineView;
-    return view != null &&
-        (position.value - view.stillTime).abs() <= frameStep;
+    return view != null && (position.value - view.stillTime).abs() <= frameStep;
   }
 
   /// 완성 선 장면에 그대로 있으면 다시 시작할 시각 (한 번만, 다른 곳으로 옮겼으면 null)

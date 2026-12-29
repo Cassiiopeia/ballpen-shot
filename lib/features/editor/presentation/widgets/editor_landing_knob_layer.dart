@@ -63,6 +63,7 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   // 착지점 > 손잡이 거리 (끄는 동안 고정해 손잡이가 옆으로 튀지 않음)
   Offset _knobOffset = Offset.zero;
   bool _hasClosedSheet = false;
+  bool _hasShownCompleteLine = false;
   // 끌기 시작 때의 착지점 저장 좌표 (옮겼는지 판정)
   Offset? _positionBeforeDrag;
 
@@ -111,6 +112,21 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     });
   }
 
+  /// 안내는 선이 다 그려진 장면에서 시작 (한 번만: 그 뒤 사용자가 옮긴 시각은 그대로)
+  void _showCompleteLineOnce(BallFlight flight) {
+    if (_hasShownCompleteLine ||
+        widget.playback.videoDuration <= Duration.zero) {
+      return;
+    }
+    _hasShownCompleteLine = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.playback.isPlaying.value) return;
+      if (!widget.playback.isLineComplete(flight)) {
+        widget.playback.showCompleteLine(flight);
+      }
+    });
+  }
+
   /// 끌기 시작·끝: 눌림 표시, 착지점이 옮겨졌으면 확인 표시 + 안내 끝
   void _onDraggingChanged() {
     final bool isDragging = widget.isPointDragging.value;
@@ -151,7 +167,10 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
       ),
     );
     final bool isReduced = BsMotion.isReduced(context);
-    if (isGuideActive) _closeSheetOnce();
+    if (isGuideActive) {
+      _closeSheetOnce();
+      _showCompleteLineOnce(flight);
+    }
     if (isGuideActive && !isReduced) {
       if (!_guide.isAnimating) _guide.repeat();
     } else if (_guide.isAnimating) {
@@ -170,10 +189,15 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
         ]),
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
-            // 재생 중에는 숨김, 착지가 아닌 점을 끄는 동안에도 숨김
+            // 재생 중·선이 덜 그려진 시각에는 숨김, 착지가 아닌 점을 끄는 동안에도 숨김
             final bool isOtherPointDragging =
                 widget.isPointDragging.value && selected != flight.landingIndex;
-            if (widget.playback.isPlaying.value || isOtherPointDragging) {
+            final bool isLineMissing =
+                !widget.isPointDragging.value &&
+                !widget.playback.isLineComplete(flight);
+            if (widget.playback.isPlaying.value ||
+                isOtherPointDragging ||
+                isLineMissing) {
               return const SizedBox.shrink();
             }
             return _buildKnob(

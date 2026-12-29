@@ -268,7 +268,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             EditorPointHandleLayer(
               canvasZoom: widget.canvasZoom,
               isPointDragging: widget.isPointDragging,
-              position: widget.playback.position,
+              playback: widget.playback,
             ),
           ),
         ],

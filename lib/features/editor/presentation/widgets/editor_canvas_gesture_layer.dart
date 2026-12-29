@@ -143,7 +143,7 @@ class _EditorCanvasGestureLayerState
     final int? knobPointIndex = takeLandingKnobAt(
       ref,
       _viewTransform,
-      _displayTime,
+      widget.playback,
       viewportPosition,
     );
     _isPressOnLandingKnob = knobPointIndex != null;
