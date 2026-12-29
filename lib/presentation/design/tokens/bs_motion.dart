@@ -35,6 +35,8 @@ abstract final class BsMotion {
   // 무대 화면의 빛 한 줄기: 한 바퀴(지나감 + 쉼), 그중 지나가는 비율
   static const Duration lightSweepPeriod = Duration(milliseconds: 3600);
   static const double lightSweepTravelFraction = 0.5;
+  // 빈 홈의 티 장면 한 번: 놓임 > 빛 > 출발 > 선 > 빈 티 > 다시 놓임
+  static const Duration homeTeeStory = Duration(seconds: 7);
   // 순서대로 등장할 때 항목 사이 지연
   static const Duration staggerStep = Duration(milliseconds: 40);
   // 분석이 끝난 칸에 궤적이 그려지며 나타나는 시간

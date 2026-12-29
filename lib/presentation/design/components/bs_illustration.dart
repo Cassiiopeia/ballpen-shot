@@ -4,8 +4,11 @@ import 'package:flutter/widgets.dart';
 enum BsIllustrationKind {
   // 시작 화면: 궤적을 타고 날아가는 공
   homeFlight('assets/illustrations/ball_flight.webp'),
-  // 즐겨찾기 빈 상태
-  favoritesEmpty('assets/illustrations/ball_star.webp'),
+  // 빈 홈 장면의 두 층: 티·잔디, 그 위의 공 (tool/home_tee_scene.py 렌더)
+  homeTeeGround('assets/illustrations/home_tee_ground.webp'),
+  homeTeeBall('assets/illustrations/home_tee_ball.webp'),
+  // 즐겨찾기 빈 상태: 빈 티
+  favoritesEmpty('assets/illustrations/empty_tee.webp'),
   // 분석 목록 시트 머리
   analysisSearching('assets/illustrations/ball_search.webp'),
   // 작업 완료·실패 (영상 저장, 분석 목록)
