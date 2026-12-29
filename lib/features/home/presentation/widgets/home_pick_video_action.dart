@@ -152,7 +152,6 @@ class HomePickVideoAction extends ConsumerWidget {
     );
   }
 
-  /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
   /// 다 씀 상태에서 누름: 날짜를 새로 읽어 풀렸으면 영상 고르기, 아니면 안내 시트 (타이머 지연·시계 변경 대비)
   Future<void> _onUsedUpPressed(BuildContext context, WidgetRef ref) async {
     final int? remaining = await readRemainingAnalysisCount(ref);
@@ -161,6 +160,7 @@ class HomePickVideoAction extends ConsumerWidget {
     await showDailyLimitSheet(context, ref);
   }
 
+  /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
   /// 오늘 수를 다 쓰면 버튼은 지금 할 수 있는 일(PRO 보기)을 말함
   Widget _buildPickVideoButton(
     BuildContext context,

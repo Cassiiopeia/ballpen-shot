@@ -80,10 +80,10 @@ class HomeStartView extends StatelessWidget {
       children: <Widget>[
         const Flexible(child: BsRiseIn(child: HomeCoursePreview())),
         const SizedBox(height: BsSpacing.xl),
-        Text(
-          texts.appName,
-          textAlign: TextAlign.center,
-          style: BsTypography.display,
+        // 큰 글자에서도 이름은 한 줄 (넘치면 줄임)
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(texts.appName, maxLines: 1, style: BsTypography.display),
         ),
         const SizedBox(height: BsSpacing.sm),
         Text(
