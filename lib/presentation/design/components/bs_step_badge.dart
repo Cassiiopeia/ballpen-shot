@@ -6,6 +6,7 @@ import '../tokens/bs_radius.dart';
 import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_pressable.dart';
+import 'bs_swap_transition.dart';
 
 /// 누를 때마다 단계가 넘어가는 배지: 글자 + 단계 점(지금 단계만 길게 늘어남)
 /// 켠 단계는 흰 바탕, 끈 단계(0)는 영상 판 색 + 선. 누름 높이 44
@@ -56,10 +57,14 @@ class BsStepBadge extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
-                    label,
-                    maxLines: 1,
-                    style: BsTypography.label.copyWith(color: foreground),
+                  // 누를 때마다 새 단계 글자(배속 숫자)가 올라오며 바뀜
+                  BsSwapTransition(
+                    child: Text(
+                      label,
+                      key: ValueKey<String>(label),
+                      maxLines: 1,
+                      style: BsTypography.label.copyWith(color: foreground),
+                    ),
                   ),
                   const SizedBox(width: BsSpacing.sm),
                   for (int index = 0; index < stepCount; index++)
