@@ -408,15 +408,19 @@ class _EditorPageState extends ConsumerState<EditorPage>
         // 입력 시트의 키보드가 올라와도 영상 크기 유지
         resizeToAvoidBottomInset: false,
         backgroundColor: BsColors.background,
-        body: EditorScreenLayout(
-          playback: _playback,
-          video: VideoPlayer(widget.controller),
-          videoAspectRatio: widget.controller.value.aspectRatio,
-          onClosePressed: _onClosePressed,
-          isShotSaveSupported: isShotLibrarySupported,
-          onExportPressed: canExportVideo ? _onExportPressed : null,
-          isSavingShot: _isSavingShot,
-          testBuildAction: _buildFieldFeedbackButtonOrNull(),
+        // 저장하는 동안의 편집은 저장본에 없이 닫혀 사라지므로 입력을 막음
+        body: AbsorbPointer(
+          absorbing: _isSavingShot,
+          child: EditorScreenLayout(
+            playback: _playback,
+            video: VideoPlayer(widget.controller),
+            videoAspectRatio: widget.controller.value.aspectRatio,
+            onClosePressed: _onClosePressed,
+            isShotSaveSupported: isShotLibrarySupported,
+            onExportPressed: canExportVideo ? _onExportPressed : null,
+            isSavingShot: _isSavingShot,
+            testBuildAction: _buildFieldFeedbackButtonOrNull(),
+          ),
         ),
       ),
     );
