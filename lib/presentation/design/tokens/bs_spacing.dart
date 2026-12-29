@@ -181,6 +181,8 @@ abstract final class BsSizes {
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
   static const double sheetIllustration = 144;
+  // 시트의 실사 공 장면 높이 (3:4 틀이라 위아래 여백을 포함)
+  static const double sheetBallScene = 184;
   // 저장 화면의 가는 진행 선 두께
   static const double exportTrackHeight = 2;
   // 저장 완료 빛의 굵기와 번짐

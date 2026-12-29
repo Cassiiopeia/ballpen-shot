@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/features/home/application/crash_report_prompt.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_permission_prompt_sheet.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 크래시 보고 시트: [보고서 보내기] 의견 보내기 화면 열기, [보내지 않기] 같은 종료는 다시 묻지 않음
@@ -22,7 +23,10 @@ abstract final class CrashReportPromptSheet {
     final AppLocalizations texts = AppLocalizations.of(context);
     return showBsPermissionPromptSheet(
       context: context,
-      illustration: BsIllustrationKind.taskFailed,
+      visual: const BsIllustration(
+        kind: BsIllustrationKind.taskFailed,
+        size: BsSizes.sheetIllustration,
+      ),
       title: texts.homeCrashPromptTitle,
       primaryLabel: texts.homeCrashPromptAccept,
       onPrimaryPressed: () {
