@@ -128,7 +128,7 @@ import os
     }
   }
 
-  // App Store 코드 사용 시트 (비소모성 상품 코드는 iOS 16.3부터): opened, unsupported, failed
+  // App Store 코드 사용 시트 (비소모성 상품 코드는 iOS 16.3부터): closed, unsupported, failed
   private func registerOfferCodeChannel(with registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "OfferCodeChannel") else { return }
     let channel = FlutterMethodChannel(
@@ -154,7 +154,7 @@ import os
       Task { @MainActor in
         do {
           try await AppStore.presentOfferCodeRedeemSheet(in: windowScene)
-          result("opened")
+          result("closed")
         } catch {
           result("failed")
         }

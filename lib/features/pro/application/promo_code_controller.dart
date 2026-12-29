@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
 import 'package:ballpen_shot/features/pro/data/store_promo_code_redemption.dart';
 import 'package:ballpen_shot/features/pro/domain/promo_code_redemption.dart';
@@ -35,9 +36,11 @@ final promoCodeProvider =
       PromoCodeController.new,
     );
 
-/// 코드 화면 열기 > 복귀 때 보유 조회(시간 제한) > 열림 / 적용된 코드 없음
+/// 코드 화면 열기 > 복귀 또는 시트 닫힘 때 보유 조회(시간 제한, 한 번만) > 열림 / 적용된 코드 없음
 /// 결제 기록이 늦게 도착해도 PRO 가 되면 열림으로 바뀜
 class PromoCodeController extends Notifier<PromoCodeStatus> {
+  static const String _logTag = 'pro';
+
   // 돌아온 뒤 확인을 이어 가는 시간과 다시 묻는 간격
   static const Duration checkTimeout = Duration(seconds: 10);
   static const Duration checkInterval = Duration(seconds: 2);
@@ -71,10 +74,19 @@ class PromoCodeController extends Notifier<PromoCodeStatus> {
     final PromoRedeemStart redeemStart = await ref
         .read(promoCodeRedemptionProvider)
         .open(code: code);
-    if (!ref.mounted || redeemStart == PromoRedeemStart.opened) return;
-    state = redeemStart == PromoRedeemStart.unsupportedSystem
-        ? PromoCodeStatus.unsupportedSystem
-        : PromoCodeStatus.openFailed;
+    AppLogger.info(_logTag, 'redeem screen : ${redeemStart.name}');
+    if (!ref.mounted) return;
+    switch (redeemStart) {
+      case PromoRedeemStart.opened:
+        return;
+      case PromoRedeemStart.closed:
+        // 복귀 신호가 먼저 시작했으면 대기 상태가 아니어서 다시 하지 않음
+        await _checkAfterReturn();
+      case PromoRedeemStart.unsupportedSystem:
+        state = PromoCodeStatus.unsupportedSystem;
+      case PromoRedeemStart.failed:
+        state = PromoCodeStatus.openFailed;
+    }
   }
 
   /// 안내를 본 뒤 (PRO 시트를 닫을 때): 스토어 응답을 기다리는 중이면 유지

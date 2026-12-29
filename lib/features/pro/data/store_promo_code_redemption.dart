@@ -42,7 +42,7 @@ class StorePromoCodeRedemption implements PromoCodeRedemption {
 
   Future<PromoRedeemStart> _openAppStoreSheet() async =>
       switch (await _channel.invokeMethod<String>(_presentMethod)) {
-        'opened' => PromoRedeemStart.opened,
+        'closed' => PromoRedeemStart.closed,
         'unsupported' => PromoRedeemStart.unsupportedSystem,
         _ => PromoRedeemStart.failed,
       };

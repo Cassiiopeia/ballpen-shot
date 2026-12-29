@@ -104,6 +104,11 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
     );
   }
 
+  void _closeCodeEntry() {
+    ref.read(promoCodeProvider.notifier).clearNotice();
+    setState(() => _isCodeEntryOpen = false);
+  }
+
   /// 코드 링크: Android 는 입력 칸 펼치기, iOS 는 바로 Apple 시트
   void _onCodeLinkPressed() {
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -286,12 +291,16 @@ class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
                 isTextOnly: true,
                 onPressed: purchase.isBusy ? null : controller.restore,
               ),
-              if (!_isCodeEntryOpen)
-                BsPillButton(
-                  label: texts.proCodeLink,
-                  isTextOnly: true,
-                  onPressed: _onCodeLinkPressed,
-                ),
+              // 입력 칸을 펼친 뒤에는 구매 버튼으로 돌아가는 취소
+              BsPillButton(
+                label: _isCodeEntryOpen
+                    ? texts.commonCancel
+                    : texts.proCodeLink,
+                isTextOnly: true,
+                onPressed: _isCodeEntryOpen
+                    ? _closeCodeEntry
+                    : _onCodeLinkPressed,
+              ),
             ],
           ),
         ],
