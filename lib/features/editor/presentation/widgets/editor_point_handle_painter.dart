@@ -12,7 +12,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 점 손잡이 그림: 선택 점은 초점 괄호(가운데 비움), 선택 안 한 점은 어두운 테두리를 두른 흰 점
-/// 선 끝 점은 착지 손잡이 (옅은 괄호, 처음 보일 때 맥동, 영상 밖·아래 판 뒤면 보이는 영역 안쪽에), 외삽 꼬리는 착지 점만 (#312)
+/// 착지 손잡이 층이 있으면 선 끝 점은 그 층이 그림, 없으면(타깃 편집 등) 선 끝 점은 착지 손잡이 (옅은 괄호, 처음 보일 때 맥동, 영상 밖·아래 판 뒤면 보이는 영역 안쪽에), 외삽 꼬리는 착지 점만 (#312)
 /// 끄는 동안에는 끄는 점의 괄호만 넓게 벌어지고 나머지 점은 숨김 (#362). 크기는 배율로 나눠 화면상 일정
 class EditorPointHandlePainter extends CustomPainter {
   EditorPointHandlePainter({
