@@ -360,6 +360,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       padding: const EdgeInsets.only(bottom: BsSizes.floatingBarHeight),
       child: Center(
         child: BsEmptyState(
+          icon: Icons.star_outline_rounded,
           title: AppLocalizations.of(context).libraryNoFavorites,
         ),
       ),

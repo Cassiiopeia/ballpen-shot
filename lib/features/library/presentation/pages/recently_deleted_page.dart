@@ -17,6 +17,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_top_bar.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -83,7 +84,12 @@ class RecentlyDeletedPage extends ConsumerWidget {
   ) {
     final AppLocalizations texts = AppLocalizations.of(context);
     if (library == null || trashedShots.isEmpty) {
-      return Center(child: BsEmptyState(title: texts.recentlyDeletedEmpty));
+      return Center(
+        child: BsEmptyState(
+          icon: BsRowIcons.recentlyDeleted,
+          title: texts.recentlyDeletedEmpty,
+        ),
+      );
     }
     return ListView.separated(
       padding: const EdgeInsets.symmetric(

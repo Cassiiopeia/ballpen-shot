@@ -182,6 +182,8 @@ abstract final class BsSizes {
   static const double guideIllustration = 48;
   // 시트 머리의 큰 선 아이콘
   static const double sheetIcon = 72;
+  // 빈 상태 묶음 아래 여백 (절반만큼 위로 올라감)
+  static const double emptyStateLift = 96;
   // 시트의 실사 공 장면 높이 (3:4 틀이라 위아래 여백을 포함)
   static const double sheetBallScene = 184;
   // 저장 화면의 가는 진행 선 두께
