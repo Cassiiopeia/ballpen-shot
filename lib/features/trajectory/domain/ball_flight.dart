@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/trajectory/domain/camera_motion_track.dart
 import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_bounce.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_polyline_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_extrapolated_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_original_tail.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
@@ -135,10 +136,18 @@ class BallFlight {
   bool get isPredictionRemoved =>
       extrapolatedTail?.isPredictionRemoved ?? false;
 
-  /// 점 손잡이를 보일지 (외삽 꼬리 점은 착지만, 공이 안 보이는 구간에 앱이 정한 점은 숨김 #625)
-  bool hasPointHandle(int pointIndex) =>
-      !(extrapolatedTail?.isExtrapolated(points[pointIndex].time) ?? false) ||
-      pointIndex == landingIndex;
+  // 착지를 옮긴 선에서 이 거리(화면 비율)보다 벗어난 점은 옛 자리로 봄
+  static const double _staleHandleDistance = 0.012;
+
+  /// 점 손잡이를 보일지: 착지는 늘, 외삽 꼬리 점(공이 안 보이는 구간, #625)과 착지를 옮겨 선 밖에 남은 옛 점은 숨김
+  bool hasPointHandle(int pointIndex) {
+    if (pointIndex == landingIndex) return true;
+    final TrajectoryPoint point = points[pointIndex];
+    if (extrapolatedTail?.isExtrapolated(point.time) ?? false) return false;
+    return !isLandingMoved ||
+        TrajectoryPolylineDistance.toPoint(curve.samples, point.position) <=
+            _staleHandleDistance;
+  }
 
   /// 가상 구간 안쪽·외삽 꼬리 점을 뺀 관측 점 (정확도 지표용)
   List<TrajectoryPoint> get observedPoints =>

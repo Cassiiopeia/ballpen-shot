@@ -15,6 +15,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_a
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_debug_track_overlay.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_frame_viewfinder.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_tether.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_knob_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_handle_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_point_remove_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
@@ -122,7 +123,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
     );
   }
 
-  /// 뷰포트: 변환한 영상 층 > 안내 > 확대경 > 제스처 층 > 착지 점선 > 점 삭제(X) (영상 틀 밖은 잘라냄)
+  /// 뷰포트: 변환한 영상 층 > 안내 > 확대경 > 제스처 층 > 착지 손잡이 > 착지 점선 > 점 삭제(X) (영상 틀 밖은 잘라냄)
   Widget _buildViewport(bool isMirrored, bool isDebugModeEnabled) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(BsRadius.sm),
@@ -168,6 +169,12 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             builder: (BuildContext context, bool isDragging, Widget? frame) =>
                 Visibility(visible: !isDragging, child: frame!),
             child: EditorFrameViewfinder(canvasZoom: widget.canvasZoom),
+          ),
+          // 착지 손잡이·처음 안내: 확대·반전 밖에서 뷰포트 좌표로 (저장 영상에는 안 들어감)
+          EditorLandingKnobLayer(
+            playback: widget.playback,
+            canvasZoom: widget.canvasZoom,
+            isPointDragging: widget.isPointDragging,
           ),
           EditorLandingTether(
             dragFocalPoint: _dragFocalPoint,
@@ -261,7 +268,7 @@ class _EditorVideoCanvasState extends ConsumerState<EditorVideoCanvas> {
             EditorPointHandleLayer(
               canvasZoom: widget.canvasZoom,
               isPointDragging: widget.isPointDragging,
-              position: widget.playback.position,
+              playback: widget.playback,
             ),
           ),
         ],
