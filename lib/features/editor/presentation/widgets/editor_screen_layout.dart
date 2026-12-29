@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_flight_loop_preview.dart';
-import 'package:ballpen_shot/features/editor/application/editor_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -196,15 +195,7 @@ class _EditorScreenLayoutState extends ConsumerState<EditorScreenLayout>
       child: EditorTopBar(
         onClosePressed: widget.onClosePressed,
         isShotSaveSupported: widget.isShotSaveSupported,
-        // 저장을 눌렀으면 처음 안내 끝
-        onExportPressed: widget.onExportPressed == null
-            ? null
-            : () {
-                ref
-                    .read(editorGuideProvider.notifier)
-                    .completeStep(EditorGuideStep.save);
-                widget.onExportPressed!();
-              },
+        onExportPressed: widget.onExportPressed,
         isSavingShot: widget.isSavingShot,
         testBuildAction: widget.testBuildAction,
       ),

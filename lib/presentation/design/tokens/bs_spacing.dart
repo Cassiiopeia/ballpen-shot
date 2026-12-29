@@ -148,6 +148,16 @@ abstract final class BsSizes {
   static const double loupeAimHalfExtent = 16;
   static const double loupeAimArmLength = 7;
   static const double loupeAimWidth = 1.5;
+  // 착지 손잡이 (#1057): 지름, 누름 반지름(48 이상), 착지점에서 떨어진 거리, 땅 고리 반폭
+  static const double landingKnobDiameter = 56;
+  static const double landingKnobHitRadius = 32;
+  static const double landingKnobDistance = 88;
+  static const double landingRingRadius = 18;
+  // 영상 폭이 이보다 좁으면(옵션 시트 열림 등) 손잡이를 작게: 지름, 착지점에서 떨어진 거리 (누름 지름은 48 유지)
+  static const double landingKnobSmallViewportWidth = 260;
+  static const double landingKnobSmallDiameter = 40;
+  static const double landingKnobSmallDistance = 64;
+  static const double landingKnobSmallHitRadius = 24;
   // 점 손잡이: 괄호 어두운 외곽선 굵기, 선택 안 한 점 반지름·테두리 (굵은 선 위에서도 보이게), 누름 반경
   static const double handleOutlineWidth = 1;
   static const double handleDotRadius = 6;

@@ -19,6 +19,10 @@ abstract final class BsMotion {
   static const Duration filmZoomHold = Duration(milliseconds: 350);
   // 길게 누르는 동안 반복 실행 간격 (프레임 연속 이동, 초당 10장)
   static const Duration holdRepeatInterval = Duration(milliseconds: 100);
+  // 착지 안내: 선 잔상이 갔다 돌아오는 주기, 옮긴 뒤 확인 표시 시간, 손잡이가 옅어지기까지
+  static const Duration landingGuidePeriod = Duration(milliseconds: 2600);
+  static const Duration landingDoneHold = Duration(milliseconds: 1100);
+  static const Duration landingKnobIdle = Duration(seconds: 4);
   // 재생 버튼 숨쉬기 주기, 선택 표시 맥동 주기
   static const Duration breathingPeriod = Duration(milliseconds: 2400);
   static const Duration markerPulsePeriod = Duration(milliseconds: 2600);
