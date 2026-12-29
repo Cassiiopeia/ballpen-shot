@@ -33,8 +33,11 @@ final isNewVideoHeldForUpdateProvider = Provider<bool>(
 /// 업데이트 안내: 확인 > 권함 > 나중에(하루) 또는 받기 > 다시 시작
 /// 어느 단계가 실패해도 앱 사용을 막지 않음
 class AppUpdateController extends Notifier<AppUpdateState?> {
-  // preferences.json: 마지막으로 "나중에"를 누른 판과 날짜 ({판 표시}|{yyyy-MM-dd})
-  static const String snoozePreferenceKey = 'appUpdateSnoozeRecord';
+  // preferences.json: 마지막으로 "나중에"를 누른 시각 (ISO 8601)
+  static const String postponedAtPreferenceKey = 'appUpdatePostponedAt';
+
+  // preferences.json: 지금 설치된 판을 처음 본 시각 ({버전+빌드}|{ISO 8601})
+  static const String installRecordPreferenceKey = 'appUpdateInstallRecord';
 
   static const String _logTag = 'app update';
 
@@ -52,7 +55,7 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
   @override
   AppUpdateState? build() => null;
 
-  /// 스토어 확인: 받을 수 있는 새 판이 있고 오늘 "나중에"를 누른 판이 아니면 권함
+  /// 스토어 확인: 받을 수 있는 새 판이 있고 쉬는 기간이 아니면 권함 (필수는 늘 권함)
   Future<void> check() async {
     final AppUpdateSource? source = ref.read(appUpdateSourceProvider);
     if (source == null || state != null || _isChecking) return;
@@ -66,13 +69,18 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
     try {
       final install = await ref.read(storeInstallProvider.future);
       if (install == null || !ref.mounted) return;
+      // 오프라인이어도 설치 시각은 남김
+      final DateTime installedAt = await _readInstalledAt(
+        '${install.version}+${install.versionCode}',
+      );
+      if (!ref.mounted) return;
       final AppUpdateOffer? offer = await source.findOffer((
         installedVersion: install.version,
         installedVersionCode: install.versionCode,
         packageName: install.packageName,
       ));
       if (offer == null || !ref.mounted) return;
-      if (!offer.isRequired && await _isSnoozedToday(offer)) return;
+      if (!offer.isRequired && await _isQuiet(installedAt)) return;
       if (ref.mounted) _show(offer, AppUpdatePhase.offered);
     } catch (error) {
       AppLogger.warning(_logTag, 'check failed', error: error);
@@ -81,7 +89,7 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
     }
   }
 
-  /// "나중에": 안내를 닫고 같은 판은 오늘 다시 띄우지 않음
+  /// "나중에": 안내를 닫고 며칠 동안 다시 띄우지 않음
   /// 필수 안내는 화면만 닫음 (기존 샷 보기·내보내기)
   Future<void> postpone() async {
     final AppUpdateState? current = state;
@@ -95,11 +103,11 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
       await ref
           .read(appPreferenceStoreProvider)
           .writeString(
-            snoozePreferenceKey,
-            toUpdateSnoozeRecord(current.offer.versionLabel, DateTime.now()),
+            postponedAtPreferenceKey,
+            DateTime.now().toIso8601String(),
           );
     } catch (error) {
-      AppLogger.warning(_logTag, 'snooze save failed', error: error);
+      AppLogger.warning(_logTag, 'postpone save failed', error: error);
     }
   }
 
@@ -159,9 +167,27 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
     bool isHidden = false,
   }) => state = (offer: offer, phase: phase, isHidden: isHidden);
 
-  Future<bool> _isSnoozedToday(AppUpdateOffer offer) async => isUpdateSnoozed(
-    await ref.read(appPreferenceStoreProvider).readString(snoozePreferenceKey),
-    offer.versionLabel,
-    DateTime.now(),
+  /// 이 판을 처음 본 시각 (설치·업데이트 뒤 첫 확인이면 지금으로 기록)
+  Future<DateTime> _readInstalledAt(String buildLabel) async {
+    final preferences = ref.read(appPreferenceStoreProvider);
+    final DateTime? recorded = readUpdateInstalledAt(
+      await preferences.readString(installRecordPreferenceKey),
+      buildLabel,
+    );
+    if (recorded != null) return recorded;
+    final DateTime now = DateTime.now();
+    await preferences.writeString(
+      installRecordPreferenceKey,
+      toUpdateInstallRecord(buildLabel, now),
+    );
+    return now;
+  }
+
+  Future<bool> _isQuiet(DateTime installedAt) async => isUpdateQuiet(
+    postponedAt: await ref
+        .read(appPreferenceStoreProvider)
+        .readString(postponedAtPreferenceKey),
+    installedAt: installedAt,
+    now: DateTime.now(),
   );
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/preferences/file_app_preference_store.dart';
+import 'package:ballpen_shot/features/app_update/domain/app_update_snooze.dart';
 
 import '../support/table_test_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +99,27 @@ void main() {
           expect(unlimited.canRefind(9), isTrue);
           expect(unlimited.hasAllLineStyles, isTrue);
         }
+      },
+      '업데이트 안내는 나중에 뒤 3일, 설치 뒤 24시간 쉼 (#1045)': () {
+        final DateTime now = DateTime(2030, 1, 10, 12);
+        final DateTime old = DateTime(2030);
+        bool isQuiet(Duration? sincePostponed, [DateTime? installedAt]) =>
+            isUpdateQuiet(
+              postponedAt: sincePostponed == null
+                  ? null
+                  : now.subtract(sincePostponed).toIso8601String(),
+              installedAt: installedAt ?? old,
+              now: now,
+            );
+        expect(isQuiet(null), isFalse);
+        expect(isQuiet(const Duration(days: 2, hours: 23)), isTrue);
+        expect(isQuiet(const Duration(days: 3)), isFalse);
+        expect(isQuiet(const Duration(days: -1)), isFalse);
+        expect(isQuiet(null, now.subtract(const Duration(hours: 23))), isTrue);
+        expect(isQuiet(null, now.subtract(const Duration(hours: 24))), isFalse);
+        final String record = toUpdateInstallRecord('0.90.0+170', old);
+        expect(readUpdateInstalledAt(record, '0.90.0+170'), old);
+        expect(readUpdateInstalledAt(record, '0.90.1+171'), isNull);
       },
     },
   );
