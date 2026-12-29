@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
+import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_target_editing.dart';
@@ -8,9 +10,15 @@ import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.da
 import 'package:ballpen_shot/features/editor/application/point_add_notifier.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 
-/// 착지 손잡이를 붙일 타구 번호: 고른 선(선이 하나면 그 선), 편집 모드가 다르거나 착지점이 없으면 null
+/// 착지 손잡이를 붙일 타구 번호: 고른 선(선이 하나면 그 선)
+/// 분석 중(초안 선), 편집 모드가 다르거나 착지점이 없으면 null
 final landingKnobFlightIndexProvider = Provider.autoDispose<int?>((Ref ref) {
-  if (ref.watch(pointAddProvider) ||
+  if (ref.watch(
+        autoTrackProvider.select(
+          (AutoTrackState state) => state.status == AutoTrackStatus.analyzing,
+        ),
+      ) ||
+      ref.watch(pointAddProvider) ||
       ref.watch(impactPickProvider.select((pick) => pick.isPlacingPoints)) ||
       ref.watch(editorTrimModeProvider.select((trim) => trim.isEditing))) {
     return null;
