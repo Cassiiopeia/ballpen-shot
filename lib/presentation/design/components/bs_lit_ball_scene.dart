@@ -9,20 +9,20 @@ import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 새 버전 안내 장면: 첫 장면 그림 > 영상 한 번 재생 > 마지막 장면에서 멈춤
+/// 빛이 훑는 공 장면 (새 버전 안내, 코드로 PRO 가 열린 순간): 첫 장면 그림 > 영상 한 번 재생 > 마지막 장면에서 멈춤
 /// 동작 줄이기·재생 실패는 마지막 장면 그림 한 장, 다른 앱의 소리는 멈추지 않음
-class AppUpdateScene extends StatefulWidget {
-  const AppUpdateScene({super.key, required this.description});
+class BsLitBallScene extends StatefulWidget {
+  const BsLitBallScene({super.key, required this.description});
 
   // 화면을 읽어 주는 기능용 설명
   final String description;
 
   @override
-  State<AppUpdateScene> createState() => _AppUpdateSceneState();
+  State<BsLitBallScene> createState() => _BsLitBallSceneState();
 }
 
-class _AppUpdateSceneState extends State<AppUpdateScene> {
-  static const String _logTag = 'app update';
+class _BsLitBallSceneState extends State<BsLitBallScene> {
+  static const String _logTag = 'ball scene';
 
   VideoPlayerController? _video;
   bool _hasFailed = false;

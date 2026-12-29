@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,17 +23,25 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
+import 'package:ballpen_shot/features/pro/application/promo_code_controller.dart';
+import 'package:ballpen_shot/features/pro/presentation/promo_code_field.dart';
+import 'package:ballpen_shot/features/pro/presentation/promo_code_labels.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_lit_ball_scene.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 평생 이용권 안내 시트 열기 (설정, 저장 완료, 잠긴 선, 하루 한도가 같이 씀). 반환: 닫을 때 PRO 여부
+/// isCodeEntryOpen: 코드 입력 칸을 펼친 채로 엶 (Android)
 /// isFromLineChoice: 선을 고르던 자리에서 열림, onPickLines: 구매 직후 선 고르기 화면으로 이동
 Future<bool> showProOfferSheet(
   BuildContext context,
   WidgetRef ref, {
   bool isFromLineChoice = false,
   VoidCallback? onPickLines,
+  bool isCodeEntryOpen = false,
 }) async {
   unawaited(ref.read(proPurchaseProvider.notifier).loadPrice());
+  // 시트가 닫힌 뒤에는 ref 를 쓸 수 없을 수 있어 먼저 잡아 둠
+  final PromoCodeController promoCode = ref.read(promoCodeProvider.notifier);
   bool shouldPickLines = false;
   await showBsBottomSheet<void>(
     context: context,
@@ -46,44 +55,77 @@ Future<bool> showProOfferSheet(
         Navigator.of(sheetContext).pop();
       },
       canPostpone: onPickLines != null,
+      isCodeEntryOpen: isCodeEntryOpen,
     ),
   );
+  promoCode.clearNotice();
   if (shouldPickLines && context.mounted) onPickLines?.call();
   return context.mounted && ref.read(featureAccessProvider).isPro;
 }
 
 /// 쌓이는 선 장면 + 큰 그림 + 비교표 + 고정 구매 줄. 구매가 확인되면 축하 화면으로 바뀜
+/// 코드 링크: Android 는 구매 버튼 자리에 입력 칸, iOS 는 Apple 시트
 /// 큰 글자에서는 구매 상태 안내가 스크롤 안으로 들어가고 고정 영역은 버튼만
-class ProOfferSheet extends ConsumerWidget {
+class ProOfferSheet extends ConsumerStatefulWidget {
   const ProOfferSheet({
     super.key,
     required this.doneLabel,
     required this.onDone,
     this.canPostpone = false,
+    this.isCodeEntryOpen = false,
   });
-
-  // 낮은 화면에서 장면이 차지하는 높이 상한 (화면 높이 비율)
-  static const double _sceneHeightFraction = 0.42;
-  // 이 글자 배율부터 안내 글을 고정 영역에서 뺌
-  static const double _largeTextScale = 1.5;
 
   final String doneLabel;
   final VoidCallback onDone;
   // true: 선 고르기로 가지 않고 닫는 버튼도 둠
   final bool canPostpone;
+  // Android: 코드 입력 칸을 펼친 채로 엶 (설정의 코드 줄)
+  final bool isCodeEntryOpen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProOfferSheet> createState() => _ProOfferSheetState();
+}
+
+class _ProOfferSheetState extends ConsumerState<ProOfferSheet> {
+  // 낮은 화면에서 장면이 차지하는 높이 상한 (화면 높이 비율)
+  static const double _sceneHeightFraction = 0.42;
+  // 이 글자 배율부터 안내 글을 고정 영역에서 뺌
+  static const double _largeTextScale = 1.5;
+
+  late bool _isCodeEntryOpen = widget.isCodeEntryOpen;
+
+  @override
+  Widget build(BuildContext context) {
     final bool isPro = ref.watch(featureAccessProvider).isPro;
-    return isPro ? _buildOwned(context) : _buildOffer(context, ref);
+    return Padding(
+      // 키보드가 입력 칸을 가리지 않게
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: isPro ? _buildOwned(context) : _buildOffer(context, ref),
+    );
+  }
+
+  void _closeCodeEntry() {
+    ref.read(promoCodeProvider.notifier).clearNotice();
+    setState(() => _isCodeEntryOpen = false);
+  }
+
+  /// 코드 링크: Android 는 입력 칸 펼치기, iOS 는 바로 Apple 시트
+  void _onCodeLinkPressed() {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      setState(() => _isCodeEntryOpen = true);
+    } else {
+      unawaited(ref.read(promoCodeProvider.notifier).start());
+    }
   }
 
   Widget _buildOffer(BuildContext context, WidgetRef ref) {
     final ProPurchaseState purchase = ref.watch(proPurchaseProvider);
-    final String? message = _toBuyMessage(
-      AppLocalizations.of(context),
-      purchase,
-    );
+    final String? message =
+        toPromoCodeMessage(
+          AppLocalizations.of(context),
+          ref.watch(promoCodeProvider),
+        ) ??
+        _toBuyMessage(AppLocalizations.of(context), purchase);
     final bool isLargeText =
         MediaQuery.textScalerOf(context).scale(1) >= _largeTextScale;
     final double sceneHeight = math.min(
@@ -212,29 +254,54 @@ class ProOfferSheet extends ConsumerWidget {
             ),
             const SizedBox(height: BsSpacing.sm),
           ],
-          BsPillButton(
-            label: switch ((price, purchase.isPriceLoading)) {
-              _ when purchase.isPending => texts.proPending,
-              (_, true) => texts.proLoadingPrice,
-              (null, _) => texts.proRetryPrice,
-              (final String loaded, _) => texts.proBuy(loaded),
-            },
-            isExpanded: true,
-            isPrimary: true,
-            // 큰 글자에서 가격이 잘리지 않게 줄여서 맞춤
-            // 대기 중에는 다시 결제할 수 없음 (중복 결제 방지)
-            onPressed:
-                purchase.isPending || purchase.isBusy || purchase.isPriceLoading
-                ? null
-                : price == null
-                ? controller.loadPrice
-                : controller.buy,
-          ),
-          BsPillButton(
-            label: texts.proRestore,
-            isExpanded: true,
-            isTextOnly: true,
-            onPressed: purchase.isBusy ? null : controller.restore,
+          if (_isCodeEntryOpen)
+            PromoCodeField(
+              onApply: (String code) => unawaited(
+                ref.read(promoCodeProvider.notifier).start(code: code),
+              ),
+            )
+          else
+            BsPillButton(
+              label: switch ((price, purchase.isPriceLoading)) {
+                _ when purchase.isPending => texts.proPending,
+                (_, true) => texts.proLoadingPrice,
+                (null, _) => texts.proRetryPrice,
+                (final String loaded, _) => texts.proBuy(loaded),
+              },
+              isExpanded: true,
+              isPrimary: true,
+              // 큰 글자에서 가격이 잘리지 않게 줄여서 맞춤
+              // 대기 중에는 다시 결제할 수 없음 (중복 결제 방지)
+              onPressed:
+                  purchase.isPending ||
+                      purchase.isBusy ||
+                      purchase.isPriceLoading
+                  ? null
+                  : price == null
+                  ? controller.loadPrice
+                  : controller.buy,
+            ),
+          // 큰 글자에서는 두 줄로 내려감
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: BsSpacing.md,
+            children: <Widget>[
+              BsPillButton(
+                label: texts.proRestore,
+                isTextOnly: true,
+                onPressed: purchase.isBusy ? null : controller.restore,
+              ),
+              // 입력 칸을 펼친 뒤에는 구매 버튼으로 돌아가는 취소
+              BsPillButton(
+                label: _isCodeEntryOpen
+                    ? texts.commonCancel
+                    : texts.proCodeLink,
+                isTextOnly: true,
+                onPressed: _isCodeEntryOpen
+                    ? _closeCodeEntry
+                    : _onCodeLinkPressed,
+              ),
+            ],
           ),
         ],
       ),
@@ -243,6 +310,9 @@ class ProOfferSheet extends ConsumerWidget {
 
   Widget _buildOwned(BuildContext context) {
     final AppLocalizations texts = AppLocalizations.of(context);
+    // 코드로 연 순간은 빛이 훑는 공 장면
+    final bool isOpenedByCode =
+        ref.watch(promoCodeProvider) == PromoCodeStatus.opened;
     final double sceneHeight = math.min(
       BsSizes.proCelebrationHeight,
       MediaQuery.sizeOf(context).height * _sceneHeightFraction,
@@ -257,7 +327,12 @@ class ProOfferSheet extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  SizedBox(height: sceneHeight, child: const ProBurstScene()),
+                  SizedBox(
+                    height: sceneHeight,
+                    child: isOpenedByCode
+                        ? BsLitBallScene(description: texts.proOwnedTitle)
+                        : const ProBurstScene(),
+                  ),
                   const SizedBox(height: BsSpacing.xl),
                   const Center(child: BsProMark(height: BsSizes.proMarkHeight)),
                   const SizedBox(height: BsSpacing.md),
@@ -280,12 +355,12 @@ class ProOfferSheet extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               BsPillButton(
-                label: doneLabel,
+                label: widget.doneLabel,
                 isExpanded: true,
                 isPrimary: true,
-                onPressed: onDone,
+                onPressed: widget.onDone,
               ),
-              if (canPostpone)
+              if (widget.canPostpone)
                 BsPillButton(
                   label: texts.proPostpone,
                   isExpanded: true,

@@ -43,6 +43,15 @@ abstract final class BsTypography {
     color: BsColors.textPrimary,
     decoration: TextDecoration.none,
   );
+  // 무대 화면 설명: 제목 아래 한두 줄
+  static const TextStyle stageBody = TextStyle(
+    fontSize: 17,
+    height: 1.3,
+    fontWeight: FontWeight.w500,
+    letterSpacing: -0.2,
+    color: BsColors.textSecondary,
+    decoration: TextDecoration.none,
+  );
   // 탭 화면 제목
   static const TextStyle largeTitle = TextStyle(
     fontSize: 24,

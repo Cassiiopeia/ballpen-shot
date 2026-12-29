@@ -3,25 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/format/phrase_line_break.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_linear_progress.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_lit_ball_scene.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_stage_layout.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 
 import '../../application/app_update_controller.dart';
 import '../../application/app_update_providers.dart';
-import '../widgets/app_update_scene.dart';
 
 /// 새 버전 안내 화면: 빛이 골프공을 훑는 장면 > 제목·한 줄 > 업데이트·나중에
 /// 뒤로 가기는 "나중에"와 같음
 class AppUpdatePage extends ConsumerWidget {
   const AppUpdatePage({super.key});
-
-  // 장면이 보이는 최소 높이
-  static const double _minimumSceneHeight = 180;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,75 +36,14 @@ class AppUpdatePage extends ConsumerWidget {
       },
       child: Scaffold(
         backgroundColor: BsColors.renderStage,
-        body: SafeArea(
-          // 글자를 아주 크게 키우면 장면은 최소 높이를 지키고 글·버튼 칸이 스크롤
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) =>
-                Column(
-                  children: <Widget>[
-                    Expanded(
-                      child: AppUpdateScene(
-                        description: texts.appUpdateSceneDescription,
-                      ),
-                    ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: constraints.maxHeight - _minimumSceneHeight,
-                      ),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          children: <Widget>[
-                            _buildMessage(texts, phase),
-                            Padding(
-                              padding: const EdgeInsets.all(
-                                BsSpacing.screenEdge,
-                              ),
-                              child: _buildActions(
-                                ref,
-                                texts,
-                                phase,
-                                controller,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-          ),
+        body: BsStageLayout(
+          scene: BsLitBallScene(description: texts.appUpdateSceneDescription),
+          title: texts.appUpdateTitle,
+          body: phase == AppUpdatePhase.downloaded
+              ? texts.appUpdateDownloaded
+              : texts.appUpdateBody,
+          actions: _buildActions(ref, texts, phase, controller),
         ),
-      ),
-    );
-  }
-
-  Widget _buildMessage(AppLocalizations texts, AppUpdatePhase phase) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        BsSpacing.sheetEdge,
-        BsSpacing.xl,
-        BsSpacing.sheetEdge,
-        BsSpacing.sm,
-      ),
-      child: Column(
-        children: <Widget>[
-          Text(
-            PhraseLineBreak.apply(texts.appUpdateTitle),
-            semanticsLabel: texts.appUpdateTitle,
-            textAlign: TextAlign.center,
-            style: BsTypography.stageTitle,
-          ),
-          const SizedBox(height: BsSpacing.sm),
-          Text(
-            phase == AppUpdatePhase.downloaded
-                ? texts.appUpdateDownloaded
-                : texts.appUpdateBody,
-            textAlign: TextAlign.center,
-            style: BsTypography.sectionTitle.copyWith(
-              color: BsColors.textSecondary,
-            ),
-          ),
-        ],
       ),
     );
   }

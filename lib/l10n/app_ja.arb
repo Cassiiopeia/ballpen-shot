@@ -611,5 +611,14 @@
   "appUpdateRestart": "再起動",
   "appUpdateSceneDescription": "ゴルフボールの表面を光がなぞる場面",
   "editorSlowMotionOff": "インパクトをスロー",
-  "editorSlowMotionOn": "スロー {speed}× · 保存 {seconds}秒"
+  "editorSlowMotionOn": "スロー {speed}× · 保存 {seconds}秒",
+  "proCodeRow": "プロモーションコードを入力",
+  "proCodeLink": "プロモーションコード",
+  "proCodeHint": "コード",
+  "proCodePaste": "貼り付け",
+  "proCodeApply": "適用",
+  "proCodeChecking": "確認しています",
+  "proCodeNotApplied": "適用されたコードはありません。",
+  "proCodeUnsupportedSystem": "iOS 16.3以降で使えます。",
+  "proCodeOpenFailed": "コード画面を開けませんでした。"
 }
