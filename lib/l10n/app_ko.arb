@@ -1,7 +1,7 @@
 {
   "@@locale": "ko",
-  "introTitle": "공이 날아간 선을 그려요",
-  "introLine": "스윙 영상만 고르면 돼요",
+  "introTitle": "모든 샷에 궤적을",
+  "introLine": "영상 하나면 충분해요",
   "introNext": "다음",
   "commonItemPosition": "{total}개 중 {index}번째",
   "@commonItemPosition": {
@@ -549,7 +549,7 @@
   },
   "notificationMemoryDetail": "앱에서 다시 분석해 주세요",
   "notificationResumeOnOpen": "앱을 열면 이어서 할게요",
-  "homeIntroduction": "스윙 영상 위에 공 궤적을 그려요",
+  "homeIntroduction": "모든 샷에 궤적을",
   "homeLibraryReadFailed": "보관함을 읽지 못했어요",
   "homeOpeningVideo": "영상 여는 중",
   "homeOpenFailed": "영상을 열지 못했어요. 다른 영상을 골라 주세요",

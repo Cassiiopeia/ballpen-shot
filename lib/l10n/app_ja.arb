@@ -1,7 +1,7 @@
 {
   "@@locale": "ja",
-  "introTitle": "ボールの軌道を描きます",
-  "introLine": "スイング動画を選ぶだけ",
+  "introTitle": "すべてのショットに、軌跡を。",
+  "introLine": "動画ひとつで十分です。",
   "introNext": "次へ",
   "commonItemPosition": "{total}件中{index}件目",
   "introSkip": "スキップ",
@@ -259,7 +259,7 @@
   "notificationAnalysisFailed": "解析失敗 {count}件",
   "notificationMemoryDetail": "アプリでもう一度解析してください",
   "notificationResumeOnOpen": "アプリを開くと再開します",
-  "homeIntroduction": "スイング動画に\nボールの軌道を描きます",
+  "homeIntroduction": "すべてのショットに、軌跡を。",
   "homeLibraryReadFailed": "ライブラリを読み込めませんでした",
   "homeOpeningVideo": "動画を開いています",
   "homeOpenFailed": "動画を開けませんでした。別の動画を選んでください",
