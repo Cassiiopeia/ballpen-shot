@@ -4,7 +4,6 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_effect_preview.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_shot_lines.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -193,11 +192,13 @@ class _FilmTile extends StatelessWidget {
       child: SizedBox(
         width: BsSizes.proFilmWidth,
         height: BsSizes.proFilmHeight,
-        child: BsCourseBackdrop(
+        // 분석 결과인 궤적 선만: 밤하늘 색 칸
+        child: ColoredBox(
+          color: BsColors.courseSky,
           child: ProLineSwatch(
-            curveFor: (Size box) => proCourseShot(
+            curveFor: (Size box) => proFilmShot(
               box,
-              landingX: 0.92,
+              landingX: 0.88,
               landingY: 0.72,
               apexHeight: 0.18,
             ),
