@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sheet.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
@@ -56,8 +55,12 @@ class HomePickVideoAction extends ConsumerWidget {
           const RecentlyDeletedShortcut(
             padding: EdgeInsets.only(bottom: BsSpacing.floatingStackGap),
           ),
-        _RemainingAnalysisLine(isFloating: isFloating),
-        _buildPickVideoButton(texts, isImportRunning: importState.isRunning),
+        _buildPickVideoButton(
+          context,
+          ref,
+          texts,
+          isImportRunning: importState.isRunning,
+        ),
       ],
     );
   }
@@ -149,10 +152,14 @@ class HomePickVideoAction extends ConsumerWidget {
   }
 
   /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
+  /// 오늘 수를 다 쓰면 버튼은 지금 할 수 있는 일(PRO 보기)을 말함
   Widget _buildPickVideoButton(
+    BuildContext context,
+    WidgetRef ref,
     AppLocalizations texts, {
     required bool isImportRunning,
   }) {
+    final bool isUsedUp = ref.watch(remainingAnalysisCountProvider) == 0;
     return SizedBox(
       height: BsSizes.floatingBarHeight,
       child: AnimatedSwitcher(
@@ -188,60 +195,19 @@ class HomePickVideoAction extends ConsumerWidget {
                         : 1,
                     duration: BsMotion.fast,
                     child: BsPillButton(
-                      label: texts.commonPickVideo,
-                      icon: Icons.video_library_rounded,
+                      label: isUsedUp
+                          ? texts.limitOffer(texts.appName)
+                          : texts.commonPickVideo,
+                      icon: isUsedUp ? null : Icons.video_library_rounded,
                       isPrimary: true,
                       isExpanded: true,
-                      onPressed: onPressed,
+                      onPressed: isUsedUp
+                          ? () => showDailyLimitSheet(context, ref)
+                          : onPressed,
                     ),
                   ),
                 ),
               ),
-      ),
-    );
-  }
-}
-
-/// 무료의 남은 분석 수 한 줄: "오늘 2개 남음", 다 쓰면 다시 열리는 때 (제한 없으면 안 보임)
-class _RemainingAnalysisLine extends ConsumerWidget {
-  const _RemainingAnalysisLine({required this.isFloating});
-
-  final bool isFloating;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final int? remaining = ref.watch(remainingAnalysisCountProvider);
-    if (remaining == null) return const SizedBox.shrink();
-    final DateTime now = ref.watch(currentTimeProvider)();
-    final String line = remaining > 0
-        ? AppLocalizations.of(context).limitRemainingToday(remaining)
-        : DailyLimitSheet.formatResetLine(
-            AppLocalizations.of(context),
-            ref.watch(dailyAnalysisCountProvider).rolledTo(now).resetAt,
-            now,
-          );
-    final Widget text = Text(
-      line,
-      textAlign: TextAlign.center,
-      style: BsTypography.label.copyWith(color: BsColors.textSecondary),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: BsSpacing.floatingStackGap),
-      // 격자 위에 뜬 자리에서는 글이 묻히지 않게 판에 담음
-      // 높이를 토큰에 맞춤: 삭제 알림 위치 계산과 같은 값
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minHeight: BsSizes.floatingCountPillHeight,
-        ),
-        child: isFloating
-            ? BsPanel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: BsSpacing.lg,
-                  vertical: BsSpacing.sm,
-                ),
-                child: Center(widthFactor: 1, heightFactor: 1, child: text),
-              )
-            : Center(heightFactor: 1, child: text),
       ),
     );
   }

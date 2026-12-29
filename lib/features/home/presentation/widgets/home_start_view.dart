@@ -15,11 +15,14 @@ class HomeStartView extends StatelessWidget {
     required this.analysisCard,
     required this.pickVideoAction,
     this.topTrailing = const SizedBox.shrink(),
+    this.topLeading = const SizedBox.shrink(),
   });
 
   // 설정 버튼 아래 분석 카드 (볼 것이 없으면 높이 0)
   final Widget analysisCard;
   final Widget pickVideoAction;
+  // 왼쪽 위 모서리 (남은 분석 표시)
+  final Widget topLeading;
   // 오른쪽 위 모서리 (설정 진입 버튼 등)
   final Widget topTrailing;
 
@@ -32,6 +35,11 @@ class HomeStartView extends StatelessWidget {
       child: Stack(
         children: <Widget>[
           _buildContent(texts),
+          Positioned(
+            top: BsSpacing.sm,
+            left: BsSpacing.screenEdge,
+            child: topLeading,
+          ),
           Positioned(
             top: BsSpacing.sm,
             right: BsSpacing.screenEdge,

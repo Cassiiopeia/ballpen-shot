@@ -21,6 +21,9 @@ abstract final class BsMotion {
   static const Duration holdRepeatInterval = Duration(milliseconds: 100);
   // 착지 안내: 선 잔상이 갔다 돌아오는 주기, 옮긴 뒤 확인 표시 시간, 손잡이가 옅어지기까지
   static const Duration landingGuidePeriod = Duration(milliseconds: 2600);
+  // 남은 분석 골프공: 빛이 꺼지는 시간, 가득 찰 때 훑는 시간
+  static const Duration countBallOff = Duration(milliseconds: 450);
+  static const Duration countRefill = Duration(milliseconds: 900);
   static const Duration landingDoneHold = Duration(milliseconds: 1100);
   static const Duration landingKnobIdle = Duration(seconds: 4);
   // 재생 버튼 숨쉬기 주기, 선택 표시 맥동 주기
