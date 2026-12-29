@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/device/screen_awake_holder.dart';
+import 'package:ballpen_shot/core/lifecycle/analysis_outside_app_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_pause_provider.dart';
 import 'package:ballpen_shot/core/lifecycle/analysis_continuation_changed_callback.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -251,16 +252,22 @@ class AnalysisContinuationSession {
     }
   }
 
-  /// 방식 바뀜 > 진단 받는 쪽 (현장 피드백 빌드만, 이어 가면 사유 없음)
+  /// 방식 바뀜 > 화면 문구 값, 진단 받는 쪽 (진단은 현장 피드백 빌드만, 이어 가면 사유 없음)
   void _notifyModeChanged(
     AnalysisContinuationMode mode,
     String? unavailableReason,
-  ) => _ref
-      .read(analysisContinuationChangedCallbackProvider)
-      ?.call(
-        modeName: mode.name,
-        unavailableReason: mode.isRunning ? null : unavailableReason,
-      );
+  ) {
+    // 화면 문구용: 끝까지 이어 가는 방식일 때만 "다른 앱을 써도 계속"
+    _ref
+        .read(isAnalysisContinuedOutsideAppProvider.notifier)
+        .change(isContinued: mode == AnalysisContinuationMode.continued);
+    _ref
+        .read(analysisContinuationChangedCallbackProvider)
+        ?.call(
+          modeName: mode.name,
+          unavailableReason: mode.isRunning ? null : unavailableReason,
+        );
+  }
 
   void _pauseQueue() {
     AppLogger.info(_logTag, 'queue paused outside app');
