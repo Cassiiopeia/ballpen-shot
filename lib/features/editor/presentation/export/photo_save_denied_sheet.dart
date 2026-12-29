@@ -7,6 +7,7 @@ import 'package:ballpen_shot/core/permission/permission_providers.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_permission_prompt_sheet.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 사진 저장 권한 없음 시트: [설정 열기] 시스템 설정, [공유하기] 공유 시트로 저장 (영상 저장 시트 위에 뜸)
@@ -15,7 +16,10 @@ abstract final class PhotoSaveDeniedSheet {
     final AppLocalizations texts = AppLocalizations.of(context);
     return showBsPermissionPromptSheet(
       context: context,
-      illustration: BsIllustrationKind.photoSavePermission,
+      visual: const BsIllustration(
+        kind: BsIllustrationKind.photoSavePermission,
+        size: BsSizes.sheetIllustration,
+      ),
       title: texts.editorGallerySaveFailed,
       message: texts.editorPhotoAccessOff,
       primaryLabel: texts.commonOpenSettings,
