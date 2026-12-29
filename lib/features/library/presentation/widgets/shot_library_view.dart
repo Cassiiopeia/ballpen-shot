@@ -21,7 +21,6 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_library_
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_selection_action_bar.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_empty_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_floating_action_switcher.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -361,7 +360,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
       padding: const EdgeInsets.only(bottom: BsSizes.floatingBarHeight),
       child: Center(
         child: BsEmptyState(
-          illustration: BsIllustrationKind.favoritesEmpty,
+          icon: Icons.star_outline_rounded,
           title: AppLocalizations.of(context).libraryNoFavorites,
         ),
       ),

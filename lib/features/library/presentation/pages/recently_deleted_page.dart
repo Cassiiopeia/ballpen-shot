@@ -10,7 +10,6 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_pre
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_empty_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -18,6 +17,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_top_bar.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -86,7 +86,7 @@ class RecentlyDeletedPage extends ConsumerWidget {
     if (library == null || trashedShots.isEmpty) {
       return Center(
         child: BsEmptyState(
-          illustration: BsIllustrationKind.analysisSearching,
+          icon: BsRowIcons.recentlyDeleted,
           title: texts.recentlyDeletedEmpty,
         ),
       );
