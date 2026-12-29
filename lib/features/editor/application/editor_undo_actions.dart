@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -12,6 +13,20 @@ mixin EditorUndoActions on Notifier<EditorState> {
   void recordUndoPoint() {
     recordUndoSnapshot();
     state = state.copyWith(canUndo: true, canRedo: false);
+  }
+
+  int get undoDepth => undoHistory.undoDepth;
+
+  /// 자르기 취소: depth 뒤에 쌓인 지점 중 구간만 다른 것을 버림 (취소한 구간이 되돌리기로 살아나지 않게)
+  void discardTrimUndoPoints(int depth) {
+    undoHistory.discardAbove(
+      depth,
+      (EditorEditSnapshot snapshot) =>
+          listEquals(snapshot.flights, state.flights) &&
+          snapshot.style == state.style &&
+          snapshot.overlay == state.overlay,
+    );
+    state = state.copyWith(canUndo: undoHistory.canUndo);
   }
 
   void undo() {
