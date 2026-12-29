@@ -1,5 +1,6 @@
 import AVFoundation
 import Flutter
+import StoreKit
 import UIKit
 import os
 
@@ -14,6 +15,9 @@ import os
   // 오디오 세션 끄기 채널 (#1045, lib/core/config/native_channel_names.dart 와 같은 이름)
   private static let audioSessionChannelName = "kr.suhsaechan.ballpen_shot/audio_session"
   private static let releaseAudioSessionMethod = "releaseAudioSession"
+  // App Store 코드 사용 시트 채널 (#1052, lib/core/config/native_channel_names.dart 와 같은 이름)
+  private static let offerCodeChannelName = "kr.suhsaechan.ballpen_shot/offer_code"
+  private static let presentOfferCodeMethod = "presentOfferCodeRedeemSheet"
   // 앱 밖 분석 채널 (#152, 엔진과 함께 유지)
   private var analysisContinuationChannel: AnalysisContinuationChannel?
   // 공유받은 영상 채널 (#332)
@@ -48,6 +52,7 @@ import os
     registerAppSettingsChannel(with: engineBridge.pluginRegistry)
     registerDeviceStatusChannel(with: engineBridge.pluginRegistry)
     registerAudioSessionChannel(with: engineBridge.pluginRegistry)
+    registerOfferCodeChannel(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AnalysisContinuationChannel") {
       analysisContinuationChannel = AnalysisContinuationChannel(messenger: registrar.messenger())
     }
@@ -119,6 +124,40 @@ import os
         result(true)
       } catch {
         result(false)
+      }
+    }
+  }
+
+  // App Store 코드 사용 시트 (비소모성 상품 코드는 iOS 16.3부터): closed, unsupported, failed
+  private func registerOfferCodeChannel(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "OfferCodeChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: AppDelegate.offerCodeChannelName,
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == AppDelegate.presentOfferCodeMethod else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard #available(iOS 16.3, *) else {
+        result("unsupported")
+        return
+      }
+      let scene = UIApplication.shared.connectedScenes
+        .compactMap { $0 as? UIWindowScene }
+        .first { $0.activationState == .foregroundActive }
+      guard let windowScene = scene else {
+        result("failed")
+        return
+      }
+      Task { @MainActor in
+        do {
+          try await AppStore.presentOfferCodeRedeemSheet(in: windowScene)
+          result("closed")
+        } catch {
+          result("failed")
+        }
       }
     }
   }

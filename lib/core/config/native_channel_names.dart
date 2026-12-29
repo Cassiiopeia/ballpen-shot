@@ -16,6 +16,8 @@ abstract final class NativeChannelNames {
       'kr.suhsaechan.ballpen_shot/heatmap_core_ml';
   // 기기 메모리 예산 읽기·메모리 경고 받기 (#223): 분석 속도 값 등급 선택, 정식 빌드도 호출
   static const String memoryBudget = 'kr.suhsaechan.ballpen_shot/memory_budget';
+  // App Store 코드 사용 시트 (#1052, iOS 만)
+  static const String offerCode = 'kr.suhsaechan.ballpen_shot/offer_code';
   // 직전 프로세스 종료 사유 읽기 (#198 Android 11 이상, #224 iOS 앱 버전 비교): 재시도 횟수 판정에 쓰므로 정식 빌드도 호출
   static const String processExit = 'kr.suhsaechan.ballpen_shot/process_exit';
   // 다른 앱에서 공유받은 영상 가져가기 (#332)
