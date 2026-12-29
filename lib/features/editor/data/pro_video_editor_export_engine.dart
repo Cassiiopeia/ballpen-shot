@@ -101,6 +101,7 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     }
   }
 
+  /// 원본 구간 1개: 자른 범위와 배속 적용 (영상 끝 뒤에 붙이는 구간 없음, #1050)
   List<VideoSegment> _buildVideoSegments({
     required EditorVideo sourceVideo,
     required double playbackSpeedFactor,
