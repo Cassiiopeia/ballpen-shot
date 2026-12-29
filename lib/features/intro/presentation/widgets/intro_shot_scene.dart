@@ -31,9 +31,9 @@ class _IntroShotSceneState extends State<IntroShotScene>
   // 공 자리에서 올라 깃발 옆에 내리는 선 (선 칸 비율)
   static const List<Offset> _flightPath = <Offset>[
     Offset(0.500, 0.626),
-    Offset(0.485, 0.498),
-    Offset(0.495, 0.379),
-    Offset(0.526, 0.289),
+    Offset(0.501, 0.498),
+    Offset(0.511, 0.379),
+    Offset(0.536, 0.289),
     Offset(0.579, 0.232),
     Offset(0.631, 0.232),
     Offset(0.672, 0.275),
@@ -43,16 +43,19 @@ class _IntroShotSceneState extends State<IntroShotScene>
   // 착지 때 공이 작아지는 정도 (출발 1 > 착지 1/17)
   static const double _depthShrink = 16;
 
-  static final TrajectoryCurve _curve =
-      TrajectoryCurve.fromPoints(<TrajectoryPoint>[
-        for (int index = 0; index < _flightPath.length; index++)
-          TrajectoryPoint(
-            time:
-                TrajectoryPainter.previewFlightDuration *
-                (index / (_flightPath.length - 1)),
-            position: _flightPath[index],
-          ),
-      ]);
+  static final TrajectoryCurve _curve = TrajectoryCurve.fromPoints(
+    <TrajectoryPoint>[
+      for (int index = 0; index < _flightPath.length; index++)
+        TrajectoryPoint(
+          time:
+              TrajectoryPainter.previewFlightDuration *
+              (index / (_flightPath.length - 1)),
+          position: _flightPath[index],
+        ),
+      // 점을 그대로 지나감: 선 출발점이 티 가운데
+    ],
+    isSmoothFollowing: true,
+  );
 
   late final AnimationController _swing = AnimationController(
     vsync: this,

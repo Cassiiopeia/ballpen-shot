@@ -46,8 +46,8 @@ class _IntroPageState extends ConsumerState<IntroPage>
   static const int _linePageIndex = 1;
   static const int _lastPageIndex = 2;
 
-  // 글·버튼이 차례로 들어오는 간격 (staggerStep 3칸)
-  static final Duration _entranceGap = BsMotion.staggerStep * 3;
+  // 글·버튼이 차례로 들어오는 간격 (전체 0.4초)
+  static const Duration _entranceGap = BsMotion.staggerStep;
   static const int _entranceItemCount = 3;
 
   late final AnimationController _entrance = AnimationController(
@@ -326,9 +326,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
                 KoreanLineBreak.keepWordsWhole(_texts.introLine),
                 semanticsLabel: _texts.introLine,
                 textAlign: TextAlign.center,
-                style: BsTypography.body.copyWith(
-                  color: BsColors.textSecondary,
-                ),
+                style: BsTypography.stageBody,
               ),
             ),
           ],
@@ -362,7 +360,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
       KoreanLineBreak.keepWordsWhole(text),
       semanticsLabel: text,
       textAlign: TextAlign.center,
-      style: BsTypography.headline,
+      style: BsTypography.stageTitle,
     ),
   );
 
