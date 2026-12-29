@@ -27,7 +27,8 @@ BALL_RADIUS = 1.0
 # 공에 찍는 글씨 (Cormorant Garamond, SIL OFL 1.1)
 PRINT_TEXT = "Ball Pin Shot"
 PRINT_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Cormorant.ttf")
-PRINT_WEIGHT = 600
+PRINT_WEIGHT = 700  # 이 글꼴의 가장 굵은 값
+PRINT_STROKE = 4  # 더 두껍게: 글자 테두리에 덧칠 (글자 크기 260 기준 픽셀)
 PRINT_TRACKING = 0.03  # 글자 간격 (글자 크기 대비)
 PRINT_WIDTH = 0.50  # 공 지름 대비 글씨 폭
 PRINT_OFFSET = (-0.14, -0.06)  # 화면에서 글씨 중심: 공 중심 기준, 반지름 배수 (오른쪽 +, 위 +)
@@ -143,7 +144,7 @@ def draw_print_image(path):
     pen = ImageDraw.Draw(image)
     position = 20.0
     for index, letter in enumerate(PRINT_TEXT):
-        pen.text((position, size), letter, font=font, fill=255, anchor="ls")
+        pen.text((position, size), letter, font=font, fill=255, anchor="ls", stroke_width=PRINT_STROKE, stroke_fill=255)
         # 글자 쌍 간격 보정(커닝) + 고른 자간
         following = PRINT_TEXT[index + 1:index + 2]
         position += font.getlength(letter + following) - font.getlength(following) + tracking
