@@ -1,9 +1,7 @@
-"""빈 홈 장면과 즐겨찾기 빈 티 그림(#1049): 어두운 잔디에 꽂힌 티와 공, 오른쪽 뒤 테두리 빛
+"""빈 홈 장면(티 위의 공)과 즐겨찾기 빈 티 그림 렌더 (Blender 준비는 update_ball_scene.py 와 같음)
 
-만드는 법 (Blender 파이썬 모듈, Apple GPU): 준비는 update_ball_scene.py 와 같음 (글꼴 불필요)
-  venv/bin/python tool/home_tee_scene.py assets/illustrations
-출력: home_tee_ground.webp(티·잔디) · home_tee_ball.webp(공, 투명) · empty_tee.webp(빈 티, 투명)
-공 자리(장면 대비 비율)는 실행 끝에 출력: home_tee_scene.dart 의 상수와 같아야 함
+실행: venv/bin/python tool/home_tee_scene.py assets/illustrations
+끝에 출력하는 공 자리 비율 = home_tee_scene.dart 의 상수
 """
 import math
 import os
