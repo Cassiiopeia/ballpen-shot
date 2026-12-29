@@ -9,7 +9,8 @@ class PlaybackClock extends ChangeNotifier
   PlaybackClock({
     required VideoPlayerController controller,
     required TickerProvider tickerProvider,
-  }) : _controller = controller {
+  }) : _controller = controller,
+       _anchorSpeed = controller.value.playbackSpeed {
     _ticker = tickerProvider.createTicker(_onTick);
     _controller.addListener(_onControllerChanged);
     _syncToController();
@@ -24,6 +25,8 @@ class PlaybackClock extends ChangeNotifier
   Duration _position = Duration.zero;
   Duration _anchorPosition = Duration.zero;
   Duration _anchorElapsed = Duration.zero;
+  // 기준점을 잡은 때의 배속
+  double _anchorSpeed;
   Duration _lastTickElapsed = Duration.zero;
   Duration _lastReportedPosition = Duration.zero;
 
@@ -39,6 +42,12 @@ class PlaybackClock extends ChangeNotifier
   void _onControllerChanged() {
     final playerValue = _controller.value;
     final isPlaying = playerValue.isPlaying && !playerValue.isBuffering;
+
+    // 배속이 바뀌면 지금 위치를 새 기준으로 (지난 시간 전체에 새 배속이 곱해져 건너뛰지 않게)
+    if (playerValue.playbackSpeed != _anchorSpeed) {
+      _anchorSpeed = playerValue.playbackSpeed;
+      _setAnchor(_position);
+    }
 
     // 재생 상태에 따라 Ticker 시작·정지
     if (isPlaying && !_ticker.isActive) {
