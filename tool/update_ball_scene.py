@@ -30,7 +30,7 @@ PRINT_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Cormorant
 PRINT_WEIGHT = 600
 PRINT_TRACKING = 0.03  # 글자 간격 (글자 크기 대비)
 PRINT_WIDTH = 0.50  # 공 지름 대비 글씨 폭
-PRINT_OFFSET = (-0.09, -0.06)  # 화면에서 글씨 중심: 공 중심 기준, 반지름 배수 (오른쪽 +, 위 +)
+PRINT_OFFSET = (-0.14, -0.06)  # 화면에서 글씨 중심: 공 중심 기준, 반지름 배수 (오른쪽 +, 위 +)
 PRINT_BOW = 0.07  # 글줄이 휘는 정도 (공 반지름 대비)
 BALL_ZOOM = 1.25  # 화면에서 공 크기
 AIM_HEIGHT = 0.08  # 클수록 공이 아래로
@@ -286,7 +286,7 @@ def pose(ball, lights, progress):
     """0 = 가장자리만, 1 = 빛이 앞 왼쪽에 머문 마지막 모습"""
     sweep = ease(progress)
     # 주광 하나가 뒤 왼쪽 > 앞 왼쪽 위로 돎 (광원이 둘이면 그늘 경계가 각져 보임)
-    aim(lights["key"], orbit(-172 + 123 * sweep, 0.4 + 1.9 * sweep, 4.2))
+    aim(lights["key"], orbit(-172 + 137 * sweep, 0.4 + 1.9 * sweep, 4.2))
     lights["key"].data.energy = 55 + 150 * sweep
     lights["accent"].data.energy = 62 - 26 * sweep
     # 그늘이 완전히 죽지 않을 만큼의 정면 보조광
