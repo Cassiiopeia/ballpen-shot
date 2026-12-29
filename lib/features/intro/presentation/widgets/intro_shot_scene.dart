@@ -1,16 +1,16 @@
-import 'dart:math' as math;
-
 import 'package:ballpen_shot/features/intro/presentation/widgets/course_line_timeline.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_course_swing_golfer.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_fairway_stage.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 첫 실행 장면: 밤하늘 아래 코스에서 골퍼가 치고 선이 날아감, 선 모양이 바뀌면 다시 침
-/// 동작 줄이기면 치는 장면 없이 완성된 선
+/// 첫 실행 장면: 티 위의 공이 페어웨이로 날아가며 선이 그려짐, 선 모양이 바뀌면 다시 침
+/// 동작 줄이기면 날아가는 장면 없이 완성된 선
 class IntroShotScene extends StatefulWidget {
   const IntroShotScene({
     super.key,
@@ -28,8 +28,31 @@ class IntroShotScene extends StatefulWidget {
 
 class _IntroShotSceneState extends State<IntroShotScene>
     with SingleTickerProviderStateMixin {
-  // 장면이 코스보다 높을 때 선이 올라가는 높이 배수의 상한
-  static const double _maximumLineHeightFactor = 1.7;
+  // 공 자리에서 올라 깃발 옆에 내리는 선 (선 칸 비율)
+  static const List<Offset> _flightPath = <Offset>[
+    Offset(0.500, 0.626),
+    Offset(0.485, 0.498),
+    Offset(0.495, 0.379),
+    Offset(0.526, 0.289),
+    Offset(0.579, 0.232),
+    Offset(0.631, 0.232),
+    Offset(0.672, 0.275),
+    Offset(0.697, 0.325),
+    Offset(0.713, 0.379),
+  ];
+  // 착지 때 공이 작아지는 정도 (출발 1 > 착지 1/17)
+  static const double _depthShrink = 16;
+
+  static final TrajectoryCurve _curve =
+      TrajectoryCurve.fromPoints(<TrajectoryPoint>[
+        for (int index = 0; index < _flightPath.length; index++)
+          TrajectoryPoint(
+            time:
+                TrajectoryPainter.previewFlightDuration *
+                (index / (_flightPath.length - 1)),
+            position: _flightPath[index],
+          ),
+      ]);
 
   late final AnimationController _swing = AnimationController(
     vsync: this,
@@ -61,11 +84,15 @@ class _IntroShotSceneState extends State<IntroShotScene>
     }
   }
 
-  /// 처음부터 치기: 설치 직후 첫 화면은 그리기 준비로 멈출 수 있어(#697) 화면에 나온 뒤 시작
+  /// 처음부터 치기: 설치 직후 첫 화면은 그리기 준비로 멈출 수 있어(#697) 그림을 읽고 화면에 나온 뒤 시작
   Future<void> _replay() async {
     _swing
       ..duration = CourseLineTimeline.durationFor(widget.style.isFadeOutEnabled)
       ..value = 0;
+    await BsIllustration.precache(context, const <BsIllustrationKind>[
+      BsIllustrationKind.introFairway,
+      BsIllustrationKind.introBall,
+    ]);
     await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
     if (mounted && !BsMotion.isReduced(context)) _swing.forward(from: 0);
   }
@@ -81,45 +108,35 @@ class _IntroShotSceneState extends State<IntroShotScene>
     return Semantics(
       label: widget.description,
       image: true,
-      child: ColoredBox(
-        color: BsColors.courseSky,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final double courseHeight =
-                constraints.maxWidth / TrajectoryCourse.aspectRatio;
-            // 위 하늘이 남는 만큼 선을 높게
-            final double lineHeightFactor = math.max(
-              1,
-              math.min(
-                _maximumLineHeightFactor,
-                constraints.maxHeight / courseHeight,
-              ),
-            );
-            return Align(
-              alignment: Alignment.bottomCenter,
-              child: SizedBox(
-                width: constraints.maxWidth,
-                height: courseHeight,
-                child: AnimatedBuilder(
-                  animation: _swing,
-                  builder: (BuildContext context, Widget? child) =>
-                      TrajectoryCourse(
-                        style: widget.style,
-                        progress: _flight,
-                        lineHeightFactor: lineHeightFactor,
-                        background: BsCourseSwingGolfer(
-                          swingSeconds:
-                              _swing.value *
-                              _swing.duration!.inMilliseconds /
-                              Duration.millisecondsPerSecond,
-                        ),
-                      ),
-                ),
-              ),
-            );
-          },
+      child: AnimatedBuilder(
+        animation: _swing,
+        builder: (BuildContext context, Widget? child) => _buildStage(),
+      ),
+    );
+  }
+
+  /// 선과 공: 진행값 1 뒤(지워지는 중)에는 공 없음
+  Widget _buildStage() {
+    final double progress = _flight.value;
+    final Duration position =
+        TrajectoryPainter.previewFlightDuration * progress;
+    return BsFairwayStage(
+      line: RepaintBoundary(
+        child: CustomPaint(
+          painter: TrajectoryPainter(
+            curve: _curve,
+            style: widget.style,
+            readPosition: () => position,
+            isFullPathVisible: false,
+            repaint: _swing,
+          ),
         ),
       ),
+      // 출발 전에는 선 출발점 (티 위)
+      ballPosition: progress > 1
+          ? null
+          : _curve.positionAt(position) ?? _flightPath.first,
+      ballScale: 1 / (1 + _depthShrink * progress.clamp(0, 1)),
     );
   }
 }

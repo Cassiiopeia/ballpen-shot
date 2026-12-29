@@ -12,7 +12,6 @@ import 'package:ballpen_shot/features/intro/presentation/widgets/intro_shot_scen
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -139,7 +138,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
   Widget _buildPages() {
     // Material: 다시 보기처럼 Scaffold 없이 띄워도 앱 글꼴을 상속 (#752)
     return Material(
-      color: BsColors.background,
+      color: BsColors.renderStage,
       child: AnimatedBuilder(
         animation: _pageController,
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
@@ -157,7 +156,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
-  /// 장면 높이: 장면 글·질문 쪽은 글 영역을 뺀 나머지, 선 고르기 쪽은 코스 그림만 (쪽 위치로 이어짐)
+  /// 장면 높이: 장면 글·질문 쪽은 글 영역을 뺀 나머지, 선 고르기 쪽은 선과 티가 보이는 높이 (쪽 위치로 이어짐)
   double _toSceneHeight(BuildContext context, BoxConstraints constraints) {
     // 큰 글자는 글 영역이 그만큼 자라고 장면이 줄어듦 (#506)
     final double textGrowth = math.max(
@@ -173,10 +172,12 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
     final List<double> heights = <double>[
       toHeight(BsSizes.introSceneTextBlockHeight),
-      // 아래 판이 다 보이게 위 여백은 작게 (건너뛰기는 하늘에 겹침)
-      safeArea.top +
-          BsSpacing.sm +
-          constraints.maxWidth / TrajectoryCourse.aspectRatio,
+      // 고르는 판이 넓게 보이게 낮은 화면에서는 비율로 제한 (건너뛰기는 하늘에 겹침)
+      math.min(
+        safeArea.top +
+            constraints.maxWidth * BsSizes.introLineSceneHeightPerWidth,
+        constraints.maxHeight * BsSizes.introLineSceneMaximumHeightFraction,
+      ),
       toHeight(BsSizes.introQuestionsBlockHeight),
     ];
     final double position = _pagePosition.clamp(0.0, _lastPageIndex.toDouble());
@@ -199,6 +200,16 @@ class _IntroPageState extends ConsumerState<IntroPage>
                 style: _watchSceneStyle(ref),
                 description: _texts.introSceneDescription,
               ),
+        ),
+        // 질문 쪽으로 갈수록 장면을 어둡게
+        IgnorePointer(
+          child: ColoredBox(
+            color: BsColors.renderStage.withValues(
+              alpha:
+                  (_pagePosition - _linePageIndex).clamp(0, 1) *
+                  BsColors.introQuestionsSceneDim,
+            ),
+          ),
         ),
         // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
         const SafeArea(
@@ -326,17 +337,22 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
+  // 질문 묶음은 주 버튼 위에 붙임 (아래 빈칸 없음), 넘치면 스크롤
   Widget _buildQuestionsPage() {
-    return Column(
-      children: <Widget>[
-        _buildTitle(_texts.introQuestionsTitle),
-        const SizedBox(height: BsSpacing.md),
-        Expanded(
-          child: BsBottomFade(
-            child: SingleChildScrollView(child: const IntroSettingsSheet()),
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: BsBottomFade(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _buildTitle(_texts.introQuestionsTitle),
+              const SizedBox(height: BsSpacing.md),
+              const IntroSettingsSheet(),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 

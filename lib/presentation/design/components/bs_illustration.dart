@@ -16,10 +16,13 @@ enum BsIllustrationKind {
   analysisNotificationPermission('assets/illustrations/ball_bell.webp'),
   // 설정의 궤적 선 미리보기 장면: 왼쪽 아래 골퍼 공, 오른쪽 깃발, 빈 밤하늘
   trajectoryPreviewScene('assets/illustrations/ball_course.webp'),
-  // 첫 실행 스윙 장면의 세 층: 클럽 지운 배경, 클럽, 장갑 (brand/generate_course_swing_layers.py 생성)
+  // 코스 스윙 장면의 세 층: 클럽 지운 배경, 클럽, 장갑 (brand/generate_course_swing_layers.py 생성)
   courseSwingBackground('assets/illustrations/ball_course_background.webp'),
   courseSwingClub('assets/illustrations/ball_course_club.webp'),
   courseSwingGloves('assets/illustrations/ball_course_gloves.webp'),
+  // 첫 실행 장면: 티가 있는 페어웨이, 따로 움직이는 공 (tool/intro_fairway_scene.py 렌더)
+  introFairway('assets/illustrations/intro_fairway.webp'),
+  introBall('assets/illustrations/intro_ball.webp'),
   // 새 버전 안내 영상의 첫·마지막 장면 (tool/update_ball_scene.py 렌더)
   updateBallFirst('assets/illustrations/update_ball_first.webp'),
   updateBallLast('assets/illustrations/update_ball_last.webp');
@@ -46,6 +49,15 @@ class BsIllustration extends StatelessWidget {
 
   final BsIllustrationKind kind;
   final double? size;
+
+  /// 움직임을 시작하기 전에 그림을 미리 읽음 (첫 장면이 비거나 끊기지 않게)
+  static Future<void> precache(
+    BuildContext context,
+    List<BsIllustrationKind> kinds,
+  ) => Future.wait(<Future<void>>[
+    for (final BsIllustrationKind kind in kinds)
+      precacheImage(AssetImage(kind.assetPath), context),
+  ]);
 
   @override
   Widget build(BuildContext context) {
