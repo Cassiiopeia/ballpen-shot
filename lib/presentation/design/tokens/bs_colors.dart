@@ -5,7 +5,7 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 abstract final class BsColors {
   // 바탕 (그래파이트). 면은 밝기 차와 1px 선으로 구분 (그림자 없음)
   static const Color background = Color(0xff0d0d0f);
-  // 코스 그림의 밤하늘: 장면 위로 하늘을 이어 그릴 때 (ball_course 윗부분 색)
+  // PRO 필름 칸의 밤하늘
   static const Color courseSky = Color(0xff040c20);
   // 렌더 영상의 검정 바탕과 이어지는 화면 바탕 (새 버전 안내)
   static const Color renderStage = Color(0xff000000);

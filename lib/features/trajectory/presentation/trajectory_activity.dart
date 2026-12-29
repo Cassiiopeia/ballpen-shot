@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_fade_out.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
@@ -7,71 +8,115 @@ import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
-/// 설정과 같은 코스 위의 선. 진행값이 없으면 설정 미리보기 그대로 표시
-class TrajectoryCourse extends StatelessWidget {
-  const TrajectoryCourse({
-    super.key,
-    required this.style,
-    this.progress,
-    this.background,
-    this.lineHeightFactor = 1,
-  });
+/// 실제 골프장 장면 위의 선 (설정의 기본 선 미리보기)
+/// 멈춘 선, 자동 페이드만 바꾼 때는 출발부터 한 번 그려지고 (켰으면 사라졌다가) 다시 멈춤
+class TrajectoryCourse extends StatefulWidget {
+  const TrajectoryCourse({super.key, required this.style});
   final TrajectoryStyle style;
-  final Animation<double>? progress;
-  // 코스 그림 대신 쓸 장면 (null: 기본 코스 그림)
-  final Widget? background;
-  // 선 영역 높이 배수 (1보다 크면 출발점은 그대로, 꼭대기만 장면 위 하늘로)
-  final double lineHeightFactor;
 
-  // 선 출발점(미리보기 곡선 y .82)이 높이 배수와 무관하게 제자리인 세로 정렬
-  static const double _lineAlignmentY = 0.64;
-
-  // 코스 그림의 골퍼 앞과 깃발을 잇는 영역
+  // 첫 실행 마지막 장면(세로)에서 남길 곳: 하늘, 지평선, 페어웨이 윗부분
+  static const Alignment _sceneAlignment = Alignment(0, -0.32);
+  // 선 출발점(미리보기 곡선 y .82)이 페어웨이에 놓이는 영역
   static const double aspectRatio = 16 / 9;
   static const double lineWidthFactor = 0.79;
-  static const double lineAlignmentX = 0.75;
+
+  @override
+  State<TrajectoryCourse> createState() => _TrajectoryCourseState();
+}
+
+class _TrajectoryCourseState extends State<TrajectoryCourse>
+    with SingleTickerProviderStateMixin {
+  // 시간은 재생할 때마다 페이드 켬·끔에 맞춰 정함
+  late final AnimationController _replay = AnimationController(vsync: this);
+  // 재생 중인 진행값 (비행 시간 배수, 1보다 크면 착지 뒤), null: 멈춘 선
+  Animation<double>? _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _replay.addStatusListener((AnimationStatus status) {
+      if (status.isCompleted) setState(() => _progress = null);
+    });
+  }
+
+  @override
+  void didUpdateWidget(TrajectoryCourse oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.style == widget.style) return;
+    // 색·모양·두께는 멈춘 선에서 바로 보이므로 재생하지 않음
+    final bool isFadeOnlyChange =
+        oldWidget.style.copyWith(
+          isFadeOutEnabled: widget.style.isFadeOutEnabled,
+        ) ==
+        widget.style;
+    if (isFadeOnlyChange && !BsMotion.isReduced(context)) {
+      _playOnce();
+    } else {
+      _replay.stop();
+      _progress = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _replay.dispose();
+    super.dispose();
+  }
+
+  /// 출발 > 착지 (페이드면 유지 > 지우기까지) 한 번
+  void _playOnce() {
+    final Duration flight = TrajectoryPainter.previewFlightDuration;
+    final Duration total = widget.style.isFadeOutEnabled
+        ? TrajectoryFadeOut.eraseEndTime(
+            startTime: Duration.zero,
+            endTime: flight,
+          )
+        : flight;
+    _replay.duration = total;
+    _progress = Tween<double>(
+      begin: 0,
+      end: total.inMicroseconds / flight.inMicroseconds,
+    ).animate(_replay);
+    _replay.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final Animation<double>? flight = progress;
+    final Animation<double>? progress = _progress;
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
-        clipBehavior: Clip.none,
         children: <Widget>[
-          background ??
-              const BsIllustration.fill(
-                kind: BsIllustrationKind.trajectoryPreviewScene,
-              ),
+          const BsIllustration.fill(
+            kind: BsIllustrationKind.introDriveLast,
+            alignment: TrajectoryCourse._sceneAlignment,
+          ),
           FractionallySizedBox(
-            alignment: const Alignment(lineAlignmentX, _lineAlignmentY),
-            widthFactor: lineWidthFactor,
-            heightFactor: lineHeightFactor,
-            child: flight == null
+            widthFactor: TrajectoryCourse.lineWidthFactor,
+            child: progress == null
                 ? AnimatedSwitcher(
                     duration: BsMotion.resolve(context, BsMotion.normal),
                     switchInCurve: BsMotion.curve,
-                    child: SizedBox.expand(
-                      key: ValueKey<TrajectoryStyle>(style),
-                      child: CustomPaint(
-                        painter: TrajectoryPainter.preview(
-                          style: style,
-                          isVideoScale: true,
-                        ),
-                      ),
+                    child: _buildLine(
+                      key: ValueKey<TrajectoryStyle>(widget.style),
                     ),
                   )
-                : RepaintBoundary(
-                    child: CustomPaint(
-                      painter: TrajectoryPainter.preview(
-                        style: style,
-                        isVideoScale: true,
-                        progress: flight,
-                      ),
-                    ),
-                  ),
+                : _buildLine(progress: progress),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLine({Key? key, Animation<double>? progress}) {
+    return SizedBox.expand(
+      key: key,
+      child: CustomPaint(
+        painter: TrajectoryPainter.preview(
+          style: widget.style,
+          isVideoScale: true,
+          progress: progress,
+        ),
       ),
     );
   }
