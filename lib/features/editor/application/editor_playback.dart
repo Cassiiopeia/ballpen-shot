@@ -82,6 +82,17 @@ abstract class EditorPlayback {
     return stillTime;
   }
 
+  /// 지금 자른 구간 안에 타구의 선이 끝까지 그려지는 시각이 있는지
+  bool canShowCompleteLine(BallFlight flight) {
+    final (Duration, Duration)? loopRange = EditorFlightLoopPreview.toLoopRange(
+      flight,
+    );
+    if (loopRange == null) return true;
+    final Duration stillTime = _toStillTime(flight, loopRange.$2);
+    return stillTime <= playableEnd + frameStep &&
+        stillTime >= playableStart - frameStep;
+  }
+
   /// 지금 시각에 타구의 선이 끝까지 그려져 보이는지 (선을 만들 수 없는 타구는 항상)
   /// 자른 구간 끝이 선 끝보다 앞이면 false
   bool isLineComplete(BallFlight flight) {
