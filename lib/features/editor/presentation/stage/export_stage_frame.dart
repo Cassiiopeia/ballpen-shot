@@ -25,6 +25,12 @@ class ExportStageFrame extends StatelessWidget {
   // 아래 그늘이 덮는 화면 높이 비율 (큰 글자는 글이 높이 올라와 더 위부터)
   static const double _shadeHeightFactor = 0.64;
   static const double _largeTextShadeHeightFactor = 0.76;
+  // 교차 앞 절반에 옛 글이 사라지고 뒤 절반에 새 글이 나옴 (겹쳐 보이지 않게, 나가는 쪽은 거꾸로 재생)
+  static const Curve _phaseSwitchCurve = Interval(
+    0.5,
+    1,
+    curve: Curves.easeOut,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +40,8 @@ class ExportStageFrame extends StatelessWidget {
         padding: const EdgeInsets.all(BsSpacing.screenEdge),
         child: AnimatedSwitcher(
           duration: BsMotion.resolve(context, BsMotion.exportReveal),
+          switchInCurve: _phaseSwitchCurve,
+          switchOutCurve: _phaseSwitchCurve,
           layoutBuilder: (Widget? current, List<Widget> previous) => Stack(
             alignment: Alignment.bottomCenter,
             children: <Widget>[...previous, ?current],
