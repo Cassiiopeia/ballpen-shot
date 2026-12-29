@@ -4,6 +4,7 @@ import 'package:ballpen_shot/features/editor/application/point_navigation.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
@@ -38,25 +39,29 @@ class EditorPointPosition extends StatelessWidget {
       style: BsTypography.caption.copyWith(color: BsColors.textSecondary),
     );
     // 좁은 화면·큰 글자에서는 남는 폭에 맞춰 줄임
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          // 번호를 가운데로 맞추는 자리 (보이지 않고 읽히지 않음)
-          Visibility(
-            visible: false,
-            maintainSize: true,
-            maintainAnimation: true,
-            maintainState: true,
-            child: roleLine,
-          ),
-          Text(
-            '${handleIndexes.indexOf(pointIndex) + 1}/${handleIndexes.length}',
-            style: BsTypography.label,
-          ),
-          roleLine,
-        ],
+    // 위아래 여백: 역할 글자('끝' 받침)가 판 아래 끝에 붙어 잘려 보이지 않게
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: BsSpacing.xs),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            // 번호를 가운데로 맞추는 자리 (보이지 않고 읽히지 않음)
+            Visibility(
+              visible: false,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: roleLine,
+            ),
+            Text(
+              '${handleIndexes.indexOf(pointIndex) + 1}/${handleIndexes.length}',
+              style: BsTypography.label,
+            ),
+            roleLine,
+          ],
+        ),
       ),
     );
   }
