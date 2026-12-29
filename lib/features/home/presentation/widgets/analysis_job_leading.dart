@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/lifecycle/analysis_outside_app_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
-import 'package:ballpen_shot/features/home/application/analysis_continuation_platform.dart';
 import 'package:ballpen_shot/features/library/presentation/shot_date_labels.dart';
-import 'package:ballpen_shot/features/home/application/analysis_continuation_session.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_preview.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -41,8 +40,7 @@ class AnalysisJobLeading extends StatelessWidget {
 
 /// 지금 이어 가기 방식 > 앱 밖 분석 안내 (이어 가는 방식일 때만 "계속"을 약속)
 String readAnalysisBackgroundLine(AppLocalizations texts, WidgetRef ref) =>
-    ref.read(analysisContinuationSessionProvider).mode ==
-        AnalysisContinuationMode.continued
+    ref.read(isAnalysisContinuedOutsideAppProvider)
     ? texts.commonAnalysisContinues
     : texts.commonAnalysisNeedsApp;
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/lifecycle/analysis_outside_app_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_duration_estimator.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_speed_record_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
@@ -195,11 +196,14 @@ class _EditorAnalysisIndicatorState
 
   /// 접힌 알약 한 줄: 상태 표시 > 문구 > 펼침 화살표 (줄 전체가 버튼, 높이 touchTarget)
   Widget _buildPill(AutoTrackState state, {required bool isPaused}) {
-    final bool isContinuedAfterClose = ref.watch(
-      editorSessionProvider.select(
-        (EditorSession session) => session.analysisLink != null,
-      ),
-    );
+    // 샷에 이어진 분석이어도 이 기기가 앱 밖에서 계속하지 못하면 앱을 켜 두라고 안내 (#1076)
+    final bool isContinuedAfterClose =
+        ref.watch(
+          editorSessionProvider.select(
+            (EditorSession session) => session.analysisLink != null,
+          ),
+        ) &&
+        ref.watch(isAnalysisContinuedOutsideAppProvider);
     final AppLocalizations texts = AppLocalizations.of(context);
     final String label = isPaused
         ? AutoTrackStatusLabels.formatPausedProgress(texts, state.progress)
