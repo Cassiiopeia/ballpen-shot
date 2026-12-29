@@ -378,9 +378,20 @@
   "tuningDone": "이 휴대폰에 맞춰 뒀어요",
   "tuningNotYet": "아직 최적화 전이에요",
   "tuningRunAgain": "다시 최적화",
-  "limitRemainingToday": "오늘 {count}개 남음",
-  "@limitRemainingToday": {
+  "limitRemainingTitle": "오늘 {count}개 남았어요",
+  "@limitRemainingTitle": {
     "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "limitCountSemantics": "오늘 {total}개 중 {count}개 남음",
+  "@limitCountSemantics": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
       "count": {
         "type": "int"
       }

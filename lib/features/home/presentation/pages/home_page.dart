@@ -7,6 +7,7 @@ import 'package:ballpen_shot/features/app_update/presentation/widgets/app_update
 import 'package:ballpen_shot/features/home/presentation/home_video_import_flow.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_job_leading.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/remaining_analysis_counter.dart';
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/home_settings_button.dart';
 import 'package:ballpen_shot/features/pro/application/pro_purchase_controller.dart';
@@ -364,6 +365,7 @@ class _HomePageState extends ConsumerState<HomePage>
             analysisCard: _buildAnalysisCard(),
             pickVideoAction: _buildPickVideoAction(isFloating: false),
             topTrailing: _buildSettingsButton(),
+            topLeading: const RemainingAnalysisCounter(),
           ),
           _HomeBody.library => ShotLibraryView(
             onShotPressed: _onShotPressed,
@@ -372,6 +374,7 @@ class _HomePageState extends ConsumerState<HomePage>
                 _onShotsSavePressed(shots, isJoin: true),
             onResaveShotsPressed: _onShotsSavePressed,
             analysisCard: _buildAnalysisCard(),
+            filterTrailing: const RemainingAnalysisCounter(),
             headerTrailing: Padding(
               padding: const EdgeInsets.only(right: BsSpacing.sm),
               child: _buildSettingsButton(),

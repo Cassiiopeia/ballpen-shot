@@ -100,8 +100,10 @@ abstract final class BsSizes {
   static const double rowButtonHeight = 36;
   // 아래 떠 있는 주 요소 높이: 영상 고르기 버튼, 선택 모드 작업 줄
   static const double floatingBarHeight = 48;
-  // 영상 고르기 위 남은 분석 수 알약의 최소 높이 (삭제 알림이 그 위에 뜸)
-  static const double floatingCountPillHeight = 40;
+  // 남은 분석 골프공: 머리 줄 크기, 시트 크기, 사이
+  static const double countBall = 24;
+  static const double countBallLarge = 48;
+  static const double countBallGap = 6;
   // 분석 카드의 그림 + 진행 고리 지름
   static const double analysisCardRing = 52;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 카드, 편집기 단계 막대)

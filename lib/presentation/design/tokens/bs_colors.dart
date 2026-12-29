@@ -13,6 +13,11 @@ abstract final class BsColors {
   static const Color lightSweep = Color(0xb3ffffff);
   // 탐색 장면: 채움 배경을 누르는 막, 무채색 영상을 누르는 막
   static const Color searchBackdropDim = Color(0xc7000000);
+  // 쓴 공 자리(공 자국)와 테두리, 공이 채워질 때 훑는 빛
+  static const Color countSocketShade = Color(0xff000000);
+  static const Color countSocket = Color(0xff26262b);
+  static const Color countSocketEdge = Color(0x66ffffff);
+  static const Color countGlow = Color(0xb3ffffff);
   static const Color searchSceneDim = Color(0xad000000);
   // 유광 바닥에 비친 그림의 진하기 (불투명도만 씀)
   static const Color stageReflection = Color(0x47ffffff);

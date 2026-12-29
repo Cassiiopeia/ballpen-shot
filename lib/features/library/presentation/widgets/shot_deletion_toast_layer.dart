@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/library/application/library_notice_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_deletion_notifier.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -152,18 +151,11 @@ class _ShotDeletionToastLayerState
     );
   }
 
-  /// 알림 아래 끝: 주 버튼 위, 남은 수 알약이 보이면 그 위 (쌓기 간격 같음)
+  /// 알림 아래 끝: 주 버튼 위
   double _calculateToastBottom() {
-    // 남은 분석 수 알약은 제한 대상(무료)에게만 보임
-    final bool isRemainingLineVisible = ref.watch(
-      featureAccessProvider.select((FeatureAccess access) => access.isLimited),
-    );
     return BsSpacing.screenEdge +
         BsSizes.floatingBarHeight +
-        BsSpacing.floatingStackGap +
-        (isRemainingLineVisible
-            ? BsSizes.floatingCountPillHeight + BsSpacing.floatingStackGap
-            : 0);
+        BsSpacing.floatingStackGap;
   }
 
   /// 삭제 알림(되돌릴 수 있는 동안) 먼저, 그다음 선 바꾸기, 없으면 보관함 알림, 바뀌면 페이드

@@ -22,6 +22,7 @@ class ShotLibraryHeader extends StatelessWidget {
     required this.onSelectAllPressed,
     this.isAllSelected = false,
     this.trailing = const SizedBox.shrink(),
+    this.filterTrailing = const SizedBox.shrink(),
   });
 
   final ShotFilter filter;
@@ -33,6 +34,8 @@ class ShotLibraryHeader extends StatelessWidget {
   // 지금 거른 샷 전체를 고르거나 풂
   final VoidCallback onSelectAllPressed;
   final bool isAllSelected;
+  // 선택 모드가 아닐 때 필터 줄 오른쪽 끝에 놓는 위젯 (남은 분석 표시)
+  final Widget filterTrailing;
   // 선택 모드가 아닐 때 "선택" 앞에 놓는 위젯 (설정 버튼 등)
   final Widget trailing;
 
@@ -79,22 +82,31 @@ class ShotLibraryHeader extends StatelessWidget {
                   ),
           ),
           const SizedBox(height: BsSpacing.sm),
-          // 긴 언어·큰 글자에서 칩이 넘치면 다음 줄로
-          Wrap(
-            spacing: BsSpacing.sm,
-            runSpacing: BsSpacing.sm,
+          // 긴 언어·큰 글자에서 칩이 넘치면 다음 줄로, 오른쪽 끝은 남은 분석 표시
+          Row(
+            // 필터가 두 줄이 되어도 표시는 첫 줄 높이
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              BsFilterChip(
-                label: texts.libraryFilterAll,
-                isSelected: filter == ShotFilter.all,
-                onPressed: () => onFilterSelected(ShotFilter.all),
+              Expanded(
+                child: Wrap(
+                  spacing: BsSpacing.sm,
+                  runSpacing: BsSpacing.sm,
+                  children: <Widget>[
+                    BsFilterChip(
+                      label: texts.libraryFilterAll,
+                      isSelected: filter == ShotFilter.all,
+                      onPressed: () => onFilterSelected(ShotFilter.all),
+                    ),
+                    BsFilterChip(
+                      label: texts.commonFavorites,
+                      icon: Icons.star_rounded,
+                      isSelected: filter == ShotFilter.favorites,
+                      onPressed: () => onFilterSelected(ShotFilter.favorites),
+                    ),
+                  ],
+                ),
               ),
-              BsFilterChip(
-                label: texts.commonFavorites,
-                icon: Icons.star_rounded,
-                isSelected: filter == ShotFilter.favorites,
-                onPressed: () => onFilterSelected(ShotFilter.favorites),
-              ),
+              if (!isSelecting) filterTrailing,
             ],
           ),
         ],
