@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 import os
@@ -10,6 +11,9 @@ import os
   // 기기 상태 읽기 채널 (#184 현장 디버깅, lib/core/config/native_channel_names.dart 와 같은 이름)
   private static let deviceStatusChannelName = "kr.suhsaechan.ballpen_shot/device_status"
   private static let readDeviceStatusMethod = "readDeviceStatus"
+  // 오디오 세션 끄기 채널 (#1045, lib/core/config/native_channel_names.dart 와 같은 이름)
+  private static let audioSessionChannelName = "kr.suhsaechan.ballpen_shot/audio_session"
+  private static let releaseAudioSessionMethod = "releaseAudioSession"
   // 앱 밖 분석 채널 (#152, 엔진과 함께 유지)
   private var analysisContinuationChannel: AnalysisContinuationChannel?
   // 공유받은 영상 채널 (#332)
@@ -43,6 +47,7 @@ import os
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerAppSettingsChannel(with: engineBridge.pluginRegistry)
     registerDeviceStatusChannel(with: engineBridge.pluginRegistry)
+    registerAudioSessionChannel(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AnalysisContinuationChannel") {
       analysisContinuationChannel = AnalysisContinuationChannel(messenger: registrar.messenger())
     }
@@ -94,6 +99,27 @@ import os
         return
       }
       result(AppDelegate.readDeviceStatus())
+    }
+  }
+
+  // 오디오 세션 끄기 (켜진 채 섞어 재생 설정을 바꾸면 다른 앱의 음악이 끊김)
+  private func registerAudioSessionChannel(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "AudioSessionChannel") else { return }
+    let channel = FlutterMethodChannel(
+      name: AppDelegate.audioSessionChannelName,
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      guard call.method == AppDelegate.releaseAudioSessionMethod else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      do {
+        try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        result(true)
+      } catch {
+        result(false)
+      }
     }
   }
 

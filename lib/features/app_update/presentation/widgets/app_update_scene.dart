@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import 'package:ballpen_shot/core/audio/audio_session_releaser.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -62,6 +63,7 @@ class _AppUpdateSceneState extends State<AppUpdateScene> {
   }
 
   /// 재생기 해제 > 섞어 재생 설정 되돌림 (오디오 설정이 앱 전체에 남아 편집 화면 영상에 번지지 않게)
+  /// 세션을 먼저 끔: 켜진 채 되돌리면 다른 앱의 음악이 끊김, 못 끄면 되돌리지 않음
   void _releaseVideo() {
     final VideoPlayerController? video = _video;
     if (video == null) return;
@@ -72,6 +74,7 @@ class _AppUpdateSceneState extends State<AppUpdateScene> {
   Future<void> _disposeAndRestoreAudio(VideoPlayerController video) async {
     try {
       await video.dispose();
+      if (!await const AudioSessionReleaser().release()) return;
       await VideoPlayerPlatform.instance.setMixWithOthers(false);
     } catch (error) {
       AppLogger.warning(_logTag, 'scene video release failed', error: error);
