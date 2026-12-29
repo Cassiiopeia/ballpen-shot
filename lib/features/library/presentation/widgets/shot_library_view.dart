@@ -281,6 +281,10 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
         hiddenShotIds,
       ),
     );
+    // 남은 샷이 없으면 시작 화면으로 넘어가는 중
+    final bool hasRemainingShots = _libraryService
+        .excludeShots(library.shots, hiddenShotIds)
+        .isNotEmpty;
     _visibleShots = <Shot>[
       for (final ShotDateGroup group in dateGroups) ...group.shots,
     ];
@@ -323,9 +327,11 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: BsMotion.normal,
-                    child: dateGroups.isEmpty
+                    child: dateGroups.isNotEmpty
+                        ? _buildGrid(library, dateGroups)
+                        : hasRemainingShots
                         ? _buildEmptyFilterMessage(context)
-                        : _buildGrid(library, dateGroups),
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ],
@@ -342,7 +348,7 @@ class _ShotLibraryViewState extends ConsumerState<ShotLibraryView> {
     );
   }
 
-  /// 거른 결과가 없을 때 가운데 빈 상태 (샷 자체가 없으면 시작 화면이 대신 보임)
+  /// 즐겨찾기가 없을 때 가운데 빈 상태 (샷 자체가 없으면 시작 화면이 대신 보임)
   Widget _buildEmptyFilterMessage(BuildContext context) {
     return Padding(
       key: const ValueKey<bool>(false),
