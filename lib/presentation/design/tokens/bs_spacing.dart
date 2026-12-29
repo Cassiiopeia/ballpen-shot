@@ -194,6 +194,9 @@ abstract final class BsSizes {
   static const double proAppIcon = 32;
   // 분석 장면 높이 (분석 목록 시트 위 영상 장면, 궤적 대기 장면)
   static const double analysisSceneHeight = 160;
+  // 분석 목록 시트 위 무대 장면 높이, 장면 아래가 시트 바탕에 녹는 높이
+  static const double analysisStageHeight = 264;
+  static const double analysisStageFadeHeight = 56;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)

@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_light_sweep.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 시트 위 장면: 지금 분석 중인 영상의 실제 장면, 공을 찾으면 찾은 선을 잠깐 보인 뒤 다음 영상
@@ -16,7 +16,11 @@ class AnalysisShotPreview extends StatefulWidget {
     super.key,
     required this.summary,
     required this.buildPreview,
+    this.isPaused = false,
   });
+
+  // 메모리를 기다리며 멈춘 동안은 빛도 멈춤
+  final bool isPaused;
 
   final AnalysisQueueSummary summary;
   final Widget Function(AnalysisJob job) buildPreview;
@@ -65,21 +69,50 @@ class _AnalysisShotPreviewState extends State<AnalysisShotPreview> {
   @override
   Widget build(BuildContext context) {
     final AnalysisJob job = _shownJob;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(BsRadius.card),
+    final Widget scene = AnimatedSwitcher(
+      duration: BsMotion.resolve(context, BsMotion.normal),
+      child: KeyedSubtree(
+        key: ValueKey<int>(job.id),
+        child: Center(child: widget.buildPreview(job)),
+      ),
+    );
+    final bool isSearching =
+        !widget.isPaused && widget.summary.analyzingJob?.id == job.id;
+    return SizedBox(
+      height: BsSizes.analysisStageHeight,
       child: ColoredBox(
-        color: BsColors.surface,
-        child: SizedBox(
-          height: BsSizes.analysisSceneHeight,
-          child: AnimatedSwitcher(
-            duration: BsMotion.resolve(context, BsMotion.normal),
-            child: KeyedSubtree(
-              key: ValueKey<int>(job.id),
-              child: Center(child: widget.buildPreview(job)),
+        color: BsColors.renderStage,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            // 찾는 동안에만 빛 한 줄기 (진행률을 꾸며 내지 않음)
+            isSearching ? BsLightSweep(child: scene) : scene,
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: BsSizes.analysisStageFadeHeight,
+              child: _StageFade(),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// 장면 아래쪽이 시트 바탕에 녹아 제목과 이어짐
+class _StageFade extends StatelessWidget {
+  const _StageFade();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[BsColors.transparent, BsColors.background],
+      ),
+    ),
+  );
 }
