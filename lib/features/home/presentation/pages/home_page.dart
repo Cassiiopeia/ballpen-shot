@@ -346,6 +346,8 @@ class _HomePageState extends ConsumerState<HomePage>
 
   Widget _buildBody(_HomeBody homeBody) {
     return AnimatedSwitcher(
+      // 소개를 드나들 때는 교차 없이 바로 바꿈 (두 화면의 글자가 겹쳐 뭉개짐)
+      key: ValueKey<bool>(homeBody == _HomeBody.intro),
       duration: BsMotion.normal,
       switchInCurve: BsMotion.curve,
       switchOutCurve: BsMotion.curve,
