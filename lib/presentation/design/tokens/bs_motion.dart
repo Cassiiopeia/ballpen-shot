@@ -32,6 +32,9 @@ abstract final class BsMotion {
   static const Duration fill = Duration(milliseconds: 600);
   // 무대 화면: 제목 > 설명 > 버튼이 차례로 올라오는 사이
   static const Duration stageStep = Duration(milliseconds: 90);
+  // 탐색 장면: 찾은 점 > 선 > 제 색까지 한 번, 다음 영상으로 녹아 바뀜
+  static const Duration searchFound = Duration(milliseconds: 1600);
+  static const Duration searchSceneSwap = Duration(milliseconds: 600);
   // 무대 화면의 빛 한 줄기: 한 바퀴(지나감 + 쉼), 그중 지나가는 비율
   static const Duration lightSweepPeriod = Duration(milliseconds: 3600);
   static const double lightSweepTravelFraction = 0.5;

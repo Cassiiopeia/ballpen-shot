@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_summary.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_light_sweep.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -23,7 +22,8 @@ class AnalysisShotPreview extends StatefulWidget {
   final bool isPaused;
 
   final AnalysisQueueSummary summary;
-  final Widget Function(AnalysisJob job) buildPreview;
+  final Widget Function(AnalysisJob job, {required bool isSearching})
+  buildPreview;
 
   @override
   State<AnalysisShotPreview> createState() => _AnalysisShotPreviewState();
@@ -69,13 +69,6 @@ class _AnalysisShotPreviewState extends State<AnalysisShotPreview> {
   @override
   Widget build(BuildContext context) {
     final AnalysisJob job = _shownJob;
-    final Widget scene = AnimatedSwitcher(
-      duration: BsMotion.resolve(context, BsMotion.normal),
-      child: KeyedSubtree(
-        key: ValueKey<int>(job.id),
-        child: Center(child: widget.buildPreview(job)),
-      ),
-    );
     final bool isSearching =
         !widget.isPaused && widget.summary.analyzingJob?.id == job.id;
     return SizedBox(
@@ -85,8 +78,16 @@ class _AnalysisShotPreviewState extends State<AnalysisShotPreview> {
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            // 찾는 동안에만 빛 한 줄기 (진행률을 꾸며 내지 않음)
-            isSearching ? BsLightSweep(child: scene) : scene,
+            // 다음 영상으로는 겹쳐 녹으며 바뀜
+            AnimatedSwitcher(
+              duration: BsMotion.resolve(context, BsMotion.searchSceneSwap),
+              child: KeyedSubtree(
+                key: ValueKey<int>(job.id),
+                child: SizedBox.expand(
+                  child: widget.buildPreview(job, isSearching: isSearching),
+                ),
+              ),
+            ),
             const Positioned(
               left: 0,
               right: 0,

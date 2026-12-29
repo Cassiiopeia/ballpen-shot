@@ -38,7 +38,8 @@ class AnalysisJobRowSource {
   });
 
   // 시트 위 장면: 영상 장면과 찾은 선
-  final Widget Function(AnalysisJob job) buildPreview;
+  final Widget Function(AnalysisJob job, {required bool isSearching})
+  buildPreview;
   final String Function(AnalysisJob job) readTitle;
   final Widget Function(AnalysisJob job) buildLeading;
   final ValueChanged<AnalysisJob> onOpenPressed;
