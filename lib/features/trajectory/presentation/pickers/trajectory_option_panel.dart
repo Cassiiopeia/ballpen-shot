@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/presentation/design/components/bs_free_note.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -13,6 +14,7 @@ class TrajectoryOptionPanel extends StatelessWidget {
     required this.title,
     required this.child,
     this.isLocked = false,
+    this.freeName,
     this.count,
     this.trailing,
     this.isEmbedded = false,
@@ -21,21 +23,34 @@ class TrajectoryOptionPanel extends StatelessWidget {
   final String title;
   final Widget child;
   final bool isLocked;
+  // 잠긴 선 모양 구역에서 무료인 선 이름 (있으면 꼬리표 대신 한마디)
+  final String? freeName;
   // 제목 옆 전체 개수
   final int? count;
   // 제목 줄 오른쪽 끝
   final Widget? trailing;
   final bool isEmbedded;
 
-  /// 구역 제목 (잠긴 구역은 옆에 자물쇠)
-  static Widget buildTitle(String title, {required bool isLocked}) => Row(
-    mainAxisSize: MainAxisSize.min,
+  /// 구역 제목 (잠긴 구역은 옆에 꼬리표나 무료 선 이름, 좁으면 다음 줄)
+  static Widget buildTitle(
+    String title, {
+    required bool isLocked,
+    String? freeName,
+    int? count,
+  }) => Wrap(
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: BsSpacing.sm,
     children: <Widget>[
       Text(title, style: BsTypography.sectionTitle),
-      if (isLocked) ...<Widget>[
-        const SizedBox(width: BsSpacing.xs),
+      if (count != null)
+        Text(
+          '$count',
+          style: BsTypography.caption.copyWith(color: BsColors.textMeta),
+        ),
+      if (freeName != null)
+        BsFreeNote(freeName)
+      else if (isLocked)
         const BsLockMark(),
-      ],
     ],
   );
 
@@ -61,21 +76,20 @@ class TrajectoryOptionPanel extends StatelessWidget {
         : BsPanel(padding: inset, child: body);
   }
 
-  /// 제목 + 개수 ... 오른쪽 표시
+  /// 제목 + 개수 + 잠금 표시 ... 오른쪽 표시
   Widget _buildHeader() {
-    final int? count = this.count;
     final Widget? trailing = this.trailing;
     return Row(
       children: <Widget>[
-        buildTitle(title, isLocked: isLocked),
-        if (count != null) ...<Widget>[
-          const SizedBox(width: BsSpacing.sm),
-          Text(
-            '$count',
-            style: BsTypography.caption.copyWith(color: BsColors.textMeta),
+        Expanded(
+          child: buildTitle(
+            title,
+            isLocked: isLocked,
+            freeName: freeName,
+            count: count,
           ),
-        ],
-        if (trailing != null) ...<Widget>[const Spacer(), trailing],
+        ),
+        ?trailing,
       ],
     );
   }

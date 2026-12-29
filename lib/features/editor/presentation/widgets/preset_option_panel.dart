@@ -75,7 +75,7 @@ class PresetOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 프리셋 카드 가로 한 줄
+  /// 프리셋 카드 가로 한 줄 (무료는 투어 이름 옆 한마디)
   Widget _buildPresetCards(BuildContext context, WidgetRef ref) {
     final bool hasAllLineStyles = ref.watch(
       featureAccessProvider.select(
@@ -95,6 +95,7 @@ class PresetOptionPanel extends ConsumerWidget {
     return TrajectoryPresetPicker(
       selectedPresetId: selectedPresetId,
       hasAllLineStyles: hasAllLineStyles,
+      isFreeLabelShown: true,
       onPicked: editorNotifier.applyPreset,
       onLockedPicked: (TrajectoryPreset preset) => unawaited(
         showLockedStylePreview(

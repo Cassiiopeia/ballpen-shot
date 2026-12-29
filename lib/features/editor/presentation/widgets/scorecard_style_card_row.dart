@@ -56,6 +56,9 @@ class ScorecardStyleCardRow extends StatelessWidget {
             ),
             isSelected: style == scorecard.style,
             isLocked: _isLocked(style),
+            freeLabel: !hasAllStyles && !_isLocked(style)
+                ? AppLocalizations.of(context).proFreeHeader
+                : null,
             onPressed: () =>
                 _isLocked(style) ? onLockedPressed?.call() : onSelected(style),
             preview: ClipRect(

@@ -19,6 +19,7 @@ class BsPreviewCard extends StatelessWidget {
     required this.onPressed,
     this.cardColor = BsColors.raised,
     this.isLocked = false,
+    this.freeLabel,
     this.width = BsSizes.presetCardWidth,
     this.positionLabel,
   });
@@ -35,6 +36,8 @@ class BsPreviewCard extends StatelessWidget {
   final Color cardColor;
   // 이름 옆 PRO 표식: 선 그림을 가리지 않음 (누르면 미리 보기 뒤 구매 안내)
   final bool isLocked;
+  // 잠긴 카드 줄에서 무료 카드의 이름 옆 한마디 (null: 없음)
+  final String? freeLabel;
 
   // 아래 이름이 그림과 겹치지 않게 비워 두는 높이
   static const double _labelBandHeight = BsSpacing.xl - BsSpacing.xs;
@@ -44,6 +47,7 @@ class BsPreviewCard extends StatelessWidget {
     return BsPressable(
       semanticLabel: <String>[
         label,
+        ?freeLabel,
         ?positionLabel,
         if (isLocked) AppLocalizations.of(context).commonLocked,
       ].join(', '),
@@ -83,7 +87,7 @@ class BsPreviewCard extends StatelessWidget {
     );
   }
 
-  /// 이름 + 잠금 표식 (칸이 좁으면 함께 줄임)
+  /// 이름 + 무료 한마디나 고른 잠긴 카드의 표식 (칸이 좁으면 함께 줄임)
   Widget _buildName() {
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -98,7 +102,17 @@ class BsPreviewCard extends StatelessWidget {
               color: isSelected ? BsColors.textPrimary : BsColors.textSecondary,
             ),
           ),
-          if (isLocked) ...<Widget>[
+          if (freeLabel case final String freeText) ...<Widget>[
+            const SizedBox(width: BsSpacing.xs),
+            ExcludeSemantics(
+              child: Text(
+                freeText,
+                maxLines: 1,
+                style: BsTypography.caption.copyWith(color: BsColors.textMeta),
+              ),
+            ),
+          ],
+          if (isLocked && isSelected) ...<Widget>[
             const SizedBox(width: BsSpacing.xs),
             const ExcludeSemantics(child: BsLockMark()),
           ],

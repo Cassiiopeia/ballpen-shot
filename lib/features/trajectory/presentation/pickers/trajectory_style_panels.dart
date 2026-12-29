@@ -119,6 +119,11 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
     return TrajectoryOptionPanel(
       title: widget.texts.presetTitle,
       count: trajectoryPresets.length,
+      freeName: _isLocked
+          ? AppLocalizations.of(
+              context,
+            ).linePresetName(trajectoryPresets.first.id)
+          : null,
       child: TrajectoryPresetPicker(
         rowCount: 2,
         selectedPresetId: selectedPresetId,

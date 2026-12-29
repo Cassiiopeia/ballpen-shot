@@ -53,6 +53,9 @@ class ShotLineOptions extends StatelessWidget {
         TrajectoryOptionPanel(
           title: panelTexts.presetTitle,
           count: trajectoryPresets.length,
+          freeName: hasAllLineStyles
+              ? null
+              : texts.linePresetName(trajectoryPresets.first.id),
           child: TrajectoryPresetPicker(
             rowCount: 2,
             selectedPresetId: _findCommonValue<String>(
