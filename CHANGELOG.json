@@ -1,14 +1,46 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T02:43:11Z",
-    "currentVersion": "0.90.0",
+    "lastUpdated": "2026-12-29T04:05:57Z",
+    "currentVersion": "0.91.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 132
+    "totalReleases": 133
   },
   "releases": [
+    {
+      "version": "0.91.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 1093,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * 착지점 아래 손잡이를 끌어 선을 바로 옮길 수 있어요\n  * 설정과 PRO 안내에서 프로모션 코드를 입력할 수 있어요\n\n* **버그 수정**\n  * iOS: 앱을 켜 둬야 분석이 이어지는 경우를 정확히 알려 드려요\n  * 화면이 잠깐 겹쳐 보이던 문제를 고쳤어요\n  * 처음 재생할 때 시간 표시가 튀던 문제를 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "착지점 아래 손잡이를 끌어 선을 바로 옮길 수 있어요",
+            "설정과 PRO 안내에서 프로모션 코드를 입력할 수 있어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "iOS: 앱을 켜 둬야 분석이 이어지는 경우를 정확히 알려 드려요",
+            "화면이 잠깐 겹쳐 보이던 문제를 고쳤어요",
+            "처음 재생할 때 시간 표시가 튀던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Drag the handle below the landing point to move your line\n- You can now enter a promo code from Settings and the PRO screen\n- iOS: clearer guidance when the app must stay open to finish analysis\n- Fixed screens briefly overlapping\n- Fixed the time jumping when a video is first played",
+        "ja-JP": "- 着地点の下のハンドルをドラッグして、線をすぐに動かせます\n- 設定とPRO画面からプロモーションコードを入力できるようになりました\n- iOS: 解析を続けるためにアプリを開いたままにする必要がある場合を正しくお知らせします\n- 画面が一瞬重なって見える問題を修正しました\n- 初めて再生するときに時間表示が飛ぶ問題を修正しました"
+      }
+    },
     {
       "version": "0.90.0",
       "project_type": "flutter",
