@@ -656,7 +656,7 @@ class RenderVideo(private val context: Context) {
     }
 
     /**
-     * ballpen-shot (#674): 출력 영상 길이 (구간 자르기·배속·멈춘 화면 구간 반영)
+     * ballpen-shot (#674): 출력 영상 길이 (구간 자르기·배속 반영)
      * 구성 레이어 방식이거나 길이를 못 읽으면 0 (Media3 진행률 사용)
      */
     private fun estimateOutputDurationUs(config: RenderConfig): Long {

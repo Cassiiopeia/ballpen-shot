@@ -197,7 +197,7 @@ abstract final class TrajectoryTailRefit {
     ];
   }
 
-  /// 새 꼬리 시간 (마이크로초): 길이에 비례, 영상 끝으로 줄이지 않음 (영상 끝 뒤는 마지막 프레임에서 마저 그림)
+  /// 새 꼬리 시간 (마이크로초): 길이에 비례, 영상 끝으로 줄이지 않음 (영상 끝에서는 선도 거기서 끝)
   static double _toTailMicroseconds({
     required Duration previousDuration,
     required double lengthRatio,

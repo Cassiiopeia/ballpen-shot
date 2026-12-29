@@ -37,7 +37,7 @@ abstract final class TrajectoryLandingBend {
   /// 착지를 storedLanding(저장 좌표)으로 옮긴 타구 (점 2개 미만이면 그대로)
   /// videoAspectRatio: 영상 가로/세로 (null = 처음 선을 늘이지 않음)
   /// 처음 꼬리가 없는 타구의 꼬리는 물리 꼬리(buildPhysicalTail, 3D 탄도 다시 맞춤)가 먼저, 없거나 못 만들면 2D 꼬리
-  /// 꼬리 시간은 영상 끝·장면 컷으로 줄이지 않음 (영상 끝 뒤는 마지막 프레임에서 마저 그림, TrajectoryOverrun)
+  /// 꼬리 시간은 영상 끝·장면 컷으로 줄이지 않음 (영상 끝에서는 선도 거기서 끝, #1050)
   static BallFlight moveLanding(
     BallFlight flight,
     Offset storedLanding, {

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_overrun.dart';
 
 /// 보이는 구간 목록 > 겹침 그림 구간: 움직임 구간은 영상 프레임마다 한 장, 나머지 보이는 구간은 경계마다 한 장
 /// 움직임 구간이 겹치면 합침, 장수 상한을 넘으면 여러 프레임에 한 장
@@ -14,7 +13,6 @@ abstract final class OverlaySlotBuilder {
     required List<OverlayChangeSpan> spans,
     required Duration totalDuration,
     required double videoFramesPerSecond,
-    required TrajectoryOverrun overrun,
   }) {
     final List<OverlayChangeSpan> visibleSpans = <OverlayChangeSpan>[
       for (final OverlayChangeSpan span in spans)
@@ -28,8 +26,8 @@ abstract final class OverlaySlotBuilder {
     final List<OverlayChangeSpan> movingSpans = _mergeMovingSpans(visibleSpans);
     final List<OverlayFrameSlot> slots =
         <OverlayFrameSlot>[
-          ..._buildStaticSlots(visibleSpans, movingSpans, overrun),
-          ..._buildMovingSlots(movingSpans, videoFramesPerSecond, overrun),
+          ..._buildStaticSlots(visibleSpans, movingSpans),
+          ..._buildMovingSlots(movingSpans, videoFramesPerSecond),
         ]..sort(
           (OverlayFrameSlot first, OverlayFrameSlot second) =>
               first.startTime.compareTo(second.startTime),
@@ -69,7 +67,6 @@ abstract final class OverlaySlotBuilder {
   static List<OverlayFrameSlot> _buildStaticSlots(
     List<OverlayChangeSpan> visibleSpans,
     List<OverlayChangeSpan> movingSpans,
-    TrajectoryOverrun overrun,
   ) {
     final List<Duration> boundaries = <Duration>{
       for (final OverlayChangeSpan span in visibleSpans) ...<Duration>[
@@ -98,7 +95,7 @@ abstract final class OverlaySlotBuilder {
         OverlayFrameSlot(
           startTime: pieceStart,
           endTime: pieceEnd,
-          sampleTime: overrun.toDrawTime(pieceStart),
+          sampleTime: pieceStart,
         ),
       );
     }
@@ -110,7 +107,6 @@ abstract final class OverlaySlotBuilder {
   static List<OverlayFrameSlot> _buildMovingSlots(
     List<OverlayChangeSpan> movingSpans,
     double videoFramesPerSecond,
-    TrajectoryOverrun overrun,
   ) {
     final int totalMovingMicroseconds = movingSpans.fold(
       0,
@@ -147,10 +143,8 @@ abstract final class OverlaySlotBuilder {
                 microseconds: ((frame + stride - 0.5) * framePeriod).round(),
               ),
             ),
-            // 프레임 시각의 모습 = 화면 재생과 같음 (영상 끝 뒤는 그리기 시각으로 변환)
-            sampleTime: overrun.toDrawTime(
-              Duration(microseconds: (frame * framePeriod).round()),
-            ),
+            // 프레임 시각의 모습 = 화면 재생과 같음
+            sampleTime: Duration(microseconds: (frame * framePeriod).round()),
           ),
     ];
   }
