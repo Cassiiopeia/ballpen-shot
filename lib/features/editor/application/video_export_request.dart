@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/editor/application/supported_slow_factor.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
 import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
@@ -44,6 +46,15 @@ class VideoExportRequest {
   final ShotTrimRange? trim;
   // 소리 끄기 같은 영상 자체 편집
   final ShotClipEdit clipEdit;
+
+  /// 원본 시각 <-> 저장 시각 (자르기, 저장 배속, 느린 구간)
+  OutputTimeline get timeline => OutputTimeline.of(
+    videoDuration: videoDuration,
+    trim: trim,
+    baseSpeed: options.playbackSpeed.factor,
+    slowFactor: clipEdit.supportedSlowFactor,
+    flights: flights,
+  );
 
   /// 저장에 남길 영상 영역
   ShotFrameArea get frame => ShotFrame.of(

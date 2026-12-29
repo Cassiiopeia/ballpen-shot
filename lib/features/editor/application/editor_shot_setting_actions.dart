@@ -5,12 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/library/application/auto_trim_setting.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 
-/// 샷 단위 설정 변경 (되돌리기 지원): 부가 요소, 자르기 구간, 소리, 화면 비율
+/// 샷 단위 설정 변경 (되돌리기 지원): 부가 요소, 자르기 구간, 소리, 화면 비율, 느린 구간
 mixin EditorShotSettingActions on Notifier<EditorState> {
   void recordUndoPoint();
 
@@ -111,6 +112,15 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
       clipEdit: state.clipEdit.copyWith(
         isSoundMuted: !state.clipEdit.isSoundMuted,
       ),
+    );
+  }
+
+  /// 치는 순간 느리게 단계 변경 (되돌리기 1회)
+  void setSlowMotion(ShotSlowMotion slowMotion) {
+    if (slowMotion == state.clipEdit.slowMotion) return;
+    recordUndoPoint();
+    state = state.copyWith(
+      clipEdit: state.clipEdit.copyWith(slowMotion: slowMotion),
     );
   }
 

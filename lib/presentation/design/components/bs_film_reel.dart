@@ -18,6 +18,7 @@ class BsFilmReel extends StatelessWidget {
     required this.cellCount,
     required this.thumbnails,
     required this.painter,
+    this.cellEdges,
   });
 
   final BsFilmViewport viewport;
@@ -26,11 +27,14 @@ class BsFilmReel extends StatelessWidget {
   // 칸 순서대로 (모자라면 빈 칸)
   final List<Uint8List> thumbnails;
   final BsFilmStripPainter painter;
+  // 칸 경계 (0..1, cellCount + 1개), null: 같은 폭 (느리게 하는 구간의 칸이 넓어짐)
+  final List<double>? cellEdges;
 
   @override
   Widget build(BuildContext context) {
     final int shownCellCount = math.max(1, cellCount);
     final double cellWidth = viewport.width / shownCellCount;
+    final List<double>? edges = cellEdges;
     return ClipRRect(
       borderRadius: BorderRadius.circular(BsRadius.sm / 2),
       child: Stack(
@@ -51,7 +55,13 @@ class BsFilmReel extends StatelessWidget {
                         cellIndex < shownCellCount;
                         cellIndex++
                       )
-                        _buildCell(cellIndex, cellWidth),
+                        _buildCell(
+                          cellIndex,
+                          edges == null || edges.length != shownCellCount + 1
+                              ? cellWidth
+                              : (edges[cellIndex + 1] - edges[cellIndex]) *
+                                    viewport.width,
+                        ),
                     ],
                   ),
                   Positioned.fill(child: CustomPaint(painter: painter)),

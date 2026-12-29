@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_slow_motion_badge.dart';
+import 'package:ballpen_shot/features/editor/application/supported_slow_factor.dart';
 import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
@@ -43,22 +47,72 @@ class EditorTimelineBar extends ConsumerWidget {
       editorState: ref.watch(editorProvider),
       autoTrackState: ref.watch(autoTrackProvider),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
-      child: SizedBox(
-        height: BsSizes.scrubStripHeight,
-        child: _buildFilmStrip(ref, markers),
+    final (double slowFactor, List<BallFlight> flights) = ref.watch(
+      editorProvider.select(
+        (EditorState state) =>
+            (state.clipEdit.supportedSlowFactor, state.flights),
       ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BsSpacing.screenEdge),
+          child: EditorSlowMotionBadge(videoDuration: playback.videoDuration),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BsSpacing.xs),
+          child: SizedBox(
+            height: BsSizes.scrubStripHeight,
+            // 배속을 바꾸면 느린 구간의 칸이 스스로 늘어나고 줄어듦
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: slowFactor),
+              duration: BsMotion.resolve(context, BsMotion.slow),
+              curve: BsMotion.curve,
+              builder: (BuildContext context, double factor, _) =>
+                  _buildFilmStrip(
+                    ref,
+                    markers,
+                    OutputTimeline.of(
+                      videoDuration: playback.videoDuration,
+                      slowFactor: factor,
+                      flights: flights,
+                    ),
+                  ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   /// 필름: 타구 요점 점 누르면 그 타구 선택 + 그 시각, 후보 고리 누르면 그 장면 + 옵션 시트 닫기(영상 위 줄의 궤적 만들기)
-  Widget _buildFilmStrip(WidgetRef ref, EditorTimelineMarkers markers) {
+  /// 필름의 가로 자리는 저장 영상 시각 기준 (timeline)
+  Widget _buildFilmStrip(
+    WidgetRef ref,
+    EditorTimelineMarkers markers,
+    OutputTimeline timeline,
+  ) {
     final EditorNotifier editorNotifier = ref.read(editorProvider.notifier);
     final AutoTrackNotifier autoTrackNotifier = ref.read(
       autoTrackProvider.notifier,
     );
     final Duration videoDuration = playback.videoDuration;
+    final int outputMicroseconds = timeline.outputDuration.inMicroseconds;
+    double toStrip(Duration time) => outputMicroseconds == 0
+        ? 0
+        : timeline.toOutput(time).inMicroseconds / outputMicroseconds;
+    Duration toTime(double strip) => timeline.toSource(
+      Duration(microseconds: (outputMicroseconds * strip).round()),
+    );
+    final int cellCount = FilmStripPlan.cellCountFor(videoDuration);
+    final List<double>? cellEdges = timeline.segments.length == 1
+        ? null
+        : <double>[
+            for (int edge = 0; edge <= cellCount; edge++)
+              toStrip(videoDuration * (edge / cellCount)),
+          ];
     final List<Uint8List> thumbnails = _watchThumbnails(ref);
     // 스코어 표시 보이는 구간 손잡이 (기록 탭 스코어 묶음에서만)
     final RecordOptionGroup recordGroup = ref.watch(recordOptionGroupProvider);
@@ -81,10 +135,7 @@ class EditorTimelineBar extends ConsumerWidget {
         (isTrimAuto || trim == null) && !BsMotion.isReduced(ref.context);
     final Offset keptTarget = trim == null
         ? const Offset(0, 1)
-        : Offset(
-            playback.toProgress(trim.start),
-            playback.toProgress(trim.end),
-          );
+        : Offset(toStrip(trim.start), toStrip(trim.end));
     return TweenAnimationBuilder<Offset>(
       tween: Tween<Offset>(end: keptTarget),
       duration: isSliding ? BsMotion.slow : Duration.zero,
@@ -100,18 +151,19 @@ class EditorTimelineBar extends ConsumerWidget {
                   ? (kept.dx, kept.dy)
                   : null;
               return BsFilmStrip(
-                progress: playback.toProgress(position),
-                cellCount: FilmStripPlan.cellCountFor(videoDuration),
+                progress: toStrip(position),
+                cellCount: cellCount,
+                cellEdges: cellEdges,
                 thumbnails: thumbnails,
                 timeLabel: PlaybackTimeFormatter.format(position),
                 bands: <(double, double)>[
                   for (final (Duration start, Duration end)
                       in markers.flightSpans)
-                    (playback.toProgress(start), playback.toProgress(end)),
+                    (toStrip(start), toStrip(end)),
                 ],
                 markers: <double>[
                   for (final Duration time in markers.flightKeyTimes)
-                    playback.toProgress(time),
+                    toStrip(time),
                 ],
                 onMarkerPressed: (int markerIndex) {
                   editorNotifier.selectFlight(
@@ -121,35 +173,28 @@ class EditorTimelineBar extends ConsumerWidget {
                 },
                 hintMarkers: <double>[
                   for (final Duration time in markers.possibleTimes)
-                    playback.toProgress(time),
+                    toStrip(time),
                 ],
                 selectedHintIndex: markers.selectedPossibleIndex,
                 onHintMarkerPressed: (int possibleIndex) {
                   autoTrackNotifier.selectPossible(possibleIndex);
                   editorNotifier.closeOptionSheet();
                 },
-                onChanged: playback.seekToProgress,
+                onChanged: (double strip) =>
+                    playback.seekToProgress(playback.toProgress(toTime(strip))),
                 keptRange: keptRange,
                 isFittedToWidth: trim != null && rangeScorecard == null,
                 range: rangeScorecard == null
                     ? keptRange
                     : (
-                        playback.toProgress(
-                          rangeScorecard.visibleFrom ?? Duration.zero,
-                        ),
-                        playback.toProgress(
-                          rangeScorecard.visibleUntil ?? videoDuration,
-                        ),
+                        toStrip(rangeScorecard.visibleFrom ?? Duration.zero),
+                        toStrip(rangeScorecard.visibleUntil ?? videoDuration),
                       ),
                 onRangeDragStart: editorNotifier.recordUndoPoint,
                 onRangeDragged: (bool isStart, double progress) =>
                     rangeScorecard == null
-                    ? _dragTrim(ref, isStart, videoDuration * progress)
-                    : _dragScorecardRange(
-                        ref,
-                        isStart,
-                        videoDuration * progress,
-                      ),
+                    ? _dragTrim(ref, isStart, toTime(progress))
+                    : _dragScorecardRange(ref, isStart, toTime(progress)),
                 onRangeDragEnd: (bool isStart) => rangeScorecard == null
                     ? EditorTrimEditing.warnIfFlightsCut(ref)
                     : _revealRangeEdge(ref, isStart),

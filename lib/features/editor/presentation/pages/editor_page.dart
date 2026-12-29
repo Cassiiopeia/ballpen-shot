@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/editor/application/supported_slow_factor.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:video_player/video_player.dart';
 
@@ -84,6 +86,20 @@ class _EditorPageState extends ConsumerState<EditorPage>
     ref.listenManual<bool>(
       editorProvider.select((EditorState state) => state.clipEdit.isSoundMuted),
       (_, bool isMuted) => _playback.setSoundMuted(isMuted: isMuted),
+      fireImmediately: true,
+    );
+    // 치는 순간 느리게도 미리보기에 반영
+    ref.listenManual<(double, List<BallFlight>)>(
+      editorProvider.select(
+        (EditorState state) =>
+            (state.clipEdit.supportedSlowFactor, state.flights),
+      ),
+      (_, (double, List<BallFlight>) next) => _playback.setSlowWindows(
+        next.$1 < 1
+            ? OutputTimeline.slowWindowsOf(next.$2)
+            : const <(Duration, Duration)>[],
+        factor: next.$1,
+      ),
       fireImmediately: true,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {

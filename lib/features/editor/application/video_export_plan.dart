@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/overlay_slot_builder.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_change_span.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
@@ -37,7 +38,7 @@ class VideoExportPlan {
   bool get isEmpty => slots.isEmpty;
 
   /// 타구·스타일·표식·수치·스코어 표시 구간·영상 길이·배속 > 구간 목록 (그릴 궤적도 스코어 표시도 없으면 빈 계획)
-  /// 배속이 느리면 구간의 보이는 시간만 출력 영상 시간으로 늘어남 (그림 시각은 원본 시각 그대로)
+  /// 자르기·배속·느린 구간은 보이는 시간만 바꿈 (timeline)
   factory VideoExportPlan.build({
     required List<BallFlight> flights,
     required TrajectoryStyle style,
@@ -45,7 +46,8 @@ class VideoExportPlan {
     required Duration videoDuration,
     required double videoFramesPerSecond,
     required Duration fadeOutDuration,
-    double playbackSpeedFactor = 1,
+    // null: trim 만 적용한 원래 속도
+    OutputTimeline? timeline,
     List<ShotMarkerWindow> markerWindows = const <ShotMarkerWindow>[],
     List<ShotNumberWindow> numberWindows = const <ShotNumberWindow>[],
     OverlayFadeWindow? scorecardWindow,
@@ -61,43 +63,24 @@ class VideoExportPlan {
       markerWindows: markerWindows,
       numberWindows: numberWindows,
       scorecardWindow: scorecardWindow,
-    ).trimmedTo(trim, videoDuration: videoDuration);
-    if (playbackSpeedFactor == 1) return sourcePlan;
-    Duration toOutputTime(Duration sourceTime) => Duration(
-      microseconds: (sourceTime.inMicroseconds / playbackSpeedFactor).round(),
     );
-    return VideoExportPlan._(<OverlayFrameSlot>[
-      for (final OverlayFrameSlot slot in sourcePlan.slots)
-        OverlayFrameSlot(
-          startTime: toOutputTime(slot.startTime),
-          endTime: toOutputTime(slot.endTime),
-          sampleTime: slot.sampleTime,
-        ),
-    ]);
+    return sourcePlan.toOutputPlan(
+      timeline ?? OutputTimeline.of(videoDuration: videoDuration, trim: trim),
+    );
   }
 
-  /// 자른 구간 밖 구간을 버리고 경계로 자른 뒤 구간 시작을 0으로 당김 (그림 시각은 원본 시각 그대로)
-  VideoExportPlan trimmedTo(
-    ShotTrimRange? trim, {
-    required Duration videoDuration,
-  }) {
-    if (trim == null) return this;
-    final Duration limit = _min(trim.end, videoDuration);
-    final List<OverlayFrameSlot> keptSlots = <OverlayFrameSlot>[];
-    for (final OverlayFrameSlot slot in slots) {
-      final Duration start = _max(slot.startTime, trim.start);
-      final Duration end = _min(slot.endTime, limit);
-      if (end <= start) continue;
-      keptSlots.add(
-        OverlayFrameSlot(
-          startTime: start - trim.start,
-          endTime: end - trim.start,
-          sampleTime: slot.sampleTime,
-        ),
-      );
-    }
-    return VideoExportPlan._(keptSlots);
-  }
+  /// 원본 시각 구간 > 저장 영상 시각 구간 (남는 구간 밖은 버림, 그림 시각은 원본 시각 그대로)
+  VideoExportPlan toOutputPlan(OutputTimeline timeline) =>
+      VideoExportPlan._(<OverlayFrameSlot>[
+        for (final OverlayFrameSlot slot in slots)
+          if (timeline.toOutput(slot.startTime) <
+              timeline.toOutput(slot.endTime))
+            OverlayFrameSlot(
+              startTime: timeline.toOutput(slot.startTime),
+              endTime: timeline.toOutput(slot.endTime),
+              sampleTime: slot.sampleTime,
+            ),
+      ]);
 
   factory VideoExportPlan._build({
     required List<BallFlight> flights,

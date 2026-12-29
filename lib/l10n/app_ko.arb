@@ -1167,5 +1167,21 @@
   "appUpdateDownloading": "받는 중",
   "appUpdateDownloaded": "다 받았어요, 다시 시작하면 적용돼요",
   "appUpdateRestart": "다시 시작",
-  "appUpdateSceneDescription": "빛이 골프공 표면을 훑는 장면"
+  "appUpdateSceneDescription": "빛이 골프공 표면을 훑는 장면",
+  "editorSlowMotionOff": "치는 순간 느리게",
+  "editorSlowMotionOn": "느리게 {speed}× · 저장 {seconds}초",
+  "@editorSlowMotionOff": {
+    "description": "필름 위 배지: 누르면 치는 순간 앞뒤를 느리게"
+  },
+  "@editorSlowMotionOn": {
+    "description": "배지: 느린 배속과 저장 영상 길이",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  }
 }
