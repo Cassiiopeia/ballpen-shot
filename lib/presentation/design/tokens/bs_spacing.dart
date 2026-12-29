@@ -177,11 +177,12 @@ abstract final class BsSizes {
   static const double proMarkSmallHeight = 14;
   static const double proMarkHeight = 24;
   static const double proMarkStrokeWidth = 1.4;
-  // 구매 화면 첫 장면·구매 직후 장면 높이 (화면 높이 대비 상한은 화면이 정함)
-  static const double proHeroHeight = 360;
   // 맨 위까지 채운 시트를 내렸을 때 손잡이·닫기 단추 뒤 그늘 높이
   static const double scrolledTopScrimHeight = 72;
-  static const double proCelebrationHeight = 420;
+  // 구매 직후 장면 높이 (화면 높이 대비 상한은 화면이 정함)
+  static const double proCelebrationHeight = 520;
+  // PRO 첫 화면 아래로 살짝 보이는 다음 카드의 높이
+  static const double proPeekHeight = 104;
   // 설정 PRO 카드 최소 높이
   static const double proCardHeight = 128;
   // 구매 화면 그림 칸: 분석 영상 칸, 선 모양 칸, 효과 미리보기
