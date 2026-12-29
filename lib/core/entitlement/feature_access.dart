@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
@@ -185,6 +186,13 @@ class FeatureAccess {
 
   /// 원본 소리 끄기 (간단한 편집의 무료·PRO 구분은 여기 한 곳)
   bool get canMuteSound => true;
+
+  /// 치는 순간 느리게: Android 는 겹침 시각 확인 전까지 숨김 (#1066, 확인되면 이 줄만 바꿈)
+  static bool get isSlowMotionSupported =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS;
+
+  bool get canUseSlowMotion => true;
 
   /// 저장 화면 비율 바꾸기
   bool get canChangeAspectRatio => true;

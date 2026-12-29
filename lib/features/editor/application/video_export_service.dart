@@ -50,7 +50,7 @@ class VideoExportService {
         videoDuration: request.videoDuration,
         videoFramesPerSecond: request.videoFramesPerSecond,
         fadeOutDuration: _fadeOutDuration,
-        playbackSpeedFactor: request.options.playbackSpeed.factor,
+        timeline: request.timeline,
         markerWindows: request.overlay.markers.hasVisibleMarker
             ? ShotMarkerWindow.windowsOf(request.flights)
             : const <ShotMarkerWindow>[],
@@ -66,14 +66,9 @@ class VideoExportService {
         trim: request.trim,
       );
 
-  /// 요청 > 저장될 영상 길이: 남기는 원본 구간 / 배속
-  Duration toSavedDuration(VideoExportRequest request) {
-    final Duration kept = request.trim?.duration ?? request.videoDuration;
-    return Duration(
-      microseconds: (kept.inMicroseconds / request.options.playbackSpeed.factor)
-          .round(),
-    );
-  }
+  /// 요청 > 저장될 영상 길이 (자른 구간, 저장 배속, 느린 구간)
+  Duration toSavedDuration(VideoExportRequest request) =>
+      request.timeline.outputDuration;
 
   /// 내보낼 것이 있는지: 궤적 없는 저장, 자른 구간, 영상 편집, 또는 그릴 선·스코어 표시
   bool hasSomethingToSave(VideoExportRequest request) =>
@@ -132,9 +127,8 @@ class VideoExportService {
         isSoundMuted: request.clipEdit.isSoundMuted,
         frameArea: _toFrameArea(request),
         targetShortSidePixels: request.options.resolution.shortSidePixels,
-        playbackSpeedFactor: request.options.playbackSpeed.factor,
-        trimStart: request.trim?.start,
-        trimEnd: _toTrimEnd(request),
+        videoDuration: request.videoDuration,
+        segments: request.timeline.segments,
         onProgress: (double renderProgress) => onProgress(
           rasterizeShare +
               (1 - rasterizeShare) * renderProgress.clamp(0.0, 1.0),
@@ -212,12 +206,6 @@ class VideoExportService {
   Rect? _toFrameArea(VideoExportRequest request) {
     final Rect area = request.frame.area;
     return area == ShotFrame.fullArea ? null : area;
-  }
-
-  /// 구간 끝이 영상 끝이면 null (끝을 자르지 않음)
-  Duration? _toTrimEnd(VideoExportRequest request) {
-    final Duration? trimEnd = request.trim?.end;
-    return trimEnd != null && trimEnd < request.videoDuration ? trimEnd : null;
   }
 
   /// 내보낸 영상과 그 임시 폴더 삭제 (결과 시트를 닫을 때)

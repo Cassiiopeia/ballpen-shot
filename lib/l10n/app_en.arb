@@ -610,5 +610,7 @@
   "appUpdateDownloading": "Downloading",
   "appUpdateDownloaded": "Downloaded. Restart to apply it",
   "appUpdateRestart": "Restart",
-  "appUpdateSceneDescription": "Light sweeping across a golf ball"
+  "appUpdateSceneDescription": "Light sweeping across a golf ball",
+  "editorSlowMotionOff": "Slow-mo at impact",
+  "editorSlowMotionOn": "{speed}× · saves {seconds}s"
 }

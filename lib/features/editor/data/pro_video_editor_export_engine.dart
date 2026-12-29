@@ -7,6 +7,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
 import 'package:ballpen_shot/features/editor/data/hlg_sdr_source_converter.dart';
+import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 
 /// pro_video_editor로 영상 합성: 겹침 그림 PNG를 구간마다 ImageLayer로 올려 mp4 저장
 /// Android 의 HLG 원본은 SDR 사본을 먼저 만들어 합성 (편집 화면과 같은 밝기, #531)
@@ -42,9 +43,8 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     required bool isSoundMuted,
     required Rect? frameArea,
     required int? targetShortSidePixels,
-    required double playbackSpeedFactor,
-    required Duration? trimStart,
-    required Duration? trimEnd,
+    required Duration videoDuration,
+    required List<SpeedSegment> segments,
     required ValueChanged<double> onProgress,
   }) async {
     _isCancelRequested = false;
@@ -62,9 +62,8 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
       enableAudio: !isSoundMuted,
       videoSegments: _buildVideoSegments(
         sourceVideo: sourceVideo,
-        playbackSpeedFactor: playbackSpeedFactor,
-        trimStart: trimStart,
-        trimEnd: trimEnd,
+        videoDuration: videoDuration,
+        segments: segments,
       ),
       imageLayers: <ImageLayer>[
         for (final OverlayFrameFile frame in overlayFrames)
@@ -113,23 +112,21 @@ class ProVideoEditorExportEngine implements VideoExportEngine {
     }
   }
 
-  /// 원본 구간 1개: 자른 범위와 배속 적용 (영상 끝 뒤에 붙이는 구간 없음, #1050)
+  /// 원본 구간마다 자른 범위와 배속 적용 (영상 끝 뒤에 붙이는 구간 없음, #1050)
   List<VideoSegment> _buildVideoSegments({
     required EditorVideo sourceVideo,
-    required double playbackSpeedFactor,
-    required Duration? trimStart,
-    required Duration? trimEnd,
+    required Duration videoDuration,
+    required List<SpeedSegment> segments,
   }) {
     return <VideoSegment>[
-      VideoSegment(
-        video: sourceVideo,
-        // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 구간 시작이 0인 출력 시간)
-        startTime: trimStart != null && trimStart > Duration.zero
-            ? trimStart
-            : null,
-        endTime: trimEnd,
-        playbackSpeed: playbackSpeedFactor == 1 ? null : playbackSpeedFactor,
-      ),
+      for (final SpeedSegment segment in segments)
+        VideoSegment(
+          video: sourceVideo,
+          // 구간 밖은 디코드·인코딩하지 않음 (겹침 층 시각은 첫 구간 시작이 0인 출력 시간)
+          startTime: segment.start > Duration.zero ? segment.start : null,
+          endTime: segment.end < videoDuration ? segment.end : null,
+          playbackSpeed: segment.speed == 1 ? null : segment.speed,
+        ),
     ];
   }
 
