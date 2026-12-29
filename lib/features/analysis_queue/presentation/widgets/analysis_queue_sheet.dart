@@ -18,7 +18,7 @@ import 'package:ballpen_shot/features/video_import/application/video_import_noti
 import 'package:ballpen_shot/features/video_import/application/video_import_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_rise_in.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_haptics.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -38,7 +38,8 @@ class AnalysisJobRowSource {
   });
 
   // 시트 위 장면: 영상 장면과 찾은 선
-  final Widget Function(AnalysisJob job) buildPreview;
+  final Widget Function(AnalysisJob job, {required bool isSearching})
+  buildPreview;
   final String Function(AnalysisJob job) readTitle;
   final Widget Function(AnalysisJob job) buildLeading;
   final ValueChanged<AnalysisJob> onOpenPressed;
@@ -55,12 +56,13 @@ Future<void> showAnalysisQueueSheet(
 ) {
   return showBsBottomSheet<void>(
     context: context,
+    isFullBleed: true,
     builder: (BuildContext sheetContext) =>
         AnalysisQueueSheet(rowSource: rowSource),
   );
 }
 
-/// 분석 목록: 영상 장면 > 머리 줄(분석 · 끝난 수, 다 끝나면 모두 지우기) > 안내 두 줄 자리 > 작업 줄들 (실시간 갱신)
+/// 분석 중 무대: 영상 장면(빛) > 큰 상태 제목 > 끝난 수(다 끝나면 모두 지우기) > 안내 두 줄 자리 > 작업 줄들 (실시간 갱신)
 /// 목록 높이는 이번 묶음 영상 수만큼 미리 잡아 줄이 늘어도 보이는 줄이 안 움직임 (#808)
 /// 편집 열기는 시트를 닫은 뒤 실행, 작업이 하나도 없으면 시트를 닫음
 class AnalysisQueueSheet extends ConsumerWidget {
@@ -107,49 +109,63 @@ class AnalysisQueueSheet extends ConsumerWidget {
           child: AnalysisShotPreview(
             summary: summary,
             buildPreview: rowSource.buildPreview,
+            isPaused: isPaused,
           ),
         ),
-        _buildHeader(ref, texts, summary),
-        // 안내가 더 길면 늘어남
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight:
-                textScaler.scale(BsTypography.label.fontSize!) *
-                    (BsTypography.label.height ?? 1.4) *
-                    _noteLineCount +
-                BsSpacing.sm,
+        _buildHeadline(ref, texts, summary, isPaused),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            BsSpacing.sheetEdge,
+            BsSpacing.lg,
+            BsSpacing.sheetEdge,
+            BsSpacing.screenEdge,
           ),
-          child: _buildNotes(texts, summary, isPaused),
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxHeight: BsSizes.queueListMaxHeight,
-          ),
-          child: SizedBox(
-            height: textScaler.scale(BsSizes.queueRowHeight) * rowCount,
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: <Widget>[
-                for (final AnalysisJob job in summary.batchJobs)
-                  AnalysisJobRow(
-                    key: ValueKey<int>(job.id),
-                    job: job,
-                    title: rowSource.readTitle(job),
-                    leading: rowSource.buildLeading(job),
-                    waitingPosition: summary.waitingPositionOf(job),
-                    isPaused: isPaused,
-                    onOpenPressed: () {
-                      Navigator.of(context).pop();
-                      rowSource.onOpenPressed(job);
-                    },
-                    onRetryPressed: () => rowSource.onRetryPressed(job),
-                    onCancelPressed: () {
-                      BsHaptics.light();
-                      rowSource.onCancelPressed(job);
-                    },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // 안내가 더 길면 늘어남
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight:
+                      textScaler.scale(BsTypography.label.fontSize!) *
+                          (BsTypography.label.height ?? 1.4) *
+                          _noteLineCount +
+                      BsSpacing.sm,
+                ),
+                child: _buildNotes(texts, summary, isPaused),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxHeight: BsSizes.queueListMaxHeight,
+                ),
+                child: SizedBox(
+                  height: textScaler.scale(BsSizes.queueRowHeight) * rowCount,
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: <Widget>[
+                      for (final AnalysisJob job in summary.batchJobs)
+                        AnalysisJobRow(
+                          key: ValueKey<int>(job.id),
+                          job: job,
+                          title: rowSource.readTitle(job),
+                          leading: rowSource.buildLeading(job),
+                          waitingPosition: summary.waitingPositionOf(job),
+                          isPaused: isPaused,
+                          onOpenPressed: () {
+                            Navigator.of(context).pop();
+                            rowSource.onOpenPressed(job);
+                          },
+                          onRetryPressed: () => rowSource.onRetryPressed(job),
+                          onCancelPressed: () {
+                            BsHaptics.light();
+                            rowSource.onCancelPressed(job);
+                          },
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -194,45 +210,61 @@ class AnalysisQueueSheet extends ConsumerWidget {
             job.outcome == AnalysisJobOutcome.foundPossibles,
       );
 
-  /// 제목 + 오른쪽: 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
-  Widget _buildHeader(
+  /// 얇고 큰 상태 제목 > 진행 중이면 끝난 수, 다 끝났으면 모두 지우기
+  Widget _buildHeadline(
     WidgetRef ref,
     AppLocalizations texts,
     AnalysisQueueSummary summary,
+    bool isPaused,
   ) {
-    return BsSheetTitle(
-      texts.queueTitle,
-      // 글과 버튼이 바뀌어도 머리 줄 높이는 같음
-      trailing: SizedBox(
-        height: BsSizes.rowButtonHeight,
-        child: Center(
-          widthFactor: 1,
-          child: summary.hasActiveJob
-              ? Text(
-                  AnalysisStatusLabels.formatEndedCount(texts, summary),
-                  style: BsTypography.label.copyWith(
-                    color: BsColors.textSecondary,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                )
-              : BsPillButton(
-                  label: texts.queueDismissAll,
-                  isCompact: true,
-                  onPressed: () {
-                    ref
-                        .read(seenAnalysisBatchProvider.notifier)
-                        .markSeen(summary.batchJobs.first.batchNumber);
-                    ref.read(analysisQueueProvider.notifier).dismissEndedJobs();
-                    // 샷의 끝난 작업은 남으므로 직접 닫음 (전부 비면 위 listen 이 닫음)
-                    if (ref.read(analysisQueueProvider).isNotEmpty) {
-                      Navigator.of(ref.context).pop();
-                    }
-                  },
-                ),
+    final String title = !summary.hasActiveJob
+        ? texts.queueTitle
+        : isPaused
+        ? texts.analysisStatusPaused
+        : texts.analysisStatusAnalyzing;
+    return Column(
+      children: <Widget>[
+        BsRiseIn(
+          key: ValueKey<String>(title),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: BsTypography.stageTitle,
+          ),
         ),
-      ),
+        const SizedBox(height: BsSpacing.xs),
+        // 글과 버튼이 바뀌어도 높이는 같음
+        SizedBox(
+          height: BsSizes.rowButtonHeight,
+          child: Center(
+            child: summary.hasActiveJob
+                ? Text(
+                    AnalysisStatusLabels.formatEndedCount(texts, summary),
+                    style: BsTypography.stageBody.copyWith(
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                  )
+                : BsPillButton(
+                    label: texts.queueDismissAll,
+                    isCompact: true,
+                    onPressed: () => _dismissAll(ref, summary),
+                  ),
+          ),
+        ),
+      ],
     );
+  }
+
+  void _dismissAll(WidgetRef ref, AnalysisQueueSummary summary) {
+    ref
+        .read(seenAnalysisBatchProvider.notifier)
+        .markSeen(summary.batchJobs.first.batchNumber);
+    ref.read(analysisQueueProvider.notifier).dismissEndedJobs();
+    // 샷의 끝난 작업은 남으므로 직접 닫음 (전부 비면 위 listen 이 닫음)
+    if (ref.read(analysisQueueProvider).isNotEmpty) {
+      Navigator.of(ref.context).pop();
+    }
   }
 }

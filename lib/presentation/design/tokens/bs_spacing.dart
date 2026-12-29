@@ -208,6 +208,16 @@ abstract final class BsSizes {
   static const double proAppIcon = 32;
   // 분석 장면 높이 (분석 목록 시트 위 영상 장면, 궤적 대기 장면)
   static const double analysisSceneHeight = 160;
+  // 분석 목록 시트 위 무대 장면 높이, 장면 아래가 시트 바탕에 녹는 높이
+  static const double analysisStageHeight = 264;
+  static const double analysisStageFadeHeight = 56;
+  // 탐색 장면: 영상 가장자리가 배경에 녹는 폭, 빛 한 점의 반지름(장면 높이 대비), 점 반지름, 배경용 디코드 폭(작게 받아 키워 흐림 대신)
+  static const double searchEdgeFeather = 28;
+  static const double searchLightRadiusFraction = 0.3;
+  // 빛 반지름 상한 (영상 폭 대비: 좁은 세로 영상에서 좌우로 넘치지 않게)
+  static const double searchLightMaximumWidthFraction = 0.4;
+  static const double searchPointRadius = 3.2;
+  static const int searchBackdropDecodeWidth = 20;
   static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)

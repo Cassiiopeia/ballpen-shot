@@ -11,6 +11,9 @@ abstract final class BsColors {
   static const Color renderStage = Color(0xff000000);
   // 무대 화면의 빛 한 줄기 가운데 (overlay 합성: 검은 바탕은 그대로, 그려진 면만 밝아짐)
   static const Color lightSweep = Color(0xb3ffffff);
+  // 탐색 장면: 채움 배경을 누르는 막, 무채색 영상을 누르는 막
+  static const Color searchBackdropDim = Color(0xc7000000);
+  static const Color searchSceneDim = Color(0xad000000);
   // 유광 바닥에 비친 그림의 진하기 (불투명도만 씀)
   static const Color stageReflection = Color(0x47ffffff);
   // 영상 칸 빈 바탕
