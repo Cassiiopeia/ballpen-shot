@@ -65,7 +65,8 @@ abstract class EditorPlayback {
       return;
     }
     final (Duration replayStart, Duration lineEnd) = loopRange;
-    final Duration stillTime = _toStillTime(flight, lineEnd);
+    // 자른 구간 밖이면 탐색이 닿는 시각으로 (장면 판정과 같은 값)
+    final Duration stillTime = clampToPlayable(_toStillTime(flight, lineEnd));
     _completeLineView = (stillTime: stillTime, replayStart: replayStart);
     await seekTo(stillTime);
   }
@@ -78,11 +79,11 @@ abstract class EditorPlayback {
         ? visibleUntil - frameStep
         : lineEnd;
     if (stillTime > videoDuration) stillTime = videoDuration;
-    // 자른 구간 밖이면 탐색이 닿는 시각으로 (장면 판정과 같은 값)
-    return clampToPlayable(stillTime);
+    return stillTime;
   }
 
   /// 지금 시각에 타구의 선이 끝까지 그려져 보이는지 (선을 만들 수 없는 타구는 항상)
+  /// 자른 구간 끝이 선 끝보다 앞이면 false
   bool isLineComplete(BallFlight flight) {
     final (Duration, Duration)? loopRange = EditorFlightLoopPreview.toLoopRange(
       flight,
