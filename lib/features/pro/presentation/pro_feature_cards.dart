@@ -4,7 +4,7 @@ import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_effect_preview.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_shot_lines.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_ball_count.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_word_text.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -76,7 +76,7 @@ class _PictureCard extends StatelessWidget {
   }
 }
 
-/// 분석한 영상이 끝없이 이어지는 줄 + 무료의 하루 칸 수
+/// 분석한 영상이 끝없이 이어지는 줄 + 무료의 하루 골프공 수
 class _AnalysisPicture extends StatefulWidget {
   const _AnalysisPicture();
 
@@ -156,16 +156,12 @@ class _AnalysisPictureState extends State<_AnalysisPicture>
         const SizedBox(height: BsSpacing.md),
         Row(
           children: <Widget>[
-            for (
-              int index = 0;
-              index < FeatureAccess.freeDailyAnalysisCount;
-              index++
-            )
-              const Padding(
-                padding: EdgeInsets.only(right: BsSpacing.xs),
-                child: _UsedSlot(),
-              ),
-            const SizedBox(width: BsSpacing.xs),
+            // 홈의 남은 횟수와 같은 골프공
+            const BsBallCount(
+              remaining: FeatureAccess.freeDailyAnalysisCount,
+              total: FeatureAccess.freeDailyAnalysisCount,
+            ),
+            const SizedBox(width: BsSpacing.sm),
             Expanded(
               child: BsWordText(
                 AppLocalizations.of(
@@ -193,11 +189,13 @@ class _FilmTile extends StatelessWidget {
       child: SizedBox(
         width: BsSizes.proFilmWidth,
         height: BsSizes.proFilmHeight,
-        child: BsCourseBackdrop(
+        // 분석 결과인 궤적 선만: 밤하늘 색 칸
+        child: ColoredBox(
+          color: BsColors.courseSky,
           child: ProLineSwatch(
-            curveFor: (Size box) => proCourseShot(
+            curveFor: (Size box) => proFilmShot(
               box,
-              landingX: 0.92,
+              landingX: 0.88,
               landingY: 0.72,
               apexHeight: 0.18,
             ),
@@ -207,21 +205,6 @@ class _FilmTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _UsedSlot extends StatelessWidget {
-  const _UsedSlot();
-
-  @override
-  Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        color: BsColors.textDisabled,
-        borderRadius: BorderRadius.all(Radius.circular(BsRadius.sm)),
-      ),
-      child: SizedBox(width: BsSpacing.xl, height: BsSpacing.lg),
     );
   }
 }

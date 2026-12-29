@@ -7,7 +7,6 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_course_backdrop.dart';
 
 /// 장면 선은 편집 화면과 같은 TrajectoryPainter 로 그림 (미리 본 모양 = 저장되는 모양)
 typedef ProLine = ({TrajectoryCurve curve, TrajectoryStyle style});
@@ -18,6 +17,8 @@ const double proLineScale = 0.75;
 const List<double> _horizontalSteps = <double>[0, 0.28, 0.54, 0.78, 1];
 const List<double> _heightSteps = <double>[0, 0.73, 1, 0.82, 0];
 const Duration _pointSpan = Duration(milliseconds: 250);
+// 칸에서 공이 떠나는 자리 (상자 폭·높이 비율)
+const Offset _filmStart = Offset(0.16, 0.86);
 
 /// 프리셋 id > 장면용 선 모양
 TrajectoryStyle proSceneStyle(String presetId) {
@@ -51,18 +52,17 @@ TrajectoryCurve proArcCurve(
   ], isSmoothFollowing: true);
 }
 
-/// 코스 위 타구: 착지(상자 폭 비율, 그림 높이 비율)와 정점(상자 높이 비율)
-TrajectoryCurve proCourseShot(
+/// 칸 속 타구: 왼쪽 아래에서 떠남, 착지와 정점은 상자 폭·높이 비율
+TrajectoryCurve proFilmShot(
   Size box, {
   required double landingX,
   required double landingY,
   required double apexHeight,
 }) {
-  final Rect scene = BsCourseBackdrop.sceneRectFor(box);
   return proArcCurve(
     box,
-    start: BsCourseBackdrop.teeFor(box),
-    end: Offset(box.width * landingX, scene.top + scene.height * landingY),
+    start: Offset(box.width * _filmStart.dx, box.height * _filmStart.dy),
+    end: Offset(box.width * landingX, box.height * landingY),
     apexY: box.height * apexHeight,
   );
 }

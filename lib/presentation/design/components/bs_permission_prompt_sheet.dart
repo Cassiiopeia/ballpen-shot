@@ -5,14 +5,13 @@ import '../tokens/bs_spacing.dart';
 import '../tokens/bs_typography.dart';
 import 'bs_bottom_sheet.dart';
 import 'bs_headline.dart';
-import 'bs_illustration.dart';
 import 'bs_pill_button.dart';
 
 /// 권한 시트 표시 (사진 저장 거절, 알림 요청 #152 공통): 버튼을 누르면 시트 닫기 > 그 동작 실행
 /// 바깥 탭·끌어내리기로 닫으면 아무 동작도 하지 않음
 Future<void> showBsPermissionPromptSheet({
   required BuildContext context,
-  required BsIllustrationKind illustration,
+  required Widget visual,
   required String title,
   String? message,
   required String primaryLabel,
@@ -23,7 +22,7 @@ Future<void> showBsPermissionPromptSheet({
   return showBsBottomSheet<void>(
     context: context,
     builder: (BuildContext sheetContext) => BsPermissionPromptSheet(
-      illustration: illustration,
+      visual: visual,
       title: title,
       message: message,
       primaryLabel: primaryLabel,
@@ -44,7 +43,7 @@ Future<void> showBsPermissionPromptSheet({
 class BsPermissionPromptSheet extends StatelessWidget {
   const BsPermissionPromptSheet({
     super.key,
-    required this.illustration,
+    required this.visual,
     required this.title,
     this.message,
     required this.primaryLabel,
@@ -53,7 +52,8 @@ class BsPermissionPromptSheet extends StatelessWidget {
     required this.onSecondaryPressed,
   });
 
-  final BsIllustrationKind illustration;
+  // 제목 위 그림 또는 장면 (크기는 부르는 쪽이 정함)
+  final Widget visual;
   final String title;
   // null이면 제목만
   final String? message;
@@ -67,7 +67,7 @@ class BsPermissionPromptSheet extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        BsIllustration(kind: illustration, size: BsSizes.sheetIllustration),
+        visual,
         const SizedBox(height: BsSpacing.lg),
         BsHeadline(title),
         const SizedBox(height: BsSpacing.sm),
