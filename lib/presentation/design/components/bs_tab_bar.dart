@@ -130,7 +130,9 @@ class BsTabBar<T> extends StatelessWidget {
                   height: BsSizes.tabIndicatorHeight,
                   child: const DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: BsColors.proMarkStroke),
+                      gradient: LinearGradient(
+                        colors: BsColors.proMarkStroke,
+                      ),
                     ),
                   ),
                 ),
