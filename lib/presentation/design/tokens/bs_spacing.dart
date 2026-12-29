@@ -217,7 +217,7 @@ abstract final class BsSizes {
   static const double searchEdgeFeather = 28;
   static const double searchLightRadiusFraction = 0.3;
   // 빛 반지름 상한 (영상 폭 대비: 좁은 세로 영상에서 좌우로 넘치지 않게)
-  static const double searchLightMaximumWidthFraction = 0.4;
+  static const double searchLightMaximumWidthFraction = 0.34;
   static const double searchPointRadius = 3.2;
   static const int searchBackdropDecodeWidth = 20;
   static const double emptyIllustration = 180;

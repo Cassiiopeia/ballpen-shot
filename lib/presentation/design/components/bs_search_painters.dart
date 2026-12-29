@@ -188,13 +188,19 @@ class BsSearchLightPainter extends CustomPainter {
     if (strength <= 0) return;
     final Rect video = toContainedRect(size, aspectRatio);
     final Offset at = toPosition(seconds.value);
-    final Offset center =
-        video.topLeft + Offset(video.width * at.dx, video.height * at.dy);
     // 좁은 세로 영상에서는 영상 폭에 맞춰 작게
     final double radius = math.min(
       size.height * BsSizes.searchLightRadiusFraction,
       video.width * BsSizes.searchLightMaximumWidthFraction,
     );
+    // 빛 원이 영상 밖으로 나가지 않게: 경계에서 잘리면 네모난 덩어리로 보임
+    final Offset center =
+        video.topLeft +
+        Offset(
+          radius + math.max(0, video.width - radius * 2) * at.dx,
+          radius +
+              math.max(0, video.height - radius * 2) * at.dy.clamp(0.0, 1.0),
+        );
     final Rect bounds = Rect.fromCircle(
       center: center,
       radius: radius + _maskOverdraw,
@@ -224,10 +230,10 @@ class BsSearchLightPainter extends CustomPainter {
             radius,
             <Color>[
               BsColors.accent.withValues(alpha: strength),
-              BsColors.accent.withValues(alpha: 0.85 * strength),
+              BsColors.accent.withValues(alpha: 0.55 * strength),
               BsColors.transparent,
             ],
-            const <double>[0, 0.35, 1],
+            const <double>[0, 0.55, 1],
           ),
       )
       ..restore();
