@@ -14,7 +14,6 @@ import 'package:ballpen_shot/features/editor/application/canvas_zoom.dart';
 import 'package:ballpen_shot/features/editor/application/editor_playback.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_track_layer.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
-import 'package:ballpen_shot/features/editor/presentation/widgets/editor_guide_card.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
@@ -181,8 +180,6 @@ class EditorVideoOverlays extends StatelessWidget {
               isPlaying: playback.isPlaying,
               isDocked: true,
             ),
-            // 처음 안내: 자리를 차지하지 않고 영상 아래쪽에 겹침 (#414)
-            EditorGuideCard(playback: playback),
           ],
         ),
       ),

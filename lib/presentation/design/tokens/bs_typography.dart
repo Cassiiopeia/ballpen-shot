@@ -10,6 +10,12 @@ abstract final class BsTypography {
   static bool isLargeText(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(1) >= _largeTextScale;
 
+  // 바탕 판 없이 영상 위에 놓는 글자의 어두운 번짐 (밝은 하늘·잔디에서 읽힘)
+  static const List<Shadow> onVideoShadows = <Shadow>[
+    Shadow(color: BsColors.handleOutline, blurRadius: 4),
+    Shadow(color: BsColors.videoOverlayFill, blurRadius: 12),
+  ];
+
   // 저장 화면의 큰 진행률
   static const TextStyle exportPercent = TextStyle(
     fontSize: 56,
