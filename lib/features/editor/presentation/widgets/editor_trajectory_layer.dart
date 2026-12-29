@@ -19,6 +19,7 @@ import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_p
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_placement.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/flight_distance.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -234,14 +235,16 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
       isCountingEnabled: !BsMotion.isReduced(context),
     );
     if (windows.isEmpty) return const SizedBox.shrink();
-    return CustomPaint(
-      painter: ShotNumberPainter(
+    final DistanceUnit distanceUnit = ref.watch(distanceUnitProvider);
+    return _buildInFrame(
+      (Rect visibleArea) => ShotNumberPainter(
         flights: flights,
         windows: windows,
         markers: markers,
         readPosition: () => widget.position.value,
         isMirrored: isMirrored,
-        distanceUnit: ref.watch(distanceUnitProvider),
+        distanceUnit: distanceUnit,
+        visibleArea: visibleArea,
         repaint: widget.position,
       ),
     );
@@ -256,23 +259,43 @@ class _EditorTrajectoryLayerState extends ConsumerState<EditorTrajectoryLayer>
     );
     final ShotScorecard scorecard = overlay.scorecard;
     if (!scorecard.hasContent) return const SizedBox.shrink();
-    return CustomPaint(
-      painter: ShotScorecardPainter(
+    final DistanceUnit distanceUnit = ref.watch(distanceUnitProvider);
+    final bool isFadeEnabled = !BsMotion.isReduced(context);
+    return _buildInFrame(
+      (Rect visibleArea) => ShotScorecardPainter(
+        visibleArea: visibleArea,
         scorecard: scorecard,
-        window: ShotScorecardWindow.of(
-          scorecard,
-          isFadeEnabled: !BsMotion.isReduced(context),
-        ),
+        window: ShotScorecardWindow.of(scorecard, isFadeEnabled: isFadeEnabled),
         readPosition: () => widget.position.value,
         isMirrored: isMirrored,
         avoidedAreas: ShotScorecardAvoidedAreas(
           flights: flights,
           numberWindows: ShotNumberWindow.windowsOf(flights, overlay.numbers),
           markers: overlay.markers,
-          distanceUnit: ref.watch(distanceUnitProvider),
+          distanceUnit: distanceUnit,
         ),
         repaint: widget.position,
       ),
+    );
+  }
+
+  /// 화면에 고정되는 판은 저장에 남는 영역 안에 놓음
+  Widget _buildInFrame(CustomPainter Function(Rect visibleArea) painterFor) {
+    ref.watch(
+      editorProvider.select(
+        (EditorState state) =>
+            (state.clipEdit, state.flights, state.isMirrored),
+      ),
+    );
+    final EditorState editorState = ref.read(editorProvider);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) =>
+          CustomPaint(
+            size: constraints.biggest,
+            painter: painterFor(
+              editorState.frameFor(constraints.biggest.aspectRatio).area,
+            ),
+          ),
     );
   }
 

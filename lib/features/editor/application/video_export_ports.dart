@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 
 /// 파일로 저장된 겹침 그림 한 장과 보이는 구간
@@ -41,6 +43,8 @@ abstract interface class VideoExportEngine {
     required bool isMirrored,
     // true: 소리 트랙 없이 저장
     required bool isSoundMuted,
+    // 남길 영상 영역 (보이는 방향 0..1, null: 전체)
+    required Rect? frameArea,
     // null: 원본 해상도 유지
     required int? targetShortSidePixels,
     required double playbackSpeedFactor,

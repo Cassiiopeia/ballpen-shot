@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -8,6 +10,7 @@ import 'package:ballpen_shot/core/video/export_directory_name.dart';
 import 'package:ballpen_shot/features/editor/application/export_file_namer.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_plan.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_ports.dart';
+import 'package:ballpen_shot/features/library/domain/shot_frame.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_request.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_state.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/shot_marker_window.dart';
@@ -127,6 +130,7 @@ class VideoExportService {
         overlayFrames: overlayFrames,
         isMirrored: request.isMirrored,
         isSoundMuted: request.clipEdit.isSoundMuted,
+        frameArea: _toFrameArea(request),
         targetShortSidePixels: request.options.resolution.shortSidePixels,
         playbackSpeedFactor: request.options.playbackSpeed.factor,
         trimStart: request.trim?.start,
@@ -202,6 +206,12 @@ class VideoExportService {
     }
     AppLogger.info('video export joined', 'clips=${clipPaths.length}');
     return outputVideoPath;
+  }
+
+  /// 자를 것이 없으면 null
+  Rect? _toFrameArea(VideoExportRequest request) {
+    final Rect area = request.frame.area;
+    return area == ShotFrame.fullArea ? null : area;
   }
 
   /// 구간 끝이 영상 끝이면 null (끝을 자르지 않음)

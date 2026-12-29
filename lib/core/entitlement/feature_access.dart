@@ -186,6 +186,9 @@ class FeatureAccess {
   /// 원본 소리 끄기 (간단한 편집의 무료·PRO 구분은 여기 한 곳)
   bool get canMuteSound => true;
 
+  /// 저장 화면 비율 바꾸기
+  bool get canChangeAspectRatio => true;
+
   /// 기록 카드 모양 (false면 기본 모양)
   bool get hasAllScorecardStyles => !isLimited;
 
