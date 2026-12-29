@@ -1,14 +1,44 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T13:59:05Z",
-    "currentVersion": "0.89.1",
+    "lastUpdated": "2026-12-29T02:43:11Z",
+    "currentVersion": "0.90.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 131
+    "totalReleases": 132
   },
   "releases": [
+    {
+      "version": "0.90.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 1070,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * 새 버전이 나오면 앱에서 바로 알려 드려요\n\n* **버그 수정**\n  * 저장한 영상이 원본 길이 그대로 끝나요\n  * Android: 분석 이어 가기가 끝나면 멈췄다고 알려 드려요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "새 버전이 나오면 앱에서 바로 알려 드려요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "저장한 영상이 원본 길이 그대로 끝나요",
+            "Android: 분석 이어 가기가 끝나면 멈췄다고 알려 드려요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- The app now tells you when a new version is available\n- Saved videos now end at the original length\n- Android: you're told when background analysis stops",
+        "ja-JP": "- 新しいバージョンが出るとアプリ内でお知らせします\n- 保存した動画が元の長さのまま終わるようになりました\n- Android: 分析の継続が終了したら停止をお知らせします"
+      }
+    },
     {
       "version": "0.89.1",
       "project_type": "flutter",
