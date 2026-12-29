@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/app_config.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
 import 'package:ballpen_shot/features/settings/application/external_link_opener.dart';
@@ -41,9 +42,7 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
 
   static const String _logTag = 'app update';
 
-  static final Uri _previewStorePage = Uri.parse(
-    'https://apps.apple.com/app/id6841714689',
-  );
+  static final Uri _previewStorePage = Uri.parse(AppConfig.appStorePageUrl);
 
   // 같은 실행에서 스토어를 다시 묻는 최소 간격 (앱으로 돌아올 때마다 묻지 않음)
   static const Duration _minimumCheckInterval = Duration(hours: 6);

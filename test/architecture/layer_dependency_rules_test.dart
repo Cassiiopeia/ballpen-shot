@@ -31,6 +31,8 @@ _allowedFeatureDependencies = <String, Set<String>>{
     'video_import',
   },
   'ads': <String>{},
+  // review (별점 요청): core 만 알고, editor(저장 완료)·dev_tools 가 씀
+  'review': <String>{},
   // pro (평생 이용권 결제·안내): core 만 알고, editor(잠긴 선·이어 저장)·home(시작 때 보유 확인)·settings(PRO 줄)가 씀
   'pro': <String>{'trajectory'},
   // analysis_limit (무료 하루 분석 수·다시 찾기 확인): 보관함 샷·분석 카드·임시 사본·PRO 안내를 알고, editor·home 이 분석 전에 씀
@@ -49,6 +51,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   'analysis_queue': <String>{'auto_track', 'intro', 'video_import'},
   'editor': <String>{
     'ads',
+    'review',
     'analysis_limit',
     'pro',
     'auto_track',
@@ -83,6 +86,7 @@ _allowedFeatureDependencies = <String, Set<String>>{
   },
   'dev_tools': <String>{
     'app_update',
+    'review',
     'ads',
     'analysis_queue',
     'auto_track',

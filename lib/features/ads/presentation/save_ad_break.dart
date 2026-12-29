@@ -18,10 +18,16 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 Future<void> runSaveAdBreak(BuildContext context, WidgetRef ref) async {
   final AdCoordinator coordinator = ref.read(adCoordinatorProvider.notifier);
   if (!await coordinator.takeSaveAdOffer() || !context.mounted) return;
-  final bool? isAccepted = await showBsBottomSheet<bool>(
-    context: context,
-    builder: (BuildContext sheetContext) => const SaveAdIntroSheet(),
-  );
+  coordinator.markSaveAdIntro(isOpen: true);
+  final bool? isAccepted;
+  try {
+    isAccepted = await showBsBottomSheet<bool>(
+      context: context,
+      builder: (BuildContext sheetContext) => const SaveAdIntroSheet(),
+    );
+  } finally {
+    coordinator.markSaveAdIntro(isOpen: false);
+  }
   if (isAccepted ?? false) await coordinator.showSaveAd();
 }
 

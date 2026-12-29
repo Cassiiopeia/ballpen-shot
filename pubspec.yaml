@@ -1,7 +1,7 @@
 name: ballpen_shot
 description: "Draws the golf ball flight path on swing videos, on device."
 publish_to: 'none'
-version: 0.92.0+164
+version: 0.93.0+165
 
 environment:
   sdk: ^3.10.8
@@ -24,6 +24,8 @@ dependencies:
   pro_video_editor:
     path: third_party/pro_video_editor
   url_launcher: ^6.3.2
+  # 스토어 공식 별점 창 (#1102)
+  in_app_review: ^2.0.12
   package_info_plus: ^10.2.2
   gal: ^2.3.3
   share_plus: ^13.3.1

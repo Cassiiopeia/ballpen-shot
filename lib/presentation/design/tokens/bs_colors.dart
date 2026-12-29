@@ -19,6 +19,8 @@ abstract final class BsColors {
   static const Color searchBackdropDim = Color(0xc7000000);
   // 쓴 공 자리(공 자국)와 테두리, 공이 채워질 때 훑는 빛
   static const Color countSocketShade = Color(0xff000000);
+  // 가리개(dstIn)의 그대로 남기는 색 (알파만 씀)
+  static const Color maskOpaque = Color(0xffffffff);
   static const Color countSocket = Color(0xff26262b);
   static const Color countSocketEdge = Color(0x66ffffff);
   static const Color countGlow = Color(0xb3ffffff);

@@ -5,7 +5,6 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_radius.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 설정과 같은 코스 위의 선. 진행값이 없으면 설정 미리보기 그대로 표시
@@ -78,7 +77,7 @@ class TrajectoryCourse extends StatelessWidget {
   }
 }
 
-/// 대기 중에는 분석 수치와 무관한 짧은 장식 동작만 표시
+/// 대기 중에는 분석 수치와 무관한 짧은 장식 동작만 표시: 장면 없이 선 하나가 그려짐
 class TrajectoryLoading extends StatefulWidget {
   const TrajectoryLoading({super.key, this.isCompact = false});
   final bool isCompact;
@@ -119,11 +118,20 @@ class _TrajectoryLoadingState extends State<TrajectoryLoading>
         height: BsSizes.analysisSceneHeight,
         child: AspectRatio(
           aspectRatio: TrajectoryCourse.aspectRatio,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(BsRadius.card),
-            child: TrajectoryCourse(
-              style: trajectoryPresets.first.style,
-              progress: flight,
+          // 바탕은 화면의 어두운 색 그대로, 선만 가운데
+          child: Center(
+            child: FractionallySizedBox(
+              widthFactor: TrajectoryCourse.lineWidthFactor,
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: TrajectoryPainter.preview(
+                    style: trajectoryPresets.first.style,
+                    isVideoScale: true,
+                    progress: flight,
+                  ),
+                ),
+              ),
             ),
           ),
         ),

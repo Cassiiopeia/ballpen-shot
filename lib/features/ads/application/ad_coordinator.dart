@@ -39,6 +39,11 @@ class AdCoordinator extends Notifier<AdLedger> {
   Timer? _warmUpTimer;
   // 저장을 끝냈고 아직 복귀 화면에 광고 기회를 주지 않음
   bool _isReturnAdPending = false;
+  // 저장 대기 광고 안내 창이 떠 있음 (별점 요청이 다른 창과 구분)
+  bool _isSaveAdIntroOpen = false;
+  bool get isSaveAdIntroOpen => _isSaveAdIntroOpen;
+
+  void markSaveAdIntro({required bool isOpen}) => _isSaveAdIntroOpen = isOpen;
 
   @override
   AdLedger build() {
