@@ -1,14 +1,44 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T08:51:26Z",
-    "currentVersion": "0.92.0",
+    "lastUpdated": "2026-12-29T11:45:40Z",
+    "currentVersion": "0.93.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 134
+    "totalReleases": 135
   },
   "releases": [
+    {
+      "version": "0.93.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 1111,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * 오늘 남은 분석 횟수를 골프공으로 보여 줘요\n  * 첫 화면이 새 모습으로 바뀌었어요\n\n* **버그 수정**\n  * 밤에 찍은 영상에서 선이 엉뚱하게 그려지던 문제를 고쳤어요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "오늘 남은 분석 횟수를 골프공으로 보여 줘요",
+            "첫 화면이 새 모습으로 바뀌었어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "밤에 찍은 영상에서 선이 엉뚱하게 그려지던 문제를 고쳤어요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- See how many analyses you have left today, shown as golf balls\n- A fresh new home screen\n- Fixed shot lines going astray in videos filmed at night",
+        "ja-JP": "- 今日の残り解析回数をゴルフボールで表示します\n- ホーム画面が新しくなりました\n- 夜に撮影した動画で軌跡がずれて描かれる問題を修正しました"
+      }
+    },
     {
       "version": "0.92.0",
       "project_type": "flutter",
