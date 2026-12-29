@@ -9,6 +9,10 @@ abstract final class BsColors {
   static const Color courseSky = Color(0xff040c20);
   // 렌더 영상의 검정 바탕과 이어지는 화면 바탕 (새 버전 안내)
   static const Color renderStage = Color(0xff000000);
+  // 첫 실행 질문 쪽에서 장면을 가리는 정도
+  static const double introQuestionsSceneDim = 0.62;
+  // 첫 실행 선 고르기 판 뒤 장면 어둡기
+  static const double introPanelSceneDim = 0.94;
   // 무대 화면의 빛 한 줄기 가운데 (overlay 합성: 검은 바탕은 그대로, 그려진 면만 밝아짐)
   static const Color lightSweep = Color(0xb3ffffff);
   // 탐색 장면: 채움 배경을 누르는 막, 무채색 영상을 누르는 막

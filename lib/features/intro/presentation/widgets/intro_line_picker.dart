@@ -42,7 +42,8 @@ class IntroLinePicker extends ConsumerWidget {
             child: Text(
               KoreanLineBreak.keepWordsWhole(title),
               semanticsLabel: title,
-              style: BsTypography.headline,
+              textAlign: TextAlign.center,
+              style: BsTypography.stageTitle,
             ),
           ),
           const SizedBox(height: BsSpacing.sm),

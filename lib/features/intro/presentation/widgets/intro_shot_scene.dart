@@ -1,26 +1,35 @@
-import 'dart:math' as math;
+import 'dart:async';
 
-import 'package:ballpen_shot/features/intro/presentation/widgets/course_line_timeline.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:ballpen_shot/core/logging/app_logger.dart';
+import 'package:ballpen_shot/features/intro/presentation/widgets/flying_ball_painter.dart';
+import 'package:ballpen_shot/features/intro/presentation/widgets/intro_drive_path.dart';
+import 'package:ballpen_shot/features/intro/presentation/widgets/line_sheen_painter.dart';
+import 'package:ballpen_shot/features/trajectory/domain/trajectory_curve.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_course_swing_golfer.dart';
-import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
+import 'package:ballpen_shot/features/trajectory/presentation/trajectory_painter.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_drive_scene.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
 
-/// 첫 실행 장면: 밤하늘 아래 코스에서 골퍼가 치고 선이 날아감, 선 모양이 바뀌면 다시 침
-/// 동작 줄이기면 치는 장면 없이 완성된 선
+/// 첫 실행 장면: 티샷 영상 위에 고른 선이 공을 따라 그려짐
+/// 선 모양이 바뀌면 화면의 선이 그 자리에서 바뀌고 빛이 한 번 지나감, 가만히 두면 주기마다 반복
 class IntroShotScene extends StatefulWidget {
   const IntroShotScene({
     super.key,
     required this.style,
     required this.description,
+    required this.liftFraction,
+    required this.lineEndHeight,
   });
 
   final TrajectoryStyle style;
   // 화면을 읽어 주는 기능용 설명
   final String description;
+  // 선 고르기 쪽에서 장면을 올리는 정도
+  final double liftFraction;
+  // 선이 사라지는 높이 (아래 글 시작)
+  final double lineEndHeight;
 
   @override
   State<IntroShotScene> createState() => _IntroShotSceneState();
@@ -28,98 +37,104 @@ class IntroShotScene extends StatefulWidget {
 
 class _IntroShotSceneState extends State<IntroShotScene>
     with SingleTickerProviderStateMixin {
-  // 장면이 코스보다 높을 때 선이 올라가는 높이 배수의 상한
-  static const double _maximumLineHeightFactor = 1.7;
+  static const String _logTag = 'intro scene';
 
-  late final AnimationController _swing = AnimationController(
-    vsync: this,
-    duration: CourseLineTimeline.durationFor(false),
-  );
-  // 시간 > 선 진행값 (자동 페이드면 착지 뒤 사라졌다가 다시 그려짐)
-  late final Animation<double> _flight = _swing.drive(
-    CourseLineTimeline(() => widget.style.isFadeOutEnabled),
-  );
-  bool _hasStarted = false;
+  // 완성된 선 위를 지나가는 빛의 주기
+  late final AnimationController _sheen;
+  IntroDrivePath? _path;
+  // 영상이 끝나 선이 완성된 상태
+  bool _isSettled = false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // 동작 줄이기 값은 첫 화면보다 늦게 올 수 있어 바뀔 때마다 반영 (#751)
-    if (BsMotion.isReduced(context)) {
-      _swing.value = 1;
-    } else if (!_hasStarted) {
-      _replay();
+  void initState() {
+    super.initState();
+    // 영상 전에 닫혀도 dispose 에서 새로 만들지 않게 미리 생성
+    _sheen = AnimationController(
+      vsync: this,
+      duration: BsMotion.linePreviewPeriod,
+    );
+    unawaited(_loadPath());
+  }
+
+  Future<void> _loadPath() async {
+    try {
+      final IntroDrivePath path = await IntroDrivePath.load();
+      if (mounted) setState(() => _path = path);
+    } catch (error) {
+      AppLogger.warning(_logTag, 'line path load failed', error: error);
     }
-    _hasStarted = true;
   }
 
   @override
   void didUpdateWidget(IntroShotScene oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.style != widget.style && !BsMotion.isReduced(context)) {
-      _replay();
-    }
+    // 완성 뒤에 바꾸면 빛을 바로 다시 보냄
+    if (oldWidget.style != widget.style && _isSettled) _startSheen();
   }
 
-  /// 처음부터 치기: 설치 직후 첫 화면은 그리기 준비로 멈출 수 있어(#697) 화면에 나온 뒤 시작
-  Future<void> _replay() async {
-    _swing
-      ..duration = CourseLineTimeline.durationFor(widget.style.isFadeOutEnabled)
-      ..value = 0;
-    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
-    if (mounted && !BsMotion.isReduced(context)) _swing.forward(from: 0);
+  void _onFinished() {
+    setState(() => _isSettled = true);
+    _startSheen();
+  }
+
+  void _startSheen() {
+    if (BsMotion.isReduced(context)) {
+      _sheen.reset();
+      return;
+    }
+    _sheen
+      ..value = 0
+      ..repeat();
   }
 
   @override
   void dispose() {
-    _swing.dispose();
+    _sheen.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: widget.description,
-      image: true,
-      child: ColoredBox(
-        color: BsColors.courseSky,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints constraints) {
-            final double courseHeight =
-                constraints.maxWidth / TrajectoryCourse.aspectRatio;
-            // 위 하늘이 남는 만큼 선을 높게
-            final double lineHeightFactor = math.max(
-              1,
-              math.min(
-                _maximumLineHeightFactor,
-                constraints.maxHeight / courseHeight,
-              ),
-            );
-            return Align(
-              alignment: Alignment.bottomCenter,
-              child: SizedBox(
-                width: constraints.maxWidth,
-                height: courseHeight,
-                child: AnimatedBuilder(
-                  animation: _swing,
-                  builder: (BuildContext context, Widget? child) =>
-                      TrajectoryCourse(
-                        style: widget.style,
-                        progress: _flight,
-                        lineHeightFactor: lineHeightFactor,
-                        background: BsCourseSwingGolfer(
-                          swingSeconds:
-                              _swing.value *
-                              _swing.duration!.inMilliseconds /
-                              Duration.millisecondsPerSecond,
-                        ),
-                      ),
-                ),
-              ),
-            );
-          },
-        ),
+  Widget build(BuildContext context) => BsDriveScene(
+    description: widget.description,
+    liftFraction: widget.liftFraction,
+    onFinished: _onFinished,
+    overlayBuilder: _buildLine,
+    overlayEndHeight: widget.lineEndHeight,
+  );
+
+  Widget _buildLine(BuildContext context, Duration position) {
+    final IntroDrivePath? path = _path;
+    final ({
+      TrajectoryCurve curve,
+      Offset? ball,
+      double ballRadius,
+      bool isLanded,
+    })?
+    shot = path?.at(position);
+    if (path == null || shot == null) return const SizedBox.shrink();
+    final Duration end = shot.curve.endTime;
+    final Offset? ball = shot.ball;
+    return CustomPaint(
+      painter: TrajectoryPainter(
+        curve: shot.curve,
+        style: widget.style,
+        readPosition: () => end,
+        isFullPathVisible: false,
+        isLandingEnd: shot.isLanded,
+        repaint: _sheen,
       ),
+      foregroundPainter: _isSettled
+          ? LineSheenPainter(curve: path.settledCurve, cycle: _sheen)
+          : null,
+      child: ball == null
+          ? const SizedBox.expand()
+          : CustomPaint(
+              size: Size.infinite,
+              painter: FlyingBallPainter(
+                position: ball,
+                radiusFraction: shot.ballRadius,
+              ),
+            ),
     );
   }
 }

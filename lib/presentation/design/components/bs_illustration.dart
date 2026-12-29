@@ -4,16 +4,22 @@ import 'package:flutter/widgets.dart';
 enum BsIllustrationKind {
   // 설정의 궤적 선 미리보기 장면: 왼쪽 아래 골퍼 공, 오른쪽 깃발, 빈 밤하늘
   trajectoryPreviewScene('assets/illustrations/ball_course.webp'),
-  // 첫 실행 스윙 장면의 세 층: 클럽 지운 배경, 클럽, 장갑 (brand/generate_course_swing_layers.py 생성)
+  // 코스 스윙 장면의 세 층: 클럽 지운 배경, 클럽, 장갑 (brand/generate_course_swing_layers.py 생성)
   courseSwingBackground('assets/illustrations/ball_course_background.webp'),
   courseSwingClub('assets/illustrations/ball_course_club.webp'),
   courseSwingGloves('assets/illustrations/ball_course_gloves.webp'),
+  // 첫 실행 티샷 영상의 첫 장면과 마지막 장면 (tool/intro_drive_scene.py 렌더)
+  introDriveFirst('assets/illustrations/intro_drive_first.webp'),
+  introDriveLast('assets/illustrations/intro_drive_last.webp'),
   // 새 버전 안내 영상의 첫·마지막 장면 (tool/update_ball_scene.py 렌더)
   updateBallFirst('assets/illustrations/update_ball_first.webp'),
   updateBallLast('assets/illustrations/update_ball_last.webp'),
   // PRO 장면의 공: 옆빛, 원 밖 투명 (tool/pro_ball_still.py 렌더)
   proBall('assets/illustrations/pro_ball.webp');
 
+  // 첫 실행 티샷 영상
+  static const String introDriveVideoPath =
+      'assets/illustrations/intro_drive.mp4';
   // 새 버전 안내 영상: 소리 트랙 없음, 검정 바탕 3:4
   static const String updateBallVideoPath =
       'assets/illustrations/update_ball.mp4';
@@ -36,6 +42,15 @@ class BsIllustration extends StatelessWidget {
 
   final BsIllustrationKind kind;
   final double? size;
+
+  /// 움직임을 시작하기 전에 그림을 미리 읽음 (첫 장면이 비거나 끊기지 않게)
+  static Future<void> precache(
+    BuildContext context,
+    List<BsIllustrationKind> kinds,
+  ) => Future.wait(<Future<void>>[
+    for (final BsIllustrationKind kind in kinds)
+      precacheImage(AssetImage(kind.assetPath), context),
+  ]);
 
   @override
   Widget build(BuildContext context) {

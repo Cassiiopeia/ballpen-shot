@@ -12,8 +12,8 @@ import 'package:ballpen_shot/features/intro/presentation/widgets/intro_shot_scen
 import 'package:ballpen_shot/features/library/application/new_video_style_provider.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_page_swipe_area.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -47,13 +47,16 @@ class _IntroPageState extends ConsumerState<IntroPage>
   static const int _linePageIndex = 1;
   static const int _lastPageIndex = 2;
 
-  // 글·버튼이 차례로 들어오는 간격 (staggerStep 3칸)
-  static final Duration _entranceGap = BsMotion.staggerStep * 3;
+  // 글·버튼이 차례로 들어오는 간격
+  static const Duration _entranceGap = BsMotion.staggerStep;
   static const int _entranceItemCount = 3;
 
   late final AnimationController _entrance = AnimationController(
     vsync: this,
-    duration: BsMotion.enter + _entranceGap * (_entranceItemCount - 1),
+    duration:
+        BsMotion.introTextDelay +
+        BsMotion.enter +
+        _entranceGap * (_entranceItemCount - 1),
   );
   final PageController _pageController = PageController();
   bool _hasStartedMotion = false;
@@ -139,16 +142,30 @@ class _IntroPageState extends ConsumerState<IntroPage>
   Widget _buildPages() {
     // Material: 다시 보기처럼 Scaffold 없이 띄워도 앱 글꼴을 상속 (#752)
     return Material(
-      color: BsColors.background,
+      color: BsColors.renderStage,
       child: AnimatedBuilder(
         animation: _pageController,
         builder: (BuildContext context, Widget? child) => LayoutBuilder(
           builder: (BuildContext context, BoxConstraints constraints) {
             final double sceneHeight = _toSceneHeight(context, constraints);
-            return Column(
+            // 장면은 화면 전체, 글·판은 그 아래쪽에 겹침
+            return Stack(
+              fit: StackFit.expand,
               children: <Widget>[
-                SizedBox(height: sceneHeight, child: _buildSceneWithSkip()),
-                Expanded(child: _buildContent()),
+                _buildScene(sceneHeight, constraints.maxHeight),
+                Column(
+                  children: <Widget>[
+                    // 장면을 밀어도 넘어감 (선 고르기의 가로 스크롤은 아래 글 영역이라 겹치지 않음)
+                    SizedBox(
+                      height: sceneHeight,
+                      child: BsPageSwipeArea(
+                        controller: _pageController,
+                        child: _buildSkipLayer(),
+                      ),
+                    ),
+                    Expanded(child: _buildContent()),
+                  ],
+                ),
               ],
             );
           },
@@ -157,7 +174,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
-  /// 장면 높이: 장면 글·질문 쪽은 글 영역을 뺀 나머지, 선 고르기 쪽은 코스 그림만 (쪽 위치로 이어짐)
+  /// 장면 높이: 장면 글·질문 쪽은 글 영역을 뺀 나머지, 선 고르기 쪽은 선과 티가 보이는 높이 (쪽 위치로 이어짐)
   double _toSceneHeight(BuildContext context, BoxConstraints constraints) {
     // 큰 글자는 글 영역이 그만큼 자라고 장면이 줄어듦 (#506)
     final double textGrowth = math.max(
@@ -173,10 +190,12 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
     final List<double> heights = <double>[
       toHeight(BsSizes.introSceneTextBlockHeight),
-      // 아래 판이 다 보이게 위 여백은 작게 (건너뛰기는 하늘에 겹침)
-      safeArea.top +
-          BsSpacing.sm +
-          constraints.maxWidth / TrajectoryCourse.aspectRatio,
+      // 고르는 판이 넓게 보이게 낮은 화면에서는 비율로 제한 (건너뛰기는 하늘에 겹침)
+      math.min(
+        safeArea.top +
+            constraints.maxWidth * BsSizes.introLineSceneHeightPerWidth,
+        constraints.maxHeight * BsSizes.introLineSceneMaximumHeightFraction,
+      ),
       toHeight(BsSizes.introQuestionsBlockHeight),
     ];
     final double position = _pagePosition.clamp(0.0, _lastPageIndex.toDouble());
@@ -189,7 +208,11 @@ class _IntroPageState extends ConsumerState<IntroPage>
   TrajectoryStyle _watchSceneStyle(WidgetRef ref) =>
       ref.watch(lockedStylePreviewProvider) ?? ref.watch(newVideoStyleProvider);
 
-  Widget _buildSceneWithSkip() {
+  /// 화면 전체의 티샷 장면: 선 고르기 쪽부터 위로 올라가고, 판이 놓이는 아래는 어두워짐
+  Widget _buildScene(double sceneHeight, double pageHeight) {
+    final double sceneShare = sceneHeight / pageHeight;
+    final double panelShare = (_pagePosition / _linePageIndex).clamp(0, 1);
+    final double questionsShare = (_pagePosition - _linePageIndex).clamp(0, 1);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
@@ -198,8 +221,47 @@ class _IntroPageState extends ConsumerState<IntroPage>
               IntroShotScene(
                 style: _watchSceneStyle(ref),
                 description: _texts.introSceneDescription,
+                liftFraction: BsSizes.introLineSceneLiftFraction * panelShare,
+                lineEndHeight: sceneHeight,
               ),
         ),
+        // 고르는 판 뒤는 어둡게 (장면 칸 아래 경계에서 이어짐)
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[
+                  BsColors.renderStage.withValues(alpha: 0),
+                  BsColors.renderStage.withValues(
+                    alpha: panelShare * BsColors.introPanelSceneDim,
+                  ),
+                ],
+                stops: <double>[
+                  sceneShare - BsSizes.introPanelFadeFraction,
+                  sceneShare + BsSizes.introPanelFadeFraction,
+                ],
+              ),
+            ),
+          ),
+        ),
+        // 질문 쪽으로 갈수록 장면을 어둡게
+        IgnorePointer(
+          child: ColoredBox(
+            color: BsColors.renderStage.withValues(
+              alpha: questionsShare * BsColors.introQuestionsSceneDim,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSkipLayer() {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
         // 휴대폰 최적화 상태: 장면 가운데 위, 건너뛰기 아래 줄
         const SafeArea(
           child: Align(
@@ -315,9 +377,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
                 KoreanLineBreak.keepWordsWhole(_texts.introLine),
                 semanticsLabel: _texts.introLine,
                 textAlign: TextAlign.center,
-                style: BsTypography.body.copyWith(
-                  color: BsColors.textSecondary,
-                ),
+                style: BsTypography.stageBody,
               ),
             ),
           ],
@@ -326,17 +386,22 @@ class _IntroPageState extends ConsumerState<IntroPage>
     );
   }
 
+  // 질문 묶음은 주 버튼 위에 붙임 (아래 빈칸 없음), 넘치면 스크롤
   Widget _buildQuestionsPage() {
-    return Column(
-      children: <Widget>[
-        _buildTitle(_texts.introQuestionsTitle),
-        const SizedBox(height: BsSpacing.md),
-        Expanded(
-          child: BsBottomFade(
-            child: SingleChildScrollView(child: const IntroSettingsSheet()),
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: BsBottomFade(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _buildTitle(_texts.introQuestionsTitle),
+              const SizedBox(height: BsSpacing.md),
+              const IntroSettingsSheet(),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -346,18 +411,30 @@ class _IntroPageState extends ConsumerState<IntroPage>
       KoreanLineBreak.keepWordsWhole(text),
       semanticsLabel: text,
       textAlign: TextAlign.center,
-      style: BsTypography.headline,
+      style: BsTypography.stageTitle,
     ),
   );
 
   /// 차례로 들어오기: 순번마다 간격만큼 늦게 시작, 투명 > 보임 + 아래에서 위로 8 (design-system motion-enter)
+  /// 주 버튼은 바로, 글은 공이 떠난 뒤
   Widget _buildEntrance({required int index, required Widget child}) {
+    final Duration start = index == _entranceItemCount - 1
+        ? Duration.zero
+        : BsMotion.introTextDelay + _entranceGap * index;
     final double startRatio =
-        (_entranceGap * index).inMicroseconds /
-        _entrance.duration!.inMicroseconds;
+        start.inMicroseconds / _entrance.duration!.inMicroseconds;
     final Animation<double> progress = CurvedAnimation(
       parent: _entrance,
-      curve: Interval(math.min(startRatio, 1), 1, curve: BsMotion.curve),
+      curve: Interval(
+        math.min(startRatio, 1),
+        math.min(
+          startRatio +
+              BsMotion.enter.inMicroseconds /
+                  _entrance.duration!.inMicroseconds,
+          1,
+        ),
+        curve: BsMotion.curve,
+      ),
     );
     return AnimatedBuilder(
       animation: progress,
