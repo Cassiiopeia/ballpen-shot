@@ -21,6 +21,8 @@ abstract final class BsMotion {
   static const Duration holdRepeatInterval = Duration(milliseconds: 100);
   // 착지 안내: 선 잔상이 갔다 돌아오는 주기, 옮긴 뒤 확인 표시 시간, 손잡이가 옅어지기까지
   static const Duration landingGuidePeriod = Duration(milliseconds: 2600);
+  // 분석 결과의 선이 이만큼 안 바뀌면 착지 안내 시작 (먼저 나온 짧은 선에 붙었다 옮겨 가지 않게)
+  static const Duration landingGuideSettle = Duration(seconds: 3);
   static const Duration landingDoneHold = Duration(milliseconds: 1100);
   static const Duration landingKnobIdle = Duration(seconds: 4);
   // 재생 버튼 숨쉬기 주기, 선택 표시 맥동 주기

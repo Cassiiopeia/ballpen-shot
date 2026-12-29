@@ -64,6 +64,10 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   // 착지점 > 손잡이 거리 (끄는 동안 고정해 손잡이가 옆으로 튀지 않음)
   Offset _knobOffset = Offset.zero;
   bool _hasClosedSheet = false;
+  // 선이 안 바뀌기를 기다리는 장면 (선 끝 시각, 재생 가능 구간 끝)
+  (Duration, Duration)? _settlingScene;
+  Timer? _settleTimer;
+  bool _isSceneSettled = false;
   // 완성 선 장면을 보여 준 기준: 선 끝 시각, 재생 가능 구간 끝 (자동 자르기가 바꾸면 다시 이동)
   (Duration, Duration)? _shownLineScene;
   // 끌기 시작 때의 착지점 저장 좌표 (옮겼는지 판정)
@@ -83,6 +87,7 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   void dispose() {
     widget.isPointDragging.removeListener(_onDraggingChanged);
     _idleTimer?.cancel();
+    _settleTimer?.cancel();
     _guide.dispose();
     _press.dispose();
     _done.dispose();
@@ -111,6 +116,17 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     _hasClosedSheet = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(editorProvider.notifier).closeOptionSheet();
+    });
+  }
+
+  /// 선 장면이 바뀔 때마다 다시 기다림 > 안정되면 안내 시작
+  void _trackScene((Duration, Duration) scene) {
+    if (_settlingScene == scene) return;
+    _settlingScene = scene;
+    _isSceneSettled = false;
+    _settleTimer?.cancel();
+    _settleTimer = Timer(BsMotion.landingGuideSettle, () {
+      if (mounted) setState(() => _isSceneSettled = true);
     });
   }
 
@@ -176,6 +192,11 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     // 자른 구간이 바뀌면 다시 그려 장면 기준을 다시 봄
     ref.watch(editorPlayableRangeProvider);
     if (isGuideActive) {
+      _trackScene((flight.points.last.time, widget.playback.playableEnd));
+      // 기다리는 중에도 손잡이 자리를 잡아 끌면 바로 보임
+      if (!_isSceneSettled && !widget.isPointDragging.value) {
+        return const SizedBox.shrink();
+      }
       _closeSheetOnce();
       _showCompleteLineOnce(flight);
     }
