@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import 'package:ballpen_shot/features/app_update/application/app_update_controller.dart';
+import 'package:ballpen_shot/features/review/application/review_prompt_coordinator.dart';
 import 'package:ballpen_shot/app/ballpen_shot_app.dart';
 import 'package:ballpen_shot/core/config/app_build_flavor.dart';
 import 'package:ballpen_shot/core/logging/app_error_boundary.dart';
@@ -38,6 +40,13 @@ void main() {
     ProviderScope(
       // 개발 도구 가능 빌드(상수)에서만 상황 흉내 덮개, 현장 피드백 빌드(상수)에서만 분석 기록·전송 (#184)
       overrides: <Override>[
+        // 새 버전 안내가 떠 있으면 별점 요청을 미룸
+        reviewBlockerProvider.overrideWith(
+          (Ref ref) => () {
+            final AppUpdateState? update = ref.read(appUpdateProvider);
+            return update != null && !update.isHidden;
+          },
+        ),
         // 보관함 영상 정보 읽기·분석 방식 이름 (보관함은 편집기·분석 기능을 모르므로 여기서 연결)
         shotVideoInfoReaderProvider.overrideWithValue(
           const ProVideoEditorSourceVideoReader(),

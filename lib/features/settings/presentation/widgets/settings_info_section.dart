@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,7 +19,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_section_label.dar
 import 'package:ballpen_shot/presentation/design/tokens/bs_row_icons.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// "정보" 구역: 처음 안내 다시 보기, 의견 보내기, 개인정보처리방침, 오픈소스 라이선스, 앱 버전
+/// "정보" 구역: 처음 안내 다시 보기, 의견 보내기, 별점 남기기, 개인정보처리방침, 오픈소스 라이선스, 앱 버전
 class SettingsInfoSection extends ConsumerWidget {
   const SettingsInfoSection({super.key});
 
@@ -44,6 +45,18 @@ class SettingsInfoSection extends ConsumerWidget {
               icon: BsRowIcons.feedback,
               title: texts.commonSendFeedback,
               onPressed: () => openPage(const FeedbackPage()),
+            ),
+            // 공식 창은 버튼으로 부르면 안 뜰 수 있어 스토어 후기 페이지를 엶
+            BsListRow(
+              icon: BsRowIcons.rateApp,
+              title: texts.infoRateApp,
+              onPressed: () => unawaited(
+                ref.read(externalLinkOpenerProvider)(
+                  AppConfig.toStoreReviewUri(
+                    isApple: defaultTargetPlatform == TargetPlatform.iOS,
+                  ),
+                ),
+              ),
             ),
             BsListRow(
               icon: BsRowIcons.privacyPolicy,

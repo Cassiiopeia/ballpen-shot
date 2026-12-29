@@ -75,6 +75,9 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   bool _isCancelRequested = false;
   // 마지막 실행이 저장 공간 부족으로 실패함 (여러 개 저장은 여기서 멈춤)
   bool _didRunOutOfStorage = false;
+  // 이번 결과를 공유 창으로 보낸 적이 있음 (별점 요청을 미룸)
+  bool _hasStartedShare = false;
+  bool get hasStartedShare => _hasStartedShare;
   // 만든 뒤 담기의 결과 (시트를 먼저 닫아도 알릴 수 있게, 담는 중이 아니면 null)
   Completer<VideoExportDeliveryNotice>? _autoSaveResult;
   // 지금 만든 영상을 갤러리에 담았을 때 할 일 (저장 이력 기록)
@@ -143,6 +146,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     );
     _isCancelRequested = false;
     _didRunOutOfStorage = false;
+    _hasStartedShare = false;
     state = VideoExportState(status: VideoExportStatus.running, stage: stage);
     final VideoExportService service = ref.read(videoExportServiceProvider);
     try {
@@ -276,6 +280,7 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
   Future<void> share() async {
     final String? outputVideoPath = state.outputVideoPath;
     if (outputVideoPath == null) return;
+    _hasStartedShare = true;
     await _deliver(
       videoPath: outputVideoPath,
       deliver: ref.read(exportedVideoDeliveryProvider).share,

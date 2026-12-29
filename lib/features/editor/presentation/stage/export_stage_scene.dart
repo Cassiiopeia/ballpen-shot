@@ -17,6 +17,11 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 
 /// 저장 장면: 저장하는 영상의 한 장 위에 실제 궤적이 진행률만큼 그려짐
 /// 받은 장면 한 장 > 영상 자리 맞추기(자르지 않음, 남는 곳은 장면 색 바탕) > 어둠 > 선
+/// 완료 장면의 움직임(선 그리기 > 선마다 빛)이 끝나기까지
+Duration exportStageSettleDurationOf(VideoExportRequest request) =>
+    BsMotion.fill +
+    BsMotion.exportLightPerLine * _drawableFlightsOf(request).length;
+
 class ExportStageScene extends StatefulWidget {
   const ExportStageScene({
     super.key,
