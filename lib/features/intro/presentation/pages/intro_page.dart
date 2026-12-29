@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/library/application/new_video_style_provid
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/locked_style_preview_provider.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_fade.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_page_swipe_area.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_motion.dart';
@@ -146,7 +147,14 @@ class _IntroPageState extends ConsumerState<IntroPage>
             final double sceneHeight = _toSceneHeight(context, constraints);
             return Column(
               children: <Widget>[
-                SizedBox(height: sceneHeight, child: _buildSceneWithSkip()),
+                // 장면을 밀어도 넘어감 (선 고르기의 가로 스크롤은 아래 글 영역이라 겹치지 않음)
+                SizedBox(
+                  height: sceneHeight,
+                  child: BsPageSwipeArea(
+                    controller: _pageController,
+                    child: _buildSceneWithSkip(),
+                  ),
+                ),
                 Expanded(child: _buildContent()),
               ],
             );
