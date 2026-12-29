@@ -9,6 +9,8 @@ abstract final class BsColors {
   static const Color courseSky = Color(0xff040c20);
   // 렌더 영상의 검정 바탕과 이어지는 화면 바탕 (새 버전 안내)
   static const Color renderStage = Color(0xff000000);
+  // 무대 화면의 빛 한 줄기 가운데 (overlay 합성: 검은 바탕은 그대로, 그려진 면만 밝아짐)
+  static const Color lightSweep = Color(0xb3ffffff);
   // 영상 칸 빈 바탕
   static const Color surface = Color(0xff151518);
   // 판 (화면 위 카드)

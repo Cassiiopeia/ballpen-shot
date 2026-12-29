@@ -39,6 +39,21 @@ lib/
 - 제목 위계: `headline`(시트·대화상자 큰 말) > `sectionTitle`(판 제목, 줄 이름) > `body`·`label`·`meta`·`caption`.
 - 확인 대화상자: 취소와 확인 한 쌍, 강조는 하나만 (위험 동작은 확인이 경고색, 아니면 강조색).
 
+## 무대 화면 기준 (#1049)
+
+새 버전 안내(#1045)에서 뽑은 공통 기준. 첫 실행, 빈 홈, 분석 중, 저장 완료, PRO 가 씀. 편집·보관함은 영상이 주인공이라 쓰지 않음.
+
+| 부품 | 하는 일 |
+|---|---|
+| `BsStageLayout` | 검정 무대 > 장면(남는 높이) > `stageTitle` 제목 > `stageBody` 설명 > 버튼. 차례로 올라옴, 큰 글자는 글·버튼 칸이 스크롤 |
+| `BsLightSweep` | 그림 위를 지나가는 빛 한 줄기. 검은 바탕은 그대로, 동작 줄이기면 빛 없음 |
+
+- 색은 무채색, 강조는 흰 주 버튼 하나 (`BsPillButton` isPrimary + isExpanded, 그 아래 isTextOnly)
+- 화면마다 움직임 하나: 장면이 이미 움직이면(영상) `BsLightSweep` 을 겹치지 않음
+- 값 원본: `renderStage`·`lightSweep`(색), `stageStep`·`lightSweepPeriod`(시간), `stageMinimumSceneHeight`(크기)
+- 화면 전환은 `BsFadeScaleRoute`
+- 안 씀: 카드 + 아이콘 + 설명 나열, 마스코트, 만화풍 배경, 영상 위 글 상자
+
 ## 규칙 테스트 (`test/architecture`)
 
 | 테스트 | 막는 것 |
