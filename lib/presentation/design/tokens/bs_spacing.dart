@@ -180,7 +180,8 @@ abstract final class BsSizes {
   static const double progressStrokeWidth = 2.5;
   // 마스코트 그림 한 변: 시트 머리, 빈 상태, 시작 화면
   static const double guideIllustration = 48;
-  static const double sheetIllustration = 144;
+  // 시트 머리의 큰 선 아이콘
+  static const double sheetIcon = 72;
   // 시트의 실사 공 장면 높이 (3:4 틀이라 위아래 여백을 포함)
   static const double sheetBallScene = 184;
   // 저장 화면의 가는 진행 선 두께
@@ -222,7 +223,6 @@ abstract final class BsSizes {
   static const double searchLightMaximumWidthFraction = 0.34;
   static const double searchPointRadius = 3.2;
   static const int searchBackdropDecodeWidth = 20;
-  static const double emptyIllustration = 180;
   static const double heroIllustration = 320;
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
   static const double introContentMaxWidth = 560;

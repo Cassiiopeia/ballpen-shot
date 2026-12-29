@@ -9,7 +9,6 @@ import 'package:ballpen_shot/features/settings/presentation/widgets/feedback_dia
 import 'package:ballpen_shot/features/settings/presentation/widgets/feedback_message_field.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/feedback_diagnostics_toggle.dart';
 import 'package:ballpen_shot/features/settings/presentation/widgets/settings_screen_scaffold.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -111,13 +110,6 @@ class _FeedbackPageState extends ConsumerState<FeedbackPage> {
         // 끌면 키보드 내림
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: <Widget>[
-          const Center(
-            child: BsIllustration(
-              kind: BsIllustrationKind.analysisSearching,
-              size: BsSizes.sheetIllustration,
-            ),
-          ),
-          const SizedBox(height: BsSpacing.md),
           FeedbackMessageField(controller: _messageController),
           const SizedBox(height: BsSpacing.md),
           FeedbackDiagnosticsToggle(

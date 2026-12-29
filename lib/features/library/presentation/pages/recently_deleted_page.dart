@@ -10,7 +10,6 @@ import 'package:ballpen_shot/features/library/presentation/widgets/shot_tile_pre
 import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_empty_state.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_notice_toast.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -84,12 +83,7 @@ class RecentlyDeletedPage extends ConsumerWidget {
   ) {
     final AppLocalizations texts = AppLocalizations.of(context);
     if (library == null || trashedShots.isEmpty) {
-      return Center(
-        child: BsEmptyState(
-          illustration: BsIllustrationKind.analysisSearching,
-          title: texts.recentlyDeletedEmpty,
-        ),
-      );
+      return Center(child: BsEmptyState(title: texts.recentlyDeletedEmpty));
     }
     return ListView.separated(
       padding: const EdgeInsets.symmetric(

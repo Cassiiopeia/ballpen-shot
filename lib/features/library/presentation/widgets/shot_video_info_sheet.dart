@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/library/application/shot_analysis_method_labeler.dart';
@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/library/application/shot_library_state.dar
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_video_info.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/shot_video_info_texts.dart';
-import 'package:ballpen_shot/presentation/design/components/bs_illustration.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_sheet_icon.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_panel.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/trajectory_activity.dart';
@@ -89,7 +89,7 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
     );
   }
 
-  /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 그림과 한 줄
+  /// 저장된 정보 > 줄, 없으면 채우는 동안 회전 표시 > 채운 정보 또는 실패 아이콘과 한 줄
   Widget _buildVideoSection(AppLocalizations texts, Shot shot) {
     final ShotVideoInfo? savedVideoInfo = shot.videoInfo;
     if (savedVideoInfo != null) {
@@ -118,10 +118,8 @@ class _ShotVideoInfoSheetState extends ConsumerState<ShotVideoInfoSheet> {
         }
         return Column(
           children: <Widget>[
-            const BsIllustration(
-              kind: BsIllustrationKind.taskFailed,
-              size: BsSizes.sheetIllustration,
-            ),
+            const BsSheetIcon(Icons.videocam_off_outlined),
+            const SizedBox(height: BsSpacing.md),
             Text(
               texts.libraryInfoReadFailed,
               textAlign: TextAlign.center,
