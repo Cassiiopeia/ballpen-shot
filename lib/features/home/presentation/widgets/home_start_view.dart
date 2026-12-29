@@ -45,11 +45,10 @@ class HomeStartView extends StatelessWidget {
         ),
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BsSpacing.screenEdge,
-              BsSpacing.sm,
-              BsSpacing.screenEdge,
-              0,
+            padding: const EdgeInsets.only(
+              left: BsSpacing.screenEdge,
+              top: BsSpacing.sm,
+              right: BsSpacing.screenEdge,
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
