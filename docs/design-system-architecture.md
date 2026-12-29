@@ -46,10 +46,9 @@ lib/
 | 부품 | 하는 일 |
 |---|---|
 | `BsStageLayout` | 검정 무대 > 장면(남는 높이) > `stageTitle` 제목 > `stageBody` 설명 > 버튼. 차례로 올라옴, 큰 글자는 글·버튼 칸이 스크롤 |
-| `BsLightSweep` | 그림 위를 지나가는 빛 한 줄기. 검은 바탕은 그대로, 동작 줄이기면 빛 없음 |
 
 - 색은 무채색, 강조는 흰 주 버튼 하나 (`BsPillButton` isPrimary + isExpanded, 그 아래 isTextOnly)
-- 화면마다 움직임 하나: 장면이 이미 움직이면(영상) `BsLightSweep` 을 겹치지 않음
+- 화면마다 움직임 하나: 장면이 이미 움직이면(영상) 빛을 겹치지 않음. 빛은 그림 모양 안에만 그림 (둘레에 네모 자국이 남지 않게)
 - 값 원본: `renderStage`·`lightSweep`(색), `stageStep`·`lightSweepPeriod`(시간), `stageMinimumSceneHeight`(크기)
 - 화면 전환은 `BsFadeScaleRoute`
 - 안 씀: 카드 + 아이콘 + 설명 나열, 마스코트, 만화풍 배경, 영상 위 글 상자

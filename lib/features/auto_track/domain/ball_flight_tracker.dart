@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'ball_flight_chain_extender.dart';
 import 'ball_flight_tracker_settings.dart';
+import 'flight_hover_check.dart';
 import 'heatmap_plane.dart';
 
 /// 비행 점 1개: 프레임, 영역 좌표(px), 히트맵 확률
@@ -39,7 +40,7 @@ class _FlightHypothesis {
 }
 
 /// 비행 점 연쇄 추적 (원본 flight_track.track / flight2_track.track, 다시 잡기·다듬기·씨앗 중복 제거·반경 증가는 base·m12 모두 꺼져 생략)
-/// 씨앗 2점 > 모든 가설 한 프레임씩 함께 앞으로 연장 > 가설별 뒤로 연장 > (점 수, 확률 합) 최대 연쇄 > 흐리면 진한 발사 연쇄로 교체
+/// 씨앗 2점 > 모든 가설 한 프레임씩 함께 앞으로 연장 > 가설별 뒤로 연장 > 조명 잔상 연쇄 제외 > (점 수, 확률 합) 최대 연쇄 > 흐리면 진한 발사 연쇄로 교체
 /// > (continueThroughFrame 이 있으면) 고른 연쇄가 lastFrame 까지 살아 있을 때만 그 연쇄를 같은 규칙으로 계속 앞으로 (#233)
 abstract final class BallFlightTracker {
   // 연장 단계 예측 창 한 변 (원본 px)
@@ -88,6 +89,15 @@ abstract final class BallFlightTracker {
     for (final _FlightHypothesis hypothesis in hypotheses) {
       hypothesis.chain = await extender.extendBackward(hypothesis.chain);
     }
+    // 조명 잔상 연쇄는 점이 많아도 고르지 않음
+    hypotheses.removeWhere(
+      (_FlightHypothesis hypothesis) => FlightHoverCheck.isHoveringAfterLeap(
+        hypothesis.chain,
+        restX: restX,
+        restY: restY,
+        impactFrame: impactFrame,
+      ),
+    );
     final _FlightHypothesis? best = _preferStrongLaunch(
       _selectBestHypothesis(hypotheses),
       hypotheses,

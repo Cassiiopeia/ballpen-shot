@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_ball_count.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_headline.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -13,7 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 하루 분석을 다 쓴 안내: 다시 열리는 때 > PRO 보기. 반환: 닫을 때 제한이 풀렸는지
+/// 오늘 분석 안내 (남은 수 또는 다 씀): 공 > 다시 열리는 때 > PRO 보기. 반환: 닫을 때 제한이 풀렸는지
 Future<bool> showDailyLimitSheet(BuildContext context, WidgetRef ref) async {
   final bool shouldShowOffer =
       await showBsBottomSheet<bool>(
@@ -48,11 +50,26 @@ class DailyLimitSheet extends ConsumerWidget {
         .watch(dailyAnalysisCountProvider)
         .rolledTo(now)
         .resetAt;
+    final int remaining = ref.watch(remainingAnalysisCountProvider) ?? 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        BsHeadline(texts.limitTitle(FeatureAccess.freeDailyAnalysisCount)),
+        Center(
+          child: ExcludeSemantics(
+            child: BsBallCount(
+              remaining: remaining,
+              total: FeatureAccess.freeDailyAnalysisCount,
+              ballSize: BsSizes.countBallLarge,
+            ),
+          ),
+        ),
+        const SizedBox(height: BsSpacing.lg),
+        BsHeadline(
+          remaining > 0
+              ? texts.limitRemainingTitle(remaining)
+              : texts.limitTitle(FeatureAccess.freeDailyAnalysisCount),
+        ),
         const SizedBox(height: BsSpacing.xs),
         BsWordText(
           formatResetLine(texts, resetAt, now),
