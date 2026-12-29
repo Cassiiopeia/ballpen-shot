@@ -138,14 +138,16 @@ class _AnalysisPictureState extends State<_AnalysisPicture>
               child: OverflowBox(
                 alignment: Alignment.centerLeft,
                 maxWidth: double.infinity,
-                child: AnimatedBuilder(
-                  animation: _roll,
-                  builder: (BuildContext context, Widget? child) =>
-                      Transform.translate(
-                        offset: Offset(-loopWidth * _roll.value, 0),
-                        child: child,
-                      ),
-                  child: RepaintBoundary(child: film),
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _roll,
+                    builder: (BuildContext context, Widget? child) =>
+                        Transform.translate(
+                          offset: Offset(-loopWidth * _roll.value, 0),
+                          child: child,
+                        ),
+                    child: RepaintBoundary(child: film),
+                  ),
                 ),
               ),
             ),

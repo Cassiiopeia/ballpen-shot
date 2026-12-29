@@ -9,6 +9,7 @@ import '../tokens/bs_spacing.dart';
 
 /// 상태 표시 하나: 도는 호(또는 실제 진행률) > 호가 원으로 닫힘 > 확인 표시
 /// 같은 16 칸에 그려 상태가 바뀌어도 글과의 간격이 같음
+/// 회전이 주변 화면을 다시 그리지 않게 RepaintBoundary 로 분리
 class BsStatusMark extends StatefulWidget {
   const BsStatusMark({super.key, required this.isDone, this.progress});
 
@@ -81,13 +82,15 @@ class _BsStatusMarkState extends State<BsStatusMark>
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: BsSizes.statusMark,
-      child: AnimatedBuilder(
-        animation: Listenable.merge(<Listenable>[_spin, _completion]),
-        builder: (BuildContext context, Widget? child) => CustomPaint(
-          painter: _StatusMarkPainter(
-            turn: _spin.value,
-            completion: _completion.value,
-            progress: widget.progress,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[_spin, _completion]),
+          builder: (BuildContext context, Widget? child) => CustomPaint(
+            painter: _StatusMarkPainter(
+              turn: _spin.value,
+              completion: _completion.value,
+              progress: widget.progress,
+            ),
           ),
         ),
       ),

@@ -32,7 +32,12 @@ class _ProEffectPreviewState extends State<ProEffectPreview>
   late final AnimationController _cycle = AnimationController(
     vsync: this,
     duration: _stepDuration * _stepCount,
-  );
+  )..addListener(_syncStep);
+  // 지금 단계: 바뀔 때만 칩 줄을 다시 만듦
+  final ValueNotifier<int> _step = ValueNotifier<int>(0);
+
+  void _syncStep() =>
+      _step.value = (_cycle.value * _stepCount).floor() % _stepCount;
 
   @override
   void didChangeDependencies() {
@@ -47,6 +52,7 @@ class _ProEffectPreviewState extends State<ProEffectPreview>
   @override
   void dispose() {
     _cycle.dispose();
+    _step.dispose();
     super.dispose();
   }
 
@@ -60,58 +66,51 @@ class _ProEffectPreviewState extends State<ProEffectPreview>
       texts.proChipEffect,
       texts.proChipLandingApex,
     ];
-    return AnimatedBuilder(
-      animation: _cycle,
-      builder: (BuildContext context, Widget? child) {
-        final double steps = _cycle.value * _stepCount;
-        final int step = steps.floor() % _stepCount;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            ExcludeSemantics(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(BsRadius.sm),
-                child: ColoredBox(
-                  color: BsColors.background,
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: BsSizes.proEffectHeight,
-                    child: CustomPaint(
-                      painter: _EffectPainter(
-                        step: isReduced ? null : step,
-                        flight: ((steps - steps.floor()) / _flightPortion),
-                      ),
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(BsRadius.sm),
+            child: ColoredBox(
+              color: BsColors.background,
+              child: SizedBox(
+                width: double.infinity,
+                height: BsSizes.proEffectHeight,
+                // 매 프레임은 선 그림만 다시 그림
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _EffectPainter(cycle: _cycle, isStill: isReduced),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: BsSpacing.md),
-            Wrap(
-              spacing: BsSpacing.xs,
-              runSpacing: BsSpacing.xs,
-              children: <Widget>[
-                for (final (int index, String label) in chipLabels.indexed)
-                  _StepChip(
-                    label: label,
-                    isCurrent: !isReduced && index == step,
-                  ),
-              ],
-            ),
-          ],
-        );
-      },
+          ),
+        ),
+        const SizedBox(height: BsSpacing.md),
+        ValueListenableBuilder<int>(
+          valueListenable: _step,
+          builder: (BuildContext context, int step, Widget? child) => Wrap(
+            spacing: BsSpacing.xs,
+            runSpacing: BsSpacing.xs,
+            children: <Widget>[
+              for (final (int index, String label) in chipLabels.indexed)
+                _StepChip(label: label, isCurrent: !isReduced && index == step),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _EffectPainter extends CustomPainter {
-  const _EffectPainter({required this.step, required this.flight});
+  _EffectPainter({required this.cycle, required this.isStill})
+    : super(repaint: cycle);
 
-  // null: 동작 줄이기 정지 그림
-  final int? step;
-  // 1 넘으면 선이 다 그려진 뒤
-  final double flight;
+  final Animation<double> cycle;
+  // 동작 줄이기 정지 그림
+  final bool isStill;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -128,6 +127,13 @@ class _EffectPainter extends CustomPainter {
       ),
       style: style,
     );
+    final double steps = cycle.value * _ProEffectPreviewState._stepCount;
+    final int? step = isStill
+        ? null
+        : steps.floor() % _ProEffectPreviewState._stepCount;
+    // 1 넘으면 선이 다 그려진 뒤
+    final double flight =
+        (steps - steps.floor()) / _ProEffectPreviewState._flightPortion;
     final double progress = Curves.easeOut.transform(flight.clamp(0.0, 1.0));
     switch (step) {
       case null:
@@ -191,7 +197,7 @@ class _EffectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_EffectPainter oldDelegate) =>
-      oldDelegate.step != step || oldDelegate.flight != flight;
+      oldDelegate.cycle != cycle || oldDelegate.isStill != isStill;
 }
 
 class _StepChip extends StatelessWidget {

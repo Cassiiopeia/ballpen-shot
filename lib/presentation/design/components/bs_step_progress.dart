@@ -111,30 +111,32 @@ class _ActiveStepBarState extends State<_ActiveStepBar>
   @override
   Widget build(BuildContext context) {
     final BorderRadius barRadius = BorderRadius.circular(BsRadius.pill);
-    return SizedBox(
-      height: BsSizes.progressBarThickness,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: BsColors.trackInactive,
-          borderRadius: barRadius,
-        ),
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (BuildContext context, Widget? glint) => Align(
-            // -1 왼쪽 끝 > 1 오른쪽 끝
-            alignment: Alignment(
-              BsMotion.curve.transform(_controller.value) * 2 - 1,
-              0,
-            ),
-            child: glint,
+    return RepaintBoundary(
+      child: SizedBox(
+        height: BsSizes.progressBarThickness,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: BsColors.trackInactive,
+            borderRadius: barRadius,
           ),
-          child: FractionallySizedBox(
-            widthFactor: _ActiveStepBar.glintWidthFactor,
-            heightFactor: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: BsColors.trackActive,
-                borderRadius: barRadius,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (BuildContext context, Widget? glint) => Align(
+              // -1 왼쪽 끝 > 1 오른쪽 끝
+              alignment: Alignment(
+                BsMotion.curve.transform(_controller.value) * 2 - 1,
+                0,
+              ),
+              child: glint,
+            ),
+            child: FractionallySizedBox(
+              widthFactor: _ActiveStepBar.glintWidthFactor,
+              heightFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: BsColors.trackActive,
+                  borderRadius: barRadius,
+                ),
               ),
             ),
           ),
