@@ -78,6 +78,8 @@ abstract final class BsSizes {
   // 지금 선 색 막대
   static const double currentColorWidth = 36;
   static const double currentColorHeight = 8;
+  // 무대 화면 장면이 지키는 최소 높이: 글자를 크게 키우면 글·버튼 칸이 스크롤
+  static const double stageMinimumSceneHeight = 180;
   // 아래에서 올라오며 등장하는 거리
   static const double riseInDistance = 8;
   // 터치 대상 최소 한 변

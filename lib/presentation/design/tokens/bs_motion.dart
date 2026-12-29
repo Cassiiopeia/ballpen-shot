@@ -30,6 +30,11 @@ abstract final class BsMotion {
   static const Duration exportReveal = Duration(milliseconds: 550);
   // 막대·진행 장면이 값을 따라가는 시간 (motion-fill 600ms)
   static const Duration fill = Duration(milliseconds: 600);
+  // 무대 화면: 제목 > 설명 > 버튼이 차례로 올라오는 사이
+  static const Duration stageStep = Duration(milliseconds: 90);
+  // 무대 화면의 빛 한 줄기: 한 바퀴(지나감 + 쉼), 그중 지나가는 비율
+  static const Duration lightSweepPeriod = Duration(milliseconds: 3600);
+  static const double lightSweepTravelFraction = 0.5;
   // 순서대로 등장할 때 항목 사이 지연
   static const Duration staggerStep = Duration(milliseconds: 40);
   // 분석이 끝난 칸에 궤적이 그려지며 나타나는 시간
