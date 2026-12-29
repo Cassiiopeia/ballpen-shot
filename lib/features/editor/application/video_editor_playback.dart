@@ -20,9 +20,7 @@ class VideoEditorPlayback extends EditorPlayback {
        ),
        _isPlaying = ValueNotifier<bool>(controller.value.isPlaying) {
     _controller.addListener(_onControllerChanged);
-    _clock
-      ..addListener(_stopAtPlayableEnd)
-      ..addListener(_applySpeed);
+    _clock.addListener(_stopAtPlayableEnd);
   }
 
   final VideoPlayerController _controller;
@@ -35,6 +33,10 @@ class VideoEditorPlayback extends EditorPlayback {
   double _previewSpeed = 1;
   double _slowFactor = 1;
   List<(Duration, Duration)> _slowWindows = const <(Duration, Duration)>[];
+  // 마지막으로 요청한 배속, 컨트롤러에 실제로 보낸 배속
+  double _requestedSpeed = 1;
+  double _sentSpeed = 1;
+  Future<void> _speedRequest = Future<void>.value();
 
   @override
   double get videoFramesPerSecond => _videoFramesPerSecond;
@@ -97,11 +99,15 @@ class VideoEditorPlayback extends EditorPlayback {
   }) {
     _slowWindows = windows;
     _slowFactor = factor;
+    // 느린 구간이 있을 때만 시계를 들음
+    _clock.removeListener(_applySpeed);
+    if (windows.isNotEmpty && factor < 1) _clock.addListener(_applySpeed);
     return _applySpeed();
   }
 
   /// 지금 장면의 배속: 느린 구간 안에서는 미리보기 배속과 비교해 더 느린 쪽
-  Future<void> _applySpeed() async {
+  /// 바뀔 때만 한 번 요청, 앞 요청이 끝난 뒤 보내 늦은 앞 요청이 덮지 않게
+  Future<void> _applySpeed() {
     final Duration time = _clock.value;
     final bool isInSlowWindow = _slowWindows.any(
       ((Duration, Duration) window) => time >= window.$1 && time < window.$2,
@@ -109,8 +115,19 @@ class VideoEditorPlayback extends EditorPlayback {
     final double speed = isInSlowWindow
         ? math.min(_previewSpeed, _slowFactor)
         : _previewSpeed;
-    if (speed == _controller.value.playbackSpeed) return;
-    await _controller.setPlaybackSpeed(speed);
+    if (speed == _requestedSpeed) return _speedRequest;
+    _requestedSpeed = speed;
+    return _speedRequest = _speedRequest
+        // 앞 요청이 실패해도 다음 요청은 보냄
+        .catchError((Object _) {})
+        .then((_) => _sendRequestedSpeed());
+  }
+
+  /// 기다리는 동안 값이 다시 바뀌었으면 마지막 값만, 이미 보낸 값이면 건너뜀
+  Future<void> _sendRequestedSpeed() async {
+    if (_requestedSpeed == _sentSpeed) return;
+    _sentSpeed = _requestedSpeed;
+    await _controller.setPlaybackSpeed(_sentSpeed);
   }
 
   /// 미리보기 소리 (저장 결과와 같게)
