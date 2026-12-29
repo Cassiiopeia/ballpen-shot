@@ -45,6 +45,7 @@ dependencies:
   # iOS 복원 결과를 묶음 1개(없으면 빈 묶음)로 받는 0.4.11+1 이상 필요: 보유 판정이 이 동작에 기댐 (#826)
   in_app_purchase_storekit: ^0.4.13
   ffi: ^2.2.0
+  in_app_update: ^4.2.5
 
 dev_dependencies:
   flutter_test:

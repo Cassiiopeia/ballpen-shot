@@ -597,5 +597,13 @@
   "recentlyDeletedIrreversible": "This can’t be undone",
   "recentlyDeletedShortcut": "Empty recently deleted",
   "libraryDeletedRetentionHint": "You can restore it for 30 days",
-  "settingsAutoTrim": "Auto trim"
+  "settingsAutoTrim": "Auto trim",
+  "appUpdateTitle": "A new version is here",
+  "appUpdateBody": "Get the latest, optimized version",
+  "appUpdateButton": "Update",
+  "appUpdateLater": "Later",
+  "appUpdateDownloading": "Downloading",
+  "appUpdateDownloaded": "Downloaded. Restart to apply it",
+  "appUpdateRestart": "Restart",
+  "appUpdateSceneDescription": "A golfer's shot drawing its flight line"
 }

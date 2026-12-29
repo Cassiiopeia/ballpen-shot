@@ -1,0 +1,20 @@
+name: App update policy check
+
+# app_update.json 의 필수 버전이 공개판을 넘지 않는지 검사 (docs/architecture/app-update.md)
+on:
+  pull_request:
+    paths: [app_update.json, .github/scripts/check_app_update_policy.py]
+  push:
+    branches: [main]
+    paths: [app_update.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/scripts/check_app_update_policy.py

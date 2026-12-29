@@ -21,6 +21,8 @@ const Set<String> _buildFlavorReadAllowedPaths = <String>{
   'lib/core/preferences/debug_mode_notifier.dart',
   // 스토어 빌드만 실제 광고 ID, 테스트 빌드는 시험 ID (#662)
   'lib/core/config/ad_unit_ids.dart',
+  // 테스트 빌드에서는 스토어 새 판 확인을 하지 않음 (#1045)
+  'lib/features/app_update/application/app_update_providers.dart',
 };
 
 // 현장 피드백 코드(lib/features/field_feedback/)를 import 해도 되는 바깥 파일 (이유 포함, #184)

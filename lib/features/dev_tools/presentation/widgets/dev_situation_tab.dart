@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_ads_section.dart';
+import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_app_update_section.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_toggle_row.dart';
 import 'package:ballpen_shot/features/dev_tools/presentation/widgets/dev_tools_section.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_colors.dart';
@@ -22,6 +23,7 @@ class DevSituationTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const DevAdsSection(),
+        const DevAppUpdateSection(),
         _buildSimulation(simulation, update),
       ],
     );

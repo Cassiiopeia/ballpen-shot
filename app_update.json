@@ -1,0 +1,5 @@
+{
+  "_about": "docs/architecture/app-update.md. 필수 업데이트(minimumSupported*)는 기본 null, 켜는 것은 소유자 승인 사항",
+  "minimumSupportedVersion": null,
+  "minimumSupportedAndroidVersionCode": null
+}
