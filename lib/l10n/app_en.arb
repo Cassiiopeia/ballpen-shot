@@ -1,7 +1,7 @@
 {
   "@@locale": "en",
-  "introTitle": "See your ball flight",
-  "introLine": "Just pick a swing video",
+  "introTitle": "Every shot, traced.",
+  "introLine": "All it takes is one video.",
   "introNext": "Next",
   "commonItemPosition": "{index} of {total}",
   "introSkip": "Skip",
@@ -259,7 +259,7 @@
   "notificationAnalysisFailed": "{count, plural, =1{Analysis failed: 1 video} other{Analysis failed: {count} videos}}",
   "notificationMemoryDetail": "Open the app and analyze again",
   "notificationResumeOnOpen": "Open the app to resume",
-  "homeIntroduction": "Draws ball flight\non your swing video",
+  "homeIntroduction": "Every shot, traced.",
   "homeLibraryReadFailed": "Couldn’t read your library",
   "homeOpeningVideo": "Opening video",
   "homeOpenFailed": "Couldn’t open the video. Choose another one",
