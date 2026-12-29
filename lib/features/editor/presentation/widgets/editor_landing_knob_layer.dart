@@ -62,6 +62,7 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   bool _isIdle = false;
   // 착지점 > 손잡이 거리 (끄는 동안 고정해 손잡이가 옆으로 튀지 않음)
   Offset _knobOffset = Offset.zero;
+  bool _hasClosedSheet = false;
   // 끌기 시작 때의 착지점 저장 좌표 (옮겼는지 판정)
   Offset? _positionBeforeDrag;
 
@@ -99,6 +100,15 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     final BallFlight? flight = state.selectedFlight;
     final int? landingIndex = flight?.landingIndex;
     return landingIndex == null ? null : flight!.points[landingIndex].position;
+  }
+
+  /// 안내는 옵션 시트를 접은 큰 영상에서 시작 (한 번만: 다시 연 시트는 그대로 둠)
+  void _closeSheetOnce() {
+    if (_hasClosedSheet) return;
+    _hasClosedSheet = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(editorProvider.notifier).closeOptionSheet();
+    });
   }
 
   /// 끌기 시작·끝: 눌림 표시, 착지점이 옮겨졌으면 확인 표시 + 안내 끝
@@ -141,6 +151,7 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
       ),
     );
     final bool isReduced = BsMotion.isReduced(context);
+    if (isGuideActive) _closeSheetOnce();
     if (isGuideActive && !isReduced) {
       if (!_guide.isAnimating) _guide.repeat();
     } else if (_guide.isAnimating) {
@@ -223,12 +234,13 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
               guidePhase: isGuideShown && !isReduced ? _guide.value : null,
               press: _press.value,
               done: _done.isAnimating ? _done.value : null,
+              diameter: LandingKnobGeometry.toDiameter(transform.viewportSize),
             ),
           ),
           Positioned.fromRect(
             rect: Rect.fromCircle(
               center: knob,
-              radius: BsSizes.landingKnobHitRadius,
+              radius: LandingKnobGeometry.toHitRadius(transform.viewportSize),
             ),
             child: Semantics(
               label: texts.editorLandingKnobLabel,

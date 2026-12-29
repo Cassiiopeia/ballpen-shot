@@ -15,8 +15,11 @@ class EditorLandingKnobPainter extends CustomPainter {
     required this.guidePhase,
     required this.press,
     required this.done,
+    this.diameter = BsSizes.landingKnobDiameter,
   });
 
+  // 손잡이 지름 (좁은 영상에서는 작게)
+  final double diameter;
   // 착지점·손잡이 중심 (뷰포트 좌표)
   final Offset point;
   final Offset knob;
@@ -106,18 +109,15 @@ class EditorLandingKnobPainter extends CustomPainter {
 
   void _paintStem(Canvas canvas) {
     final Offset toKnob = knob - point;
-    if (toKnob.distance <= BsSizes.landingKnobDiameter / 2) return;
-    final Offset end =
-        knob - toKnob / toKnob.distance * (BsSizes.landingKnobDiameter / 2);
+    if (toKnob.distance <= diameter / 2) return;
+    final Offset end = knob - toKnob / toKnob.distance * (diameter / 2);
     canvas.drawLine(point, end, _stroke(BsColors.handleOutline, 4.5));
     canvas.drawLine(point, end, _stroke(BsColors.selectionRing, 1.5));
   }
 
   void _paintKnob(Canvas canvas) {
     final double radius =
-        BsSizes.landingKnobDiameter /
-        2 *
-        (1 - (1 - BsMotion.pressedScale) * press);
+        diameter / 2 * (1 - (1 - BsMotion.pressedScale) * press);
     // 누르면 바닥에 가까워져 그림자가 줄어듦
     canvas.drawCircle(
       knob + Offset(0, _shadowDrop * (1 - 0.7 * press)),
@@ -163,6 +163,7 @@ class EditorLandingKnobPainter extends CustomPainter {
         ..save()
         ..translate(knob.dx, knob.dy)
         ..rotate(angle)
+        ..scale(diameter / BsSizes.landingKnobDiameter)
         ..drawPath(
           Path()
             ..moveTo(-_chevronSize, -_chevronOffset)
@@ -205,5 +206,6 @@ class EditorLandingKnobPainter extends CustomPainter {
       oldDelegate.guidePhase != guidePhase ||
       oldDelegate.press != press ||
       oldDelegate.done != done ||
+      oldDelegate.diameter != diameter ||
       !identical(oldDelegate.ghost, ghost);
 }

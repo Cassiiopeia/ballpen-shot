@@ -70,13 +70,11 @@ class _EditorCanvasGestureLayerState
   static const double _handleHitRadius = BsSizes.handleHitRadius;
   // 선 판정 반경: 손가락 반경 (화면 거리, 확대해도 일정)
   static const double _flightHitRadius = 24;
-  // 길게 누른 채 이 거리 안의 흔들림은 옮기지 않음
-  static const double _holdJitterPixels = 4;
+  static const double _holdJitterPixels = 4; // 길게 누른 채 이 안의 흔들림은 무시
 
   Size _viewportSize = Size.zero;
   int _activePointerCount = 0;
-  // 첫 손가락이 닿은 순간의 손잡이 (없으면 null)
-  int? _pressedPointIndex;
+  int? _pressedPointIndex; // 첫 손가락이 닿은 손잡이 (없으면 null)
   bool _isPressOnLandingKnob = false; // 길게 눌러도 삭제 X 없음
   // 첫 손가락이 닿은 자리 (점 추가 중 선에서 시작한 끌기 판정)
   Offset _pressedPosition = Offset.zero;
@@ -90,8 +88,7 @@ class _EditorCanvasGestureLayerState
   CanvasGestureMode _gestureMode = CanvasGestureMode.none;
   // 직전 갱신의 누적 배율 (갱신마다 배율 변화분만 적용)
   double _previousGestureScale = 1;
-  // 손가락을 모두 떼기 전까지 두 손가락이 닿았는지
-  bool _hasUsedMultiplePointers = false;
+  bool _hasUsedMultiplePointers = false; // 손을 모두 떼기 전 두 손가락이 닿음
   late final FrameSwipeScrubber _frameScrubber = FrameSwipeScrubber(
     playback: widget.playback,
     pixelsPerFrame: BsSizes.frameSwipePixels,
@@ -201,13 +198,16 @@ class _EditorCanvasGestureLayerState
       );
     }
     widget.isPointDragging.value = true;
-    widget.dragFocalPoint.value = viewportPosition + _grabOffset;
+    final Offset focus = viewportPosition + _grabOffset; // 손잡이는 확대경 없음
+    widget.dragFocalPoint.value = _isPressOnLandingKnob ? null : focus;
   }
 
   /// 끄는 점을 손가락 위치로 (처음 옮길 때 되돌리기 기록)
   void _dragPointTo(Offset viewportPosition) {
     final Offset draggedPosition = viewportPosition + _grabOffset;
-    widget.dragFocalPoint.value = draggedPosition;
+    widget.dragFocalPoint.value = _isPressOnLandingKnob
+        ? null
+        : draggedPosition;
     if (!_hasRecordedPointDrag) {
       _hasRecordedPointDrag = true;
       if (_isTargetEditing) {
