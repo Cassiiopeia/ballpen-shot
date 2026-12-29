@@ -13,6 +13,7 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/editor_trim_editing.dart';
 import 'package:ballpen_shot/features/editor/application/landing_guide_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/landing_knob.dart';
+import 'package:ballpen_shot/features/editor/application/landing_scene_seeker.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_knob_geometry.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_landing_knob_painter.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -64,8 +65,10 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   // 착지점 > 손잡이 거리 (끄는 동안 고정해 손잡이가 옆으로 튀지 않음)
   Offset _knobOffset = Offset.zero;
   bool _hasClosedSheet = false;
-  // 완성 선 장면을 보여 준 기준: 선 끝 시각, 재생 가능 구간 끝 (자동 자르기가 바꾸면 다시 이동)
-  (Duration, Duration)? _shownLineScene;
+  late final LandingSceneSeeker _sceneSeeker = LandingSceneSeeker(
+    widget.playback,
+  );
+  bool? _reportedKnobShown;
   // 끌기 시작 때의 착지점 저장 좌표 (옮겼는지 판정)
   Offset? _positionBeforeDrag;
 
@@ -83,6 +86,7 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   void dispose() {
     widget.isPointDragging.removeListener(_onDraggingChanged);
     _idleTimer?.cancel();
+    _sceneSeeker.stop();
     _guide.dispose();
     _press.dispose();
     _done.dispose();
@@ -109,27 +113,17 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   void _closeSheetOnce() {
     if (_hasClosedSheet) return;
     _hasClosedSheet = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(editorProvider.notifier).closeOptionSheet();
-    });
+    ref.read(editorProvider.notifier).closeOptionSheet();
   }
 
-  /// 안내는 선이 다 그려진 장면에서 시작 (장면 기준마다 한 번: 그 뒤 사용자가 옮긴 시각은 그대로)
-  void _showCompleteLineOnce(BallFlight flight) {
-    final (Duration, Duration) scene = (
-      flight.points.last.time,
-      widget.playback.playableEnd,
-    );
-    if (_shownLineScene == scene ||
-        widget.playback.videoDuration <= Duration.zero) {
-      return;
-    }
-    _shownLineScene = scene;
+  /// 그린 결과를 프레임 뒤에 알림: 안내 중 손잡이가 처음 보이면 시트를 접음
+  void _reportKnobShown({required bool isShown}) {
+    if (_reportedKnobShown == isShown) return;
+    _reportedKnobShown = isShown;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.playback.isPlaying.value) return;
-      if (!widget.playback.isLineComplete(flight)) {
-        widget.playback.showCompleteLine(flight);
-      }
+      if (!mounted) return;
+      ref.read(landingKnobShownProvider.notifier).report(isShown: isShown);
+      if (isShown && ref.read(landingGuideProvider)) _closeSheetOnce();
     });
   }
 
@@ -156,7 +150,11 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
   Widget build(BuildContext context) {
     final int? flightIndex = ref.watch(landingKnobFlightIndexProvider);
     final bool isGuideActive = ref.watch(landingGuideProvider);
-    if (flightIndex == null) return const SizedBox.shrink();
+    if (flightIndex == null) {
+      _sceneSeeker.stop();
+      _reportKnobShown(isShown: false);
+      return const SizedBox.shrink();
+    }
     final (
       BallFlight flight,
       bool isMirrored,
@@ -176,8 +174,12 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
     // 자른 구간이 바뀌면 다시 그려 장면 기준을 다시 봄
     ref.watch(editorPlayableRangeProvider);
     if (isGuideActive) {
-      _closeSheetOnce();
-      _showCompleteLineOnce(flight);
+      // 탐색은 화면을 그린 뒤
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _sceneSeeker.follow(flight);
+      });
+    } else {
+      _sceneSeeker.stop();
     }
     if (isGuideActive && !isReduced) {
       if (!_guide.isAnimating) _guide.repeat();
@@ -203,11 +205,12 @@ class _EditorLandingKnobLayerState extends ConsumerState<EditorLandingKnobLayer>
             final bool isLineMissing =
                 !widget.isPointDragging.value &&
                 !widget.playback.isLineComplete(flight);
-            if (widget.playback.isPlaying.value ||
-                isOtherPointDragging ||
-                isLineMissing) {
-              return const SizedBox.shrink();
-            }
+            final bool isKnobShown =
+                !widget.playback.isPlaying.value &&
+                !isOtherPointDragging &&
+                !isLineMissing;
+            _reportKnobShown(isShown: isKnobShown);
+            if (!isKnobShown) return const SizedBox.shrink();
             return _buildKnob(
               context,
               flight,

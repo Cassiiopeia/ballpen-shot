@@ -54,8 +54,7 @@ class EditorTopBar extends ConsumerWidget {
     );
     // 착지 안내가 보이는 동안: 건너뛰기를 조작부 줄에, 즐겨찾기·정보는 잠시 내림 (자리 확보, 한 번에 하나)
     final bool isLandingGuideShown =
-        ref.watch(landingGuideProvider) &&
-        ref.watch(landingKnobFlightIndexProvider) != null;
+        ref.watch(landingGuideProvider) && ref.watch(landingKnobShownProvider);
     return Row(
       children: <Widget>[
         BsIconButton(
