@@ -400,7 +400,7 @@
   "editorTurnSoundOn": "音をオン",
   "editorFrameOriginal": "元の比率",
   "editorFrameMove": "画面を移動",
-  "editorFrameLineCut": "線の一部が切れます・枠の端をドラッグ",
+  "editorFrameLineCut": "線の一部が切れます\n枠の端をドラッグ",
   "editorHideLine": "線を非表示",
   "editorShowLine": "線を表示",
   "editorPlaybackSeconds": "{position} / {duration}秒",

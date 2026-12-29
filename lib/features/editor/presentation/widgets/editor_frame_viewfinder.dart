@@ -173,7 +173,11 @@ class _EditorFrameViewfinderState extends ConsumerState<EditorFrameViewfinder>
     return Positioned(
       left: 0,
       right: 0,
-      bottom: (size.height - area.bottom).clamp(0, size.height) + BsSpacing.sm,
+      // 영상 아래 버튼 줄(소리·비율)을 가리지 않는 높이부터
+      bottom: math.max(
+        (size.height - area.bottom).clamp(0, size.height) + BsSpacing.sm,
+        BsSizes.touchTarget + BsSpacing.lg,
+      ),
       child: IgnorePointer(
         child: Center(
           child: DecoratedBox(
