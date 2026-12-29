@@ -149,7 +149,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
             return Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                _buildScene(sceneHeight / constraints.maxHeight),
+                _buildScene(sceneHeight, constraints.maxHeight),
                 Column(
                   children: <Widget>[
                     // 장면을 밀어도 넘어감 (선 고르기의 가로 스크롤은 아래 글 영역이라 겹치지 않음)
@@ -206,7 +206,8 @@ class _IntroPageState extends ConsumerState<IntroPage>
       ref.watch(lockedStylePreviewProvider) ?? ref.watch(newVideoStyleProvider);
 
   /// 화면 전체의 티샷 장면: 선 고르기 쪽부터 위로 올라가고, 판이 놓이는 아래는 어두워짐
-  Widget _buildScene(double sceneShare) {
+  Widget _buildScene(double sceneHeight, double pageHeight) {
+    final double sceneShare = sceneHeight / pageHeight;
     final double panelShare = (_pagePosition / _linePageIndex).clamp(0, 1);
     final double questionsShare = (_pagePosition - _linePageIndex).clamp(0, 1);
     return Stack(
@@ -218,6 +219,7 @@ class _IntroPageState extends ConsumerState<IntroPage>
                 style: _watchSceneStyle(ref),
                 description: _texts.introSceneDescription,
                 liftFraction: BsSizes.introLineSceneLiftFraction * panelShare,
+                lineEndHeight: sceneHeight,
               ),
         ),
         // 고르는 판 뒤는 어둡게 (장면 칸 아래 경계에서 이어짐)

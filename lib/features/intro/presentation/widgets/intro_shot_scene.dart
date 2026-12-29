@@ -20,6 +20,7 @@ class IntroShotScene extends StatefulWidget {
     required this.style,
     required this.description,
     required this.liftFraction,
+    required this.lineEndHeight,
   });
 
   final TrajectoryStyle style;
@@ -27,6 +28,8 @@ class IntroShotScene extends StatefulWidget {
   final String description;
   // 선 고르기 쪽에서 장면을 올리는 정도
   final double liftFraction;
+  // 선이 사라지는 높이 (아래 글 시작)
+  final double lineEndHeight;
 
   @override
   State<IntroShotScene> createState() => _IntroShotSceneState();
@@ -94,6 +97,7 @@ class _IntroShotSceneState extends State<IntroShotScene>
     liftFraction: widget.liftFraction,
     onFinished: _onFinished,
     overlayBuilder: _buildLine,
+    overlayEndHeight: widget.lineEndHeight,
   );
 
   Widget _buildLine(BuildContext context, Duration position) {

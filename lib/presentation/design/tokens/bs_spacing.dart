@@ -225,7 +225,7 @@ abstract final class BsSizes {
   // 소개 글·판·버튼 최대 폭 (태블릿에서 가운데 한 줄)
   static const double introContentMaxWidth = 560;
   // 소개 아래 글 영역 높이: 장면 글 쪽, 질문 쪽 (남는 높이는 모두 장면이 가짐, 안전 영역 제외)
-  static const double introSceneTextBlockHeight = 204;
+  static const double introSceneTextBlockHeight = 232;
   static const double introQuestionsBlockHeight = 380;
   // 장면이 가질 최소 높이 비율
   static const double introSceneMinimumHeightFraction = 0.3;
@@ -233,6 +233,8 @@ abstract final class BsSizes {
   // 선 고르기 쪽에서 티샷 장면을 올리는 정도 (영상 높이 비율), 판 위 경계가 어두워지는 폭 (화면 높이 비율)
   static const double introLineSceneLiftFraction = 0.13;
   static const double introPanelFadeFraction = 0.08;
+  // 첫 실행의 선이 글 위에서 옅어지는 구간 높이
+  static const double introLineFadeHeight = 40;
   static const double introLineSceneHeightPerWidth = 0.77;
   static const double introLineSceneMaximumHeightFraction = 0.42;
 }
