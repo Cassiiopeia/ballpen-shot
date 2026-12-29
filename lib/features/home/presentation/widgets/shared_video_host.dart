@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/app_update/presentation/hold_new_video_for_update.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -90,7 +92,7 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
     }
   }
 
-  /// 안내 표시 > 처음 안내·보관함 준비 대기 > 열기 또는 보관함에 담기
+  /// 안내 표시 > 처음 안내·보관함 준비 대기 > (필수 업데이트면 멈춤) > 열기 또는 보관함에 담기
   Future<void> _deliver(SharedVideoBatch batch) async {
     AppLogger.info(
       _logTag,
@@ -104,6 +106,11 @@ class _SharedVideoHostState extends ConsumerState<SharedVideoHost> {
     if (batch.videoPaths.isEmpty) return;
     await _waitUntilReady();
     if (!mounted) return;
+    if (holdNewVideoForUpdate(ref)) {
+      // 원본은 갤러리에 남아 있어 임시 사본만 지움
+      await deleteUnanalyzedVideos(batch.videoPaths);
+      return;
+    }
     final bool isHomeInFront = ModalRoute.of(context)?.isCurrent ?? true;
     final SharedVideoDelivery delivery = SharedVideoDelivery.resolve(
       isHomeInFront: isHomeInFront,

@@ -41,8 +41,6 @@ def find_errors(policy):
         released = read_released_version_code()
         if type(minimum_code) is not int or not 0 < minimum_code <= released:
             errors.append(f"minimumSupportedAndroidVersionCode: null 또는 1~{released}")
-    if not isinstance(policy.get("headlines", {}), dict):
-        errors.append("headlines: 객체")
     return errors
 
 

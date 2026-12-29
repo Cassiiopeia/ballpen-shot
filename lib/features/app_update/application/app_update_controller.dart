@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/logging/app_logger.dart';
@@ -40,6 +38,10 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
 
   static const String _logTag = 'app update';
 
+  static final Uri _previewStorePage = Uri.parse(
+    'https://apps.apple.com/app/id6841714689',
+  );
+
   // 같은 실행에서 스토어를 다시 묻는 최소 간격 (앱으로 돌아올 때마다 묻지 않음)
   static const Duration _minimumCheckInterval = Duration(hours: 6);
 
@@ -67,7 +69,6 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
       final AppUpdateOffer? offer = await source.findOffer((
         installedVersion: install.version,
         installedVersionCode: install.versionCode,
-        languageCode: PlatformDispatcher.instance.locale.languageCode,
         packageName: install.packageName,
       ));
       if (offer == null || !ref.mounted) return;
@@ -106,8 +107,12 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
   Future<void> update() async {
     final AppUpdateState? current = state;
     final AppUpdateSource? source = ref.read(appUpdateSourceProvider);
-    if (current == null || source == null) return;
-    if (current.phase != AppUpdatePhase.offered) return;
+    if (current == null || current.phase != AppUpdatePhase.offered) return;
+    // 흉내(디버그·테스트 빌드)는 확인처가 없어 스토어만 엶
+    if (source == null) {
+      await ref.read(externalLinkOpenerProvider)(current.offer.storePage);
+      return;
+    }
     _show(current.offer, AppUpdatePhase.downloading);
     final AppUpdateDownload downloadOutcome = await source.download();
     if (!ref.mounted) return;
@@ -128,6 +133,19 @@ class AppUpdateController extends Notifier<AppUpdateState?> {
     if (ref.read(isAppBusyProvider)) return;
     await ref.read(appUpdateSourceProvider)?.install();
   }
+
+  /// 개발 도구: 새 판이 있는 것처럼 안내를 띄움 (스토어 확인·기록 없음)
+  void preview({
+    bool isRequired = false,
+    AppUpdatePhase phase = AppUpdatePhase.offered,
+  }) => _show(
+    AppUpdateOffer(
+      versionLabel: 'preview',
+      storePage: _previewStorePage,
+      isRequired: isRequired,
+    ),
+    phase,
+  );
 
   /// 닫아 둔 필수 안내를 다시 띄움 (새 영상을 고를 때)
   void reveal() {

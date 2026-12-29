@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:ballpen_shot/features/app_update/presentation/hold_new_video_for_update.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,8 +38,9 @@ mixin HomeVideoImportFlow<T extends ConsumerStatefulWidget>
   // 마지막으로 고른 영상 중 가져오지 못해 건너뛴 수
   int skippedVideoCount = 0;
 
-  /// 영상 고르기 버튼: 남은 분석 수 확인 > 고르기 > 가져오기
+  /// 영상 고르기 버튼: 필수 업데이트 안내 확인 > 남은 분석 수 확인 > 고르기 > 가져오기
   Future<void> onPickVideoPressed() async {
+    if (holdNewVideoForUpdate(ref)) return;
     if (!await confirmVideoPicking(context, ref) || !mounted) return;
     final VideoImportNotifier importNotifier = ref.read(
       videoImportProvider.notifier,

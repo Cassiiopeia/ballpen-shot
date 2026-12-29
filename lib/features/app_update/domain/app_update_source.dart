@@ -1,10 +1,9 @@
 import 'app_update_offer.dart';
 
-/// 조회 조건: 설치한 버전과 빌드 번호, 앱 언어(ko·en·ja), 앱 식별자
+/// 조회 조건: 설치한 버전과 빌드 번호, 앱 식별자
 typedef AppUpdateQuery = ({
   String installedVersion,
   int? installedVersionCode,
-  String languageCode,
   String packageName,
 });
 

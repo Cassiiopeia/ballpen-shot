@@ -8,12 +8,15 @@
 - 가져오기·분석·영상 저장 중: 띄우지 않고 다시 시작도 하지 않음
 - "나중에": 같은 판은 하루 한 번
 
+## 화면
+- 첫 실행과 같은 코스 장면에서 한 번 치고 선이 그려진 채 멈춤 (동작 줄이기: 완성 장면)
+- 문구 고정: 새 버전이 나왔어요 / 최적화된 최신 버전을 다운받으세요 / 업데이트 · 나중에
+
 ## app_update.json (레포 루트, 앱이 main 에서 읽음)
 | 키 | 뜻 |
 |---|---|
 | `minimumSupportedVersion` | iOS 필수 버전 이름 (예: `"0.90.0"`) |
 | `minimumSupportedAndroidVersionCode` | Android 필수 versionCode |
-| `headlines` | `{ "0.90.0": { "ko": "...", "en": "...", "ja": "..." } }` iOS 안내 제목 (없으면 일반 제목) |
 
 - **필수 값은 기본 `null`. 켜는 것은 소유자 승인 사항**
 - 그 판이 스토어에 공개된 것을 앱이 확인했을 때만 적용, 형식 오류·공개판보다 높은 값·오프라인은 일반 안내
@@ -21,6 +24,6 @@
 - CI `PROJECT-APP-UPDATE-POLICY-CHECK`: iOS 값은 App Store 공개판, Android 값은 `version.yml` 의 `version_code` 를 넘으면 실패
 
 ## 요청에 실리는 것
-- App Store 조회: 앱 식별자, 국가(앱 언어 기준)
-- GitHub 원본(`app_update.json`, `CHANGELOG.json`): 주소만. 토큰·쿠키·기기 식별자 없음
+- App Store 조회: 앱 식별자, 국가(kr)
+- GitHub 원본(`app_update.json`): 주소만. 토큰·쿠키·기기 식별자 없음
 - 요청마다 5초 제한, 원본은 하루 한 번 저장본 사용

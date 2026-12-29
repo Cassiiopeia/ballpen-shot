@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/features/app_update/presentation/widgets/app_update_host.dart';
 import 'package:ballpen_shot/features/home/presentation/home_video_import_flow.dart';
 import 'package:ballpen_shot/features/home/presentation/widgets/analysis_job_leading.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
@@ -327,11 +328,16 @@ class _HomePageState extends ConsumerState<HomePage>
         videoPicker: widget.videoPicker,
         isOpeningVideo: () => isOpeningVideo,
         onOpenRequested: onSharedVideosReceived,
-        child: Scaffold(
-          body: ShotDeletionToastLayer(
-            onResaveShotsPressed: _onShotsSavePressed,
-            onNoticeActionPressed: _onExportShotPressed,
-            child: _buildBody(homeBody),
+        child: AppUpdateHost(
+          // 첫 실행 소개와 보관함 읽는 중에는 확인하지 않음
+          isEnabled:
+              homeBody == _HomeBody.start || homeBody == _HomeBody.library,
+          child: Scaffold(
+            body: ShotDeletionToastLayer(
+              onResaveShotsPressed: _onShotsSavePressed,
+              onNoticeActionPressed: _onExportShotPressed,
+              child: _buildBody(homeBody),
+            ),
           ),
         ),
       ),

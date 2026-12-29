@@ -8,9 +8,6 @@ import 'release_documents.dart';
 
 const String _logTag = 'app update';
 
-// 새 소식이 한국어로만 있어 다른 언어는 이유 줄 없음
-const String _changelogLanguage = 'ko';
-
 /// Play 앱 내 업데이트 (유연한 방식: 받는 동안 앱을 계속 씀, 설치는 사용자가 누를 때)
 /// Play 밖 설치 빌드는 확인이 실패하는 것이 정상
 class PlayUpdateSource implements AppUpdateSource {
@@ -35,9 +32,6 @@ class PlayUpdateSource implements AppUpdateSource {
           '/store/apps/details',
           <String, String>{'id': query.packageName},
         ),
-        reasons: query.languageCode == _changelogLanguage
-            ? await documents.readReasons(query.installedVersion)
-            : const <String>[],
         isRequired: await documents.isRequired(
           (policy) => policy.isRequiredForVersionCode(
             installedCode: query.installedVersionCode,
