@@ -24,7 +24,8 @@ mixin EditorUndoActions on Notifier<EditorState> {
       (EditorEditSnapshot snapshot) =>
           listEquals(snapshot.flights, state.flights) &&
           snapshot.style == state.style &&
-          snapshot.overlay == state.overlay,
+          snapshot.overlay == state.overlay &&
+          snapshot.clipEdit == state.clipEdit,
     );
     state = state.copyWith(canUndo: undoHistory.canUndo);
   }
@@ -47,6 +48,7 @@ mixin EditorUndoActions on Notifier<EditorState> {
     overlay: state.overlay,
     trim: state.trim,
     isTrimAuto: state.isTrimAuto,
+    clipEdit: state.clipEdit,
   );
 
   void recordUndoSnapshot() => undoHistory.record(_takeSnapshot());
@@ -60,6 +62,7 @@ mixin EditorUndoActions on Notifier<EditorState> {
       overlay: snapshot.overlay,
       trim: () => snapshot.trim,
       isTrimAuto: snapshot.isTrimAuto,
+      clipEdit: snapshot.clipEdit,
       selectedPointIndex: () => _keepSelectedPointIndex(snapshot),
       canUndo: undoHistory.canUndo,
       canRedo: undoHistory.canRedo,

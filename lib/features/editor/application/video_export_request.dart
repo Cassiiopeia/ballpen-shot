@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -21,6 +22,7 @@ class VideoExportRequest {
     this.overlay = ShotOverlay.none,
     this.isOverlayMotionEnabled = true,
     this.trim,
+    this.clipEdit = ShotClipEdit.none,
   });
 
   final String sourceVideoPath;
@@ -39,4 +41,6 @@ class VideoExportRequest {
   final bool isOverlayMotionEnabled;
   // 남길 구간 (null: 영상 전체), 구간 밖은 읽지도 인코딩하지도 않음
   final ShotTrimRange? trim;
+  // 소리 끄기 같은 영상 자체 편집
+  final ShotClipEdit clipEdit;
 }

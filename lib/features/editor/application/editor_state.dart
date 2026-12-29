@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import '../../library/domain/shot_clip_edit.dart';
 import '../../library/domain/shot_content.dart';
 import '../../library/domain/shot_trim_range.dart';
 import '../../shot_overlay/domain/shot_overlay.dart';
@@ -27,6 +28,7 @@ class EditorState {
     this.overlay = ShotOverlay.none,
     this.trim,
     this.isTrimAuto = false,
+    this.clipEdit = ShotClipEdit.none,
     this.selectedTab = EditorTab.preset,
     this.isOptionSheetOpen = false,
     this.selectedPointIndex,
@@ -49,6 +51,7 @@ class EditorState {
              overlay: overlay,
              trim: trim,
              isTrimAuto: isTrimAuto,
+             clipEdit: clipEdit,
            );
 
   static final BallFlight _noFlight = BallFlight();
@@ -71,6 +74,9 @@ class EditorState {
 
   /// 자를 구간을 자동으로 정한 상태 (고른 타구를 바꾸면 따라감)
   final bool isTrimAuto;
+
+  /// 영상 자체 편집 (소리 끄기)
+  final ShotClipEdit clipEdit;
 
   final EditorTab selectedTab;
 
@@ -144,6 +150,7 @@ class EditorState {
     trim: trim,
     isTrimAuto: isTrimAuto,
     isTrimChosenByUser: _isTrimChosenByUser,
+    clipEdit: clipEdit,
   );
 
   /// 직접 정한 구간 여부: 타구가 있는 채로 손잡이·전체로 바꿈 (한 번 정하면 유지)
@@ -154,7 +161,7 @@ class EditorState {
               isTrimAuto != savedContent.isTrimAuto) &&
           ShotTrimRange.flightSpansOf(flights).isNotEmpty);
 
-  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간이 바뀌었는지 (자동 예측 꼬리 차이는 제외)
+  /// 편집 시작 이후 궤적·스타일·좌우 반전·부가 요소·자르기 구간·영상 편집이 바뀌었는지 (자동 예측 꼬리 차이는 제외)
   bool get hasUnsavedChanges => !currentContent.hasSameUserEditAs(savedContent);
 
   static List<BallFlight> _withoutEmptyFlights(List<BallFlight> flights) =>
@@ -171,6 +178,7 @@ class EditorState {
     ShotOverlay? overlay,
     ShotTrimRange? Function()? trim,
     bool? isTrimAuto,
+    ShotClipEdit? clipEdit,
     EditorTab? selectedTab,
     bool? isOptionSheetOpen,
     int? Function()? selectedPointIndex,
@@ -195,6 +203,7 @@ class EditorState {
       overlay: overlay ?? this.overlay,
       trim: trim != null ? trim() : this.trim,
       isTrimAuto: isTrimAuto ?? this.isTrimAuto,
+      clipEdit: clipEdit ?? this.clipEdit,
       selectedTab: selectedTab ?? this.selectedTab,
       isOptionSheetOpen: isOptionSheetOpen ?? this.isOptionSheetOpen,
       selectedPointIndex: selectedPointIndex != null

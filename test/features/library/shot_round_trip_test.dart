@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_library_index.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
@@ -219,6 +220,19 @@ void main() {
         _roundTripJson(trimmedContent.toJson())! as Map<Object?, Object?>,
       );
       expect(restored.trim, trim);
+      // 소리 끄기: 켠 샷만 키를 남기고, 키 없는 이전 저장본은 소리 있음
+      final ShotContent mutedContent = ShotContent(
+        style: TrajectoryStyle.fallback,
+        clipEdit: const ShotClipEdit(isSoundMuted: true),
+      );
+      expect(
+        ShotContent.fromJson(
+          _roundTripJson(mutedContent.toJson())! as Map<Object?, Object?>,
+        ).clipEdit,
+        mutedContent.clipEdit,
+      );
+      expect(trimmedContent.toJson().containsKey('clipEdit'), isFalse);
+      expect(mutedContent.hasSameEditAs(trimmedContent), isFalse);
       expect(restored.hasSameEditAs(trimmedContent), isTrue);
       expect(
         ShotContent.fromJson(<String, Object?>{}).trim,

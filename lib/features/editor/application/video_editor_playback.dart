@@ -81,6 +81,10 @@ class VideoEditorPlayback extends EditorPlayback {
     return _controller.setPlaybackSpeed(speed);
   }
 
+  /// 미리보기 소리 (저장 결과와 같게)
+  Future<void> setSoundMuted({required bool isMuted}) =>
+      _controller.setVolume(isMuted ? 0 : 1);
+
   /// 자른 구간 끝에 닿으면 멈춤 (영상 끝은 플레이어가 멈춤)
   void _stopAtPlayableEnd() {
     final Duration playableEnd = this.playableEnd;

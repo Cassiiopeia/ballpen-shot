@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_point.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 샷 편집 내용: 타구별 궤적, 스타일(영상 단위로 하나), 프리셋 선택, 좌우 반전, 부가 요소(표식), 자르기 구간
+/// 샷 편집 내용: 타구별 궤적, 스타일(영상 단위로 하나), 프리셋 선택, 좌우 반전, 부가 요소(표식), 자르기 구간, 영상 편집(clipEdit)
 @immutable
 class ShotContent {
   /// points를 주면 타구 하나짜리 내용 (flights가 있으면 flights 우선)
@@ -20,6 +21,7 @@ class ShotContent {
     this.trim,
     this.isTrimAuto = false,
     this.isTrimChosenByUser = false,
+    this.clipEdit = ShotClipEdit.none,
   }) : flights = List<BallFlight>.unmodifiable(
          flights ??
              <BallFlight>[if (points.isNotEmpty) BallFlight(points: points)],
@@ -34,6 +36,7 @@ class ShotContent {
   static const String _trimKey = 'trim';
   static const String _isTrimAutoKey = 'isTrimAuto';
   static const String _isTrimChosenByUserKey = 'isTrimChosenByUser';
+  static const String _clipEditKey = 'clipEdit';
 
   /// 임팩트 시각 순서 유지
   final List<BallFlight> flights;
@@ -53,6 +56,9 @@ class ShotContent {
   /// 사용자가 구간을 직접 정함(직접 자름, 전체로 되돌림): 분석 뒤 자동 자르기를 하지 않음
   final bool isTrimChosenByUser;
 
+  /// 소리 끄기 같은 영상 자체 편집
+  final ShotClipEdit clipEdit;
+
   /// 선이 그려진 타구가 있음 (점 2개부터 선): 직접 찍은 선이 있으면 '못 찾음'을 보이지 않음
   bool get hasDrawnLine =>
       flights.any((BallFlight flight) => flight.points.length >= 2);
@@ -61,14 +67,15 @@ class ShotContent {
   List<TrajectoryPoint> get points =>
       flights.isEmpty ? const <TrajectoryPoint>[] : flights.first.points;
 
-  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전, 부가 요소, 자르기 구간과 자동 여부 (프리셋 선택 표시는 제외)
+  /// 저장 대상 비교: 타구별 궤적, 스타일, 좌우 반전, 부가 요소, 자르기 구간과 자동 여부, 영상 편집 (프리셋 선택 표시는 제외)
   bool hasSameEditAs(ShotContent other) =>
       listEquals(flights, other.flights) &&
       style == other.style &&
       isMirrored == other.isMirrored &&
       overlay == other.overlay &&
       trim == other.trim &&
-      isTrimAuto == other.isTrimAuto;
+      isTrimAuto == other.isTrimAuto &&
+      clipEdit == other.clipEdit;
 
   /// 저장 대상 비교에서 자동 예측 꼬리는 제외 (열 때마다 다시 붙으므로 사용자 편집이 아님, #385)
   bool hasSameUserEditAs(ShotContent other) =>
@@ -105,6 +112,7 @@ class ShotContent {
     trim: trim,
     isTrimAuto: isTrimAuto,
     isTrimChosenByUser: isTrimChosenByUser,
+    clipEdit: clipEdit,
   );
 
   /// 구간을 뺀 내용 (비교용)
@@ -114,6 +122,7 @@ class ShotContent {
     selectedPresetId: selectedPresetId,
     isMirrored: isMirrored,
     overlay: overlay,
+    clipEdit: clipEdit,
   );
 
   /// 분석 결과에 자동 구간을 적용한 내용 (가위 자동 자르기와 같은 규칙)
@@ -138,6 +147,7 @@ class ShotContent {
       overlay: overlay,
       trim: suggestion,
       isTrimAuto: true,
+      clipEdit: clipEdit,
     );
   }
 
@@ -163,6 +173,7 @@ class ShotContent {
       trim: resolved,
       isTrimAuto: ShotTrimRange.flightSpansOf(flights).isNotEmpty,
       isTrimChosenByUser: isTrimChosenByUser,
+      clipEdit: clipEdit,
     );
   }
 
@@ -185,6 +196,7 @@ class ShotContent {
     if (trim case final ShotTrimRange trim) _trimKey: trim.toJson(),
     if (isTrimAuto) _isTrimAutoKey: true,
     if (isTrimChosenByUser) _isTrimChosenByUserKey: true,
+    if (!clipEdit.isNone) _clipEditKey: clipEdit.toJson(),
   };
 
   /// JSON > 편집 내용 (읽을 수 없는 점은 건너뜀, 빠진 값은 기본값, 점은 시간순 정렬)
@@ -220,6 +232,7 @@ class ShotContent {
       trim: ShotTrimRange.fromJson(json[_trimKey]),
       isTrimAuto: json[_isTrimAutoKey] == true,
       isTrimChosenByUser: json[_isTrimChosenByUserKey] == true,
+      clipEdit: ShotClipEdit.fromJson(json[_clipEditKey]),
     );
   }
 }

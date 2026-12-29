@@ -1,9 +1,10 @@
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
-/// 되돌리기 한 단계: 타구 목록, 선택한 타구, 스타일, 프리셋 선택, 부가 요소, 자르기 구간
+/// 되돌리기 한 단계: 타구 목록, 선택한 타구, 스타일, 프리셋 선택, 부가 요소, 자르기 구간, 영상 편집
 typedef EditorEditSnapshot = ({
   List<BallFlight> flights,
   int? selectedFlightIndex,
@@ -12,6 +13,7 @@ typedef EditorEditSnapshot = ({
   ShotOverlay overlay,
   ShotTrimRange? trim,
   bool isTrimAuto,
+  ShotClipEdit clipEdit,
 });
 
 /// 되돌리기·다시 실행 기록: 편집 직전 모습을 쌓고, 되돌리면 현재 모습을 다시 실행 쪽으로 넘김

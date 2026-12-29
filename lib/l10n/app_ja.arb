@@ -396,6 +396,8 @@
   "editorPause": "一時停止",
   "editorPreviousFrame": "前のフレーム",
   "editorNextFrame": "次のフレーム",
+  "editorTurnSoundOff": "音をオフ",
+  "editorTurnSoundOn": "音をオン",
   "editorHideLine": "線を非表示",
   "editorShowLine": "線を表示",
   "editorPlaybackSeconds": "{position} / {duration}秒",

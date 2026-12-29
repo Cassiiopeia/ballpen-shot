@@ -7,7 +7,7 @@ import 'package:ballpen_shot/features/library/domain/shot_content.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_overlay.dart';
 
-/// 샷 단위 설정 변경 (되돌리기 지원): 부가 요소, 자르기 구간
+/// 샷 단위 설정 변경 (되돌리기 지원): 부가 요소, 자르기 구간, 소리
 mixin EditorShotSettingActions on Notifier<EditorState> {
   void recordUndoPoint();
 
@@ -99,6 +99,16 @@ mixin EditorShotSettingActions on Notifier<EditorState> {
     if (nextOverlay == state.overlay) return;
     if (shouldRecordUndo) recordUndoPoint();
     state = state.copyWith(overlay: nextOverlay);
+  }
+
+  /// 원본 소리 켜기 <-> 끄기 (되돌리기 1회)
+  void toggleSound() {
+    recordUndoPoint();
+    state = state.copyWith(
+      clipEdit: state.clipEdit.copyWith(
+        isSoundMuted: !state.clipEdit.isSoundMuted,
+      ),
+    );
   }
 
   /// 자르기 구간 변경 (null: 전체, 되돌리기 1회, 바뀐 게 없으면 기록 안 함)
