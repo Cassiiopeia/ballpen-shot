@@ -94,36 +94,38 @@ class _WaitingTrackState extends State<_WaitingTrack>
     if (BsMotion.isReduced(context)) {
       return const SizedBox(height: BsSizes.progressBarThickness);
     }
-    return SizedBox(
-      height: BsSizes.progressBarThickness,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(BsRadius.pill),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(color: BsColors.trackInactive),
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (BuildContext context, Widget? _) {
-              // 빛 중심이 줄 밖 왼쪽에서 밖 오른쪽까지 지나감 (끝에서 부드럽게 들어오고 나감)
-              final double position =
-                  -_lightWidthFraction +
-                  Curves.easeInOut.transform(_controller.value) *
-                      (1 + 2 * _lightWidthFraction);
-              return FractionallySizedBox(
-                alignment: Alignment(position * 2 - 1, 0),
-                widthFactor: _lightWidthFraction,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: <Color>[
-                        BsColors.transparent,
-                        BsColors.trackActive,
-                        BsColors.transparent,
-                      ],
+    return RepaintBoundary(
+      child: SizedBox(
+        height: BsSizes.progressBarThickness,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(BsRadius.pill),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(color: BsColors.trackInactive),
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (BuildContext context, Widget? _) {
+                // 빛 중심이 줄 밖 왼쪽에서 밖 오른쪽까지 지나감 (끝에서 부드럽게 들어오고 나감)
+                final double position =
+                    -_lightWidthFraction +
+                    Curves.easeInOut.transform(_controller.value) *
+                        (1 + 2 * _lightWidthFraction);
+                return FractionallySizedBox(
+                  alignment: Alignment(position * 2 - 1, 0),
+                  widthFactor: _lightWidthFraction,
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: <Color>[
+                          BsColors.transparent,
+                          BsColors.trackActive,
+                          BsColors.transparent,
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
