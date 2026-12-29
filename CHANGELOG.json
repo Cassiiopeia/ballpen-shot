@@ -1,14 +1,38 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T12:38:47Z",
-    "currentVersion": "0.93.1",
+    "lastUpdated": "2026-12-29T14:48:20Z",
+    "currentVersion": "0.93.2",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 136
+    "totalReleases": 137
   },
   "releases": [
+    {
+      "version": "0.93.2",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 1119,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * 잠긴 기능 표시를 작게 정리해 화면이 깔끔해졌어요\n  * 처음 선을 고를 때 어떤 선으로 시작하는지 알려 줘요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "잠긴 기능 표시를 작게 정리해 화면이 깔끔해졌어요",
+            "처음 선을 고를 때 어떤 선으로 시작하는지 알려 줘요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Cleaner screens with smaller labels on PRO features\n- The first-run line picker now shows which line you start with",
+        "ja-JP": "- PRO機能の表示を小さくして、画面をすっきりさせました\n- 最初の線選びで、どの線で始まるかが分かるようになりました"
+      }
+    },
     {
       "version": "0.93.1",
       "project_type": "flutter",
