@@ -27,6 +27,16 @@ class EditorUndoHistory<Snapshot> {
   bool get canUndo => _undoStack.isNotEmpty;
   bool get canRedo => _redoStack.isNotEmpty;
 
+  // 쌓인 되돌리기 단계 수
+  int get undoDepth => _undoStack.length;
+
+  /// depth 위에 쌓인 지점을 위에서부터 버림 (isDiscardable 이 아닌 지점에서 멈춤)
+  void discardAbove(int depth, bool Function(Snapshot snapshot) isDiscardable) {
+    while (_undoStack.length > depth && isDiscardable(_undoStack.last)) {
+      _undoStack.removeLast();
+    }
+  }
+
   /// 편집 직전 모습 기록 (다시 실행 기록은 비움)
   void record(Snapshot snapshotBeforeEdit) {
     _undoStack.add(snapshotBeforeEdit);

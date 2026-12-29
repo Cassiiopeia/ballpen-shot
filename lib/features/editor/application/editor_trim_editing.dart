@@ -23,6 +23,8 @@ class EditorTrimModeNotifier extends Notifier<EditorTrimMode> {
   // 편집 시작 때 구간과 자동 여부 (취소하면 되돌림)
   ShotTrimRange? _trimBefore;
   bool _isTrimAutoBefore = false;
+  // 편집 시작 때 되돌리기 단계 수
+  int _undoDepthBefore = 0;
 
   @override
   EditorTrimMode build() => EditorTrimMode.viewing;
@@ -32,6 +34,7 @@ class EditorTrimModeNotifier extends Notifier<EditorTrimMode> {
     final EditorState editorState = ref.read(editorProvider);
     _trimBefore = editorState.trim;
     _isTrimAutoBefore = editorState.isTrimAuto;
+    _undoDepthBefore = ref.read(editorProvider.notifier).undoDepth;
     state = EditorTrimMode.editing;
   }
 
@@ -48,6 +51,7 @@ class EditorTrimModeNotifier extends Notifier<EditorTrimMode> {
     if (ref.read(editorProvider).selectedFlightIndex != null) {
       editorNotifier.resolveAutoTrim();
     }
+    editorNotifier.discardTrimUndoPoints(_undoDepthBefore);
     end();
   }
 }
