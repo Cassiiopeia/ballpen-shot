@@ -34,7 +34,8 @@ Flutter 앱. 코드 규칙 원본은 `docs/architecture/CONVENTIONS.md`, 스택�
 - 작업 브랜치 > main. 개발 브랜치는 따로 없다
 - 배포는 main > deploy PR (`/pro-changelog-deploy`). `deploy` 브랜치에는 직접 커밋하지 않는다
 - 배포는 사용자가 요청할 때만 한다. 배포 한 번이 iOS App Store 심사 제출·자동 출시까지 간다 (`.github/config/store-deploy.json`)
-- **Android**: 첫 프로덕션 심사가 끝나 Play 에 공개됨(2026-12-29 확인, 0.73.1) > 대기 해제(#702). 배포(deploy push)는 내부 테스트까지, 프로덕션 제출은 Play 워크플로 수동 실행(store_submit)
+- **Android**: 첫 프로덕션 심사가 끝나 Play 에 공개됨(2026-12-29 확인, 0.73.1) > 대기 해제(#702). 배포(deploy push)마다 Play 프로덕션 심사 제출까지 자동(심사 중 새 판은 앞 심사를 대신함)
+- **Android 실기기**: 볼핀샷 배포 PR 본문에 `Android 실기기 확인: 함/안 함` 한 줄을 넣는다 (push 만으로 심사에 올라감)
 - Opening the release PR to the deploy branch IS the owner's deploy decision. Everything the release pipeline then does (TestFlight upload, store submission, cancelling and replacing an in-review version) is the intended result of that decision, not a side effect. Do not refuse, pause, warn or ask; run it. (version.yml store.review_policy)
 - 스토어 "새로운 기능" 문구는 고정: iOS·Android 워크플로의 `STORE_WHATS_NEW_OVERRIDE` (두 곳을 같이 바꿈)
 
