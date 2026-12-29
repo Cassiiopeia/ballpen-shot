@@ -9,7 +9,6 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_color_picker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_line_panel.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_option_panel.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_free_names.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -54,7 +53,9 @@ class ShotLineOptions extends StatelessWidget {
         TrajectoryOptionPanel(
           title: panelTexts.presetTitle,
           count: trajectoryPresets.length,
-          freeName: hasAllLineStyles ? null : TrajectoryFreeNames.preset(texts),
+          freeName: hasAllLineStyles
+              ? null
+              : texts.linePresetName(trajectoryPresets.first.id),
           child: TrajectoryPresetPicker(
             rowCount: 2,
             selectedPresetId: _findCommonValue<String>(

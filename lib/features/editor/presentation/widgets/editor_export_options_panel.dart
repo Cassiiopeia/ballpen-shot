@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/presentation/design/components/bs_free_note.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
@@ -97,11 +96,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
         if (options.isTrajectoryIncluded)
           _OptionGroup(
             title: texts.editorTrajectoryDisplay,
-            freeName: hasAllChoices
-                ? null
-                : toDisplayLabels(
-                    texts,
-                  )[ExportTrajectoryDisplay.drawAlongPlayback],
             chips: _buildChoiceChips<ExportTrajectoryDisplay>(
               labels: toDisplayLabels(texts),
               selected: options.trajectoryDisplay,
@@ -117,9 +111,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           ),
         _OptionGroup(
           title: texts.exportSpeed,
-          freeName: hasAllChoices
-              ? null
-              : toSpeedLabels(texts)[ExportPlaybackSpeed.normal],
           isLast: mirrorChoice == null,
           chips: _buildChoiceChips<ExportPlaybackSpeed>(
             labels: toSpeedLabels(texts),
@@ -186,13 +177,10 @@ class _OptionGroup extends StatelessWidget {
   const _OptionGroup({
     required this.title,
     required this.chips,
-    this.freeName,
     this.isLast = false,
   });
 
   final String title;
-  // 잠긴 선택이 있는 묶음에서 무료인 값 (null: 잠기지 않음)
-  final String? freeName;
   final List<Widget> chips;
   final bool isLast;
 
@@ -203,18 +191,9 @@ class _OptionGroup extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: BsSpacing.sm,
-            children: <Widget>[
-              Text(
-                title,
-                style: BsTypography.label.copyWith(
-                  color: BsColors.textSecondary,
-                ),
-              ),
-              if (freeName case final String name) BsFreeNote(name),
-            ],
+          Text(
+            title,
+            style: BsTypography.label.copyWith(color: BsColors.textSecondary),
           ),
           const SizedBox(height: BsSpacing.sm),
           Wrap(

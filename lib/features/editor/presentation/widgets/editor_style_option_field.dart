@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -80,15 +79,7 @@ class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
     return EditorOptionField(
       label: label,
       isLabelInline: isLabelInline,
-      freeName: isLocked
-          ? options
-                .where(
-                  (BsSegmentOption<T> option) =>
-                      option.value == valueOf(trajectoryPresets.first.style),
-                )
-                .firstOrNull
-                ?.label
-          : null,
+      isLocked: isLocked,
       child: TrajectorySegmentPicker<T>(
         options: options,
         selectedValue: selectedValue,

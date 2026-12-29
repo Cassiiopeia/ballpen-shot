@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import 'package:ballpen_shot/presentation/design/components/bs_free_note.dart';
 import 'package:ballpen_shot/features/shot_overlay/application/overlay_fade_window.dart';
 import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
 import 'package:ballpen_shot/features/shot_overlay/presentation/shot_scorecard_painter.dart';
@@ -45,7 +44,7 @@ class ScorecardStyleCardRow extends StatelessWidget {
             hole: () => 1,
             par: () => ShotScorecard.parChoices[1],
           );
-    final Widget cards = Wrap(
+    return Wrap(
       alignment: WrapAlignment.spaceBetween,
       spacing: BsSpacing.sm,
       children: <Widget>[
@@ -57,6 +56,9 @@ class ScorecardStyleCardRow extends StatelessWidget {
             ),
             isSelected: style == scorecard.style,
             isLocked: _isLocked(style),
+            freeLabel: !hasAllStyles && !_isLocked(style)
+                ? AppLocalizations.of(context).proFreeHeader
+                : null,
             onPressed: () =>
                 _isLocked(style) ? onLockedPressed?.call() : onSelected(style),
             preview: ClipRect(
@@ -71,21 +73,6 @@ class ScorecardStyleCardRow extends StatelessWidget {
               ),
             ),
           ),
-      ],
-    );
-    if (hasAllStyles) return cards;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        BsFreeNote(
-          ShotOptionLabels.toStyleLabel(
-            AppLocalizations.of(context),
-            ScorecardStyle.values.first,
-          ),
-        ),
-        const SizedBox(height: BsSpacing.xs),
-        cards,
       ],
     );
   }

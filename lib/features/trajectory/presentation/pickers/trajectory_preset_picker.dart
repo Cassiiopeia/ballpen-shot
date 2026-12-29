@@ -19,6 +19,7 @@ class TrajectoryPresetPicker extends StatelessWidget {
     this.hasAllLineStyles = true,
     this.onLockedPicked,
     this.rowCount = 1,
+    this.isFreeLabelShown = false,
   });
 
   final String? selectedPresetId;
@@ -27,6 +28,8 @@ class TrajectoryPresetPicker extends StatelessWidget {
   final ValueChanged<TrajectoryPreset>? onLockedPicked;
   // 편집 화면 1줄(영상 자리 유지), 설정·첫 실행·선 바꾸기 2줄
   final int rowCount;
+  // 구역 제목이 없는 줄(편집 화면)은 무료 카드 이름 옆에 한마디
+  final bool isFreeLabelShown;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +61,10 @@ class TrajectoryPresetPicker extends StatelessWidget {
       preview: TrajectoryPresetThumbnail(style: preset.style),
       isSelected: preset.id == selectedPresetId,
       isLocked: isLocked,
+      freeLabel:
+          isFreeLabelShown && !hasAllLineStyles && !isLockedPreset(preset)
+          ? texts.proFreeHeader
+          : null,
       onPressed: () =>
           isLocked ? onLockedPicked?.call(preset) : onPicked(preset),
     );

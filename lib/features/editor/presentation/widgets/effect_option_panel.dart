@@ -305,7 +305,7 @@ class _LandingFields extends ConsumerWidget {
         .setBounceEnabled(isEnabled: isNextEnabled);
     final Widget bounce = EditorOptionField(
       label: texts.editorBounce,
-      freeName: isPro ? null : texts.commonOff,
+      isLocked: !isPro,
       child: TrajectorySegmentPicker<bool>(
         options: EditorStyleOptionField.toggleOptions(texts),
         selectedValue: isEnabled,

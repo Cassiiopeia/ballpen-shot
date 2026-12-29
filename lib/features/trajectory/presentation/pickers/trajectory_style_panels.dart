@@ -7,7 +7,6 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_line_panel.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_option_panel.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_free_names.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_color_picker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_current_color.dart';
@@ -121,7 +120,9 @@ class _TrajectoryStylePanelsState extends State<TrajectoryStylePanels> {
       title: widget.texts.presetTitle,
       count: trajectoryPresets.length,
       freeName: _isLocked
-          ? TrajectoryFreeNames.preset(AppLocalizations.of(context))
+          ? AppLocalizations.of(
+              context,
+            ).linePresetName(trajectoryPresets.first.id)
           : null,
       child: TrajectoryPresetPicker(
         rowCount: 2,

@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choices.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_option_panel.dart';
-import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_free_names.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
@@ -46,7 +45,7 @@ class TrajectoryLinePanel extends StatelessWidget {
     return TrajectoryOptionPanel(
       title: thicknessTitle,
       isEmbedded: isEmbedded,
-      freeName: isLocked ? TrajectoryFreeNames.thickness(texts) : null,
+      isLocked: isLocked,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -60,10 +59,7 @@ class TrajectoryLinePanel extends StatelessWidget {
             onLockedPicked: onLockedThicknessPicked,
           ),
           const SizedBox(height: BsSpacing.xl),
-          TrajectoryOptionPanel.buildTitle(
-            tailTitle,
-            freeName: isLocked ? TrajectoryFreeNames.tail(texts) : null,
-          ),
+          TrajectoryOptionPanel.buildTitle(tailTitle, isLocked: isLocked),
           const SizedBox(height: BsSpacing.md),
           TrajectorySegmentPicker<TrajectoryTail>(
             options: TrajectorySegmentPicker.tailOptions(texts),
