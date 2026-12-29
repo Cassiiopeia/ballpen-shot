@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sheet.dart';
 import 'package:ballpen_shot/features/library/presentation/widgets/recently_deleted_shortcut.dart';
 import 'package:ballpen_shot/features/video_import/application/video_import_notifier.dart';
@@ -152,6 +153,14 @@ class HomePickVideoAction extends ConsumerWidget {
   }
 
   /// 주 버튼 자리: 열기 중에는 진행 표시로 교체
+  /// 다 씀 상태에서 누름: 날짜를 새로 읽어 풀렸으면 영상 고르기, 아니면 안내 시트 (타이머 지연·시계 변경 대비)
+  Future<void> _onUsedUpPressed(BuildContext context, WidgetRef ref) async {
+    final int? remaining = await readRemainingAnalysisCount(ref);
+    if (!context.mounted) return;
+    if (remaining != 0) return onPressed();
+    await showDailyLimitSheet(context, ref);
+  }
+
   /// 오늘 수를 다 쓰면 버튼은 지금 할 수 있는 일(PRO 보기)을 말함
   Widget _buildPickVideoButton(
     BuildContext context,
@@ -202,7 +211,7 @@ class HomePickVideoAction extends ConsumerWidget {
                       isPrimary: true,
                       isExpanded: true,
                       onPressed: isUsedUp
-                          ? () => showDailyLimitSheet(context, ref)
+                          ? () => _onUsedUpPressed(context, ref)
                           : onPressed,
                     ),
                   ),

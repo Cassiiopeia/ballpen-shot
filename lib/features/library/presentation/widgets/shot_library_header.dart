@@ -84,6 +84,8 @@ class ShotLibraryHeader extends StatelessWidget {
           const SizedBox(height: BsSpacing.sm),
           // 긴 언어·큰 글자에서 칩이 넘치면 다음 줄로, 오른쪽 끝은 남은 분석 표시
           Row(
+            // 필터가 두 줄이 되어도 표시는 첫 줄 높이
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
                 child: Wrap(
