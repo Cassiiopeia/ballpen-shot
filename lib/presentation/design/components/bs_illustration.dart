@@ -19,7 +19,14 @@ enum BsIllustrationKind {
   // 첫 실행 스윙 장면의 세 층: 클럽 지운 배경, 클럽, 장갑 (brand/generate_course_swing_layers.py 생성)
   courseSwingBackground('assets/illustrations/ball_course_background.webp'),
   courseSwingClub('assets/illustrations/ball_course_club.webp'),
-  courseSwingGloves('assets/illustrations/ball_course_gloves.webp');
+  courseSwingGloves('assets/illustrations/ball_course_gloves.webp'),
+  // 새 버전 안내 영상의 첫·마지막 장면 (tool/update_ball_scene.py 렌더)
+  updateBallFirst('assets/illustrations/update_ball_first.webp'),
+  updateBallLast('assets/illustrations/update_ball_last.webp');
+
+  // 새 버전 안내 영상: 소리 트랙 없음, 검정 바탕 3:4
+  static const String updateBallVideoPath =
+      'assets/illustrations/update_ball.mp4';
 
   const BsIllustrationKind(this.assetPath);
 
