@@ -31,6 +31,8 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+# lib 안에서 flutter 명령을 실행했을 때 생기는 폴더
+lib/build/
 /coverage/
 
 # Symbolication related

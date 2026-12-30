@@ -99,7 +99,11 @@ Future<bool> showShotBatchExportSheet(
       },
       readProItems: () => <ProSaveItem>{
         for (final Shot shot in shots)
-          ...findProSaveItems(shot.content, ref.read(featureAccessProvider)),
+          ...findProSaveItems(
+            shot.content,
+            ref.read(videoExportOptionsProvider),
+            ref.read(featureAccessProvider),
+          ),
       },
       onSavePressed: startBatch,
     );

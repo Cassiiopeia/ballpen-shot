@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/scorecard_style_card_row.dart';
@@ -148,8 +145,6 @@ class _ScorecardInputSheetState extends State<ScorecardInputSheet> {
                     (FeatureAccess access) => access.hasAllScorecardStyles,
                   ),
                 ),
-                onLockedPressed: () =>
-                    unawaited(showProOfferSheet(context, ref)),
                 onSelected: (ScorecardStyle style) =>
                     _change(_scorecard.copyWith(style: style)),
               ),

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/core/permission/app_permission_status.dart';
@@ -386,16 +385,6 @@ class VideoExportNotifier extends Notifier<VideoExportState> {
     if (state.isRunning) state = state.withProgress(progress);
   }
 }
-
-/// 저장에 실제로 쓰는 옵션 (화면 표시와 내보내기가 같이 읽음)
-final effectiveVideoExportOptionsProvider = Provider<VideoExportOptions>((
-  Ref ref,
-) {
-  final VideoExportOptions chosen = ref.watch(videoExportOptionsProvider);
-  return ref.watch(featureAccessProvider).hasAllExportChoices
-      ? chosen
-      : chosen.toFreeChoices();
-});
 
 /// 영상 저장 옵션 선택 상태: 설정의 기본값에서 시작, 시트를 다시 열어도 마지막 선택 유지
 final videoExportOptionsProvider =

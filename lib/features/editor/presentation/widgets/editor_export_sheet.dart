@@ -138,7 +138,7 @@ class EditorExportSheet extends ConsumerWidget {
     if (readSavedDuration == null) return null;
     return '${texts.editorSavedLength} '
         '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
-        '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
+        '${EditorExportTexts.describeEstimatedSize(ref.watch(videoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
   }
 
   /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)

@@ -65,26 +65,32 @@ Future<void> showShotVideoExportSheet(
       );
   try {
     // 저장 길이 계산과 저장 화면의 장면에 쓰는 지금 요청
-    VideoExportRequest readRequest() => buildShotExportClip(
-      ref,
-      sourceVideoPath: sourceVideoPath,
-      videoAspectRatio: videoAspectRatio,
-      sourceVideo: sourceVideo,
-      content: readContent(),
-      isExportMirrored: mirrorChoice?.value,
-      isOverlayMotionEnabled: !BsMotion.isReduced(context),
-    ).$1;
+    VideoExportRequest readRequest({bool isChosenValueKept = false}) =>
+        buildShotExportClip(
+          ref,
+          isChosenValueKept: isChosenValueKept,
+          sourceVideoPath: sourceVideoPath,
+          videoAspectRatio: videoAspectRatio,
+          sourceVideo: sourceVideo,
+          content: readContent(),
+          isExportMirrored: mirrorChoice?.value,
+          isOverlayMotionEnabled: !BsMotion.isReduced(context),
+        ).$1;
     await showEditorExportSheet(
       context,
       ref,
       sourceVideoBytes: toKeptSourceBytes(sourceVideo, initialContent),
       sourceShortSidePixels: sourceVideo.shortSidePixels,
       mirrorChoice: mirrorChoice,
-      readSavedDuration: () =>
-          ref.read(videoExportServiceProvider).toSavedDuration(readRequest()),
+      readSavedDuration: () => ref
+          .read(videoExportServiceProvider)
+          .toSavedDuration(readRequest(isChosenValueKept: true)),
       readSceneRequest: readRequest,
-      readProItems: () =>
-          findProSaveItems(readContent(), ref.read(featureAccessProvider)),
+      readProItems: () => findProSaveItems(
+        readContent(),
+        ref.read(videoExportOptionsProvider),
+        ref.read(featureAccessProvider),
+      ),
       onSavePressed: () => _startExport(
         ref,
         // 저장은 바로 시작하고 광고는 그 위에서 진행
@@ -165,15 +171,18 @@ void _startExport(
   required ShotContent content,
   required bool? isExportMirrored,
   required bool isOverlayMotionEnabled,
+  // 저장 길이 안내용: 고른 값 그대로 (영상은 만들지 않음)
+  bool isChosenValueKept = false,
 }) {
-  final VideoExportOptions options = ref.read(
-    effectiveVideoExportOptionsProvider,
-  );
   // 저장·공유·이어 저장·여러 샷 저장이 모두 지나는 곳: 잠긴 값은 여기서 무료 값으로
-  final ShotContent savable = toSavableContent(
-    content,
-    ref.read(featureAccessProvider),
+  final FeatureAccess access = isChosenValueKept
+      ? const FeatureAccess(AppTier.pro)
+      : ref.read(featureAccessProvider);
+  final VideoExportOptions options = toSavableOptions(
+    ref.read(videoExportOptionsProvider),
+    access,
   );
+  final ShotContent savable = toSavableContent(content, access);
   final VideoExportRequest request = VideoExportRequest(
     sourceVideoPath: sourceVideoPath,
     videoDuration: sourceVideo.duration,
@@ -287,7 +296,11 @@ Future<bool> showShotJoinExportSheet(
     readSceneRequest: () => buildClips().first.$1,
     readProItems: () => <ProSaveItem>{
       for (final Shot shot in shots)
-        ...findProSaveItems(shot.content, ref.read(featureAccessProvider)),
+        ...findProSaveItems(
+          shot.content,
+          ref.read(videoExportOptionsProvider),
+          ref.read(featureAccessProvider),
+        ),
     },
     onSavePressed: () => unawaited(
       ref.read(videoExportProvider.notifier).startJoined(buildClips()),
