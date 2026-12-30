@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,8 +7,9 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
 import 'package:ballpen_shot/features/library/domain/shot_trim_range.dart';
-import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/presentation/design/components/bs_lock_mark.dart';
+import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_step_badge.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
@@ -64,30 +63,46 @@ class EditorSlowMotionBadge extends ConsumerWidget {
         wholeVideo.outputDuration.inMicroseconds;
     return Align(
       alignment: Alignment((center * 2 - 1).clamp(-1, 1), 0),
-      child: BsStepBadge(
-        label: slowMotion == ShotSlowMotion.off
-            ? texts.editorSlowMotionOff
-            : texts.editorSlowMotionOn(
-                slowMotion == ShotSlowMotion.half ? '0.5' : '0.25',
-                (timeline.outputDuration.inMilliseconds / 1000).toStringAsFixed(
-                  1,
+      child: _withLockMark(
+        isLocked: !ref.watch(
+          featureAccessProvider.select(
+            (FeatureAccess access) => access.canUseSlowMotion,
+          ),
+        ),
+        badge: BsStepBadge(
+          label: slowMotion == ShotSlowMotion.off
+              ? texts.editorSlowMotionOff
+              : texts.editorSlowMotionOn(
+                  slowMotion == ShotSlowMotion.half ? '0.5' : '0.25',
+                  (timeline.outputDuration.inMilliseconds / 1000)
+                      .toStringAsFixed(1),
                 ),
-              ),
-        stepCount: ShotSlowMotion.values.length,
-        step: slowMotion.index,
-        onPressed: () {
-          if (!ref.read(featureAccessProvider).canUseSlowMotion) {
-            unawaited(showProOfferSheet(context, ref));
-            return;
-          }
-          ref
-              .read(editorProvider.notifier)
-              .setSlowMotion(
-                ShotSlowMotion.values[(slowMotion.index + 1) %
-                    ShotSlowMotion.values.length],
-              );
-        },
+          stepCount: ShotSlowMotion.values.length,
+          step: slowMotion.index,
+          // 켜 보는 것은 누구나: PRO 여부는 저장할 때 물음
+          onPressed: () {
+            ref
+                .read(editorProvider.notifier)
+                .setSlowMotion(
+                  ShotSlowMotion.values[(slowMotion.index + 1) %
+                      ShotSlowMotion.values.length],
+                );
+          },
+        ),
       ),
     );
   }
+
+  /// PRO 가 아니면 배지 옆에 작은 꼬리표 (큰 글자에서 폭을 넘으면 함께 줄임)
+  static Widget _withLockMark({
+    required bool isLocked,
+    required Widget badge,
+  }) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: BsSpacing.xs,
+      children: <Widget>[badge, if (isLocked) const BsLockMark()],
+    ),
+  );
 }

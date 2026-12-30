@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,7 +8,6 @@ import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
-import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
@@ -312,7 +309,8 @@ class _LandingFields extends ConsumerWidget {
         // 켜는 것만 잠금: 지우기는 누구나
         isLocked: !isPro && !isEnabled,
         onPicked: apply,
-        onLockedPicked: (_) => unawaited(_offerPro(context, ref, apply)),
+        // 켜 보는 것은 누구나: PRO 여부는 저장할 때 물음
+        onLockedPicked: apply,
       ),
     );
     return LayoutBuilder(
@@ -342,18 +340,6 @@ class _LandingFields extends ConsumerWidget {
         );
       },
     );
-  }
-}
-
-/// PRO 안내 > 샀으면 튐 켜기
-Future<void> _offerPro(
-  BuildContext context,
-  WidgetRef ref,
-  ValueChanged<bool> apply,
-) async {
-  await showProOfferSheet(context, ref);
-  if (context.mounted && ref.read(featureAccessProvider).hasAllLineStyles) {
-    apply(true);
   }
 }
 

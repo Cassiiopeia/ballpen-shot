@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/playback_time_formatter.dart';
+import 'package:ballpen_shot/features/editor/application/pro_save_content.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_batch_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
@@ -15,6 +16,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_parts.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_export_texts.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/detached_save_notice.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/pro_save_sheet.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
@@ -22,7 +24,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart'
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 영상 저장 시트 표시: 옵션 고르기 > 저장을 누르면 전체 저장 화면, 닫힐 때 내보낸 영상 정리
+/// 영상 저장 시트 표시: 옵션 고르기 > 저장(잠긴 항목이 있으면 먼저 물음) > 전체 저장 화면, 닫힐 때 내보낸 영상 정리
 Future<void> showEditorExportSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -31,6 +33,7 @@ Future<void> showEditorExportSheet(
   required VoidCallback onSavePressed,
   required Duration Function()? readSavedDuration,
   required VideoExportRequest Function() readSceneRequest,
+  required Set<ProSaveItem> Function() readProItems,
   ValueNotifier<bool>? mirrorChoice,
   String? title,
   bool isProRequired = false,
@@ -49,6 +52,7 @@ Future<void> showEditorExportSheet(
       onSavePressed: onSavePressed,
       readSavedDuration: readSavedDuration,
       readSceneRequest: readSceneRequest,
+      readProItems: readProItems,
       mirrorChoice: mirrorChoice,
       title: title,
       isProRequired: isProRequired,
@@ -83,6 +87,7 @@ class EditorExportSheet extends ConsumerWidget {
     required this.onSavePressed,
     required this.readSavedDuration,
     required this.readSceneRequest,
+    required this.readProItems,
     this.mirrorChoice,
     this.title,
     this.isProRequired = false,
@@ -107,6 +112,8 @@ class EditorExportSheet extends ConsumerWidget {
   final Duration Function()? readSavedDuration;
   // 저장 화면의 장면에 쓰는 지금 요청
   final VideoExportRequest Function() readSceneRequest;
+  // 지금 저장하려는 내용의 잠긴 PRO 항목 (PRO 면 빈 집합)
+  final Set<ProSaveItem> Function() readProItems;
   // 보관함에서는 저장된 방향을 그대로 사용
   final ValueNotifier<bool>? mirrorChoice;
 
@@ -131,7 +138,7 @@ class EditorExportSheet extends ConsumerWidget {
     if (readSavedDuration == null) return null;
     return '${texts.editorSavedLength} '
         '${PlaybackTimeFormatter.format(readSavedDuration())}\n'
-        '${EditorExportTexts.describeEstimatedSize(ref.watch(effectiveVideoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
+        '${EditorExportTexts.describeEstimatedSize(ref.watch(videoExportOptionsProvider), sourceVideoBytes, sourceShortSidePixels)}';
   }
 
   /// 접힌 옵션 + 전달 버튼 2개 (누르면 만들고 바로 그 동작)
@@ -160,7 +167,7 @@ class EditorExportSheet extends ConsumerWidget {
     ];
   }
 
-  /// 이어 저장은 PRO 확인 먼저 > 고른 전달 동작을 옵션에 담아 내보내기 시작
+  /// 이어 저장은 PRO 확인 먼저 > 잠긴 항목이 있으면 한 번 물음 > 고른 전달 동작을 옵션에 담아 내보내기 시작
   Future<void> _startWith(
     BuildContext context,
     WidgetRef ref,
@@ -170,6 +177,16 @@ class EditorExportSheet extends ConsumerWidget {
       final bool isBought = await showProOfferSheet(context, ref);
       if (!isBought || !context.mounted) return;
     }
+    // 광고 안내보다 먼저, 저장 한 번에 한 번
+    final Set<ProSaveItem> proItems = readProItems();
+    if (proItems.isNotEmpty) {
+      final ProSaveChoice? choice = await showProSaveSheet(context, proItems);
+      if (choice == null || !context.mounted) return;
+      if (choice == ProSaveChoice.withPro) {
+        final bool isBought = await showProOfferSheet(context, ref);
+        if (!isBought || !context.mounted) return;
+      }
+    }
     ref
         .read(videoExportOptionsProvider.notifier)
         .change(
@@ -177,7 +194,11 @@ class EditorExportSheet extends ConsumerWidget {
               current.copyWith(afterAction: afterAction),
         );
     // 광고·권한 창이 저장 화면 위에 뜨도록 화면을 먼저 올림
-    pushExportStage(context, readSceneRequest: readSceneRequest);
+    pushExportStage(
+      context,
+      readSceneRequest: readSceneRequest,
+      isReviewSkipped: proItems.isNotEmpty,
+    );
     onSavePressed();
   }
 

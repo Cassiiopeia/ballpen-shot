@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/video_export_options.dart';
@@ -54,15 +51,12 @@ class EditorExportOptionsPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final VideoExportOptions options = ref.watch(
-      effectiveVideoExportOptionsProvider,
-    );
+    final VideoExportOptions options = ref.watch(videoExportOptionsProvider);
     final bool hasAllChoices = ref.watch(
       featureAccessProvider.select(
         (FeatureAccess access) => access.hasAllExportChoices,
       ),
     );
-    void showOffer() => unawaited(showProOfferSheet(context, ref));
     final VideoExportOptionsNotifier notifier = ref.read(
       videoExportOptionsProvider.notifier,
     );
@@ -102,7 +96,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
               isLocked: (ExportTrajectoryDisplay choice) =>
                   !hasAllChoices &&
                   choice != ExportTrajectoryDisplay.drawAlongPlayback,
-              onLockedPressed: showOffer,
               onSelected: (ExportTrajectoryDisplay choice) => notifier.change(
                 (VideoExportOptions current) =>
                     current.copyWith(trajectoryDisplay: choice),
@@ -117,7 +110,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
             selected: options.playbackSpeed,
             isLocked: (ExportPlaybackSpeed choice) =>
                 !hasAllChoices && choice != ExportPlaybackSpeed.normal,
-            onLockedPressed: showOffer,
             onSelected: (ExportPlaybackSpeed choice) => notifier.change(
               (VideoExportOptions current) =>
                   current.copyWith(playbackSpeed: choice),
@@ -156,7 +148,6 @@ class EditorExportOptionsPanel extends ConsumerWidget {
     required T selected,
     required ValueChanged<T> onSelected,
     bool Function(T choice)? isLocked,
-    VoidCallback? onLockedPressed,
   }) {
     return <Widget>[
       for (final MapEntry<T, String> entry in labels.entries)
@@ -164,9 +155,8 @@ class EditorExportOptionsPanel extends ConsumerWidget {
           label: entry.value,
           isSelected: selected == entry.key,
           isLocked: isLocked?.call(entry.key) ?? false,
-          onPressed: () => (isLocked?.call(entry.key) ?? false)
-              ? onLockedPressed?.call()
-              : onSelected(entry.key),
+          // 잠긴 선택지도 골라짐: PRO 여부는 저장할 때 물음
+          onPressed: () => onSelected(entry.key),
         ),
     ];
   }

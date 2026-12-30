@@ -15,14 +15,12 @@ class ScorecardStyleCardRow extends StatelessWidget {
     required this.scorecard,
     required this.onSelected,
     this.hasAllStyles = true,
-    this.onLockedPressed,
   });
 
   final ShotScorecard scorecard;
   final ValueChanged<ScorecardStyle> onSelected;
   // false: 첫 모양 외에는 자물쇠 (이미 고른 모양은 그대로 선택 표시)
   final bool hasAllStyles;
-  final VoidCallback? onLockedPressed;
 
   // 카드가 작아 모양마다 읽히는 크기로 그림 (영상 폭 390 기준 배율)
   static const Map<ScorecardStyle, double> _previewScales =
@@ -59,8 +57,8 @@ class ScorecardStyleCardRow extends StatelessWidget {
             freeLabel: !hasAllStyles && !_isLocked(style)
                 ? AppLocalizations.of(context).proFreeHeader
                 : null,
-            onPressed: () =>
-                _isLocked(style) ? onLockedPressed?.call() : onSelected(style),
+            // 잠긴 모양도 골라짐: PRO 여부는 저장할 때 물음
+            onPressed: () => onSelected(style),
             preview: ClipRect(
               child: CustomPaint(
                 painter: ShotScorecardPainter(

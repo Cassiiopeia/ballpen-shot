@@ -40,9 +40,7 @@ class EditorExportSummaryRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final VideoExportOptions options = ref.watch(
-      effectiveVideoExportOptionsProvider,
-    );
+    final VideoExportOptions options = ref.watch(videoExportOptionsProvider);
     final ValueNotifier<bool>? choice = mirrorChoice;
     if (choice == null) {
       return _buildRow(context, options, isMirrored: false);

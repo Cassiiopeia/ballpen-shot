@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/editor/application/pro_save_content.dart';
 import 'package:ballpen_shot/features/review/application/review_prompt_coordinator.dart';
 import 'package:ballpen_shot/features/ads/application/ad_coordinator.dart';
 import 'package:ballpen_shot/features/ads/presentation/save_ad_break.dart';
@@ -94,6 +96,14 @@ Future<bool> showShotBatchExportSheet(
       readSceneRequest: () {
         final VideoExportBatchState batch = ref.read(videoExportBatchProvider);
         return batch.items[batch.queue[batch.position]].request;
+      },
+      readProItems: () => <ProSaveItem>{
+        for (final Shot shot in shots)
+          ...findProSaveItems(
+            shot.content,
+            ref.read(videoExportOptionsProvider),
+            ref.read(featureAccessProvider),
+          ),
       },
       onSavePressed: startBatch,
     );

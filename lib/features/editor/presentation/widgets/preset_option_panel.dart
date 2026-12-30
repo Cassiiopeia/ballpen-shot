@@ -1,11 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_match.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_preset_picker.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
@@ -14,7 +11,6 @@ import 'package:ballpen_shot/features/trajectory/domain/trajectory_option_choice
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_default_style_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_style_option_field.dart';
-import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_segmented_control.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
@@ -86,7 +82,8 @@ class PresetOptionPanel extends ConsumerWidget {
       editorProvider.select(
         (EditorState state) => findShownPresetId(
           state.style,
-          hasAllLineStyles: hasAllLineStyles,
+          // 편집에서는 고른 선을 그대로 표시
+          hasAllLineStyles: true,
           pickedPresetId: state.selectedPresetId,
         ),
       ),
@@ -97,16 +94,8 @@ class PresetOptionPanel extends ConsumerWidget {
       hasAllLineStyles: hasAllLineStyles,
       isFreeLabelShown: true,
       onPicked: editorNotifier.applyPreset,
-      onLockedPicked: (TrajectoryPreset preset) => unawaited(
-        showLockedStylePreview(
-          context,
-          ref,
-          preview: preset.styleKeepingUserChoices(
-            ref.read(editorProvider).style,
-          ),
-          onUnlocked: () => editorNotifier.applyPreset(preset),
-        ),
-      ),
+      // 잠긴 선도 골라 써 봄: PRO 여부는 저장할 때 물음
+      onLockedPicked: editorNotifier.applyPreset,
     );
   }
 

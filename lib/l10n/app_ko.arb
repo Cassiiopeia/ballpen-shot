@@ -105,6 +105,23 @@
   "proRowLineStyle": "선 모양",
   "proRowLineDetail": "두께·꼬리·선 끝",
   "proRowEffects": "착지·정점 효과",
+  "proSaveTitle": "PRO 기능이 들어 있어요",
+  "proSaveWithPro": "PRO로 저장",
+  "proSaveItemLine": "선 모양·효과",
+  "proRowSlowMotion": "치는 순간 슬로모션",
+  "proSaveAsFree": "무료로 저장",
+  "proSaveAsTour": "투어로 저장",
+  "proSaveFreeResult": "무료로 저장하면: {values}",
+  "proSaveFreeLine": "투어 선",
+  "proSaveFreeBounce": "튐 없음",
+  "proSaveFreeScorecard": "기본 스코어 표시",
+  "@proSaveFreeResult": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
   "proRowSlowSave": "느린 배속 저장",
   "proRowTrajectoryDisplay": "궤적 표시 방식",
   "proRowScorecard": "스코어 표시 모양",
