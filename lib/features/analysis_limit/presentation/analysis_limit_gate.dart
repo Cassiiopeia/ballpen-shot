@@ -5,10 +5,12 @@ import 'package:ballpen_shot/core/entitlement/daily_analysis_count.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_recorder.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
+import 'package:ballpen_shot/features/library/application/shot_library_state.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/daily_limit_sheet.dart';
+import 'package:ballpen_shot/features/analysis_limit/presentation/partial_start_sheet.dart';
 import 'package:ballpen_shot/features/pro/presentation/pro_offer_sheet.dart';
 import 'package:ballpen_shot/features/video_import/application/temporary_video_copies.dart';
 
@@ -62,7 +64,50 @@ Future<bool> confirmRefind(
   return true;
 }
 
-/// 고른 샷 다시 분석 전: 영상마다 확인 > 통과한 샷 (막힌 영상마다 안내가 뜨지 않게 첫 거절에서 멈춤)
+/// 새 영상을 남은 수보다 많이 골랐으면 한 번 물음 > 시작할 샷 (닫으면 빈 목록, PRO 를 사면 전부)
+/// 남기는 새 영상은 받은 순서(격자 순서)의 앞에서부터
+Future<List<String>> _confirmPartialStart(
+  BuildContext context,
+  WidgetRef ref,
+  List<String> shotIds,
+) async {
+  final int? remaining = await readRemainingAnalysisCount(ref);
+  final ShotLibraryState? library = ref.read(shotLibraryProvider).value;
+  // 남은 수 0 은 영상마다 확인의 '다 썼어요' 안내
+  if (remaining == null || remaining == 0 || library == null) return shotIds;
+  final List<Shot> newShots = <Shot>[
+    for (final String shotId in shotIds)
+      if (library.findShot(shotId) case final Shot shot
+          when shot.isDailyAnalysisUncounted)
+        shot,
+  ];
+  if (newShots.length <= remaining) return shotIds;
+  if (!context.mounted) return const <String>[];
+  final PartialStartChoice? choice = await showPartialStartSheet(
+    context,
+    startingShots: newShots.sublist(0, remaining),
+    library: library,
+  );
+  switch (choice) {
+    case null:
+      return const <String>[];
+    case PartialStartChoice.showPro:
+      if (!context.mounted) return const <String>[];
+      await showProOfferSheet(context, ref);
+      final bool isStillLimited = ref.read(featureAccessProvider).isLimited;
+      return isStillLimited ? const <String>[] : shotIds;
+    case PartialStartChoice.start:
+      final Set<String> skippedShotIds = <String>{
+        for (final Shot shot in newShots.skip(remaining)) shot.id,
+      };
+      return <String>[
+        for (final String shotId in shotIds)
+          if (!skippedShotIds.contains(shotId)) shotId,
+      ];
+  }
+}
+
+/// 고른 샷 다시 분석 전: 남은 수보다 많으면 먼저 물음 > 영상마다 확인 > 통과한 샷 (막힌 영상마다 안내가 뜨지 않게 첫 거절에서 멈춤)
 Future<List<String>> confirmRefinds(
   BuildContext context,
   WidgetRef ref,
@@ -71,7 +116,12 @@ Future<List<String>> confirmRefinds(
   final List<String> acceptedShotIds = <String>[];
   // 아직 대기열에 없는 통과분도 남은 수에서 뺌
   int acceptedNewVideoCount = 0;
-  for (final String shotId in shotIds) {
+  final List<String> requestedShotIds = await _confirmPartialStart(
+    context,
+    ref,
+    shotIds,
+  );
+  for (final String shotId in requestedShotIds) {
     final bool isNewVideo =
         ref
             .read(shotLibraryProvider)

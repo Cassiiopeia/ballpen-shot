@@ -389,6 +389,11 @@
   "tuningDone": "이 휴대폰에 맞춰 뒀어요",
   "tuningNotYet": "아직 최적화 전이에요",
   "tuningRunAgain": "다시 최적화",
+  "limitStartSomeTitle": "{count}개만 분석할까요?",
+  "@limitStartSomeTitle": {"placeholders": {"count": {"type": "int"}}},
+  "limitStartSomeRest": "나머지는 '분석 전'으로 남아요",
+  "limitStartSomeConfirm": "{count}개 분석 시작",
+  "@limitStartSomeConfirm": {"placeholders": {"count": {"type": "int"}}},
   "limitRemainingTitle": "오늘 {count}개 남았어요",
   "@limitRemainingTitle": {
     "placeholders": {
