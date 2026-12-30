@@ -104,6 +104,9 @@ abstract final class BsSizes {
   static const double countBall = 24;
   static const double countBallLarge = 48;
   static const double countBallGap = 6;
+  // 남은 수만큼 시작 확인의 영상 그림
+  static const double partialStartPreviewWidth = 88;
+  static const double partialStartPreviewHeight = 128;
   // 분석 카드의 그림 + 진행 고리 지름
   static const double analysisCardRing = 52;
   // 얇은 진행 막대 굵기 (보관함 칸 아래, 분석 카드, 편집기 단계 막대)

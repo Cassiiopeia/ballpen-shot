@@ -15,7 +15,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_spacing.dart';
 import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
-/// 오늘 분석 안내: 공 > 남은 수만큼만 시작(나머지는 분석 전) 또는 다 씀(다시 열리는 때) > PRO 보기. 반환: 닫을 때 제한이 풀렸는지
+/// 오늘 분석 안내 (남은 수 또는 다 씀): 공 > 다시 열리는 때 > PRO 보기. 반환: 닫을 때 제한이 풀렸는지
 Future<bool> showDailyLimitSheet(BuildContext context, WidgetRef ref) async {
   final bool shouldShowOffer =
       await showBsBottomSheet<bool>(
@@ -67,14 +67,12 @@ class DailyLimitSheet extends ConsumerWidget {
         const SizedBox(height: BsSpacing.lg),
         BsHeadline(
           remaining > 0
-              ? texts.limitStartingOnlyTitle(remaining)
+              ? texts.limitRemainingTitle(remaining)
               : texts.limitTitle(FeatureAccess.freeDailyAnalysisCount),
         ),
         const SizedBox(height: BsSpacing.xs),
         BsWordText(
-          remaining > 0
-              ? texts.limitStartingRest
-              : formatResetLine(texts, resetAt, now),
+          formatResetLine(texts, resetAt, now),
           textAlign: TextAlign.center,
           style: BsTypography.body.copyWith(color: BsColors.textSecondary),
         ),
@@ -87,8 +85,7 @@ class DailyLimitSheet extends ConsumerWidget {
         ),
         const SizedBox(height: BsSpacing.sm),
         BsPillButton(
-          // 남은 수가 있으면 닫은 뒤 그만큼 시작
-          label: remaining > 0 ? texts.commonConfirm : texts.commonClose,
+          label: texts.commonClose,
           isExpanded: true,
           isTextOnly: true,
           onPressed: () => Navigator.of(context).pop(false),
