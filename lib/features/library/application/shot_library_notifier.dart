@@ -98,12 +98,14 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
     return createdIndex.shots.last.id;
   }
 
-  /// 분석할 새 샷 만들기(분석 기록 pending, 분석을 시작하면 하루 분석 수에 셈) > 만든 샷 (실패 시 사유를 기록하고 null)
+  /// 분석할 새 샷 만들기(분석을 시작하면 하루 분석 수에 셈) > 만든 샷 (실패 시 사유를 기록하고 null)
+  /// 분석 기록: 바로 분석이면 pending, isWaitingForStart면 없이 고른 구간만 남김 (대기열·재예약 대상 아님, #1120)
   Future<Shot?> createAnalyzingShot({
     required String sourceVideoPath,
     required double videoAspectRatio,
     required ShotContent content,
     AnalysisRange? analysisRange,
+    bool isWaitingForStart = false,
   }) async {
     Shot? createdShot;
     await _applyChange('create', () async {
@@ -111,10 +113,13 @@ class ShotLibraryNotifier extends AsyncNotifier<ShotLibraryState> {
         sourceVideoPath: sourceVideoPath,
         videoAspectRatio: videoAspectRatio,
         content: content,
-        analysis: ShotAnalysis(
-          status: ShotAnalysisStatus.pending,
-          analysisRange: analysisRange,
-        ),
+        analysis: isWaitingForStart
+            ? null
+            : ShotAnalysis(
+                status: ShotAnalysisStatus.pending,
+                analysisRange: analysisRange,
+              ),
+        clearedAnalysisRange: isWaitingForStart ? analysisRange : null,
         isDailyAnalysisUncounted: true,
       );
       createdShot = index.shots.last;

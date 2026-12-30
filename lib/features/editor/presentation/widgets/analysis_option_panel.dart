@@ -4,23 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
-import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
 import 'package:ballpen_shot/features/auto_track/application/analysis_accuracy_mode_provider.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_notifier.dart';
 import 'package:ballpen_shot/features/auto_track/application/auto_track_state.dart';
 import 'package:ballpen_shot/features/auto_track/domain/analysis_method_settings.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_custom_settings_section.dart';
 import 'package:ballpen_shot/features/auto_track/presentation/widgets/analysis_method_picker.dart';
-import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
 import 'package:ballpen_shot/features/editor/application/editor_impact_pick_actions.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
+import 'package:ballpen_shot/features/editor/application/editor_start_prompt_provider.dart';
 import 'package:ballpen_shot/features/editor/application/impact_pick_notifier.dart';
-import 'package:ballpen_shot/features/editor/application/editor_session.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome.dart';
 import 'package:ballpen_shot/features/editor/application/last_analysis_outcome_notifier.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_line.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_option_layout.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_start_analysis_prompt.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_bottom_sheet.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_pill_button.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_sheet_title.dart';
@@ -65,7 +64,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 지난 분석 결과 한 줄(분석 대기·진행 중이면 숨김) | 치는 순간 지정 + 자동 분석 버튼(분석할 영상이 있을 때만)
+  /// 지난 분석 결과 한 줄(분석 대기·진행 중이면 숨김) | 치는 순간 지정 + 자동 분석 버튼(분석할 영상이 있고 영상 위 '분석 시작'이 없을 때만)
   Widget _buildFooter(WidgetRef ref) {
     final bool canAnalyze = ref.watch(
       autoTrackProvider.select((AutoTrackState state) => state.canAnalyze),
@@ -79,8 +78,14 @@ class AnalysisOptionPanel extends ConsumerWidget {
         (EditorState state) => state.currentContent.hasDrawnLine,
       ),
     );
+    // 분석 전 영상은 영상 위 '분석 시작'이 대신함 (#1120)
+    final bool isStartPromptShown = ref.watch(
+      editorShouldShowStartPromptProvider,
+    );
     final LastAnalysisOutcome? outcome =
-        hasDrawnLine && lastOutcome?.kind == LastAnalysisOutcomeKind.notFound
+        isStartPromptShown ||
+            (hasDrawnLine &&
+                lastOutcome?.kind == LastAnalysisOutcomeKind.notFound)
         ? null
         : lastOutcome;
     // 분석 중에는 아래 진행 줄(EditorAnalysisIndicator)이 대신함
@@ -96,7 +101,7 @@ class AnalysisOptionPanel extends ConsumerWidget {
     final List<BsPillButton> buttons = <BsPillButton>[
       if (canAnalyze) ...<BsPillButton>[
         _buildPickImpactButton(ref),
-        _buildAnalyzeButton(ref),
+        if (!isStartPromptShown) _buildAnalyzeButton(ref),
       ],
     ];
     return LayoutBuilder(
@@ -166,34 +171,14 @@ class AnalysisOptionPanel extends ConsumerWidget {
     );
   }
 
-  /// 샷은 다시 찾기 확인 > 화면 밖 분석 연결이 있으면 대기열에서, 없으면 편집기 안에서 분석
   BsPillButton _buildAnalyzeButton(WidgetRef ref) {
-    final EditorAnalysisLink? analysisLink = ref.watch(
-      editorSessionProvider.select(
-        (EditorSession session) => session.analysisLink,
-      ),
-    );
     return BsPillButton(
       label: AppLocalizations.of(ref.context).editorAutoAnalyze,
       icon: Icons.auto_fix_high_rounded,
       isPrimary: true,
       isCompact: true,
-      onPressed: () => unawaited(_analyzeAfterLimitCheck(ref, analysisLink)),
+      onPressed: () => unawaited(startEditorAnalysis(ref)),
     );
-  }
-
-  Future<void> _analyzeAfterLimitCheck(
-    WidgetRef ref,
-    EditorAnalysisLink? analysisLink,
-  ) async {
-    final String? shotId = ref.read(editorSessionProvider).shotId;
-    final BuildContext context = ref.context;
-    if (shotId != null && !await confirmRefind(context, ref, shotId)) return;
-    if (analysisLink != null) {
-      analysisLink.restartAnalysis();
-    } else {
-      await ref.read(autoTrackProvider.notifier).restart();
-    }
   }
 
   /// 직접 설정 시트: 제목 + 3항목 (고르면 바로 저장, 영상과 카드 예상 시간에 바로 반영)

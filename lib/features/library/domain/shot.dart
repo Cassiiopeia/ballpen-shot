@@ -88,6 +88,9 @@ class Shot {
   /// 편집 화면에서 궤적을 바꿔 저장했는지 (다시 분석으로 교체하기 전 확인용, 자동 결과로 교체되면 false)
   final bool hasUserEditedFlights;
 
+  /// 영상만 넣고 아직 분석을 시작하지 않음: 분석 기록이 없고 하루 분석 수에도 안 셈 (#1120)
+  bool get isWaitingForAnalysis => analysis == null && isDailyAnalysisUncounted;
+
   /// 새 영상인데 아직 하루 분석 수에 넣지 않음 (분석을 시작하면 한 번 셈, 이전 저장분은 false)
   final bool isDailyAnalysisUncounted;
 

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/failure/failure_reason.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/analysis_limit/presentation/analysis_limit_gate.dart';
@@ -14,7 +15,13 @@ import 'package:ballpen_shot/features/editor/presentation/pages/editor_page.dart
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/presentation/design/components/bs_fade_scale_route.dart';
 
-/// 새 영상 열기 감싸기 (한 개): 남은 분석 수 확인 > 긴 영상이면 전체·구간 확인 > 거절이면 임시 사본을 지우고 고르지 않은 것으로
+/// 저장된 등급을 읽은 뒤의 '고르면 바로 분석' 여부
+Future<bool> _readCanAutoStart(WidgetRef ref) async {
+  await ref.read(featureAccessProvider.notifier).restored;
+  return ref.read(featureAccessProvider).canAutoStartAnalysis;
+}
+
+/// 새 영상 열기 감싸기 (한 개): 긴 영상이면 전체·구간 확인 > 거절이면 임시 사본을 지우고 고르지 않은 것으로
 Future<SwingVideoPickResult> Function() guardNewVideo(
   BuildContext context,
   WidgetRef ref,
@@ -23,18 +30,14 @@ Future<SwingVideoPickResult> Function() guardNewVideo(
   final SwingVideoPickResult pickResult = await openVideo();
   final VideoPlayerController? controller = pickResult.controller;
   if (controller == null || !context.mounted) return pickResult;
-  // 한도 먼저 (분석할 수 없으면 길이를 묻지 않음, #845)
-  final bool isWithinLimit = await confirmNewVideo(
-    context,
-    ref,
-    pickResult.sourceVideoPath,
-  );
-  if (isWithinLimit && context.mounted) {
+  final bool isAutoStart = await _readCanAutoStart(ref);
+  if (context.mounted) {
     try {
       final SwingVideoPickResult? confirmed = await _confirmAnalysisScope(
         context,
         ref,
         pickResult,
+        isAnalysisStarting: isAutoStart,
       );
       if (confirmed != null) return confirmed;
     } catch (error) {
@@ -59,8 +62,9 @@ Future<SwingVideoPickResult> Function() guardNewVideo(
 Future<SwingVideoPickResult?> _confirmAnalysisScope(
   BuildContext context,
   WidgetRef ref,
-  SwingVideoPickResult pickResult,
-) async {
+  SwingVideoPickResult pickResult, {
+  required bool isAnalysisStarting,
+}) async {
   final Duration videoDuration = pickResult.controller!.value.duration;
   final String? videoPath = pickResult.sourceVideoPath;
   while (true) {
@@ -71,6 +75,7 @@ Future<SwingVideoPickResult?> _confirmAnalysisScope(
       videoDuration,
       // 구간은 샷을 만드는 환경에서만 (파일 경로가 있어야 다시 열 수 있음)
       canTrim: videoPath != null,
+      isAnalysisStarting: isAnalysisStarting,
     );
     switch (choice) {
       case LongAnalysisChoice.analyze:
@@ -93,22 +98,17 @@ Future<SwingVideoPickResult?> _confirmAnalysisScope(
   }
 }
 
-/// 새 영상 여러 개: 남은 분석 수 확인 > 합친 길이가 길면 한 번 확인 > 남은 수 재확인 > 분석할 영상 (거절이면 임시 사본을 지우고 빈 목록)
+/// 새 영상 여러 개: 바로 분석하는 등급만 합친 길이가 길면 한 번 확인 > 가져올 영상 (거절이면 임시 사본을 지우고 빈 목록)
 Future<List<String>> confirmNewVideoBatch(
   BuildContext context,
   WidgetRef ref,
   List<String> videoPaths, {
   required Future<Duration?> Function(String videoFilePath) readVideoDuration,
 }) async {
-  final List<String> accepted = await confirmNewVideos(
-    context,
-    ref,
-    videoPaths,
-  );
-  if (accepted.isEmpty) return accepted;
+  if (!await _readCanAutoStart(ref)) return videoPaths;
   // 길이를 못 읽은 영상은 합계에서 뺌
   Duration totalDuration = Duration.zero;
-  for (final String path in accepted) {
+  for (final String path in videoPaths) {
     totalDuration += await readVideoDuration(path) ?? Duration.zero;
   }
   if (context.mounted &&
@@ -116,14 +116,12 @@ Future<List<String>> confirmNewVideoBatch(
             context,
             ref,
             totalDuration,
-            videoCount: accepted.length,
+            videoCount: videoPaths.length,
           ) ==
-          LongAnalysisChoice.analyze &&
-      context.mounted) {
-    // 확인창이 떠 있는 동안 다른 영상이 자리를 썼을 수 있음 (#827)
-    return confirmNewVideos(context, ref, accepted);
+          LongAnalysisChoice.analyze) {
+    return videoPaths;
   }
-  await deleteUnanalyzedVideos(accepted);
+  await deleteUnanalyzedVideos(videoPaths);
   return const <String>[];
 }
 

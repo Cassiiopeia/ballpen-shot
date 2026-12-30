@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
-import 'package:ballpen_shot/features/analysis_limit/application/reserved_new_video_count_provider.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_job.dart';
 import 'package:ballpen_shot/features/analysis_queue/application/analysis_queue_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_analysis_link.dart';
@@ -36,7 +35,7 @@ final backgroundAnalysisCoordinatorProvider =
       return coordinator;
     });
 
-/// 자동 분석과 보관함 연결: 고른 영상을 샷으로 만들어 대기열에 넣기, 작업 상태를 샷의 분석 기록·격자 칸 진행에 반영,
+/// 자동 분석과 보관함 연결: 고른 영상을 샷으로 만들어 (바로 분석하는 등급만) 대기열에 넣기, 작업 상태를 샷의 분석 기록·격자 칸 진행에 반영,
 /// 다시 분석 예약(편집기 1개·보관함 여러 개), 대기열에 없는 끝나지 않은 분석 재예약, 삭제 대기·삭제된 샷의 작업 정리, 편집기용 분석 연결 만들기
 /// 저장이나 자동 분석을 쓸 수 없는 환경(웹)에서는 아무것도 하지 않음
 class BackgroundAnalysisCoordinator {
@@ -69,30 +68,20 @@ class BackgroundAnalysisCoordinator {
   bool get isAvailable =>
       _ref.read(isShotLibrarySupportedProvider) && _queue.isAnalysisSupported;
 
-  ReservedNewVideoCountNotifier get _reservation =>
-      _ref.read(reservedNewVideoCountProvider.notifier);
-
-  /// 영상 하나: 남은 분석 수 1개를 잡아 둠 > 샷 만들기 > 만든 샷 (만들 수 없으면 null)
+  /// 영상 하나: 샷 만들기 > 만든 샷 (만들 수 없으면 null)
   Future<Shot?> importVideo({
     required String sourceVideoPath,
     required double videoAspectRatio,
     bool shouldRunNext = false,
     AnalysisRange? analysisRange,
-  }) async {
-    _reservation.reserve(1);
-    try {
-      return await _importShot(
-        sourceVideoPath: sourceVideoPath,
-        videoAspectRatio: videoAspectRatio,
-        shouldRunNext: shouldRunNext,
-        analysisRange: analysisRange,
-      );
-    } finally {
-      if (_ref.mounted) _reservation.release(1);
-    }
-  }
+  }) => _importShot(
+    sourceVideoPath: sourceVideoPath,
+    videoAspectRatio: videoAspectRatio,
+    shouldRunNext: shouldRunNext,
+    analysisRange: analysisRange,
+  );
 
-  /// 샷 만들기(분석 기록 pending) > 대기열에 넣기
+  /// 샷 만들기 > 바로 분석하는 등급만 대기열에 넣기 (무료는 '분석 시작' 때)
   Future<Shot?> _importShot({
     required String sourceVideoPath,
     required double videoAspectRatio,
@@ -104,8 +93,11 @@ class BackgroundAnalysisCoordinator {
       final bool isMirrored = await _ref
           .read(newShotMirrorProvider.notifier)
           .readIsMirrored();
-      // 저장된 등급을 읽은 뒤에 기본 선을 정함 (구매자의 선이 투어로 바뀌지 않게)
+      // 저장된 등급을 읽은 뒤에 기본 선·자동 분석을 정함 (구매자의 선이 투어로 바뀌지 않게)
       await _ref.read(featureAccessProvider.notifier).restored;
+      final bool isAutoStart = _ref
+          .read(featureAccessProvider)
+          .canAutoStartAnalysis;
       final Shot? shot = await _ref
           .read(shotLibraryProvider.notifier)
           .createAnalyzingShot(
@@ -116,23 +108,21 @@ class BackgroundAnalysisCoordinator {
               isMirrored: isMirrored,
             ).content,
             analysisRange: analysisRange,
+            isWaitingForStart: !isAutoStart,
           );
       if (shot == null || !_ref.mounted) return null;
-      _enqueueShot(shot, shouldRunNext: shouldRunNext);
+      if (isAutoStart) _enqueueShot(shot, shouldRunNext: shouldRunNext);
       return shot;
     });
   }
 
-  /// 영상 여러 개: 고른 순서대로 하나씩 샷을 만들어 대기열에 넣기 (샷 저장이 실패하면 거기서 멈추고 안내)
+  /// 영상 여러 개: 고른 순서대로 하나씩 샷 만들기 (바로 분석하는 등급만 대기열에, 샷 저장이 실패하면 거기서 멈추고 안내)
   /// 가져오는 동안 분석 시작은 미룸. 진행·취소·저장 공간 확인은 VideoImportRunner, 이미 가져오는 중이면 끝난 뒤 이어서 (겹치지 않게)
   Future<void> importVideos(
     List<String> sourceVideoPaths, {
     required Future<double?> Function(String videoFilePath)
     readVideoAspectRatio,
   }) {
-    // 요청 즉시 전부 잡아 두고 샷이 생길 때마다 하나씩 풂 (샷은 대기열에서 셈)
-    int reservedCount = sourceVideoPaths.length;
-    _reservation.reserve(reservedCount);
     final Future<void> previousImport = _importTail;
     final Future<void> imported = previousImport.then(
       (_) => _queue.holdStartWhile(
@@ -152,10 +142,6 @@ class BackgroundAnalysisCoordinator {
                   await readVideoAspectRatio(sourceVideoPath) ??
                   Shot.defaultVideoAspectRatio,
             );
-            if (shot != null && _ref.mounted) {
-              reservedCount--;
-              _reservation.release(1);
-            }
             return shot == null
                 ? ImportedVideoResult.saveFailed
                 : ImportedVideoResult.savedAsShot;
@@ -163,13 +149,9 @@ class BackgroundAnalysisCoordinator {
         ).run(sourceVideoPaths),
       ),
     );
-    // 취소·저장 실패로 못 가져온 영상은 남은 수에 되돌림
-    final Future<void> thisImport = imported.whenComplete(() {
-      if (_ref.mounted) _reservation.release(reservedCount);
-    });
     // 앞 실행이 실패해도 다음 요청은 이어서
-    _importTail = thisImport.catchError((Object _) {});
-    return thisImport;
+    _importTail = imported.catchError((Object _) {});
+    return imported;
   }
 
   /// 편집기가 그 샷의 분석을 따라가고 다시 분석·취소할 연결 (쓸 수 없는 환경이면 null)
@@ -206,7 +188,7 @@ class BackgroundAnalysisCoordinator {
     });
   }
 
-  /// 보관함 다시 분석: 받은 순서대로 대기 줄 끝에, 끝나면 확인된 타구로 궤적 교체 (이미 대기·분석 중인 샷은 건너뜀)
+  /// 보관함 분석 시작·다시 분석: 받은 순서대로 대기 줄 끝에, 끝나면 확인된 타구로 궤적 교체 (분석 전 샷은 교체하지 않음, 이미 대기·분석 중인 샷은 건너뜀)
   Future<void> reanalyzeShots(List<String> shotIds) async {
     final Set<String> activeShotIds = ShotAnalysisJobReader.toProgressByShotId(
       _ref.read(analysisQueueProvider),
@@ -221,9 +203,12 @@ class BackgroundAnalysisCoordinator {
       ' skipped=${shotIds.length - requestedShotIds.length}',
     );
     for (final String shotId in requestedShotIds) {
+      // 처음 분석하는 샷은 직접 그린 선을 지우지 않음
+      final bool isFirstAnalysis =
+          _readLibrary()?.findShot(shotId)?.isWaitingForAnalysis ?? false;
       await _requestAnalysis(
         shotId,
-        shouldReplaceFlights: true,
+        shouldReplaceFlights: !isFirstAnalysis,
         shouldRunNext: false,
       );
       if (!_ref.mounted) return;

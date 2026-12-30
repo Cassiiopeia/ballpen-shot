@@ -72,7 +72,7 @@ class ShotSelectionActionBar extends ConsumerWidget {
         hasSelection && selectedShots.every((Shot shot) => shot.isFavorite);
     final AppLocalizations texts = AppLocalizations.of(context);
     final List<String> labels = <String>[
-      texts.libraryBarReanalyze,
+      _reanalyzeLabel(texts),
       texts.libraryBarFavorite,
       texts.libraryBarLine,
       texts.libraryBarSave,
@@ -161,9 +161,13 @@ class ShotSelectionActionBar extends ConsumerWidget {
           child: _buildBarPanel(inset: _mainPanelInset, <Widget>[
             _buildAction(
               labelFit: labelFit,
-              label: texts.libraryBarReanalyze,
-              semanticLabel: texts.commonReanalyze,
-              icon: Icons.refresh_rounded,
+              label: _reanalyzeLabel(texts),
+              semanticLabel: _isStartOnly
+                  ? texts.analysisStart
+                  : texts.commonReanalyze,
+              icon: _isStartOnly
+                  ? Icons.play_arrow_rounded
+                  : Icons.refresh_rounded,
               onPressed: canReanalyze
                   ? () => _onReanalyzePressed(context, texts)
                   : null,
@@ -263,7 +267,15 @@ class ShotSelectionActionBar extends ConsumerWidget {
     );
   }
 
-  /// 다시 분석: 직접 고친 선이 섞였으면 한 번 확인 > 받은 동작
+  // 고른 샷이 모두 분석 전: 첫 칸이 '분석 시작'
+  bool get _isStartOnly =>
+      selectedShots.isNotEmpty &&
+      selectedShots.every((Shot shot) => shot.isWaitingForAnalysis);
+
+  String _reanalyzeLabel(AppLocalizations texts) =>
+      _isStartOnly ? texts.analysisStart : texts.libraryBarReanalyze;
+
+  /// 분석 시작·다시 분석: 직접 고친 선이 바뀔 샷이 섞였으면 한 번 확인 > 받은 동작
   Future<void> _onReanalyzePressed(
     BuildContext context,
     AppLocalizations texts,
@@ -271,7 +283,10 @@ class ShotSelectionActionBar extends ConsumerWidget {
     final ValueChanged<List<Shot>>? onReanalyzeConfirmed =
         this.onReanalyzeConfirmed;
     if (onReanalyzeConfirmed == null) return;
-    if (selectedShots.any((Shot shot) => shot.hasUserEditedFlights)) {
+    // 분석 전 샷의 선은 분석해도 남음
+    if (selectedShots.any(
+      (Shot shot) => shot.hasUserEditedFlights && !shot.isWaitingForAnalysis,
+    )) {
       final bool isConfirmed = await showBsConfirmDialog(
         context: context,
         title: texts.libraryReanalyzeTitle,

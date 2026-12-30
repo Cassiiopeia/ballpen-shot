@@ -8,7 +8,7 @@ import 'package:ballpen_shot/presentation/design/components/bs_confirm_dialog.da
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
 import 'package:ballpen_shot/core/preferences/app_preference_store.dart';
 import 'package:ballpen_shot/core/preferences/debug_mode_notifier.dart';
-import 'package:ballpen_shot/features/analysis_limit/application/remaining_analysis_provider.dart';
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/home/application/background_analysis_coordinator.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_pick_result.dart';
 import 'package:ballpen_shot/features/home/application/swing_video_picker.dart';
@@ -39,7 +39,7 @@ void main() {
     if (folder.existsSync()) folder.deleteSync(recursive: true);
   });
 
-  // 남은 분석 수 제한 없음(PRO), 영상 하나의 길이를 받아 확인 흐름 실행
+  // 고르면 바로 분석하는 등급(PRO), 영상 하나의 길이를 받아 확인 흐름 실행
   Future<AppLocalizations> startBatch(
     WidgetTester tester, {
     required Duration eachDuration,
@@ -47,11 +47,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          // 저장된 등급·오늘 분석 수 읽기가 파일 없이 끝나게
-          appPreferenceStoreProvider.overrideWithValue(
-            MemoryAppPreferenceStore(),
-          ),
-          remainingAnalysisCountProvider.overrideWithValue(null),
+          // 저장된 등급 읽기가 파일 없이 끝나게
+          appPreferenceStoreProvider.overrideWithValue(_proPreferences()),
         ],
         child: MaterialApp(
           theme: buildBsTheme(),
@@ -105,11 +102,11 @@ void main() {
     final AppLocalizations texts = await AppLocalizations.delegate.load(
       const Locale('ko'),
     );
-    // 행: 이름, 남은 분석 수, 영상 길이, 고르기 동작, 확인창에서 누를 것
+    // 행: 이름, 무료 여부, 영상 길이, 고르기 동작, 확인창에서 누를 것
     final List<
       ({
         String name,
-        int? remaining,
+        bool isFree,
         Duration eachDuration,
         _PickBehavior behavior,
         String? tapText,
@@ -120,7 +117,7 @@ void main() {
         <
           ({
             String name,
-            int? remaining,
+            bool isFree,
             Duration eachDuration,
             _PickBehavior behavior,
             String? tapText,
@@ -128,16 +125,16 @@ void main() {
           })
         >[
           (
-            name: 'limit dialog cancel',
-            remaining: 1,
-            eachDuration: const Duration(seconds: 1),
+            name: 'free takes long videos without asking (#1120)',
+            isFree: true,
+            eachDuration: const Duration(hours: 1),
             behavior: _PickBehavior.multiple,
-            tapText: texts.commonCancel,
-            isImportExpected: false,
+            tapText: null,
+            isImportExpected: true,
           ),
           (
             name: 'card cancel during copy, then long dialog cancel',
-            remaining: null,
+            isFree: false,
             eachDuration: const Duration(hours: 1),
             behavior: _PickBehavior.cancelledByCard,
             tapText: texts.commonCancel,
@@ -145,7 +142,7 @@ void main() {
           ),
           (
             name: 'no video could be copied',
-            remaining: null,
+            isFree: false,
             eachDuration: Duration.zero,
             behavior: _PickBehavior.nothingCopied,
             tapText: null,
@@ -153,7 +150,7 @@ void main() {
           ),
           (
             name: 'picker throws',
-            remaining: null,
+            isFree: false,
             eachDuration: Duration.zero,
             behavior: _PickBehavior.throws,
             tapText: null,
@@ -161,7 +158,7 @@ void main() {
           ),
           (
             name: 'accepted keeps state for the import',
-            remaining: null,
+            isFree: false,
             eachDuration: const Duration(seconds: 1),
             behavior: _PickBehavior.multiple,
             tapText: null,
@@ -177,9 +174,8 @@ void main() {
       final ProviderContainer container = ProviderContainer(
         overrides: [
           appPreferenceStoreProvider.overrideWithValue(
-            MemoryAppPreferenceStore(),
+            row.isFree ? MemoryAppPreferenceStore() : _proPreferences(),
           ),
-          remainingAnalysisCountProvider.overrideWithValue(row.remaining),
         ],
       );
       await tester.pumpWidget(
@@ -282,6 +278,11 @@ void main() {
     expect(find.text('ask'), findsOneWidget);
   });
 }
+
+/// PRO 구매가 저장된 설정 (무료는 저장값 없음)
+AppPreferenceStore _proPreferences() =>
+    MemoryAppPreferenceStore()
+      ..writeBool(FeatureAccessNotifier.proPreferenceKey, isEnabled: true);
 
 /// 고르기 동작: 여러 개, 복사 중 카드 취소, 하나도 복사 못 함, 예외
 enum _PickBehavior { multiple, cancelledByCard, nothingCopied, throws }

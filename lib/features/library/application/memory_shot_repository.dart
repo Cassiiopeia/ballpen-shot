@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
@@ -34,6 +35,7 @@ class MemoryShotRepository implements ShotRepository {
     required ShotContent content,
     ShotAnalysis? analysis,
     bool isDailyAnalysisUncounted = false,
+    AnalysisRange? clearedAnalysisRange,
   }) async {
     final DateTime now = _readNow();
     _createdShotCount++;
@@ -44,6 +46,7 @@ class MemoryShotRepository implements ShotRepository {
       content: content,
       analysis: analysis,
       isDailyAnalysisUncounted: isDailyAnalysisUncounted,
+      clearedAnalysisRange: clearedAnalysisRange,
       createdAt: now,
       updatedAt: now,
     );

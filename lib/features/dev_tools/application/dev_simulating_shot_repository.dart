@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/dev_tools/application/dev_simulation.dart';
 import 'package:ballpen_shot/features/library/application/shot_repository.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
@@ -64,6 +65,7 @@ class DevSimulatingShotRepository implements ShotRepository {
     required ShotContent content,
     ShotAnalysis? analysis,
     bool isDailyAnalysisUncounted = false,
+    AnalysisRange? clearedAnalysisRange,
   }) {
     _throwIfSaveFailureSimulated();
     return _inner.createShot(
@@ -72,6 +74,7 @@ class DevSimulatingShotRepository implements ShotRepository {
       content: content,
       analysis: analysis,
       isDailyAnalysisUncounted: isDailyAnalysisUncounted,
+      clearedAnalysisRange: clearedAnalysisRange,
     );
   }
 

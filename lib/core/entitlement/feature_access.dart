@@ -176,6 +176,9 @@ class FeatureAccess {
   /// 제한 대상: 무료이면서 살 방법이 있을 때 (살 방법 없이 막지 않음)
   bool get isLimited => !isPro && isProOffered;
 
+  /// 영상을 고르면 바로 분석하는지 (false면 '분석 시작'을 눌러야 시작, #1120)
+  bool get canAutoStartAnalysis => !isLimited;
+
   /// 선 모양 19종과 두께·꼬리·효과 (false면 투어 고정, 색은 자유)
   bool get hasAllLineStyles => !isLimited;
 

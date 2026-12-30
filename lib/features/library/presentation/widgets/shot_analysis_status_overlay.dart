@@ -13,7 +13,7 @@ import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 격자 칸 분석 상태 (영상 가림 최소): 아래 얇은 막대 + 왼쪽 아래 작은 표시 (영상 길이도 같은 줄에 배치)
 /// 분석 중 = 진행 막대, 대기 = 칸 어둡게 + 빈 막대 + 시계, 실패 = 위험 색 막대 + "실패", 멈춤 = 칸 어둡게 + "멈춤" 딱지, 후보만·못 찾음·적용 대기 = 작은 딱지
-/// 타구를 찾아 궤적이 그려진 샷과 분석 기록이 없는 샷은 아무것도 없음
+/// 아직 분석을 시작하지 않은 샷은 "분석 전" 딱지, 타구를 찾아 궤적이 그려진 샷은 아무것도 없음
 class ShotAnalysisStatusOverlay extends ConsumerWidget {
   const ShotAnalysisStatusOverlay({
     super.key,
@@ -111,7 +111,11 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
         analysis?.status == ShotAnalysisStatus.pending) {
       return _TileAnalysisState.waiting;
     }
-    if (analysis == null) return _TileAnalysisState.none;
+    if (analysis == null) {
+      return shot.isWaitingForAnalysis && !shot.content.hasDrawnLine
+          ? _TileAnalysisState.notStarted
+          : _TileAnalysisState.none;
+    }
     if (analysis.status == ShotAnalysisStatus.failed) {
       return _TileAnalysisState.failed;
     }
@@ -137,6 +141,10 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
         shadows: const <Shadow>[
           Shadow(color: BsColors.handleOutline, blurRadius: BsSpacing.xs),
         ],
+      ),
+      _TileAnalysisState.notStarted => BsTileBadge(
+        key: const ValueKey<String>('notStarted'),
+        label: texts.libraryBadgeNotAnalyzed,
       ),
       _TileAnalysisState.paused => BsTileBadge(
         key: const ValueKey<String>('paused'),
@@ -175,6 +183,7 @@ class ShotAnalysisStatusOverlay extends ConsumerWidget {
 /// 칸 분석 표시 상태
 enum _TileAnalysisState {
   none,
+  notStarted,
   waiting,
   analyzing,
   paused,
