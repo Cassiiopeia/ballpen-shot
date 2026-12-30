@@ -11,6 +11,7 @@ import 'package:ballpen_shot/features/trajectory/domain/free_line_style.dart';
 enum ProSaveItem { line, bounce, slowMotion, halfSpeed, fullPath, scorecard }
 
 /// 저장·공유의 판단 한 곳: 지금 등급으로 저장할 수 없는 항목 (PRO 면 빈 집합)
+/// 원본 영상 저장은 그림이 없어 선·튐·스코어 표시는 세지 않음 (배속·슬로모션은 적용됨)
 Set<ProSaveItem> findProSaveItems(
   ShotContent content,
   VideoExportOptions options,
@@ -23,17 +24,20 @@ Set<ProSaveItem> findProSaveItems(
       options.isTrajectoryIncluded &&
       options.trajectoryDisplay != options.toFreeChoices().trajectoryDisplay)
     ProSaveItem.fullPath,
-  if (!access.hasAllLineStyles &&
+  if (options.isTrajectoryIncluded &&
+      !access.hasAllLineStyles &&
       content.style != toFreeLineStyle(content.style))
     ProSaveItem.line,
-  if (!access.hasAllLineStyles &&
+  if (options.isTrajectoryIncluded &&
+      !access.hasAllLineStyles &&
       content.flights.any(
         (BallFlight flight) => flight.bounceRestOffset != null,
       ))
     ProSaveItem.bounce,
   if (!access.canUseSlowMotion && content.clipEdit.supportedSlowFactor != 1)
     ProSaveItem.slowMotion,
-  if (!access.hasAllScorecardStyles &&
+  if (options.isTrajectoryIncluded &&
+      !access.hasAllScorecardStyles &&
       content.overlay.scorecard.hasContent &&
       content.overlay.scorecard.style != ScorecardStyle.values.first)
     ProSaveItem.scorecard,
