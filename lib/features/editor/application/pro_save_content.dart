@@ -1,0 +1,56 @@
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/editor/application/supported_slow_factor.dart';
+import 'package:ballpen_shot/features/library/domain/shot_clip_edit.dart';
+import 'package:ballpen_shot/features/library/domain/shot_content.dart';
+import 'package:ballpen_shot/features/shot_overlay/domain/shot_scorecard.dart';
+import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
+import 'package:ballpen_shot/features/trajectory/domain/free_line_style.dart';
+
+/// 저장 결과에 들어가는 PRO 항목 (저장 전 안내 창의 한 줄)
+enum ProSaveItem { line, bounce, slowMotion, scorecard }
+
+/// 저장·공유의 판단 한 곳: 지금 등급으로 저장할 수 없는 항목 (PRO 면 빈 집합)
+Set<ProSaveItem> findProSaveItems(ShotContent content, FeatureAccess access) =>
+    <ProSaveItem>{
+      if (!access.hasAllLineStyles &&
+          content.style != toFreeLineStyle(content.style))
+        ProSaveItem.line,
+      if (!access.hasAllLineStyles &&
+          content.flights.any(
+            (BallFlight flight) => flight.bounceRestOffset != null,
+          ))
+        ProSaveItem.bounce,
+      if (!access.canUseSlowMotion && content.clipEdit.supportedSlowFactor != 1)
+        ProSaveItem.slowMotion,
+      if (!access.hasAllScorecardStyles &&
+          content.overlay.scorecard.hasContent &&
+          content.overlay.scorecard.style != ScorecardStyle.values.first)
+        ProSaveItem.scorecard,
+    };
+
+/// 저장에 쓰는 내용: 지금 등급에서 잠긴 값만 무료 값으로 (편집 내용·보관함 값은 그대로)
+ShotContent toSavableContent(ShotContent content, FeatureAccess access) {
+  final Set<ProSaveItem> lockedItems = findProSaveItems(content, access);
+  if (lockedItems.isEmpty) return content;
+  return content.copyWith(
+    style: lockedItems.contains(ProSaveItem.line)
+        ? toFreeLineStyle(content.style)
+        : null,
+    flights: lockedItems.contains(ProSaveItem.bounce)
+        ? <BallFlight>[
+            for (final BallFlight flight in content.flights)
+              flight.withBounce(null),
+          ]
+        : null,
+    clipEdit: lockedItems.contains(ProSaveItem.slowMotion)
+        ? content.clipEdit.copyWith(slowMotion: ShotSlowMotion.off)
+        : null,
+    overlay: lockedItems.contains(ProSaveItem.scorecard)
+        ? content.overlay.copyWith(
+            scorecard: content.overlay.scorecard.copyWith(
+              style: ScorecardStyle.values.first,
+            ),
+          )
+        : null,
+  );
+}

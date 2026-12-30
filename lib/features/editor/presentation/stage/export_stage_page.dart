@@ -24,6 +24,7 @@ import 'package:ballpen_shot/presentation/design/tokens/bs_typography.dart';
 void pushExportStage(
   BuildContext context, {
   required VideoExportRequest Function() readSceneRequest,
+  bool isReviewSkipped = false,
 }) {
   final Route<Object?> sheetRoute = ModalRoute.of(context)!;
   final NavigatorState sheetNavigator = Navigator.of(context);
@@ -37,6 +38,7 @@ void pushExportStage(
         reverseTransitionDuration: duration,
         pageBuilder: (BuildContext stageContext, _, _) => ExportStagePage(
           readSceneRequest: readSceneRequest,
+          isReviewSkipped: isReviewSkipped,
           onClose: () {
             final NavigatorState stageNavigator = Navigator.of(stageContext);
             sheetNavigator.removeRoute(sheetRoute);
@@ -56,6 +58,7 @@ class ExportStagePage extends ConsumerStatefulWidget {
     super.key,
     required this.readSceneRequest,
     required this.onClose,
+    this.isReviewSkipped = false,
   });
 
   // 장면 한 장을 기다리는 상한: 넘으면 검은 바탕에 선만
@@ -64,6 +67,8 @@ class ExportStagePage extends ConsumerStatefulWidget {
   // 지금 저장하는 영상의 요청 (여러 개 저장은 순번마다 다름)
   final VideoExportRequest Function() readSceneRequest;
   final VoidCallback onClose;
+  // PRO 안내 창을 거친 저장은 별점을 묻지 않음
+  final bool isReviewSkipped;
 
   @override
   ConsumerState<ExportStagePage> createState() => _ExportStagePageState();
@@ -208,6 +213,7 @@ class _ExportStagePageState extends ConsumerState<ExportStagePage> {
     );
     final VideoExportRequest? sceneRequest = _scene?.request;
     return ExportStageReviewTrigger(
+      isSkipped: widget.isReviewSkipped,
       isSaved: isSaved && sceneRequest != null,
       settleDuration: sceneRequest == null || BsMotion.isReduced(context)
           ? Duration.zero

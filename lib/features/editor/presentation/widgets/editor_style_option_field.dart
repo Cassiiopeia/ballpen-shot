@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ballpen_shot/core/entitlement/feature_access.dart';
-import 'package:ballpen_shot/features/pro/presentation/locked_style_preview.dart';
 import 'package:ballpen_shot/features/trajectory/presentation/pickers/trajectory_segment_picker.dart';
 import 'package:ballpen_shot/features/editor/application/editor_notifier.dart';
 import 'package:ballpen_shot/features/editor/application/editor_state.dart';
@@ -85,14 +82,8 @@ class EditorStyleOptionField<T extends Object> extends ConsumerWidget {
         selectedValue: selectedValue,
         isLocked: isLocked,
         onPicked: apply,
-        onLockedPicked: (T nextValue) => unawaited(
-          showLockedStylePreview(
-            context,
-            ref,
-            preview: withValue(ref.read(editorProvider).style, nextValue),
-            onUnlocked: () => apply(nextValue),
-          ),
-        ),
+        // 잠긴 값도 골라 써 봄: PRO 여부는 저장할 때 물음
+        onLockedPicked: apply,
       ),
     );
   }

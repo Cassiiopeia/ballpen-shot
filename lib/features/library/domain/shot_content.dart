@@ -101,6 +101,8 @@ class ShotContent {
     List<BallFlight>? flights,
     TrajectoryStyle? style,
     String? Function()? selectedPresetId,
+    ShotOverlay? overlay,
+    ShotClipEdit? clipEdit,
   }) => ShotContent(
     flights: flights ?? this.flights,
     style: style ?? this.style,
@@ -108,11 +110,11 @@ class ShotContent {
         ? selectedPresetId()
         : this.selectedPresetId,
     isMirrored: isMirrored,
-    overlay: overlay,
+    overlay: overlay ?? this.overlay,
     trim: trim,
     isTrimAuto: isTrimAuto,
     isTrimChosenByUser: isTrimChosenByUser,
-    clipEdit: clipEdit,
+    clipEdit: clipEdit ?? this.clipEdit,
   );
 
   /// 구간을 뺀 내용 (비교용)

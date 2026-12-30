@@ -28,7 +28,11 @@ class ProComparisonTable extends StatelessWidget {
     final AppLocalizations texts = AppLocalizations.of(context);
     final List<ProComparisonRow> rows = <ProComparisonRow>[
       for (final ProComparisonRow row in FeatureAccess.comparisonRows)
-        if (row.showcase == null) row,
+        // 슬로모션을 못 쓰는 기기(Android)에서는 약속하지 않음
+        if (row.showcase == null &&
+            (row.feature != ProFeature.slowMotion ||
+                FeatureAccess.isSlowMotionSupported))
+          row,
     ];
     return BsPanel(
       padding: const EdgeInsets.all(BsSpacing.cardInset),
@@ -116,6 +120,7 @@ class ProComparisonTable extends StatelessWidget {
         ProFeature.lineStyle => texts.proRowLineStyle,
         ProFeature.lineDetail => texts.proRowLineDetail,
         ProFeature.effects => texts.proRowEffects,
+        ProFeature.slowMotion => texts.proRowSlowMotion,
         ProFeature.slowSave => texts.proRowSlowSave,
         ProFeature.trajectoryDisplay => texts.proRowTrajectoryDisplay,
         ProFeature.scorecard => texts.proRowScorecard,

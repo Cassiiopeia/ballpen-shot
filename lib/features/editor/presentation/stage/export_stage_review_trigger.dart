@@ -18,6 +18,7 @@ class ExportStageReviewTrigger extends ConsumerStatefulWidget {
     required this.isSaved,
     required this.settleDuration,
     required this.child,
+    this.isSkipped = false,
   });
 
   // 실패 없이 갤러리에 담은 완료 화면
@@ -25,6 +26,8 @@ class ExportStageReviewTrigger extends ConsumerStatefulWidget {
   // 완료 장면의 움직임이 끝나기까지
   final Duration settleDuration;
   final Widget child;
+  // 이번 저장은 묻지 않음
+  final bool isSkipped;
 
   // 움직임이 끝난 뒤 완료 화면을 볼 틈
   static const Duration pauseAfterSettle = Duration(seconds: 1);
@@ -76,7 +79,8 @@ class _ExportStageReviewTriggerState
   }
 
   void _requestIfClear() {
-    if (!mounted || _hasBeenCovered || _isAnythingElseShowing()) return;
+    if (!mounted || widget.isSkipped) return;
+    if (_hasBeenCovered || _isAnythingElseShowing()) return;
     unawaited(ref.read(reviewPromptCoordinatorProvider).requestIfDue());
   }
 

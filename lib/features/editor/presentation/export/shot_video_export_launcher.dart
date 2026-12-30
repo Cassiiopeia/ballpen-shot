@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
+import 'package:ballpen_shot/features/editor/application/pro_save_content.dart';
 import 'package:ballpen_shot/features/review/application/review_prompt_coordinator.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_library_notifier.dart';
@@ -81,6 +83,8 @@ Future<void> showShotVideoExportSheet(
       readSavedDuration: () =>
           ref.read(videoExportServiceProvider).toSavedDuration(readRequest()),
       readSceneRequest: readRequest,
+      readProItems: () =>
+          findProSaveItems(readContent(), ref.read(featureAccessProvider)),
       onSavePressed: () => _startExport(
         ref,
         // 저장은 바로 시작하고 광고는 그 위에서 진행
@@ -165,31 +169,36 @@ void _startExport(
   final VideoExportOptions options = ref.read(
     effectiveVideoExportOptionsProvider,
   );
+  // 저장·공유·이어 저장·여러 샷 저장이 모두 지나는 곳: 잠긴 값은 여기서 무료 값으로
+  final ShotContent savable = toSavableContent(
+    content,
+    ref.read(featureAccessProvider),
+  );
   final VideoExportRequest request = VideoExportRequest(
     sourceVideoPath: sourceVideoPath,
     videoDuration: sourceVideo.duration,
     videoAspectRatio: videoAspectRatio,
     videoFramesPerSecond: sourceVideo.framesPerSecond,
-    flights: content.flights,
-    style: content.style,
+    flights: savable.flights,
+    style: savable.style,
     options: options,
-    isMirrored: isExportMirrored ?? content.isMirrored,
-    overlay: content.overlay,
+    isMirrored: isExportMirrored ?? savable.isMirrored,
+    overlay: savable.overlay,
     isOverlayMotionEnabled: isOverlayMotionEnabled,
     // 저장된 자동 구간은 옛 타구의 것일 수 있어 내보내기 직전에 다시 계산
-    trim: content.withResolvedTrim(sourceVideo.duration).trim,
-    clipEdit: content.clipEdit,
+    trim: savable.withResolvedTrim(sourceVideo.duration).trim,
+    clipEdit: savable.clipEdit,
   );
   return (
     request,
     TrajectoryOverlayRasterizer(
-      flights: content.flights,
-      style: content.style,
+      flights: savable.flights,
+      style: savable.style,
       isFullPathVisible: options.isFullPathVisible,
-      markers: content.overlay.markers,
+      markers: savable.overlay.markers,
       distanceUnit: ref.read(distanceUnitProvider),
-      numbers: content.overlay.numbers,
-      scorecard: content.overlay.scorecard,
+      numbers: savable.overlay.numbers,
+      scorecard: savable.overlay.scorecard,
       isOverlayMotionEnabled: isOverlayMotionEnabled,
       visibleArea: request.frame.area,
     ),
@@ -276,6 +285,10 @@ Future<bool> showShotJoinExportSheet(
         ref.read(videoExportServiceProvider).toSavedDuration(request),
     ].fold(Duration.zero, (Duration total, Duration clip) => total + clip),
     readSceneRequest: () => buildClips().first.$1,
+    readProItems: () => <ProSaveItem>{
+      for (final Shot shot in shots)
+        ...findProSaveItems(shot.content, ref.read(featureAccessProvider)),
+    },
     onSavePressed: () => unawaited(
       ref.read(videoExportProvider.notifier).startJoined(buildClips()),
     ),
