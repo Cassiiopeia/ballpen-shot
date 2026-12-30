@@ -238,22 +238,6 @@
       }
     }
   },
-  "limitRemaining": "오늘 {count}개 남았어요",
-  "@limitRemaining": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "limitAnalyzeOnly": "{count}개만 분석",
-  "@limitAnalyzeOnly": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "settingsTitle": "설정",
   "feedbackSendMail": "메일 보내기",
   "feedbackCopy": "내용 복사",
@@ -814,6 +798,12 @@
   "@durationRange": {"placeholders": {"low": {"type": "String"}, "high": {"type": "String"}}},
   "analysisStatusSlowerThanUsual": "평소보다 오래 걸려요",
   "analysisStatusHotDevice": "휴대폰이 뜨거워요",
+  "analysisCardImportNoteManual": "분석은 영상을 열어 시작해요",
+  "analysisStart": "분석 시작",
+  "analysisLeftToday": "오늘 {count}개 남음",
+  "@analysisLeftToday": {"placeholders": {"count": {"type": "int"}}},
+  "libraryBadgeNotAnalyzed": "분석 전",
+  "longVideoKeepAll": "전체 넣기",
   "longVideoAnalyze": "분석하기",
   "videoTargetLabel": "타깃",
   "@videoTargetLabel": {

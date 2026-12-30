@@ -16,6 +16,7 @@ import 'package:ballpen_shot/features/editor/presentation/widgets/editor_auto_tr
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_context_row.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_notice_toast.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_single_point_hint.dart';
+import 'package:ballpen_shot/features/editor/presentation/widgets/editor_start_analysis_prompt.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_status_badge.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_trajectory_visibility_button.dart';
 import 'package:ballpen_shot/features/editor/presentation/widgets/editor_sound_button.dart';
@@ -173,6 +174,8 @@ class EditorVideoOverlays extends StatelessWidget {
                 ],
               ),
             ),
+            // 분석 전 영상: 장면 아래쪽에 '분석 시작'
+            EditorStartAnalysisPrompt(playback: playback),
             // 점 1개 안내: 큰 글자에서만 여기에 화면 폭으로
             EditorSinglePointHint(
               canvasZoom: canvasZoom,

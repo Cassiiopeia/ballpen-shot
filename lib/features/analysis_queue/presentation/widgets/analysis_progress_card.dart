@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/core/format/analysis_resume_hint.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 import 'package:ballpen_shot/core/format/korean_line_break.dart';
@@ -94,7 +95,10 @@ class AnalysisProgressCard extends ConsumerWidget {
     return _buildCard(
       context: context,
       title: title,
-      line: texts.analysisCardImportNote,
+      // 무료는 가져와도 분석이 시작되지 않음
+      line: ref.watch(featureAccessProvider).canAutoStartAnalysis
+          ? texts.analysisCardImportNote
+          : texts.analysisCardImportNoteManual,
       progress: importState.isCountUnknown
           ? null
           : importState.progressFraction,

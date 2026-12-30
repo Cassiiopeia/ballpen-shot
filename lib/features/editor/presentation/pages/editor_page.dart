@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ballpen_shot/core/entitlement/feature_access.dart';
 import 'package:ballpen_shot/features/editor/application/supported_slow_factor.dart';
 import 'package:ballpen_shot/features/library/domain/output_timeline.dart';
 import 'package:ballpen_shot/features/trajectory/domain/ball_flight.dart';
@@ -147,7 +148,7 @@ class _EditorPageState extends ConsumerState<EditorPage>
     }
   }
 
-  /// 새 영상은 자동 분석 시작(대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없고, 구간 고르기는 분석 전이라 제외)
+  /// 새 영상은 자동 분석 시작(바로 분석하는 등급만, 대기열에서 끝난 결과가 있으면 그대로 사용), 저장된 샷은 분석 버튼만 준비 (웹은 경로가 없고, 구간 고르기는 분석 전이라 제외)
   void _startAutoTrack() {
     if (!mounted) return;
     final EditorSession session = ref.read(editorSessionProvider);
@@ -157,7 +158,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
     final AutoTrackResult? analysisResult = session.analysisResult;
     if (session.shotId == null && analysisResult != null) {
       notifier.useFinishedResult(analysisVideoPath, analysisResult);
-    } else if (session.shotId == null) {
+    } else if (session.shotId == null &&
+        ref.read(featureAccessProvider).canAutoStartAnalysis) {
       notifier.start(analysisVideoPath);
     } else {
       notifier.prepare(analysisVideoPath);

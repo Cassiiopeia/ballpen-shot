@@ -17,12 +17,14 @@ enum LongAnalysisChoice { analyze, trim, cancel }
 
 /// 긴 영상이면 분석할지 확인 (짧거나 근거가 없으면 묻지 않고 analyze)
 /// 여러 개면 videoDuration 은 합계, videoCount 는 영상 수. 구간 고르기는 canTrim 일 때만
+/// isAnalysisStarting false: 넣기만 하는 등급이라 버튼이 '분석' 대신 '전체 넣기'
 Future<LongAnalysisChoice> confirmLongAnalysis(
   BuildContext context,
   WidgetRef ref,
   Duration videoDuration, {
   int videoCount = 1,
   bool canTrim = false,
+  bool isAnalysisStarting = true,
 }) async {
   final (AnalysisDurationEstimate? estimate, double? warningSeconds) =
       _estimate(ref, videoDuration);
@@ -30,7 +32,13 @@ Future<LongAnalysisChoice> confirmLongAnalysis(
       warningSeconds < longAnalysisThreshold.inSeconds) {
     return LongAnalysisChoice.analyze;
   }
-  return _showConfirm(context, estimate, videoCount, canTrim: canTrim);
+  return _showConfirm(
+    context,
+    estimate,
+    videoCount,
+    canTrim: canTrim,
+    isAnalysisStarting: isAnalysisStarting,
+  );
 }
 
 /// 예상 시간과 확인 판단용 초
@@ -80,6 +88,7 @@ Future<LongAnalysisChoice> _showConfirm(
   AnalysisDurationEstimate? estimate,
   int videoCount, {
   required bool canTrim,
+  required bool isAnalysisStarting,
 }) async {
   final AppLocalizations texts = AppLocalizations.of(context);
   final String title = videoCount > 1
@@ -95,7 +104,9 @@ Future<LongAnalysisChoice> _showConfirm(
           context: context,
           title: title,
           message: message,
-          confirmLabel: texts.longVideoAnalyze,
+          confirmLabel: isAnalysisStarting
+              ? texts.longVideoAnalyze
+              : texts.longVideoKeepAll,
           cancelLabel: texts.commonCancel,
         )
         ? LongAnalysisChoice.analyze
@@ -106,7 +117,9 @@ Future<LongAnalysisChoice> _showConfirm(
     title: title,
     message: message,
     primaryLabel: texts.longVideoTrim,
-    secondaryLabel: texts.longVideoAnalyzeAll,
+    secondaryLabel: isAnalysisStarting
+        ? texts.longVideoAnalyzeAll
+        : texts.longVideoKeepAll,
     cancelLabel: texts.commonCancel,
   )) {
     BsStackedChoice.primary => LongAnalysisChoice.trim,

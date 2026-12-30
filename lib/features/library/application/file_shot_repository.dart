@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/core/logging/app_logger.dart';
 import 'package:ballpen_shot/features/library/application/shot_analysis_judgement_file.dart';
 import 'package:ballpen_shot/features/library/application/shot_file_remover.dart';
@@ -84,6 +85,7 @@ class FileShotRepository implements ShotRepository {
     required ShotContent content,
     ShotAnalysis? analysis,
     bool isDailyAnalysisUncounted = false,
+    AnalysisRange? clearedAnalysisRange,
   }) {
     return _runInOrder(() async {
       final DateTime now = _readNow();
@@ -116,6 +118,7 @@ class FileShotRepository implements ShotRepository {
         content: content,
         analysis: analysis,
         isDailyAnalysisUncounted: isDailyAnalysisUncounted,
+        clearedAnalysisRange: clearedAnalysisRange,
         createdAt: now,
         updatedAt: now,
       );

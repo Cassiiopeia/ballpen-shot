@@ -1,3 +1,4 @@
+import 'package:ballpen_shot/core/video/analysis_range.dart';
 import 'package:ballpen_shot/features/library/domain/shot.dart';
 import 'package:ballpen_shot/features/library/domain/shot_analysis.dart';
 import 'package:ballpen_shot/features/library/domain/shot_content.dart';
@@ -22,6 +23,7 @@ abstract class ShotRepository {
     required ShotContent content,
     ShotAnalysis? analysis,
     bool isDailyAnalysisUncounted = false,
+    AnalysisRange? clearedAnalysisRange,
   });
 
   /// 샷 하나 갱신: 최신 샷 읽기 > change 적용 > 기록 (편집 저장·분석 기록 공용 단일 경로, 없는 id면 StateError)
