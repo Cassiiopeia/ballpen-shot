@@ -1,14 +1,47 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-30T05:53:10Z",
-    "currentVersion": "0.94.0",
+    "lastUpdated": "2026-12-30T06:23:25Z",
+    "currentVersion": "0.94.1",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 138
+    "totalReleases": 139
   },
   "releases": [
+    {
+      "version": "0.94.1",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-30",
+      "pr_number": 1125,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * iPhone에서 치는 순간을 느리게 저장할 수 있어요 (PRO)\n  * 화면 비율을 바꾸거나 소리를 끄고 저장할 수 있어요\n  * 무료는 영상을 먼저 담아 두고, '분석 시작'을 누른 영상만 분석해요\n  * PRO 선과 효과를 먼저 써 보고 저장할 때 고를 수 있어요\n  * 남은 분석 횟수를 골프공으로 보여 주고, 첫 화면이 새로워졌어요\n\n* **버그 수정**\n  * 남은 횟수보다 많이 골라 분석하면 먼저 묻고, 닫으면 아무것도 시작하지 않아요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "iPhone에서 치는 순간을 느리게 저장할 수 있어요 (PRO)",
+            "화면 비율을 바꾸거나 소리를 끄고 저장할 수 있어요",
+            "무료는 영상을 먼저 담아 두고, '분석 시작'을 누른 영상만 분석해요",
+            "PRO 선과 효과를 먼저 써 보고 저장할 때 고를 수 있어요",
+            "남은 분석 횟수를 골프공으로 보여 주고, 첫 화면이 새로워졌어요"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "남은 횟수보다 많이 골라 분석하면 먼저 묻고, 닫으면 아무것도 시작하지 않아요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- Save with slow motion at the moment of impact on iPhone (PRO)\n- Change the aspect ratio or mute the sound when you save\n- On the free plan, add videos first and analyze only the ones you start\n- Try PRO lines and effects first, and decide when you save\n- Golf balls show how many analyses you have left, and the home screen has a new look\n- Pick more videos than you have analyses left and we ask first. Closing it starts nothing",
+        "ja-JP": "- iPhoneでインパクトの瞬間をスローにして保存できます（PRO）\n- 画面の比率を変えたり、音を消して保存できます\n- 無料版は動画を先に追加して、「解析を始める」を押した動画だけを解析します\n- PROの線とエフェクトは、先に試して保存するときに選べます\n- 残りの解析回数をゴルフボールで表示し、ホーム画面が新しくなりました\n- 残り回数より多く選んで解析すると先に確認し、閉じれば何も始まりません"
+      }
+    },
     {
       "version": "0.94.0",
       "project_type": "flutter",
