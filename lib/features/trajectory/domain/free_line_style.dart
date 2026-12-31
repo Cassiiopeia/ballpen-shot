@@ -1,6 +1,4 @@
-import 'dart:ui';
-
-import 'package:ballpen_shot/features/trajectory/domain/pen_color_palette.dart';
+import 'package:ballpen_shot/core/config/trajectory_picker_colors.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_preset.dart';
 import 'package:ballpen_shot/features/trajectory/domain/trajectory_style.dart';
 
@@ -17,18 +15,13 @@ TrajectoryStyle toFreeLineStyle(TrajectoryStyle style) {
   );
 }
 
-// 색 고르기에도 있는 프리셋 색 (흰, 노랑, 파랑): 프리셋 모양 그대로일 때만 따라온 색
-const List<Color> _pickerSharedColors = <Color>[
-  PenColorPalette.thinLineWhite,
-  PenColorPalette.highlighterYellow,
-  PenColorPalette.ballpenBlue,
-];
-
+// 색 고르기에도 있는 색은 직접 고를 수 있어, 프리셋 모양 그대로일 때만 따라온 색
 bool _isColorFromLockedPreset(TrajectoryStyle style) => trajectoryPresets.any(
   (TrajectoryPreset preset) =>
       isLockedPreset(preset) &&
       preset.style.color == style.color &&
-      (!_pickerSharedColors.contains(style.color) || preset.isSameLook(style)),
+      (!trajectoryPickerColors.contains(style.color) ||
+          preset.isSameLook(style)),
 );
 
 /// 무료에서 잠긴 프리셋인지

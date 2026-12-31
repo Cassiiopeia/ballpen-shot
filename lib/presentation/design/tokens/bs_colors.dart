@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:ballpen_shot/core/config/trajectory_picker_colors.dart';
 import 'package:ballpen_shot/l10n/app_localizations.dart';
 
 /// 색 토큰: 그래파이트 바탕, 밝기와 1px 선으로 나누는 면 3단계, 흰색 강조, 선택 고리, 궤적 팔레트, 편집 아래 유리 면, 필름 줄
@@ -131,18 +132,7 @@ abstract final class BsColors {
   ];
 
   // 궤적 색 10개 (toTrajectoryPaletteNames와 같은 순서)
-  static const List<Color> trajectoryPalette = <Color>[
-    Color(0xffff3b30),
-    Color(0xffffffff),
-    Color(0xffffe600),
-    Color(0xffff8a00),
-    Color(0xffbbf777),
-    Color(0xff2ef2c0),
-    Color(0xff4fd8ff),
-    Color(0xff2f6bff),
-    Color(0xffa259ff),
-    Color(0xffff4fa3),
-  ];
+  static const List<Color> trajectoryPalette = trajectoryPickerColors;
   static List<String> toTrajectoryPaletteNames(AppLocalizations texts) =>
       <String>[
         texts.commonColorRed,
