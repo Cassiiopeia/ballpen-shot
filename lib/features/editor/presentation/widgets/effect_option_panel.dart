@@ -175,34 +175,25 @@ class _EffectOptionPanelState extends State<EffectOptionPanel> {
     EffectOptionGroup.line => _buildLineFields(texts),
   };
 
-  /// 선 모양 · 지면 페이드 · 전체 궤적 (세 칸 한 줄)
-  Widget _buildLineFields(AppLocalizations texts) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: <Widget>[
-      Expanded(
-        child: _buildEnumField<TrajectoryLinePattern>(
-          texts.editorLinePattern,
-          TrajectoryLinePattern.values,
-          (TrajectoryLinePattern pattern) =>
-              TrajectoryOptionLabels.toLinePatternLabel(texts, pattern),
-          (TrajectoryStyle style) => style.linePattern,
-          (TrajectoryStyle style, TrajectoryLinePattern pattern) =>
-              style.copyWith(linePattern: pattern),
-        ),
-      ),
-      const SizedBox(width: BsSpacing.md),
-      Expanded(
-        child: _buildToggleField(
-          texts,
-          texts.editorGroundFade,
-          (TrajectoryStyle style) => style.isGroundFadeEnabled,
-          (TrajectoryStyle style, bool isEnabled) =>
-              style.copyWith(isGroundFadeEnabled: isEnabled),
-        ),
-      ),
-      const SizedBox(width: BsSpacing.md),
-      const Expanded(child: _FullPathField()),
-    ],
+  /// 선 모양 · 지면 페이드 · 전체 궤적 (세 칸 한 줄, 큰 글자는 위아래: 제목 크기 같게)
+  Widget _buildLineFields(AppLocalizations texts) => EditorOptionPair(
+    first: _buildEnumField<TrajectoryLinePattern>(
+      texts.editorLinePattern,
+      TrajectoryLinePattern.values,
+      (TrajectoryLinePattern pattern) =>
+          TrajectoryOptionLabels.toLinePatternLabel(texts, pattern),
+      (TrajectoryStyle style) => style.linePattern,
+      (TrajectoryStyle style, TrajectoryLinePattern pattern) =>
+          style.copyWith(linePattern: pattern),
+    ),
+    second: _buildToggleField(
+      texts,
+      texts.editorGroundFade,
+      (TrajectoryStyle style) => style.isGroundFadeEnabled,
+      (TrajectoryStyle style, bool isEnabled) =>
+          style.copyWith(isGroundFadeEnabled: isEnabled),
+    ),
+    third: const _FullPathField(),
   );
 
   Widget _buildEnumField<T extends Enum>(
