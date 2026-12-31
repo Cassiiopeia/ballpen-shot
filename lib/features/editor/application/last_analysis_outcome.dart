@@ -13,10 +13,14 @@ enum LastAnalysisOutcomeKind {
   failed,
 }
 
-/// 분석 탭 머리 아래 한 줄용 지난 분석 결과: 종류, 타구 또는 후보 수
+/// 분석 탭 머리 아래 한 줄용 지난 분석 결과: 종류, 타구 또는 후보 수, 단계를 빼고 분석했는지
 @immutable
 class LastAnalysisOutcome {
-  const LastAnalysisOutcome(this.kind, {this.count = 0});
+  const LastAnalysisOutcome(
+    this.kind, {
+    this.count = 0,
+    this.hasSkippedStage = false,
+  });
 
   static const LastAnalysisOutcome notAnalyzed = LastAnalysisOutcome(
     LastAnalysisOutcomeKind.notAnalyzed,
@@ -30,22 +34,27 @@ class LastAnalysisOutcome {
 
   final LastAnalysisOutcomeKind kind;
   final int count;
+  // 메모리 부족 재시도로 비행 잇기를 뺀 결과: 다시 분석하면 선이 다를 수 있음 (#1097)
+  final bool hasSkippedStage;
 
   /// 찾은 수 > 결과 (타구 우선, 후보만, 없으면 못 찾음)
   static LastAnalysisOutcome fromCounts({
     required int confirmedShotCount,
     required int possibleShotCount,
+    bool hasSkippedStage = false,
   }) {
     if (confirmedShotCount > 0) {
       return LastAnalysisOutcome(
         LastAnalysisOutcomeKind.shotsFound,
         count: confirmedShotCount,
+        hasSkippedStage: hasSkippedStage,
       );
     }
     if (possibleShotCount > 0) {
       return LastAnalysisOutcome(
         LastAnalysisOutcomeKind.possiblesOnly,
         count: possibleShotCount,
+        hasSkippedStage: hasSkippedStage,
       );
     }
     return notFound;
@@ -61,6 +70,7 @@ class LastAnalysisOutcome {
       ShotAnalysisStatus.finished => fromCounts(
         confirmedShotCount: analysis.confirmedShotCount,
         possibleShotCount: analysis.possibleShotCount,
+        hasSkippedStage: analysis.isStageSkippedForMemory,
       ),
     };
   }
@@ -78,8 +88,9 @@ class LastAnalysisOutcome {
   bool operator ==(Object other) =>
       other is LastAnalysisOutcome &&
       other.kind == kind &&
-      other.count == count;
+      other.count == count &&
+      other.hasSkippedStage == hasSkippedStage;
 
   @override
-  int get hashCode => Object.hash(kind, count);
+  int get hashCode => Object.hash(kind, count, hasSkippedStage);
 }

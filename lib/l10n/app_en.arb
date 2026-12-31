@@ -479,6 +479,7 @@
   "editorAutoAnalyze": "Auto analyze",
   "editorNotAnalyzed": "Not analyzed yet",
   "editorBallNotFound": "Couldn’t find the ball",
+  "editorSkippedStageNote": "Memory was low, so one step was skipped. Analyzing again may give a different line",
   "editorAnalysisFailed": "Analysis failed",
   "editorExpanded": "Expanded",
   "editorCollapsed": "Collapsed",

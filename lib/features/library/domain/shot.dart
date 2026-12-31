@@ -211,6 +211,7 @@ class Shot {
               )
             : const <BallFlight>[],
         isUserRequested: analysis?.isUserRequested ?? false,
+        isStageSkippedForMemory: analysis?.hasUsedLowMemoryRetry ?? false,
       ),
       updatedAt: shouldApplyFlights ? now : null,
     );

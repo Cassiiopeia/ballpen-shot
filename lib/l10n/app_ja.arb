@@ -479,6 +479,7 @@
   "editorAutoAnalyze": "自動解析",
   "editorNotAnalyzed": "まだ自動解析していません",
   "editorBallNotFound": "ボールが見つかりませんでした",
+  "editorSkippedStageNote": "メモリ不足のため1つの処理を省いて分析しました。もう一度分析すると線が変わることがあります",
   "editorAnalysisFailed": "解析できませんでした",
   "editorExpanded": "展開中",
   "editorCollapsed": "折りたたみ中",
