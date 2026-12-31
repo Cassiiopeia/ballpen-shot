@@ -452,6 +452,20 @@ void main() {
         flight(12, 14),
       ], isAuto: false).withResolvedTrim(videoDuration);
       expect(manual.trim, staleRange);
+
+      // 편집 화면은 플레이어 길이 뒤 화면 길이로 두 번 맞춤 (#1133)
+      final Duration shorter = videoDuration - const Duration(milliseconds: 40);
+      expect(manual.withResolvedTrim(shorter).trim, staleRange);
+      final ShotContent overrun = manual.withResolvedTrim(
+        staleRange.end - const Duration(seconds: 1),
+      );
+      expect(overrun.trim!.start, staleRange.start);
+      expect(overrun.trim!.end, staleRange.end - const Duration(seconds: 1));
+      expect(overrun.isTrimAuto, isFalse);
+      final ShotContent auto = contentOf(<BallFlight>[
+        flight(12, 14),
+      ]).withResolvedTrim(videoDuration);
+      expect(auto.withResolvedTrim(shorter).trim, auto.trim);
     },
     '분석 뒤 자동 자르기(#1017): 첫 타구 ~ 마지막 타구, 직접 정한 샷은 그대로, 왕복·타구 추가에도 전체 타구': () {
       const Duration videoDuration = Duration(seconds: 30);

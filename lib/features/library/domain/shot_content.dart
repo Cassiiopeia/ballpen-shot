@@ -153,12 +153,23 @@ class ShotContent {
     );
   }
 
-  /// 자동 구간을 지금 타구에 맞춘 내용 (직접 정한 구간·자동 전체·길이를 모르면 그대로)
+  /// 자동 구간을 지금 타구에 맞춘 내용 (자동 전체·길이를 모르면 그대로)
+  /// 직접 정한 구간은 끝이 영상 길이를 넘을 때만 길이에 맞춤
   /// 만들 구간이 없으면 자동인 채 전체, 타구가 없으면 자동 끔
   ShotContent withResolvedTrim(Duration videoDuration) {
     final ShotTrimRange? current = trim;
-    if (!isTrimAuto || current == null || videoDuration <= Duration.zero) {
-      return this;
+    if (current == null || videoDuration <= Duration.zero) return this;
+    if (!isTrimAuto) {
+      if (current.end <= videoDuration) return this;
+      // 화면보다 긴 길이로 저장된 끝 (#1133)
+      return _withResolvedRange(
+        ShotTrimRange.clamped(
+          start: current.start,
+          end: videoDuration,
+          videoDuration: videoDuration,
+        ),
+        isAuto: false,
+      );
     }
     final ShotTrimRange? resolved = ShotTrimRange.resolvedAutoFor(
       current,
@@ -166,18 +177,27 @@ class ShotContent {
       videoDuration: videoDuration,
     );
     if (resolved == current) return this;
-    return ShotContent(
-      flights: flights,
-      style: style,
-      selectedPresetId: selectedPresetId,
-      isMirrored: isMirrored,
-      overlay: overlay,
-      trim: resolved,
-      isTrimAuto: ShotTrimRange.flightSpansOf(flights).isNotEmpty,
-      isTrimChosenByUser: isTrimChosenByUser,
-      clipEdit: clipEdit,
+    return _withResolvedRange(
+      resolved,
+      isAuto: ShotTrimRange.flightSpansOf(flights).isNotEmpty,
     );
   }
+
+  /// 구간만 바꾼 내용 (null: 전체)
+  ShotContent _withResolvedRange(
+    ShotTrimRange? range, {
+    required bool isAuto,
+  }) => ShotContent(
+    flights: flights,
+    style: style,
+    selectedPresetId: selectedPresetId,
+    isMirrored: isMirrored,
+    overlay: overlay,
+    trim: range,
+    isTrimAuto: isAuto,
+    isTrimChosenByUser: isTrimChosenByUser,
+    clipEdit: clipEdit,
+  );
 
   /// presetId: 고른 프리셋, 직접 고친 선이면 null
   ShotContent withStyle(TrajectoryStyle style, String? presetId) =>

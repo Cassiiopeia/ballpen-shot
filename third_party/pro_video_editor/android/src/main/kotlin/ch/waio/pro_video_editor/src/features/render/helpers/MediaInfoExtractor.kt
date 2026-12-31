@@ -24,13 +24,14 @@ object MediaInfoExtractor {
     fun getVideoDuration(videoPath: String): Long = getTrackDuration(videoPath, "video/")
 
     /**
-     * ballpen-shot (#1133): video track end (us) when the audio track runs past it, else null.
+     * ballpen-shot (#1133): clip end (us), capped at the video track end when audio runs past it.
      */
-    fun getPictureEndBeforeLongerAudio(videoPath: String): Long? {
+    fun getClipEndUs(videoPath: String, endUs: Long?): Long? {
         val pictureUs = getTrackDuration(videoPath, "video/")
         val audioUs = getTrackDuration(videoPath, "audio/")
         // AAC 끝 채움 정도의 차이는 그대로 둠 (0.1초)
-        return if (pictureUs > 0 && audioUs > pictureUs + 100_000L) pictureUs else null
+        if (pictureUs <= 0 || audioUs <= pictureUs + 100_000L) return endUs
+        return minOf(endUs ?: pictureUs, pictureUs)
     }
 
     private fun getTrackDuration(videoPath: String, mimePrefix: String): Long {

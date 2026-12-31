@@ -544,7 +544,7 @@ class VideoSequenceBuilder(
         val mediaItemBuilder = MediaItem.Builder().setUri(Uri.fromFile(inputFile))
 
         // ballpen-shot (#1133): 소리가 화면보다 길면 화면 끝에서 자름
-        val clipEndUs = clip.endUs ?: MediaInfoExtractor.getPictureEndBeforeLongerAudio(clip.inputPath)
+        val clipEndUs = MediaInfoExtractor.getClipEndUs(clip.inputPath, clip.endUs)
         if (clip.startUs != null || clipEndUs != null) {
             val startUs = clip.startUs ?: 0L
             val endUs = clipEndUs ?: C.TIME_END_OF_SOURCE
