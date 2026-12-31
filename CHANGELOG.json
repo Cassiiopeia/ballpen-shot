@@ -1,14 +1,51 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-30T06:23:25Z",
-    "currentVersion": "0.94.1",
+    "lastUpdated": "2026-12-31T03:39:56Z",
+    "currentVersion": "0.95.0",
     "projectType": "flutter",
     "projectTypes": [
       "flutter"
     ],
-    "totalReleases": 139
+    "totalReleases": 140
   },
   "releases": [
+    {
+      "version": "0.95.0",
+      "project_type": "flutter",
+      "project_types": [
+        "flutter"
+      ],
+      "date": "2026-12-31",
+      "pr_number": 1132,
+      "raw_summary": "## 릴리스 노트\n\n* **새 기능**\n  * Android에서도 치는 순간을 느리게 저장할 수 있어요 (PRO)\n\n* **버그 수정**\n  * PRO 선 대신 '투어로 저장'하면 빨간 선으로 남아요. 직접 고른 색은 그대로예요\n  * Android 0.5배속 저장에서 선이 공보다 늦게 그려지던 문제를 고쳤어요\n\n* **개선**\n  * 메모리가 부족해 한 단계를 빼고 분석하면 그 이유를 알려 줘요\n  * 큰 글자에서도 효과 설정 제목이 같은 크기로 보여요",
+      "parsed_changes": {
+        "새_기능": {
+          "title": "새 기능",
+          "items": [
+            "Android에서도 치는 순간을 느리게 저장할 수 있어요 (PRO)"
+          ]
+        },
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "PRO 선 대신 '투어로 저장'하면 빨간 선으로 남아요. 직접 고른 색은 그대로예요",
+            "Android 0.5배속 저장에서 선이 공보다 늦게 그려지던 문제를 고쳤어요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "메모리가 부족해 한 단계를 빼고 분석하면 그 이유를 알려 줘요",
+            "큰 글자에서도 효과 설정 제목이 같은 크기로 보여요"
+          ]
+        }
+      },
+      "parse_method": "markdown",
+      "store_notes": {
+        "en-US": "- You can now save the moment of impact in slow motion on Android too (PRO)\n- \"Save with Tour\" now saves a red line. A color you picked yourself stays\n- Fixed: on Android, the line could lag behind the ball in 0.5x saves\n- If memory is low and one analysis step is skipped, we tell you why\n- Effect setting titles now stay the same size with large text",
+        "ja-JP": "- Androidでもインパクトの瞬間をスローにして保存できます（PRO）\n- 「ツアーで保存」すると赤い線で保存されます。自分で選んだ色はそのままです\n- Androidの0.5倍速保存で線がボールより遅れる問題を直しました\n- メモリ不足で解析の一部を省いた場合は、その理由を表示します\n- 大きな文字でも効果設定の見出しが同じ大きさで表示されます"
+      }
+    },
     {
       "version": "0.94.1",
       "project_type": "flutter",
