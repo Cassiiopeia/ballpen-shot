@@ -543,13 +543,15 @@ class VideoSequenceBuilder(
         // Build MediaItem with optional trimming
         val mediaItemBuilder = MediaItem.Builder().setUri(Uri.fromFile(inputFile))
 
-        if (clip.startUs != null || clip.endUs != null) {
+        // ballpen-shot (#1133): 소리가 화면보다 길면 화면 끝에서 자름
+        val clipEndUs = clip.endUs ?: MediaInfoExtractor.getPictureEndBeforeLongerAudio(clip.inputPath)
+        if (clip.startUs != null || clipEndUs != null) {
             val startUs = clip.startUs ?: 0L
-            val endUs = clip.endUs ?: C.TIME_END_OF_SOURCE
-            val expectedDurationMs = if (clip.endUs != null && clip.startUs != null) {
-                (clip.endUs - clip.startUs) / 1000
-            } else if (clip.endUs != null) {
-                clip.endUs / 1000
+            val endUs = clipEndUs ?: C.TIME_END_OF_SOURCE
+            val expectedDurationMs = if (clipEndUs != null && clip.startUs != null) {
+                (clipEndUs - clip.startUs) / 1000
+            } else if (clipEndUs != null) {
+                clipEndUs / 1000
             } else {
                 -1L
             }
@@ -561,8 +563,8 @@ class VideoSequenceBuilder(
 
             val clippingConfigBuilder = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionUs(startUs)
-            if (clip.endUs != null) {
-                clippingConfigBuilder.setEndPositionUs(clip.endUs)
+            if (clipEndUs != null) {
+                clippingConfigBuilder.setEndPositionUs(clipEndUs)
             } else {
                 clippingConfigBuilder.setEndPositionMs(C.TIME_END_OF_SOURCE)
             }

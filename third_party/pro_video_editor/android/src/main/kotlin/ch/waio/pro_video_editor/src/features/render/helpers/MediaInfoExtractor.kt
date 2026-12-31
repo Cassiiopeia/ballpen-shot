@@ -21,7 +21,19 @@ object MediaInfoExtractor {
      * @param videoPath Absolute path to video file
      * @return Duration in microseconds, or 0 if not found
      */
-    fun getVideoDuration(videoPath: String): Long {
+    fun getVideoDuration(videoPath: String): Long = getTrackDuration(videoPath, "video/")
+
+    /**
+     * ballpen-shot (#1133): video track end (us) when the audio track runs past it, else null.
+     */
+    fun getPictureEndBeforeLongerAudio(videoPath: String): Long? {
+        val pictureUs = getTrackDuration(videoPath, "video/")
+        val audioUs = getTrackDuration(videoPath, "audio/")
+        // AAC 끝 채움 정도의 차이는 그대로 둠 (0.1초)
+        return if (pictureUs > 0 && audioUs > pictureUs + 100_000L) pictureUs else null
+    }
+
+    private fun getTrackDuration(videoPath: String, mimePrefix: String): Long {
         return try {
             val extractor = MediaExtractor()
             extractor.setDataSource(videoPath)
@@ -30,7 +42,7 @@ object MediaInfoExtractor {
             for (i in 0 until extractor.trackCount) {
                 val format = extractor.getTrackFormat(i)
                 val mime = format.getString(MediaFormat.KEY_MIME) ?: ""
-                if (mime.startsWith("video/")) {
+                if (mime.startsWith(mimePrefix)) {
                     duration = format.getLong(MediaFormat.KEY_DURATION)
                     break
                 }
@@ -39,7 +51,7 @@ object MediaInfoExtractor {
             extractor.release()
             duration
         } catch (e: Exception) {
-            Log.e(RENDER_TAG, "Failed to get video duration for $videoPath: ${e.message}")
+            Log.e(RENDER_TAG, "Failed to get $mimePrefix duration for $videoPath: ${e.message}")
             0L
         }
     }

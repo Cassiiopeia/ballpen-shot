@@ -110,12 +110,12 @@ class _EditorPageState extends ConsumerState<EditorPage>
           .read(editorProvider.notifier)
           .attachVideoDuration(widget.controller.value.duration);
       _playback.usePlayableRange(ref.read(editorPlayableRangeProvider));
-      _loadVideoFramesPerSecond();
+      _loadVideoTraits();
     });
   }
 
-  /// 영상 메타데이터 프레임률 > 프레임 이동·번호·표시 단위 (못 읽으면 기본값 유지)
-  Future<void> _loadVideoFramesPerSecond() async {
+  /// 영상 메타데이터: 프레임률(프레임 이동·번호·표시 단위), 화면 길이 (못 읽으면 기본값 유지)
+  Future<void> _loadVideoTraits() async {
     final String? videoPath = ref.read(editorSessionProvider).analysisVideoPath;
     if (videoPath == null) return;
     try {
@@ -123,13 +123,19 @@ class _EditorPageState extends ConsumerState<EditorPage>
           .read(exportSourceVideoReaderProvider)
           .read(videoPath);
       if (!mounted) return;
-      setState(
-        () => _playback.useVideoFramesPerSecond(videoInfo.framesPerSecond),
-      );
+      setState(() {
+        _playback
+          ..useVideoFramesPerSecond(videoInfo.framesPerSecond)
+          ..usePictureDuration(videoInfo.duration);
+      });
+      ref
+          .read(editorProvider.notifier)
+          .attachVideoDuration(_playback.videoDuration);
+      _playback.usePlayableRange(ref.read(editorPlayableRangeProvider));
     } catch (error) {
       AppLogger.warning(
         'editor playback',
-        'frame rate read failed > fallback fps : '
+        'video traits read failed > fallback : '
             'reason=${FailureReasonClassifier.classify(error).name}',
         error: error,
       );
@@ -292,7 +298,8 @@ class _EditorPageState extends ConsumerState<EditorPage>
       sourceVideo: ExportSourceVideoInfo(
         // 플레이어가 아니라 영상 정보에서 읽은 값 (겹침 그림을 프레임마다 그리는 기준, #532)
         framesPerSecond: _playback.videoFramesPerSecond,
-        duration: videoValue.duration,
+        // 소리가 화면보다 긴 영상은 화면 길이 (#1133)
+        duration: _playback.videoDuration,
         shortSidePixels: videoValue.size.shortestSide.round(),
         fileBytes: sourceVideoBytes,
       ),

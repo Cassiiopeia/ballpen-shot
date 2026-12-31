@@ -52,8 +52,21 @@ class VideoEditorPlayback extends EditorPlayback {
   @override
   ValueListenable<bool> get isPlaying => _isPlaying;
 
+  // 화면 트랙 길이 (소리가 더 긴 파일은 플레이어 길이가 더 김, #1133)
+  Duration? _pictureDuration;
+
+  void usePictureDuration(Duration pictureDuration) {
+    if (pictureDuration > Duration.zero) _pictureDuration = pictureDuration;
+  }
+
   @override
-  Duration get videoDuration => _controller.value.duration;
+  Duration get videoDuration {
+    final Duration playerDuration = _controller.value.duration;
+    final Duration? pictureDuration = _pictureDuration;
+    return pictureDuration != null && pictureDuration < playerDuration
+        ? pictureDuration
+        : playerDuration;
+  }
 
   @override
   Future<void> togglePlayback() async {
