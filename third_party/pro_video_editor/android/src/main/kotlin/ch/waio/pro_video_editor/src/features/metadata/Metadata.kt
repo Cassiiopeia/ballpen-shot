@@ -5,6 +5,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import ch.waio.pro_video_editor.src.features.metadata.models.MetadataConfig
+import ch.waio.pro_video_editor.src.features.render.helpers.MediaInfoExtractor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -102,7 +103,9 @@ class Metadata(private val context: Context) {
             )
 
             // Extract duration and bitrate
-            metadata["duration"] =
+            // ballpen-shot (#1133): 화면 트랙 길이 우선 (컨테이너 길이는 더 긴 소리를 포함)
+            val pictureUs = MediaInfoExtractor.getVideoDuration(tempFile.absolutePath)
+            metadata["duration"] = if (pictureUs > 0) pictureUs / 1000.0 else
                 retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                     ?.toDoubleOrNull() ?: 0.0
             metadata["bitrate"] =

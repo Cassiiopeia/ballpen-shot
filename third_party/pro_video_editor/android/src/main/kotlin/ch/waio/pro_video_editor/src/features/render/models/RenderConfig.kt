@@ -64,9 +64,17 @@ data class VideoClip(
     /**
      * ballpen-shot (#956): 자른 뒤 남는 원본 길이 (배속 전), 구간 길이 계산의 단일 원본
      * 시작만 자른 구간(endUs 없음)도 시작만큼 뺌
+     * (#1133) 끝은 화면 트랙 길이를 넘지 않음
      */
-    fun sourceDurationUs(readMediaDurationUs: (String) -> Long): Long =
-        ((endUs ?: readMediaDurationUs(inputPath)) - (startUs ?: 0L)).coerceAtLeast(0L)
+    fun sourceDurationUs(readMediaDurationUs: (String) -> Long): Long {
+        val mediaUs = readMediaDurationUs(inputPath)
+        val keptEndUs = when {
+            endUs == null -> mediaUs
+            mediaUs > 0 -> minOf(endUs, mediaUs)
+            else -> endUs
+        }
+        return (keptEndUs - (startUs ?: 0L)).coerceAtLeast(0L)
+    }
 
     companion object {
         /** Parses a clip from a platform-channel map. */

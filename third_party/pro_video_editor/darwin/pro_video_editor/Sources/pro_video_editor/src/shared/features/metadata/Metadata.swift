@@ -29,7 +29,8 @@ class VideoMetadata {
     } else {
       duration = asset.duration
     }
-    let durationMs = CMTimeGetSeconds(duration) * 1000.0
+    // ballpen-shot (#1133): 화면 트랙 길이로 바꿈 (컨테이너 길이는 더 긴 소리를 포함)
+    var durationMs = CMTimeGetSeconds(duration) * 1000.0
 
     // MARK: - Audio Track Duration
 
@@ -73,6 +74,8 @@ class VideoMetadata {
         numericMetadata["rotation"] = (Int(round(angle * 180 / .pi)) + 360) % 360
         let nominalFrameRate = try await track.load(.nominalFrameRate)
         if nominalFrameRate > 0 { frameRate = Double(nominalFrameRate) }
+        let pictureMs = CMTimeGetSeconds(try await track.load(.timeRange).duration) * 1000.0
+        if pictureMs > 0 { durationMs = pictureMs }
       }
     } else {
       if let track = asset.tracks(withMediaType: .video).first {
@@ -82,6 +85,8 @@ class VideoMetadata {
         let angle = atan2(track.preferredTransform.b, track.preferredTransform.a)
         numericMetadata["rotation"] = (Int(round(angle * 180 / .pi)) + 360) % 360
         if track.nominalFrameRate > 0 { frameRate = Double(track.nominalFrameRate) }
+        let pictureMs = CMTimeGetSeconds(track.timeRange.duration) * 1000.0
+        if pictureMs > 0 { durationMs = pictureMs }
       }
     }
 
