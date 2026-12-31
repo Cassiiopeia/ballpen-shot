@@ -198,8 +198,9 @@ class FeatureAccess {
   /// 원본 소리 끄기 (간단한 편집의 무료·PRO 구분은 여기 한 곳)
   bool get canMuteSound => true;
 
-  /// 치는 순간 느리게: Android 는 겹침 시각 확인 전까지 숨김 (#1066, 확인되면 이 줄만 바꿈)
+  /// 치는 순간 느리게: 저장 겹침 시각을 확인한 플랫폼만 (Android 실기기 확인 #1066)
   static bool get isSlowMotionSupported =>
+      defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.macOS;
 
