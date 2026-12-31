@@ -34,8 +34,17 @@ class AnalysisOptionPanel extends ConsumerWidget {
   // 지금 영상 길이 (예상 시간 기준)
   final double videoDurationSeconds;
 
-  /// 지난 분석 결과 > 한 줄 ("타구 2개 찾음")
+  /// 지난 분석 결과 > 한 줄 ("타구 2개 찾음"), 단계를 뺀 결과면 이유 줄 덧붙임
   static String formatLastOutcome(
+    AppLocalizations texts,
+    LastAnalysisOutcome outcome,
+  ) {
+    final String result = _formatResult(texts, outcome);
+    if (!outcome.hasSkippedStage) return result;
+    return '$result\n${texts.editorSkippedStageNote}';
+  }
+
+  static String _formatResult(
     AppLocalizations texts,
     LastAnalysisOutcome outcome,
   ) => switch (outcome.kind) {

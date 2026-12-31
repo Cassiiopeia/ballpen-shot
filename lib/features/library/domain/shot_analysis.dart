@@ -24,6 +24,7 @@ class ShotAnalysis {
     this.shouldReplaceFlights = false,
     this.isUserRequested = false,
     this.hasUsedLowMemoryRetry = false,
+    this.isStageSkippedForMemory = false,
     this.analysisRange,
   });
 
@@ -52,6 +53,7 @@ class ShotAnalysis {
   static const String _shouldReplaceFlightsKey = 'shouldReplaceFlights';
   static const String _isUserRequestedKey = 'isUserRequested';
   static const String _hasUsedLowMemoryRetryKey = 'hasUsedLowMemoryRetry';
+  static const String _isStageSkippedForMemoryKey = 'isStageSkippedForMemory';
   static const String _analysisRangeKey = 'analysisRange';
 
   final ShotAnalysisStatus status;
@@ -87,6 +89,9 @@ class ShotAnalysis {
 
   /// 거듭 꺼진 뒤 사용자가 이어 하기를 눌러 낮은 메모리 설정으로 도는지 (#281, #526, pending 동안만 의미, 이전 저장분은 false)
   final bool hasUsedLowMemoryRetry;
+
+  /// 끝난 결과가 낮은 메모리 설정으로 단계를 뺀 것인지 (finished 일 때만, 표시 전용, #1097)
+  final bool isStageSkippedForMemory;
 
   /// 분석할 영상 구간, 원본 영상 기준 (null 이면 전체, 이전 저장분 포함). 다시 분석해도 유지 (#738)
   final AnalysisRange? analysisRange;
@@ -143,6 +148,7 @@ class ShotAnalysis {
         failureReasonName: failureReasonName,
         shouldReplaceFlights: shouldReplaceFlights,
         isUserRequested: isUserRequested,
+        isStageSkippedForMemory: isStageSkippedForMemory,
         analysisRange: analysisRange,
       );
 
@@ -160,6 +166,7 @@ class ShotAnalysis {
     failureReasonName: failureReasonName,
     pendingFlights: isUserRequested ? pendingFlights : const <BallFlight>[],
     isUserRequested: isUserRequested,
+    isStageSkippedForMemory: isStageSkippedForMemory,
     analysisRange: analysisRange,
   );
 
@@ -183,6 +190,7 @@ class ShotAnalysis {
     shouldReplaceFlights: shouldReplaceFlights,
     isUserRequested: isUserRequested,
     hasUsedLowMemoryRetry: hasUsedLowMemoryRetry ?? this.hasUsedLowMemoryRetry,
+    isStageSkippedForMemory: isStageSkippedForMemory,
     analysisRange: analysisRange,
   );
 
@@ -204,6 +212,7 @@ class ShotAnalysis {
     if (shouldReplaceFlights) _shouldReplaceFlightsKey: true,
     if (isUserRequested) _isUserRequestedKey: true,
     if (hasUsedLowMemoryRetry) _hasUsedLowMemoryRetryKey: true,
+    if (isStageSkippedForMemory) _isStageSkippedForMemoryKey: true,
     if (analysisRange != null) _analysisRangeKey: analysisRange!.toJson(),
   };
 
@@ -246,6 +255,7 @@ class ShotAnalysis {
       shouldReplaceFlights: json[_shouldReplaceFlightsKey] == true,
       isUserRequested: json[_isUserRequestedKey] == true,
       hasUsedLowMemoryRetry: json[_hasUsedLowMemoryRetryKey] == true,
+      isStageSkippedForMemory: json[_isStageSkippedForMemoryKey] == true,
       analysisRange: AnalysisRange.fromJson(json[_analysisRangeKey]),
     );
   }

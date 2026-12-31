@@ -965,6 +965,7 @@
   "editorAutoAnalyze": "자동 분석",
   "editorNotAnalyzed": "아직 자동 분석하지 않았어요",
   "editorBallNotFound": "공을 찾지 못했어요",
+  "editorSkippedStageNote": "메모리가 부족해 한 단계를 빼고 분석했어요. 다시 분석하면 선이 다를 수 있어요",
   "editorAnalysisFailed": "분석하지 못했어요",
   "editorExpanded": "펼침",
   "editorCollapsed": "접힘",
