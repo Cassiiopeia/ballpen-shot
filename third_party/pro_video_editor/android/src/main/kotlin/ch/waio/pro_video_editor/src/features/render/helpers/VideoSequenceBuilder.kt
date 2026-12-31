@@ -602,6 +602,15 @@ class VideoSequenceBuilder(
             croppedHeight = null
         }
 
+        // ballpen-shot (#1066): 배속을 겹침보다 먼저 적용 (겹침 구간 시각은 배속 뒤 출력 시간)
+        // Media3 SpeedChangeEffect 는 뒤에 오는 효과의 프레임 시각만 바꿈
+        val clipSpeed = clip.playbackSpeed
+        val isSpeedChanged = clipSpeed != null && clipSpeed > 0f && clipSpeed != 1.0f
+        if (isSpeedChanged) {
+            Log.d(RENDER_TAG, "Clip $index playback speed: ${clipSpeed}x")
+            clipVideoEffects += SpeedChangeEffect(clipSpeed!!)
+        }
+
         // Apply timed image layers BEFORE crop if withCropping is enabled
         // This makes the images get cropped together with the video
         val hasWithCropping = timedImageLayers.any { it.withCropping }
@@ -665,16 +674,12 @@ class VideoSequenceBuilder(
             }
         }
 
-        // Per-clip playback speed:
-        // - Video: SpeedChangeEffect on the EditedMediaItem
-        // - Audio: SonicAudioProcessor (only effective without custom audio /
+        // Per-clip playback speed (audio):
+        // - SonicAudioProcessor (only effective without custom audio /
         //   parallel sequences; otherwise best-effort)
-        val clipSpeed = clip.playbackSpeed
-        val finalAudioEffects: List<AudioProcessor> = if (clipSpeed != null && clipSpeed > 0f && clipSpeed != 1.0f) {
-            Log.d(RENDER_TAG, "Clip $index playback speed: ${clipSpeed}x")
-            clipVideoEffects += SpeedChangeEffect(clipSpeed)
+        val finalAudioEffects: List<AudioProcessor> = if (isSpeedChanged) {
             perClipAudioProcessors.apply {
-                add(SonicAudioProcessor().apply { setSpeed(clipSpeed) })
+                add(SonicAudioProcessor().apply { setSpeed(clipSpeed!!) })
             }
         } else {
             perClipAudioProcessors
