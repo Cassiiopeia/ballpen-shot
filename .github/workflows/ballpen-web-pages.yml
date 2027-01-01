@@ -34,7 +34,7 @@ jobs:
       - run: flutter build web --release --base-href /ballpen-shot/app/
       - name: 소개 페이지와 웹 앱 합치기
         run: bash site/build.sh _site build/web
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
